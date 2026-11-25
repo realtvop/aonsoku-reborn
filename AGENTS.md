@@ -800,6 +800,10 @@ Electron follows the same renderer/native ownership boundary as Capacitor:
 
 CarPlaySceneDelegate registers the system CarPlay scene. AonsokuKit/CarPlay owns native GRDB browsing and templates; AudioService remains the single playback owner. Queue rows carry occurrence indices and revisions, selections have a 15-second deadline, and cancellation releases row completion immediately. Remote projection disables transport. Default signing uses CarPlay.entitlements; builds without the capability can set `AONSOKU_ENTITLEMENTS=Aonsoku/Resources/App.entitlements`. Run `bash scripts/test-ios-native.sh` for library, playback and template tests.
 
+The default `UIApplicationSceneManifest` enables multiple scenes for the
+iPhone UI and CarPlay. The iPad-specific `UIApplicationSceneManifest~ipad`
+limits Aonsoku to one window while keeping normal iPad window resizing.
+
 ### Cross-Device Coordination
 
 Aonsoku includes a Rust coordination service in `coordination-server/` for
