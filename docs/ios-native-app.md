@@ -227,14 +227,18 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   and `PadTabBarController` ignores SwiftUI safe-area insets with clear
   container backgrounds so content fills the screen edge to edge. At regular
   width, root, Library list and detail pages hide the navigation bar background.
-  Root, list and detail pages use the `.soft` top scroll edge inside the content
-  area in both top-bar and sidebar modes, retaining the bottom effect for
-  `PadPlayerBar` and leaving the sidebar unobstructed. `DetailHeader` applies
+  Top-bar mode applies the `.soft` top scroll edge effect to root, list and
+  detail pages. Sidebar mode suppresses that tall top scroll edge effect and
+  renders a soft status-bar-only blur (`PadSidebarStatusBarBlur`) inside
+  `AppTabStack`'s content column, retaining the bottom effect for `PadPlayerBar`
+  and leaving the sidebar and navigation bar band unobstructed. `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
   underneath the sidebar. Top-bar mode hides root and list titles
   and subtitles while keeping `AccountButton` on root pages. Sidebar mode
   draws a leading Poppins heading over the existing navigation band for Home,
-  Search and Library lists. Its position follows the scroll offset and it
+  Search and Library lists (`PadTabBarController` observes the active
+  `UINavigationBar` frame and normalizes transient top-bar offsets so the
+  heading aligns on first open). Its position follows the scroll offset and it
   takes no space in the scroll layout when sidebar visibility changes.
   Account access moves to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on

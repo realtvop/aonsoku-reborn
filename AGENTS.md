@@ -214,16 +214,19 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   and `PadTabBarController` ignores SwiftUI safe-area insets with clear
   container backgrounds so content fills the full viewport. At regular iPad
   width, root, Library list and detail pages hide the navigation bar
-  background. Root, list and detail pages use the system `.soft` top scroll
-  edge effect inside the content area in both top-bar and sidebar modes,
-  preserving the bottom effect for `PadPlayerBar` and leaving the sidebar
-  unobstructed.
+  background. Top-bar mode applies the system `.soft` top scroll edge effect
+  to root, list and detail pages. Sidebar mode suppresses that tall top scroll
+  edge effect and renders a soft status-bar-only blur (`PadSidebarStatusBarBlur`)
+  inside `AppTabStack`'s content column, preserving the bottom effect for
+  `PadPlayerBar` and leaving the sidebar and navigation bar band unobstructed.
   `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
   underneath the sidebar. Top-bar mode hides root and list
   titles and subtitles while keeping `AccountButton` on root pages. Opening the
   sidebar draws a leading Poppins heading over the existing navigation band
-  for Home, Search and Library lists. The heading follows the scroll offset
+  for Home, Search and Library lists (`PadTabBarController` observes the active
+  `UINavigationBar` frame and normalizes transient top-bar offsets so the
+  heading aligns on first open). The heading follows the scroll offset
   out of view without changing the scroll layout when sidebar visibility changes.
   Account access moves to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on

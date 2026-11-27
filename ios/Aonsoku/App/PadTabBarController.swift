@@ -71,6 +71,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private var pendingSyncTask: Task<Void, Never>?
         private var isSynchronizing = false
         private var sidebarTitleBand: ClosedRange<CGFloat>?
+        private weak var observedNavigationBar: UINavigationBar?
+        private var navigationBarObservations: [NSKeyValueObservation] = []
 
         private struct WeakViewBox {
             weak var view: UIView?
@@ -446,17 +448,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             let page = (controller.selectedTab?.userInfo as? AppTab) ?? currentPageHost
             guard let page, let host = hosts[page]?.content, let container = host.parent?.view,
                   let window = controller.view.window, container.window === window else { return }
-            if !controller.sidebar.isHidden, let bar = navigationBar(in: host.viewIfLoaded) {
-                let frame = bar.convert(bar.bounds, to: window)
-                let band = frame.minY...frame.maxY
-                if frame.height > 0, sidebarTitleBand != band {
-                    sidebarTitleBand = band
-                    Task { @MainActor [weak self] in
-                        guard let self, sidebarTitleBand == band else { return }
-                        configuration.padChrome.sidebarTitleBand = band
-                    }
-                }
-            }
+            observeNavigationBar(in: host, controller: controller)
             let native = container.convert(container.safeAreaLayoutGuide.layoutFrame, to: window)
             // Keep the host full-bleed and adjust only the content's safe area.
             var insets = host.additionalSafeAreaInsets
@@ -466,6 +458,49 @@ struct PadTabBarController: UIViewControllerRepresentable {
             insets.left = left
             insets.right = right
             host.additionalSafeAreaInsets = insets
+        }
+
+        private func observeNavigationBar(in host: UIViewController, controller: UITabBarController) {
+            let bar = navigationBar(in: host.viewIfLoaded)
+            if bar !== observedNavigationBar {
+                observedNavigationBar = bar
+                navigationBarObservations = bar.map { bar in
+                    [
+                        bar.observe(\.bounds, options: [.new]) { [weak self, weak controller] _, _ in
+                            Task { @MainActor [weak self, weak controller] in
+                                guard let self, let controller else { return }
+                                self.updateSidebarTitleBand(in: controller)
+                            }
+                        },
+                        bar.observe(\.center, options: [.new]) { [weak self, weak controller] _, _ in
+                            Task { @MainActor [weak self, weak controller] in
+                                guard let self, let controller else { return }
+                                self.updateSidebarTitleBand(in: controller)
+                            }
+                        }
+                    ]
+                } ?? []
+            }
+            updateSidebarTitleBand(in: controller)
+        }
+
+        private func updateSidebarTitleBand(in controller: UITabBarController) {
+            guard !controller.sidebar.isHidden,
+                  let page = (controller.selectedTab?.userInfo as? AppTab) ?? currentPageHost,
+                  let host = hosts[page]?.content,
+                  let window = controller.view.window,
+                  let bar = navigationBar(in: host.viewIfLoaded) else { return }
+            let frame = bar.convert(bar.bounds, to: window)
+            let safeTop = window.safeAreaLayoutGuide.layoutFrame.minY
+            guard frame.height > 0 else { return }
+            let minY = frame.minY > safeTop + 20 ? safeTop : frame.minY
+            let band = minY...(minY + frame.height)
+            guard sidebarTitleBand != band else { return }
+            sidebarTitleBand = band
+            Task { @MainActor [weak self] in
+                guard let self, sidebarTitleBand == band else { return }
+                configuration.padChrome.sidebarTitleBand = band
+            }
         }
 
         private func scheduleSynchronize(in controller: UITabBarController, animatedHomeChrome: Bool = false) {
@@ -499,8 +534,14 @@ struct PadTabBarController: UIViewControllerRepresentable {
             _ tabBarController: UITabBarController, sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar,
             animator: any UITabBarController.Sidebar.Animating
         ) {
-            (tabBarController as? AdaptivePadTabBarController)?.trackContentColumn(with: animator) { [weak self] in
-                self?.configuration.padChrome.sidebarLayoutRevision &+= 1
+            (tabBarController as? AdaptivePadTabBarController)?.trackContentColumn(with: animator) { [weak self, weak tabBarController] in
+                guard let self else { return }
+                self.configuration.padChrome.sidebarLayoutRevision &+= 1
+                if let tabBarController,
+                   let page = (tabBarController.selectedTab?.userInfo as? AppTab) ?? self.currentPageHost,
+                   let host = self.hosts[page]?.content {
+                    self.observeNavigationBar(in: host, controller: tabBarController)
+                }
             }
             guard !isSynchronizing else { return }
             updateHomeChrome(in: tabBarController, animated: true)

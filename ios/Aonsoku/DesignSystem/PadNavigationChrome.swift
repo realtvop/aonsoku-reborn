@@ -171,7 +171,7 @@ private struct PadSidebarPageHeading: ViewModifier {
                 !$0.currentPath.isEmpty || $0.canReturnFromSidebarTab($0.selectedTab)
             } ?? false
             GeometryReader { geometry in
-                let height = band.map { $0.upperBound - $0.lowerBound } ?? 44
+                let height = band.map { $0.upperBound - $0.lowerBound } ?? 54
                 let top = band.map { $0.lowerBound - geometry.frame(in: .global).minY } ?? -height
                 let leadingInset = max(0, geometry.safeAreaInsets.leading - geometry.frame(in: .global).minX)
                 if scrollDistance < height {
@@ -204,10 +204,48 @@ private struct PadTransparentNavigationChrome: ViewModifier {
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             let isPadRegular = chrome?.isPadRegular == true
+            let isSidebarMode = isPadRegular && chrome?.isSidebarShown == true
             content
-                .appSoftScrollEdgeEffect(for: .top, isEnabled: isPadRegular)
+                .appSoftScrollEdgeEffect(for: .top, isEnabled: isPadRegular && !isSidebarMode)
+                .appHideScrollEdgeEffects(for: .top, isHidden: isSidebarMode)
                 .appHideNavigationBarBackground(isPadRegular)
                 .appHideNavigationTitle(isPadRegular && suppressesTitle)
+        }
+    }
+}
+
+struct PadSidebarStatusBarBlur: View {
+    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
+
+    var body: some View {
+        WithPerceptionTracking {
+            if chrome?.isPadRegular == true, chrome?.isSidebarShown == true {
+                GeometryReader { geometry in
+                    let safeTop = geometry.safeAreaInsets.top
+                    let leading = max(0, geometry.safeAreaInsets.leading - geometry.frame(in: .global).minX)
+                    if safeTop > 0 {
+                        Rectangle()
+                            .fill(.ultraThinMaterial)
+                            .mask(
+                                LinearGradient(
+                                    stops: [
+                                        .init(color: .black, location: 0),
+                                        .init(color: .black, location: 0.6),
+                                        .init(color: .black.opacity(0.35), location: 0.85),
+                                        .init(color: .clear, location: 1)
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            .frame(height: safeTop + 4)
+                            .padding(.leading, leading)
+                            .offset(y: -safeTop)
+                    }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
         }
     }
 }

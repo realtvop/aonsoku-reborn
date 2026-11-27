@@ -213,6 +213,7 @@ struct AppTabStack: View {
                     root.appDestinations(in: tab)
                 }
             }
+            .overlay(alignment: .top) { PadSidebarStatusBarBlur() }
             .playerAccessorySlot(
                 PlayerSlotContent(
                     isActive: router.selectedTab == tab, usesPadBar: padChrome.isPadRegular,
