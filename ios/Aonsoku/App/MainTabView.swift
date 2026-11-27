@@ -6,6 +6,7 @@ import UIKit
 /// Each tab retains its own navigation path on every supported system.
 struct MainTabView: View {
     @State private var presentation = PlayerPresentationState()
+    @State private var padChrome = PadNavigationChromeState()
     /// Whether the window has a bottom inset: the home indicator, or the keyboard.
     @State private var hasBottomInset = true
     /// The split view's sidebar before iOS 26, which floats over the page in portrait.
@@ -25,6 +26,7 @@ struct MainTabView: View {
             }
             .onGeometryChange(for: Bool.self, of: { $0.safeAreaInsets.bottom > 0 }) { hasBottomInset = $0 }
             .environment(presentation)
+            .padNavigationChromeHost(padChrome)
             .nowPlayingPresentation(presentation)
             .sheet(isPresented: $router.isAccountPresented) {
                 WithPerceptionTracking { AccountView() }

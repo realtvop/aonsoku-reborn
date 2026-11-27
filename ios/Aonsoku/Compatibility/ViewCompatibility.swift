@@ -69,8 +69,8 @@ extension View {
     }
 
     @ViewBuilder
-    func appHideScrollEdgeEffects() -> some View {
-        if #available(iOS 26, *) { scrollEdgeEffectHidden() }
+    func appHideScrollEdgeEffects(for edges: Edge.Set = .all) -> some View {
+        if #available(iOS 26, *) { scrollEdgeEffectHidden(true, for: edges) }
         else { self }
     }
 
@@ -322,6 +322,12 @@ enum AppStyle {
 }
 
 extension View {
+    @ViewBuilder
+    func appHideNavigationBarBackground() -> some View {
+        if #available(iOS 18, *) { toolbarBackgroundVisibility(.hidden, for: .navigationBar) }
+        else { toolbarBackground(.hidden, for: .navigationBar) }
+    }
+
     @ViewBuilder
     func appHideNavigationTitle() -> some View {
         if #available(iOS 18, *) { toolbar(removing: .title) }

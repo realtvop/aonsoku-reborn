@@ -192,6 +192,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   Typing debounces and submitting
   searches immediately. Keep `searchable` scoped to `SearchView` so other
   tabs do not gain a search field. iPad keeps the adaptable sidebar.
+  `MainTabView` hosts `PadNavigationChromeState` outside the navigation stacks.
+  On regular-width iPad, its material overlay uses the root's top safe-area
+  inset and sits beneath Now Playing. Pages can opt into transparent navigation
+  chrome that hides only the top scroll edge effect and can suppress the title.
   On iPad in regular width (`MainTabView.usesPadBar`) the collapsed player is
   `PadPlayerBar`, a floating Liquid Glass bar after Apple Music's iPad bar
   rather than the accessory mini player: Shuffle/Previous/Play/Next/Repeat,
