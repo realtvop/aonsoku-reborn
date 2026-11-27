@@ -197,10 +197,11 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   debounces by 500ms, and submitting searches immediately.
 - **iPad sidebar.** On iOS 26+, `PadTabBarController` hosts a UIKit
   `UITabBarController` in `.tabSidebar` mode. Home, Library and Search stay in
-  the top tab bar and are the three tabs in compact width. At regular width,
-  opening the sidebar hides the standalone Library overview row and shows
-  desktop-style Library category and Playlists sections. The Playlists section
-  has a Create Playlist action and playlist context menus. Owned playlists
+  the top tab bar and are the three tabs in compact width. In landscape
+  windows, the open sidebar tiles beside the resized content column. At regular
+  width, opening the sidebar hides the standalone Library overview row and
+  shows desktop-style Library category and Playlists sections. The Playlists
+  section has a Create Playlist action and playlist context menus. Owned playlists
   also have Edit and Delete swipe actions in the UIKit sidebar. Opening that
   sidebar from the Library overview root selects the last Library category.
   Opening it over a pushed Library page keeps that page visible. Regular-width

@@ -604,6 +604,14 @@ private final class AdaptivePadTabBarController: UITabBarController {
         }
     }
 
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        // Window resizing can change the aspect ratio without changing size class.
+        let size = view.bounds.size
+        let layout: UITabBarController.Sidebar.Layout = size.width > size.height ? .tile : .automatic
+        if sidebar.preferredLayout != layout { sidebar.preferredLayout = layout }
+    }
+
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")

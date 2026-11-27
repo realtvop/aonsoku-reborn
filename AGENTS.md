@@ -182,9 +182,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   On iOS 26+, iPhone uses SwiftUI `TabView` with a search-role tab, scroll-down
   minimization and the native bottom accessory. iPad uses
   `PadTabBarController` in UIKit `.tabSidebar` mode. Home, Library and Search
-  stay in the top bar and in compact windows. In top-bar mode, the active
-  sidebar category or playlist appears immediately before Search. A pushed
-  page uses that slot for a temporary title tab with the existing stack.
+  stay in the top bar and in compact windows. In landscape windows, UIKit
+  tiles the open sidebar and resizes the selected tab alongside it. In top-bar
+  mode, the active sidebar category or playlist appears immediately before
+  Search. A pushed page uses that slot for a temporary title tab with the
+  existing stack.
   The open sidebar hides the Library overview row and shows Library categories
   and Playlists, including Create Playlist, playlist context menus and swipe
   actions for owned playlists. Opening it from the Library overview root
