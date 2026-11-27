@@ -31,16 +31,15 @@ struct SearchView: View {
                 }
             }
             .offlineBanner()
-            .safeAreaInset(edge: .top, spacing: 0) {
-                if usesFullWidthSearchBar {
-                    FullWidthSearchBar(text: $text, prompt: t("command.inputPlaceholder")) {
-                        query = trimmedText
-                    }
-                }
-            }
             .themedBackground()
             .navigationTitle(t("sidebar.miniSearch"))
-            .modifier(SearchNavigationChrome(usesFullWidthSearchBar: usesFullWidthSearchBar))
+            .modifier(SearchNavigationChrome(
+                usesFullWidthSearchBar: usesFullWidthSearchBar,
+                text: $text,
+                prompt: t("command.inputPlaceholder")
+            ) {
+                query = trimmedText
+            })
             .searchable(!usesFullWidthSearchBar, text: $text, prompt: t("command.inputPlaceholder"))
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
@@ -292,15 +291,26 @@ private struct SongResultRow: View {
 /// chrome in compact layouts.
 private struct SearchNavigationChrome: ViewModifier {
     let usesFullWidthSearchBar: Bool
+    @Binding var text: String
+    let prompt: String
+    let onSubmit: () -> Void
+    @Environment(PadNavigationChromeState.self) private var padChrome: PadNavigationChromeState?
 
     @ViewBuilder
     func body(content: Content) -> some View {
         if usesFullWidthSearchBar {
-            content
-                .navigationBarTitleDisplayMode(.inline)
-                .padTransparentNavigationChrome(suppressesTitle: true)
+            WithPerceptionTracking {
+                content
+                    .appSafeAreaBar(edge: .top) {
+                        FullWidthSearchBar(text: $text, prompt: prompt, onSubmit: onSubmit)
+                    }
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar(padChrome?.isSidebarShown == true ? .hidden : .visible, for: .navigationBar)
+                    .padTransparentNavigationChrome(suppressesTitle: true)
+            }
         } else {
             content
+                .toolbar(.visible, for: .navigationBar)
                 .padListNavigationChrome(displayMode: .large)
         }
     }

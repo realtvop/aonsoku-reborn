@@ -196,9 +196,11 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   and native `searchable` field with system placement and activation. Typing
   debounces by 500ms, and submitting searches immediately.
 - **iPad sidebar.** On iOS 26+, `PadTabBarController` hosts a UIKit
-  `UITabBarController` in `.tabSidebar` mode. Home, Library and Search stay in
-  the top tab bar and are the three tabs in compact width. In landscape
-  windows, the open sidebar tiles beside the resized content column. At regular
+  `UITabBarController` in `.tabSidebar` mode with `sidebar.preferredLayout = .overlap`,
+  so tab content renders full-bleed underneath the translucent Liquid Glass
+  sidebar while UIKit insets safe areas and `contentLayoutGuide` in landscape
+  and floats the sidebar over content in portrait. Home, Library and Search stay
+  in the top tab bar and are the three tabs in compact width. At regular
   width, opening the sidebar hides the standalone Library overview row and
   shows desktop-style Library category and Playlists sections. The Playlists
   section has a Create Playlist action and playlist context menus. Owned playlists
@@ -224,11 +226,18 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   container backgrounds so content fills the screen edge to edge. At regular
   width, root, Library list and detail pages hide the navigation bar background
   and apply the system `.soft` progressive top scroll edge effect, preserving
-  the bottom effect for `PadPlayerBar`. Top-bar mode hides root and list titles
+  the bottom effect for `PadPlayerBar`. `DetailHeader` applies
+  `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
+  underneath the sidebar. Top-bar mode hides root and list titles
   and subtitles while keeping `AccountButton` on root pages. Opening the
-  sidebar restores native scrolling `.large` titles and moves account access to
+  sidebar moves account access to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
-  iOS 26+ and a bottom inset on `NavigationSplitView`). Album, artist and
+  iOS 26+ and a bottom inset on `NavigationSplitView`). Root and list pages
+  whose navigation bar would be empty in iPad sidebar mode (`HomeView`,
+  `SearchView`, and root `FavoritesView`/`DownloadsView` without sidebar back
+  history) hide the navigation bar (`.toolbar(.hidden, for: .navigationBar)`)
+  to eliminate the top blank gap while keeping `.toolbar(.visible, for: .navigationBar)`
+  on pushed pages and pages with toolbar/search controls. Album, artist and
   playlist detail bars show only navigation controls in both modes and keep the
   toolbar color scheme matched to the header.
 - **Home scroll on iPad.** On iOS 26+ at regular width in top-bar mode, the

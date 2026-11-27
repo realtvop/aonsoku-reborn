@@ -52,6 +52,7 @@ struct DetailHeader<Cover: View, Subtitle: View>: View {
                         DetailBand(palette: palette)
                             .padding(.top, -DetailBand.overscroll)
                             .padding(.bottom, -DetailBand.fadeHeight)
+                            .appBackgroundExtensionEffect()
                     }
                 }
             }
@@ -230,6 +231,7 @@ private struct ScrollRevealedTitle: ViewModifier {
             content
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
+                .toolbar(.visible, for: .navigationBar)
                 .toolbarColorScheme(barColorScheme, for: .navigationBar)
                 .appOnScrollGeometryChange(for: Bool.self) { geometry in
                     geometry.contentOffset.y + geometry.contentInsets.top > threshold

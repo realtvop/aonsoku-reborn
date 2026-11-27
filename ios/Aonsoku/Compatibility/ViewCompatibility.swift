@@ -81,6 +81,12 @@ extension View {
     }
 
     @ViewBuilder
+    func appBackgroundExtensionEffect() -> some View {
+        if #available(iOS 26, *) { backgroundExtensionEffect() }
+        else { self }
+    }
+
+    @ViewBuilder
     func appAlwaysBounceVertically() -> some View {
         if #available(iOS 16.4, *) { scrollBounceBehavior(.always) }
         else { self } // QueueHeaderTrackingReader also sets UIKit's bounce flags.

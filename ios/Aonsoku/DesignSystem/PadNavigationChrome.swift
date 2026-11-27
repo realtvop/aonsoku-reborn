@@ -84,8 +84,14 @@ extension View {
         modifier(PadTransparentNavigationChrome(suppressesTitle: suppressesTitle))
     }
 
-    func padListNavigationChrome(displayMode: NavigationBarItem.TitleDisplayMode = .large) -> some View {
-        modifier(PadListNavigationChrome(displayMode: displayMode))
+    func padListNavigationChrome(
+        displayMode: NavigationBarItem.TitleDisplayMode = .large,
+        hidesEmptyBarInSidebar: Bool = false
+    ) -> some View {
+        modifier(PadListNavigationChrome(
+            displayMode: displayMode,
+            hidesEmptyBarInSidebar: hidesEmptyBarInSidebar
+        ))
     }
 
     func padPageTitle(_ title: String?) -> some View {
@@ -113,13 +119,21 @@ private struct PadNavigationChromeHost: ViewModifier {
 
 private struct PadListNavigationChrome: ViewModifier {
     let displayMode: NavigationBarItem.TitleDisplayMode
+    let hidesEmptyBarInSidebar: Bool
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
+    @Environment(Router.self) private var router: Router?
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             let isPadRegular = chrome?.isPadRegular == true
+            let hidesNavBar = hidesEmptyBarInSidebar
+                && isPadRegular
+                && chrome?.isSidebarShown == true
+                && (router?.currentPath.isEmpty ?? true)
+                && (router.map { !$0.canReturnFromSidebarTab($0.selectedTab) } ?? true)
             content
                 .navigationBarTitleDisplayMode(isPadRegular ? .inline : displayMode)
+                .toolbar(hidesNavBar ? .hidden : .visible, for: .navigationBar)
                 .padTransparentNavigationChrome(suppressesTitle: isPadRegular)
         }
     }

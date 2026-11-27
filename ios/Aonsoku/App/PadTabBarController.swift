@@ -28,6 +28,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
         let controller = AdaptivePadTabBarController()
         controller.view.backgroundColor = .clear
         controller.mode = .tabSidebar
+        controller.sidebar.preferredLayout = .overlap
         controller.sidebar.delegate = context.coordinator
         controller.delegate = context.coordinator
         controller.onHorizontalSizeClassChange = { [weak coordinator = context.coordinator] controller in
@@ -602,14 +603,6 @@ private final class AdaptivePadTabBarController: UITabBarController {
         registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: AdaptivePadTabBarController, _) in
             controller.onHorizontalSizeClassChange?(controller)
         }
-    }
-
-    override func viewWillLayoutSubviews() {
-        super.viewWillLayoutSubviews()
-        // Window resizing can change the aspect ratio without changing size class.
-        let size = view.bounds.size
-        let layout: UITabBarController.Sidebar.Layout = size.width > size.height ? .tile : .automatic
-        if sidebar.preferredLayout != layout { sidebar.preferredLayout = layout }
     }
 
     @available(*, unavailable)

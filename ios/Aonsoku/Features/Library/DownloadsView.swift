@@ -62,7 +62,7 @@ struct DownloadsView: View {
             .navigationTitle(t("offline.badge.downloaded"))
             // A large title would sit under the blur of the bar holding the
             // picker, so the title stays inline.
-            .padListNavigationChrome(displayMode: .inline)
+            .padListNavigationChrome(displayMode: .inline, hidesEmptyBarInSidebar: true)
         }
     }
 }

@@ -281,9 +281,29 @@ private struct RootPageHeader: ViewModifier {
                         .appHideSharedBackground()
                     }
                 }
+                .toolbar(isSidebarMode ? .hidden : .visible, for: .navigationBar)
+                .modifier(RootTopScrollEdgeAnchor(isEnabled: isSidebarMode))
                 .appSoftScrollEdgeEffect(for: .top, isEnabled: isPadRegular)
                 .appHideNavigationBarBackground(isPadRegular)
                 .appHideNavigationTitle(true)
+        }
+    }
+}
+
+private struct RootTopScrollEdgeAnchor: ViewModifier {
+    let isEnabled: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *), isEnabled {
+            content.safeAreaBar(edge: .top) {
+                Color.clear
+                    .frame(height: 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        } else {
+            content
         }
     }
 }
