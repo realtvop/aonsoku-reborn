@@ -18,6 +18,7 @@ struct HomeView: View {
         WithPerceptionTracking {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Layout.sectionSpacing) {
+                    PadSidebarPageHeading(title: t("sidebar.home"))
                     OtherDevicesSection()
                     Group {
                         if !home.hasCarousel, isLoading {

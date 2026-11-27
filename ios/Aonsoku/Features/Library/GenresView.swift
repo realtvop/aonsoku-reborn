@@ -15,17 +15,20 @@ struct GenresView: View {
     var body: some View {
         WithPerceptionTracking {
             ScrollView {
-                TileGrid(minimumWidth: 160) {
-                    WithPerceptionTracking {
-                        ForEach(filtered) { genre in
-                            WithPerceptionTracking {
-                                GenreLink(genre: genre)
+                VStack(spacing: 0) {
+                    PadSidebarPageHeading(title: t("table.columns.genres"))
+                    TileGrid(minimumWidth: 160) {
+                        WithPerceptionTracking {
+                            ForEach(filtered) { genre in
+                                WithPerceptionTracking {
+                                    GenreLink(genre: genre)
+                                }
                             }
                         }
                     }
+                    .padding(.top, 8)
+                    .padding(.bottom, 24)
                 }
-                .padding(.top, 8)
-                .padding(.bottom, 24)
             }
             .loadStates(phase, isEmpty: genres.isEmpty) {
                 Task { await load() }

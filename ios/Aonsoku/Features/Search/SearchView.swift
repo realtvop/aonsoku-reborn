@@ -74,6 +74,7 @@ struct SearchView: View {
 
     private var resultsList: some View {
         List {
+            PadSidebarPageHeading(title: t("sidebar.miniSearch"))
             if let results {
                 // Artists first, as in Apple Music: a name usually means
                 // the artist.
@@ -183,22 +184,25 @@ private struct BrowseGenres: View {
     var body: some View {
         WithPerceptionTracking {
             ScrollView {
-                if let genres, !genres.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        SectionHeader(title: t("table.columns.genres"), route: .genres)
-                            .pageMargins()
-                        TileGrid(minimumWidth: 160) {
-                            WithPerceptionTracking {
-                                ForEach(genres) { genre in
-                                    WithPerceptionTracking {
-                                        GenreLink(genre: genre)
+                VStack(spacing: 0) {
+                    PadSidebarPageHeading(title: t("sidebar.miniSearch"))
+                    if let genres, !genres.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            SectionHeader(title: t("table.columns.genres"), route: .genres)
+                                .pageMargins()
+                            TileGrid(minimumWidth: 160) {
+                                WithPerceptionTracking {
+                                    ForEach(genres) { genre in
+                                        WithPerceptionTracking {
+                                            GenreLink(genre: genre)
+                                        }
                                     }
                                 }
                             }
                         }
+                        .padding(.top, 8)
+                        .padding(.bottom, 24)
                     }
-                    .padding(.top, 8)
-                    .padding(.bottom, 24)
                 }
             }
             .scrollDismissesKeyboard(.immediately)

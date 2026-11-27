@@ -232,9 +232,9 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
   underneath the sidebar. Top-bar mode hides root and list titles
   and subtitles while keeping `AccountButton` on root pages. Sidebar mode
-  shows a leading Poppins title in the content column for Home, Search and
-  Library lists. The same navigation bar reserves space through both modes,
-  so opening the sidebar keeps the top of the page at the same height.
+  shows a leading Poppins heading at the start of the scrolling content for
+  Home, Search and Library lists. Long headings wrap, and the heading scrolls
+  out of view with the page.
   Account access moves to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
   iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses

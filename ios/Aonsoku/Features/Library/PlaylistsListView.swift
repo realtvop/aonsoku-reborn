@@ -15,6 +15,7 @@ struct PlaylistsListView: View {
     var body: some View {
         WithPerceptionTracking {
             List {
+                PadSidebarPageHeading(title: t("sidebar.playlists"))
                 if !isSearching, !playlists.playlists.isEmpty {
                     NewPlaylistRow {
                         router.present(.createPlaylist(songs: []))

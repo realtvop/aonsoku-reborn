@@ -254,16 +254,18 @@ private struct RootPageHeader: ViewModifier {
         WithPerceptionTracking {
             let isPadRegular = chrome?.isPadRegular == true
             let isSidebarMode = isPadRegular && chrome?.isSidebarShown == true
-            let showsLeadingTitle = !isPadRegular || isSidebarMode
             let showsAccountButton = !isSidebarMode
             content
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    if showsLeadingTitle {
+                    if !isPadRegular {
                         ToolbarItem(placement: .navigationBarLeading) {
-                            NavigationPageHeading(title: title)
-                                .fixedSize(horizontal: !isPadRegular, vertical: true)
+                            Text(title)
+                                .displayFont(.largeTitle)
+                                .lineLimit(1)
+                                .fixedSize()
+                                .accessibilityAddTraits(.isHeader)
                         }
                         .appHideSharedBackground()
                     }

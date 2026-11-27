@@ -122,32 +122,35 @@ private struct PadListNavigationChrome: ViewModifier {
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             let isPadRegular = chrome?.isPadRegular == true
-            let showsPageHeading = isPadRegular && chrome?.isSidebarShown == true
             content
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(isPadRegular ? .inline : displayMode)
                 .toolbar(.visible, for: .navigationBar)
-                .toolbar {
-                    if showsPageHeading {
-                        ToolbarItem(placement: .navigationBarLeading) {
-                            NavigationPageHeading(title: title)
-                        }
-                        .appHideSharedBackground()
-                    }
-                }
                 .padTransparentNavigationChrome(suppressesTitle: isPadRegular)
         }
     }
 }
 
-struct NavigationPageHeading: View {
+struct PadSidebarPageHeading: View {
     let title: String
+    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
 
     var body: some View {
-        Text(title)
-            .displayFont(.largeTitle)
-            .lineLimit(1)
-            .accessibilityAddTraits(.isHeader)
+        WithPerceptionTracking {
+            if chrome?.isPadRegular == true, chrome?.isSidebarShown == true {
+                Text(title)
+                    .displayFont(.largeTitle)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .pageMargins()
+                    .padding(.vertical, 8)
+                    .accessibilityAddTraits(.isHeader)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .themedRow(plain: true)
+            }
+        }
     }
 }
 

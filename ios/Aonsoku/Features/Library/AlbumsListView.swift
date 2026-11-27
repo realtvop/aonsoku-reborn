@@ -23,9 +23,12 @@ struct AlbumsListView: View {
             } content: { collection in
                 WithPerceptionTracking {
                     ScrollView {
-                        AlbumGrid(collection: collection, caption: caption)
-                            .padding(.top, 8)
-                            .padding(.bottom, 24)
+                        VStack(spacing: 0) {
+                            PadSidebarPageHeading(title: title)
+                            AlbumGrid(collection: collection, caption: caption)
+                                .padding(.top, 8)
+                                .padding(.bottom, 24)
+                        }
                     }
                     .pagedStates(collection) {
                         if isSearching {

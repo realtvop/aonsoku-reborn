@@ -21,6 +21,7 @@ struct LibraryView: View {
         WithPerceptionTracking {
             ScrollView {
                 VStack(alignment: .leading, spacing: Layout.sectionSpacing) {
+                    PadSidebarPageHeading(title: t("sidebar.library"))
                     VStack(spacing: 2) {
                         ForEach(categories) { category in
                             WithPerceptionTracking {

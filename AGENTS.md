@@ -219,8 +219,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
   underneath the sidebar. Top-bar mode hides root and list
   titles and subtitles while keeping `AccountButton` on root pages. Opening the
-  sidebar shows a leading Poppins title in the content column for Home, Search
-  and Library lists, with the navigation bar kept in layout through both modes.
+  sidebar shows a leading Poppins heading at the start of the scrolling content
+  for Home, Search and Library lists. The heading wraps and scrolls out of view.
   Account access moves to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
   iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses
