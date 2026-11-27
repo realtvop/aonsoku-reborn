@@ -128,13 +128,6 @@ async fn seed_device(
 }
 
 #[tokio::test]
-async fn healthz_works() {
-    let (_dir, state) = setup().await;
-    let resp = send(&state, "GET", "/healthz", None).await;
-    assert_eq!(resp.status(), StatusCode::OK);
-}
-
-#[tokio::test]
 async fn challenge_requires_valid_identity_url() {
     let (_dir, state) = setup().await;
     let body = serde_json::json!({

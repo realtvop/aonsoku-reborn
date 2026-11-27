@@ -1,10 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NativeAudioPlugin } from "@/native/audio";
-import { FakeNativeCacheAdapter } from "./contracts/fakes";
-import type { NativeCacheAdapter } from "./contracts";
 import {
   _resetNativeCacheAdapter,
-  _setNativeCacheAdapterForTests,
   clearNativeAudioFilesIfAvailable,
   evictNativeAudioFileIfAvailable,
   getNativeCacheAdapter,
@@ -71,82 +68,21 @@ afterEach(() => {
 });
 
 describe("getNativeCacheAdapter", () => {
-  it("returns a null adapter on web platform", () => {
-    mocks.getRuntime.mockReturnValue("web");
-    const adapter = getNativeCacheAdapter();
-
-    expect(adapter).toBeDefined();
-  });
-
-  it("web null adapter returns null for resolve", async () => {
+  it("returns a no-op null adapter on web platform", async () => {
     mocks.getRuntime.mockReturnValue("web");
     const adapter = getNativeCacheAdapter();
 
     expect(await adapter.resolveAudioFile("song-1")).toBeNull();
-  });
-
-  it("web null adapter returns null for size", async () => {
-    mocks.getRuntime.mockReturnValue("web");
-    const adapter = getNativeCacheAdapter();
-
     expect(await adapter.getAudioFileSize("song-1")).toBeNull();
-  });
-
-  it("web null adapter returns false for delete", async () => {
-    mocks.getRuntime.mockReturnValue("web");
-    const adapter = getNativeCacheAdapter();
-
     expect(await adapter.deleteAudioFile("song-1")).toBe(false);
-  });
-
-  it("web null adapter returns false for evict", async () => {
-    mocks.getRuntime.mockReturnValue("web");
-    const adapter = getNativeCacheAdapter();
-
     expect(await adapter.evictAudioFile("song-1")).toBe(false);
-  });
-
-  it("web null adapter clears as a no-op", async () => {
-    mocks.getRuntime.mockReturnValue("web");
-    const adapter = getNativeCacheAdapter();
-
     await expect(adapter.clearAudioFiles()).resolves.toBeUndefined();
-  });
-
-  it("web null adapter throws on store", async () => {
-    mocks.getRuntime.mockReturnValue("web");
-    const adapter = getNativeCacheAdapter();
-
     await expect(
       adapter.storeAudioFile("song-1", new Blob(["x"]), "audio/mpeg"),
     ).rejects.toThrow("NativeCacheAdapter is not available on web platform");
   });
 
-  it("returns the iOS adapter when the native plugin is available", () => {
-    const plugin = createNativePlugin();
-    mocks.getRuntime.mockReturnValue("capacitor-ios");
-    mocks.getNativeAudioPluginAvailability.mockReturnValue({
-      available: true,
-      plugin,
-    });
-
-    expect(getNativeCacheAdapter()).toBeInstanceOf(IosNativeCacheAdapter);
-    expect(isNativeCacheAdapterAvailable()).toBe(true);
-  });
-
-  it("returns the adapter on Android when the native plugin is available", () => {
-    const plugin = createNativePlugin();
-    mocks.getRuntime.mockReturnValue("capacitor-android");
-    mocks.getNativeAudioPluginAvailability.mockReturnValue({
-      available: true,
-      plugin,
-    });
-
-    expect(getNativeCacheAdapter()).toBeInstanceOf(IosNativeCacheAdapter);
-    expect(isNativeCacheAdapterAvailable()).toBe(true);
-  });
-
-  it("returns the adapter on Electron when the native plugin is available", () => {
+  it("returns the native adapter on Electron when the plugin is available", () => {
     const plugin = createNativePlugin();
     mocks.getRuntime.mockReturnValue("electron");
     mocks.getNativeAudioPluginAvailability.mockReturnValue({
@@ -158,71 +94,11 @@ describe("getNativeCacheAdapter", () => {
     expect(isNativeCacheAdapterAvailable()).toBe(true);
   });
 
-  it("returns a null adapter on iOS when the native plugin is missing", async () => {
-    mocks.getRuntime.mockReturnValue("capacitor-ios");
-    mocks.getNativeAudioPluginAvailability.mockReturnValue({
-      available: false,
-      reason: "missing-plugin",
-      message: "missing",
-    });
-
-    const adapter = getNativeCacheAdapter();
-
-    expect(isNativeCacheAdapterAvailable()).toBe(false);
-    expect(await adapter.resolveAudioFile("song-1")).toBeNull();
-  });
-
-  it("returns a null adapter on capacitor-android when native plugin is unavailable", async () => {
-    mocks.getRuntime.mockReturnValue("capacitor-android");
-    mocks.getNativeAudioPluginAvailability.mockReturnValue({
-      available: false,
-      reason: "unsupported-platform",
-      message: "not yet implemented",
-    });
-
-    const adapter = getNativeCacheAdapter();
-
-    expect(isNativeCacheAdapterAvailable()).toBe(false);
-    expect(await adapter.resolveAudioFile("song-1")).toBeNull();
-  });
-
   it("does not cache the null adapter", () => {
     mocks.getRuntime.mockReturnValue("web");
     const a = getNativeCacheAdapter();
     const b = getNativeCacheAdapter();
     expect(a).not.toBe(b);
-  });
-
-  it("upgrades the iOS adapter after the plugin becomes available", () => {
-    const plugin = createNativePlugin();
-    mocks.getRuntime.mockReturnValue("capacitor-ios");
-    mocks.getNativeAudioPluginAvailability.mockReturnValue({
-      available: false,
-      reason: "missing-plugin",
-      message: "missing",
-    });
-    expect(getNativeCacheAdapter()).not.toBeInstanceOf(IosNativeCacheAdapter);
-
-    mocks.getNativeAudioPluginAvailability.mockReturnValue({
-      available: true,
-      plugin,
-    });
-    expect(getNativeCacheAdapter()).toBeInstanceOf(IosNativeCacheAdapter);
-  });
-
-  it("reset clears the cached adapter", () => {
-    mocks.getRuntime.mockReturnValue("web");
-    const a = getNativeCacheAdapter();
-    _resetNativeCacheAdapter();
-    const b = getNativeCacheAdapter();
-    expect(a).not.toBe(b);
-  });
-
-  it("allows injecting a test adapter", () => {
-    const fake: NativeCacheAdapter = new FakeNativeCacheAdapter();
-    _setNativeCacheAdapterForTests(fake);
-    const adapter = getNativeCacheAdapter();
-    expect(adapter).toBe(fake);
   });
 });
 

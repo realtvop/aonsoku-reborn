@@ -918,37 +918,17 @@ final class SubsonicAPITests: XCTestCase {
         XCTAssertEqual(lyrics?.title, "Song")
     }
 
-    func testLyricsReturnsNilWhenMissing() async throws {
-        fakeTransport.returnData = Data("""
-            {
-                "subsonic-response": {
-                    "status": "ok"
-                }
-            }
-            """.utf8)
-
-        let lyrics = try await api.lyrics(artist: "Artist", title: "Song")
-
-        XCTAssertNil(lyrics)
-    }
-
-    func testLyricsReturnsNilWhenValueEmpty() async throws {
-        fakeTransport.returnData = Data("""
-            {
-                "subsonic-response": {
-                    "status": "ok",
-                    "lyrics": {
-                        "artist": "Artist",
-                        "title": "Song",
-                        "value": ""
-                    }
-                }
-            }
-            """.utf8)
-
-        let lyrics = try await api.lyrics(artist: "Artist", title: "Song")
-
-        XCTAssertNil(lyrics)
+    func testLyricsReturnsNilWhenMissingOrBlank() async throws {
+        let payloads = [
+            #"{"subsonic-response": {"status": "ok"}}"#,
+            #"{"subsonic-response": {"status": "ok", "lyrics": {"artist": "Artist", "title": "Song", "value": ""}}}"#,
+            #"{"subsonic-response": {"status": "ok", "lyrics": {"artist": "A", "title": "T", "value": " \n "}}}"#,
+        ]
+        for payload in payloads {
+            fakeTransport.returnData = Data(payload.utf8)
+            let lyrics = try await api.lyrics(artist: "Artist", title: "Song")
+            XCTAssertNil(lyrics)
+        }
     }
 
     // MARK: - Structured Lyrics
@@ -993,134 +973,44 @@ final class SubsonicAPITests: XCTestCase {
 
     // MARK: - Error Handling
 
-    func testAuthenticationFailedError() async throws {
-        fakeTransport.returnData = Data("""
-            {
-                "subsonic-response": {
-                    "status": "failed",
-                    "error": {
-                        "code": 40,
-                        "message": "Wrong username or password"
-                    }
-                }
+    func testErrorResponsesMapToExpectedSubsonicAPIErrors() async throws {
+        let cases: [(payload: String, verify: (SubsonicAPIError) -> Bool)] = [
+            (
+                #"{"subsonic-response": {"status": "failed", "error": {"code": 40, "message": "Wrong username or password"}}}"#,
+                { if case .authenticationFailed("Wrong username or password") = $0 { return true }; return false }
+            ),
+            (
+                #"{"subsonic-response": {"status": "failed", "error": {"code": 50, "message": "No stream role"}}}"#,
+                { if case .notAuthorized("No stream role") = $0 { return true }; return false }
+            ),
+            (
+                #"{"subsonic-response": {"status": "failed", "error": {"code": 70, "message": "Album not found"}}}"#,
+                { if case .notFound("Album not found") = $0 { return true }; return false }
+            ),
+            (
+                #"{"subsonic-response": {"status": "failed", "error": {"code": 0, "message": "Unknown method"}}}"#,
+                { if case .unsupported = $0 { return true }; return false }
+            ),
+            (
+                #"{"subsonic-response": {"status": "failed", "error": {"code": 99, "message": "Some error"}}}"#,
+                { if case .server(99, "Some error") = $0 { return true }; return false }
+            ),
+            (
+                #"{"invalid": "response"}"#,
+                { if case .invalidResponse = $0 { return true }; return false }
+            ),
+        ]
+
+        for item in cases {
+            fakeTransport.returnData = Data(item.payload.utf8)
+            do {
+                _ = try await api.ping()
+                XCTFail("Expected SubsonicAPIError for payload: \(item.payload)")
+            } catch let error as SubsonicAPIError {
+                XCTAssertTrue(item.verify(error), "Unexpected SubsonicAPIError: \(error)")
+            } catch {
+                XCTFail("Unexpected error: \(error)")
             }
-            """.utf8)
-
-        do {
-            _ = try await api.ping()
-            XCTFail("Expected authentication error")
-        } catch SubsonicAPIError.authenticationFailed(let message) {
-            XCTAssertEqual(message, "Wrong username or password")
-        } catch {
-            XCTFail("Unexpected error: \(error)")
-        }
-    }
-
-    func testNotAuthorizedError() async throws {
-        fakeTransport.returnData = Data("""
-            {
-                "subsonic-response": {
-                    "status": "failed",
-                    "error": {
-                        "code": 50,
-                        "message": "No stream role"
-                    }
-                }
-            }
-            """.utf8)
-
-        do {
-            _ = try await api.ping()
-            XCTFail("Expected authorization error")
-        } catch SubsonicAPIError.notAuthorized(let message) {
-            XCTAssertEqual(message, "No stream role")
-        } catch {
-            XCTFail("Unexpected error: \(error)")
-        }
-    }
-
-    func testNotFoundError() async throws {
-        fakeTransport.returnData = Data("""
-            {
-                "subsonic-response": {
-                    "status": "failed",
-                    "error": {
-                        "code": 70,
-                        "message": "Album not found"
-                    }
-                }
-            }
-            """.utf8)
-
-        do {
-            _ = try await api.album(id: "missing")
-            XCTFail("Expected not found error")
-        } catch SubsonicAPIError.notFound(let message) {
-            XCTAssertEqual(message, "Album not found")
-        } catch {
-            XCTFail("Unexpected error: \(error)")
-        }
-    }
-
-    func testUnsupportedErrorForUnknownMethod() async throws {
-        fakeTransport.returnData = Data("""
-            {
-                "subsonic-response": {
-                    "status": "failed",
-                    "error": {
-                        "code": 0,
-                        "message": "Unknown method"
-                    }
-                }
-            }
-            """.utf8)
-
-        do {
-            _ = try await api.ping()
-            XCTFail("Expected unsupported error")
-        } catch SubsonicAPIError.unsupported {
-            // Expected
-        } catch {
-            XCTFail("Unexpected error: \(error)")
-        }
-    }
-
-    func testServerErrorForOtherCodes() async throws {
-        fakeTransport.returnData = Data("""
-            {
-                "subsonic-response": {
-                    "status": "failed",
-                    "error": {
-                        "code": 99,
-                        "message": "Some error"
-                    }
-                }
-            }
-            """.utf8)
-
-        do {
-            _ = try await api.ping()
-            XCTFail("Expected server error")
-        } catch SubsonicAPIError.server(let code, let message) {
-            XCTAssertEqual(code, 99)
-            XCTAssertEqual(message, "Some error")
-        } catch {
-            XCTFail("Unexpected error: \(error)")
-        }
-    }
-
-    func testInvalidResponseForMissingEnvelope() async throws {
-        fakeTransport.returnData = Data("""
-            {"invalid": "response"}
-            """.utf8)
-
-        do {
-            _ = try await api.ping()
-            XCTFail("Expected invalid response error")
-        } catch SubsonicAPIError.invalidResponse {
-            // Expected
-        } catch {
-            XCTFail("Unexpected error: \(error)")
         }
     }
 
@@ -1315,16 +1205,6 @@ final class SubsonicAPITests: XCTestCase {
         let playlists = try await api.playlists()
 
         XCTAssertEqual(playlists.map(\.id), ["p1"])
-    }
-
-    func testLyricsReturnsNilForWhitespace() async throws {
-        fakeTransport.returnData = Data("""
-            {"subsonic-response": {"status": "ok", "lyrics": {"artist": "A", "title": "T", "value": " \\n "}}}
-            """.utf8)
-
-        let lyrics = try await api.lyrics(artist: "A", title: "T")
-
-        XCTAssertNil(lyrics)
     }
 
     func testSongsByGenreSendsPagingAndParsesSongs() async throws {

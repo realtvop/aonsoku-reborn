@@ -216,4 +216,20 @@ final class CoordinationTests: XCTestCase {
             isAppInBackground: true
         ))
     }
+
+    func testTargetReadyEnvelopeCarriesFencingState() {
+        let envelope = CoordinationRealtime.buildTargetReadyEnvelope(
+            protocolVersion: 1,
+            transactionId: "tx",
+            generation: 7,
+            snapshotRevision: 12,
+            sourceDeviceId: "source",
+            sessionId: "session"
+        )
+
+        XCTAssertEqual(envelope["type"] as? String, "target_ready")
+        XCTAssertEqual(envelope["generation"] as? Int, 7)
+        XCTAssertEqual(envelope["snapshotRevision"] as? Int, 12)
+        XCTAssertEqual(envelope["sessionId"] as? String, "session")
+    }
 }

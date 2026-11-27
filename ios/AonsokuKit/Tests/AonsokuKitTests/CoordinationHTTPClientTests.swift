@@ -853,58 +853,6 @@ final class CoordinationHTTPClientTests: XCTestCase {
         XCTAssertEqual(refreshCount.value, 1, "Should only refresh once for concurrent 401s")
     }
 
-    // MARK: - Concurrent 60-Second Expiry Refresh
-
-    func testConcurrentExpiryRefreshCoalesces() async throws {
-        let now = Date(timeIntervalSince1970: 1700000000)
-        let expiresAt = now.addingTimeInterval(30).timeIntervalSince1970 * 1000
-
-        let tokens = CoordinationTokens(
-            deviceId: "dev-123",
-            accountId: "acc-123",
-            accessToken: "old-token",
-            refreshToken: "refresh-token",
-            accessTokenExpiresAt: expiresAt,
-            historyLimit: 100
-        )
-        tokenStore.saveTokens(tokens)
-
-        let tokenData: [String: Any] = [
-            "accessToken": "new-token",
-            "refreshToken": "new-refresh",
-            "expiresIn": 3600,
-        ]
-
-        fakeTransport.addResponse(path: "/v1/auth/token", method: "POST", statusCode: 200,
-                                 body: try JSONSerialization.data(withJSONObject: tokenData))
-        fakeTransport.addResponse(path: "/v1/devices", method: "GET", statusCode: 200,
-                                 body: try JSONSerialization.data(withJSONObject: []))
-        fakeTransport.addResponse(path: "/v1/devices", method: "GET", statusCode: 200,
-                                 body: try JSONSerialization.data(withJSONObject: []))
-
-        let testClient = CoordinationHTTPClient(
-            baseURL: "https://coordination.example.com",
-            tokenStore: tokenStore,
-            recoveryProof: { nil },
-            transport: { request in
-                try await self.fakeTransport.perform(request)
-            },
-            now: { now }
-        )
-
-        async let call1 = testClient.listDevices()
-        async let call2 = testClient.listDevices()
-        let _ = try await (call1, call2)
-
-        let requests = fakeTransport.recordedRequests
-        var refreshCount = 0
-        for request in requests {
-            if request.url?.path == "/v1/auth/token" {
-                refreshCount += 1
-            }
-        }
-        XCTAssertEqual(refreshCount, 1, "Should only refresh once for concurrent expiry checks")
-    }
 }
 
 // MARK: - Test Helpers

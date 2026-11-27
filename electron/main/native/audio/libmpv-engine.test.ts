@@ -552,7 +552,7 @@ describe("LibMpvAudioEngine", () => {
     ]);
   });
 
-  it("forwards system media commands as engine events", async () => {
+  it("forwards supported system media commands and ignores unsupported ones", async () => {
     const { engine, events, player } = createHarness();
 
     await engine.load({
@@ -572,6 +572,8 @@ describe("LibMpvAudioEngine", () => {
       data: null,
     });
     player.emit({ type: "system-media-command", name: "seek", data: 42.5 });
+    player.emit({ type: "system-media-command", name: "like", data: null });
+    player.emit({ type: "system-media-command", name: "unknown", data: null });
 
     expect(events).toEqual([
       { type: "systemMediaCommand", command: "play" },
@@ -579,32 +581,6 @@ describe("LibMpvAudioEngine", () => {
       { type: "systemMediaCommand", command: "togglePlayPause" },
       { type: "systemMediaCommand", command: "seek", position: 42.5 },
     ]);
-  });
-
-  it("ignores unsupported system media command names", async () => {
-    const { engine, events, player } = createHarness();
-
-    await engine.load({
-      source: {
-        kind: "stream",
-        target: "https://server/rest/stream?id=song-1",
-      },
-      autoplay: true,
-    });
-    events.length = 0;
-
-    player.emit({
-      type: "system-media-command",
-      name: "like",
-      data: null,
-    });
-    player.emit({
-      type: "system-media-command",
-      name: "unknown",
-      data: null,
-    });
-
-    expect(events).toEqual([]);
   });
 });
 
