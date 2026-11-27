@@ -32,7 +32,8 @@ the same on every platform (see [Design language](#design-language)).
   middle); pages pushed on top set their own title mode. Glyphs Poppins
   lacks, such as CJK, cascade to the system fonts for the preferred
   languages at the same weight. Body text, rows and controls keep the
-  system font.
+  system font. Regular-width iPad follows the title visibility rules in
+  [Navigation and screens](#navigation-and-screens).
 - **Components**: shelves of three tiles with linked titles and adjacent
   vertically centered disclosure chevrons, two-column
   grids, compact song rows (about the web's 56pt) without separators and
@@ -71,9 +72,11 @@ ios/
                          Swift file under ios/Aonsoku needs no project edit.
   Aonsoku/               App target: views, navigation, composition root.
     App/                 @main app, AppDelegate, root and tab views.
+      PadTabBarController.swift  UIKit tab bar and sidebar on iOS 26+ iPad.
     DesignSystem/        Router, theme and typography, artwork, rows,
                          shelves, surfaces, detail chrome, marquee, toasts,
                          formatters.
+      PadNavigationChrome.swift  iPad title visibility and status bar blur.
     Features/<Area>/     One folder per screen family: Account, Album,
                          Artist, Devices, Home, Library, Login, Menus,
                          Player (mini player, Now Playing, lyrics, queue),
@@ -187,14 +190,48 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
 
 ## Navigation and screens
 
-- **Tabs**: Home, Library, Search (`Tab(role: .search)`), each with an
-  independent native navigation stack. Search remains separate from the
-  other tabs; the system owns minimization on scroll and all transitions.
-  `SearchView` owns its text/query state and native `searchable` field with
-  default system placement and activation. No forced bottom placement or
-  tab-selection search activation is applied. Typing retains the 500ms
-  debounce; submitting searches immediately. iPad uses the adaptable sidebar.
-- **Mini player**: the system `tabViewBottomAccessory` contains only a
+- **Tabs and search.** iPhone uses SwiftUI `TabView` with Home, Library and
+  Search, each with its own navigation stack. On iOS 26+, SwiftUI uses a
+  search-role tab and native minimization on scroll. `SearchView` owns its query
+  and native `searchable` field with system placement and activation. Typing
+  debounces by 500ms, and submitting searches immediately.
+- **iPad sidebar.** On iOS 26+, `PadTabBarController` hosts a UIKit
+  `UITabBarController` in `.tabSidebar` mode. Home, Library and Search stay in
+  the top tab bar and are the three tabs in compact width. At regular width,
+  opening the sidebar hides the standalone Library overview row and shows
+  desktop-style Library category and Playlists sections. The Playlists section
+  has a Create Playlist action and playlist context menus. Owned playlists
+  also have Edit and Delete swipe actions in the UIKit sidebar. Opening that
+  sidebar from the Library overview root selects the last Library category.
+  Opening it over a pushed Library page keeps that page visible. Regular-width
+  iPad on iOS 16–18 uses `NavigationSplitView` with the same sections, Create
+  Playlist action and playlist context menus. Compact windows on those versions
+  use classic tabs.
+- **iPad routing.** In the iOS 26+ top bar, the active sidebar category or
+  playlist appears as a selected tab immediately to the left of Search.
+  A pushed page uses that slot for a temporary tab titled with the current
+  page, keeping its existing navigation stack. In both sidebar implementations,
+  links to known playlists and top-level Library categories select the
+  corresponding sidebar row. Back from that destination's root returns to
+  the exact source stack until a manual tab selection clears the history.
+  Unlisted playlists open in the source stack. Resizing to compact width
+  transfers the selected sidebar destination and its pushed pages into Library.
+- **iPad navigation chrome.** `MainTabView` owns `PadNavigationChromeState`
+  and layers the root `StatusBarBlurOverlay` beneath Now Playing. The blur
+  covers only the status bar area, sized by the root's top safe-area inset.
+  At regular width, root, Library list and detail pages hide the navigation
+  bar background and the iOS 26+ top scroll edge effect, preserving the
+  bottom effect for `PadPlayerBar`. Root and list titles and subtitles appear
+  with the sidebar open and are hidden in top-bar mode. Album, artist and
+  playlist detail bars show only navigation controls in both modes and keep
+  the toolbar color scheme matched to the header.
+- **Home scroll on iPad.** On iOS 26+ at regular width in top-bar mode, the
+  Home root hides both the top tab bar and navigation bar after scrolling more
+  than 24pt from the top and restores them at 12pt or less. The calculation
+  keeps the visible top inset as its baseline while hidden, and the navigation
+  bar stays in layout. Leaving the Home root, opening the sidebar or entering
+  compact width restores both bars.
+- **Mini player**: the system bottom accessory contains only a
   layout marker; its native glass host is hidden. Its inline/expanded
   presentation-layer geometry, sampled by a passive `UIUpdateLink`, positions
   the actual mini controls inside `NowPlayingPresentation`, the same persistent
@@ -246,16 +283,15 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   column leaves out a sidebar shown beside the page, even where the page
   extends beneath it and only its safe area is inset. A sidebar floating over
   the page (portrait) has the bar drop below the window until it closes, so
-  the bar never draws over the sidebar. UIKit announces no change to the iOS
-  26 tab sidebar, so a passive update link reads it on frames the window
-  already renders; earlier systems read the split view's column visibility.
+  the bar never draws over the sidebar. The UIKit sidebar delegate and the
+  earlier split view's column visibility report through
+  `PadNavigationChromeState`.
   The presentation host draws the bar inside the same glass surface, background
   and single cover as the mini player, so opening and closing morph between
   the capsule and the full screen in the same way. `PadPlayerBarLayout` is the
   one geometry source for the bar and the cover's compact destination.
-  iOS 26.1+ removes the bottom accessory while the bar is used; iOS 26.0 keeps
-  it hidden and silent. Compact iPad windows (Slide Over, narrow splits) keep
-  the accessory mini player.
+  On iOS 26+, `PadTabBarController` removes the bottom accessory at regular
+  width and supplies it for the mini player at compact width.
 - **Now Playing**: one opaque color blending the cover palette with the dark
   theme background, shared by all pages and pinned queue headers. The compact
   queue matches the progress bar's width, extends directly to the top of the scrubber,
@@ -428,11 +464,9 @@ frame sampling and snapping use UIUpdateLink on iOS 18+ and CADisplayLink on
 older systems. iOS 16 uses native page tabs for the featured carousel and
 ordinary horizontal scrolling for shelves; newer systems retain aligned snaps.
 
-On iOS 26, navigation retains the search-role tab, system bottom accessory and
-automatic tab-bar minimization. Earlier iPhones use classic tabs; iPad uses
-NavigationSplitView. Each legacy navigation stack reserves a mini-player inset
-above the tab bar (the floating player bar's slot on iPad in regular width)
-and only the selected stack publishes its geometry. The same
+Before iOS 26, classic tabs use a layout-only mini-player inset and
+regular-width iPad stacks reserve the floating player bar's slot. Only the
+selected stack publishes its geometry. The same
 NowPlayingPresentation and single PlayerArtwork are used on every version.
 iOS 16 transition cleanup follows animatable progress instead of a timer, with
 the same interrupted-transition revision guards. Native concentric corners are

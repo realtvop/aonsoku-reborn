@@ -179,42 +179,40 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   theme-colored separators aligned with their titles and full-width lines at
   each song list's start and end; album headers,
   disc labels, loading states and recommendations hide their separators.
-  On iOS 26, iPhone keeps the SwiftUI Home, Library and search-role tabs,
-  scroll-down minimization and the native bottom accessory. iPad uses
-  `PadTabBarController` in UIKit sidebar mode. Home, the Library overview and
-  Search appear in the top tab bar and in compact windows. At regular width,
-  UIKit shows the selected sidebar category or playlist before Search when the
-  sidebar is closed. A pushed page instead gets one temporary title tab in
-  that slot. Its container borrows the tab's existing navigation host and
-  returns it when the sidebar opens, the page pops, or the selection changes.
-  UIKit's remembered sidebar-only item is hidden while another page owns that
-  slot. The sidebar has Library category and playlist sections, with UIKit
-  navigation controllers that display each selected child's SwiftUI stack.
-  Opening it from the Library overview root selects the last Library category.
-  Opening it over a pushed Library page preserves that page and hides the overview row.
-  Playlist tabs and their hosting controllers are cached by playlist ID.
-  Earlier iPads use the same sections in a regular-width NavigationSplitView.
-  In both sidebars, known playlist links and top-level Library links select
-  the corresponding row. The destination root can return to the exact source
-  stack until a manual tab selection clears that return history. Unlisted
-  playlists stay in the source stack.
-  Earlier iPhones and compact windows use classic tabs with layout-only
-  mini-player insets. `Router` stores a separate path per tab and transfers
-  a selected sidebar destination and its pushed routes to Library when an
-  iPad window becomes compact. Only the selected stack publishes the artwork
-  destination. `SearchView` owns its text/query state and native `searchable`
-  field. Typing debounces and submitting searches immediately.
+  On iOS 26+, iPhone uses SwiftUI `TabView` with a search-role tab, scroll-down
+  minimization and the native bottom accessory. iPad uses
+  `PadTabBarController` in UIKit `.tabSidebar` mode. Home, Library and Search
+  stay in the top bar and in compact windows. In top-bar mode, the active
+  sidebar category or playlist appears immediately before Search. A pushed
+  page uses that slot for a temporary title tab with the existing stack.
+  The open sidebar hides the Library overview row and shows Library categories
+  and Playlists, including Create Playlist, playlist context menus and swipe
+  actions for owned playlists. Opening it from the Library overview root
+  selects the last Library category. Opening it over a pushed Library page
+  preserves that page. Playlist tabs and hosts are cached by playlist ID.
+  On iOS 16–18, regular-width iPad uses `NavigationSplitView` with matching
+  sections, while iPhones and compact iPad windows use classic tabs with
+  layout-only mini-player insets.
+  In both sidebars, known playlist and top-level Library links select the
+  corresponding row. Back from the destination root restores the source stack
+  until manual tab selection clears that history. `Router` keeps a path per
+  tab and transfers the selected sidebar stack into Library at compact width.
+  Only the selected stack publishes the artwork destination. `SearchView`
+  owns its query and native `searchable` field. Typing debounces and submitting
+  searches immediately.
   `MainTabView` hosts `PadNavigationChromeState` outside the navigation stacks.
-  On regular-width iPad, its material overlay uses the root's top safe-area
-  inset and sits beneath Now Playing. Root, Library list and detail pages hide
-  their navigation background and top scroll edge effect. Root and list titles
-  and subtitles appear only with the sidebar open. Album, artist and playlist
-  details keep their controls and choose a toolbar color scheme for the header.
-  On iOS 26, Home hides the top tab bar and moves its navigation bar out of
-  sight after 24pt of scrolling, then restores both within 12pt of the top.
-  It keeps the visible top inset as its baseline while hidden and leaves the
-  navigation bar in layout. Leaving Home root, opening the sidebar or entering
-  compact width restores the bars.
+  At regular iPad width, the root `StatusBarBlurOverlay` uses the top
+  safe-area inset and sits beneath Now Playing. Root, Library list and
+  detail pages hide the navigation bar background and the iOS 26+ top scroll
+  edge effect, preserving the bottom effect for `PadPlayerBar`. Root and list
+  titles and subtitles appear only with the sidebar open. Album, artist and
+  playlist detail bars show only navigation controls in both modes and keep a
+  header-aware toolbar color scheme.
+  On iOS 26+ in top-bar mode, Home root hides the top tab bar and navigation
+  bar beyond 24pt of scroll and restores them at 12pt or less. The visible top
+  inset stays the baseline while hidden, and the navigation bar stays in
+  layout. Leaving Home root, opening the sidebar or entering compact width
+  restores both bars.
   On iPad in regular width (`MainTabView.usesPadBar`) the collapsed player is
   `PadPlayerBar`, a floating Liquid Glass bar after Apple Music's iPad bar
   rather than the accessory mini player: Shuffle/Previous/Play/Next/Repeat,
