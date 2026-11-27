@@ -25,11 +25,14 @@ struct PadTabBarController: UIViewControllerRepresentable {
     }
 
     func makeUIViewController(context: Context) -> UITabBarController {
-        let controller = UITabBarController()
+        let controller = AdaptivePadTabBarController()
         controller.view.backgroundColor = .clear
         controller.mode = .tabSidebar
         controller.sidebar.delegate = context.coordinator
         controller.delegate = context.coordinator
+        controller.onHorizontalSizeClassChange = { [weak coordinator = context.coordinator] controller in
+            coordinator?.handleHorizontalSizeClassChange(in: controller)
+        }
         return controller
     }
 
@@ -57,9 +60,11 @@ struct PadTabBarController: UIViewControllerRepresentable {
             return tab
         }()
         private var accessory: UITabAccessory?
+        private var accessoryMarker: PlayerAccessoryMarkerView?
         private var sidebarBottomBarHost: UIHostingController<PadHostedContent<SidebarAccountBar>>?
         private var transformedChromeViews: [WeakViewBox] = []
         private var appliedHomeScrollOffset: CGFloat = 0
+        private var pendingSyncTask: Task<Void, Never>?
         private var isSynchronizing = false
 
         private struct WeakViewBox {
@@ -98,9 +103,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 let accountHost = makeHost(SidebarAccountBar())
                 accountHost.sizingOptions = .intrinsicContentSize
                 accountHost.view.backgroundColor = .clear
-                controller.addChild(accountHost)
                 controller.sidebar.bottomBarView = accountHost.view
-                accountHost.didMove(toParent: controller)
                 sidebarBottomBarHost = accountHost
             }
             updateSidebarItems(languageChanged: languageChanged)
@@ -225,29 +228,40 @@ struct PadTabBarController: UIViewControllerRepresentable {
         }
 
         private func updateAccessory(in controller: UITabBarController) {
-            let usesPadBar = configuration.usesPadBar
+            let usesPadBar = !isCompact(in: controller)
             let behavior: UITabBarController.MinimizeBehavior = usesPadBar ? .never : .onScrollDown
             if controller.tabBarMinimizeBehavior != behavior { controller.tabBarMinimizeBehavior = behavior }
             if usesPadBar {
+                accessoryMarker?.update(isInline: nil, isEnabled: false) { _ in }
                 if controller.bottomAccessory != nil { controller.bottomAccessory = nil }
                 return
             }
-            if accessory == nil {
-                let host = makeHost(PlayerAccessorySlot(publishes: true, usesUIKitPlacement: true))
-                host.sizingOptions = .intrinsicContentSize
-                controller.addChild(host)
-                host.view.backgroundColor = .clear
-                host.view.isUserInteractionEnabled = false
-                accessory = UITabAccessory(contentView: host.view)
-                controller.bottomAccessory = accessory
-                host.didMove(toParent: controller)
-            } else if controller.bottomAccessory !== accessory {
+            let presentation = configuration.presentation
+            let onChange: (PlayerAccessoryLayout) -> Void = { [weak presentation] layout in
+                presentation?.accessory = layout
+            }
+            if let accessoryMarker, let accessory {
+                accessoryMarker.update(isInline: nil, isEnabled: true, onChange: onChange)
+                if controller.bottomAccessory !== accessory {
+                    controller.bottomAccessory = accessory
+                }
+            } else {
+                let previous = presentation.accessory?.style == .mini ? presentation.accessory : nil
+                let marker = PlayerAccessoryMarkerView(
+                    isInline: nil, isEnabled: true, previousLayout: previous, onChange: onChange
+                )
+                marker.backgroundColor = .clear
+                let accessory = UITabAccessory(contentView: marker)
+                accessoryMarker = marker
+                self.accessory = accessory
                 controller.bottomAccessory = accessory
             }
         }
 
         private func isCompact(in controller: UITabBarController) -> Bool {
-            configuration.isCompact || controller.traitCollection.horizontalSizeClass == .compact
+            let sizeClass = controller.traitCollection.horizontalSizeClass
+            if sizeClass != .unspecified { return sizeClass == .compact }
+            return configuration.isCompact || !configuration.usesPadBar
         }
 
         private func isSidebarShown(in controller: UITabBarController) -> Bool {
@@ -346,13 +360,14 @@ struct PadTabBarController: UIViewControllerRepresentable {
         }
 
         private func synchronizeSelection(in controller: UITabBarController, from selection: AppTab) {
+            let compact = isCompact(in: controller)
             let showSidebar = isSidebarShown(in: controller)
             let page = visibleSelection(selection, in: controller)
             let library = tabs[.library]
             if !showSidebar, library?.isHidden == true { library?.isHidden = false }
 
             let selectedTab: UITab?
-            if !showSidebar, !isCompact(in: controller), page == selection, page == configuration.selectedTab,
+            if !showSidebar, !compact, page == selection, page == configuration.selectedTab,
                let title = configuration.currentPageTitle {
                 if currentPageTab.title != title { currentPageTab.title = title }
                 if currentPageTab.isHidden { currentPageTab.isHidden = false }
@@ -377,7 +392,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             if controller.selectedTab !== selectedTab { controller.selectedTab = selectedTab }
             if selectedTab !== currentPageTab, !currentPageTab.isHidden { currentPageTab.isHidden = true }
             if showSidebar, library?.isHidden == false { library?.isHidden = true }
-            if let previousSidebarTab, previousSidebarTab !== selectedTab {
+            if !compact, let previousSidebarTab, previousSidebarTab !== selectedTab {
                 // UIKit remembers the last sidebar-only selection in the top bar.
                 // Suppress that projection until a new sidebar tab takes its place.
                 let hide = !showSidebar && lastSidebarTab === previousSidebarTab
@@ -417,23 +432,44 @@ struct PadTabBarController: UIViewControllerRepresentable {
             }
         }
 
+        func handleHorizontalSizeClassChange(in controller: UITabBarController) {
+            scheduleSynchronize(in: controller, animatedHomeChrome: true)
+        }
+
+        private func scheduleSynchronize(in controller: UITabBarController, animatedHomeChrome: Bool = false) {
+            pendingSyncTask?.cancel()
+            pendingSyncTask = Task { @MainActor [weak self, weak controller] in
+                guard let self, let controller, !Task.isCancelled else { return }
+                self.pendingSyncTask = nil
+                self.synchronizeFromUIKit(in: controller, animatedHomeChrome: animatedHomeChrome)
+            }
+        }
+
+        private func synchronizeFromUIKit(in controller: UITabBarController, animatedHomeChrome: Bool) {
+            guard !isSynchronizing else { return }
+            isSynchronizing = true
+            defer { isSynchronizing = false }
+            let compact = isCompact(in: controller)
+            if !compact, isSidebarShown(in: controller), router.selectedTab == .library, router.currentPath.isEmpty {
+                let last = router.lastLibraryTab
+                router.select(tabs[last].map(libraryGroup.children.contains) == true ? last : .albums, resetPaths: true)
+            }
+            let selection = router.selectedTab
+            updateAccessory(in: controller)
+            updateHomeChrome(in: controller, animated: animatedHomeChrome)
+            synchronizeSelection(in: controller, from: selection)
+            publishSidebarState(in: controller)
+            // MainTabView transfers the path when entering compact width.
+            if !compact { publishSelection(from: selection, in: controller) }
+        }
+
         func tabBarController(
             _ tabBarController: UITabBarController, sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar,
             animator: any UITabBarController.Sidebar.Animating
         ) {
             guard !isSynchronizing else { return }
-            isSynchronizing = true
-            defer { isSynchronizing = false }
-            if isSidebarShown(in: tabBarController), router.selectedTab == .library, router.currentPath.isEmpty {
-                let last = router.lastLibraryTab
-                router.select(tabs[last].map(libraryGroup.children.contains) == true ? last : .albums, resetPaths: true)
-            }
-            let selection = router.selectedTab
             updateHomeChrome(in: tabBarController, animated: true)
-            synchronizeSelection(in: tabBarController, from: selection)
-            publishSidebarState(in: tabBarController)
-            // MainTabView transfers the path when entering compact width.
-            if !isCompact(in: tabBarController) { publishSelection(from: selection, in: tabBarController) }
+            scheduleSynchronize(in: tabBarController, animatedHomeChrome: true)
         }
 
         func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
@@ -450,9 +486,10 @@ struct PadTabBarController: UIViewControllerRepresentable {
             _ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?
         ) {
             guard !isSynchronizing, let page = selectedTab.userInfo as? AppTab else { return }
+            if currentPageHost != nil, selectedTab !== currentPageTab { restoreCurrentPageHost() }
             // UIKit can update its traits before SwiftUI transfers the sidebar stack.
             guard !isCompact(in: tabBarController) || !router.selectedTab.isSidebarOnly else { return }
-            if currentPageHost != nil { restoreCurrentPageHost() }
+            if previousTab === currentPageTab, page == router.selectedTab { return }
             router.select(page, resetPaths: !isCompact(in: tabBarController))
         }
 
@@ -553,5 +590,22 @@ private struct PadHostedContent<Content: View>: View {
                 // A standalone hosting controller defaults to a background scene phase.
                 .environment(\.scenePhase, windowState.scenePhase)
         }
+    }
+}
+
+@available(iOS 26, *)
+private final class AdaptivePadTabBarController: UITabBarController {
+    var onHorizontalSizeClassChange: ((UITabBarController) -> Void)?
+
+    init() {
+        super.init(nibName: nil, bundle: nil)
+        registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: AdaptivePadTabBarController, _) in
+            controller.onHorizontalSizeClassChange?(controller)
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
 }

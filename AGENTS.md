@@ -239,9 +239,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   layout is `isCovered` and the bar drops below the window. UIKit's sidebar
   delegate and the legacy split view's column visibility both report through
   `PadNavigationChromeState`.
-  On iOS 26 and later, the UIKit controller supplies a layout-only
-  `PlayerAccessorySlot` in compact width and removes the accessory in regular
-  width. The UIKit slot reads its placement from UIKit view traits.
+  On iOS 26 and later, `PadTabBarController` attaches a layout-only
+  `PlayerAccessoryMarkerView` directly in `UITabAccessory` in compact width
+  and removes the accessory in regular width, without adding non-tab child
+  `UIHostingController`s to `UITabBarController`; horizontal size-class and
+  sidebar-visibility transitions defer synchronization to a main-actor task.
+  The UIKit marker reads its placement from UIKit view traits.
   `PadPlayerBarLayout`
   is the bar's only geometry source: the bar and the presentation host's
   compact artwork frame both read it, never a measured view.

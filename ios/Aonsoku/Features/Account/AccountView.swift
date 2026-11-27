@@ -251,29 +251,15 @@ private struct RootPageHeader: ViewModifier {
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            if chrome?.isPadRegular == true && chrome?.isSidebarShown == true {
-                content
-                    .navigationTitle(title)
-                    .navigationBarTitleDisplayMode(.large)
-                    .padTransparentNavigationChrome(suppressesTitle: false)
-            } else if chrome?.isTopBarMode == true {
-                content
-                    .navigationTitle(title)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .navigationBarTrailing) {
-                            WithPerceptionTracking {
-                                AccountButton()
-                            }
-                        }
-                        .appHideSharedBackground()
-                    }
-                    .padTransparentNavigationChrome(suppressesTitle: true)
-            } else {
-                content
-                    .navigationTitle(title)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
+            let isPadRegular = chrome?.isPadRegular == true
+            let isSidebarMode = isPadRegular && chrome?.isSidebarShown == true
+            let showsLeadingTitle = !isPadRegular
+            let showsAccountButton = !isSidebarMode
+            content
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(isSidebarMode ? .large : .inline)
+                .toolbar {
+                    if showsLeadingTitle {
                         ToolbarItem(placement: .navigationBarLeading) {
                             WithPerceptionTracking {
                                 // At its ideal width, the bar can move the title to overflow.
@@ -285,6 +271,8 @@ private struct RootPageHeader: ViewModifier {
                             }
                         }
                         .appHideSharedBackground()
+                    }
+                    if showsAccountButton {
                         ToolbarItem(placement: .navigationBarTrailing) {
                             WithPerceptionTracking {
                                 AccountButton()
@@ -292,8 +280,10 @@ private struct RootPageHeader: ViewModifier {
                         }
                         .appHideSharedBackground()
                     }
-                    .appHideNavigationTitle()
-            }
+                }
+                .appSoftScrollEdgeEffect(for: .top, isEnabled: isPadRegular)
+                .appHideNavigationBarBackground(isPadRegular)
+                .appHideNavigationTitle(!isSidebarMode)
         }
     }
 }

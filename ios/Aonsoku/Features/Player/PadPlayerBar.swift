@@ -125,6 +125,10 @@ private struct PadPlayerColumnProbe: UIViewRepresentable {
         view.update(isActive: isActive, isSidebarShown: isSidebarShown, onChange: onChange)
     }
 
+    static func dismantleUIView(_ view: ProbeView, coordinator: ()) {
+        view.invalidate()
+    }
+
     final class ProbeView: UIView {
         private var isActive: Bool
         private var isSidebarShown: Bool
@@ -141,6 +145,12 @@ private struct PadPlayerColumnProbe: UIViewRepresentable {
         }
 
         required init?(coder: NSCoder) { nil }
+
+        func invalidate() {
+            isActive = false
+            onChange = { _ in }
+            lastMeasurement = nil
+        }
 
         func update(isActive: Bool, isSidebarShown: Bool, onChange: @escaping (Measurement) -> Void) {
             let activeChanged = self.isActive != isActive
@@ -193,6 +203,7 @@ private struct PadPlayerColumnProbe: UIViewRepresentable {
             let column: CGRect
             let isCovered: Bool
             if #available(iOS 26, *), let tabs {
+                guard tabs.traitCollection.horizontalSizeClass == .regular else { return }
                 let contentInWindow = tabs.view.convert(tabs.contentLayoutGuide.layoutFrame, to: window)
                 if contentInWindow.width > 0 {
                     column = CGRect(

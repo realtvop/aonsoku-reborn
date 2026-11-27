@@ -101,7 +101,12 @@ private struct PadNavigationChromeHost: ViewModifier {
         content
             .environment(chrome)
             .appOnChange(of: sizeClass, initial: true) { _, sizeClass in
-                chrome.isPadRegular = UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular
+                let isPadRegular = UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular
+                chrome.isPadRegular = isPadRegular
+                if !isPadRegular {
+                    if chrome.isSidebarShown { chrome.isSidebarShown = false }
+                    if chrome.homeScrollOffset != 0 { chrome.homeScrollOffset = 0 }
+                }
             }
     }
 }
@@ -127,14 +132,11 @@ private struct PadTransparentNavigationChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            if chrome?.isPadRegular == true {
-                content
-                    .appSoftScrollEdgeEffect(for: .top)
-                    .appHideNavigationBarBackground()
-                    .appHideNavigationTitle(suppressesTitle)
-            } else {
-                content
-            }
+            let isPadRegular = chrome?.isPadRegular == true
+            content
+                .appSoftScrollEdgeEffect(for: .top, isEnabled: isPadRegular)
+                .appHideNavigationBarBackground(isPadRegular)
+                .appHideNavigationTitle(isPadRegular && suppressesTitle)
         }
     }
 }
