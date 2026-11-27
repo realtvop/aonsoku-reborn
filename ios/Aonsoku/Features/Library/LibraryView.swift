@@ -26,7 +26,7 @@ struct LibraryView: View {
                             WithPerceptionTracking {
                                 Button {
                                     if let route = category.tab.sidebarRoute(preferences: app.services.preferences) {
-                                        router.navigate(to: route)
+                                        router.navigate(to: route, sidebarDestination: category.tab)
                                     }
                                 } label: {
                                     LibraryRow(title: t(category.titleKey)) {

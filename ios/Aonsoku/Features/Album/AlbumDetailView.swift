@@ -109,6 +109,7 @@ struct AlbumDetailView: View {
             .artworkPalette(album?.coverArt, into: $palette)
             .detailBand(palette, headerHeight: headerHeight)
             .themedBackground()
+            .padPageTitle(album?.name)
             .scrollRevealedTitle(
                 album?.name ?? "",
                 threshold: sizeClass == .regular ? 220 : 330,

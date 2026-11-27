@@ -27,7 +27,8 @@ struct MainTabView: View {
                     if isPad {
                         PadTabBarController(
                             app: app, router: router, presentation: presentation, padChrome: padChrome,
-                            selectedTab: router.selectedTab, isCompact: sizeClass == .compact,
+                            selectedTab: router.selectedTab, currentPageTitle: currentPageTitle,
+                            isCompact: sizeClass == .compact,
                             usesPadBar: usesPadBar, windowState: windowState,
                             categories: libraryCategories, playlists: playlists.playlists,
                             language: t.language
@@ -48,6 +49,9 @@ struct MainTabView: View {
             .task { await playlists.loadIfNeeded() }
             .appOnChange(of: scenePhase, initial: true) { _, phase in
                 if isPad { windowState.scenePhase = phase }
+            }
+            .appOnChange(of: sidebarDestinations, initial: true) { _, destinations in
+                router.sidebarDestinations = destinations
             }
             .appOnChange(of: sizeClass, initial: true) { _, sizeClass in
                 if isPad, sizeClass == .compact {
@@ -150,6 +154,16 @@ struct MainTabView: View {
         LibraryCategory.visible(hideRadios: settings.settings.content.hideRadiosSection)
     }
 
+    private var sidebarDestinations: Set<AppTab> {
+        guard usesPadBar else { return [] }
+        return Set(libraryCategories.map(\.tab) + playlists.playlists.map { .playlist(id: $0.id) })
+    }
+
+    private var currentPageTitle: String? {
+        guard usesPadBar, let route = router.currentPath.last else { return nil }
+        return padChrome.pageTitle(for: route) ?? route.padPageTitle(t, playlists: playlists.playlists)
+    }
+
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     /// iPad in regular width floats its own player bar over the content
@@ -189,7 +203,7 @@ struct AppTabStack: View {
             let _ = router.path(for: tab)
             NavigationStack(path: router.binding(for: tab)) {
                 WithPerceptionTracking {
-                    root.appDestinations()
+                    root.appDestinations(in: tab)
                 }
             }
             .playerAccessorySlot(
@@ -209,7 +223,21 @@ struct AppTabStack: View {
         case .search: SearchView()
         default:
             if let route = tab.sidebarRoute(preferences: app.services.preferences) {
+                let canGoBack = router.canReturnFromSidebarTab(tab)
+                let backTitle = app.localizer("navigation.back")
                 RouteView(route: route)
+                    .toolbar {
+                        if canGoBack {
+                            ToolbarItem(placement: .navigationBarLeading) {
+                                Button {
+                                    router.returnToSidebarOrigin()
+                                } label: {
+                                    Label(backTitle, systemImage: "chevron.backward")
+                                        .labelStyle(.iconOnly)
+                                }
+                            }
+                        }
+                    }
             }
         }
     }

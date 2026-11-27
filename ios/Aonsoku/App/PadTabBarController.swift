@@ -11,6 +11,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
     let presentation: PlayerPresentationState
     let padChrome: PadNavigationChromeState
     let selectedTab: AppTab
+    let currentPageTitle: String?
     let isCompact: Bool
     let usesPadBar: Bool
     let windowState: TabWindowState
@@ -38,9 +39,21 @@ struct PadTabBarController: UIViewControllerRepresentable {
     final class Coordinator: NSObject, UITabBarControllerDelegate, UITabBarController.Sidebar.Delegate {
         private var configuration: PadTabBarController
         private var tabs: [AppTab: UITab] = [:]
-        private var hosts: [AppTab: UIHostingController<PadHostedContent<AppTabStack>>] = [:]
+        private typealias TabHost = (container: UIViewController, content: UIViewController)
+        private var hosts: [AppTab: TabHost] = [:]
         private let libraryGroup = Coordinator.makeGroup("section.library")
         private let playlistsGroup = Coordinator.makeGroup("section.playlists")
+        private var lastSidebarTab: UITab?
+        private let currentPageContainer = UIViewController()
+        private var currentPageHost: AppTab?
+        private lazy var currentPageTab: UITab = {
+            let tab = UITab(title: "", image: nil, identifier: "current-page") { [currentPageContainer] _ in
+                currentPageContainer
+            }
+            tab.preferredPlacement = .fixed
+            tab.isHidden = true
+            return tab
+        }()
         private var accessory: UITabAccessory?
         private var isSynchronizing = false
 
@@ -63,14 +76,14 @@ struct PadTabBarController: UIViewControllerRepresentable {
                     .library, identifier: "library", title: t("sidebar.library"), symbol: "books.vertical.fill"
                 )
                 let search = UISearchTab { [weak self] _ in
-                    self?.host(for: .search) ?? UIViewController()
+                    self?.host(for: .search).container ?? UIViewController()
                 }
                 search.automaticallyActivatesSearch = false
                 search.title = t("sidebar.miniSearch")
                 search.userInfo = AppTab.search
                 tabs[.search] = search
                 controller.compactTabIdentifiers = [home.identifier, library.identifier, search.identifier]
-                controller.tabs = [home, library, libraryGroup, playlistsGroup, search]
+                controller.tabs = [home, library, libraryGroup, playlistsGroup, currentPageTab, search]
             }
             updateSidebarItems(languageChanged: languageChanged)
             updateAccessory(in: controller)
@@ -86,6 +99,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
             group.preferredPlacement = .sidebarOnly
             group.sidebarAppearance = .rootSection
             group.isSidebarDestination = false
+            let navigation = UINavigationController()
+            navigation.setNavigationBarHidden(true, animated: false)
+            group.managingNavigationController = navigation
             return group
         }
 
@@ -120,6 +136,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 playlistsGroup.children = playlists
                 for tab in removed {
                     guard let page = tab.userInfo as? AppTab else { continue }
+                    if currentPageHost == page { restoreCurrentPageHost() }
+                    if lastSidebarTab === tab { lastSidebarTab = nil }
                     tabs.removeValue(forKey: page)
                     hosts.removeValue(forKey: page)
                 }
@@ -132,7 +150,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 return tab
             }
             let tab = UITab(title: title, image: UIImage(systemName: symbol), identifier: identifier) {
-                [weak self] _ in self?.host(for: page) ?? UIViewController()
+                [weak self] _ in self?.host(for: page).container ?? UIViewController()
             }
             tab.userInfo = page
             tab.preferredPlacement = page.isSidebarOnly ? .sidebarOnly : .fixed
@@ -140,11 +158,41 @@ struct PadTabBarController: UIViewControllerRepresentable {
             return tab
         }
 
-        private func host(for page: AppTab) -> UIHostingController<PadHostedContent<AppTabStack>> {
+        private func host(for page: AppTab) -> TabHost {
             if let host = hosts[page] { return host }
-            let host = makeHost(AppTabStack(tab: page, windowState: configuration.windowState))
-            hosts[page] = host
-            return host
+            let container = UIViewController()
+            let content = makeHost(AppTabStack(tab: page, windowState: configuration.windowState))
+            hosts[page] = (container, content)
+            mount(content, in: container)
+            return (container, content)
+        }
+
+        /// Each UITab needs its own controller. Move the existing SwiftUI host
+        /// between those containers so its NavigationStack and Back gesture survive.
+        private func mount(_ content: UIViewController, in container: UIViewController) {
+            if content.parent != nil {
+                content.willMove(toParent: nil)
+                content.view.removeFromSuperview()
+                content.removeFromParent()
+            }
+            container.addChild(content)
+            let view: UIView = content.view
+            view.translatesAutoresizingMaskIntoConstraints = false
+            container.view.addSubview(view)
+            NSLayoutConstraint.activate([
+                view.leadingAnchor.constraint(equalTo: container.view.leadingAnchor),
+                view.trailingAnchor.constraint(equalTo: container.view.trailingAnchor),
+                view.topAnchor.constraint(equalTo: container.view.topAnchor),
+                view.bottomAnchor.constraint(equalTo: container.view.bottomAnchor)
+            ])
+            content.didMove(toParent: container)
+        }
+
+        private func restoreCurrentPageHost() {
+            if let page = currentPageHost, let host = hosts[page] {
+                mount(host.content, in: host.container)
+            }
+            currentPageHost = nil
         }
 
         private func makeHost<Content: View>(_ content: Content) -> UIHostingController<PadHostedContent<Content>> {
@@ -187,11 +235,6 @@ struct PadTabBarController: UIViewControllerRepresentable {
 
         private func visibleSelection(_ selection: AppTab, in controller: UITabBarController) -> AppTab {
             if isCompact(in: controller) && selection.isSidebarOnly { return .library }
-            if selection == .library && isSidebarShown(in: controller) {
-                let last = router.lastLibraryTab
-                if let tab = tabs[last], libraryGroup.children.contains(tab) { return last }
-                return .albums
-            }
             if let tab = tabs[selection], controller.tab(forIdentifier: tab.identifier) === tab {
                 return selection
             }
@@ -203,9 +246,39 @@ struct PadTabBarController: UIViewControllerRepresentable {
             let page = visibleSelection(selection, in: controller)
             let library = tabs[.library]
             if !showSidebar, library?.isHidden == true { library?.isHidden = false }
-            if controller.selectedTab !== tabs[page] { controller.selectedTab = tabs[page] }
-            // Select a visible Library category before removing the standalone row.
+
+            let selectedTab: UITab?
+            if !showSidebar, !isCompact(in: controller), page == selection, page == configuration.selectedTab,
+               let title = configuration.currentPageTitle {
+                if currentPageTab.title != title { currentPageTab.title = title }
+                if currentPageTab.isHidden { currentPageTab.isHidden = false }
+                if currentPageHost != page {
+                    restoreCurrentPageHost()
+                    mount(host(for: page).content, in: currentPageContainer)
+                    currentPageHost = page
+                }
+                selectedTab = currentPageTab
+            } else {
+                restoreCurrentPageHost()
+                // UIKit keeps a selected hidden tab's content, but reveal Library
+                // before selecting it to guarantee it can be reached from a Back action.
+                if page == .library, controller.selectedTab !== library { library?.isHidden = false }
+                selectedTab = tabs[page]
+            }
+            let previousSidebarTab = lastSidebarTab
+            if (selectedTab?.userInfo as? AppTab)?.isSidebarOnly == true {
+                if selectedTab?.isHidden == true { selectedTab?.isHidden = false }
+                lastSidebarTab = selectedTab
+            }
+            if controller.selectedTab !== selectedTab { controller.selectedTab = selectedTab }
+            if selectedTab !== currentPageTab, !currentPageTab.isHidden { currentPageTab.isHidden = true }
             if showSidebar, library?.isHidden == false { library?.isHidden = true }
+            if let previousSidebarTab, previousSidebarTab !== selectedTab {
+                // UIKit remembers the last sidebar-only selection in the top bar.
+                // Suppress that projection until a new sidebar tab takes its place.
+                let hide = !showSidebar && lastSidebarTab === previousSidebarTab
+                if previousSidebarTab.isHidden != hide { previousSidebarTab.isHidden = hide }
+            }
         }
 
         private func publishSidebarStateAfterUpdate(in controller: UITabBarController) {
@@ -246,6 +319,10 @@ struct PadTabBarController: UIViewControllerRepresentable {
             guard !isSynchronizing else { return }
             isSynchronizing = true
             defer { isSynchronizing = false }
+            if isSidebarShown(in: tabBarController), router.selectedTab == .library, router.currentPath.isEmpty {
+                let last = router.lastLibraryTab
+                router.select(tabs[last].map(libraryGroup.children.contains) == true ? last : .albums)
+            }
             let selection = router.selectedTab
             synchronizeSelection(in: tabBarController, from: selection)
             publishSidebarState(in: tabBarController)
@@ -254,8 +331,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
         }
 
         func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
-            guard !isSynchronizing, let page = tab.userInfo as? AppTab else { return true }
-            if tabBarController.selectedTab === tab, router.selectedTab == page {
+            guard !isSynchronizing else { return true }
+            if tab === currentPageTab { return false }
+            if let page = tab.userInfo as? AppTab, router.selectedTab == page {
                 router.select(page)
                 return false
             }
@@ -269,6 +347,15 @@ struct PadTabBarController: UIViewControllerRepresentable {
             // UIKit can update its traits before SwiftUI transfers the sidebar stack.
             guard !isCompact(in: tabBarController) || !router.selectedTab.isSidebarOnly else { return }
             router.select(page)
+        }
+
+        func tabBarController(
+            _ tabBarController: UITabBarController, displayedViewControllersFor tab: UITab,
+            proposedViewControllers: [UIViewController]
+        ) -> [UIViewController] {
+            // Section headers supply no page. Each child owns its own SwiftUI stack.
+            if tab === libraryGroup || tab === playlistsGroup { return [] }
+            return proposedViewControllers
         }
 
         private func playlist(for tab: UITab) -> Playlist? {

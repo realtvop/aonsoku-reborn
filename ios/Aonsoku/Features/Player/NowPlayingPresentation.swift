@@ -83,16 +83,25 @@ struct PlayerAccessorySlot: View {
     var usesUIKitPlacement = false
 
     @Environment(PlayerPresentationState.self) private var presentation
-    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
 
     var body: some View {
+        if usesUIKitPlacement {
+            slot(isInline: nil)
+        } else {
+            SwiftUIPlayerAccessoryPlacement { isInline in
+                slot(isInline: isInline)
+            }
+        }
+    }
+
+    private func slot(isInline: Bool?) -> some View {
         WithPerceptionTracking {
             Color.clear
                 .frame(height: 36)
                 .background {
                     WithPerceptionTracking {
                         PlayerAccessoryLayoutReader(
-                            isInline: usesUIKitPlacement ? nil : placement == .inline,
+                            isInline: isInline,
                             isEnabled: publishes,
                             // Interpolate minimization only from this accessory's own
                             // frames, never from the iPad bar's.
@@ -108,6 +117,17 @@ struct PlayerAccessorySlot: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
+    }
+}
+
+/// Only a SwiftUI tab accessory supplies this environment value.
+@available(iOS 26, *)
+private struct SwiftUIPlayerAccessoryPlacement<Content: View>: View {
+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+    let content: (Bool) -> Content
+
+    var body: some View {
+        content(placement == .inline)
     }
 }
 

@@ -99,6 +99,7 @@ struct PlaylistDetailView: View {
             .artworkPalette(coverArt, into: $palette)
             .detailBand(palette, headerHeight: headerHeight)
             .themedBackground()
+            .padPageTitle(playlist?.name)
             .scrollRevealedTitle(
                 playlist?.name ?? "",
                 threshold: sizeClass == .regular ? 200 : 290,

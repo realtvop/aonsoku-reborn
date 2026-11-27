@@ -94,13 +94,7 @@ struct AlbumsListView: View {
         }
     }
 
-    private var title: String {
-        switch filter {
-        case let .byGenre(genre): genre
-        case .discography: t("album.list.filter.discography")
-        default: t("sidebar.albums")
-        }
-    }
+    private var title: String { filter.pageTitle(t) }
 
     private var subtitle: String {
         switch filter {

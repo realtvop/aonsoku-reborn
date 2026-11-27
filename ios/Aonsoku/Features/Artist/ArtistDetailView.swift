@@ -88,6 +88,7 @@ struct ArtistDetailView: View {
             }
             .artworkPalette(artist?.coverArt, into: $palette)
             .themedBackground()
+            .padPageTitle(artistName)
             .scrollRevealedTitle(
                 artistName,
                 threshold: sizeClass == .regular ? 200 : 290,

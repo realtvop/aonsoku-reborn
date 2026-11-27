@@ -72,14 +72,7 @@ struct SongsListView: View {
         return effective
     }
 
-    private var title: String {
-        switch query.scope {
-        case .all, .album: t("sidebar.songs")
-        case .favorites: t("favorites.headline")
-        case let .artist(_, name): t("songs.list.byArtist", ["artist": name])
-        case let .genre(genre): genre
-        }
-    }
+    private var title: String { query.pageTitle(t) }
 
     private var source: QueueSource? {
         switch query.scope {

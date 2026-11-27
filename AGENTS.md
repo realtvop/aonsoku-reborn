@@ -182,11 +182,22 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   On iOS 26, iPhone keeps the SwiftUI Home, Library and search-role tabs,
   scroll-down minimization and the native bottom accessory. iPad uses
   `PadTabBarController` in UIKit sidebar mode. Home, the Library overview and
-  Search appear in the top tab bar and in compact windows. The sidebar has
-  Library category and playlist sections. Opening it from the Library tab
-  selects the last Library category before hiding the overview row.
+  Search appear in the top tab bar and in compact windows. At regular width,
+  UIKit shows the selected sidebar category or playlist before Search when the
+  sidebar is closed. A pushed page instead gets one temporary title tab in
+  that slot. Its container borrows the tab's existing navigation host and
+  returns it when the sidebar opens, the page pops, or the selection changes.
+  UIKit's remembered sidebar-only item is hidden while another page owns that
+  slot. The sidebar has Library category and playlist sections, with UIKit
+  navigation controllers that display each selected child's SwiftUI stack.
+  Opening it from the Library overview root selects the last Library category.
+  Opening it over a pushed Library page preserves that page and hides the overview row.
   Playlist tabs and their hosting controllers are cached by playlist ID.
   Earlier iPads use the same sections in a regular-width NavigationSplitView.
+  In both sidebars, known playlist links and top-level Library links select
+  the corresponding row. The destination root can return to the exact source
+  stack until a manual tab selection clears that return history. Unlisted
+  playlists stay in the source stack.
   Earlier iPhones and compact windows use classic tabs with layout-only
   mini-player insets. `Router` stores a separate path per tab and transfers
   a selected sidebar destination and its pushed routes to Library when an
@@ -213,7 +224,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   column visibility both report through `PadNavigationChromeState`.
   On iOS 26 and later, the UIKit controller supplies a layout-only
   `PlayerAccessorySlot` in compact width and removes the accessory in regular
-  width. `PadPlayerBarLayout`
+  width. The UIKit slot reads its placement from UIKit view traits.
+  `PadPlayerBarLayout`
   is the bar's only geometry source: the bar and the presentation host's
   compact artwork frame both read it, never a measured view.
   `NowPlayingPresentation` keeps the full-screen player in the same view
