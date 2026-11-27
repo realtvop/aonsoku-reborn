@@ -8,7 +8,7 @@ import UIKit
 @Perceptible
 final class PlayerPresentationState {
     static func panelAnimation(reduceMotion: Bool) -> Animation {
-        reduceMotion ? .linear(duration: 0.15) : .spring(duration: 0.45, bounce: 0)
+        reduceMotion ? .linear(duration: 0.15) : .spring(duration: 0.32, bounce: 0)
     }
 
     var dragOffset: CGFloat = 0
@@ -420,7 +420,10 @@ private struct NowPlayingPresentation: ViewModifier {
                                     // fading toward the glass. Independent alpha exposes a
                                     // solid rectangle where a header overlaps the backdrop.
                                     .compositingGroup()
-                                    .opacity(expandedContentOpacity(viewportHeight: height))
+                                    .modifier(LateFadeOpacity(
+                                        progress: expandedContentOpacity(viewportHeight: height),
+                                        fadeStart: 0.3
+                                    ))
                                     sharedArtwork(in: proxy)
                                 }
                                 .modifier(WidePlaybackMotion(offset: widePlaybackOffset(in: proxy)))
@@ -747,6 +750,23 @@ private struct NowPlayingPresentation: ViewModifier {
         // Only committing dismissal changes its destination to the pill.
         expanded.rect = expanded.rect.offsetBy(dx: 0, dy: presentation.dragOffset)
         return expanded
+    }
+}
+
+/// Keeps the expanded player opaque through most of a drag or collapse,
+/// fading only in the final stretch as it docks into the bar.
+nonisolated private struct LateFadeOpacity: ViewModifier, Animatable {
+    var progress: Double
+    var fadeStart: Double
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let opacity = fadeStart > 0 ? min(max(progress / fadeStart, 0), 1) : progress
+        content.opacity(opacity)
     }
 }
 

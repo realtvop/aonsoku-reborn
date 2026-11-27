@@ -297,25 +297,6 @@ struct NowPlayingView: View {
         panel == .lyrics && lyricsControlsHidden
     }
 
-    private var presentationAnimation: Animation {
-        PlayerPresentationState.panelAnimation(reduceMotion: reduceMotion)
-    }
-
-    private var controlsTransitionOffset: CGFloat {
-        if reduceMotion { return 0 }
-        let baseOffset: CGFloat = presentation.isExpanded ? 0 : 40
-        let dragShift = min(max(presentation.dragOffset * 0.25, 0), 60)
-        return baseOffset + dragShift
-    }
-
-    private var controlsTransitionOpacity: Double {
-        guard presentation.isExpanded else { return 0 }
-        if presentation.dragOffset > 0 {
-            return max(0, 1 - Double(presentation.dragOffset) / 220.0)
-        }
-        return 1
-    }
-
     /// Keep slider state alive while the entire footer gives space to lyrics.
     private var bottomControls: some View {
         playbackControlsPresentation(hidden: bottomControlsHidden) {
@@ -341,10 +322,7 @@ struct NowPlayingView: View {
             // Use the intrinsic height so the compact footer grows upward
             // without shifting its buttons during page changes.
             .frame(height: hidden ? 0 : nil, alignment: .bottom)
-            .offset(y: controlsTransitionOffset)
-            .opacity(hidden ? 0 : controlsTransitionOpacity)
-            .animation(presentationAnimation, value: presentation.isExpanded)
-            .animation(presentationAnimation, value: presentation.dragOffset == 0)
+            .opacity(hidden ? 0 : 1)
             .clipped()
             .allowsHitTesting(!hidden && presentation.isExpanded)
             .accessibilityHidden(hidden || !presentation.isExpanded)
