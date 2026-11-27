@@ -574,12 +574,8 @@ private struct NowPlayingPresentation: ViewModifier {
         player.currentSong?.coverArtId(preferAlbum: settings.settings.playback.useAlbumCoverForSongs)
     }
 
-    private var activeCornerRadius: CGFloat {
-        viewportCornerRadius > 0 ? viewportCornerRadius : 32
-    }
-
     private var expandedRadius: CGFloat {
-        artworkTransition == nil && presentation.dragOffset <= 0 ? 0 : activeCornerRadius
+        viewportCornerRadius > 0 ? viewportCornerRadius : 32
     }
 
     private var presentationAnimation: Animation {
@@ -769,7 +765,8 @@ nonisolated private struct PlayerSurfaceShape: Shape {
     }
 
     func path(in rect: CGRect) -> Path {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).path(in: frame)
+        let effectiveRadius = frame.minY <= 0 ? 0 : cornerRadius
+        return RoundedRectangle(cornerRadius: effectiveRadius, style: .continuous).path(in: frame)
     }
 }
 
