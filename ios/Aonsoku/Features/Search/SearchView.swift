@@ -40,7 +40,7 @@ struct SearchView: View {
             }
             .themedBackground()
             .navigationTitle(t("sidebar.miniSearch"))
-            .padListNavigationChrome(displayMode: .large)
+            .modifier(SearchNavigationChrome(usesFullWidthSearchBar: usesFullWidthSearchBar))
             .searchable(!usesFullWidthSearchBar, text: $text, prompt: t("command.inputPlaceholder"))
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
@@ -283,6 +283,25 @@ private struct SongResultRow: View {
             SongRow(song: song, isFirst: isFirst, isLast: isLast) {
                 player.play(song: song)
             }
+        }
+    }
+}
+
+/// Hides the navigation title on iPadOS regular-width layouts where the
+/// full-width search bar replaces the header, while keeping standard list
+/// chrome in compact layouts.
+private struct SearchNavigationChrome: ViewModifier {
+    let usesFullWidthSearchBar: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if usesFullWidthSearchBar {
+            content
+                .navigationBarTitleDisplayMode(.inline)
+                .padTransparentNavigationChrome(suppressesTitle: true)
+        } else {
+            content
+                .padListNavigationChrome(displayMode: .large)
         }
     }
 }
