@@ -246,11 +246,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   (`safeAreaBar` on iOS 26, `safeAreaInset` before), and its `PadPlayerColumnProbe`
   measures the main content column in window coordinates (`UITabBarController.contentLayoutGuide`
   on iOS 26+, `safeAreaLayoutGuide` earlier) so `PlayerAccessoryLayout` stays
-  centered inside the unobscured content column alongside the sidebar at about
-  two thirds of its width (600–900pt). While a sidebar floats over the page
-  (portrait), the layout is `isCovered` and the bar drops below the window. UIKit's sidebar
-  delegate and the legacy split view's column visibility both report through
-  `PadNavigationChromeState`.
+  centered inside the unobscured content column. The bar targets 85% of the
+  column when the sidebar is docked (660–900pt) and 64% when it is hidden
+  (600–900pt), with at least 16pt of clearance on each side. While a sidebar
+  floats over the page (portrait), the layout is `isCovered` and the bar drops
+  below the window. UIKit's sidebar delegate and the legacy split view's
+  column visibility both report through `PadNavigationChromeState`.
   On iOS 26 and later, `PadTabBarController` attaches a layout-only
   `PlayerAccessoryMarkerView` directly in `UITabAccessory` in compact width
   and removes the accessory in regular width, without adding non-tab child

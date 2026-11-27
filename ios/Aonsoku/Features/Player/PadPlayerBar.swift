@@ -23,10 +23,11 @@ nonisolated struct PadPlayerBarLayout: Equatable {
 
     var width: CGFloat
 
-    /// About two thirds of the content column, 600–900pt, leaving a margin
-    /// on both sides in narrow windows.
-    static func width(inColumn column: CGFloat) -> CGFloat {
-        let preferred = min(max(column * 0.64, 600), 900)
+    /// Give the bar more of the content column while the sidebar is docked.
+    static func width(inColumn column: CGFloat, isSidebarDocked: Bool) -> CGFloat {
+        let fraction: CGFloat = isSidebarDocked ? 0.85 : 0.64
+        let minimum: CGFloat = isSidebarDocked ? 660 : 600
+        let preferred = min(max(column * fraction, minimum), 900)
         return max(min(preferred, column - 32), 0)
     }
 
@@ -89,7 +90,10 @@ struct PadPlayerBarSlot: View {
     private func publish() {
         let column = measurement.column
         guard isActive, column.width > 0, column.height > 0 else { return }
-        let width = PadPlayerBarLayout.width(inColumn: column.width)
+        let width = PadPlayerBarLayout.width(
+            inColumn: column.width,
+            isSidebarDocked: measurement.isSidebarDocked
+        )
         let layout = PlayerAccessoryLayout(
             frame: CGRect(
                 x: column.midX - width / 2, y: column.minY,
@@ -119,6 +123,7 @@ struct PadPlayerBarSlot: View {
 private struct PadPlayerColumnProbe: UIViewRepresentable {
     struct Measurement: Equatable {
         var column: CGRect = .zero
+        var isSidebarDocked: Bool = false
         var isCovered: Bool = false
     }
 
@@ -209,35 +214,27 @@ private struct PadPlayerColumnProbe: UIViewRepresentable {
             let tabs = sequence(first: self as UIResponder, next: \.next)
                 .lazy.compactMap { $0 as? UITabBarController }.first
 
-            let column: CGRect
-            let isCovered: Bool
+            let safeInWindow = convert(safeAreaLayoutGuide.layoutFrame, to: window)
+            let columnInWindow: CGRect
+            let sidebarShown: Bool
             if #available(iOS 26, *), let tabs {
                 guard tabs.traitCollection.horizontalSizeClass == .regular else { return }
+                sidebarShown = !tabs.sidebar.isHidden
                 let contentInWindow = tabs.view.convert(tabs.contentLayoutGuide.layoutFrame, to: window)
-                if contentInWindow.width > 0 {
-                    column = CGRect(
-                        x: contentInWindow.minX, y: slotInWindow.minY,
-                        width: contentInWindow.width, height: slotInWindow.height
-                    )
-                    isCovered = !tabs.sidebar.isHidden && contentInWindow.minX < 1
-                } else {
-                    let safeInWindow = convert(safeAreaLayoutGuide.layoutFrame, to: window)
-                    column = CGRect(
-                        x: safeInWindow.minX, y: slotInWindow.minY,
-                        width: safeInWindow.width, height: slotInWindow.height
-                    )
-                    isCovered = !tabs.sidebar.isHidden && safeInWindow.minX < 1
-                }
+                columnInWindow = contentInWindow.width > 0 ? contentInWindow : safeInWindow
             } else {
-                let safeInWindow = convert(safeAreaLayoutGuide.layoutFrame, to: window)
-                column = CGRect(
-                    x: safeInWindow.minX, y: slotInWindow.minY,
-                    width: safeInWindow.width, height: slotInWindow.height
-                )
-                isCovered = isSidebarShown && safeInWindow.minX < 1
+                sidebarShown = isSidebarShown
+                columnInWindow = safeInWindow
             }
 
-            let next = Measurement(column: column, isCovered: isCovered)
+            let next = Measurement(
+                column: CGRect(
+                    x: columnInWindow.minX, y: slotInWindow.minY,
+                    width: columnInWindow.width, height: slotInWindow.height
+                ),
+                isSidebarDocked: sidebarShown && columnInWindow.minX >= 1,
+                isCovered: sidebarShown && columnInWindow.minX < 1
+            )
             guard next != lastMeasurement else { return }
             lastMeasurement = next
             onChange(next)
