@@ -438,9 +438,9 @@ struct SongRow: View {
                         .font(.subheadline.weight(.semibold))
                         .themeForeground(.mutedForeground)
                         .frame(width: 28, height: 28)
-                        .contentShape([.interaction, .hoverEffect], Circle())
                 }
                 .buttonStyle(.borderless)
+                .contentShape([.interaction, .hoverEffect], Circle())
                 .hoverEffect(.highlight)
                 .frame(width: 44, height: 44)
                 .accessibilityLabel(optionsLabel)

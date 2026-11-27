@@ -459,13 +459,13 @@ struct PadPlayerBar: View {
             Image(systemName: "ellipsis")
                 .font(.system(size: 17, weight: .semibold))
                 .frame(width: PadPlayerBarLayout.actionWidth, height: buttonHeight)
-                .contentShape([.interaction, .hoverEffect], Circle())
-                .hoverEffect(.highlight)
                 // Give the system menu a source above the bar without moving the icon.
                 .padding(.top, topInset)
                 .contentShape(.contextMenuPreview, Rectangle())
         }
         .buttonStyle(PadBarButtonStyle())
+        .contentShape(.hoverEffect, Circle().offset(y: topInset / 2))
+        .hoverEffect(.highlight)
         .disabled(!player.hasMedia)
         .accessibilityLabel(optionsLabel)
         .help(optionsLabel)

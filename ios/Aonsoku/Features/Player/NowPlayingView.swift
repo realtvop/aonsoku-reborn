@@ -282,9 +282,9 @@ struct NowPlayingView: View {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 22, weight: .semibold))
                     .frame(width: 44, height: 44)
-                    .contentShape([.interaction, .hoverEffect], Circle())
             }
             .buttonStyle(.touchFeedback)
+            .contentShape([.interaction, .hoverEffect], Circle())
             .hoverEffect(.highlight)
             .accessibilityLabel(optionsLabel)
             .help(optionsLabel)

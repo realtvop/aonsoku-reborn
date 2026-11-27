@@ -374,9 +374,9 @@ struct PlaylistDownloadButton: View {
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(.tint)
                         .frame(width: 48, height: 48)
-                        .contentShape([.interaction, .hoverEffect], Circle())
                 }
                 .buttonStyle(.plain)
+                .contentShape([.interaction, .hoverEffect], Circle())
                 .hoverEffect(.highlight)
                 .accessibilityLabel(t("offline.badge.downloaded"))
                 .help(t("offline.badge.downloaded"))
