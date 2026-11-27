@@ -45,7 +45,7 @@ struct SongsListView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .padListNavigationChrome(title, hasNavigationControls: true)
+            .padListNavigationChrome(title)
             .searchable(text: $searchText, prompt: Text(t("songs.list.search.placeholder")))
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -171,7 +171,6 @@ struct PagedSongList<Header: View, Empty: View>: View {
     var body: some View {
         WithPerceptionTracking {
             List {
-                PadSidebarPageHeading(title: pageTitle)
                 if !collection.isEmpty {
                     header
                         .listRowSeparator(.hidden)
@@ -195,6 +194,7 @@ struct PagedSongList<Header: View, Empty: View>: View {
                         .themedRow(plain: true)
                 }
             }
+            .padSidebarPageHeading(pageTitle)
             .listStyle(.plain)
             .pagedStates(collection) { empty }
             .refreshable { await collection.refresh() }

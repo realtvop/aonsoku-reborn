@@ -228,14 +228,14 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   container backgrounds so content fills the screen edge to edge. At regular
   width, root, Library list and detail pages hide the navigation bar background.
   Root and list pages use the `.soft` top scroll edge in top-bar mode. Sidebar
-  mode hides empty navigation bars and suppresses the top scroll edge while
-  retaining the bottom effect for `PadPlayerBar`. `DetailHeader` applies
+  mode suppresses that top scroll edge and blurs only the window's status-bar
+  safe area on iOS 26+, retaining the bottom effect for `PadPlayerBar`. `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
   underneath the sidebar. Top-bar mode hides root and list titles
   and subtitles while keeping `AccountButton` on root pages. Sidebar mode
-  shows a leading Poppins heading at the start of the scrolling content for
-  Home, Search and Library lists. Long headings wrap, and the heading scrolls
-  out of view with the page.
+  draws a leading Poppins heading over the existing navigation band for Home,
+  Search and Library lists. Its position follows the scroll offset and it
+  takes no space in the scroll layout when sidebar visibility changes.
   Account access moves to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
   iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses

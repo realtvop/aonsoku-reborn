@@ -26,7 +26,7 @@ struct ArtistsListView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .padListNavigationChrome(t("sidebar.artists"), hasNavigationControls: true)
+            .padListNavigationChrome(t("sidebar.artists"))
             .searchable(text: $searchText, prompt: Text(t("native.artists.search")))
         }
     }
@@ -50,7 +50,6 @@ struct PagedArtistList<Empty: View>: View {
     var body: some View {
         WithPerceptionTracking {
             List {
-                PadSidebarPageHeading(title: pageTitle)
                 ForEach(collection.items) { artist in
                     WithPerceptionTracking {
                         ArtistRow(artist: artist)
@@ -65,6 +64,7 @@ struct PagedArtistList<Empty: View>: View {
                         .themedRow(plain: true)
                 }
             }
+            .padSidebarPageHeading(pageTitle)
             .listStyle(.plain)
             .pagedStates(collection) { empty }
             .refreshable { await collection.refresh() }

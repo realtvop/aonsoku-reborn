@@ -106,21 +106,19 @@ private struct DownloadedAlbums: View {
                 await downloads.downloadedAlbums()
             } content: { albums in
                 ScrollView {
-                    VStack(spacing: 0) {
-                        PadSidebarPageHeading(title: t("offline.badge.downloaded"))
-                        TileGrid {
-                            WithPerceptionTracking {
-                                ForEach(albums) { album in
-                                    WithPerceptionTracking {
-                                        AlbumTile(album: album)
-                                    }
+                    TileGrid {
+                        WithPerceptionTracking {
+                            ForEach(albums) { album in
+                                WithPerceptionTracking {
+                                    AlbumTile(album: album)
                                 }
                             }
                         }
-                        .padding(.top, 8)
-                        .padding(.bottom, 24)
                     }
+                    .padding(.top, 8)
+                    .padding(.bottom, 24)
                 }
+                .padSidebarPageHeading(t("offline.badge.downloaded"))
             }
         }
     }
@@ -136,21 +134,19 @@ private struct DownloadedPlaylists: View {
                 await downloads.downloadedPlaylists()
             } content: { playlists in
                 ScrollView {
-                    VStack(spacing: 0) {
-                        PadSidebarPageHeading(title: t("offline.badge.downloaded"))
-                        TileGrid {
-                            WithPerceptionTracking {
-                                ForEach(playlists) { playlist in
-                                    WithPerceptionTracking {
-                                        PlaylistTile(playlist: playlist)
-                                    }
+                    TileGrid {
+                        WithPerceptionTracking {
+                            ForEach(playlists) { playlist in
+                                WithPerceptionTracking {
+                                    PlaylistTile(playlist: playlist)
                                 }
                             }
                         }
-                        .padding(.top, 8)
-                        .padding(.bottom, 24)
                     }
+                    .padding(.top, 8)
+                    .padding(.bottom, 24)
                 }
+                .padSidebarPageHeading(t("offline.badge.downloaded"))
             }
         }
     }
@@ -167,7 +163,6 @@ private struct DownloadedSongs: View {
                 await downloads.downloadedSongs()
             } content: { songs in
                 List {
-                    PadSidebarPageHeading(title: title)
                     if !songs.isEmpty {
                         PlayShuffleButtons {
                             player.play(songs, sourceName: title)
@@ -196,6 +191,7 @@ private struct DownloadedSongs: View {
                         }
                     }
                 }
+                .padSidebarPageHeading(title)
                 .listStyle(.plain)
             }
         }

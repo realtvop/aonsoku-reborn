@@ -119,13 +119,11 @@ private struct FavoriteAlbums: View {
             } content: { collection in
                 WithPerceptionTracking {
                     ScrollView {
-                        VStack(spacing: 0) {
-                            PadSidebarPageHeading(title: t("favorites.headline"))
-                            AlbumGrid(collection: collection)
-                                .padding(.top, 8)
-                                .padding(.bottom, 24)
-                        }
+                        AlbumGrid(collection: collection)
+                            .padding(.top, 8)
+                            .padding(.bottom, 24)
                     }
+                    .padSidebarPageHeading(t("favorites.headline"))
                     .pagedStates(collection) {
                         EmptyStateView(title: t("native.favorites.noAlbums"), systemImage: "heart")
                     }

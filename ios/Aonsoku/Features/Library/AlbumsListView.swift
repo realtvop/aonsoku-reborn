@@ -23,13 +23,11 @@ struct AlbumsListView: View {
             } content: { collection in
                 WithPerceptionTracking {
                     ScrollView {
-                        VStack(spacing: 0) {
-                            PadSidebarPageHeading(title: title)
-                            AlbumGrid(collection: collection, caption: caption)
-                                .padding(.top, 8)
-                                .padding(.bottom, 24)
-                        }
+                        AlbumGrid(collection: collection, caption: caption)
+                            .padding(.top, 8)
+                            .padding(.bottom, 24)
                     }
+                    .padSidebarPageHeading(title)
                     .pagedStates(collection) {
                         if isSearching {
                             EmptyStateView(title: t("command.noResults"), systemImage: "magnifyingglass")
@@ -47,7 +45,7 @@ struct AlbumsListView: View {
             .offlineBanner()
             .themedBackground()
             .appNavigationSubtitle(subtitle)
-            .padListNavigationChrome(title, hasNavigationControls: hasNavigationControls)
+            .padListNavigationChrome(title)
             .searchable(isSortable, text: $searchText, prompt: t("album.list.search.placeholder"))
             .toolbar {
                 if isSortable {
@@ -75,11 +73,6 @@ struct AlbumsListView: View {
     /// The whole library in a chosen order, as opposed to a fixed slice.
     private var isSortable: Bool {
         AlbumSortOption(filter) != nil
-    }
-
-    private var hasNavigationControls: Bool {
-        if case .byGenre = filter { return true }
-        return isSortable
     }
 
     private var isSearching: Bool {

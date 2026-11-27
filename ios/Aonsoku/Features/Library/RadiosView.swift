@@ -16,7 +16,6 @@ struct RadiosView: View {
     var body: some View {
         WithPerceptionTracking {
             List {
-                PadSidebarPageHeading(title: t("sidebar.radios"))
                 ForEach(Array(radios.stations.enumerated()), id: \.element.id) { index, station in
                     WithPerceptionTracking {
                         RadioRow(station: station, isCurrent: isCurrent(station), isPlaying: player.isPlaying) {
@@ -55,6 +54,7 @@ struct RadiosView: View {
                     }
                 }
             }
+            .padSidebarPageHeading(t("sidebar.radios"))
             .listStyle(.plain)
             .loadStates(radios.phase, isEmpty: radios.stations.isEmpty) {
                 Task { await radios.load() }
@@ -68,7 +68,7 @@ struct RadiosView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .padListNavigationChrome(t("sidebar.radios"), hasNavigationControls: true)
+            .padListNavigationChrome(t("sidebar.radios"))
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     WithPerceptionTracking {

@@ -18,7 +18,6 @@ struct HomeView: View {
         WithPerceptionTracking {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Layout.sectionSpacing) {
-                    PadSidebarPageHeading(title: t("sidebar.home"))
                     OtherDevicesSection()
                     Group {
                         if !home.hasCarousel, isLoading {
@@ -65,6 +64,7 @@ struct HomeView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             }
+            .padSidebarPageHeading(t("sidebar.home"))
             .modifier(HomeChromeScroll())
             .overlay { states }
             .offlineBanner()

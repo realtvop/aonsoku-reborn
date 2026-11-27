@@ -70,6 +70,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private var appliedHomeScrollOffset: CGFloat = 0
         private var pendingSyncTask: Task<Void, Never>?
         private var isSynchronizing = false
+        private var sidebarTitleBand: ClosedRange<CGFloat>?
 
         private struct WeakViewBox {
             weak var view: UIView?
@@ -445,6 +446,17 @@ struct PadTabBarController: UIViewControllerRepresentable {
             let page = (controller.selectedTab?.userInfo as? AppTab) ?? currentPageHost
             guard let page, let host = hosts[page]?.content, let container = host.parent?.view,
                   let window = controller.view.window, container.window === window else { return }
+            if !controller.sidebar.isHidden, let bar = navigationBar(in: host.viewIfLoaded) {
+                let frame = bar.convert(bar.bounds, to: window)
+                let band = frame.minY...frame.maxY
+                if frame.height > 0, sidebarTitleBand != band {
+                    sidebarTitleBand = band
+                    Task { @MainActor [weak self] in
+                        guard let self, sidebarTitleBand == band else { return }
+                        configuration.padChrome.sidebarTitleBand = band
+                    }
+                }
+            }
             let native = container.convert(container.safeAreaLayoutGuide.layoutFrame, to: window)
             // Keep the host full-bleed and adjust only the content's safe area.
             var insets = host.additionalSafeAreaInsets
@@ -692,6 +704,7 @@ private final class AdaptivePadTabBarController: UITabBarController {
     var onContentColumnChange: ((UITabBarController, CGRect?) -> Void)?
 
     private let contentColumnMarker = UIView()
+    private let statusBarBlur = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
     private var contentColumnLink: UIUpdateLink?
     private var sidebarTransition = 0
 
@@ -718,6 +731,10 @@ private final class AdaptivePadTabBarController: UITabBarController {
             contentColumnMarker.centerYAnchor.constraint(equalTo: view.centerYAnchor),
             contentColumnMarker.heightAnchor.constraint(equalToConstant: 1)
         ])
+        statusBarBlur.isHidden = true
+        statusBarBlur.isUserInteractionEnabled = false
+        statusBarBlur.accessibilityElementsHidden = true
+        view.addSubview(statusBarBlur)
     }
 
     override func viewDidLayoutSubviews() {
@@ -747,6 +764,15 @@ private final class AdaptivePadTabBarController: UITabBarController {
 
     private func updateContentColumn() {
         guard let window = view.window else { return }
+        let safeTop = window.convert(window.safeAreaLayoutGuide.layoutFrame, to: view).minY
+        let blurHeight = max(0, safeTop - view.bounds.minY)
+        statusBarBlur.isHidden = sidebar.isHidden || traitCollection.horizontalSizeClass != .regular || blurHeight == 0
+        if !statusBarBlur.isHidden {
+            statusBarBlur.frame = CGRect(
+                x: view.bounds.minX, y: view.bounds.minY, width: view.bounds.width, height: blurHeight
+            )
+            if view.subviews.last !== statusBarBlur { view.bringSubviewToFront(statusBarBlur) }
+        }
         guard traitCollection.horizontalSizeClass == .regular else {
             onContentColumnChange?(self, nil)
             return

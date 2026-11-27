@@ -15,7 +15,6 @@ struct PlaylistsListView: View {
     var body: some View {
         WithPerceptionTracking {
             List {
-                PadSidebarPageHeading(title: t("sidebar.playlists"))
                 if !isSearching, !playlists.playlists.isEmpty {
                     NewPlaylistRow {
                         router.present(.createPlaylist(songs: []))
@@ -46,6 +45,7 @@ struct PlaylistsListView: View {
                     }
                 }
             }
+            .padSidebarPageHeading(t("sidebar.playlists"))
             .listStyle(.plain)
             .loadStates(playlists.phase, isEmpty: playlists.playlists.isEmpty) {
                 Task { await playlists.reload() }
@@ -66,7 +66,7 @@ struct PlaylistsListView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .padListNavigationChrome(t("sidebar.playlists"), hasNavigationControls: true)
+            .padListNavigationChrome(t("sidebar.playlists"))
             .searchable(text: $searchText, prompt: Text(t("options.playlist.search")))
             .refreshable { await playlists.reload() }
             .task { await playlists.loadIfNeeded() }

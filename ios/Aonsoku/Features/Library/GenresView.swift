@@ -15,21 +15,19 @@ struct GenresView: View {
     var body: some View {
         WithPerceptionTracking {
             ScrollView {
-                VStack(spacing: 0) {
-                    PadSidebarPageHeading(title: t("table.columns.genres"))
-                    TileGrid(minimumWidth: 160) {
-                        WithPerceptionTracking {
-                            ForEach(filtered) { genre in
-                                WithPerceptionTracking {
-                                    GenreLink(genre: genre)
-                                }
+                TileGrid(minimumWidth: 160) {
+                    WithPerceptionTracking {
+                        ForEach(filtered) { genre in
+                            WithPerceptionTracking {
+                                GenreLink(genre: genre)
                             }
                         }
                     }
-                    .padding(.top, 8)
-                    .padding(.bottom, 24)
                 }
+                .padding(.top, 8)
+                .padding(.bottom, 24)
             }
+            .padSidebarPageHeading(t("table.columns.genres"))
             .loadStates(phase, isEmpty: genres.isEmpty) {
                 Task { await load() }
             } empty: {
@@ -44,7 +42,7 @@ struct GenresView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .padListNavigationChrome(t("table.columns.genres"), hasNavigationControls: true)
+            .padListNavigationChrome(t("table.columns.genres"))
             .searchable(text: $searchText, prompt: Text(t("album.list.genre.search")))
             .refreshable { await load() }
             .task {

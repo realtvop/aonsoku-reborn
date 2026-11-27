@@ -215,14 +215,16 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   container backgrounds so content fills the full viewport. At regular iPad
   width, root, Library list and detail pages hide the navigation bar
   background. Root and list pages use the system `.soft` top scroll edge in
-  top-bar mode. In sidebar mode they hide empty navigation bars and suppress
-  the top scroll-edge effect, preserving the bottom effect for `PadPlayerBar`.
+  top-bar mode. Sidebar mode suppresses that top scroll-edge effect and blurs
+  only the window's status-bar safe area on iOS 26+. The bottom player effect
+  remains active.
   `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
   underneath the sidebar. Top-bar mode hides root and list
   titles and subtitles while keeping `AccountButton` on root pages. Opening the
-  sidebar shows a leading Poppins heading at the start of the scrolling content
-  for Home, Search and Library lists. The heading wraps and scrolls out of view.
+  sidebar draws a leading Poppins heading over the existing navigation band
+  for Home, Search and Library lists. The heading follows the scroll offset
+  out of view without changing the scroll layout when sidebar visibility changes.
   Account access moves to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
   iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses

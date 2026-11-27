@@ -11,6 +11,7 @@ final class PadNavigationChromeState {
     var isPadRegular: Bool = false
     var isSidebarShown: Bool = false
     var sidebarLayoutRevision = 0
+    var sidebarTitleBand: ClosedRange<CGFloat>?
     var homeScrollOffset: CGFloat = 0
     private var pageTitles: [AppRoute: String] = [:]
 
@@ -86,12 +87,13 @@ extension View {
     }
 
     func padListNavigationChrome(
-        _ title: String, displayMode: NavigationBarItem.TitleDisplayMode = .large,
-        hasNavigationControls: Bool = false
+        _ title: String, displayMode: NavigationBarItem.TitleDisplayMode = .large
     ) -> some View {
-        modifier(PadListNavigationChrome(
-            title: title, displayMode: displayMode, hasNavigationControls: hasNavigationControls
-        ))
+        modifier(PadListNavigationChrome(title: title, displayMode: displayMode))
+    }
+
+    func padSidebarPageHeading(_ title: String) -> some View {
+        modifier(PadSidebarPageHeading(title: title))
     }
 
     func padPageTitle(_ title: String?) -> some View {
@@ -120,47 +122,74 @@ private struct PadNavigationChromeHost: ViewModifier {
 private struct PadListNavigationChrome: ViewModifier {
     let title: String
     let displayMode: NavigationBarItem.TitleDisplayMode
-    let hasNavigationControls: Bool
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
-    @Environment(Router.self) private var router: Router?
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             let isPadRegular = chrome?.isPadRegular == true
             let isSidebarMode = isPadRegular && chrome?.isSidebarShown == true
-            let hasBackButton = router.map {
-                !$0.currentPath.isEmpty || $0.canReturnFromSidebarTab($0.selectedTab)
-            } ?? false
-            let hidesNavigationBar = isSidebarMode && !hasNavigationControls && !hasBackButton
             content
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(isPadRegular ? .inline : displayMode)
-                .toolbar(hidesNavigationBar ? .hidden : .visible, for: .navigationBar)
+                .toolbar(.visible, for: .navigationBar)
                 .padTransparentNavigationChrome(suppressesTitle: isPadRegular)
                 .appHideScrollEdgeEffects(for: .top, isHidden: isSidebarMode)
         }
     }
 }
 
-struct PadSidebarPageHeading: View {
+private struct PadSidebarPageHeading: ViewModifier {
     let title: String
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
+    @Environment(Router.self) private var router: Router?
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var scrollDistance: CGFloat = 0
 
-    var body: some View {
+    func body(content: Content) -> some View {
         WithPerceptionTracking {
-            if chrome?.isPadRegular == true, chrome?.isSidebarShown == true {
-                Text(title)
-                    .displayFont(.largeTitle)
-                    .lineLimit(nil)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .pageMargins()
-                    .padding(.vertical, 8)
-                    .accessibilityAddTraits(.isHeader)
-                    .listRowInsets(EdgeInsets())
-                    .listRowSeparator(.hidden)
-                    .themedRow(plain: true)
+            if UIDevice.current.userInterfaceIdiom == .pad, sizeClass == .regular {
+                let showsHeading = chrome?.isSidebarShown == true
+                let band = showsHeading ? chrome?.sidebarTitleBand : nil
+                content
+                    .appOnScrollGeometryChange(for: CGFloat.self) { geometry in
+                        min(max(0, geometry.contentOffset.y + geometry.contentInsets.top), 120)
+                    } action: { _, distance in
+                        scrollDistance = distance
+                    }
+                    .overlay(alignment: .topLeading) {
+                        if showsHeading {
+                            heading(band: band)
+                        }
+                    }
+            } else {
+                content
             }
+        }
+    }
+
+    private func heading(band: ClosedRange<CGFloat>?) -> some View {
+        WithPerceptionTracking {
+            let hasBackButton = router.map {
+                !$0.currentPath.isEmpty || $0.canReturnFromSidebarTab($0.selectedTab)
+            } ?? false
+            GeometryReader { geometry in
+                let height = band.map { $0.upperBound - $0.lowerBound } ?? 44
+                let top = band.map { $0.lowerBound - geometry.frame(in: .global).minY } ?? -height
+                if scrollDistance < height {
+                    Text(title)
+                        .displayFont(.largeTitle)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.5)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(height: height)
+                        .pageMargins()
+                        .padding(.leading, geometry.safeAreaInsets.leading + (hasBackButton ? 52 : 0))
+                        .padding(.trailing, geometry.safeAreaInsets.trailing + 72)
+                        .offset(y: top - scrollDistance)
+                        .accessibilityAddTraits(.isHeader)
+                }
+            }
+            .allowsHitTesting(false)
         }
     }
 }
