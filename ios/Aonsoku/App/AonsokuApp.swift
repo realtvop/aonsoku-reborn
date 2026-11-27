@@ -14,6 +14,7 @@ struct AonsokuApp: App {
         let services = AppServices.shared
         services.lifecycle.didFinishLaunching()
         let model = AppModel(services: services)
+        SiriMediaIntentHandler.shared.favorites = model.favorites
         model.start()
         _app = State(initialValue: model)
     }

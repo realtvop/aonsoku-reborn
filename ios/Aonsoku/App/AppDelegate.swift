@@ -1,4 +1,5 @@
 import AonsokuKit
+import Intents
 import UIKit
 
 /// Owns the process-level hooks that SwiftUI does not expose: background
@@ -13,7 +14,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     ) -> Bool {
         SyncScheduler.register()
         BrandFont.applyToNavigationBars()
+        if INPreferences.siriAuthorizationStatus() == .notDetermined {
+            INPreferences.requestSiriAuthorization { _ in }
+        }
         return true
+    }
+
+    func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {
+        if intent is INPlayMediaIntent || intent is INUpdateMediaAffinityIntent {
+            return SiriMediaIntentHandler.shared
+        }
+        return nil
     }
 
     func application(

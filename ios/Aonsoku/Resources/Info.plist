@@ -38,6 +38,18 @@
 	</dict>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>INIntentsSupported</key>
+	<array>
+		<string>INPlayMediaIntent</string>
+		<string>INUpdateMediaAffinityIntent</string>
+	</array>
+	<key>INSupportedMediaCategories</key>
+	<array>
+		<string>INMediaCategoryMusic</string>
+		<string>INMediaCategoryGeneral</string>
+	</array>
+	<key>NSSiriUsageDescription</key>
+	<string>Aonsoku uses Siri to play music and favorite songs.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Aonsoku uses your local network to reach music servers and establish direct Tailscale connections.</string>
 	<key>UIAppFonts</key>
