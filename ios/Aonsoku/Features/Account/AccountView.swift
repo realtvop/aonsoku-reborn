@@ -254,7 +254,7 @@ private struct RootPageHeader: ViewModifier {
         WithPerceptionTracking {
             let isPadRegular = chrome?.isPadRegular == true
             let isSidebarMode = isPadRegular && chrome?.isSidebarShown == true
-            let showsLeadingTitle = !isPadRegular
+            let showsLeadingTitle = !isPadRegular || isSidebarMode
             let showsAccountButton = !isSidebarMode
             content
                 .navigationTitle(title)
@@ -262,14 +262,8 @@ private struct RootPageHeader: ViewModifier {
                 .toolbar {
                     if showsLeadingTitle {
                         ToolbarItem(placement: .navigationBarLeading) {
-                            WithPerceptionTracking {
-                                // At its ideal width, the bar can move the title to overflow.
-                                Text(title)
-                                    .displayFont(.largeTitle)
-                                    .lineLimit(1)
-                                    .fixedSize()
-                                    .accessibilityAddTraits(.isHeader)
-                            }
+                            NavigationPageHeading(title: title)
+                                .fixedSize(horizontal: !isPadRegular, vertical: true)
                         }
                         .appHideSharedBackground()
                     }
@@ -282,29 +276,10 @@ private struct RootPageHeader: ViewModifier {
                         .appHideSharedBackground()
                     }
                 }
-                .toolbar(isSidebarMode ? .hidden : .visible, for: .navigationBar)
-                .modifier(RootTopScrollEdgeAnchor(isEnabled: isSidebarMode))
+                .toolbar(.visible, for: .navigationBar)
                 .appSoftScrollEdgeEffect(for: .top, isEnabled: isPadRegular)
                 .appHideNavigationBarBackground(isPadRegular)
                 .appHideNavigationTitle(true)
-        }
-    }
-}
-
-private struct RootTopScrollEdgeAnchor: ViewModifier {
-    let isEnabled: Bool
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if #available(iOS 26, *), isEnabled {
-            content.safeAreaBar(edge: .top) {
-                Color.clear
-                    .frame(height: 1)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-        } else {
-            content
         }
     }
 }

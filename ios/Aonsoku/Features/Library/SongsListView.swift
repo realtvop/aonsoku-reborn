@@ -45,8 +45,7 @@ struct SongsListView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .navigationTitle(title)
-            .padListNavigationChrome()
+            .padListNavigationChrome(title)
             .searchable(text: $searchText, prompt: Text(t("songs.list.search.placeholder")))
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {

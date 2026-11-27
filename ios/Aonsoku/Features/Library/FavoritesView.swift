@@ -49,10 +49,9 @@ struct FavoritesView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .navigationTitle(t("favorites.headline"))
             // A large title would sit under the blur of the bar holding the
             // picker, so the title stays inline.
-            .padListNavigationChrome(displayMode: .inline, hidesEmptyBarInSidebar: true)
+            .padListNavigationChrome(t("favorites.headline"), displayMode: .inline)
         }
     }
 }

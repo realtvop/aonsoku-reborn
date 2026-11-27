@@ -198,8 +198,10 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
 - **iPad sidebar.** On iOS 26+, `PadTabBarController` hosts a UIKit
   `UITabBarController` in `.tabSidebar` mode with `sidebar.preferredLayout = .overlap`,
   so tab content renders full-bleed underneath the translucent Liquid Glass
-  sidebar while UIKit insets safe areas and `contentLayoutGuide` in landscape
-  and floats the sidebar over content in portrait. Home, Library and Search stay
+  sidebar. In landscape the selected SwiftUI host's horizontal safe area
+  follows the onscreen frame of a view pinned to UIKit's `contentLayoutGuide`
+  through both transitions. In portrait the sidebar floats over the full-width
+  page. Home, Library and Search stay
   in the top tab bar and are the three tabs in compact width. At regular
   width, opening the sidebar hides the standalone Library overview row and
   shows desktop-style Library category and Playlists sections. The Playlists
@@ -229,8 +231,11 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   the bottom effect for `PadPlayerBar`. `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
   underneath the sidebar. Top-bar mode hides root and list titles
-  and subtitles while keeping `AccountButton` on root pages. Opening the
-  sidebar moves account access to
+  and subtitles while keeping `AccountButton` on root pages. Sidebar mode
+  shows a leading Poppins title in the content column for Home, Search and
+  Library lists. The same navigation bar reserves space through both modes,
+  so opening the sidebar keeps the top of the page at the same height.
+  Account access moves to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
   iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses
   the sidebar rows' body text size. The UIKit footer includes its actual bottom
@@ -238,12 +243,7 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   a native `UILabel` for the name so the sidebar list's system `.soft` bottom
   scroll edge effect can blur scrolling menu text beneath it. The older
   split-view sidebar uses a material behind the row.
-  Root and list pages
-  whose navigation bar would be empty in iPad sidebar mode (`HomeView`,
-  `SearchView`, and root `FavoritesView`/`DownloadsView` without sidebar back
-  history) hide the navigation bar (`.toolbar(.hidden, for: .navigationBar)`)
-  to eliminate the top blank gap while keeping `.toolbar(.visible, for: .navigationBar)`
-  on pushed pages and pages with toolbar/search controls. Album, artist and
+  Album, artist and
   playlist detail bars show only navigation controls in both modes and keep the
   toolbar color scheme matched to the header.
 - **Home scroll on iPad.** On iOS 26+ at regular width in top-bar mode, the
@@ -307,10 +307,12 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   `safeAreaInset` earlier) and `PadPlayerColumnProbe` measures the main content
   column in window coordinates (`UITabBarController.contentLayoutGuide` on
   iOS 26+, `safeAreaLayoutGuide` earlier) so the selected stack publishes the
-  bar's frame centered in the column, about two thirds of its width, 600–900pt.
-  The column excludes a tiled sidebar beside the page. A sidebar floating over
-  the page (portrait) has the bar drop below the window until it closes, so
-  the bar never draws over the sidebar. The UIKit sidebar delegate and the
+  bar's frame centered in the column. It targets 85% of that column (660–900pt)
+  when the sidebar is docked and 64% (600–900pt) when it is hidden, with at least
+  16pt of clearance on each side. A floating portrait sidebar drops the bar
+  below the window while preserving its full-column width. The sidebar
+  animator's completion refreshes the measurement even if the slot did not
+  move. The UIKit sidebar delegate and the
   earlier split view's column visibility report through
   `PadNavigationChromeState`.
   The presentation host draws the bar's controls above the glass surface.

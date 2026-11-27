@@ -74,7 +74,10 @@ struct PadPlayerBarSlot: View {
                 .frame(height: PadPlayerBarLayout.height)
                 .frame(maxWidth: .infinity)
                 .background {
-                    PadPlayerColumnProbe(isActive: isActive, isSidebarShown: padChrome.isSidebarShown) { next in
+                    PadPlayerColumnProbe(
+                        isActive: isActive, isSidebarShown: padChrome.isSidebarShown,
+                        sidebarLayoutRevision: padChrome.sidebarLayoutRevision
+                    ) { next in
                         measurement = next
                         publish()
                     }
@@ -129,6 +132,7 @@ private struct PadPlayerColumnProbe: UIViewRepresentable {
 
     let isActive: Bool
     let isSidebarShown: Bool
+    let sidebarLayoutRevision: Int
     let onChange: (Measurement) -> Void
 
     func makeUIView(context: Context) -> ProbeView {
@@ -136,7 +140,10 @@ private struct PadPlayerColumnProbe: UIViewRepresentable {
     }
 
     func updateUIView(_ view: ProbeView, context: Context) {
-        view.update(isActive: isActive, isSidebarShown: isSidebarShown, onChange: onChange)
+        view.update(
+            isActive: isActive, isSidebarShown: isSidebarShown,
+            sidebarLayoutRevision: sidebarLayoutRevision, onChange: onChange
+        )
     }
 
     static func dismantleUIView(_ view: ProbeView, coordinator: ()) {
@@ -146,6 +153,7 @@ private struct PadPlayerColumnProbe: UIViewRepresentable {
     final class ProbeView: UIView {
         private var isActive: Bool
         private var isSidebarShown: Bool
+        private var sidebarLayoutRevision = 0
         private var onChange: (Measurement) -> Void
         private var lastMeasurement: Measurement?
         private var measurePending = false
@@ -166,11 +174,16 @@ private struct PadPlayerColumnProbe: UIViewRepresentable {
             lastMeasurement = nil
         }
 
-        func update(isActive: Bool, isSidebarShown: Bool, onChange: @escaping (Measurement) -> Void) {
+        func update(
+            isActive: Bool, isSidebarShown: Bool, sidebarLayoutRevision: Int,
+            onChange: @escaping (Measurement) -> Void
+        ) {
             let activeChanged = self.isActive != isActive
             let sidebarChanged = self.isSidebarShown != isSidebarShown
+                || self.sidebarLayoutRevision != sidebarLayoutRevision
             self.isActive = isActive
             self.isSidebarShown = isSidebarShown
+            self.sidebarLayoutRevision = sidebarLayoutRevision
             self.onChange = onChange
             if !isActive {
                 lastMeasurement = nil
@@ -214,26 +227,32 @@ private struct PadPlayerColumnProbe: UIViewRepresentable {
             let tabs = sequence(first: self as UIResponder, next: \.next)
                 .lazy.compactMap { $0 as? UITabBarController }.first
 
-            let safeInWindow = convert(safeAreaLayoutGuide.layoutFrame, to: window)
             let columnInWindow: CGRect
-            let sidebarShown: Bool
+            let isDocked: Bool
+            let isCovered: Bool
             if #available(iOS 26, *), let tabs {
                 guard tabs.traitCollection.horizontalSizeClass == .regular else { return }
-                sidebarShown = !tabs.sidebar.isHidden
-                let contentInWindow = tabs.view.convert(tabs.contentLayoutGuide.layoutFrame, to: window)
-                columnInWindow = contentInWindow.width > 0 ? contentInWindow : safeInWindow
+                let sidebarShown = !tabs.sidebar.isHidden
+                let fullColumn = tabs.padContentColumn(in: window, guideFrame: nil)
+                columnInWindow = tabs.padContentColumn(
+                    in: window, guideFrame: sidebarShown ? tabs.contentLayoutGuide.layoutFrame : nil
+                )
+                isDocked = sidebarShown && columnInWindow.width < fullColumn.width - 1
+                isCovered = sidebarShown && tabs.padSidebarFloatsOverContent
             } else {
-                sidebarShown = isSidebarShown
-                columnInWindow = safeInWindow
+                columnInWindow = convert(safeAreaLayoutGuide.layoutFrame, to: window)
+                isDocked = isSidebarShown && columnInWindow.minX >= 1
+                isCovered = isSidebarShown && !isDocked
             }
+            guard !columnInWindow.isEmpty else { return }
 
             let next = Measurement(
                 column: CGRect(
                     x: columnInWindow.minX, y: slotInWindow.minY,
                     width: columnInWindow.width, height: slotInWindow.height
                 ),
-                isSidebarDocked: sidebarShown && columnInWindow.minX >= 1,
-                isCovered: sidebarShown && columnInWindow.minX < 1
+                isSidebarDocked: isDocked,
+                isCovered: isCovered
             )
             guard next != lastMeasurement else { return }
             lastMeasurement = next

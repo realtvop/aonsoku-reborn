@@ -183,8 +183,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   minimization and the native bottom accessory. iPad uses
   `PadTabBarController` in UIKit `.tabSidebar` mode with
   `sidebar.preferredLayout = .overlap`, so tab content renders full-bleed
-  underneath the translucent Liquid Glass sidebar while UIKit insets safe areas
-  and `contentLayoutGuide` in landscape (and floats over content in portrait).
+  underneath the translucent Liquid Glass sidebar. In landscape, a view pinned
+  to UIKit's `contentLayoutGuide` reports its onscreen frame during the sidebar
+  transition. The selected SwiftUI host uses that frame for its horizontal safe
+  area on both open and close. A portrait window keeps the full content width
+  while the sidebar floats over it.
   Home, Library and Search
   stay in the top bar and in compact windows. In top-bar
   mode, the active sidebar category or playlist appears immediately before
@@ -215,8 +218,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   the bottom effect for `PadPlayerBar`. `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
   underneath the sidebar. Top-bar mode hides root and list
-  titles and subtitles while keeping `AccountButton` on root pages; opening the
-  sidebar moves account access to
+  titles and subtitles while keeping `AccountButton` on root pages. Opening the
+  sidebar shows a leading Poppins title in the content column for Home, Search
+  and Library lists, with the navigation bar kept in layout through both modes.
+  Account access moves to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
   iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses
   the sidebar rows' body text size. The UIKit footer includes its actual bottom
@@ -224,12 +229,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   a native `UILabel` for the name so the sidebar list's system `.soft` bottom
   scroll edge effect can blur scrolling menu text beneath it. The older
   split-view sidebar uses a material behind the row.
-  Root and list pages
-  whose navigation bar would be empty in iPad sidebar mode (`HomeView`,
-  `SearchView`, and root `FavoritesView`/`DownloadsView` without sidebar back
-  history) hide the navigation bar (`.toolbar(.hidden, for: .navigationBar)`)
-  to eliminate the top blank gap while keeping `.toolbar(.visible, for: .navigationBar)`
-  on pushed pages and pages with toolbar/search controls. Album, artist and
+  Album, artist and
   playlist detail bars show only navigation controls in both modes and keep a
   header-aware toolbar color scheme.
   On iOS 26+ in top-bar mode, Home root tracks continuous scroll distance
@@ -255,9 +255,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   centered inside the unobscured content column. The bar targets 85% of the
   column when the sidebar is docked (660–900pt) and 64% when it is hidden
   (600–900pt), with at least 16pt of clearance on each side. While a sidebar
-  floats over the page (portrait), the layout is `isCovered` and the bar drops
-  below the window. UIKit's sidebar delegate and the legacy split view's
-  column visibility both report through `PadNavigationChromeState`.
+  floats over the page (portrait), the bar keeps the full window's content
+  width and is marked `isCovered`, dropping it below the window. On iOS 26+,
+  closing restores the frame from the full window even before UIKit resets
+  `contentLayoutGuide`. The sidebar animation completion resamples the frame
+  even if the slot's layout did not change. UIKit's sidebar delegate and the
+  legacy split view's column visibility report through `PadNavigationChromeState`.
   On iOS 26 and later, `PadTabBarController` attaches a layout-only
   `PlayerAccessoryMarkerView` directly in `UITabAccessory` in compact width
   and removes the accessory in regular width, without adding non-tab child

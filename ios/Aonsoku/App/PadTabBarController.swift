@@ -26,13 +26,16 @@ struct PadTabBarController: UIViewControllerRepresentable {
 
     func makeUIViewController(context: Context) -> UITabBarController {
         let controller = AdaptivePadTabBarController()
-        controller.view.backgroundColor = .clear
         controller.mode = .tabSidebar
         controller.sidebar.preferredLayout = .overlap
+        controller.view.backgroundColor = .clear
         controller.sidebar.delegate = context.coordinator
         controller.delegate = context.coordinator
         controller.onHorizontalSizeClassChange = { [weak coordinator = context.coordinator] controller in
             coordinator?.handleHorizontalSizeClassChange(in: controller)
+        }
+        controller.onContentColumnChange = { [weak coordinator = context.coordinator] controller, column in
+            coordinator?.applyContentColumn(column, in: controller)
         }
         return controller
     }
@@ -438,6 +441,21 @@ struct PadTabBarController: UIViewControllerRepresentable {
             scheduleSynchronize(in: controller, animatedHomeChrome: true)
         }
 
+        func applyContentColumn(_ column: CGRect?, in controller: UITabBarController) {
+            let page = (controller.selectedTab?.userInfo as? AppTab) ?? currentPageHost
+            guard let page, let host = hosts[page]?.content, let container = host.parent?.view,
+                  let window = controller.view.window, container.window === window else { return }
+            let native = container.convert(container.safeAreaLayoutGuide.layoutFrame, to: window)
+            // Keep the host full-bleed and adjust only the content's safe area.
+            var insets = host.additionalSafeAreaInsets
+            let left = column.map { $0.minX - native.minX } ?? 0
+            let right = column.map { native.maxX - $0.maxX } ?? 0
+            guard abs(insets.left - left) > 0.25 || abs(insets.right - right) > 0.25 else { return }
+            insets.left = left
+            insets.right = right
+            host.additionalSafeAreaInsets = insets
+        }
+
         private func scheduleSynchronize(in controller: UITabBarController, animatedHomeChrome: Bool = false) {
             pendingSyncTask?.cancel()
             pendingSyncTask = Task { @MainActor [weak self, weak controller] in
@@ -469,6 +487,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
             _ tabBarController: UITabBarController, sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar,
             animator: any UITabBarController.Sidebar.Animating
         ) {
+            (tabBarController as? AdaptivePadTabBarController)?.trackContentColumn(with: animator) { [weak self] in
+                self?.configuration.padChrome.sidebarLayoutRevision &+= 1
+            }
             guard !isSynchronizing else { return }
             updateHomeChrome(in: tabBarController, animated: true)
             scheduleSynchronize(in: tabBarController, animatedHomeChrome: true)
@@ -668,6 +689,11 @@ private final class SidebarAccountBottomBar: UIView {
 @available(iOS 26, *)
 private final class AdaptivePadTabBarController: UITabBarController {
     var onHorizontalSizeClassChange: ((UITabBarController) -> Void)?
+    var onContentColumnChange: ((UITabBarController, CGRect?) -> Void)?
+
+    private let contentColumnMarker = UIView()
+    private var contentColumnLink: UIUpdateLink?
+    private var sidebarTransition = 0
 
     init() {
         super.init(nibName: nil, bundle: nil)
@@ -679,5 +705,70 @@ private final class AdaptivePadTabBarController: UITabBarController {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        contentColumnMarker.isUserInteractionEnabled = false
+        contentColumnMarker.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(contentColumnMarker)
+        NSLayoutConstraint.activate([
+            contentColumnMarker.leftAnchor.constraint(equalTo: contentLayoutGuide.leftAnchor),
+            contentColumnMarker.rightAnchor.constraint(equalTo: contentLayoutGuide.rightAnchor),
+            contentColumnMarker.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            contentColumnMarker.heightAnchor.constraint(equalToConstant: 1)
+        ])
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateContentColumn()
+    }
+
+    func trackContentColumn(with animator: any Sidebar.Animating, completion: @escaping () -> Void) {
+        sidebarTransition &+= 1
+        let transition = sidebarTransition
+        if contentColumnLink == nil, !UIAccessibility.isReduceMotionEnabled {
+            let updateLink = UIUpdateLink(view: contentColumnMarker) { [weak self] _, _ in
+                self?.updateContentColumn()
+            }
+            updateLink.isEnabled = true
+            contentColumnLink = updateLink
+        }
+        animator.addCompletion { [weak self] in
+            guard let self, sidebarTransition == transition else { return }
+            contentColumnLink?.isEnabled = false
+            contentColumnLink = nil
+            updateContentColumn()
+            // A floating sidebar may leave the slot's own geometry unchanged.
+            Task { @MainActor in completion() }
+        }
+    }
+
+    private func updateContentColumn() {
+        guard let window = view.window else { return }
+        guard traitCollection.horizontalSizeClass == .regular else {
+            onContentColumnChange?(self, nil)
+            return
+        }
+        // A view pinned to the guide exposes its onscreen frame while UIKit animates.
+        let guideFrame = contentColumnLink != nil
+            ? contentColumnMarker.layer.presentation()?.frame ?? contentColumnMarker.frame
+            : sidebar.isHidden ? nil : contentLayoutGuide.layoutFrame
+        onContentColumnChange?(self, padContentColumn(in: window, guideFrame: guideFrame))
+    }
+}
+
+@available(iOS 26, *)
+extension UITabBarController {
+    var padSidebarFloatsOverContent: Bool { view.bounds.height > view.bounds.width }
+
+    func padContentColumn(in window: UIWindow, guideFrame: CGRect?) -> CGRect {
+        let viewport = view.convert(view.bounds, to: window)
+        let fullColumn = viewport.intersection(window.safeAreaLayoutGuide.layoutFrame)
+        // UIKit's guide excludes the sidebar's footprint even when it floats.
+        guard !padSidebarFloatsOverContent, let guideFrame else { return fullColumn }
+        let column = view.convert(guideFrame, to: window).intersection(fullColumn)
+        return column.isEmpty ? fullColumn : column
     }
 }

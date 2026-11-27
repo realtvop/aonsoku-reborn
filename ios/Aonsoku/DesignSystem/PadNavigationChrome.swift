@@ -10,6 +10,7 @@ final class PadNavigationChromeState {
 
     var isPadRegular: Bool = false
     var isSidebarShown: Bool = false
+    var sidebarLayoutRevision = 0
     var homeScrollOffset: CGFloat = 0
     private var pageTitles: [AppRoute: String] = [:]
 
@@ -85,13 +86,9 @@ extension View {
     }
 
     func padListNavigationChrome(
-        displayMode: NavigationBarItem.TitleDisplayMode = .large,
-        hidesEmptyBarInSidebar: Bool = false
+        _ title: String, displayMode: NavigationBarItem.TitleDisplayMode = .large
     ) -> some View {
-        modifier(PadListNavigationChrome(
-            displayMode: displayMode,
-            hidesEmptyBarInSidebar: hidesEmptyBarInSidebar
-        ))
+        modifier(PadListNavigationChrome(title: title, displayMode: displayMode))
     }
 
     func padPageTitle(_ title: String?) -> some View {
@@ -118,24 +115,39 @@ private struct PadNavigationChromeHost: ViewModifier {
 }
 
 private struct PadListNavigationChrome: ViewModifier {
+    let title: String
     let displayMode: NavigationBarItem.TitleDisplayMode
-    let hidesEmptyBarInSidebar: Bool
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
-    @Environment(Router.self) private var router: Router?
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             let isPadRegular = chrome?.isPadRegular == true
-            let hidesNavBar = hidesEmptyBarInSidebar
-                && isPadRegular
-                && chrome?.isSidebarShown == true
-                && (router?.currentPath.isEmpty ?? true)
-                && (router.map { !$0.canReturnFromSidebarTab($0.selectedTab) } ?? true)
+            let showsPageHeading = isPadRegular && chrome?.isSidebarShown == true
             content
+                .navigationTitle(title)
                 .navigationBarTitleDisplayMode(isPadRegular ? .inline : displayMode)
-                .toolbar(hidesNavBar ? .hidden : .visible, for: .navigationBar)
+                .toolbar(.visible, for: .navigationBar)
+                .toolbar {
+                    if showsPageHeading {
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            NavigationPageHeading(title: title)
+                        }
+                        .appHideSharedBackground()
+                    }
+                }
                 .padTransparentNavigationChrome(suppressesTitle: isPadRegular)
         }
+    }
+}
+
+struct NavigationPageHeading: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .displayFont(.largeTitle)
+            .lineLimit(1)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 

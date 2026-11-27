@@ -32,10 +32,10 @@ struct SearchView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .navigationTitle(t("sidebar.miniSearch"))
             .modifier(SearchNavigationChrome(
                 usesFullWidthSearchBar: usesFullWidthSearchBar,
                 text: $text,
+                title: t("sidebar.miniSearch"),
                 prompt: t("command.inputPlaceholder")
             ) {
                 query = trimmedText
@@ -286,32 +286,24 @@ private struct SongResultRow: View {
     }
 }
 
-/// Hides the navigation title on iPadOS regular-width layouts where the
-/// full-width search bar replaces the header, while keeping standard list
-/// chrome in compact layouts.
+/// Gives regular-width iPad a full-width field below the navigation bar.
 private struct SearchNavigationChrome: ViewModifier {
     let usesFullWidthSearchBar: Bool
     @Binding var text: String
+    let title: String
     let prompt: String
     let onSubmit: () -> Void
-    @Environment(PadNavigationChromeState.self) private var padChrome: PadNavigationChromeState?
 
     @ViewBuilder
     func body(content: Content) -> some View {
         if usesFullWidthSearchBar {
-            WithPerceptionTracking {
-                content
-                    .appSafeAreaBar(edge: .top) {
-                        FullWidthSearchBar(text: $text, prompt: prompt, onSubmit: onSubmit)
-                    }
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar(padChrome?.isSidebarShown == true ? .hidden : .visible, for: .navigationBar)
-                    .padTransparentNavigationChrome(suppressesTitle: true)
-            }
-        } else {
             content
-                .toolbar(.visible, for: .navigationBar)
-                .padListNavigationChrome(displayMode: .large)
+                .appSafeAreaBar(edge: .top) {
+                    FullWidthSearchBar(text: $text, prompt: prompt, onSubmit: onSubmit)
+                }
+                .padListNavigationChrome(title, displayMode: .inline)
+        } else {
+            content.padListNavigationChrome(title)
         }
     }
 }
