@@ -1,0 +1,135 @@
+name: "testflight-ios"
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: "Optional CFBundleVersion override (defaults to GitHub run_number)"
+        required: false
+        type: string
+  workflow_call:
+    inputs:
+      build_number:
+        description: "Optional CFBundleVersion override (defaults to GitHub run_number)"
+        required: false
+        type: string
+  # 如需打正式 tag 时自动上传，取消下面三行注释：
+  # push:
+  #   tags:
+  #     - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight-ios
+  cancel-in-progress: false
+
+jobs:
+  upload-testflight:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Go for embedded Tailscale
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.1"
+          cache: false
+
+      - name: Cache embedded Tailscale runtime
+        uses: actions/cache@v4
+        with:
+          path: ios/AonsokuKit/Vendor/CTailscale.xcframework
+          key: ios-tailscale-${{ hashFiles('scripts/build-ios-tailscale.sh') }}
+
+      - name: Prepare embedded Tailscale runtime
+        run: bash scripts/build-ios-tailscale.sh
+
+      - name: Resolve build metadata
+        run: |
+          echo "AONSOKU_BUILD_HASH=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+          BUILD_NUMBER="${{ inputs.build_number }}"
+          if [[ -z "$BUILD_NUMBER" ]]; then
+            BUILD_NUMBER="${{ github.run_number }}"
+          fi
+          echo "AONSOKU_BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+
+      - name: Prepare App Store Connect API key and ExportOptions
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
+        run: |
+          test -n "$ASC_KEY_ID"
+          test -n "$ASC_ISSUER_ID"
+          test -n "$ASC_KEY_P8_B64"
+
+          KEY_PATH="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s' "$ASC_KEY_P8_B64" | base64 --decode > "$KEY_PATH"
+          test -s "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>destination</key>
+            <string>upload</string>
+            <key>signingStyle</key>
+            <string>automatic</string>
+            <key>teamID</key>
+            <string>ZW372988NV</string>
+            <key>uploadSymbols</key>
+            <true/>
+            <key>manageAppVersionAndBuildNumber</key>
+            <false/>
+            <key>testFlightInternalTestingOnly</key>
+            <true/>
+          </dict>
+          </plist>
+          PLIST
+
+      - name: Archive native iOS app
+        run: |
+          xcodebuild archive \
+            -project ios/Aonsoku.xcodeproj \
+            -scheme Aonsoku \
+            -configuration Release \
+            -archivePath "$RUNNER_TEMP/Aonsoku.xcarchive" \
+            -destination "generic/platform=iOS" \
+            AONSOKU_BUILD_HASH="$AONSOKU_BUILD_HASH" \
+            CURRENT_PROJECT_VERSION="$AONSOKU_BUILD_NUMBER" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            -skipPackagePluginValidation \
+            -skipMacroValidation
+
+      - name: Sign and upload directly to TestFlight (Internal Only)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Aonsoku.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Clean up signing key and build artifacts
+        if: always()
+        run: |
+          rm -rf \
+            "$RUNNER_TEMP"/AuthKey_*.p8 \
+            "$RUNNER_TEMP/ExportOptions.plist" \
+            "$RUNNER_TEMP/Aonsoku.xcarchive" \
+            "$RUNNER_TEMP/export"
