@@ -615,16 +615,33 @@ private struct NowPlayingPresentation: ViewModifier {
     }
 
     private func sharedArtwork(in proxy: GeometryProxy) -> some View {
-        SharedArtworkLayer(
-            geometry: artworkFrame(in: proxy),
-            appliesWideOffset: isExpanded && presentation.artworkLocation == .wideCover,
-            viewport: artworkViewport(in: proxy),
-            opacity: artworkOpacity
-        )
-        .animation(presentationAnimation, value: presentation.artworkLocation)
-        .animation(presentationAnimation, value: presentation.artworkFrames[.cover])
-        .animation(presentationAnimation, value: presentation.artworkFrames[.wideCover])
-        .animation(presentationAnimation, value: presentation.artworkFrames[.header])
+        let geometry = artworkFrame(in: proxy)
+        // An expansion/collapse snapshot already includes its settled offset.
+        let slidesInWideLayout = isExpanded && artworkTransition == nil && presentation.usesWideLayout
+        return PlayerArtwork(cornerRadius: 0, size: .large)
+            .frame(width: geometry?.rect.width ?? 0, height: geometry?.rect.height ?? 0)
+            .clipShape(RoundedRectangle(
+                cornerRadius: geometry?.cornerRadius ?? 0, style: .continuous
+            ))
+            .shadow(
+                color: .black.opacity(0.35),
+                radius: geometry?.shadowRadius ?? 0,
+                y: (geometry?.shadowRadius ?? 0) / 2
+            )
+            .modifier(WidePlaybackSlide(isEnabled: slidesInWideLayout))
+            .position(x: geometry?.rect.midX ?? 0, y: geometry?.rect.midY ?? 0)
+            // Keep one animatable mask throughout the transition. Replacing
+            // Rectangle/EdgeFade branches invalidates the artwork's render
+            // subtree; omitting the mask lets queue scrolling paint over the
+            // transport controls. This mask follows the same geometry clock.
+            .clipShape(PlayerSurfaceShape(frame: artworkViewport(in: proxy), cornerRadius: 0))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .opacity(artworkOpacity)
+            .animation(presentationAnimation, value: presentation.artworkLocation)
+            .animation(presentationAnimation, value: presentation.artworkFrames[.cover])
+            .animation(presentationAnimation, value: presentation.artworkFrames[.wideCover])
+            .animation(presentationAnimation, value: presentation.artworkFrames[.header])
     }
 
     private func widePlaybackOffset(in proxy: GeometryProxy) -> CGFloat {
@@ -679,7 +696,7 @@ private struct NowPlayingPresentation: ViewModifier {
                 )
                 return frame
             }
-            return expandedArtworkFrame(in: proxy)
+            return expandedArtworkFrame(in: proxy, includesWideOffset: false)
         }
         return artworkTransition?.compactFrame ?? compactArtworkFrame(in: proxy)
     }
@@ -706,13 +723,14 @@ private struct NowPlayingPresentation: ViewModifier {
         )
     }
 
-    private func expandedArtworkFrame(in proxy: GeometryProxy) -> PlayerArtworkFrame? {
+    private func expandedArtworkFrame(in proxy: GeometryProxy, includesWideOffset: Bool = true) -> PlayerArtworkFrame? {
         if presentation.artworkLocation == .wideCover {
             guard var frame = presentation.artworkFrames[.wideCover] else { return nil }
             let insets = proxy.safeAreaInsets
             let layout = WideNowPlayingLayout(width: proxy.size.width)
+            let offset = includesWideOffset ? layout.playbackOffset(isSplit: presentation.isWidePanelOpen) : 0
             frame.rect = frame.rect.offsetBy(
-                dx: insets.leading + layout.centeredPlaybackLeading,
+                dx: insets.leading + layout.centeredPlaybackLeading + offset,
                 dy: insets.top + presentation.dragOffset
             )
             return frame
@@ -739,65 +757,6 @@ private struct NowPlayingPresentation: ViewModifier {
         // Only committing dismissal changes its destination to the pill.
         expanded.rect = expanded.rect.offsetBy(dx: 0, dy: presentation.dragOffset)
         return expanded
-    }
-}
-
-/// Renders the shared cover art using a single animatable placement so frame,
-/// position, corner radius, shadow, and wide-layout offset interpolate together
-/// without hitching or jumping at transition boundaries.
-private struct SharedArtworkLayer: View {
-    let geometry: PlayerArtworkFrame?
-    let appliesWideOffset: Bool
-    let viewport: CGRect
-    let opacity: Double
-    @Environment(\.widePlaybackOffset) private var widePlaybackOffset
-
-    var body: some View {
-        let baseRect = geometry?.rect ?? .zero
-        let resolvedRect = appliesWideOffset
-            ? baseRect.offsetBy(dx: widePlaybackOffset, dy: 0) : baseRect
-        PlayerArtwork(cornerRadius: 0, size: .large)
-            .modifier(PlayerArtworkPlacement(
-                rect: resolvedRect,
-                cornerRadius: geometry?.cornerRadius ?? 0,
-                shadowRadius: geometry?.shadowRadius ?? 0
-            ))
-            // Keep one animatable mask throughout the transition. Replacing
-            // Rectangle/EdgeFade branches invalidates the artwork's render
-            // subtree; omitting the mask lets queue scrolling paint over the
-            // transport controls. This mask follows the same geometry clock.
-            .clipShape(PlayerSurfaceShape(frame: viewport, cornerRadius: 0))
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .opacity(opacity)
-            .animation(nil, value: opacity)
-    }
-}
-
-nonisolated private struct PlayerArtworkPlacement: ViewModifier, Animatable {
-    var rect: CGRect
-    var cornerRadius: CGFloat
-    var shadowRadius: CGFloat
-
-    var animatableData: AnimatablePair<CGRect.AnimatableData, AnimatablePair<CGFloat, CGFloat>> {
-        get { AnimatablePair(rect.animatableData, AnimatablePair(cornerRadius, shadowRadius)) }
-        set {
-            rect.animatableData = newValue.first
-            cornerRadius = newValue.second.first
-            shadowRadius = newValue.second.second
-        }
-    }
-
-    func body(content: Content) -> some View {
-        content
-            .frame(width: max(rect.width, 0), height: max(rect.height, 0))
-            .clipShape(RoundedRectangle(cornerRadius: max(cornerRadius, 0), style: .continuous))
-            .shadow(
-                color: .black.opacity(0.35),
-                radius: max(shadowRadius, 0),
-                y: max(shadowRadius, 0) / 2
-            )
-            .position(x: rect.midX, y: rect.midY)
     }
 }
 

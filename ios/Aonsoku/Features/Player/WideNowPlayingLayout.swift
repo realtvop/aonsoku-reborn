@@ -32,7 +32,7 @@ private struct WidePlaybackOffsetKey: EnvironmentKey {
     static let defaultValue: CGFloat = 0
 }
 
-extension EnvironmentValues {
+private extension EnvironmentValues {
     var widePlaybackOffset: CGFloat {
         get { self[WidePlaybackOffsetKey.self] }
         set { self[WidePlaybackOffsetKey.self] = newValue }
