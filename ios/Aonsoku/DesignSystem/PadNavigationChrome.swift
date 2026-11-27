@@ -242,7 +242,7 @@ struct PadSidebarStatusBarBlur: View {
                                         endPoint: .bottom
                                     )
                                 )
-                                .frame(height: fallbackTop + 6)
+                                .frame(height: fallbackTop)
                                 .padding(.leading, leading)
                         }
                     }
@@ -281,11 +281,13 @@ private struct PadStatusBarScrollEdgeOverlay: UIViewRepresentable {
 
 @available(iOS 26, *)
 private final class PadStatusBarEdgeEffectView: UIView {
+    private let effectContainer = UIView()
     private let scrollView = UIScrollView()
     private let edgeContainer = UIView()
     private let edgeAnchorLabel = UILabel()
     private let edgeInteraction = UIScrollEdgeElementContainerInteraction()
     private let tintLayer = CAGradientLayer()
+    private let maskLayer = CAGradientLayer()
 
     private var leadingInset: CGFloat = 0
     private var fallbackStatusBarHeight: CGFloat = 0
@@ -297,6 +299,11 @@ private final class PadStatusBarEdgeEffectView: UIView {
         backgroundColor = .clear
         clipsToBounds = false
 
+        effectContainer.isUserInteractionEnabled = false
+        effectContainer.backgroundColor = .clear
+        effectContainer.clipsToBounds = true
+        addSubview(effectContainer)
+
         scrollView.isUserInteractionEnabled = false
         scrollView.backgroundColor = .clear
         scrollView.showsVerticalScrollIndicator = false
@@ -307,7 +314,7 @@ private final class PadStatusBarEdgeEffectView: UIView {
         scrollView.bottomEdgeEffect.isHidden = true
         scrollView.leftEdgeEffect.isHidden = true
         scrollView.rightEdgeEffect.isHidden = true
-        addSubview(scrollView)
+        effectContainer.addSubview(scrollView)
 
         edgeContainer.isUserInteractionEnabled = false
         edgeContainer.backgroundColor = .clear
@@ -320,12 +327,22 @@ private final class PadStatusBarEdgeEffectView: UIView {
         edgeInteraction.edge = .top
         edgeInteraction.scrollView = scrollView
         edgeContainer.addInteraction(edgeInteraction)
-        addSubview(edgeContainer)
+        effectContainer.addSubview(edgeContainer)
 
         tintLayer.startPoint = CGPoint(x: 0.5, y: 0)
         tintLayer.endPoint = CGPoint(x: 0.5, y: 1)
-        tintLayer.locations = [0, 0.65, 1]
-        layer.addSublayer(tintLayer)
+        tintLayer.locations = [0, 0.55, 1]
+        effectContainer.layer.addSublayer(tintLayer)
+
+        maskLayer.startPoint = CGPoint(x: 0.5, y: 0)
+        maskLayer.endPoint = CGPoint(x: 0.5, y: 1)
+        maskLayer.colors = [
+            UIColor.black.cgColor,
+            UIColor.black.cgColor,
+            UIColor.clear.cgColor
+        ]
+        maskLayer.locations = [0, 0.55, 1]
+        effectContainer.layer.mask = maskLayer
 
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: PadStatusBarEdgeEffectView, _) in
             view.updateTintColors()
@@ -365,22 +382,26 @@ private final class PadStatusBarEdgeEffectView: UIView {
         let width = max(0, bounds.width - x)
         let hasEffect = statusBarHeight > 0 && width > 0
 
-        scrollView.isHidden = !hasEffect
-        edgeContainer.isHidden = !hasEffect
-        tintLayer.isHidden = !hasEffect
+        effectContainer.isHidden = !hasEffect
         guard hasEffect else { return }
 
-        // Keep enough height below the status bar so UIKit's soft scroll edge tail doesn't clip.
-        let effectHeight = statusBarHeight + 44
-        let scrollFrame = CGRect(x: x, y: 0, width: width, height: effectHeight)
+        let containerFrame = CGRect(x: x, y: 0, width: width, height: statusBarHeight)
+        if effectContainer.frame != containerFrame {
+            effectContainer.frame = containerFrame
+        }
+
+        // Size the internal scroll view taller than the status bar so UIKit activates
+        // its soft top edge effect, while effectContainer + maskLayer strictly confine
+        // rendering to 0...statusBarHeight with a smooth bottom fade.
+        let scrollHeight = statusBarHeight + 44
+        let scrollFrame = CGRect(x: 0, y: 0, width: width, height: scrollHeight)
         if scrollView.frame != scrollFrame {
             scrollView.frame = scrollFrame
         }
-        let targetInset = UIEdgeInsets(top: statusBarHeight, left: 0, bottom: 0, right: 0)
-        if scrollView.contentInset != targetInset {
-            scrollView.contentInset = targetInset
+        if scrollView.contentInset != .zero {
+            scrollView.contentInset = .zero
         }
-        let targetContentSize = CGSize(width: width, height: effectHeight + 200)
+        let targetContentSize = CGSize(width: width, height: scrollHeight + 200)
         if scrollView.contentSize != targetContentSize {
             scrollView.contentSize = targetContentSize
         }
@@ -389,18 +410,20 @@ private final class PadStatusBarEdgeEffectView: UIView {
             scrollView.contentOffset = targetOffset
         }
 
-        let barFrame = CGRect(x: x, y: 0, width: width, height: statusBarHeight)
+        let anchorHeight = max(1, statusBarHeight * 0.35)
+        let barFrame = CGRect(x: 0, y: 0, width: width, height: anchorHeight)
         if edgeContainer.frame != barFrame {
             edgeContainer.frame = barFrame
         }
-        let labelFrame = CGRect(x: 0, y: 0, width: width, height: statusBarHeight)
+        let labelFrame = CGRect(x: 0, y: 0, width: width, height: anchorHeight)
         if edgeAnchorLabel.frame != labelFrame {
             edgeAnchorLabel.frame = labelFrame
         }
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        tintLayer.frame = CGRect(x: x, y: 0, width: width, height: statusBarHeight + 10)
+        tintLayer.frame = effectContainer.bounds
+        maskLayer.frame = effectContainer.bounds
         CATransaction.commit()
     }
 
@@ -415,8 +438,8 @@ private final class PadStatusBarEdgeEffectView: UIView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         tintLayer.colors = [
-            resolved.withAlphaComponent(0.45).cgColor,
-            resolved.withAlphaComponent(0.2).cgColor,
+            resolved.withAlphaComponent(0.4).cgColor,
+            resolved.withAlphaComponent(0.15).cgColor,
             resolved.withAlphaComponent(0).cgColor
         ]
         CATransaction.commit()
