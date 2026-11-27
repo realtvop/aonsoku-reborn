@@ -235,8 +235,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `PadPlayerBar`, a floating Liquid Glass bar after Apple Music's iPad bar
   rather than the accessory mini player: Shuffle/Previous/Play/Next/Repeat,
   the song's artwork and metadata, then Favorite, More, Lyrics, Queue and
-  Devices (fewer actions in narrow bars). Play is a theme-primary circle and
-  active modes carry the web player's dot. Lyrics and Queue open Now Playing
+  Devices (fewer actions in narrow bars). Play is a plain primary-colored
+  Play/Pause symbol and active modes carry the web player's dot. Lyrics and Queue open Now Playing
   on that page. `PlayerTrackSwipe` drives horizontal song paging for the
   mini player and for the artwork and metadata area of the iPad bar. Drag
   left for the next queued song or right for the previous song in history.

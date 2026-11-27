@@ -9,12 +9,17 @@ import UIKit
 /// host share these numbers, so the persistent cover lands exactly on the
 /// bar's thumbnail without measuring a view that is scaled while expanded.
 nonisolated struct PadPlayerBarLayout: Equatable {
-    static let height: CGFloat = 60
-    static let horizontalPadding: CGFloat = 10
-    static let clusterSpacing: CGFloat = 12
-    static let artworkSide: CGFloat = 40
-    static let artworkCornerRadius: CGFloat = 8
+    static let height: CGFloat = 68
+    static let horizontalPadding: CGFloat = 16
+    static let clusterSpacing: CGFloat = 14
+    static let artworkSide: CGFloat = 48
+    static let artworkCornerRadius: CGFloat = 10
     static let actionWidth: CGFloat = 40
+    static let actionSpacing: CGFloat = 2
+    static let transportSpacing: CGFloat = 2
+    static let modeButtonWidth: CGFloat = 36
+    static let skipButtonWidth: CGFloat = 44
+    static let playButtonWidth: CGFloat = 48
 
     var width: CGFloat
 
@@ -28,9 +33,13 @@ nonisolated struct PadPlayerBarLayout: Equatable {
     /// Shuffle and Repeat beside the transport.
     var showsModeButtons: Bool { width >= 560 }
     /// Favorite and Devices join More, Lyrics and Queue.
-    var showsSecondaryActions: Bool { width >= 640 }
-    /// Shuffle 40, Previous 44, Play 48, Next 44, Repeat 40.
-    var transportWidth: CGFloat { showsModeButtons ? 216 : 136 }
+    var showsSecondaryActions: Bool { width >= 660 }
+    /// Shuffle 36, Previous 44, Play 48, Next 44, Repeat 36, with 2pt spacing.
+    var transportWidth: CGFloat {
+        let core = Self.skipButtonWidth * 2 + Self.playButtonWidth + Self.transportSpacing * 2
+        guard showsModeButtons else { return core }
+        return core + (Self.modeButtonWidth + Self.transportSpacing) * 2
+    }
 
     /// The thumbnail inside a bar placed at `bar`.
     func artworkFrame(in bar: CGRect) -> CGRect {
@@ -240,20 +249,19 @@ private struct PadPlayerColumnProbe: UIViewRepresentable {
 
 /// The player on iPad, floating over the page as in Apple Music: Shuffle,
 /// the transport and Repeat; the song's artwork and metadata; then
-/// Favorite, More, Lyrics, Queue and Devices. Play is Aonsoku's own
-/// primary-colored circle and active modes carry the web player's dot.
+/// Favorite, More, Lyrics, Queue and Devices. Play is a plain primary-colored
+/// Play/Pause symbol and active modes carry the web player's dot.
 /// Tapping the song opens Now Playing; Lyrics and Queue open it on that page.
 struct PadPlayerBar: View {
     let layout: PadPlayerBarLayout
 
-    @ScaledMetric(relativeTo: .subheadline) private var titleSize: CGFloat = 14
-    @ScaledMetric(relativeTo: .caption) private var subtitleSize: CGFloat = 12
+    @ScaledMetric(relativeTo: .body) private var titleSize: CGFloat = 16
+    @ScaledMetric(relativeTo: .subheadline) private var subtitleSize: CGFloat = 14
 
     @Environment(PlayerStore.self) private var player
     @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
     @Environment(PlayerPresentationState.self) private var presentation
-    @Environment(\.themeContext) private var theme
 
     private var trackSwipe = PlayerTrackSwipe()
 
@@ -275,26 +283,38 @@ struct PadPlayerBar: View {
     // MARK: Transport
 
     private var transport: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: PadPlayerBarLayout.transportSpacing) {
             if layout.showsModeButtons {
-                PlaybackModeButton(mode: .shuffle, width: 40)
+                PlaybackModeButton(
+                    mode: .shuffle,
+                    width: PadPlayerBarLayout.modeButtonWidth,
+                    symbolSize: 13,
+                    dotSize: 3.5,
+                    dotOffsetY: -7.5
+                )
                     .buttonStyle(PadBarButtonStyle())
             }
             PadBarButton(
                 symbol: "backward.fill", label: t("player.tooltips.previous"),
-                width: 44, size: 19
+                width: PadPlayerBarLayout.skipButtonWidth, size: 19
             ) {
                 player.previous()
             }
             playButton
             PadBarButton(
                 symbol: "forward.fill", label: t("player.tooltips.next"),
-                width: 44, size: 19
+                width: PadPlayerBarLayout.skipButtonWidth, size: 19
             ) {
                 player.next()
             }
             if layout.showsModeButtons {
-                PlaybackModeButton(mode: .repeat, width: 40)
+                PlaybackModeButton(
+                    mode: .repeat,
+                    width: PadPlayerBarLayout.modeButtonWidth,
+                    symbolSize: 13,
+                    dotSize: 3.5,
+                    dotOffsetY: -7.5
+                )
                     .buttonStyle(PadBarButtonStyle())
             }
         }
@@ -306,18 +326,16 @@ struct PadPlayerBar: View {
             player.togglePlayPause()
         } label: {
             Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                .font(.system(size: 17, weight: .bold))
-                .foregroundStyle(theme.palette.primaryForeground)
+                .font(.system(size: 26, weight: .bold))
+                .foregroundStyle(.primary)
                 .appSymbolTransition()
                 // The play triangle's visual center sits right of its frame's.
                 .offset(x: player.isPlaying ? 0 : 1.5)
-                .frame(width: 40, height: 40)
-                .background(theme.palette.primary, in: .circle)
-                .frame(width: 48, height: 48)
+                .frame(width: PadPlayerBarLayout.playButtonWidth, height: 48)
                 .contentShape([.interaction, .hoverEffect], Circle())
         }
         .buttonStyle(PadBarButtonStyle(pressedScale: 0.9))
-        .hoverEffect(.lift)
+        .hoverEffect(.highlight)
         .overlay(alignment: .topTrailing) {
             WithPerceptionTracking {
                 PlayerBufferingIndicator()
@@ -331,7 +349,7 @@ struct PadPlayerBar: View {
     // MARK: Song
 
     private var track: some View {
-        let songArea = HStack(spacing: 10) {
+        let songArea = HStack(spacing: 12) {
             PlayerArtwork(cornerRadius: PadPlayerBarLayout.artworkCornerRadius, size: .small)
                 .frame(width: PadPlayerBarLayout.artworkSide, height: PadPlayerBarLayout.artworkSide)
             trackSwipe.titles(height: PadPlayerBarLayout.height, metadata: metadata)
@@ -362,11 +380,11 @@ struct PadPlayerBar: View {
     }
 
     private func metadata(_ metadata: PlayerTrackMetadata, isActive: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .leading, spacing: 2) {
             MarqueeText(text: metadata.title, respectsReduceMotion: false, isActive: isActive)
-                .font(.system(size: min(titleSize, 17), weight: .semibold))
+                .font(.system(size: min(titleSize, 19), weight: .semibold))
             subtitle(metadata.subtitle, isActive: isActive)
-                .font(.system(size: min(subtitleSize, 15)))
+                .font(.system(size: min(subtitleSize, 17)))
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -396,7 +414,7 @@ struct PadPlayerBar: View {
     // MARK: Actions
 
     private var actions: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: PadPlayerBarLayout.actionSpacing) {
             if layout.showsSecondaryActions, let song = player.currentSong {
                 PadFavoriteButton(songId: song.id)
             }

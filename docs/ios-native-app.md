@@ -282,9 +282,9 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   A stationary full-viewport probe uses public UIKit concentric corner APIs,
   so the moving player's position never changes the measured baseline.
 - **iPad player bar**: in regular width the collapsed player is
-  `PadPlayerBar`, a 60pt Liquid Glass capsule floating at the bottom of the
+  `PadPlayerBar`, a 68pt Liquid Glass capsule floating at the bottom of the
   content column, after Apple Music's iPad bar but in Aonsoku's own colors.
-  From the left: Shuffle, Previous, a theme-primary Play circle, Next and
+  From the left: Shuffle, Previous, Play/Pause, Next and
   Repeat (active modes in the primary color with the web player's dot); the
   cover, title and artist; then Favorite,
   More, Lyrics, Queue and Devices. Narrow bars drop Favorite and Devices

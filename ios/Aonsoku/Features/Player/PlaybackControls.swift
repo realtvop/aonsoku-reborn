@@ -184,6 +184,9 @@ struct PlaybackModeButton: View {
 
     let mode: Mode
     var width: CGFloat = 44
+    var symbolSize: CGFloat = 15
+    var dotSize: CGFloat = 4
+    var dotOffsetY: CGFloat = -6
 
     @Environment(PlayerStore.self) private var player
     @Environment(Localizer.self) private var t
@@ -200,15 +203,15 @@ struct PlaybackModeButton: View {
                 }
             } label: {
                 Image(systemName: symbol)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: symbolSize, weight: .semibold))
                     .foregroundStyle(isOn ? AnyShapeStyle(theme.palette.primary) : AnyShapeStyle(.secondary))
                     .appSymbolTransition()
                     .frame(width: width, height: 44)
                     .overlay(alignment: .bottom) {
                         Circle()
                             .fill(theme.palette.primary)
-                            .frame(width: 4, height: 4)
-                            .offset(y: -6)
+                            .frame(width: dotSize, height: dotSize)
+                            .offset(y: dotOffsetY)
                             .opacity(isOn ? 1 : 0)
                     }
                     .contentShape([.interaction, .hoverEffect], Circle())
