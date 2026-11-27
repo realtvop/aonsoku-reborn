@@ -596,24 +596,20 @@ private struct PadHostedContent<Content: View>: View {
 }
 
 /// The sidebar positions this view at its bottom edge, including any overlap with the window's safe area.
+@available(iOS 26, *)
 private final class SidebarAccountBottomBar: UIView {
     private let content: UIView
+    private let edgeInteraction = UIScrollEdgeElementContainerInteraction()
 
     init(content: UIView) {
         self.content = content
         super.init(frame: .zero)
 
-        let material = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
-        material.isUserInteractionEnabled = false
-        material.translatesAutoresizingMaskIntoConstraints = false
+        edgeInteraction.edge = .bottom
+        addInteraction(edgeInteraction)
         content.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(material)
         addSubview(content)
         NSLayoutConstraint.activate([
-            material.leadingAnchor.constraint(equalTo: leadingAnchor),
-            material.trailingAnchor.constraint(equalTo: trailingAnchor),
-            material.topAnchor.constraint(equalTo: topAnchor),
-            material.bottomAnchor.constraint(equalTo: bottomAnchor),
             content.leadingAnchor.constraint(equalTo: leadingAnchor),
             content.trailingAnchor.constraint(equalTo: trailingAnchor),
             content.topAnchor.constraint(equalTo: topAnchor),
@@ -624,6 +620,27 @@ private final class SidebarAccountBottomBar: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+
+        // UIKit doesn't expose the sidebar's collection view. Search only inside its glass container.
+        var container = superview
+        while let view = container, !(view is UIVisualEffectView) {
+            container = view.superview
+        }
+        let list = container.flatMap { sidebarList(in: $0) }
+        guard list !== edgeInteraction.scrollView else { return }
+        list?.bottomEdgeEffect.style = .soft
+        list?.bottomEdgeEffect.isHidden = false
+        edgeInteraction.scrollView = list
+    }
+
+    private func sidebarList(in view: UIView) -> UICollectionView? {
+        if view === self { return nil }
+        if let list = view as? UICollectionView { return list }
+        return view.subviews.lazy.compactMap { self.sidebarList(in: $0) }.first
     }
 
     override func safeAreaInsetsDidChange() {
