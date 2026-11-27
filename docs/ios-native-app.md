@@ -281,7 +281,10 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   (Devices stays while another device is controlled), and bars under 560pt
   also drop Shuffle and Repeat. Tapping the song opens Now Playing; Lyrics
   and Queue open it on that page. The song's context menu matches the mini
-  player's. The glass backdrop stays in place while either menu is open.
+  player's. Swiping left or right over the cover or song details switches
+  to the next or previous song. The song details slide with the gesture
+  through the same `PlayerTrackSwipe` as the mini player. The glass backdrop
+  stays in place while either menu is open.
   Each navigation stack reserves a layout-only `PadPlayerBarSlot`
   (`safeAreaBar` on iOS 26, so content gets the scroll edge effect;
   `safeAreaInset` earlier) and `PadPlayerColumnProbe` measures the main content

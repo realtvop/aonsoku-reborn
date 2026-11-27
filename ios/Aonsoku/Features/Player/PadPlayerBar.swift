@@ -244,6 +244,8 @@ struct PadPlayerBar: View {
     @Environment(PlayerPresentationState.self) private var presentation
     @Environment(\.themeContext) private var theme
 
+    private var trackSwipe = PlayerTrackSwipe()
+
     var body: some View {
         WithPerceptionTracking {
             HStack(spacing: PadPlayerBarLayout.clusterSpacing) {
@@ -318,17 +320,10 @@ struct PadPlayerBar: View {
     // MARK: Song
 
     private var track: some View {
-        HStack(spacing: 10) {
+        let songArea = HStack(spacing: 10) {
             PlayerArtwork(cornerRadius: PadPlayerBarLayout.artworkCornerRadius, size: .small)
                 .frame(width: PadPlayerBarLayout.artworkSide, height: PadPlayerBarLayout.artworkSide)
-            VStack(alignment: .leading, spacing: 1) {
-                MarqueeText(text: NowPlayingText.title(player, t), respectsReduceMotion: false)
-                    .font(.system(size: min(titleSize, 17), weight: .semibold))
-                subtitle
-                    .font(.system(size: min(subtitleSize, 15)))
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            trackSwipe.titles(height: PadPlayerBarLayout.height, metadata: metadata)
         }
         .padding(.trailing, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -336,37 +331,53 @@ struct PadPlayerBar: View {
         .onTapGesture {
             openNowPlaying()
         }
-        .contextMenu {
-            WithPerceptionTracking {
-                if let song = player.currentSong {
-                    SongMenuItems(song: song)
+
+        return trackSwipe.attach(to: songArea)
+            .contextMenu {
+                WithPerceptionTracking {
+                    if let song = player.currentSong {
+                        SongMenuItems(song: song)
+                    }
                 }
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction {
+                openNowPlaying()
+            }
+            .accessibilityAction(named: t("fullscreen.switchButton")) {
+                openNowPlaying()
+            }
+    }
+
+    private func metadata(_ metadata: PlayerTrackMetadata, isActive: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            MarqueeText(text: metadata.title, respectsReduceMotion: false, isActive: isActive)
+                .font(.system(size: min(titleSize, 17), weight: .semibold))
+            subtitle(metadata.subtitle, isActive: isActive)
+                .font(.system(size: min(subtitleSize, 15)))
+                .foregroundStyle(.secondary)
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction {
-            openNowPlaying()
-        }
-        .accessibilityAction(named: t("fullscreen.switchButton")) {
-            openNowPlaying()
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
     /// The artist, the controlled device, or Radio; a moon while the sleep
     /// timer runs.
-    private var subtitle: some View {
+    private func subtitle(_ subtitle: PlayerTrackMetadata.Subtitle?, isActive: Bool) -> some View {
         HStack(spacing: 4) {
             if player.sleepTimer.isActive {
                 Image(systemName: "moon.zzz.fill")
                     .accessibilityLabel(t("player.sleepTimer.title"))
             }
-            if case let .remote(_, deviceName) = player.target {
+            switch subtitle {
+            case .device(let deviceName):
                 Image(systemName: "hifispeaker.fill")
                     .accessibilityHidden(true)
-                MarqueeText(text: deviceName, respectsReduceMotion: false)
-            } else if let text = NowPlayingText.subtitle(player, t) {
-                MarqueeText(text: text, respectsReduceMotion: false)
+                MarqueeText(text: deviceName, respectsReduceMotion: false, isActive: isActive)
+            case .text(let text):
+                MarqueeText(text: text, respectsReduceMotion: false, isActive: isActive)
+            case nil:
+                EmptyView()
             }
         }
     }

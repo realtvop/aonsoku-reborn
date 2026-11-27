@@ -225,7 +225,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   the song's artwork and metadata, then Favorite, More, Lyrics, Queue and
   Devices (fewer actions in narrow bars). Play is a theme-primary circle and
   active modes carry the web player's dot. Lyrics and Queue open Now Playing
-  on that page. The bar's controls sit above a separate glass backdrop that
+  on that page. `PlayerTrackSwipe` drives horizontal song paging for the
+  mini player and for the artwork and metadata area of the iPad bar. Drag
+  left for the next queued song or right for the previous song in history.
+  The bar's controls sit above a separate glass backdrop that
   stays in place while More or the song context menu is open. Each navigation
   stack reserves a layout-only `PadPlayerBarSlot`
   (`safeAreaBar` on iOS 26, `safeAreaInset` before), and its `PadPlayerColumnProbe`
