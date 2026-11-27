@@ -1076,7 +1076,7 @@ extension View {
 struct PlayShuffleButtons<Trailing: View>: View {
     /// False for a single song, which has nothing to shuffle.
     var canShuffle = true
-    /// Centered on a phone; leading under an iPad header.
+    /// Centered on a phone; leading beside an iPad header.
     var alignment: Alignment = .center
     let play: () -> Void
     let shuffle: () -> Void

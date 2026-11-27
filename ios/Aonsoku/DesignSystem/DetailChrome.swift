@@ -9,7 +9,7 @@ import SwiftUI
 /// page, the name, a subtitle and the details. Centered on a phone; the
 /// cover beside the text on iPad. In a scroll view the header draws its own
 /// band; a list draws it with `detailBand` instead.
-struct DetailHeader<Cover: View, Subtitle: View>: View {
+struct DetailHeader<Cover: View, Subtitle: View, Actions: View>: View {
     /// "Album", "Playlist" or "Artist".
     let kind: String
     let title: String
@@ -18,6 +18,7 @@ struct DetailHeader<Cover: View, Subtitle: View>: View {
     var drawsBand = true
     @ViewBuilder let cover: Cover
     @ViewBuilder let subtitle: Subtitle
+    @ViewBuilder let actions: Actions
 
     @Environment(\.themeContext) private var theme
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -29,8 +30,11 @@ struct DetailHeader<Cover: View, Subtitle: View>: View {
                 if sizeClass == .regular {
                     HStack(alignment: .bottom, spacing: 28) {
                         framedCover(side: 220)
-                        texts(alignment: .leading, isDark: isDark)
-                        Spacer(minLength: 0)
+                        VStack(alignment: .leading, spacing: 20) {
+                            texts(alignment: .leading, isDark: isDark)
+                            actions
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 220, alignment: .bottomLeading)
                     }
                     .padding(.top, 16)
                 } else {
@@ -43,7 +47,7 @@ struct DetailHeader<Cover: View, Subtitle: View>: View {
                 }
             }
             .pageMargins()
-            .padding(.bottom, 8)
+            .padding(.bottom, sizeClass == .regular ? 16 : 8)
             .foregroundStyle(isDark ? Color.white : Color.black)
             .environment(\.colorScheme, isDark ? .dark : .light)
             .background {
@@ -85,6 +89,30 @@ struct DetailHeader<Cover: View, Subtitle: View>: View {
                     .opacity(0.8)
                     .padding(.top, 2)
             }
+        }
+    }
+}
+
+extension DetailHeader where Actions == EmptyView {
+    init(
+        kind: String,
+        title: String,
+        metadata: [MetadataItem] = [],
+        palette: ArtworkPalette?,
+        drawsBand: Bool = true,
+        @ViewBuilder cover: () -> Cover,
+        @ViewBuilder subtitle: () -> Subtitle
+    ) {
+        self.init(
+            kind: kind,
+            title: title,
+            metadata: metadata,
+            palette: palette,
+            drawsBand: drawsBand,
+            cover: cover,
+            subtitle: subtitle
+        ) {
+            EmptyView()
         }
     }
 }

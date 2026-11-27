@@ -55,9 +55,11 @@ struct AlbumDetailView: View {
                             } action: { height in
                                 headerHeight = height
                             }
-                        playButtons(album)
-                            .pageMargins()
-                            .padding(.top, 16)
+                        if sizeClass != .regular {
+                            playButtons(album)
+                                .pageMargins()
+                                .padding(.top, 16)
+                        }
                         if let notes = extras?.notes {
                             AboutCard(
                                 title: t("album.info.about", ["name": album.name]),
@@ -152,10 +154,13 @@ struct AlbumDetailView: View {
             HStack(alignment: .bottom, spacing: 28) {
                 cover(album)
                     .frame(width: 220, height: 220)
-                VStack(alignment: .leading, spacing: 4) {
-                    titles(album, font: .title.bold())
+                VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        titles(album, font: .title.bold())
+                    }
+                    playButtons(album)
                 }
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, minHeight: 220, alignment: .bottomLeading)
             }
             .padding(.horizontal, 32)
             .padding(.top, 12)

@@ -71,7 +71,7 @@ struct ArtistDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     header
-                    if albumCount > 0 {
+                    if sizeClass != .regular, albumCount > 0 {
                         playButtons
                             .pageMargins()
                             .padding(.top, 16)
@@ -131,6 +131,11 @@ struct ArtistDetailView: View {
             ArtworkImage(id: artist?.coverArt, size: .large, isCircular: true, placeholder: "music.mic")
         } subtitle: {
             EmptyView()
+        } actions: {
+            if albumCount > 0 {
+                playButtons
+                    .transition(.opacity)
+            }
         }
     }
 

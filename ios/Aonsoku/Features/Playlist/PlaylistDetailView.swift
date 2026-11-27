@@ -73,10 +73,12 @@ struct PlaylistDetailView: View {
                         .listRowInsets(EdgeInsets())
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color.clear)
-                    playButtons(playlist)
-                        .listRowInsets(EdgeInsets(top: 8, leading: margin, bottom: 12, trailing: margin))
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
+                    if sizeClass != .regular {
+                        playButtons(playlist)
+                            .listRowInsets(EdgeInsets(top: 8, leading: margin, bottom: 12, trailing: margin))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                    }
                     songRows(playlist)
                     footer
                 }
@@ -144,6 +146,8 @@ struct PlaylistDetailView: View {
             ArtworkImage(id: coverArt, size: .large, cornerRadius: Layout.artworkRadius, placeholder: "music.note.list")
         } subtitle: {
             description(playlist)
+        } actions: {
+            playButtons(playlist)
         }
     }
 
