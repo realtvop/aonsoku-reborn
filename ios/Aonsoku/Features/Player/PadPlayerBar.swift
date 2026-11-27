@@ -372,8 +372,7 @@ struct PadPlayerBar: View {
         }
         .padding(.trailing, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .hoverEffect(.highlight)
+        .contentShape(.rect)
         .onTapGesture {
             openNowPlaying()
         }

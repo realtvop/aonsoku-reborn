@@ -389,14 +389,13 @@ private struct LyricRow: View {
             Button(action: onTap) {
                 texts(isActive: appearance.isActive)
                     .frame(width: width, alignment: .leading)
-                    .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .contentShape(.rect)
                     .blur(radius: appearance.blur)
                     .animation(
                         reduceMotion ? nil : .easeOut(duration: 0.2), value: appearance.blur
                     )
             }
             .buttonStyle(.touchFeedback)
-            .hoverEffect(.highlight)
             .appOnChange(of: measuredHeight, initial: true) { onHeight(measuredHeight) }
             .modifier(LyricPlacement(motion: motion))
             .accessibilityElement(children: .combine)

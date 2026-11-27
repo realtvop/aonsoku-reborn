@@ -149,7 +149,7 @@ struct GenreTile: View {
                     }
                 }
                 .clipShape(.rect(cornerRadius: 14, style: .continuous))
-                .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .contentShape(.rect(cornerRadius: 14, style: .continuous))
                 .accessibilityElement(children: .combine)
         }
     }

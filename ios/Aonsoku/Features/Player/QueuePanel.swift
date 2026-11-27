@@ -416,10 +416,12 @@ private struct QueueSongRow: View {
                             .accessibilityHidden(true)
                     }
                 }
+                .padding(.horizontal, 8)
                 .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .buttonStyle(.touchFeedback)
             .hoverEffect(.highlight)
+            .padding(.horizontal, -8)
         }
     }
 }
@@ -487,6 +489,7 @@ private struct QueueModeToggle: View {
                     .contentShape([.interaction, .hoverEffect], Capsule())
             }
             .buttonStyle(.pressable)
+            .hoverEffect(.highlight)
             .accessibilityAddTraits(isOn ? .isSelected : [])
             .accessibilityHint(hint)
             .help(hint)

@@ -63,7 +63,6 @@ struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         WithPerceptionTracking {
             configuration.label
-                .hoverEffect(.highlight)
                 .scaleEffect(configuration.isPressed ? 0.97 : 1)
                 .animation(.spring(duration: 0.25), value: configuration.isPressed)
         }
@@ -188,7 +187,7 @@ struct AlbumTile: View {
                         .themeForeground(.mutedForeground)
                     }
                 }
-                .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: Layout.artworkRadius, style: .continuous))
+                .contentShape(.rect)
             }
             .buttonStyle(.pressable)
             .contextMenu {
@@ -230,7 +229,7 @@ struct PlaylistTile: View {
                         .themeForeground(.mutedForeground)
                     }
                 }
-                .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: Layout.artworkRadius, style: .continuous))
+                .contentShape(.rect)
             }
             .buttonStyle(.pressable)
             .contextMenu {
@@ -254,7 +253,7 @@ struct ArtistTile: View {
                         .foregroundStyle(Color.primary)
                         .lineLimit(1)
                 }
-                .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: Layout.artworkRadius, style: .continuous))
+                .contentShape(.rect)
             }
             .buttonStyle(.pressable)
             .contextMenu {
@@ -408,7 +407,7 @@ struct SongRow: View {
     var body: some View {
         WithPerceptionTracking {
             let _ = downloads.revision
-            HStack(spacing: 4) {
+            ZStack(alignment: .trailing) {
                 Button(action: play) {
                     HStack(spacing: 12) {
                         leadingView
@@ -422,11 +421,14 @@ struct SongRow: View {
                                 .themeForeground(.mutedForeground)
                         }
                     }
+                    .padding(.leading, 8)
+                    .padding(.trailing, 48)
                     .frame(minHeight: 44)
                     .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 .buttonStyle(.touchFeedback)
                 .hoverEffect(.highlight)
+                .padding(.leading, -8)
 
                 let optionsLabel = t("playlist.buttons.options", ["name": song.title])
                 Menu {
@@ -435,11 +437,13 @@ struct SongRow: View {
                     Image(systemName: "ellipsis")
                         .font(.subheadline.weight(.semibold))
                         .themeForeground(.mutedForeground)
+                        .frame(width: 28, height: 28)
+                        .contentShape(.hoverEffect, Circle())
+                        .hoverEffect(.highlight)
                         .frame(width: 44, height: 44)
-                        .contentShape([.interaction, .hoverEffect], Circle())
+                        .contentShape(.interaction, Rectangle())
                 }
                 .buttonStyle(.borderless)
-                .hoverEffect(.highlight)
                 .accessibilityLabel(optionsLabel)
                 .help(optionsLabel)
             }

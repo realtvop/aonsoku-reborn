@@ -263,10 +263,9 @@ struct NowPlayingView: View {
             selectPanel(nil)
         } label: {
             PlayerArtworkSlot(location: .header, cornerRadius: 8, shadowRadius: 10)
-                .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .hoverEffect(.lift)
         .accessibilityLabel(t("fullscreen.playing"))
     }
 

@@ -508,7 +508,7 @@ private struct FeaturedCard: View {
                         Self.shape.strokeBorder(theme.palette.border, lineWidth: 1)
                     }
                 }
-                .contentShape([.interaction, .hoverEffect], Self.shape)
+                .contentShape(Self.shape)
             }
             .buttonStyle(.pressable)
             .contextMenu {
