@@ -178,15 +178,6 @@ private struct DownloadedSongs: View {
                             SongRow(song: song, isFirst: index == 0, isLast: index == songs.count - 1) {
                                 player.play(songs, startingAt: index, sourceName: title)
                             }
-                            .swipeActions(edge: .trailing) {
-                                // The row leaves when the download index changes.
-                                Button {
-                                    Task { await downloads.remove(songIds: [song.id]) }
-                                } label: {
-                                    Label(t("options.removeDownload"), systemImage: "trash")
-                                }
-                                .tint(.red)
-                            }
                             .themedRow(plain: true)
                         }
                     }

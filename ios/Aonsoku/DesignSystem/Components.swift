@@ -383,7 +383,8 @@ enum SongRowSubtitle: Equatable {
 /// A song in a list, like the web's mobile song rows: cover or number,
 /// title and artist, its download state, length and a menu. Separators
 /// start at the title, with full-width list boundaries; swipe right to
-/// queue it in a native List.
+/// queue it and swipe left to download or remove its download in a
+/// native List.
 struct SongRow: View {
     let song: Song
     var leading: SongRowLeading = .artwork
@@ -395,12 +396,15 @@ struct SongRow: View {
     let play: () -> Void
 
     @Environment(PlayerStore.self) private var player
+    @Environment(DownloadsStore.self) private var downloads
+    @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
     @Environment(\.themeContext) private var theme
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         WithPerceptionTracking {
+            let _ = downloads.revision
             HStack(spacing: 4) {
                 Button(action: play) {
                     HStack(spacing: 12) {
@@ -456,6 +460,23 @@ struct SongRow: View {
             }
             .swipeActions(edge: .leading) {
                 EnqueueSwipeActions(songs: [song])
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if case let .playlist(id, index) = context {
+                    // The row stays until the removal is confirmed.
+                    Button {
+                        router.playlistSongRemoval = PlaylistSongRemoval(
+                            playlistId: id,
+                            indexes: [index]
+                        )
+                    } label: {
+                        Label(t("options.playlist.removeSong"), systemImage: "minus.circle")
+                    }
+                    .tint(.red)
+                    SongDownloadSwipeAction(song: song, removeTint: .orange)
+                } else {
+                    SongDownloadSwipeAction(song: song)
+                }
             }
         }
     }
@@ -658,6 +679,39 @@ struct EnqueueSwipeActions: View {
                 Label(t("options.addLast"), systemImage: QueueSymbol.playLast)
             }
             .tint(.orange)
+        }
+    }
+}
+
+/// Download or remove download, for a song row's trailing swipe.
+struct SongDownloadSwipeAction: View {
+    let song: Song
+    var removeTint: Color = .red
+
+    @Environment(DownloadsStore.self) private var downloads
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            let _ = downloads.revision
+            switch downloads.state(ofSong: song.id) {
+            case .cached(.explicit, _), .downloading:
+                // Not a destructive role: the row stays in the list while
+                // only its offline copy is removed.
+                Button {
+                    Task { await downloads.remove(songIds: [song.id]) }
+                } label: {
+                    Label(t("options.removeDownload"), systemImage: "trash")
+                }
+                .tint(removeTint)
+            default:
+                Button {
+                    Task { await downloads.download(songs: [song]) }
+                } label: {
+                    Label(t("options.download"), systemImage: "arrow.down.circle")
+                }
+                .tint(.blue)
+            }
         }
     }
 }

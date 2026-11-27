@@ -22,7 +22,6 @@ struct PlaylistDetailView: View {
     @Environment(PlayerStore.self) private var player
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(SessionStore.self) private var session
-    @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
     @Environment(\.themeContext) private var theme
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -228,20 +227,6 @@ struct PlaylistDetailView: View {
                         isLast: index == songs.count - 1
                     ) {
                         play(playlist, startingAt: index, shuffle: false)
-                    }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        if isOwned {
-                            // The row stays until the removal is confirmed.
-                            Button {
-                                router.playlistSongRemoval = PlaylistSongRemoval(
-                                    playlistId: playlist.id,
-                                    indexes: [index]
-                                )
-                            } label: {
-                                Label(t("options.playlist.removeSong"), systemImage: "minus.circle")
-                            }
-                            .tint(.red)
-                        }
                     }
                     .listRowBackground(Color.clear)
                 }
