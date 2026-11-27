@@ -45,7 +45,7 @@ struct AlbumsListView: View {
             .themedBackground()
             .navigationTitle(title)
             .appNavigationSubtitle(subtitle)
-            .navigationBarTitleDisplayMode(.large)
+            .padListNavigationChrome()
             .searchable(isSortable, text: $searchText, prompt: t("album.list.search.placeholder"))
             .toolbar {
                 if isSortable {

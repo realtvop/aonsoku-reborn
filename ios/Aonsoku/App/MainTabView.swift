@@ -29,6 +29,7 @@ struct MainTabView: View {
                             app: app, router: router, presentation: presentation, padChrome: padChrome,
                             selectedTab: router.selectedTab, currentPageTitle: currentPageTitle,
                             isCompact: sizeClass == .compact,
+                            isHomeChromeHidden: padChrome.isHomeChromeHidden,
                             usesPadBar: usesPadBar, windowState: windowState,
                             categories: libraryCategories, playlists: playlists.playlists,
                             language: t.language
@@ -55,6 +56,7 @@ struct MainTabView: View {
             }
             .appOnChange(of: sizeClass, initial: true) { _, sizeClass in
                 if isPad, sizeClass == .compact {
+                    if padChrome.isHomeChromeHidden { padChrome.isHomeChromeHidden = false }
                     router.adaptSelectionForCompact(preferences: app.services.preferences)
                 }
             }

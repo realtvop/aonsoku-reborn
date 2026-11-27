@@ -27,7 +27,7 @@ struct ArtistsListView: View {
             .offlineBanner()
             .themedBackground()
             .navigationTitle(t("sidebar.artists"))
-            .navigationBarTitleDisplayMode(.large)
+            .padListNavigationChrome()
             .searchable(text: $searchText, prompt: Text(t("native.artists.search")))
         }
     }

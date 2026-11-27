@@ -28,6 +28,7 @@ struct SearchView: View {
             .offlineBanner()
             .themedBackground()
             .navigationTitle(t("sidebar.miniSearch"))
+            .padListNavigationChrome(displayMode: .automatic)
             .searchable(text: $text, prompt: Text(t("command.inputPlaceholder")))
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)

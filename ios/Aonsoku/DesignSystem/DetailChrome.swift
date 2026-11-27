@@ -222,9 +222,11 @@ private struct ScrollRevealedTitle: ViewModifier {
     let headerIsDark: Bool?
 
     @State private var isRevealed = false
+    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
+            let isPadRegular = chrome?.isPadRegular == true
             content
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
@@ -237,17 +239,20 @@ private struct ScrollRevealedTitle: ViewModifier {
                     }
                 }
                 .toolbar {
-                    ToolbarItem(placement: .principal) {
-                        WithPerceptionTracking {
-                            Text(title)
-                                .displayFont(.inline)
-                                .lineLimit(1)
-                                .opacity(isRevealed ? 1 : 0)
-                                .accessibilityHidden(!isRevealed)
+                    if !isPadRegular {
+                        ToolbarItem(placement: .principal) {
+                            WithPerceptionTracking {
+                                Text(title)
+                                    .displayFont(.inline)
+                                    .lineLimit(1)
+                                    .opacity(isRevealed ? 1 : 0)
+                                    .accessibilityHidden(!isRevealed)
+                            }
                         }
+                        .appHideSharedBackground()
                     }
-                    .appHideSharedBackground()
                 }
+                .padTransparentNavigationChrome(suppressesTitle: true)
         }
     }
 

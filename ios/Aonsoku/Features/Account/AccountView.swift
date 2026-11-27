@@ -241,29 +241,44 @@ extension View {
     /// would. Pages pushed on top set their own title display mode, since
     /// they would otherwise inherit this inline one.
     func rootPageHeader(_ title: String) -> some View {
-        navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .appHideNavigationTitle()
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    WithPerceptionTracking {
-                        // At its ideal width: the bar collapses a flexible
-                        // title into its overflow button.
-                        Text(title)
-                            .displayFont(.largeTitle)
-                            .lineLimit(1)
-                            .fixedSize()
-                            .accessibilityAddTraits(.isHeader)
+        modifier(RootPageHeader(title: title))
+    }
+}
+
+private struct RootPageHeader: ViewModifier {
+    let title: String
+    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
+
+    func body(content: Content) -> some View {
+        WithPerceptionTracking {
+            let hidesTitle = chrome?.hidesPageTitleBar == true
+            content
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if !hidesTitle {
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            WithPerceptionTracking {
+                                // At its ideal width, the bar can move the title to overflow.
+                                Text(title)
+                                    .displayFont(.largeTitle)
+                                    .lineLimit(1)
+                                    .fixedSize()
+                                    .accessibilityAddTraits(.isHeader)
+                            }
+                        }
+                        .appHideSharedBackground()
                     }
-                }
-                .appHideSharedBackground()
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    WithPerceptionTracking {
-                        AccountButton()
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        WithPerceptionTracking {
+                            AccountButton()
+                        }
                     }
+                    .appHideSharedBackground()
                 }
-                .appHideSharedBackground()
-            }
+                .padTransparentNavigationChrome(suppressesTitle: hidesTitle)
+                .appHideNavigationTitle()
+        }
     }
 }
 

@@ -68,7 +68,7 @@ struct RadiosView: View {
             .offlineBanner()
             .themedBackground()
             .navigationTitle(t("sidebar.radios"))
-            .navigationBarTitleDisplayMode(.large)
+            .padListNavigationChrome()
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     WithPerceptionTracking {

@@ -206,8 +206,15 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   field. Typing debounces and submitting searches immediately.
   `MainTabView` hosts `PadNavigationChromeState` outside the navigation stacks.
   On regular-width iPad, its material overlay uses the root's top safe-area
-  inset and sits beneath Now Playing. Pages can opt into transparent navigation
-  chrome that hides only the top scroll edge effect and can suppress the title.
+  inset and sits beneath Now Playing. Root, Library list and detail pages hide
+  their navigation background and top scroll edge effect. Root and list titles
+  and subtitles appear only with the sidebar open. Album, artist and playlist
+  details keep their controls and choose a toolbar color scheme for the header.
+  On iOS 26, Home hides the top tab bar and moves its navigation bar out of
+  sight after 24pt of scrolling, then restores both within 12pt of the top.
+  It keeps the visible top inset as its baseline while hidden and leaves the
+  navigation bar in layout. Leaving Home root, opening the sidebar or entering
+  compact width restores the bars.
   On iPad in regular width (`MainTabView.usesPadBar`) the collapsed player is
   `PadPlayerBar`, a floating Liquid Glass bar after Apple Music's iPad bar
   rather than the accessory mini player: Shuffle/Previous/Play/Next/Repeat,

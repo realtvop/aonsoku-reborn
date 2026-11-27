@@ -110,6 +110,10 @@ extension View {
         modifier(PadTransparentNavigationChrome(suppressesTitle: suppressesTitle))
     }
 
+    func padListNavigationChrome(displayMode: NavigationBarItem.TitleDisplayMode = .large) -> some View {
+        modifier(PadListNavigationChrome(displayMode: displayMode))
+    }
+
     func padPageTitle(_ title: String?) -> some View {
         modifier(PadPageTitleModifier(title: title))
     }
@@ -138,6 +142,20 @@ private struct PadNavigationChromeHost: ViewModifier {
     }
 }
 
+private struct PadListNavigationChrome: ViewModifier {
+    let displayMode: NavigationBarItem.TitleDisplayMode
+    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
+
+    func body(content: Content) -> some View {
+        WithPerceptionTracking {
+            let hidesTitle = chrome?.hidesPageTitleBar == true
+            content
+                .navigationBarTitleDisplayMode(hidesTitle ? .inline : displayMode)
+                .padTransparentNavigationChrome(suppressesTitle: hidesTitle)
+        }
+    }
+}
+
 private struct PadTransparentNavigationChrome: ViewModifier {
     let suppressesTitle: Bool
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
@@ -145,16 +163,10 @@ private struct PadTransparentNavigationChrome: ViewModifier {
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             if chrome?.isPadRegular == true {
-                let transparent = content
+                content
                     .appHideScrollEdgeEffects(for: .top)
                     .appHideNavigationBarBackground()
-                if suppressesTitle {
-                    transparent
-                        .navigationBarTitleDisplayMode(.inline)
-                        .appHideNavigationTitle()
-                } else {
-                    transparent
-                }
+                    .appHideNavigationTitle(suppressesTitle)
             } else {
                 content
             }
