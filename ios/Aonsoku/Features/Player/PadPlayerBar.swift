@@ -253,7 +253,7 @@ struct PadPlayerBar: View {
                 .frame(width: 40, height: 40)
                 .background(theme.palette.primary, in: .circle)
                 .frame(width: 48, height: 48)
-                .contentShape(.circle)
+                .contentShape([.interaction, .hoverEffect], Circle())
         }
         .buttonStyle(PadBarButtonStyle(pressedScale: 0.9))
         .hoverEffect(.lift)
@@ -289,8 +289,6 @@ struct PadPlayerBar: View {
         .padding(.trailing, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .contentShape(.rect)
-        .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .hoverEffect(.highlight)
         .onTapGesture {
             openNowPlaying()
         }
@@ -358,7 +356,7 @@ struct PadPlayerBar: View {
             Image(systemName: "ellipsis")
                 .font(.system(size: 17, weight: .semibold))
                 .frame(width: PadPlayerBarLayout.actionWidth, height: 44)
-                .contentShape(.rect)
+                .contentShape([.interaction, .hoverEffect], Circle())
         }
         .buttonStyle(PadBarButtonStyle())
         .hoverEffect(.highlight)
@@ -441,7 +439,7 @@ private struct PadFavoriteButton: View {
                     .appSymbolTransition()
                     .appSymbolBounce(value: isFavorite)
                     .frame(width: PadPlayerBarLayout.actionWidth, height: 44)
-                    .contentShape(.rect)
+                    .contentShape([.interaction, .hoverEffect], Circle())
             }
             .buttonStyle(PadBarButtonStyle())
             .hoverEffect(.highlight)
@@ -467,7 +465,7 @@ private struct PadBarButton: View {
                     .font(.system(size: size, weight: .semibold))
                     .foregroundStyle(foreground)
                     .frame(width: width, height: 44)
-                    .contentShape(.rect)
+                    .contentShape([.interaction, .hoverEffect], Circle())
             }
             .buttonStyle(PadBarButtonStyle())
             .hoverEffect(.highlight)

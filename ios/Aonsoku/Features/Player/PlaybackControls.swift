@@ -211,7 +211,7 @@ struct PlaybackModeButton: View {
                             .offset(y: -6)
                             .opacity(isOn ? 1 : 0)
                     }
-                    .contentShape(.rect)
+                    .contentShape([.interaction, .hoverEffect], Circle())
             }
             .hoverEffect(.highlight)
             .disabled(player.isRadio)
@@ -267,9 +267,10 @@ private struct TransportButton: View {
                     .font(.system(size: size))
                     .appSymbolTransition()
                     .frame(width: max(size * 1.9, 44), height: max(size * 1.9, 44))
-                    .contentShape(.rect)
+                    .contentShape([.interaction, .hoverEffect], Circle())
             }
             .buttonStyle(TransportButtonStyle())
+            .hoverEffect(.highlight)
             .accessibilityLabel(label)
         }
     }

@@ -295,8 +295,9 @@ struct MiniPlayer: View {
                     .font(.system(size: mix(expandedControlSize, compactControlSize)))
                     .appSymbolTransition()
                     .frame(width: 44, height: 44)
-                    .contentShape(.rect)
+                    .contentShape([.interaction, .hoverEffect], Circle())
             }
+            .hoverEffect(.highlight)
             .overlay(alignment: .topTrailing) {
                 WithPerceptionTracking {
                     PlayerBufferingIndicator()
@@ -310,8 +311,9 @@ struct MiniPlayer: View {
                 Image(systemName: "forward.fill")
                     .font(.system(size: expandedControlSize))
                     .frame(width: 44, height: 44)
-                    .contentShape(.rect)
+                    .contentShape([.interaction, .hoverEffect], Circle())
             }
+            .hoverEffect(.highlight)
             .frame(width: mix(44, 0))
             .opacity(1 - compactProgress)
             .clipped()
