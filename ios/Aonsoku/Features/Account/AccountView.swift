@@ -255,14 +255,9 @@ private struct RootPageHeader: ViewModifier {
             let isSidebarMode = isPadRegular && chrome?.isSidebarShown == true
             let showsLeadingTitle = !isPadRegular
             let showsAccountButton = !isSidebarMode
-            let usesLargeTitle: Bool = {
-                guard isSidebarMode else { return false }
-                if #available(iOS 18, *) { return true }
-                return false
-            }()
             content
                 .navigationTitle(title)
-                .navigationBarTitleDisplayMode(usesLargeTitle ? .large : .inline)
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     if showsLeadingTitle {
                         ToolbarItem(placement: .navigationBarLeading) {

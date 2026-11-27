@@ -14,7 +14,7 @@ final class PadNavigationChromeState {
     private var pageTitles: [AppRoute: String] = [:]
 
     var isTopBarMode: Bool { isPadRegular && !isSidebarShown }
-    var hidesPageTitleBar: Bool { isTopBarMode }
+    var hidesPageTitleBar: Bool { isPadRegular }
 
     func pageTitle(for route: AppRoute) -> String? {
         pageTitles[route]
@@ -118,18 +118,8 @@ private struct PadListNavigationChrome: ViewModifier {
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             let isPadRegular = chrome?.isPadRegular == true
-            let isSidebarMode = isPadRegular && chrome?.isSidebarShown == true
-            let hidesTitle = chrome?.hidesPageTitleBar == true
-            let resolvedDisplayMode: NavigationBarItem.TitleDisplayMode = {
-                if hidesTitle { return .inline }
-                if isSidebarMode {
-                    if #available(iOS 18, *) { return .large }
-                    return .inline
-                }
-                return displayMode
-            }()
             content
-                .navigationBarTitleDisplayMode(resolvedDisplayMode)
+                .navigationBarTitleDisplayMode(isPadRegular ? .inline : displayMode)
                 .padTransparentNavigationChrome(suppressesTitle: isPadRegular)
         }
     }
