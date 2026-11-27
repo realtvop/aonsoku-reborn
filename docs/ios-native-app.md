@@ -226,9 +226,10 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
 - **iPad navigation chrome.** `MainTabView` owns `PadNavigationChromeState`,
   and `PadTabBarController` ignores SwiftUI safe-area insets with clear
   container backgrounds so content fills the screen edge to edge. At regular
-  width, root, Library list and detail pages hide the navigation bar background
-  and apply the system `.soft` progressive top scroll edge effect, preserving
-  the bottom effect for `PadPlayerBar`. `DetailHeader` applies
+  width, root, Library list and detail pages hide the navigation bar background.
+  Root and list pages use the `.soft` top scroll edge in top-bar mode. Sidebar
+  mode hides empty navigation bars and suppresses the top scroll edge while
+  retaining the bottom effect for `PadPlayerBar`. `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
   underneath the sidebar. Top-bar mode hides root and list titles
   and subtitles while keeping `AccountButton` on root pages. Sidebar mode

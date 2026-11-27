@@ -86,9 +86,12 @@ extension View {
     }
 
     func padListNavigationChrome(
-        _ title: String, displayMode: NavigationBarItem.TitleDisplayMode = .large
+        _ title: String, displayMode: NavigationBarItem.TitleDisplayMode = .large,
+        hasNavigationControls: Bool = false
     ) -> some View {
-        modifier(PadListNavigationChrome(title: title, displayMode: displayMode))
+        modifier(PadListNavigationChrome(
+            title: title, displayMode: displayMode, hasNavigationControls: hasNavigationControls
+        ))
     }
 
     func padPageTitle(_ title: String?) -> some View {
@@ -117,16 +120,24 @@ private struct PadNavigationChromeHost: ViewModifier {
 private struct PadListNavigationChrome: ViewModifier {
     let title: String
     let displayMode: NavigationBarItem.TitleDisplayMode
+    let hasNavigationControls: Bool
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
+    @Environment(Router.self) private var router: Router?
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             let isPadRegular = chrome?.isPadRegular == true
+            let isSidebarMode = isPadRegular && chrome?.isSidebarShown == true
+            let hasBackButton = router.map {
+                !$0.currentPath.isEmpty || $0.canReturnFromSidebarTab($0.selectedTab)
+            } ?? false
+            let hidesNavigationBar = isSidebarMode && !hasNavigationControls && !hasBackButton
             content
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(isPadRegular ? .inline : displayMode)
-                .toolbar(.visible, for: .navigationBar)
+                .toolbar(hidesNavigationBar ? .hidden : .visible, for: .navigationBar)
                 .padTransparentNavigationChrome(suppressesTitle: isPadRegular)
+                .appHideScrollEdgeEffects(for: .top, isHidden: isSidebarMode)
         }
     }
 }

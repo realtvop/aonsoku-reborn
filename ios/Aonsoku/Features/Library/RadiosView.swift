@@ -68,7 +68,7 @@ struct RadiosView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .padListNavigationChrome(t("sidebar.radios"))
+            .padListNavigationChrome(t("sidebar.radios"), hasNavigationControls: true)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     WithPerceptionTracking {

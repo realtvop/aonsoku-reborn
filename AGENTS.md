@@ -214,8 +214,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   and `PadTabBarController` ignores SwiftUI safe-area insets with clear
   container backgrounds so content fills the full viewport. At regular iPad
   width, root, Library list and detail pages hide the navigation bar
-  background and apply the system `.soft` top scroll edge effect, preserving
-  the bottom effect for `PadPlayerBar`. `DetailHeader` applies
+  background. Root and list pages use the system `.soft` top scroll edge in
+  top-bar mode. In sidebar mode they hide empty navigation bars and suppress
+  the top scroll-edge effect, preserving the bottom effect for `PadPlayerBar`.
+  `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
   underneath the sidebar. Top-bar mode hides root and list
   titles and subtitles while keeping `AccountButton` on root pages. Opening the

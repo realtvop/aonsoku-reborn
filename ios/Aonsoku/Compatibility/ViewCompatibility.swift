@@ -69,8 +69,8 @@ extension View {
     }
 
     @ViewBuilder
-    func appHideScrollEdgeEffects(for edges: Edge.Set = .all) -> some View {
-        if #available(iOS 26, *) { scrollEdgeEffectHidden(true, for: edges) }
+    func appHideScrollEdgeEffects(for edges: Edge.Set = .all, isHidden: Bool = true) -> some View {
+        if #available(iOS 26, *) { scrollEdgeEffectHidden(isHidden, for: edges) }
         else { self }
     }
 

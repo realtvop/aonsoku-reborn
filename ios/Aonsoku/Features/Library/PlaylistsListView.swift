@@ -66,7 +66,7 @@ struct PlaylistsListView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .padListNavigationChrome(t("sidebar.playlists"))
+            .padListNavigationChrome(t("sidebar.playlists"), hasNavigationControls: true)
             .searchable(text: $searchText, prompt: Text(t("options.playlist.search")))
             .refreshable { await playlists.reload() }
             .task { await playlists.loadIfNeeded() }

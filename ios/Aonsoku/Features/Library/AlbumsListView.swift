@@ -47,7 +47,7 @@ struct AlbumsListView: View {
             .offlineBanner()
             .themedBackground()
             .appNavigationSubtitle(subtitle)
-            .padListNavigationChrome(title)
+            .padListNavigationChrome(title, hasNavigationControls: hasNavigationControls)
             .searchable(isSortable, text: $searchText, prompt: t("album.list.search.placeholder"))
             .toolbar {
                 if isSortable {
@@ -75,6 +75,11 @@ struct AlbumsListView: View {
     /// The whole library in a chosen order, as opposed to a fixed slice.
     private var isSortable: Bool {
         AlbumSortOption(filter) != nil
+    }
+
+    private var hasNavigationControls: Bool {
+        if case .byGenre = filter { return true }
+        return isSortable
     }
 
     private var isSearching: Bool {

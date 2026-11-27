@@ -278,8 +278,9 @@ private struct RootPageHeader: ViewModifier {
                         .appHideSharedBackground()
                     }
                 }
-                .toolbar(.visible, for: .navigationBar)
-                .appSoftScrollEdgeEffect(for: .top, isEnabled: isPadRegular)
+                .toolbar(isSidebarMode ? .hidden : .visible, for: .navigationBar)
+                .appSoftScrollEdgeEffect(for: .top, isEnabled: isPadRegular && !isSidebarMode)
+                .appHideScrollEdgeEffects(for: .top, isHidden: isSidebarMode)
                 .appHideNavigationBarBackground(isPadRegular)
                 .appHideNavigationTitle(true)
         }

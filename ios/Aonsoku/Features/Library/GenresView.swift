@@ -44,7 +44,7 @@ struct GenresView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .padListNavigationChrome(t("table.columns.genres"))
+            .padListNavigationChrome(t("table.columns.genres"), hasNavigationControls: true)
             .searchable(text: $searchText, prompt: Text(t("album.list.genre.search")))
             .refreshable { await load() }
             .task {
