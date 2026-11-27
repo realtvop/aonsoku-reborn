@@ -197,6 +197,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   corresponding row. Back from the destination root restores the source stack
   until manual tab selection clears that history. `Router` keeps a path per
   tab and transfers the selected sidebar stack into Library at compact width.
+  At regular iPad width, manual tab selection resets both the previous and
+  newly selected tab paths to root.
   Only the selected stack publishes the artwork destination. `SearchView`
   owns its query and native `searchable` field. Typing debounces and submitting
   searches immediately.

@@ -216,6 +216,8 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   the exact source stack until a manual tab selection clears the history.
   Unlisted playlists open in the source stack. Resizing to compact width
   transfers the selected sidebar destination and its pushed pages into Library.
+  At regular iPad width, manual tab selection resets both the previous and
+  newly selected tab paths to root.
 - **iPad navigation chrome.** `MainTabView` owns `PadNavigationChromeState`,
   and `PadTabBarController` ignores SwiftUI safe-area insets with clear
   container backgrounds so content fills the screen edge to edge. At regular

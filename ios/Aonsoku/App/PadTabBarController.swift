@@ -413,7 +413,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             if case let .playlist(id) = selection, page == .home {
                 router.dismissRoutes { $0 == .playlist(id: id) }
             } else {
-                router.select(page)
+                router.select(page, resetPaths: !isCompact(in: controller))
             }
         }
 
@@ -426,7 +426,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             defer { isSynchronizing = false }
             if isSidebarShown(in: tabBarController), router.selectedTab == .library, router.currentPath.isEmpty {
                 let last = router.lastLibraryTab
-                router.select(tabs[last].map(libraryGroup.children.contains) == true ? last : .albums)
+                router.select(tabs[last].map(libraryGroup.children.contains) == true ? last : .albums, resetPaths: true)
             }
             let selection = router.selectedTab
             updateHomeChrome(in: tabBarController, animated: true)
@@ -440,7 +440,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             guard !isSynchronizing else { return true }
             if tab === currentPageTab { return false }
             if let page = tab.userInfo as? AppTab, router.selectedTab == page {
-                router.select(page)
+                router.select(page, resetPaths: !isCompact(in: tabBarController))
                 return false
             }
             return true
@@ -452,7 +452,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
             guard !isSynchronizing, let page = selectedTab.userInfo as? AppTab else { return }
             // UIKit can update its traits before SwiftUI transfers the sidebar stack.
             guard !isCompact(in: tabBarController) || !router.selectedTab.isSidebarOnly else { return }
-            router.select(page)
+            if currentPageHost != nil { restoreCurrentPageHost() }
+            router.select(page, resetPaths: !isCompact(in: tabBarController))
         }
 
         func tabBarController(

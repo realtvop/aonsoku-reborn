@@ -248,9 +248,14 @@ final class Router {
     }
 
     /// Selecting the selected tab again returns it to its root.
-    func select(_ tab: AppTab) {
+    func select(_ tab: AppTab, resetPaths: Bool = false) {
         if !sidebarReturnOrigins.isEmpty { sidebarReturnOrigins.removeAll() }
-        if tab == selectedTab { paths.removeValue(forKey: tab) }
+        if resetPaths {
+            paths.removeValue(forKey: selectedTab)
+            paths.removeValue(forKey: tab)
+        } else if tab == selectedTab {
+            paths.removeValue(forKey: tab)
+        }
         activate(tab)
     }
 

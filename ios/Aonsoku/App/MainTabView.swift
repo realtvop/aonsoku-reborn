@@ -183,7 +183,7 @@ struct MainTabView: View {
     }
 
     private var sidebarSelection: Binding<AppTab?> {
-        Binding(get: { router.selectedTab }, set: { if let tab = $0 { router.select(tab) } })
+        Binding(get: { router.selectedTab }, set: { if let tab = $0 { router.select(tab, resetPaths: true) } })
     }
 }
 
