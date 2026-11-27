@@ -1,10 +1,15 @@
 import AonsokuKit
 import Perception
 import SwiftUI
+import UIKit
 
 /// Each tab retains its own navigation path on every supported system.
 struct MainTabView: View {
     @State private var presentation = PlayerPresentationState()
+    /// Whether the window has a bottom inset: the home indicator, or the keyboard.
+    @State private var hasBottomInset = true
+    /// The split view's sidebar before iOS 26, which floats over the page in portrait.
+    @State private var columnVisibility = NavigationSplitViewVisibility.automatic
     @Environment(Router.self) private var router
     @Environment(PlayerStore.self) private var player
     @Environment(SettingsStore.self) private var settings
@@ -18,6 +23,7 @@ struct MainTabView: View {
                 if #available(iOS 26, *) { modernTabs }
                 else { legacyNavigation }
             }
+            .onGeometryChange(for: Bool.self, of: { $0.safeAreaInsets.bottom > 0 }) { hasBottomInset = $0 }
             .environment(presentation)
             .nowPlayingPresentation(presentation)
             .sheet(isPresented: $router.isAccountPresented) {
@@ -42,16 +48,14 @@ struct MainTabView: View {
             }
             .tabViewStyle(.sidebarAdaptable)
             .tabBarMinimizeBehavior(.onScrollDown)
-            .tabViewBottomAccessory {
-                PlayerAccessorySlot().environment(presentation)
-            }
+            .playerBottomAccessory(isEnabled: !usesPadBar, presentation: presentation)
         }
     }
 
     private var legacyNavigation: some View {
         WithPerceptionTracking {
             if sizeClass == .regular {
-                NavigationSplitView {
+                NavigationSplitView(columnVisibility: $columnVisibility) {
                     WithPerceptionTracking {
                         List(selection: sidebarSelection) {
                             Label(t("sidebar.home"), systemImage: "house.fill").tag(AppTab.home)
@@ -88,7 +92,7 @@ struct MainTabView: View {
             NavigationStack(path: $router.homePath) {
                 HomeView().appDestinations()
             }
-            .legacyPlayerAccessory(isActive: router.selectedTab == .home)
+            .playerAccessorySlot(playerSlot(for: .home))
         }
     }
 
@@ -98,7 +102,7 @@ struct MainTabView: View {
             NavigationStack(path: $router.libraryPath) {
                 LibraryView().appDestinations()
             }
-            .legacyPlayerAccessory(isActive: router.selectedTab == .library)
+            .playerAccessorySlot(playerSlot(for: .library))
         }
     }
 
@@ -108,8 +112,31 @@ struct MainTabView: View {
             NavigationStack(path: $router.searchPath) {
                 SearchView().appDestinations()
             }
-            .legacyPlayerAccessory(isActive: router.selectedTab == .search)
+            .playerAccessorySlot(playerSlot(for: .search))
         }
+    }
+
+    /// iPad in regular width floats its own player bar over the content
+    /// column, as Apple Music does, instead of using the tab bar accessory.
+    private var usesPadBar: Bool {
+        UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular
+    }
+
+    /// Keeps the bar off the screen edge on iPads without a home indicator.
+    private var padBarBottomPadding: CGFloat { hasBottomInset ? 4 : 12 }
+
+    private func playerSlot(for tab: AppTab) -> PlayerSlotContent {
+        PlayerSlotContent(
+            isActive: router.selectedTab == tab, usesPadBar: usesPadBar,
+            bottomPadding: padBarBottomPadding, splitSidebarShown: splitSidebarShown
+        )
+    }
+
+    /// Before iOS 26 the split view reports its sidebar. Nil has the slot
+    /// read the iOS 26 tab view's sidebar from UIKit.
+    private var splitSidebarShown: Bool? {
+        if #available(iOS 26, *) { return nil }
+        return columnVisibility == .all || columnVisibility == .doubleColumn
     }
 
     private var selection: Binding<AppTab> {
@@ -121,12 +148,62 @@ struct MainTabView: View {
     }
 }
 
+@available(iOS 26, *)
 private extension View {
-    @ViewBuilder func legacyPlayerAccessory(isActive: Bool) -> some View {
-        if #available(iOS 26, *) { self }
-        else {
-            // Inset the stack, above the native tab bar, rather than the whole TabView.
-            safeAreaInset(edge: .bottom, spacing: 0) {
+    /// The native accessory carries the mini player on iPhone and in narrow
+    /// iPad windows. iOS 26.0 cannot remove it, so there it stays hidden and
+    /// silent while the iPad bar owns the layout.
+    @ViewBuilder func playerBottomAccessory(
+        isEnabled: Bool, presentation: PlayerPresentationState
+    ) -> some View {
+        if #available(iOS 26.1, *) {
+            tabViewBottomAccessory(isEnabled: isEnabled) {
+                PlayerAccessorySlot(publishes: isEnabled).environment(presentation)
+            }
+        } else {
+            tabViewBottomAccessory {
+                PlayerAccessorySlot(publishes: isEnabled).environment(presentation)
+            }
+        }
+    }
+}
+
+private extension View {
+    /// Reserves room for the player under a tab's navigation stack, rather
+    /// than under the whole TabView. iPhone on iOS 26 leaves that to the
+    /// native bottom accessory.
+    @ViewBuilder func playerAccessorySlot(_ slot: PlayerSlotContent) -> some View {
+        if #available(iOS 26, *) {
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                // A bar region gives the floating player the scroll edge effect.
+                safeAreaBar(edge: .bottom) { slot }
+            } else {
+                self
+            }
+        } else {
+            safeAreaInset(edge: .bottom, spacing: 0) { slot }
+        }
+    }
+}
+
+/// The iPad bar's slot in regular width, the mini player's slot before
+/// iOS 26, or nothing where the native accessory supplies the layout.
+private struct PlayerSlotContent: View {
+    let isActive: Bool
+    let usesPadBar: Bool
+    let bottomPadding: CGFloat
+    let splitSidebarShown: Bool?
+
+    var body: some View {
+        WithPerceptionTracking {
+            if usesPadBar {
+                PadPlayerBarSlot(
+                    isActive: isActive, bottomPadding: bottomPadding,
+                    splitSidebarShown: splitSidebarShown
+                )
+            } else if #available(iOS 26, *) {
+                EmptyView()
+            } else {
                 LegacyPlayerAccessorySlot(isActive: isActive)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)

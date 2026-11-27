@@ -8,7 +8,8 @@ with them, only the server protocols (Subsonic/OpenSubsonic, coordination
 `/v1/*` + WebSocket protocol version 1) and the translation files.
 
 Interaction stays native: tab bar with a search tab, a mini player in the tab
-bar accessory, a vertically sliding Now Playing screen, Liquid Glass bars and
+bar accessory (a floating player bar on iPad), a vertically sliding Now
+Playing screen, Liquid Glass bars and
 controls, swipe actions, and context menus on every song, album, artist, and
 playlist. The visual language follows the web app instead, so Aonsoku looks
 the same on every platform (see [Design language](#design-language)).
@@ -228,6 +229,33 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   32pt over the first 96pt of a downward slide, reversing on expansion.
   A stationary full-viewport probe uses public UIKit concentric corner APIs,
   so the moving player's position never changes the measured baseline.
+- **iPad player bar**: in regular width the collapsed player is
+  `PadPlayerBar`, a 60pt Liquid Glass capsule floating at the bottom of the
+  content column, after Apple Music's iPad bar but in Aonsoku's own colors.
+  From the left: Shuffle, Previous, a theme-primary Play circle, Next and
+  Repeat (active modes in the primary color with the web player's dot); the
+  cover, title and artist with a thin primary progress line; then Favorite,
+  More, Lyrics, Queue and Devices. Narrow bars drop Favorite and Devices
+  (Devices stays while another device is controlled), and bars under 560pt
+  also drop Shuffle and Repeat. Tapping the song opens Now Playing; Lyrics
+  and Queue open it on that page; the song's context menu matches the mini
+  player's. Each navigation stack reserves a layout-only `PadPlayerBarSlot`
+  (`safeAreaBar` on iOS 26, so content gets the scroll edge effect;
+  `safeAreaInset` earlier) and the selected stack publishes the bar's frame:
+  centered in the column, about two thirds of its width, 600–900pt. The
+  column leaves out a sidebar shown beside the page, even where the page
+  extends beneath it and only its safe area is inset. A sidebar floating over
+  the page (portrait) has the bar drop below the window until it closes, so
+  the bar never draws over the sidebar. UIKit announces no change to the iOS
+  26 tab sidebar, so a passive update link reads it on frames the window
+  already renders; earlier systems read the split view's column visibility.
+  The presentation host draws the bar inside the same glass surface, background
+  and single cover as the mini player, so opening and closing morph between
+  the capsule and the full screen in the same way. `PadPlayerBarLayout` is the
+  one geometry source for the bar and the cover's compact destination.
+  iOS 26.1+ removes the bottom accessory while the bar is used; iOS 26.0 keeps
+  it hidden and silent. Compact iPad windows (Slide Over, narrow splits) keep
+  the accessory mini player.
 - **Now Playing**: one opaque color blending the cover palette with the dark
   theme background, shared by all pages and pinned queue headers. The compact
   queue matches the progress bar's width, extends directly to the top of the scrubber,
@@ -399,7 +427,8 @@ ordinary horizontal scrolling for shelves; newer systems retain aligned snaps.
 On iOS 26, navigation retains the search-role tab, system bottom accessory and
 automatic tab-bar minimization. Earlier iPhones use classic tabs; iPad uses
 NavigationSplitView. Each legacy navigation stack reserves a mini-player inset
-above the tab bar and only the selected stack publishes its geometry. The same
+above the tab bar (the floating player bar's slot on iPad in regular width)
+and only the selected stack publishes its geometry. The same
 NowPlayingPresentation and single PlayerArtwork are used on every version.
 iOS 16 transition cleanup follows animatable progress instead of a timer, with
 the same interrupted-transition revision guards. Native concentric corners are

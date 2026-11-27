@@ -192,6 +192,25 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   Typing debounces and submitting
   searches immediately. Keep `searchable` scoped to `SearchView` so other
   tabs do not gain a search field. iPad keeps the adaptable sidebar.
+  On iPad in regular width (`MainTabView.usesPadBar`) the collapsed player is
+  `PadPlayerBar`, a floating Liquid Glass bar after Apple Music's iPad bar
+  rather than the accessory mini player: Shuffle/Previous/Play/Next/Repeat,
+  the song with a thin progress line, then Favorite, More, Lyrics, Queue and
+  Devices (fewer actions in narrow bars). Play is a theme-primary circle and
+  active modes carry the web player's dot. Lyrics and Queue open Now Playing
+  on that page. Each navigation stack reserves a layout-only `PadPlayerBarSlot`
+  (`safeAreaBar` on iOS 26, `safeAreaInset` before), and the selected stack
+  publishes a `.bar`-style `PlayerAccessoryLayout` centered in its column at
+  about two thirds of its width (600–900pt). The column excludes a sidebar
+  beside the page, which may only inset the page's safe area. While a sidebar
+  floats over the page (portrait), the layout is `isCovered` and the bar drops
+  below the window: iOS 26 reads `UITabBarController.sidebar.isHidden` with a
+  passive `UIUpdateLink` (`TabSidebarReader`; UIKit announces no change), and
+  earlier systems read the split view's column visibility. iOS 26.1+ disables the bottom
+  accessory there; on 26.0 it stays hidden and its reader stays silent.
+  Compact iPad windows keep the accessory mini player. `PadPlayerBarLayout`
+  is the bar's only geometry source: the bar and the presentation host's
+  compact artwork frame both read it, never a measured view.
   `NowPlayingPresentation` keeps the full-screen player in the same view
   tree as the tabs. One persistent container owns `MiniPlayer`,
   `NowPlayingView`, their shared background and the sole `PlayerArtwork`.

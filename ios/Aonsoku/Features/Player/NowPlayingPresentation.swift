@@ -59,15 +59,28 @@ nonisolated enum PlayerArtworkLocation: Hashable {
     static let wideCoordinateSpace = "wideNowPlayingArtwork"
 }
 
+/// The mini player in the tab bar accessory (iPhone and narrow iPad
+/// windows), or the iPad's floating bar in regular width.
+nonisolated enum PlayerAccessoryStyle: Hashable {
+    case mini
+    case bar
+}
+
 nonisolated struct PlayerAccessoryLayout: Equatable {
     var frame: CGRect
     var compactProgress: CGFloat
+    var style: PlayerAccessoryStyle = .mini
+    /// A sidebar floats over the iPad bar's place; the bar steps aside.
+    var isCovered = false
 }
 
 /// The system accessory supplies layout only. The presentation container
 /// owns the sole glass surface, both control layouts, and the artwork.
+/// While the iPad bar owns the layout, it stays silent.
 @available(iOS 26, *)
 struct PlayerAccessorySlot: View {
+    var publishes = true
+
     @Environment(PlayerPresentationState.self) private var presentation
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
 
@@ -78,7 +91,12 @@ struct PlayerAccessorySlot: View {
                 .background {
                     WithPerceptionTracking {
                         PlayerAccessoryLayoutReader(
-                            isInline: placement == .inline, previousLayout: presentation.accessory
+                            isInline: placement == .inline,
+                            isEnabled: publishes,
+                            // Interpolate minimization only from this accessory's own
+                            // frames, never from the iPad bar's.
+                            previousLayout: presentation.accessory?.style == .mini
+                                ? presentation.accessory : nil
                         ) { layout in
                             presentation.accessory = layout
                         }
@@ -98,15 +116,19 @@ struct PlayerAccessorySlot: View {
 @available(iOS 26, *)
 private struct PlayerAccessoryLayoutReader: UIViewRepresentable {
     var isInline: Bool
+    var isEnabled: Bool
     var previousLayout: PlayerAccessoryLayout?
     var onChange: (PlayerAccessoryLayout) -> Void
 
     func makeUIView(context: Context) -> MarkerView {
-        MarkerView(isInline: isInline, previousLayout: previousLayout, onChange: onChange)
+        MarkerView(
+            isInline: isInline, isEnabled: isEnabled,
+            previousLayout: previousLayout, onChange: onChange
+        )
     }
 
     func updateUIView(_ view: MarkerView, context: Context) {
-        view.update(isInline: isInline, onChange: onChange)
+        view.update(isInline: isInline, isEnabled: isEnabled, onChange: onChange)
         view.suppressAccessoryGlass()
     }
 
@@ -116,18 +138,23 @@ private struct PlayerAccessoryLayoutReader: UIViewRepresentable {
 
     final class MarkerView: UIView {
         private var isInline: Bool
+        private var isEnabled: Bool
         private var onChange: (PlayerAccessoryLayout) -> Void
         private var updateLink: UIUpdateLink?
         private weak var accessoryContent: UIView?
         private var lastLayout: PlayerAccessoryLayout?
+        /// Report the next frame even if it equals the last one, because the
+        /// iPad bar replaced the shared layout while this marker was silent.
+        private var needsReport = false
         private var startWidth: CGFloat = 0
         private var startProgress: CGFloat = 0
 
         init(
-            isInline: Bool, previousLayout: PlayerAccessoryLayout?,
+            isInline: Bool, isEnabled: Bool, previousLayout: PlayerAccessoryLayout?,
             onChange: @escaping (PlayerAccessoryLayout) -> Void
         ) {
             self.isInline = isInline
+            self.isEnabled = isEnabled
             self.onChange = onChange
             lastLayout = previousLayout
             startWidth = previousLayout?.frame.width ?? 0
@@ -138,8 +165,15 @@ private struct PlayerAccessoryLayoutReader: UIViewRepresentable {
 
         required init?(coder: NSCoder) { nil }
 
-        func update(isInline: Bool, onChange: @escaping (PlayerAccessoryLayout) -> Void) {
+        func update(
+            isInline: Bool, isEnabled: Bool,
+            onChange: @escaping (PlayerAccessoryLayout) -> Void
+        ) {
             self.onChange = onChange
+            if self.isEnabled != isEnabled {
+                self.isEnabled = isEnabled
+                needsReport = isEnabled
+            }
             guard self.isInline != isInline else { return }
             startWidth = lastLayout?.frame.width ?? bounds.width
             startProgress = lastLayout?.compactProgress ?? (self.isInline ? 1 : 0)
@@ -171,7 +205,7 @@ private struct PlayerAccessoryLayoutReader: UIViewRepresentable {
         }
 
         private func reportPresentationLayout() {
-            guard let window, let accessoryContent,
+            guard isEnabled, let window, let accessoryContent,
                   isDescendant(of: accessoryContent), !bounds.isEmpty else { return }
             // Walk each ancestor's presentation transform. The layout-only
             // accessory is hidden, so its own presentation layer can be nil
@@ -193,7 +227,8 @@ private struct PlayerAccessoryLayoutReader: UIViewRepresentable {
                 progress = startProgress + (targetProgress - startProgress) * fraction
             }
             let layout = PlayerAccessoryLayout(frame: frame, compactProgress: progress)
-            guard layout != lastLayout else { return }
+            guard needsReport || layout != lastLayout else { return }
+            needsReport = false
             lastLayout = layout
             onChange(layout)
         }
@@ -308,7 +343,13 @@ private struct NowPlayingPresentation: ViewModifier {
                                 let height = proxy.size.height + insets.top + insets.bottom
                                 let full = CGRect(x: 0, y: 0, width: width, height: height)
                                 let accessory = accessoryFrame(in: proxy)
-                                let pill = accessory.insetBy(dx: 0, dy: -6)
+                                let usesBar = presentation.accessory?.style == .bar
+                                // The iPad bar's slot reports the whole capsule; the
+                                // native accessory reports the mini player's content.
+                                let pill = usesBar ? accessory : accessory.insetBy(dx: 0, dy: -6)
+                                // A sidebar floating over the page takes the bar's place:
+                                // the bar drops below the window until the sidebar closes.
+                                let barOffset = isExpanded ? 0 : coveredBarOffset(in: proxy)
                                 let surface = isExpanded
                                     ? full.offsetBy(dx: 0, dy: presentation.dragOffset) : pill
                                 let radius = isExpanded
@@ -355,10 +396,17 @@ private struct NowPlayingPresentation: ViewModifier {
                                             // semantic foreground adapts to the backdrop.
                                             .overlay(alignment: .top) {
                                                 WithPerceptionTracking {
-                                                    MiniPlayer(compactProgress: presentation.accessory?.compactProgress ?? 0)
-                                                        .frame(width: accessory.width, height: accessory.height)
-                                                        .padding(.top, 6)
-                                                        .offset(y: isExpanded ? 8 : 0)
+                                                    Group {
+                                                        if usesBar {
+                                                            PadPlayerBar(layout: PadPlayerBarLayout(width: accessory.width))
+                                                                .frame(width: accessory.width, height: accessory.height)
+                                                        } else {
+                                                            MiniPlayer(compactProgress: presentation.accessory?.compactProgress ?? 0)
+                                                                .frame(width: accessory.width, height: accessory.height)
+                                                                .padding(.top, 6)
+                                                        }
+                                                    }
+                                                    .offset(y: isExpanded ? 8 : 0)
                                                         .scaleEffect(isExpanded ? 0.94 : 1.0)
                                                         .opacity(isExpanded ? 0 : 1)
                                                 }
@@ -367,8 +415,9 @@ private struct NowPlayingPresentation: ViewModifier {
                                                 cornerRadius: radius, style: .continuous
                                             ))
                                             .position(x: surface.midX, y: surface.midY)
+                                            .offset(y: barOffset)
                                             .allowsHitTesting(!router.isNowPlayingPresented)
-                                            .accessibilityHidden(router.isNowPlayingPresented)
+                                            .accessibilityHidden(router.isNowPlayingPresented || barOffset > 0)
                                     }
                                 }
                                 .modifier(LegacyPlayerTransitionCompletion(
@@ -376,6 +425,9 @@ private struct NowPlayingPresentation: ViewModifier {
                                     completion: finishTransition
                                 ))
                                 .contentShape(shape)
+                                // The shape stays where the bar was; let the sidebar and page
+                                // beneath it take those touches.
+                                .allowsHitTesting(barOffset == 0)
                                 .opacity(router.isNowPlayingPresented || presentation.accessory != nil ? 1 : 0)
                                 .playerDismissGesture(
                                     presentation: presentation,
@@ -484,6 +536,15 @@ private struct NowPlayingPresentation: ViewModifier {
         ) ?? CGRect(x: 20, y: proxy.size.height - 100, width: max(proxy.size.width - 40, 0), height: 36)
     }
 
+    /// How far the iPad bar drops to leave the window while a sidebar
+    /// floats over its place, or zero.
+    private func coveredBarOffset(in proxy: GeometryProxy) -> CGFloat {
+        guard let accessory = presentation.accessory,
+              accessory.style == .bar, accessory.isCovered else { return 0 }
+        let height = proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
+        return max(height - accessoryFrame(in: proxy).minY + 16, 0)
+    }
+
     private func sharedArtwork(in proxy: GeometryProxy) -> some View {
         let geometry = artworkFrame(in: proxy)
         // An expansion/collapse snapshot already includes its settled offset.
@@ -573,6 +634,16 @@ private struct NowPlayingPresentation: ViewModifier {
 
     private func compactArtworkFrame(in proxy: GeometryProxy) -> PlayerArtworkFrame {
         let accessory = accessoryFrame(in: proxy)
+        if presentation.accessory?.style == .bar {
+            // Collapsing while a sidebar covers the bar, the cover follows the
+            // bar below the window.
+            return PlayerArtworkFrame(
+                rect: PadPlayerBarLayout(width: accessory.width).artworkFrame(in: accessory)
+                    .offsetBy(dx: 0, dy: coveredBarOffset(in: proxy)),
+                cornerRadius: PadPlayerBarLayout.artworkCornerRadius,
+                shadowRadius: 0
+            )
+        }
         let progress = presentation.accessory?.compactProgress ?? 0
         let side: CGFloat = 30 - 6 * progress
         return PlayerArtworkFrame(
