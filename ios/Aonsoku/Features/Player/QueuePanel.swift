@@ -26,11 +26,12 @@ struct QueuePanel<CurrentMetadata: View>: View {
     @State private var snapAnimation = QueueScrollSnapAnimation()
 
     private let currentID = "current-track"
-    private let modesID = "modes"
+    private let upcomingID = "upcoming"
 
     var body: some View {
         WithPerceptionTracking {
             let queue = player.queue
+            let sourceSubtitle = queue.sourceName.map { t("fullscreen.queueFromSource", ["source": $0]) }
             // The wide layout reveals the whole sidebar in one animation.
             let rowsAreVisible = !showsCurrentTrack || isActive
             ScrollViewReader { proxy in
@@ -145,7 +146,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                 if !queue.userQueue.isEmpty {
                                     QueueSectionHeader(
                                         title: t("fullscreen.queueContinue"),
-                                        subtitle: queue.sourceName.map { t("fullscreen.queueFromSource", ["source": $0]) }
+                                        subtitle: sourceSubtitle
                                     ) { EmptyView() }
                                         .queueHeaderRow(isVisible: rowsAreVisible)
                                 }
@@ -174,14 +175,14 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                     .frame(maxWidth: .infinity)
                                     .queueRow(isVisible: rowsAreVisible)
                             }
-                            if player.repeatMode != .off {
+                            if showsCurrentTrack, player.repeatMode != .off {
                                 QueueModeNote(
                                     title: t("fullscreen.queueRepeating"),
                                     systemImage: player.repeatMode == .one ? "repeat.1" : "repeat"
                                 )
                                 .queueRow(isVisible: rowsAreVisible)
                             }
-                            if player.isShuffleActive {
+                            if showsCurrentTrack, player.isShuffleActive {
                                 QueueModeNote(title: t("fullscreen.queueShuffling"), systemImage: "shuffle")
                                     .queueRow(isVisible: rowsAreVisible)
                             }
@@ -200,13 +201,13 @@ struct QueuePanel<CurrentMetadata: View>: View {
                             }
                         } header: {
                             VStack(alignment: .leading, spacing: 12) {
-                                QueueModeButtons()
-                                    .frame(maxWidth: .infinity)
-                                    .id(modesID)
+                                if showsCurrentTrack {
+                                    QueueModeButtons()
+                                        .frame(maxWidth: .infinity)
+                                }
                                 QueueSectionHeader(
                                     title: t(queue.userQueue.isEmpty ? "fullscreen.queueContinue" : "fullscreen.queue"),
-                                    subtitle: queue.userQueue.isEmpty
-                                        ? queue.sourceName.map { t("fullscreen.queueFromSource", ["source": $0]) } : nil
+                                    subtitle: queue.userQueue.isEmpty ? sourceSubtitle : nil
                                 ) {
                                     if !queue.userQueue.isEmpty {
                                         Button(t("generic.clear")) { player.remove(entries: queue.userQueue) }
@@ -214,6 +215,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                 }
                             }
                             .queuePinnedHeader(isVisible: rowsAreVisible)
+                            .id(upcomingID)
                         }
                     }
                     .listStyle(.plain)
@@ -268,7 +270,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
     }
 
     private func registerPreparation(_ proxy: ScrollViewProxy) {
-        let target = showsCurrentTrack ? currentID : modesID
+        let target = showsCurrentTrack ? currentID : upcomingID
         let showsCurrentTrack = showsCurrentTrack
         let headerHeight = currentHeaderHeight
         presentation.prepareQueueForPresentation = { [weak presentation] in
@@ -340,6 +342,7 @@ private struct QueueSectionHeader<Actions: View>: View {
                     Text(title)
                         .displayFont(.inline)
                         .foregroundStyle(.white)
+                        .accessibilityAddTraits(.isHeader)
                     if let subtitle {
                         Text(subtitle)
                             .font(.footnote)

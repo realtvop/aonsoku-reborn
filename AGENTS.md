@@ -298,7 +298,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   within the column, and the presentation host applies the same horizontal offset and
   spring to the shared cover. The grabber and bottom actions stay fixed.
   Switching between Lyrics and Queue only animates the right panel. Wide
-  lyrics scrolling keeps playback controls visible. Reduce Motion positions
+  lyrics scrolling keeps playback controls visible. The wide transport puts
+  icon-only Shuffle and Repeat at the ends of the playback row. The wide
+  queue opens at the upcoming section, with its title over the source name
+  when available. Compact queues keep the playback mode controls. Reduce Motion positions
   the column immediately and fades the right panel. On compact layouts,
   `PlayerContentLayout` positions the cover/lyrics metadata and both persistent artwork
   markers above those controls. The metadata layout slots stay mounted.

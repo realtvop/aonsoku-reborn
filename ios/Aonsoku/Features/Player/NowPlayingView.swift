@@ -128,7 +128,7 @@ struct NowPlayingView: View {
                 playbackControlsPresentation {
                     VStack(spacing: 0) {
                         playbackTitle
-                        controls.padding(.top, 8)
+                        controls(showsModeButtons: true).padding(.top, 8)
                     }
                 }
             }
@@ -283,10 +283,10 @@ struct NowPlayingView: View {
         }
     }
 
-    private var controls: some View {
+    private func controls(showsModeButtons: Bool = false) -> some View {
         VStack(spacing: 0) {
             PlaybackScrubber()
-            TransportControls(scale: 0.85)
+            TransportControls(scale: 0.85, showsModeButtons: showsModeButtons)
                 .padding(.vertical, 6)
             VolumeSlider()
         }
@@ -321,7 +321,7 @@ struct NowPlayingView: View {
         playbackControlsPresentation(hidden: bottomControlsHidden) {
             VStack(spacing: 0) {
                 if panel == nil { playbackTitle }
-                controls.padding(.top, panel == nil ? 8 : 0)
+                controls().padding(.top, panel == nil ? 8 : 0)
                 bottomBar
             }
         }

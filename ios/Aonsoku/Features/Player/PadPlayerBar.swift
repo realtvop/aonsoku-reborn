@@ -216,7 +216,8 @@ struct PadPlayerBar: View {
     private var transport: some View {
         HStack(spacing: 0) {
             if layout.showsModeButtons {
-                PadModeButton(mode: .shuffle)
+                PlaybackModeButton(mode: .shuffle, width: 40)
+                    .buttonStyle(PadBarButtonStyle())
             }
             PadBarButton(
                 symbol: "backward.fill", label: t("player.tooltips.previous"),
@@ -232,7 +233,8 @@ struct PadPlayerBar: View {
                 player.next()
             }
             if layout.showsModeButtons {
-                PadModeButton(mode: .repeat)
+                PlaybackModeButton(mode: .repeat, width: 40)
+                    .buttonStyle(PadBarButtonStyle())
             }
         }
         .disabled(!player.hasMedia)
@@ -416,81 +418,6 @@ private struct PadPlayerProgress: View {
                 }
             }
             .accessibilityHidden(true)
-        }
-    }
-}
-
-/// Shuffle or Repeat: secondary while off, the primary color with a dot
-/// beneath while on, as in the web player.
-private struct PadModeButton: View {
-    enum Mode { case shuffle, `repeat` }
-
-    let mode: Mode
-
-    @Environment(PlayerStore.self) private var player
-    @Environment(Localizer.self) private var t
-    @Environment(\.themeContext) private var theme
-    @State private var feedback = 0
-
-    var body: some View {
-        WithPerceptionTracking {
-            Button {
-                feedback += 1
-                switch mode {
-                case .shuffle: player.toggleShuffle()
-                case .repeat: player.cycleRepeat()
-                }
-            } label: {
-                Image(systemName: symbol)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(isOn ? AnyShapeStyle(theme.palette.primary) : AnyShapeStyle(.secondary))
-                    .appSymbolTransition()
-                    .frame(width: 40, height: 44)
-                    .overlay(alignment: .bottom) {
-                        Circle()
-                            .fill(theme.palette.primary)
-                            .frame(width: 4, height: 4)
-                            .offset(y: -6)
-                            .opacity(isOn ? 1 : 0)
-                    }
-                    .contentShape(.rect)
-            }
-            .buttonStyle(PadBarButtonStyle())
-            .hoverEffect(.highlight)
-            .disabled(player.isRadio)
-            .animation(.smooth(duration: 0.2), value: isOn)
-            .haptic(.selection, trigger: feedback)
-            .accessibilityLabel(t(mode == .shuffle ? "shortcuts.playback.shuffle" : "shortcuts.playback.repeat"))
-            .accessibilityHint(t(hintKey))
-            .accessibilityAddTraits(isOn ? .isSelected : [])
-            .help(t(hintKey))
-        }
-    }
-
-    private var isOn: Bool {
-        switch mode {
-        case .shuffle: player.isShuffleActive
-        case .repeat: player.repeatMode != .off
-        }
-    }
-
-    private var symbol: String {
-        switch mode {
-        case .shuffle: "shuffle"
-        case .repeat: player.repeatMode == .one ? "repeat.1" : "repeat"
-        }
-    }
-
-    private var hintKey: String {
-        switch mode {
-        case .shuffle:
-            player.isShuffleActive ? "player.tooltips.shuffle.disable" : "player.tooltips.shuffle.enable"
-        case .repeat:
-            switch player.repeatMode {
-            case .off: "player.tooltips.repeat.enable"
-            case .all: "player.tooltips.repeat.enableOne"
-            case .one: "player.tooltips.repeat.disable"
-            }
         }
     }
 }

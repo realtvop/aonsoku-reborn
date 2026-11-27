@@ -280,7 +280,10 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   centered, with audio output and devices at bottom left and Lyrics and Queue
   at bottom right. The right panel fades and slides in independently. Switching
   between Lyrics and Queue keeps the left column in place, and scrolling lyrics
-  leaves the playback controls visible. With Reduce Motion the column moves
+  leaves the playback controls visible. Shuffle and Repeat are icon buttons
+  on either end of the wide transport row, with a theme-colored dot when
+  active. The right queue shows the Continue Playing title over its playback
+  source when available. With Reduce Motion the column moves
   immediately and the right panel only fades.
   Page selection and artwork destination share `PlayerPresentationState`.
   Lyrics, queue and metadata layout slots mount before the first switch.
@@ -299,7 +302,7 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   accepting touches and accessibility focus. Reduce Motion replaces content
   movement with a short fade and keeps the short artwork transition.
   Every queue entry resets to the current track at the top in compact layouts
-  and to the playback modes in the wide layout, including reopening fullscreen
+  and to the upcoming section in the wide layout, including reopening fullscreen
   with Queue selected.
   In the compact layout, once settled at that anchor, a downward pan on the current-track row dismisses
   the player and cancels the List pan; other rows still scroll into history.
