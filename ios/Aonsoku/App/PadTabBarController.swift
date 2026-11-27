@@ -103,8 +103,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
 
                 let accountHost = makeHost(SidebarAccountBar())
                 accountHost.sizingOptions = .intrinsicContentSize
+                accountHost.safeAreaRegions = []
                 accountHost.view.backgroundColor = .clear
-                controller.sidebar.bottomBarView = accountHost.view
+                controller.sidebar.bottomBarView = SidebarAccountBottomBar(content: accountHost.view)
                 sidebarBottomBarHost = accountHost
             }
             updateSidebarItems(languageChanged: languageChanged)
@@ -591,6 +592,59 @@ private struct PadHostedContent<Content: View>: View {
                 // A standalone hosting controller defaults to a background scene phase.
                 .environment(\.scenePhase, windowState.scenePhase)
         }
+    }
+}
+
+/// The sidebar positions this view at its bottom edge, including any overlap with the window's safe area.
+private final class SidebarAccountBottomBar: UIView {
+    private let content: UIView
+
+    init(content: UIView) {
+        self.content = content
+        super.init(frame: .zero)
+
+        let material = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
+        material.isUserInteractionEnabled = false
+        material.translatesAutoresizingMaskIntoConstraints = false
+        content.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(material)
+        addSubview(content)
+        NSLayoutConstraint.activate([
+            material.leadingAnchor.constraint(equalTo: leadingAnchor),
+            material.trailingAnchor.constraint(equalTo: trailingAnchor),
+            material.topAnchor.constraint(equalTo: topAnchor),
+            material.bottomAnchor.constraint(equalTo: bottomAnchor),
+            content.leadingAnchor.constraint(equalTo: leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor),
+            content.topAnchor.constraint(equalTo: topAnchor),
+            content.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor)
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        invalidateIntrinsicContentSize()
+        superview?.setNeedsLayout()
+    }
+
+    override func systemLayoutSizeFitting(
+        _ targetSize: CGSize,
+        withHorizontalFittingPriority horizontalFittingPriority: UILayoutPriority,
+        verticalFittingPriority: UILayoutPriority
+    ) -> CGSize {
+        var size = content.systemLayoutSizeFitting(
+            targetSize,
+            withHorizontalFittingPriority: horizontalFittingPriority,
+            verticalFittingPriority: verticalFittingPriority
+        )
+        // UIKit reserves this full height in the sidebar's scroll insets.
+        size.height += safeAreaInsets.bottom
+        return size
     }
 }
 

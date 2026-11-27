@@ -232,7 +232,11 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   and subtitles while keeping `AccountButton` on root pages. Opening the
   sidebar moves account access to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
-  iOS 26+ and a bottom inset on `NavigationSplitView`). Root and list pages
+  iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses
+  the sidebar rows' body text size. The UIKit footer includes its actual bottom
+  safe-area inset in its fitting height and keeps the row above it. On both
+  paths, a material behind the row extends through that inset and obscures
+  scrolling menu text. Root and list pages
   whose navigation bar would be empty in iPad sidebar mode (`HomeView`,
   `SearchView`, and root `FavoritesView`/`DownloadsView` without sidebar back
   history) hide the navigation bar (`.toolbar(.hidden, for: .navigationBar)`)

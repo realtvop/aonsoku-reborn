@@ -342,7 +342,7 @@ struct SidebarAccountBar: View {
                 HStack(spacing: 12) {
                     AvatarImage(username: username, size: 32)
                     Text(username)
-                        .font(.subheadline.weight(.medium))
+                        .font(.body)
                         .foregroundStyle(Color.primary)
                         .lineLimit(1)
                     Spacer(minLength: 0)

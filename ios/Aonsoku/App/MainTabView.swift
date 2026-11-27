@@ -127,6 +127,7 @@ struct MainTabView: View {
                         .themedBackground()
                         .safeAreaInset(edge: .bottom, spacing: 0) {
                             SidebarAccountBar()
+                                .background(.thickMaterial, ignoresSafeAreaEdges: .bottom)
                         }
                         .navigationTitle("Aonsoku")
                     }
