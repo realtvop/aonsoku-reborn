@@ -575,7 +575,9 @@ private struct NowPlayingPresentation: ViewModifier {
     }
 
     private var expandedRadius: CGFloat {
-        viewportCornerRadius > 0 ? viewportCornerRadius : min(presentation.dragOffset / 3, 32)
+        guard presentation.dragOffset > 0 else { return 0 }
+        let maxRadius = viewportCornerRadius > 0 ? viewportCornerRadius : 32
+        return min(presentation.dragOffset / 3, maxRadius)
     }
 
     private var presentationAnimation: Animation {
