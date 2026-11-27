@@ -19,7 +19,7 @@ nonisolated struct PadPlayerBarLayout: Equatable {
     static let transportSpacing: CGFloat = 2
     static let modeButtonWidth: CGFloat = 36
     static let skipButtonWidth: CGFloat = 44
-    static let playButtonWidth: CGFloat = 48
+    static let playButtonWidth: CGFloat = 52
 
     var width: CGFloat
 
@@ -34,7 +34,7 @@ nonisolated struct PadPlayerBarLayout: Equatable {
     var showsModeButtons: Bool { width >= 560 }
     /// Favorite and Devices join More, Lyrics and Queue.
     var showsSecondaryActions: Bool { width >= 660 }
-    /// Shuffle 36, Previous 44, Play 48, Next 44, Repeat 36, with 2pt spacing.
+    /// Shuffle 36, Previous 44, Play 52, Next 44, Repeat 36, with 2pt spacing.
     var transportWidth: CGFloat {
         let core = Self.skipButtonWidth * 2 + Self.playButtonWidth + Self.transportSpacing * 2
         guard showsModeButtons else { return core }
@@ -326,12 +326,12 @@ struct PadPlayerBar: View {
             player.togglePlayPause()
         } label: {
             Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                .font(.system(size: 26, weight: .bold))
+                .font(.system(size: 34, weight: .bold))
                 .foregroundStyle(.primary)
                 .appSymbolTransition()
                 // The play triangle's visual center sits right of its frame's.
-                .offset(x: player.isPlaying ? 0 : 1.5)
-                .frame(width: PadPlayerBarLayout.playButtonWidth, height: 48)
+                .offset(x: player.isPlaying ? 0 : 2)
+                .frame(width: PadPlayerBarLayout.playButtonWidth, height: 52)
                 .contentShape([.interaction, .hoverEffect], Circle())
         }
         .buttonStyle(PadBarButtonStyle(pressedScale: 0.9))
