@@ -117,11 +117,20 @@ private struct PadListNavigationChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            let isSidebarMode = chrome?.isPadRegular == true && chrome?.isSidebarShown == true
+            let isPadRegular = chrome?.isPadRegular == true
+            let isSidebarMode = isPadRegular && chrome?.isSidebarShown == true
             let hidesTitle = chrome?.hidesPageTitleBar == true
+            let resolvedDisplayMode: NavigationBarItem.TitleDisplayMode = {
+                if hidesTitle { return .inline }
+                if isSidebarMode {
+                    if #available(iOS 18, *) { return .large }
+                    return .inline
+                }
+                return displayMode
+            }()
             content
-                .navigationBarTitleDisplayMode(hidesTitle ? .inline : (isSidebarMode ? .large : displayMode))
-                .padTransparentNavigationChrome(suppressesTitle: hidesTitle)
+                .navigationBarTitleDisplayMode(resolvedDisplayMode)
+                .padTransparentNavigationChrome(suppressesTitle: isPadRegular)
         }
     }
 }

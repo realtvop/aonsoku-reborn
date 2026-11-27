@@ -240,14 +240,13 @@ extension View {
     /// instead of moving to the middle, as the system's inline-large title
     /// would. Pages pushed on top set their own title display mode, since
     /// they would otherwise inherit this inline one.
-    func rootPageHeader(_ title: String, hidesScrolledTitleOnPad: Bool = false) -> some View {
-        modifier(RootPageHeader(title: title, hidesScrolledTitleOnPad: hidesScrolledTitleOnPad))
+    func rootPageHeader(_ title: String) -> some View {
+        modifier(RootPageHeader(title: title))
     }
 }
 
 private struct RootPageHeader: ViewModifier {
     let title: String
-    let hidesScrolledTitleOnPad: Bool
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
 
     func body(content: Content) -> some View {
@@ -256,11 +255,10 @@ private struct RootPageHeader: ViewModifier {
             let isSidebarMode = isPadRegular && chrome?.isSidebarShown == true
             let showsLeadingTitle = !isPadRegular
             let showsAccountButton = !isSidebarMode
-            let hidesTitle = !isSidebarMode || hidesScrolledTitleOnPad
             let usesLargeTitle: Bool = {
                 guard isSidebarMode else { return false }
                 if #available(iOS 18, *) { return true }
-                return !hidesScrolledTitleOnPad
+                return false
             }()
             content
                 .navigationTitle(title)
@@ -290,7 +288,7 @@ private struct RootPageHeader: ViewModifier {
                 }
                 .appSoftScrollEdgeEffect(for: .top, isEnabled: isPadRegular)
                 .appHideNavigationBarBackground(isPadRegular)
-                .appHideNavigationTitle(hidesTitle)
+                .appHideNavigationTitle(true)
         }
     }
 }

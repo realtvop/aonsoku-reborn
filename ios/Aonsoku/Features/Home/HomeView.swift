@@ -68,7 +68,7 @@ struct HomeView: View {
             .overlay { states }
             .offlineBanner()
             .themedBackground()
-            .rootPageHeader(t("sidebar.home"), hidesScrolledTitleOnPad: true)
+            .rootPageHeader(t("sidebar.home"))
             .refreshable {
                 async let albums: Void = home.refresh()
                 async let pins: Void = pinned.refresh()
