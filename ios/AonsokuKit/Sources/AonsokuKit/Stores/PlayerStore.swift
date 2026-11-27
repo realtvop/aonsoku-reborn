@@ -481,7 +481,7 @@ public final class PlayerStore {
         case .playNext:
             let songs = request.playNextSongs()
             guard !songs.isEmpty else { return }
-            enqueueAndStart(songs)
+            enqueueAndAdvance(songs, autoplay: true)
         }
     }
 
@@ -624,10 +624,10 @@ public final class PlayerStore {
         }
     }
 
-    /// Plays a history song next and starts it (web history rows).
+    /// Selects a history song without changing the current playback intent.
     public func playFromHistory(_ song: Song) {
         selectionGeneration += 1
-        enqueueAndStart([song])
+        enqueueAndAdvance([song])
     }
 
     public func remove(entries: [QueueEntry]) {
@@ -1185,18 +1185,20 @@ public final class PlayerStore {
         }
     }
 
-    private func enqueueAndStart(_ songs: [Song]) {
+    private func enqueueAndAdvance(_ songs: [Song], autoplay: Bool? = nil) {
         if target.isRemote {
-            sendRemoteSequence([
+            var commands: [CoordinationRemoteCommand] = [
                 .addToQueueNext(songIds: songs.map(\.id)),
                 .next,
-            ])
+            ]
+            if autoplay == true, !isPlaying { commands.append(.play) }
+            sendRemoteSequence(commands)
             return
         }
         let converted = queueSongs(from: songs)
         guard !converted.isEmpty else { return }
         audio.addToUserQueue(songs: converted, position: "next")
-        audio.skipToNext()
+        audio.skipToNext(autoplay: autoplay)
     }
 
     private func reorder<Element>(

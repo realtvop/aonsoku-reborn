@@ -730,8 +730,12 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     public func skipToNext() {
+        skipToNext(autoplay: nil)
+    }
+
+    func skipToNext(autoplay: Bool?) {
         cancelCarPlaySelection()
-        stateQueue.async { [weak self] in self?.queueEngine.skipToNext() }
+        stateQueue.async { [weak self] in self?.queueEngine.skipToNext(autoplay: autoplay) }
     }
 
     public func skipToPrevious() {
@@ -1571,6 +1575,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         let item: AVPlayerItem
         if let prepared,
            let queuePlayer = player as? AVQueuePlayer {
+            if !autoplay { queuePlayer.pause() }
             item = prepared.item
             preparedQueueItem = nil
             if queuePlayer.currentItem !== item {
@@ -2100,7 +2105,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
 
     private func loadQueueSong(
         _ song: QueueSong,
-        autoplay: Bool,
+        autoplay autoplayPreference: Bool?,
         startTime: Double?
     ) {
         guard let resolved = sourceResolver.resolveSource(for: song) else {
@@ -2113,6 +2118,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         }
         dispatchMain { [weak self] in
             guard let self else { return }
+            let autoplay = autoplayPreference ?? self.wantsPlayback
             do {
                 try self.configureAudioSession()
                 if autoplay { try self.activateAudioSession() }
@@ -2156,7 +2162,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
                         currentTime: self.player?.currentTime() ?? .zero
                     )
                 }
-                if !usedPreloadedItem {
+                if !usedPreloadedItem || !autoplay {
                     self.emitPlaybackState(autoplay ? .loading : .paused, force: true)
                 }
                 let begin = { [weak self] in
@@ -3659,7 +3665,7 @@ extension AudioService: NativeQueueEngineDelegate {
     func queueEngine(
         _ engine: NativeQueueEngine,
         loadSong song: QueueSong,
-        autoplay: Bool,
+        autoplay: Bool?,
         startTime: Double?
     ) {
         queueRevision += 1
@@ -3722,8 +3728,12 @@ extension AudioService: NativeQueueEngineDelegate {
     ) {
         dispatchMain { [weak self] in
             guard let self, let player = self.player else { return }
-            let generation = self.playbackGeneration
             self.isHandlingQueueEnd = false
+            if !self.wantsPlayback {
+                self.seek(to: 0)
+                return
+            }
+            let generation = self.playbackGeneration
             player.seek(to: .zero) { [weak self, weak player] _ in
                 self?.dispatchMain {
                     guard let self, let player,

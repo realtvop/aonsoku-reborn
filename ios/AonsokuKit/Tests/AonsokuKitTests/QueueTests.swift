@@ -291,7 +291,7 @@ final class QueueTests: XCTestCase {
 private final class QueueDelegateSpy: NativeQueueEngineDelegate {
     struct Load {
         let song: QueueSong
-        let autoplay: Bool
+        let autoplay: Bool?
         let startTime: Double?
     }
 
@@ -304,7 +304,7 @@ private final class QueueDelegateSpy: NativeQueueEngineDelegate {
     func queueEngine(
         _ engine: NativeQueueEngine,
         loadSong song: QueueSong,
-        autoplay: Bool,
+        autoplay: Bool?,
         startTime: Double?
     ) {
         loads.append(Load(song: song, autoplay: autoplay, startTime: startTime))

@@ -608,6 +608,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   and recovery keep the pause action and expanded artwork, while the playback
   clock stays stopped during buffering. Paused loads remain paused, and a pause
   during a pending initial seek prevents its completion from starting playback.
+  Switching tracks in the active queue keeps the current playback intent,
+  including while paused or buffering. Starting playback from the library
+  still requests autoplay.
   Both player sizes show a buffering indicator after 800ms without replacing
   the pause action.
   `PlaybackSettings.estimateContentLength` defaults to true and can be disabled

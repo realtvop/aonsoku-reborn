@@ -4,6 +4,47 @@ import XCTest
 
 @testable import AonsokuKit
 
+@MainActor
+final class AudioQueueTransportTests: XCTestCase {
+    func testSwitchingTracksInAPausedQueueKeepsPlaybackPaused() async throws {
+        let fixture = try PlayerStoreTestFixture()
+        let songs = try localSongs(["a", "b", "c", "queued"], in: fixture)
+        let audio = fixture.audio
+        defer { audio.shutdown() }
+
+        audio.setContextQueue(songs: Array(songs.prefix(3)), currentIndex: 0, autoplay: false)
+        await assertLoadedPaused("a", on: audio)
+
+        audio.skipToNext()
+        await assertLoadedPaused("b", on: audio)
+
+        audio.skipToPrevious()
+        await assertLoadedPaused("a", on: audio)
+
+        audio.playAtIndex(2)
+        await assertLoadedPaused("c", on: audio)
+
+        audio.addToUserQueue(songs: [songs[3]], position: "next")
+        audio.skipToNext()
+        await assertLoadedPaused("queued", on: audio)
+    }
+
+    private func assertLoadedPaused(
+        _ id: String,
+        on audio: AudioService,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async {
+        let loaded = await eventually {
+            let snapshot = audio.playbackSnapshot()
+            return snapshot.queue?.currentSongId == id && snapshot.metadata.title == "Song \(id)"
+        }
+        XCTAssertTrue(loaded, "Expected track \(id) to load", file: file, line: line)
+        XCTAssertEqual(audio.playbackSnapshot().state, .paused, file: file, line: line)
+        XCTAssertEqual(audio.fullState()?.isPlaying, false, file: file, line: line)
+    }
+}
+
 /// Adding songs to the queue of an `AudioService` that has none.
 @MainActor
 final class AudioQueueAdditionTests: XCTestCase {
