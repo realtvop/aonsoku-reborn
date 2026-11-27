@@ -235,8 +235,9 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses
   the sidebar rows' body text size. The UIKit footer includes its actual bottom
   safe-area inset in its fitting height and keeps the row above it. It uses
-  the sidebar list's system `.soft` bottom scroll edge effect to blur scrolling
-  menu text. The older split-view sidebar uses a material behind the row.
+  a native `UILabel` for the name so the sidebar list's system `.soft` bottom
+  scroll edge effect can blur scrolling menu text beneath it. The older
+  split-view sidebar uses a material behind the row.
   Root and list pages
   whose navigation bar would be empty in iPad sidebar mode (`HomeView`,
   `SearchView`, and root `FavoritesView`/`DownloadsView` without sidebar back

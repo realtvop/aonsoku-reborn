@@ -1,6 +1,7 @@
 import AonsokuKit
 import Perception
 import SwiftUI
+import UIKit
 
 /// The account sheet, opened from the avatar: who is signed in to which
 /// server, the connection and library sync, every settings page, About and
@@ -341,10 +342,14 @@ struct SidebarAccountBar: View {
             } label: {
                 HStack(spacing: 12) {
                     AvatarImage(username: username, size: 32)
-                    Text(username)
-                        .font(.body)
-                        .foregroundStyle(Color.primary)
-                        .lineLimit(1)
+                    if #available(iOS 26, *) {
+                        SidebarAccountName(username: username)
+                    } else {
+                        Text(username)
+                            .font(.body)
+                            .foregroundStyle(Color.primary)
+                            .lineLimit(1)
+                    }
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 16)
@@ -355,5 +360,28 @@ struct SidebarAccountBar: View {
             .hoverEffect(.highlight)
             .accessibilityLabel(t("settings.label"))
         }
+    }
+}
+
+/// The sidebar's UIKit scroll edge effect uses the label as a foreground element.
+private struct SidebarAccountName: UIViewRepresentable {
+    let username: String
+
+    func makeUIView(context: Context) -> UILabel {
+        let label = UILabel()
+        label.font = .preferredFont(forTextStyle: .body)
+        label.adjustsFontForContentSizeCategory = true
+        label.lineBreakMode = .byTruncatingTail
+        label.textColor = .label
+        return label
+    }
+
+    func updateUIView(_ label: UILabel, context: Context) {
+        label.text = username
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
+        let size = uiView.sizeThatFits(.zero)
+        return CGSize(width: min(proposal.width ?? size.width, size.width), height: size.height)
     }
 }
