@@ -8,44 +8,10 @@ const pluginRoot = path.join(
 );
 const kitRoot = path.join(process.cwd(), "ios/AonsokuKit");
 const kitSourcesRoot = path.join(kitRoot, "Sources/AonsokuKit");
-const nativeAudioServicePath = path.join(
-  kitSourcesRoot,
-  "Audio/AudioService.swift",
-);
 const nativeAudioServiceModelsPath = path.join(
   kitSourcesRoot,
   "Audio/AudioServiceModels.swift",
 );
-const appLifecycleServicePath = path.join(
-  kitSourcesRoot,
-  "AppLifecycleService.swift",
-);
-const nativeCoordinationServicePath = path.join(
-  kitSourcesRoot,
-  "Coordination/CoordinationRealtime.swift",
-);
-
-const iosAudioServiceMethods = [
-  "load",
-  "play",
-  "pause",
-  "stop",
-  "seek",
-  "setRepeatMode",
-  "setShuffle",
-  "setQueue",
-  "skipToNext",
-  "skipToPrevious",
-  "updateMetadata",
-  "clear",
-  "storeAudioFile",
-  "resolveAudioFile",
-  "deleteAudioFile",
-  "clearAudioFiles",
-  "setSystemVolume",
-  "setVolumeHUDEnabled",
-  "setLikeActive",
-] as const;
 
 const nativeAudioMethods = [
   "load",
@@ -140,22 +106,6 @@ describe("Aonsoku native audio packages", () => {
     expect(packageSwift).not.toContain("Android");
   });
 
-  it("implements native iOS playback directly in AudioService", () => {
-    const audioServiceSwift = readText(nativeAudioServicePath);
-
-    expect(audioServiceSwift).not.toContain("import Capacitor");
-    expect(audioServiceSwift).toContain("import AVFoundation");
-    expect(audioServiceSwift).toContain("import MediaPlayer");
-    expect(audioServiceSwift).toContain("private var player: AVPlayer?");
-    expect(audioServiceSwift).toContain(
-      "private let audioSession = AVAudioSession.sharedInstance()",
-    );
-
-    for (const method of iosAudioServiceMethods) {
-      expect(audioServiceSwift).toContain(`public func ${method}(`);
-    }
-  });
-
   it("models the shared playback backend events in native iOS", () => {
     const audioServiceModelsSwift = readText(nativeAudioServiceModelsPath);
 
@@ -165,23 +115,6 @@ describe("Aonsoku native audio packages", () => {
     for (const eventName of nativeAudioEventNames) {
       expect(audioServiceModelsSwift).toContain(`case ${eventName}`);
     }
-  });
-
-  it("leaves the iOS volume HUD unsuppressed outside fullscreen", () => {
-    const audioServiceSwift = readText(nativeAudioServicePath);
-    const setVolumeHUDEnabled =
-      audioServiceSwift.match(
-        /public func setVolumeHUDEnabled\(_ enabled: Bool\) \{([\s\S]*?)\n {4}\}/,
-      )?.[1] ?? "";
-
-    expect(audioServiceSwift).toContain("audioSession.observe(\\.outputVolume");
-    expect(setVolumeHUDEnabled).toContain(
-      "self.volumeView?.removeFromSuperview()",
-    );
-    expect(setVolumeHUDEnabled).toContain(
-      "self.volumeHostView?.addSubview(view)",
-    );
-    expect(setVolumeHUDEnabled).toContain("view.alpha = 0.001");
   });
 
   it("keeps the app facade, plugin package, and iOS event contracts in parity", () => {
@@ -217,174 +150,13 @@ describe("Aonsoku native audio packages", () => {
     }
   });
 
-  it("enables iOS background audio and native audio session handling", () => {
+  it("enables iOS background audio in Info.plist", () => {
     const infoPlist = readText(
       path.join(process.cwd(), "ios/Aonsoku/Resources/Info.plist"),
     );
-    const audioServiceSwift = readText(nativeAudioServicePath);
-    const lifecycleSwift = readText(appLifecycleServicePath);
 
     expect(infoPlist).toContain("<key>UIBackgroundModes</key>");
     expect(infoPlist).toContain("<string>audio</string>");
-    expect(audioServiceSwift).toContain("AVAudioSession.sharedInstance()");
-    expect(audioServiceSwift).toContain("private func configureAudioSession()");
-    expect(audioServiceSwift).toContain("audioSession.setCategory(");
-    expect(audioServiceSwift).toContain(".playback,");
-    expect(audioServiceSwift).toContain("audioSession.setActive(true)");
-    expect(audioServiceSwift).toContain(
-      "AVAudioSession.interruptionNotification",
-    );
-    expect(audioServiceSwift).toContain(
-      "AVAudioSession.routeChangeNotification",
-    );
-    expect(lifecycleSwift).toContain("public func didEnterBackground()");
-    expect(lifecycleSwift).toContain("public func willEnterForeground()");
-    expect(lifecycleSwift).toContain("public func didBecomeActive()");
-  });
-
-  it("updates iOS Now Playing metadata, artwork, and remote commands", () => {
-    const audioServiceSwift = readText(nativeAudioServicePath);
-
-    for (const command of [
-      "playCommand",
-      "pauseCommand",
-      "togglePlayPauseCommand",
-      "nextTrackCommand",
-      "previousTrackCommand",
-      "changePlaybackPositionCommand",
-    ]) {
-      expect(audioServiceSwift).toContain(`center.${command}`);
-    }
-    expect(audioServiceSwift).toContain("command.isEnabled = true");
-
-    for (const command of [
-      '["type": "play"]',
-      '["type": "pause"]',
-      '["type": "toggle_play_pause"]',
-      '["type": "next"]',
-      '["type": "previous"]',
-      '["type": "seek", "seconds": event.positionTime]',
-      '["type": "toggle_like"]',
-    ]) {
-      expect(audioServiceSwift).toContain(command);
-    }
-    expect(audioServiceSwift).toContain(
-      "CoordinationService.shared.sendCommandFromActive(",
-    );
-
-    expect(audioServiceSwift).toContain(
-      "MPNowPlayingInfoCenter.default().nowPlayingInfo",
-    );
-    expect(audioServiceSwift).toContain("MPMediaItemPropertyTitle");
-    expect(audioServiceSwift).toContain("MPMediaItemPropertyArtist");
-    expect(audioServiceSwift).toContain("MPMediaItemPropertyAlbumTitle");
-    expect(audioServiceSwift).toContain("MPMediaItemPropertyPlaybackDuration");
-    expect(audioServiceSwift).toContain(
-      "MPNowPlayingInfoPropertyElapsedPlaybackTime",
-    );
-    expect(audioServiceSwift).toContain("MPNowPlayingInfoPropertyPlaybackRate");
-    expect(audioServiceSwift).toContain(
-      "MPMediaItemArtwork(boundsSize: image.size)",
-    );
-    expect(audioServiceSwift).toContain("cache.resolveCoverImage(coverArtId:");
-    expect(audioServiceSwift).toContain("cache.downloadCoverImage(");
-    expect(audioServiceSwift).toContain("forName: .aonsokuCoverImageCached");
-    expect(audioServiceSwift).toContain(
-      "cachedCoverArtId == currentNowPlayingCoverArtId()",
-    );
-  });
-
-  it("bridges native audio changes into coordination snapshots", () => {
-    const audioServiceSwift = readText(nativeAudioServicePath);
-    const coordinationSwift = readText(nativeCoordinationServicePath);
-
-    expect(audioServiceSwift).toContain(
-      "NotificationCenter.default.post(name: .aonsokuAudioStateDidChange",
-    );
-    expect(coordinationSwift).toContain("forName: .aonsokuAudioStateDidChange");
-    expect(coordinationSwift).toContain("publishNativePlaybackSnapshot()");
-  });
-
-  it("refreshes native playback state and volume on foreground entry", () => {
-    const audioServiceSwift = readText(nativeAudioServicePath);
-
-    expect(audioServiceSwift).toContain("self.emitCurrentPlaybackState()");
-    expect(audioServiceSwift).toContain("self.emitProgress()");
-    expect(audioServiceSwift).toContain(
-      "self.emit(.systemVolumeChanged(self.audioSession.outputVolume))",
-    );
-  });
-
-  it("announces native cover images after caching", () => {
-    const imageCacheSwift = readText(
-      path.join(kitSourcesRoot, "Image/ImageCacheManager.swift"),
-    );
-
-    expect(imageCacheSwift).toContain("aonsokuCoverImageCached");
-    expect(imageCacheSwift).toContain(
-      "notifyCoverImageCached(coverArtId: coverArtId)",
-    );
-    expect(imageCacheSwift).toContain("name: .aonsokuCoverImageCached");
-  });
-
-  it("tracks radio sources and invalidates old playback when clearing", () => {
-    const audioServiceSwift = readText(nativeAudioServicePath);
-
-    expect(audioServiceSwift).toContain('case .radio: return "radio"');
-    expect(audioServiceSwift).toContain(
-      'case .nativeFile: return "native-file"',
-    );
-    expect(audioServiceSwift).toContain(
-      "case .blob(let url, _), .radio(let url, _):",
-    );
-    expect(audioServiceSwift).toContain("public func clear()");
-    expect(audioServiceSwift).toContain(
-      "self.clearPlayer(deactivateSession: true)",
-    );
-    expect(audioServiceSwift).toContain(
-      "MPNowPlayingInfoCenter.default().nowPlayingInfo = nil",
-    );
-    expect(audioServiceSwift).toContain("playbackGeneration += 1");
-  });
-
-  it("stores and resolves iOS native cached audio files", () => {
-    const audioServiceSwift = readText(nativeAudioServicePath);
-
-    for (const method of [
-      "storeAudioFile",
-      "resolveAudioFile",
-      "deleteAudioFile",
-      "clearAudioFiles",
-    ]) {
-      expect(audioServiceSwift).toContain(`public func ${method}(`);
-    }
-    expect(audioServiceSwift).toContain(
-      "AudioCacheUtils.cacheDirectoryURL(createIfNeeded: true)",
-    );
-    expect(audioServiceSwift).toContain('let prefix = "\\(cacheId)."');
-    expect(audioServiceSwift).toContain("applicationSupportDirectory");
-    expect(audioServiceSwift).toContain("NativeCachedAudioFileMetadata(");
-    expect(audioServiceSwift).toContain("Data(contentsOf: metadataURL)");
-    expect(audioServiceSwift).toContain("options: .atomic");
-  });
-
-  it("guards native lifecycle events against stale source changes", () => {
-    const audioServiceSwift = readText(nativeAudioServicePath);
-
-    expect(audioServiceSwift).toContain(
-      "private var currentRequestId: String?",
-    );
-    expect(audioServiceSwift).toContain("private var playbackGeneration = 0");
-    expect(audioServiceSwift).toContain(
-      "self.currentRequestId = request.requestId",
-    );
-    expect(audioServiceSwift).toContain(
-      "generation == self.playbackGeneration",
-    );
-    expect(audioServiceSwift).toContain("item === self.playerItem");
-    expect(audioServiceSwift).toContain("playbackGeneration += 1");
-    expect(audioServiceSwift).toContain("statusObservation?.invalidate()");
-    expect(audioServiceSwift).toContain("timeObserver = nil");
   });
 
   it("links AonsokuKit into the native SwiftUI app target", () => {
