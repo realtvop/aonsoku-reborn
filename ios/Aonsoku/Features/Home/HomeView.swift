@@ -124,7 +124,8 @@ private struct HomeChromeScroll: ViewModifier {
     @Environment(PadNavigationChromeState.self) private var padChrome: PadNavigationChromeState?
     @Environment(Router.self) private var router
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var baselineTopInset: CGFloat = 0
+    @State private var lastPosition: ScrollPosition?
+    @State private var baselineTopInset: CGFloat?
 
     private struct ScrollPosition: Equatable {
         let offset: CGFloat
@@ -139,10 +140,18 @@ private struct HomeChromeScroll: ViewModifier {
                     .appOnScrollGeometryChange(for: ScrollPosition.self) { geometry in
                         ScrollPosition(offset: geometry.contentOffset.y, topInset: geometry.contentInsets.top)
                     } action: { _, position in
+                        lastPosition = position
                         updateChrome(for: position)
                     }
+                    .appOnChange(of: sizeClass) {
+                        baselineTopInset = nil
+                    }
                     .appOnChange(of: canHideChrome) { _, canHide in
-                        if !canHide { resetChrome() }
+                        if !canHide {
+                            resetChrome()
+                        } else if let lastPosition {
+                            updateChrome(for: lastPosition)
+                        }
                     }
                     .onDisappear { resetChrome() }
             }
@@ -158,16 +167,22 @@ private struct HomeChromeScroll: ViewModifier {
 
     private func updateChrome(for position: ScrollPosition) {
         guard let padChrome, canHideChrome else { return }
-        let isHidden = padChrome.isHomeChromeHidden
-        // Keep the shown inset while hidden so UIKit's inset change cannot trigger a reveal.
-        if !isHidden { baselineTopInset = position.topInset }
-        let scrolledDistance = position.offset + baselineTopInset
-        let shouldHide = scrolledDistance > (isHidden ? 12 : 24)
-        if shouldHide != isHidden { padChrome.isHomeChromeHidden = shouldHide }
+        if baselineTopInset == nil || padChrome.homeScrollOffset == 0 {
+            baselineTopInset = position.topInset
+        }
+        let topInset = baselineTopInset ?? position.topInset
+        let distance = max(0, position.offset + topInset)
+        let clamped = min(distance, PadNavigationChromeState.homeScrollCollapseDistance)
+        let current = padChrome.homeScrollOffset
+        if abs(current - clamped) > 0.25
+            || (clamped == 0 && current != 0)
+            || (clamped == PadNavigationChromeState.homeScrollCollapseDistance && current != clamped) {
+            padChrome.homeScrollOffset = clamped
+        }
     }
 
     private func resetChrome() {
-        if padChrome?.isHomeChromeHidden == true { padChrome?.isHomeChromeHidden = false }
+        if padChrome?.homeScrollOffset != 0 { padChrome?.homeScrollOffset = 0 }
     }
 }
 

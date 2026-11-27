@@ -29,11 +29,12 @@ struct MainTabView: View {
                             app: app, router: router, presentation: presentation, padChrome: padChrome,
                             selectedTab: router.selectedTab, currentPageTitle: currentPageTitle,
                             isCompact: sizeClass == .compact,
-                            isHomeChromeHidden: padChrome.isHomeChromeHidden,
+                            homeScrollOffset: padChrome.homeScrollOffset,
                             usesPadBar: usesPadBar, windowState: windowState,
                             categories: libraryCategories, playlists: playlists.playlists,
                             language: t.language
                         )
+                        .ignoresSafeArea()
                     } else {
                         modernTabs
                     }
@@ -56,7 +57,7 @@ struct MainTabView: View {
             }
             .appOnChange(of: sizeClass, initial: true) { _, sizeClass in
                 if isPad, sizeClass == .compact {
-                    if padChrome.isHomeChromeHidden { padChrome.isHomeChromeHidden = false }
+                    if padChrome.homeScrollOffset != 0 { padChrome.homeScrollOffset = 0 }
                     router.adaptSelectionForCompact(preferences: app.services.preferences)
                 }
             }
@@ -124,6 +125,9 @@ struct MainTabView: View {
                         .listStyle(.sidebar)
                         .scrollContentBackground(.hidden)
                         .themedBackground()
+                        .safeAreaInset(edge: .bottom, spacing: 0) {
+                            SidebarAccountBar()
+                        }
                         .navigationTitle("Aonsoku")
                     }
                 } detail: {

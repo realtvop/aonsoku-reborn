@@ -200,19 +200,23 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   Only the selected stack publishes the artwork destination. `SearchView`
   owns its query and native `searchable` field. Typing debounces and submitting
   searches immediately.
-  `MainTabView` hosts `PadNavigationChromeState` outside the navigation stacks.
-  At regular iPad width, the root `StatusBarBlurOverlay` uses the top
-  safe-area inset and sits beneath Now Playing. Root, Library list and
-  detail pages hide the navigation bar background and the iOS 26+ top scroll
-  edge effect, preserving the bottom effect for `PadPlayerBar`. Root and list
-  titles and subtitles appear only with the sidebar open. Album, artist and
+  `MainTabView` hosts `PadNavigationChromeState` outside the navigation stacks,
+  and `PadTabBarController` ignores SwiftUI safe-area insets with clear
+  container backgrounds so content fills the full viewport. At regular iPad
+  width, root, Library list and detail pages hide the navigation bar
+  background and apply the system `.soft` top scroll edge effect, preserving
+  the bottom effect for `PadPlayerBar`. Top-bar mode hides root and list
+  titles and subtitles while keeping `AccountButton` on root pages; opening the
+  sidebar restores native scrolling `.large` titles and moves account access to
+  `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
+  iOS 26+ and a bottom inset on `NavigationSplitView`). Album, artist and
   playlist detail bars show only navigation controls in both modes and keep a
   header-aware toolbar color scheme.
-  On iOS 26+ in top-bar mode, Home root hides the top tab bar and navigation
-  bar beyond 24pt of scroll and restores them at 12pt or less. The visible top
-  inset stays the baseline while hidden, and the navigation bar stays in
-  layout. Leaving Home root, opening the sidebar or entering compact width
-  restores both bars.
+  On iOS 26+ in top-bar mode, Home root tracks continuous scroll distance
+  (`homeScrollOffset` clamped over `0...80pt`) and translates and fades the top
+  tab bar and Home navigation bar together (fading out over `64pt`) while
+  keeping the navigation bar in layout. Leaving Home root, opening the sidebar
+  or entering compact width animates both bars back.
   On iPad in regular width (`MainTabView.usesPadBar`) the collapsed player is
   `PadPlayerBar`, a floating Liquid Glass bar after Apple Music's iPad bar
   rather than the accessory mini player: Shuffle/Previous/Play/Next/Repeat,
@@ -220,13 +224,14 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   Devices (fewer actions in narrow bars). Play is a theme-primary circle and
   active modes carry the web player's dot. Lyrics and Queue open Now Playing
   on that page. Each navigation stack reserves a layout-only `PadPlayerBarSlot`
-  (`safeAreaBar` on iOS 26, `safeAreaInset` before), and the selected stack
-  publishes a `.bar`-style `PlayerAccessoryLayout` centered in its column at
-  about two thirds of its width (600–900pt). The column excludes a sidebar
-  beside the page, which may only inset the page's safe area. While a sidebar
-  floats over the page (portrait), the layout is `isCovered` and the bar drops
-  below the window. UIKit's sidebar delegate and the legacy split view's
-  column visibility both report through `PadNavigationChromeState`.
+  (`safeAreaBar` on iOS 26, `safeAreaInset` before), and its `PadPlayerColumnProbe`
+  measures the main content column in window coordinates (`UITabBarController.contentLayoutGuide`
+  on iOS 26+, `safeAreaLayoutGuide` earlier) so `PlayerAccessoryLayout` stays
+  centered inside the column alongside a tiled sidebar at about two thirds of
+  its width (600–900pt). While a sidebar floats over the page (portrait), the
+  layout is `isCovered` and the bar drops below the window. UIKit's sidebar
+  delegate and the legacy split view's column visibility both report through
+  `PadNavigationChromeState`.
   On iOS 26 and later, the UIKit controller supplies a layout-only
   `PlayerAccessorySlot` in compact width and removes the accessory in regular
   width. The UIKit slot reads its placement from UIKit view traits.

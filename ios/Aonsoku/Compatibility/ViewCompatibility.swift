@@ -75,6 +75,12 @@ extension View {
     }
 
     @ViewBuilder
+    func appSoftScrollEdgeEffect(for edges: Edge.Set) -> some View {
+        if #available(iOS 26, *) { scrollEdgeEffectStyle(.soft, for: edges) }
+        else { self }
+    }
+
+    @ViewBuilder
     func appAlwaysBounceVertically() -> some View {
         if #available(iOS 16.4, *) { scrollBounceBehavior(.always) }
         else { self } // QueueHeaderTrackingReader also sets UIKit's bounce flags.

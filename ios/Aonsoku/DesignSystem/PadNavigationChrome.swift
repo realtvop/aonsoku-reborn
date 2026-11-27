@@ -6,10 +6,11 @@ import UIKit
 @MainActor
 @Perceptible
 final class PadNavigationChromeState {
+    static let homeScrollCollapseDistance: CGFloat = 80
+
     var isPadRegular: Bool = false
     var isSidebarShown: Bool = false
-    var windowStatusBarHeight: CGFloat = 0
-    var isHomeChromeHidden: Bool = false
+    var homeScrollOffset: CGFloat = 0
     private var pageTitles: [AppRoute: String] = [:]
 
     var isTopBarMode: Bool { isPadRegular && !isSidebarShown }
@@ -74,33 +75,6 @@ extension AppRoute {
     }
 }
 
-struct StatusBarBlurOverlay: View {
-    let height: CGFloat
-
-    var body: some View {
-        if height > 0 {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .frame(height: height)
-                .mask {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .black, location: 0),
-                            .init(color: .black, location: max(height - 4, 0) / height),
-                            .init(color: .clear, location: 1)
-                        ],
-                        startPoint: .top, endPoint: .bottom
-                    )
-                }
-                // Align the fixed-height strip to the top of the expanded overlay.
-                .frame(maxHeight: .infinity, alignment: .top)
-                .ignoresSafeArea(edges: .top)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-    }
-}
-
 extension View {
     func padNavigationChromeHost(_ chrome: PadNavigationChromeState) -> some View {
         modifier(PadNavigationChromeHost(chrome: chrome))
@@ -129,16 +103,6 @@ private struct PadNavigationChromeHost: ViewModifier {
             .appOnChange(of: sizeClass, initial: true) { _, sizeClass in
                 chrome.isPadRegular = UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular
             }
-            .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.top }) {
-                chrome.windowStatusBarHeight = $0
-            }
-            .overlay(alignment: .top) {
-                WithPerceptionTracking {
-                    if chrome.isPadRegular && chrome.windowStatusBarHeight > 0 {
-                        StatusBarBlurOverlay(height: chrome.windowStatusBarHeight)
-                    }
-                }
-            }
     }
 }
 
@@ -148,9 +112,10 @@ private struct PadListNavigationChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
+            let isSidebarMode = chrome?.isPadRegular == true && chrome?.isSidebarShown == true
             let hidesTitle = chrome?.hidesPageTitleBar == true
             content
-                .navigationBarTitleDisplayMode(hidesTitle ? .inline : displayMode)
+                .navigationBarTitleDisplayMode(hidesTitle ? .inline : (isSidebarMode ? .large : displayMode))
                 .padTransparentNavigationChrome(suppressesTitle: hidesTitle)
         }
     }
@@ -164,7 +129,7 @@ private struct PadTransparentNavigationChrome: ViewModifier {
         WithPerceptionTracking {
             if chrome?.isPadRegular == true {
                 content
-                    .appHideScrollEdgeEffects(for: .top)
+                    .appSoftScrollEdgeEffect(for: .top)
                     .appHideNavigationBarBackground()
                     .appHideNavigationTitle(suppressesTitle)
             } else {

@@ -251,12 +251,29 @@ private struct RootPageHeader: ViewModifier {
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            let hidesTitle = chrome?.hidesPageTitleBar == true
-            content
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    if !hidesTitle {
+            if chrome?.isPadRegular == true && chrome?.isSidebarShown == true {
+                content
+                    .navigationTitle(title)
+                    .navigationBarTitleDisplayMode(.large)
+                    .padTransparentNavigationChrome(suppressesTitle: false)
+            } else if chrome?.isTopBarMode == true {
+                content
+                    .navigationTitle(title)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            WithPerceptionTracking {
+                                AccountButton()
+                            }
+                        }
+                        .appHideSharedBackground()
+                    }
+                    .padTransparentNavigationChrome(suppressesTitle: true)
+            } else {
+                content
+                    .navigationTitle(title)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
                         ToolbarItem(placement: .navigationBarLeading) {
                             WithPerceptionTracking {
                                 // At its ideal width, the bar can move the title to overflow.
@@ -268,16 +285,15 @@ private struct RootPageHeader: ViewModifier {
                             }
                         }
                         .appHideSharedBackground()
-                    }
-                    ToolbarItem(placement: .navigationBarTrailing) {
-                        WithPerceptionTracking {
-                            AccountButton()
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            WithPerceptionTracking {
+                                AccountButton()
+                            }
                         }
+                        .appHideSharedBackground()
                     }
-                    .appHideSharedBackground()
-                }
-                .padTransparentNavigationChrome(suppressesTitle: hidesTitle)
-                .appHideNavigationTitle()
+                    .appHideNavigationTitle()
+            }
         }
     }
 }
@@ -296,6 +312,37 @@ struct AccountButton: View {
                 AvatarImage(username: session.account?.username ?? "", size: 32)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(t("settings.label"))
+        }
+    }
+}
+
+/// The signed-in user's avatar and name pinned to the bottom of the iPad sidebar.
+struct SidebarAccountBar: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(Router.self) private var router
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            let username = session.account?.username ?? ""
+            Button {
+                router.openSettings()
+            } label: {
+                HStack(spacing: 12) {
+                    AvatarImage(username: username, size: 32)
+                    Text(username)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.touchFeedback)
+            .hoverEffect(.highlight)
             .accessibilityLabel(t("settings.label"))
         }
     }

@@ -216,21 +216,24 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   the exact source stack until a manual tab selection clears the history.
   Unlisted playlists open in the source stack. Resizing to compact width
   transfers the selected sidebar destination and its pushed pages into Library.
-- **iPad navigation chrome.** `MainTabView` owns `PadNavigationChromeState`
-  and layers the root `StatusBarBlurOverlay` beneath Now Playing. The blur
-  covers only the status bar area, sized by the root's top safe-area inset.
-  At regular width, root, Library list and detail pages hide the navigation
-  bar background and the iOS 26+ top scroll edge effect, preserving the
-  bottom effect for `PadPlayerBar`. Root and list titles and subtitles appear
-  with the sidebar open and are hidden in top-bar mode. Album, artist and
-  playlist detail bars show only navigation controls in both modes and keep
-  the toolbar color scheme matched to the header.
+- **iPad navigation chrome.** `MainTabView` owns `PadNavigationChromeState`,
+  and `PadTabBarController` ignores SwiftUI safe-area insets with clear
+  container backgrounds so content fills the screen edge to edge. At regular
+  width, root, Library list and detail pages hide the navigation bar background
+  and apply the system `.soft` progressive top scroll edge effect, preserving
+  the bottom effect for `PadPlayerBar`. Top-bar mode hides root and list titles
+  and subtitles while keeping `AccountButton` on root pages. Opening the
+  sidebar restores native scrolling `.large` titles and moves account access to
+  `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
+  iOS 26+ and a bottom inset on `NavigationSplitView`). Album, artist and
+  playlist detail bars show only navigation controls in both modes and keep the
+  toolbar color scheme matched to the header.
 - **Home scroll on iPad.** On iOS 26+ at regular width in top-bar mode, the
-  Home root hides both the top tab bar and navigation bar after scrolling more
-  than 24pt from the top and restores them at 12pt or less. The calculation
-  keeps the visible top inset as its baseline while hidden, and the navigation
-  bar stays in layout. Leaving the Home root, opening the sidebar or entering
-  compact width restores both bars.
+  Home root tracks continuous scroll distance (`homeScrollOffset`, clamped over
+  `0...80pt`) and translates and fades the top tab bar and Home navigation bar
+  together (fading out over `64pt`) while keeping the navigation bar in layout.
+  Leaving the Home root, opening the sidebar or entering compact width restores
+  both bars.
 - **Mini player**: the system bottom accessory contains only a
   layout marker; its native glass host is hidden. Its inline/expanded
   presentation-layer geometry, sampled by a passive `UIUpdateLink`, positions
@@ -278,10 +281,11 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   and Queue open it on that page; the song's context menu matches the mini
   player's. Each navigation stack reserves a layout-only `PadPlayerBarSlot`
   (`safeAreaBar` on iOS 26, so content gets the scroll edge effect;
-  `safeAreaInset` earlier) and the selected stack publishes the bar's frame:
-  centered in the column, about two thirds of its width, 600–900pt. The
-  column leaves out a sidebar shown beside the page, even where the page
-  extends beneath it and only its safe area is inset. A sidebar floating over
+  `safeAreaInset` earlier) and `PadPlayerColumnProbe` measures the main content
+  column in window coordinates (`UITabBarController.contentLayoutGuide` on
+  iOS 26+, `safeAreaLayoutGuide` earlier) so the selected stack publishes the
+  bar's frame centered in the column, about two thirds of its width, 600–900pt.
+  The column excludes a tiled sidebar beside the page. A sidebar floating over
   the page (portrait) has the bar drop below the window until it closes, so
   the bar never draws over the sidebar. The UIKit sidebar delegate and the
   earlier split view's column visibility report through
