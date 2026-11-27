@@ -265,6 +265,7 @@ describe("NativeQueueController terminal playback reset", () => {
       songId: "song-2",
       reason: "ended",
     });
+    emit("playbackStateChanged", { state: "playing" });
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(mocks.plugin.seek).not.toHaveBeenCalledWith({ position: 0 });

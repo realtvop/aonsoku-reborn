@@ -638,11 +638,7 @@ class PlayerController(
         run(AudioCommand.PlayUserQueueAt(index))
     }
 
-    /**
-     * Plays [song] right away and keeps everything that is queued, the way a
-     * song picked from the play history starts: it is queued next and then
-     * skipped to.
-     */
+    /** Selects [song] from play history while keeping the queue and playback intent. */
     fun playNow(song: Song) {
         if (_remote.value != null) {
             remember(listOf(song))

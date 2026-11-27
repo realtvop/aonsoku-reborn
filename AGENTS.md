@@ -1440,6 +1440,10 @@ Key files:
 - `src/player/playback/types.ts` — unified `PlaybackBackend` interface.
 - `src/player/playback/backend-factory.ts` — platform-aware backend selection.
 - `src/native/audio/` — native audio facade and shared TS types.
+- The web queue leaves the store's playback intent intact during track changes.
+  Android uses ExoPlayer's `playWhenReady` and Electron resolves the intent in
+  the native audio service. Electron's `playAtIndex` accepts a queue tier so
+  selecting a manually queued track updates the native queue in one operation.
 - `electron/preload/native-audio.ts` and `electron/main/native/audio/` —
   desktop bridge IPC plus a minimal Node.js `NativeAudioService`
   implementing the base `@aonsoku/audio-contract` playback methods through an

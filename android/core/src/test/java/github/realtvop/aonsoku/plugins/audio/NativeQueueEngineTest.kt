@@ -28,7 +28,7 @@ class NativeQueueEngineTest {
         val engine = NativeQueueEngine()
         var loadedSong: QueueSong? = null
         engine.delegate = object : NativeQueueEngineDelegate {
-            override fun queueEngineLoadSong(engine: NativeQueueEngine, song: QueueSong, autoplay: Boolean, startTime: Double?) {
+            override fun queueEngineLoadSong(engine: NativeQueueEngine, song: QueueSong, autoplay: Boolean?, startTime: Double?) {
                 loadedSong = song
             }
             override fun queueEngineDidAdvanceTo(engine: NativeQueueEngine, index: Int, songId: String, reason: QueueAdvanceReason) {}

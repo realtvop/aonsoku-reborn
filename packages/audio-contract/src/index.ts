@@ -163,6 +163,7 @@ export interface NativeRemoveFromUserQueueOptions {
 
 export interface NativePlayAtIndexOptions {
   index: number;
+  tier?: "context" | "user";
   startTime?: number;
 }
 

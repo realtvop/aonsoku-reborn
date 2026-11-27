@@ -114,7 +114,6 @@ export class NativeQueueController implements QueueController {
   #nativeListenerHandles: PluginListenerHandle[] = [];
   #disposed = false;
   #nativeDrivenTransition = false;
-  #suppressNextQueueStateChanged = false;
   #queueSynced = false;
   #terminalPlaybackResetTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -359,7 +358,6 @@ export class NativeQueueController implements QueueController {
   }
 
   playFromQueue(contextSongs: ISong[], contextIndex: number): void {
-    const prevIsPlaying = usePlayerStore.getState().playerState.isPlaying;
     const prevProgress = usePlayerStore.getState().playerProgress.progress;
     const prevBufferedProgress =
       usePlayerStore.getState().playerProgress.bufferedProgress;
@@ -369,10 +367,11 @@ export class NativeQueueController implements QueueController {
     const prevCurrentSong = usePlayerStore.getState().songlist.currentSong;
     const prevDuration = usePlayerStore.getState().playerState.currentDuration;
 
+    this.#nativeDrivenTransition = true;
     this.#plugin.playAtIndex({ index: contextIndex }).catch((err) => {
+      this.#nativeDrivenTransition = false;
       logger.error("[NativeQueueController] playFromQueue failed", err);
       usePlayerStore.setState((state) => {
-        state.playerState.isPlaying = prevIsPlaying;
         state.playerProgress.progress = prevProgress;
         state.playerProgress.bufferedProgress = prevBufferedProgress;
         state.songlist.contextQueue.currentIndex = prevIndex;
@@ -383,7 +382,6 @@ export class NativeQueueController implements QueueController {
     });
 
     usePlayerStore.setState((state) => {
-      state.playerState.isPlaying = true;
       state.playerProgress.progress = 0;
       state.playerProgress.bufferedProgress = 0;
       state.songlist.contextQueue.currentIndex = contextIndex;
@@ -412,66 +410,13 @@ export class NativeQueueController implements QueueController {
   }
 
   playFromUserQueue(userQueueIndex: number): void {
-    const state = usePlayerStore.getState();
-    const { userQueue, isInUserQueue } = state.songlist;
-    if (userQueueIndex < 0 || userQueueIndex >= userQueue.songs.length) return;
+    const queue = usePlayerStore.getState().songlist.userQueue.songs;
+    if (userQueueIndex < 0 || userQueueIndex >= queue.length) return;
 
-    const songsBefore = userQueue.songs.slice(0, userQueueIndex);
-    const songsFromTarget = userQueue.songs.slice(userQueueIndex);
-
-    const prevPlayedHistory = [...state.songlist.playedUserQueueHistory];
-    const prevUserSongs = [...state.songlist.userQueue.songs];
-    const prevIsInUserQueue = state.songlist.isInUserQueue;
-    const prevProgress = state.playerProgress.progress;
-    const prevBufferedProgress = state.playerProgress.bufferedProgress;
-    const prevIsPlaying = state.playerState.isPlaying;
-    const prevCurrentSong = state.songlist.currentSong;
-    const prevDuration = state.playerState.currentDuration;
-
-    usePlayerStore.setState((s) => {
-      s.songlist.playedUserQueueHistory.push(...songsBefore);
-      s.songlist.userQueue.songs = songsFromTarget;
-      s.songlist.isInUserQueue = true;
-      s.playerProgress.progress = 0;
-      s.playerProgress.bufferedProgress = 0;
-      s.playerState.isPlaying = true;
-      s.songlist.currentSong = songsFromTarget[0] ?? null;
-      s.playerState.currentDuration = songsFromTarget[0]?.duration
-        ? Math.round(songsFromTarget[0].duration)
-        : 0;
-    });
-
-    const nativeSongs = songsFromTarget.map(songToNativeQueueSong);
-    this.#suppressNextQueueStateChanged = true;
     this.#plugin
-      .clearUserQueue()
-      .then(() =>
-        this.#plugin.addToUserQueue({
-          songs: nativeSongs,
-          position: "last",
-        }),
-      )
-      .then(() => {
-        if (!isInUserQueue) {
-          return this.#plugin.skipToNext();
-        }
-      })
+      .playAtIndex({ index: userQueueIndex, tier: "user" })
       .catch((err) => {
-        this.#suppressNextQueueStateChanged = false;
-        logger.error(
-          "[NativeQueueController] playFromUserQueue native sync failed",
-          err,
-        );
-        usePlayerStore.setState((s) => {
-          s.songlist.playedUserQueueHistory = prevPlayedHistory;
-          s.songlist.userQueue.songs = prevUserSongs;
-          s.songlist.isInUserQueue = prevIsInUserQueue;
-          s.playerProgress.progress = prevProgress;
-          s.playerProgress.bufferedProgress = prevBufferedProgress;
-          s.playerState.isPlaying = prevIsPlaying;
-          s.songlist.currentSong = prevCurrentSong;
-          s.playerState.currentDuration = prevDuration;
-        });
+        logger.error("[NativeQueueController] playFromUserQueue failed", err);
       });
   }
 
@@ -1257,11 +1202,6 @@ export class NativeQueueController implements QueueController {
     this.#addNativeListener("queueStateChanged", (event) => {
       this.#clearTerminalPlaybackResetTimer();
 
-      if (this.#suppressNextQueueStateChanged) {
-        this.#suppressNextQueueStateChanged = false;
-        return;
-      }
-
       logger.info(
         `[NativeQueueController] queueStateChanged: index=${event.currentIndex} song=${event.songId} isInUserQueue=${event.isInUserQueue} reason=${event.reason}`,
       );
@@ -1271,7 +1211,6 @@ export class NativeQueueController implements QueueController {
         state.songlist.contextQueue.currentIndex = event.currentIndex;
         state.playerProgress.progress = 0;
         state.playerProgress.bufferedProgress = 0;
-        state.playerState.isPlaying = true;
 
         const wasInUserQueue = state.songlist.isInUserQueue;
         state.songlist.isInUserQueue = event.isInUserQueue;

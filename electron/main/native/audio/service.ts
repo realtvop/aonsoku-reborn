@@ -138,6 +138,7 @@ export class NativeAudioService implements AonsokuAudioApi {
   #sleepTimerDeadlineMs = 0;
   #sleepTimerHandle: ReturnType<typeof setTimeout> | null = null;
   #playbackState: NativeAudioEvents["playbackStateChanged"]["state"] = "idle";
+  #wantsPlayback = false;
   #currentTime = 0;
   #duration = 0;
   #playerVolume = 1;
@@ -185,7 +186,10 @@ export class NativeAudioService implements AonsokuAudioApi {
     });
     this.#queueEngine.delegate = {
       queueEngineLoadSong: (_engine, song, autoplay, startTime) =>
-        this.#loadQueueSong(song, { autoplay, startTime }),
+        this.#loadQueueSong(song, {
+          autoplay: autoplay ?? this.#wantsPlayback,
+          startTime,
+        }),
       queueEngineDidAdvanceTo: (engine, index, songId, reason) => {
         nativeLogger.info(
           `advanced to index=${index} songId=${songId} reason=${reason}`,
@@ -232,6 +236,7 @@ export class NativeAudioService implements AonsokuAudioApi {
   async #load(options: NativeAudioLoadOptions): Promise<void> {
     this.#playbackGeneration += 1;
     this.#failedPlaybackGeneration = null;
+    this.#wantsPlayback = options.autoplay === true;
     this.#rememberDownloadableSource(options.source);
     this.#stopScrobbleTracking();
     this.#requestId = options.requestId;
@@ -273,6 +278,7 @@ export class NativeAudioService implements AonsokuAudioApi {
     nativeLogger.debug("play", "audio-service");
     try {
       await this.#engine.play();
+      this.#wantsPlayback = true;
       this.#scrobbleBuffer.resumeTracking();
       this.#sendScrobbleNowPlayingIfNeeded();
     } catch (error) {
@@ -289,6 +295,7 @@ export class NativeAudioService implements AonsokuAudioApi {
     nativeLogger.debug("pause", "audio-service");
     try {
       await this.#engine.pause();
+      this.#wantsPlayback = false;
       this.#scrobbleBuffer.pauseTracking();
     } catch (error) {
       this.#emitFailure(error);
@@ -304,6 +311,7 @@ export class NativeAudioService implements AonsokuAudioApi {
     nativeLogger.debug("stop", "audio-service");
     try {
       await this.#engine.stop();
+      this.#wantsPlayback = false;
       this.#stopScrobbleTracking();
     } catch (error) {
       this.#emitFailure(error);
@@ -460,6 +468,7 @@ export class NativeAudioService implements AonsokuAudioApi {
       this.#queueRequestSequence = 0;
       this.#queueEngine.clear();
       this.#playbackState = "idle";
+      this.#wantsPlayback = false;
       this.#currentTime = 0;
       this.#duration = 0;
       this.#currentSource = null;
@@ -578,7 +587,12 @@ export class NativeAudioService implements AonsokuAudioApi {
   playAtIndex(options: NativePlayAtIndexOptions): Promise<void> {
     return this.#enqueuePlaybackCommand(() =>
       this.#runQueueTransaction(() =>
-        this.#queueEngine.playAtIndex(options.index, options.startTime),
+        options.tier === "user"
+          ? this.#queueEngine.playUserQueueAtIndex(
+              options.index,
+              options.startTime,
+            )
+          : this.#queueEngine.playAtIndex(options.index, options.startTime),
       ),
     );
   }
@@ -588,7 +602,9 @@ export class NativeAudioService implements AonsokuAudioApi {
       this.#queueEngine.getFullState({
         currentTime: this.#currentTime,
         duration: this.#duration,
-        isPlaying: this.#playbackState === "playing",
+        isPlaying:
+          this.#playbackState === "playing" ||
+          (this.#playbackState === "loading" && this.#wantsPlayback),
       }),
     );
   }
@@ -866,7 +882,7 @@ export class NativeAudioService implements AonsokuAudioApi {
         return true;
       case "togglePlayPause":
         if (!this.#currentSource) return false;
-        if (this.#playbackState === "playing") {
+        if (this.#wantsPlayback) {
           await this.#pause();
         } else {
           await this.#play();
@@ -969,6 +985,11 @@ export class NativeAudioService implements AonsokuAudioApi {
     switch (event.type) {
       case "playbackStateChanged":
         this.#playbackState = event.state;
+        if (event.state === "playing") {
+          this.#wantsPlayback = true;
+        } else if (event.state !== "loading" && event.state !== "ended") {
+          this.#wantsPlayback = false;
+        }
         if (event.state !== "failed") this.#failedPlaybackGeneration = null;
         this.#syncScrobbleTrackingWithPlaybackState(event.state);
         this.#emit("playbackStateChanged", {
@@ -1081,6 +1102,7 @@ export class NativeAudioService implements AonsokuAudioApi {
 
     this.#failedPlaybackGeneration = generation;
     this.#playbackState = "failed";
+    this.#wantsPlayback = false;
     if (this.#isBuffering) {
       this.#isBuffering = false;
       this.#emit("bufferingChanged", {
@@ -1277,8 +1299,7 @@ export class NativeAudioService implements AonsokuAudioApi {
     const songId = getScrobbleSongId(options.source);
     if (!songId) return;
 
-    const isPlaying =
-      Boolean(options.autoplay) || this.#playbackState === "playing";
+    const isPlaying = this.#wantsPlayback;
     this.#scrobbleBuffer.startTracking(
       songId,
       options.metadata?.duration ?? this.#duration,
@@ -1289,9 +1310,13 @@ export class NativeAudioService implements AonsokuAudioApi {
   }
 
   #startScrobbleTrackingForSong(song: NativeQueueSong): void {
-    this.#scrobbleBuffer.startTracking(song.id, song.duration, true);
+    this.#scrobbleBuffer.startTracking(
+      song.id,
+      song.duration,
+      this.#wantsPlayback,
+    );
     this.#scrobbleNowPlayingSent = false;
-    this.#sendScrobbleNowPlayingIfNeeded();
+    if (this.#wantsPlayback) this.#sendScrobbleNowPlayingIfNeeded();
   }
 
   #stopScrobbleTracking(): void {
@@ -1473,7 +1498,7 @@ export class NativeAudioService implements AonsokuAudioApi {
     this.#stopScrobbleTracking();
     this.#currentTime = 0;
     await this.#seek({ position: 0 });
-    await this.#play();
+    if (this.#wantsPlayback) await this.#play();
     this.#startScrobbleTrackingForSong(song);
   }
 
@@ -1481,6 +1506,7 @@ export class NativeAudioService implements AonsokuAudioApi {
     try {
       this.#stopScrobbleTracking();
       await this.#engine.pause();
+      this.#wantsPlayback = false;
       await this.#engine.seek(0);
       await this.#engine.settlePlaybackEnded();
       this.#playbackState = "ended";
@@ -1513,6 +1539,7 @@ export class NativeAudioService implements AonsokuAudioApi {
     }
 
     this.#playbackState = "ended";
+    this.#wantsPlayback = false;
     this.#stopScrobbleTracking();
     await this.#engine.settlePlaybackEnded();
     this.#emit("ended", {

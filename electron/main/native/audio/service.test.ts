@@ -2269,7 +2269,7 @@ describe("NativeAudioService", () => {
         duration: 90,
         artworkUrl: undefined,
       },
-      autoplay: true,
+      autoplay: false,
       startTime: 7,
     });
   });

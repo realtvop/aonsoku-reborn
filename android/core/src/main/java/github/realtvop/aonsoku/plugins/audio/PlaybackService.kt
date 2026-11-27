@@ -843,7 +843,7 @@ class PlaybackService : MediaSessionService(), AudioService {
                         persistence.flushNow()
                     }
                     AudioCommand.TogglePlayPause -> {
-                        if (currentPlayer?.isPlaying == true) {
+                        if (currentPlayer?.playWhenReady == true) {
                             currentPlayer.pause()
                             persistence.flushNow()
                         } else {
@@ -1359,15 +1359,13 @@ class PlaybackService : MediaSessionService(), AudioService {
         }
 
         queueEngine.delegate = object : NativeQueueEngineDelegate {
-            override fun queueEngineLoadSong(engine: NativeQueueEngine, song: QueueSong, autoplay: Boolean, startTime: Double?) {
+            override fun queueEngineLoadSong(engine: NativeQueueEngine, song: QueueSong, autoplay: Boolean?, startTime: Double?) {
                 loadSong(song, autoplay, startTime)
             }
 
             override fun queueEngineDidAdvanceTo(engine: NativeQueueEngine, index: Int, songId: String, reason: QueueAdvanceReason) {
                 persistence.markStateDirty()
                 handleScrobbleSongEnded()
-                val duration = engine.currentSong?.duration ?: 0.0
-                handleScrobbleSongStarted(songId, duration)
                 forceSnapshotProgress(songId, 0.0)
                 emitQueueStateChanged(index, songId, reason.value, engine.isInUserQueue)
             }
@@ -1392,12 +1390,17 @@ class PlaybackService : MediaSessionService(), AudioService {
             override fun queueEngineSeekToStart(engine: NativeQueueEngine, song: QueueSong) {
                 val mainHandler = Handler(Looper.getMainLooper())
                 mainHandler.post {
-                    handleScrobbleSongEnded()
-                    handleScrobbleSongStarted(song.id, song.duration)
-                    player?.seekTo(0)
-                    player?.play()
+                    val currentPlayer = player ?: return@post
+                    currentPlayer.seekTo(0)
+                    if (basePlayer?.playWhenReady == true) {
+                        handleScrobbleSongEnded()
+                        handleScrobbleSongStarted(song.id, song.duration)
+                        currentPlayer.play()
+                    }
                     forceSnapshotProgress(song.id, 0.0)
-                    emitPlaybackState("playing")
+                    publishPlaybackSnapshot()
+                    persistence.updateProgress(0.0)
+                    persistence.flushNow()
                 }
             }
         }
@@ -1491,6 +1494,8 @@ class PlaybackService : MediaSessionService(), AudioService {
                     persistence.startProgressTracking()
                     if (currentScrobbleSongId != null) {
                         scrobbleBuffer.resumeTracking()
+                    } else if (isQueueEngineActive) {
+                        queueEngine.currentSong?.let { handleScrobbleSongStarted(it.id, it.duration) }
                     }
                 } else {
                     stopStateProgressUpdates()
@@ -2156,7 +2161,7 @@ class PlaybackService : MediaSessionService(), AudioService {
         super.onDestroy()
     }
 
-    fun loadSong(song: QueueSong, autoplay: Boolean, startTime: Double?) {
+    fun loadSong(song: QueueSong, autoplay: Boolean?, startTime: Double?) {
         isTransitioning = true
         currentRadioId = null
         applyReplayGain(song.id)
@@ -2247,15 +2252,14 @@ class PlaybackService : MediaSessionService(), AudioService {
                 }
                 return@post
             }
+            val shouldPlay = autoplay ?: (basePlayer?.playWhenReady == true)
             currentPlayer.stop()
             currentPlayer.clearMediaItems()
+            currentPlayer.playWhenReady = shouldPlay
             currentPlayer.setMediaItem(mediaItem)
             currentPlayer.prepare()
             if (startTime != null && startTime > 0.0) {
                 currentPlayer.seekTo((startTime * 1000).toLong())
-            }
-            if (autoplay) {
-                currentPlayer.play()
             }
             showNotification()
             loadAndCacheArtwork(artworkUrl, song)

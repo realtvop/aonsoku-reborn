@@ -14,7 +14,7 @@ class NativeQueueEngineUserQueueTest {
         override fun queueEngineLoadSong(
             engine: NativeQueueEngine,
             song: QueueSong,
-            autoplay: Boolean,
+            autoplay: Boolean?,
             startTime: Double?,
         ) {
             loaded += song.id
