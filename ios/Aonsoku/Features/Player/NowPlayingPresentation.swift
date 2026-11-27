@@ -402,8 +402,7 @@ private struct NowPlayingPresentation: ViewModifier {
                                 ZStack(alignment: .topLeading) {
                                     ZStack(alignment: .topLeading) {
                                         NowPlayingBackground()
-                                            .frame(width: surface.width, height: surface.height)
-                                            .position(x: surface.midX, y: surface.midY)
+                                            .frame(width: width, height: height)
                                         NowPlayingView()
                                             .padding(insets)
                                             .frame(width: width, height: height)
@@ -412,7 +411,10 @@ private struct NowPlayingPresentation: ViewModifier {
                                             // native List. Otherwise their intermediate frames
                                             // become new artwork destinations mid-transition.
                                             .transaction { $0.animation = nil }
-                                            .offset(y: surface.minY)
+                                            .modifier(PlayerContentOffset(
+                                                x: surface.midX - full.midX,
+                                                y: surface.minY
+                                            ))
                                             .allowsHitTesting(router.isNowPlayingPresented)
                                             .accessibilityHidden(!router.isNowPlayingPresented)
                                     }
@@ -443,6 +445,11 @@ private struct NowPlayingPresentation: ViewModifier {
                                         )
                                             .position(x: surface.midX, y: surface.midY)
                                             .offset(y: barOffset)
+                                            .clipShape(PlayerSurfaceShape(
+                                                frame: isExpanded || artworkTransition != nil
+                                                    ? surface : full.insetBy(dx: -100, dy: -100),
+                                                cornerRadius: isExpanded || artworkTransition != nil ? radius : 0
+                                            ))
                                             .allowsHitTesting(!router.isNowPlayingPresented)
                                             .accessibilityHidden(router.isNowPlayingPresented || barOffset > 0)
                                     }
@@ -750,6 +757,25 @@ private struct NowPlayingPresentation: ViewModifier {
         // Only committing dismissal changes its destination to the pill.
         expanded.rect = expanded.rect.offsetBy(dx: 0, dy: presentation.dragOffset)
         return expanded
+    }
+}
+
+/// Moves the fullscreen content in lockstep with `PlayerSurfaceShape` without
+/// re-animating `NowPlayingView`'s internal layout probes or `List`.
+nonisolated private struct PlayerContentOffset: ViewModifier, Animatable {
+    var x: CGFloat
+    var y: CGFloat
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(x, y) }
+        set {
+            x = newValue.first
+            y = newValue.second
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content.offset(x: x, y: y)
     }
 }
 
