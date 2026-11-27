@@ -279,8 +279,7 @@ private struct RootPageHeader: ViewModifier {
                     }
                 }
                 .toolbar(.visible, for: .navigationBar)
-                .appSoftScrollEdgeEffect(for: .top, isEnabled: isPadRegular && !isSidebarMode)
-                .appHideScrollEdgeEffects(for: .top, isHidden: isSidebarMode)
+                .appSoftScrollEdgeEffect(for: .top, isEnabled: isPadRegular)
                 .appHideNavigationBarBackground(isPadRegular)
                 .appHideNavigationTitle(true)
         }

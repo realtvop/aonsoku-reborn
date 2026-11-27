@@ -227,9 +227,9 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   and `PadTabBarController` ignores SwiftUI safe-area insets with clear
   container backgrounds so content fills the screen edge to edge. At regular
   width, root, Library list and detail pages hide the navigation bar background.
-  Root and list pages use the `.soft` top scroll edge in top-bar mode. Sidebar
-  mode suppresses that top scroll edge and blurs only the window's status-bar
-  safe area on iOS 26+, retaining the bottom effect for `PadPlayerBar`. `DetailHeader` applies
+  Root, list and detail pages use the `.soft` top scroll edge inside the content
+  area in both top-bar and sidebar modes, retaining the bottom effect for
+  `PadPlayerBar` and leaving the sidebar unobstructed. `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
   underneath the sidebar. Top-bar mode hides root and list titles
   and subtitles while keeping `AccountButton` on root pages. Sidebar mode

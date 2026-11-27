@@ -127,13 +127,11 @@ private struct PadListNavigationChrome: ViewModifier {
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             let isPadRegular = chrome?.isPadRegular == true
-            let isSidebarMode = isPadRegular && chrome?.isSidebarShown == true
             content
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(isPadRegular ? .inline : displayMode)
                 .toolbar(.visible, for: .navigationBar)
                 .padTransparentNavigationChrome(suppressesTitle: isPadRegular)
-                .appHideScrollEdgeEffects(for: .top, isHidden: isSidebarMode)
         }
     }
 }
@@ -175,17 +173,22 @@ private struct PadSidebarPageHeading: ViewModifier {
             GeometryReader { geometry in
                 let height = band.map { $0.upperBound - $0.lowerBound } ?? 44
                 let top = band.map { $0.lowerBound - geometry.frame(in: .global).minY } ?? -height
+                let leadingInset = max(0, geometry.safeAreaInsets.leading - geometry.frame(in: .global).minX)
                 if scrollDistance < height {
                     Text(title)
                         .displayFont(.largeTitle)
                         .lineLimit(2)
                         .minimumScaleFactor(0.5)
+                        .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .frame(height: height)
+                        .frame(height: height, alignment: .leading)
                         .pageMargins()
-                        .padding(.leading, geometry.safeAreaInsets.leading + (hasBackButton ? 52 : 0))
-                        .padding(.trailing, geometry.safeAreaInsets.trailing + 72)
-                        .offset(y: top - scrollDistance)
+                        .padding(.leading, leadingInset + (hasBackButton ? 52 : 0))
+                        .padding(.trailing, 72)
+                        .offset(y: -scrollDistance)
+                        .frame(height: height, alignment: .topLeading)
+                        .clipped()
+                        .offset(y: top)
                         .accessibilityAddTraits(.isHeader)
                 }
             }

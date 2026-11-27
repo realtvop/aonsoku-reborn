@@ -704,7 +704,6 @@ private final class AdaptivePadTabBarController: UITabBarController {
     var onContentColumnChange: ((UITabBarController, CGRect?) -> Void)?
 
     private let contentColumnMarker = UIView()
-    private let statusBarBlur = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
     private var contentColumnLink: UIUpdateLink?
     private var sidebarTransition = 0
 
@@ -731,10 +730,6 @@ private final class AdaptivePadTabBarController: UITabBarController {
             contentColumnMarker.centerYAnchor.constraint(equalTo: view.centerYAnchor),
             contentColumnMarker.heightAnchor.constraint(equalToConstant: 1)
         ])
-        statusBarBlur.isHidden = true
-        statusBarBlur.isUserInteractionEnabled = false
-        statusBarBlur.accessibilityElementsHidden = true
-        view.addSubview(statusBarBlur)
     }
 
     override func viewDidLayoutSubviews() {
@@ -764,15 +759,6 @@ private final class AdaptivePadTabBarController: UITabBarController {
 
     private func updateContentColumn() {
         guard let window = view.window else { return }
-        let safeTop = window.convert(window.safeAreaLayoutGuide.layoutFrame, to: view).minY
-        let blurHeight = max(0, safeTop - view.bounds.minY)
-        statusBarBlur.isHidden = sidebar.isHidden || traitCollection.horizontalSizeClass != .regular || blurHeight == 0
-        if !statusBarBlur.isHidden {
-            statusBarBlur.frame = CGRect(
-                x: view.bounds.minX, y: view.bounds.minY, width: view.bounds.width, height: blurHeight
-            )
-            if view.subviews.last !== statusBarBlur { view.bringSubviewToFront(statusBarBlur) }
-        }
         guard traitCollection.horizontalSizeClass == .regular else {
             onContentColumnChange?(self, nil)
             return
