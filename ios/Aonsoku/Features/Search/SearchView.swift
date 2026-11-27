@@ -15,6 +15,11 @@ struct SearchView: View {
     @Environment(AppModel.self) private var app
     @Environment(NetworkMonitor.self) private var network
     @Environment(Localizer.self) private var t
+    @Environment(PadNavigationChromeState.self) private var padChrome: PadNavigationChromeState?
+
+    private var usesFullWidthSearchBar: Bool {
+        padChrome?.isPadRegular == true
+    }
 
     var body: some View {
         WithPerceptionTracking {
@@ -26,10 +31,17 @@ struct SearchView: View {
                 }
             }
             .offlineBanner()
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if usesFullWidthSearchBar {
+                    FullWidthSearchBar(text: $text, prompt: t("command.inputPlaceholder")) {
+                        query = trimmedText
+                    }
+                }
+            }
             .themedBackground()
             .navigationTitle(t("sidebar.miniSearch"))
             .padListNavigationChrome(displayMode: .large)
-            .searchable(text: $text, prompt: Text(t("command.inputPlaceholder")))
+            .searchable(!usesFullWidthSearchBar, text: $text, prompt: t("command.inputPlaceholder"))
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
             .onSubmit(of: .search) {
@@ -271,6 +283,54 @@ private struct SongResultRow: View {
             SongRow(song: song, isFirst: isFirst, isLast: isLast) {
                 player.play(song: song)
             }
+        }
+    }
+}
+
+/// Full-width search field used on iPadOS regular-width layouts instead of
+/// the compact navigation bar search pill.
+private struct FullWidthSearchBar: View {
+    @Binding var text: String
+    let prompt: String
+    let onSubmit: () -> Void
+
+    @FocusState private var isFocused: Bool
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .font(.body.weight(.medium))
+                    .themeForeground(.mutedForeground)
+                TextField(prompt, text: $text)
+                    .focused($isFocused)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .submitLabel(.search)
+                    .onSubmit(onSubmit)
+                if !text.isEmpty {
+                    Button {
+                        text = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .themeForeground(.mutedForeground)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(t("generic.clear"))
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.capsule)
+            .onTapGesture {
+                isFocused = true
+            }
+            .appInteractiveGlass(in: .capsule)
+            .pageMargins()
+            .padding(.top, 8)
+            .padding(.bottom, 12)
         }
     }
 }
