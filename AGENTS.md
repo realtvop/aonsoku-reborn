@@ -300,9 +300,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   Switching between Lyrics and Queue only animates the right panel. Wide
   lyrics scrolling keeps playback controls visible. The wide transport puts
   icon-only Shuffle and Repeat at the ends of the playback row. The wide
-  queue opens at the upcoming section, with its title over the source name
-  when available. Compact queues keep the playback mode controls. Reduce Motion positions
-  the column immediately and fades the right panel. On compact layouts,
+  queue opens at a stable row between History and the upcoming sections.
+  Continue Playing is a native pinned section header, showing the source name
+  when available. A trailing spacer gives short queues room to reach the
+  opening position. Compact queues keep the playback mode controls. Reduce
+  Motion positions the column immediately and fades the right panel. On compact layouts,
   `PlayerContentLayout` positions the cover/lyrics metadata and both persistent artwork
   markers above those controls. The metadata layout slots stay mounted.
   Leaving the cover page moves its title/actions upward toward the compact
@@ -348,7 +350,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   extend into the page margins. It expands to the full surface on other pages;
   never conditionally replace
   the artwork's mask or let a scrolling cover paint over transport controls.
-  Every queue entry, including reopening fullscreen with Queue selected,
+  Every compact queue entry, including reopening fullscreen with Queue selected,
   positions the current track at the top. The mounted queue registers a
   preparation callback that resets its offset before selection and supplies
   the artwork's top-row destination synchronously, before List layout catches

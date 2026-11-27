@@ -475,7 +475,7 @@ private struct NowPlayingPresentation: ViewModifier {
 
     private func transition(to expanded: Bool, in proxy: GeometryProxy, force: Bool = false) {
         guard force || expanded != isExpanded else { return }
-        if expanded, presentation.artworkLocation == .queue {
+        if expanded, presentation.panel == .queue {
             presentation.prepareQueueForPresentation?()
         }
         let frame = expandedArtworkFrame(in: proxy)
