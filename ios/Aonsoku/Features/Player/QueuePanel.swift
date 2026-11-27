@@ -31,6 +31,8 @@ struct QueuePanel<CurrentMetadata: View>: View {
     var body: some View {
         WithPerceptionTracking {
             let queue = player.queue
+            // The wide layout reveals the whole sidebar in one animation.
+            let rowsAreVisible = !showsCurrentTrack || isActive
             ScrollViewReader { proxy in
                 WithPerceptionTracking {
                     List {
@@ -50,7 +52,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                         QueueSongRow(song: song) {
                                             player.playFromHistory(song)
                                         }
-                                        .queueRow(isActive: isActive)
+                                        .queueRow(isVisible: rowsAreVisible)
                                     }
                                 }
                             } header: {
@@ -61,7 +63,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                             .contentShape(.rect)
                                     }
                                 }
-                                .queuePinnedHeader(isActive: isActive)
+                                .queuePinnedHeader(isVisible: rowsAreVisible)
                             }
                         }
 
@@ -129,7 +131,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                         .contextMenu {
                                             SongMenuItems(song: entry.song, context: .queue(entry))
                                         }
-                                        .queueRow(isActive: isActive)
+                                        .queueRow(isVisible: rowsAreVisible)
                                     }
                                 }
                                 .onMove { source, destination in
@@ -145,7 +147,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                         title: t("fullscreen.queueContinue"),
                                         subtitle: queue.sourceName.map { t("fullscreen.queueFromSource", ["source": $0]) }
                                     ) { EmptyView() }
-                                        .queueHeaderRow(isActive: isActive)
+                                        .queueHeaderRow(isVisible: rowsAreVisible)
                                 }
                                 ForEach(queue.upNext) { entry in
                                     WithPerceptionTracking {
@@ -155,7 +157,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                         .contextMenu {
                                             SongMenuItems(song: entry.song, context: .queue(entry))
                                         }
-                                        .queueRow(isActive: isActive)
+                                        .queueRow(isVisible: rowsAreVisible)
                                     }
                                 }
                                 .onMove { source, destination in
@@ -170,18 +172,18 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                     .font(.footnote)
                                     .foregroundStyle(.white.opacity(0.5))
                                     .frame(maxWidth: .infinity)
-                                    .queueRow(isActive: isActive)
+                                    .queueRow(isVisible: rowsAreVisible)
                             }
                             if player.repeatMode != .off {
                                 QueueModeNote(
                                     title: t("fullscreen.queueRepeating"),
                                     systemImage: player.repeatMode == .one ? "repeat.1" : "repeat"
                                 )
-                                .queueRow(isActive: isActive)
+                                .queueRow(isVisible: rowsAreVisible)
                             }
                             if player.isShuffleActive {
                                 QueueModeNote(title: t("fullscreen.queueShuffling"), systemImage: "shuffle")
-                                    .queueRow(isActive: isActive)
+                                    .queueRow(isVisible: rowsAreVisible)
                             }
                             // Even an empty/short queue can rest at the current-song
                             // boundary instead of exposing history on initial entry.
@@ -211,7 +213,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                     }
                                 }
                             }
-                            .queuePinnedHeader(isActive: isActive)
+                            .queuePinnedHeader(isVisible: rowsAreVisible)
                         }
                     }
                     .listStyle(.plain)
@@ -291,15 +293,15 @@ struct QueuePanel<CurrentMetadata: View>: View {
 }
 
 private extension View {
-    func queueRow(isActive: Bool) -> some View {
+    func queueRow(isVisible: Bool) -> some View {
         frame(minHeight: 32)
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
-            .modifier(PlayerPageContent(isVisible: isActive))
+            .modifier(PlayerPageContent(isVisible: isVisible))
     }
 
-    func queuePinnedHeader(isActive: Bool) -> some View {
+    func queuePinnedHeader(isVisible: Bool) -> some View {
         textCase(nil)
             .padding(.vertical, 10)
             .foregroundStyle(.white)
@@ -313,14 +315,14 @@ private extension View {
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-            .modifier(PlayerPageContent(isVisible: isActive))
+            .modifier(PlayerPageContent(isVisible: isVisible))
     }
 
-    func queueHeaderRow(isActive: Bool) -> some View {
+    func queueHeaderRow(isVisible: Bool) -> some View {
         listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 14, leading: 0, bottom: 2, trailing: 0))
-            .modifier(PlayerPageContent(isVisible: isActive))
+            .modifier(PlayerPageContent(isVisible: isVisible))
     }
 }
 

@@ -15,8 +15,10 @@ final class PlayerPresentationState {
     var isExpanded = false
     var panel: PlayerPanel?
     var usesWideLayout = false
+    var isWidePanelOpen: Bool { usesWideLayout && panel != nil }
     var artworkLocation: PlayerArtworkLocation {
-        if usesWideLayout || panel == nil { return .cover }
+        if usesWideLayout { return .wideCover }
+        if panel == nil { return .cover }
         return panel == .queue ? .queue : .header
     }
     var artworkFrames: [PlayerArtworkLocation: PlayerArtworkFrame] = [:]
@@ -48,11 +50,13 @@ enum PlayerPanel: Hashable {
 
 nonisolated enum PlayerArtworkLocation: Hashable {
     case cover
+    case wideCover
     case header
     case queue
 
     static let coordinateSpace = "nowPlayingArtwork"
     static let containerCoordinateSpace = "playerContainer"
+    static let wideCoordinateSpace = "wideNowPlayingArtwork"
 }
 
 nonisolated struct PlayerAccessoryLayout: Equatable {
@@ -254,7 +258,8 @@ struct PlayerArtworkSlot: View {
             Color.clear
                 .aspectRatio(1, contentMode: .fit)
                 .onGeometryChange(for: CGRect.self) { proxy in
-                    proxy.frame(in: .named(PlayerArtworkLocation.coordinateSpace))
+                    proxy.frame(in: .named(location == .wideCover
+                        ? PlayerArtworkLocation.wideCoordinateSpace : PlayerArtworkLocation.coordinateSpace))
                 } action: { rect in
                     guard rect.width > 0, rect.height > 0 else { return }
                     presentation.artworkFrames[location] = PlayerArtworkFrame(
@@ -333,6 +338,11 @@ private struct NowPlayingPresentation: ViewModifier {
                                     .opacity(expandedContentOpacity(viewportHeight: height))
                                     sharedArtwork(in: proxy)
                                 }
+                                .modifier(WidePlaybackMotion(offset: widePlaybackOffset(in: proxy)))
+                                .animation(
+                                    WideNowPlayingLayout.slideAnimation(reduceMotion: reduceMotion),
+                                    value: presentation.isWidePanelOpen
+                                )
                                 .environment(\.nowPlayingPalette, palette)
                                 .frame(width: width, height: height, alignment: .topLeading)
                                 .coordinateSpace(name: PlayerArtworkLocation.containerCoordinateSpace)
@@ -396,6 +406,11 @@ private struct NowPlayingPresentation: ViewModifier {
                                         transition(to: router.isNowPlayingPresented, in: proxy, force: true)
                                     }
                                 }
+                                .appOnChange(of: presentation.isWidePanelOpen) {
+                                    if artworkTransition != nil && router.isNowPlayingPresented {
+                                        transition(to: true, in: proxy, force: true)
+                                    }
+                                }
                             }
                         }
                         .ignoresSafeArea(.keyboard)
@@ -411,7 +426,7 @@ private struct NowPlayingPresentation: ViewModifier {
         if expanded, presentation.artworkLocation == .queue {
             presentation.prepareQueueForPresentation?()
         }
-        let frame = expandedArtworkFrame()
+        let frame = expandedArtworkFrame(in: proxy)
         let viewport = expandedArtworkViewport(in: proxy)
         let snapshot = ArtworkTransition(
             frame: frame, compactFrame: compactArtworkFrame(in: proxy),
@@ -471,6 +486,8 @@ private struct NowPlayingPresentation: ViewModifier {
 
     private func sharedArtwork(in proxy: GeometryProxy) -> some View {
         let geometry = artworkFrame(in: proxy)
+        // An expansion/collapse snapshot already includes its settled offset.
+        let slidesInWideLayout = isExpanded && artworkTransition == nil && presentation.usesWideLayout
         return PlayerArtwork(cornerRadius: 0, size: .large)
             .frame(width: geometry?.rect.width ?? 0, height: geometry?.rect.height ?? 0)
             .clipShape(RoundedRectangle(
@@ -481,6 +498,7 @@ private struct NowPlayingPresentation: ViewModifier {
                 radius: geometry?.shadowRadius ?? 0,
                 y: (geometry?.shadowRadius ?? 0) / 2
             )
+            .modifier(WidePlaybackSlide(isEnabled: slidesInWideLayout))
             .position(x: geometry?.rect.midX ?? 0, y: geometry?.rect.midY ?? 0)
             // Keep one animatable mask throughout the transition. Replacing
             // Rectangle/EdgeFade branches invalidates the artwork's render
@@ -492,7 +510,12 @@ private struct NowPlayingPresentation: ViewModifier {
             .opacity(artworkOpacity)
             .animation(presentationAnimation, value: presentation.artworkLocation)
             .animation(presentationAnimation, value: presentation.artworkFrames[.cover])
+            .animation(presentationAnimation, value: presentation.artworkFrames[.wideCover])
             .animation(presentationAnimation, value: presentation.artworkFrames[.header])
+    }
+
+    private func widePlaybackOffset(in proxy: GeometryProxy) -> CGFloat {
+        WideNowPlayingLayout(width: proxy.size.width).playbackOffset(isSplit: presentation.isWidePanelOpen)
     }
 
     private var artworkOpacity: Double {
@@ -543,7 +566,7 @@ private struct NowPlayingPresentation: ViewModifier {
                 )
                 return frame
             }
-            return expandedArtworkFrame()
+            return expandedArtworkFrame(in: proxy, includesWideOffset: false)
         }
         return artworkTransition?.compactFrame ?? compactArtworkFrame(in: proxy)
     }
@@ -560,7 +583,18 @@ private struct NowPlayingPresentation: ViewModifier {
         )
     }
 
-    private func expandedArtworkFrame() -> PlayerArtworkFrame? {
+    private func expandedArtworkFrame(in proxy: GeometryProxy, includesWideOffset: Bool = true) -> PlayerArtworkFrame? {
+        if presentation.artworkLocation == .wideCover {
+            guard var frame = presentation.artworkFrames[.wideCover] else { return nil }
+            let insets = proxy.safeAreaInsets
+            let layout = WideNowPlayingLayout(width: proxy.size.width)
+            let offset = includesWideOffset ? layout.playbackOffset(isSplit: presentation.isWidePanelOpen) : 0
+            frame.rect = frame.rect.offsetBy(
+                dx: insets.leading + layout.centeredPlaybackLeading + offset,
+                dy: insets.top + presentation.dragOffset
+            )
+            return frame
+        }
         if presentation.artworkLocation == .queue,
            let header = presentation.queueHeaderFrame,
            let viewport = presentation.queueViewportFrame {

@@ -271,7 +271,16 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   current-track images to them.
   Full-screen layouts share one compact transport/slider layout
   (`TransportControls(scale: 0.85)` with
-  6pt vertical transport padding) across all pages. On compact layouts,
+  6pt vertical transport padding) across all pages. Regular-width landscape
+  windows at least 900pt wide use `WideNowPlayingLayout` to reserve both
+  columns across all pages. The playback column keeps the same cover slot,
+  song metadata, scrubber, transport and volume. It slides horizontally
+  between centered and split positions. Its artwork slot reports its frame
+  within the column, and the presentation host applies the same horizontal offset and
+  spring to the shared cover. The grabber and bottom actions stay fixed.
+  Switching between Lyrics and Queue only animates the right panel. Wide
+  lyrics scrolling keeps playback controls visible. Reduce Motion positions
+  the column immediately and fades the right panel. On compact layouts,
   `PlayerContentLayout` positions the cover/lyrics metadata and both persistent artwork
   markers above those controls. The metadata layout slots stay mounted.
   Leaving the cover page moves its title/actions upward toward the compact
@@ -279,9 +288,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   from 64pt below. Compact lyrics/queue metadata crossfades in place between
   those pages and moves downward only when returning to the cover page.
   Entering a panel from the cover delays its compact metadata by 160ms.
-  Lyrics, queue rows and section headers float up 24pt after a 140ms delay,
-  with a 380ms zero-bounce spring and fade; outgoing content fades downward
-  over 180ms. Queue effects apply to row/header rendering, leaving the List,
+  Compact lyrics, queue rows and section headers float up 24pt after a 140ms
+  delay, with a 380ms zero-bounce spring and fade; outgoing content fades
+  downward over 180ms. Queue effects apply to row/header rendering, leaving the List,
   native current-song marker and viewport stationary. The content viewport
   clips these effects above the fixed playback controls.
   Page buttons animate their selection appearance while staying bottom-aligned.
@@ -297,8 +306,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   descendants do not inherit an animation transaction. Never animate page
   selection, native List layout/scroll resets or artwork markers through a
   global transaction.
-  Manually scrolling down through synced or plain lyrics collapses the entire
-  footer (progress, transport, volume and bottom actions) and expands the lyrics
+  In compact layouts, manually scrolling down through synced or plain lyrics
+  collapses the footer (progress, transport, volume and bottom actions) and expands the lyrics
   viewport. Scrolling back or tapping lyrics restores it, as do changing panels,
   songs or fullscreen presentation. Playback-following scrolls and viewport
   resize callbacks do not toggle the footer. The footer stays mounted to retain

@@ -21,6 +21,8 @@ struct NowPlayingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var panel: PlayerPanel? { presentation.panel }
+    private static let grabberHeight: CGFloat = 44
+    private static let wideFooterHeight: CGFloat = 56
 
     var body: some View {
         WithPerceptionTracking {
@@ -30,7 +32,7 @@ struct NowPlayingView: View {
                         && proxy.size.width >= 900
                     Group {
                         if isWide {
-                            wideLayout
+                            wideLayout(in: proxy.size)
                         } else {
                             compactLayout
                                 .frame(maxWidth: 600)
@@ -42,6 +44,7 @@ struct NowPlayingView: View {
                     .animation(nil, value: panel)
                     .appOnChange(of: isWide, initial: true) { _, isWide in
                         presentation.usesWideLayout = isWide
+                        lyricsControlsHidden = false
                     }
                 }
             }
@@ -87,7 +90,7 @@ struct NowPlayingView: View {
             GeometryReader { proxy in
                 WithPerceptionTracking {
                     PlayerContentLayout {
-                        largeArtwork
+                        largeArtwork()
                         headerArtwork
                             .opacity(panel == .lyrics ? 1 : 0)
                             .allowsHitTesting(panel == .lyrics)
@@ -103,7 +106,7 @@ struct NowPlayingView: View {
                                 isMetadata: true,
                                 entranceDelay: panelsEnteringFromCover ? 0.16 : 0
                             ))
-                        panels(showsQueueHeader: true)
+                        panels(isCompact: true)
                     }
                     .frame(maxHeight: .infinity)
                     .clipped()
@@ -113,23 +116,51 @@ struct NowPlayingView: View {
         }
     }
 
-    private var wideLayout: some View {
-        HStack(spacing: panel == nil ? 0 : 56) {
+    private func wideLayout(in size: CGSize) -> some View {
+        let layout = WideNowPlayingLayout(width: size.width)
+        let panelHeight = max(0, size.height - Self.grabberHeight - Self.wideFooterHeight)
+        return ZStack {
             VStack(spacing: 0) {
-                grabber
                 statusCapsules
-                largeArtwork
-                    .padding(.vertical, 20)
-                    .frame(maxHeight: .infinity)
-                bottomControls
+                largeArtwork(at: .wideCover)
+                    .padding(.horizontal, 30)
+                    .padding(.vertical, 12)
+                playbackControlsPresentation {
+                    VStack(spacing: 0) {
+                        playbackTitle
+                        controls.padding(.top, 8)
+                    }
+                }
             }
-            .frame(maxWidth: 500)
-            panels(showsQueueHeader: false)
-                .frame(maxWidth: panel == nil ? 0 : 620, maxHeight: .infinity)
-                .padding(.vertical, 40)
+            .frame(width: layout.playbackWidth)
+            .padding(.top, Self.grabberHeight)
+            .padding(.bottom, Self.wideFooterHeight)
+            .frame(height: size.height)
+            // Publish the slot in column coordinates. The host applies the same
+            // horizontal animation to the shared image and the column.
+            .coordinateSpace(name: PlayerArtworkLocation.wideCoordinateSpace)
+            .modifier(WidePlaybackSlide())
+            .position(x: size.width / 2, y: size.height / 2)
+
+            panels(isCompact: false)
+                .frame(width: layout.panelWidth, height: panelHeight)
+                .position(x: layout.panelCenterX, y: Self.grabberHeight + panelHeight / 2)
         }
-        .padding(.horizontal, 48)
-        .frame(maxWidth: .infinity)
+        .frame(width: size.width, height: size.height)
+        .overlay(alignment: .top) { grabber }
+        .overlay(alignment: .bottom) {
+            playbackControlsPresentation {
+                HStack(spacing: 8) {
+                    audioRouteButton
+                    DevicesButton()
+                    Spacer(minLength: 0)
+                    lyricsButton
+                    queueButton
+                }
+                .padding(.horizontal, 30)
+                .frame(height: Self.wideFooterHeight)
+            }
+        }
     }
 
     // MARK: - Pieces
@@ -161,7 +192,7 @@ struct NowPlayingView: View {
                 .fill(.white.opacity(0.35))
                 .frame(width: 38, height: 5)
                 .frame(maxWidth: .infinity)
-                .frame(height: 44)
+                .frame(height: Self.grabberHeight)
                 .contentShape(.rect)
         }
         .buttonStyle(.touchFeedback)
@@ -193,8 +224,8 @@ struct NowPlayingView: View {
         }
     }
 
-    private var largeArtwork: some View {
-        PlayerArtworkSlot(location: .cover, cornerRadius: 14, shadowRadius: 26)
+    private func largeArtwork(at location: PlayerArtworkLocation = .cover) -> some View {
+        PlayerArtworkSlot(location: location, cornerRadius: 14, shadowRadius: 26)
             .scaleEffect(player.isPlaying || !player.hasMedia ? 1 : 0.8)
             .animation(.spring(duration: 0.45, bounce: 0), value: player.isPlaying)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -287,51 +318,70 @@ struct NowPlayingView: View {
 
     /// Keep slider state alive while the entire footer gives space to lyrics.
     private var bottomControls: some View {
-        VStack(spacing: 0) {
-            if panel == nil {
-                titleRow(isCompact: false)
-                    .padding(.horizontal, 30)
-                    .padding(.bottom, 6)
+        playbackControlsPresentation(hidden: bottomControlsHidden) {
+            VStack(spacing: 0) {
+                if panel == nil { playbackTitle }
+                controls.padding(.top, panel == nil ? 8 : 0)
+                bottomBar
             }
-            controls
-                .padding(.top, panel == nil ? 8 : 0)
-            bottomBar
         }
-        .fixedSize(horizontal: false, vertical: true)
-        // Page-specific metadata grows upward from the fixed button row.
-        // Reusing a measured height here briefly lays out the new page in
-        // the previous page's height and moves the buttons for one frame.
-        .frame(height: bottomControlsHidden ? 0 : nil, alignment: .bottom)
-        .offset(y: controlsTransitionOffset)
-        .opacity(bottomControlsHidden ? 0 : controlsTransitionOpacity)
-        .animation(presentationAnimation, value: presentation.isExpanded)
-        .animation(presentationAnimation, value: presentation.dragOffset == 0)
-        .clipped()
-        .allowsHitTesting(!bottomControlsHidden && presentation.isExpanded)
-        .accessibilityHidden(bottomControlsHidden || !presentation.isExpanded)
+    }
+
+    private var playbackTitle: some View {
+        titleRow(isCompact: false)
+            .padding(.horizontal, 30)
+            .padding(.bottom, 6)
+    }
+
+    private func playbackControlsPresentation<Content: View>(
+        hidden: Bool = false, @ViewBuilder content: () -> Content
+    ) -> some View {
+        content()
+            .fixedSize(horizontal: false, vertical: true)
+            // Use the intrinsic height so the compact footer grows upward
+            // without shifting its buttons during page changes.
+            .frame(height: hidden ? 0 : nil, alignment: .bottom)
+            .offset(y: controlsTransitionOffset)
+            .opacity(hidden ? 0 : controlsTransitionOpacity)
+            .animation(presentationAnimation, value: presentation.isExpanded)
+            .animation(presentationAnimation, value: presentation.dragOffset == 0)
+            .clipped()
+            .allowsHitTesting(!hidden && presentation.isExpanded)
+            .accessibilityHidden(hidden || !presentation.isExpanded)
     }
 
     private var bottomBar: some View {
         HStack(spacing: 0) {
-            panelButton(.lyrics, symbol: "quote.bubble", label: t("fullscreen.lyrics"))
-                .disabled(player.isRadio)
+            lyricsButton
             Spacer(minLength: 0)
-            if player.target.isRemote {
-                Color.clear
-                    .frame(width: 44, height: 44)
-            } else {
-                AudioRoutePicker()
-                    .frame(width: 44, height: 44)
-            }
+            audioRouteButton
             Spacer(minLength: 0)
             DevicesButton()
             Spacer(minLength: 0)
-            panelButton(.queue, symbol: "list.bullet", label: t("fullscreen.queue"))
-                .disabled(player.isRadio)
+            queueButton
         }
         .padding(.horizontal, 44)
         .padding(.top, 18)
         .padding(.bottom, 10)
+    }
+
+    private var lyricsButton: some View {
+        panelButton(.lyrics, symbol: "quote.bubble", label: t("fullscreen.lyrics"))
+            .disabled(player.isRadio)
+    }
+
+    private var queueButton: some View {
+        panelButton(.queue, symbol: "list.bullet", label: t("fullscreen.queue"))
+            .disabled(player.isRadio)
+    }
+
+    @ViewBuilder
+    private var audioRouteButton: some View {
+        if player.target.isRemote {
+            Color.clear.frame(width: 44, height: 44)
+        } else {
+            AudioRoutePicker().frame(width: 44, height: 44)
+        }
     }
 
     private func panelButton(_ target: PlayerPanel, symbol: String, label: String) -> some View {
@@ -354,21 +404,30 @@ struct NowPlayingView: View {
 
     /// Keep both pages mounted and animate their appearance locally, without
     /// animating List layout, scroll resets or the shared artwork markers.
-    private func panels(showsQueueHeader: Bool) -> some View {
+    private func panels(isCompact: Bool) -> some View {
         ZStack {
             LyricsPanel(isActive: panel == .lyrics && router.isNowPlayingPresented) { hidden in
-                lyricsControlsHidden = hidden
+                if isCompact { lyricsControlsHidden = hidden }
             }
-            .padding(.top, showsQueueHeader ? (metadataHeight + 16) : 0)
-            .modifier(PlayerPageContent(isVisible: panel == .lyrics))
+            .padding(.top, isCompact ? (metadataHeight + 16) : 0)
+            .modifier(PlayerPageContent(
+                isVisible: panel == .lyrics,
+                riseDistance: isCompact ? 24 : 0,
+                slideDistance: isCompact ? 0 : 16
+            ))
             QueuePanel(
                 isActive: panel == .queue && router.isNowPlayingPresented,
-                showsCurrentTrack: showsQueueHeader,
+                showsCurrentTrack: isCompact,
                 currentHeaderHeight: max(64, metadataHeight),
                 metadataEntranceDelay: panelsEnteringFromCover ? 0.16 : 0,
                 onShowCover: { selectPanel(nil) }
             ) { titleRow(isCompact: true) }
-            .padding(.horizontal, 30)
+            .padding(.horizontal, isCompact ? 30 : 12)
+            .modifier(PlayerPageContent(
+                isVisible: isCompact || panel == .queue,
+                riseDistance: 0,
+                slideDistance: isCompact ? 0 : 16
+            ))
             .allowsHitTesting(panel == .queue)
             .accessibilityHidden(panel != .queue)
         }
@@ -384,6 +443,7 @@ struct NowPlayingView: View {
 struct PlayerPageContent: ViewModifier {
     var isVisible: Bool
     var riseDistance: CGFloat = 24
+    var slideDistance: CGFloat = 0
     var isMetadata = false
     var entranceDelay: Double = 0.14
 
@@ -397,7 +457,8 @@ struct PlayerPageContent: ViewModifier {
                 .transaction { $0.animation = nil }
                 .modifier(PlayerPageReveal(
                     progress: isVisible ? 1 : 0,
-                    riseDistance: reduceMotion ? 0 : riseDistance
+                    riseDistance: reduceMotion ? 0 : riseDistance,
+                    slideDistance: reduceMotion ? 0 : slideDistance
                 ))
                 .animation(animation, value: isVisible)
                 .allowsHitTesting(isVisible)
@@ -421,6 +482,7 @@ struct PlayerPageContent: ViewModifier {
 private struct PlayerPageReveal: AnimatableModifier {
     var progress: CGFloat
     var riseDistance: CGFloat
+    var slideDistance: CGFloat
 
     var animatableData: CGFloat {
         get { progress }
@@ -430,7 +492,7 @@ private struct PlayerPageReveal: AnimatableModifier {
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             content
-                .offset(y: (1 - progress) * riseDistance)
+                .offset(x: (1 - progress) * slideDistance, y: (1 - progress) * riseDistance)
                 .opacity(Double(progress))
         }
     }

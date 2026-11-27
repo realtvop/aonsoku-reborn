@@ -229,8 +229,8 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   A stationary full-viewport probe uses public UIKit concentric corner APIs,
   so the moving player's position never changes the measured baseline.
 - **Now Playing**: one opaque color blending the cover palette with the dark
-  theme background, shared by all pages and pinned queue headers. The queue
-  matches the progress bar's width, extends directly to the top of the scrubber,
+  theme background, shared by all pages and pinned queue headers. The compact
+  queue matches the progress bar's width, extends directly to the top of the scrubber,
   hides system scroll materials, and applies a marquee-style edge fade gradient mask
   at its top and bottom. Artwork
   shrinks while paused, marquee title, favorite and more menus, scrubber,
@@ -241,19 +241,26 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   (speaker icons, inertia and elastic limits) variants.
   Volume updates are coalesced with an exact trailing value, and both slider
   touch regions remain excluded from the player's dismissal pan.
-  Lyrics and queue replace the large artwork with a compact
-  header, as in Apple Music. One persistent `PlayerArtwork` in the presentation
+  In compact windows, opening Lyrics or Queue moves the large artwork into its
+  header. One persistent `PlayerArtwork` in the presentation
   host moves and resizes between the native accessory destination and
   layout-only slots in the main page, lyrics and queue headers. It keeps the
   same large-resolution image reader through every transition, including
-  paused scaling and dismissal.
+  paused scaling and dismissal. In regular-width landscape windows at least
+  900pt wide, the cover, song title and playback controls keep their sizes and
+  slide together from the center into the left column. The grabber stays
+  centered, with audio output and devices at bottom left and Lyrics and Queue
+  at bottom right. The right panel fades and slides in independently. Switching
+  between Lyrics and Queue keeps the left column in place, and scrolling lyrics
+  leaves the playback controls visible. With Reduce Motion the column moves
+  immediately and the right panel only fades.
   Page selection and artwork destination share `PlayerPresentationState`.
   Lyrics, queue and metadata layout slots mount before the first switch.
   Leaving the cover moves its title/actions up toward the compact header,
   scales them to 0.85 and fades them out; returning reveals them from 64pt
   below. Compact metadata crossfades in place between Lyrics and Queue,
   moves downward when returning to the cover, and enters 160ms later when
-  coming from the cover. Lyrics, queue rows and section headers rise 24pt
+  coming from the cover. Compact lyrics, queue rows and section headers rise 24pt
   after a 140ms delay with a 380ms zero-bounce spring/fade; outgoing content
   fades downward over 180ms. Queue effects animate individual row/header
   rendering so the native List, artwork marker and viewport stay stationary.
@@ -263,9 +270,10 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   buttons animate their selected appearance. Hidden content immediately stops
   accepting touches and accessibility focus. Reduce Motion replaces content
   movement with a short fade and keeps the short artwork transition.
-  Every queue entry resets to the
-  current track at the top, including reopening fullscreen with Queue selected.
-  Once settled at that anchor, a downward pan on the current-track row dismisses
+  Every queue entry resets to the current track at the top in compact layouts
+  and to the playback modes in the wide layout, including reopening fullscreen
+  with Queue selected.
+  In the compact layout, once settled at that anchor, a downward pan on the current-track row dismisses
   the player and cancels the List pan; other rows still scroll into history.
   Releasing more than 44pt into history automatically moves the entire current
   row below the viewport. Measured leading space supports short histories;
