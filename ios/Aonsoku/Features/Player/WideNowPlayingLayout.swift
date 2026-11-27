@@ -55,10 +55,10 @@ struct WidePlaybackMotion: AnimatableModifier {
 }
 
 struct WidePlaybackSlide: ViewModifier {
-    var isEnabled = true
+    var fraction: CGFloat = 1
     @Environment(\.widePlaybackOffset) private var offset
 
     func body(content: Content) -> some View {
-        content.offset(x: isEnabled ? offset : 0)
+        content.offset(x: offset * fraction)
     }
 }

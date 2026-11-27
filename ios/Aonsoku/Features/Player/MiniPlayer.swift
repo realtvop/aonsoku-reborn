@@ -2,6 +2,22 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
+nonisolated struct MiniPlayerLayout {
+    let compactProgress: CGFloat
+
+    static let artworkCornerRadius: CGFloat = 4.5
+
+    var artworkSide: CGFloat { 30 - 6 * compactProgress }
+    var leadingPadding: CGFloat { 20 - 6 * compactProgress }
+
+    func artworkFrame(in accessory: CGRect) -> CGRect {
+        CGRect(
+            x: accessory.minX + leadingPadding, y: accessory.midY - artworkSide / 2,
+            width: artworkSide, height: artworkSide
+        )
+    }
+}
+
 /// The player in the tab bar accessory, as in Apple Music: the cover, the
 /// song, Play/Pause and Next. A tap opens Now Playing. Beside the minimized
 /// tab bar it keeps the cover, title, artist and Play/Pause. Swipe the pill
@@ -24,14 +40,15 @@ struct MiniPlayer: View {
 
     var body: some View {
         WithPerceptionTracking {
+            let layout = MiniPlayerLayout(compactProgress: compactProgress)
             let pill = HStack(spacing: mix(10, 7)) {
-                PlayerArtwork(cornerRadius: 4.5, size: .small)
-                    .frame(width: mix(30, 24), height: mix(30, 24))
+                Color.clear
+                    .frame(width: layout.artworkSide, height: layout.artworkSide)
                 trackSwipe.titles(height: mix(32, 28), leadingOverflow: 16, metadata: metadata)
                 Spacer(minLength: 4)
                 controls
             }
-            .padding(.leading, mix(20, 14))
+            .padding(.leading, layout.leadingPadding)
             .padding(.trailing, mix(7, 3))
             .foregroundStyle(.primary)
             .contentShape(.rect)
@@ -207,6 +224,7 @@ private struct MiniPlayerPreviewContainer: View {
 
     var body: some View {
         WithPerceptionTracking {
+            let layout = MiniPlayerLayout(compactProgress: 0)
             ZStack(alignment: .bottom) {
                 Color.black.ignoresSafeArea()
 
@@ -216,6 +234,12 @@ private struct MiniPlayerPreviewContainer: View {
                 .frame(height: 36)
                 .padding(.vertical, 6)
                 .appInteractiveGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .overlay(alignment: .leading) {
+                    PlayerArtwork(cornerRadius: MiniPlayerLayout.artworkCornerRadius, size: .large)
+                        .frame(width: layout.artworkSide, height: layout.artworkSide)
+                        .padding(.leading, layout.leadingPadding)
+                        .allowsHitTesting(false)
+                }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
             }

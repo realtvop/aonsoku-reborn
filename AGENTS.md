@@ -305,10 +305,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   and explicitly into the native bottom accessory. The system accessory's
   separate hosting tree must not rely on environment injection from inside
   the presentation modifier.
-  The presentation host captures the expanded artwork frame and clipping
-  viewport before animating its rendered expansion state. Layout/scroll
-  probes do not inherit the host animation or retarget those endpoints in
-  flight. Interrupted transitions invalidate older completion callbacks.
+  The presentation host captures the expanded artwork frame, clipping
+  viewport and compact accessory layout before animating its rendered state.
+  Layout and scroll probes keep reporting live geometry for the settled state.
+  Interrupted transitions invalidate older completion callbacks.
   A queue cover that is already offscreen stays hidden throughout collapse
   and reappears only in its settled mini slot.
   While the finger is down, artwork keeps its expanded size and moves only
@@ -324,9 +324,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   bounds while the cover retargets its mini slot; a canceled drag restores
   the whole expanded container. The same mask encloses background, controls
   and artwork throughout, without recreating the image reader.
-  The same host renders one persistent `PlayerArtwork` at large resolution.
-  The main player and lyrics header contain only `PlayerArtworkSlot` layout
-  markers; the queue uses `QueueHeaderTrackingReader` for its native row.
+  The same host renders one persistent `PlayerArtwork` at large resolution
+  in both compact and expanded states. The mini player and iPad bar reserve
+  its thumbnail space. The main player and lyrics header contain only
+  `PlayerArtworkSlot` layout markers; the queue uses `QueueHeaderTrackingReader`
+  for its native row.
   The compact cover destination is derived directly from
   the stationary native accessory. Keep its last valid frame while native
   accessory hosts are recycled, so a closing player cannot lose its target.

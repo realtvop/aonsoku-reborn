@@ -302,23 +302,18 @@ final class PlayerAccessoryMarkerView: UIView {
     }
 }
 
-nonisolated struct PlayerArtworkFrame: Equatable {
+nonisolated struct PlayerArtworkFrame: Equatable, Animatable {
     var rect: CGRect
     var cornerRadius: CGFloat
     var shadowRadius: CGFloat
 
-    func interpolated(to other: Self, progress: CGFloat) -> Self {
-        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * progress }
-        return Self(
-            rect: CGRect(
-                x: mix(rect.minX, other.rect.minX),
-                y: mix(rect.minY, other.rect.minY),
-                width: mix(rect.width, other.rect.width),
-                height: mix(rect.height, other.rect.height)
-            ),
-            cornerRadius: mix(cornerRadius, other.cornerRadius),
-            shadowRadius: mix(shadowRadius, other.shadowRadius)
-        )
+    var animatableData: AnimatablePair<CGRect.AnimatableData, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(rect.animatableData, AnimatablePair(cornerRadius, shadowRadius)) }
+        set {
+            rect.animatableData = newValue.first
+            cornerRadius = newValue.second.first
+            shadowRadius = newValue.second.second
+        }
     }
 }
 
@@ -366,8 +361,9 @@ private struct NowPlayingPresentation: ViewModifier {
 
     private struct ArtworkTransition {
         let id = UUID()
+        let location: PlayerArtworkLocation
         let frame: PlayerArtworkFrame?
-        let compactFrame: PlayerArtworkFrame
+        let accessory: PlayerAccessoryLayout
         let viewport: CGRect
         let dragOffset: CGFloat
         let hidesArtwork: Bool
@@ -386,14 +382,12 @@ private struct NowPlayingPresentation: ViewModifier {
                                 let width = proxy.size.width + insets.leading + insets.trailing
                                 let height = proxy.size.height + insets.top + insets.bottom
                                 let full = CGRect(x: 0, y: 0, width: width, height: height)
-                                let accessory = accessoryFrame(in: proxy)
-                                let usesBar = presentation.accessory?.style == .bar
+                                let accessory = artworkTransition?.accessory ?? compactLayout(in: proxy)
+                                let usesBar = accessory.style == .bar
                                 // The iPad bar's slot reports the whole capsule; the
                                 // native accessory reports the mini player's content.
-                                let pill = usesBar ? accessory : accessory.insetBy(dx: 0, dy: -6)
-                                // A sidebar floating over the page takes the bar's place:
-                                // the bar drops below the window until the sidebar closes.
-                                let barOffset = isExpanded ? 0 : coveredBarOffset(in: proxy)
+                                let pill = usesBar ? accessory.frame : accessory.frame.insetBy(dx: 0, dy: -6)
+                                let isBarCovered = !isExpanded && accessory.isCovered
                                 let surface = isExpanded
                                     ? full.offsetBy(dx: 0, dy: presentation.dragOffset) : pill
                                 let radius = isExpanded
@@ -426,7 +420,7 @@ private struct NowPlayingPresentation: ViewModifier {
                                         progress: expandedContentOpacity(viewportHeight: height),
                                         fadeStart: 0.3
                                     ))
-                                    sharedArtwork(in: proxy)
+                                    sharedArtwork(in: proxy, accessory: accessory)
                                 }
                                 .modifier(WidePlaybackMotion(offset: widePlaybackOffset(in: proxy)))
                                 .animation(
@@ -440,18 +434,17 @@ private struct NowPlayingPresentation: ViewModifier {
                                 .background {
                                     WithPerceptionTracking {
                                         accessoryGlass(
-                                            surfaceSize: surface.size, accessorySize: accessory.size,
-                                            cornerRadius: radius, usesBar: usesBar
+                                            surfaceSize: surface.size, accessory: accessory,
+                                            cornerRadius: radius
                                         )
                                             .position(x: surface.midX, y: surface.midY)
-                                            .offset(y: barOffset)
                                             .clipShape(PlayerSurfaceShape(
                                                 frame: isExpanded || artworkTransition != nil
                                                     ? surface : full.insetBy(dx: -100, dy: -100),
                                                 cornerRadius: isExpanded || artworkTransition != nil ? radius : 0
                                             ))
                                             .allowsHitTesting(!router.isNowPlayingPresented)
-                                            .accessibilityHidden(router.isNowPlayingPresented || barOffset > 0)
+                                            .accessibilityHidden(router.isNowPlayingPresented || isBarCovered)
                                     }
                                 }
                                 .modifier(LegacyPlayerTransitionCompletion(
@@ -459,9 +452,8 @@ private struct NowPlayingPresentation: ViewModifier {
                                     completion: finishTransition
                                 ))
                                 .contentShape(shape)
-                                // The shape stays where the bar was; let the sidebar and page
-                                // beneath it take those touches.
-                                .allowsHitTesting(barOffset == 0)
+                                // Let the sidebar and page receive touches while the bar is covered.
+                                .allowsHitTesting(!isBarCovered)
                                 .opacity(router.isNowPlayingPresented || presentation.accessory != nil ? 1 : 0)
                                 .playerDismissGesture(
                                     presentation: presentation,
@@ -492,11 +484,6 @@ private struct NowPlayingPresentation: ViewModifier {
                                         transition(to: router.isNowPlayingPresented, in: proxy, force: true)
                                     }
                                 }
-                                .appOnChange(of: presentation.isWidePanelOpen) {
-                                    if artworkTransition != nil && router.isNowPlayingPresented {
-                                        transition(to: true, in: proxy, force: true)
-                                    }
-                                }
                             }
                         }
                         .ignoresSafeArea(.keyboard)
@@ -509,8 +496,10 @@ private struct NowPlayingPresentation: ViewModifier {
 
     @ViewBuilder
     private func accessoryGlass(
-        surfaceSize: CGSize, accessorySize: CGSize, cornerRadius: CGFloat, usesBar: Bool
+        surfaceSize: CGSize, accessory: PlayerAccessoryLayout, cornerRadius: CGFloat
     ) -> some View {
+        let accessorySize = accessory.frame.size
+        let usesBar = accessory.style == .bar
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         let backdrop = Color.clear.frame(width: surfaceSize.width, height: surfaceSize.height)
         let controls = Group {
@@ -518,7 +507,7 @@ private struct NowPlayingPresentation: ViewModifier {
                 PadPlayerBar(layout: PadPlayerBarLayout(width: accessorySize.width))
                     .frame(width: accessorySize.width, height: accessorySize.height)
             } else {
-                MiniPlayer(compactProgress: presentation.accessory?.compactProgress ?? 0)
+                MiniPlayer(compactProgress: accessory.compactProgress)
                     .frame(width: accessorySize.width, height: accessorySize.height)
                     .padding(.top, 6)
             }
@@ -550,7 +539,7 @@ private struct NowPlayingPresentation: ViewModifier {
         let frame = expandedArtworkFrame(in: proxy)
         let viewport = expandedArtworkViewport(in: proxy)
         let snapshot = ArtworkTransition(
-            frame: frame, compactFrame: compactArtworkFrame(in: proxy),
+            location: presentation.artworkLocation, frame: frame, accessory: compactLayout(in: proxy),
             viewport: viewport, dragOffset: presentation.dragOffset,
             hidesArtwork: !expanded && presentation.artworkLocation == .queue
                 && (!presentation.isQueueHeaderVisible
@@ -597,39 +586,40 @@ private struct NowPlayingPresentation: ViewModifier {
         return Double(1 - min(presentation.dragOffset / max(viewportHeight, 1), 1))
     }
 
-    private func accessoryFrame(in proxy: GeometryProxy) -> CGRect {
+    private func compactLayout(in proxy: GeometryProxy) -> PlayerAccessoryLayout {
+        guard var accessory = presentation.accessory else {
+            return PlayerAccessoryLayout(
+                frame: CGRect(x: 20, y: proxy.size.height - 100, width: max(proxy.size.width - 40, 0), height: 36),
+                compactProgress: 0
+            )
+        }
         let origin = proxy.frame(in: .global).origin
-        return presentation.accessory?.frame.offsetBy(
+        accessory.frame = accessory.frame.offsetBy(
             dx: proxy.safeAreaInsets.leading - origin.x,
             dy: proxy.safeAreaInsets.top - origin.y
-        ) ?? CGRect(x: 20, y: proxy.size.height - 100, width: max(proxy.size.width - 40, 0), height: 36)
+        )
+        // Move the entire capsule, including its artwork and mask, out of the
+        // window while a floating iPad sidebar covers its slot.
+        if accessory.isCovered {
+            let bottom = fullArtworkViewport(in: proxy).maxY + 16
+            accessory.frame.origin.y = max(accessory.frame.minY, bottom)
+        }
+        return accessory
     }
 
-    /// How far the iPad bar drops to leave the window while a sidebar
-    /// floats over its place, or zero.
-    private func coveredBarOffset(in proxy: GeometryProxy) -> CGFloat {
-        guard let accessory = presentation.accessory,
-              accessory.style == .bar, accessory.isCovered else { return 0 }
-        let height = proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
-        return max(height - accessoryFrame(in: proxy).minY + 16, 0)
-    }
-
-    private func sharedArtwork(in proxy: GeometryProxy) -> some View {
-        let geometry = artworkFrame(in: proxy)
-        // An expansion/collapse snapshot already includes its settled offset.
-        let slidesInWideLayout = isExpanded && artworkTransition == nil && presentation.usesWideLayout
+    private func sharedArtwork(in proxy: GeometryProxy, accessory: PlayerAccessoryLayout) -> some View {
+        let compact = compactArtworkFrame(in: accessory)
+        let expanded = isExpanded ? expandedArtworkDestination(in: proxy) : nil
+        let geometry = expanded ?? compact
+        let location = artworkTransition?.location ?? presentation.artworkLocation
+        let visible = isArtworkVisible
         return PlayerArtwork(cornerRadius: 0, size: .large)
-            .frame(width: geometry?.rect.width ?? 0, height: geometry?.rect.height ?? 0)
-            .clipShape(RoundedRectangle(
-                cornerRadius: geometry?.cornerRadius ?? 0, style: .continuous
+            .opacity(visible ? 1 : 0)
+            .animation(nil, value: visible)
+            .modifier(PlayerArtworkPlacement(
+                frame: geometry,
+                wideSlideFraction: expanded != nil && location == .wideCover ? 1 : 0
             ))
-            .shadow(
-                color: .black.opacity(0.35),
-                radius: geometry?.shadowRadius ?? 0,
-                y: (geometry?.shadowRadius ?? 0) / 2
-            )
-            .modifier(WidePlaybackSlide(isEnabled: slidesInWideLayout))
-            .position(x: geometry?.rect.midX ?? 0, y: geometry?.rect.midY ?? 0)
             // Keep one animatable mask throughout the transition. Replacing
             // Rectangle/EdgeFade branches invalidates the artwork's render
             // subtree; omitting the mask lets queue scrolling paint over the
@@ -637,7 +627,6 @@ private struct NowPlayingPresentation: ViewModifier {
             .clipShape(PlayerSurfaceShape(frame: artworkViewport(in: proxy), cornerRadius: 0))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-            .opacity(artworkOpacity)
             .animation(presentationAnimation, value: presentation.artworkLocation)
             .animation(presentationAnimation, value: presentation.artworkFrames[.cover])
             .animation(presentationAnimation, value: presentation.artworkFrames[.wideCover])
@@ -648,11 +637,10 @@ private struct NowPlayingPresentation: ViewModifier {
         WideNowPlayingLayout(width: proxy.size.width).playbackOffset(isSplit: presentation.isWidePanelOpen)
     }
 
-    private var artworkOpacity: Double {
-        if let artworkTransition { return artworkTransition.hidesArtwork ? 0 : 1 }
-        guard isExpanded else { return 0 }
-        return presentation.artworkLocation == .queue && isExpanded
-            && presentation.queueHeaderFrame != nil && !presentation.isQueueHeaderVisible ? 0 : 1
+    private var isArtworkVisible: Bool {
+        if let artworkTransition { return !artworkTransition.hidesArtwork }
+        return !isExpanded || presentation.artworkLocation != .queue
+            || presentation.queueHeaderFrame == nil || presentation.isQueueHeaderVisible
     }
 
     private func artworkViewport(in proxy: GeometryProxy) -> CGRect {
@@ -688,49 +676,39 @@ private struct NowPlayingPresentation: ViewModifier {
         )
     }
 
-    private func artworkFrame(in proxy: GeometryProxy) -> PlayerArtworkFrame? {
-        if isExpanded {
-            if let artworkTransition, var frame = artworkTransition.frame {
-                frame.rect = frame.rect.offsetBy(
-                    dx: 0, dy: presentation.dragOffset - artworkTransition.dragOffset
-                )
-                return frame
-            }
-            return expandedArtworkFrame(in: proxy, includesWideOffset: false)
+    private func expandedArtworkDestination(in proxy: GeometryProxy) -> PlayerArtworkFrame? {
+        if let artworkTransition, var frame = artworkTransition.frame {
+            frame.rect = frame.rect.offsetBy(
+                dx: 0, dy: presentation.dragOffset - artworkTransition.dragOffset
+            )
+            return frame
         }
-        return artworkTransition?.compactFrame ?? compactArtworkFrame(in: proxy)
+        return expandedArtworkFrame(in: proxy)
     }
 
-    private func compactArtworkFrame(in proxy: GeometryProxy) -> PlayerArtworkFrame {
-        let accessory = accessoryFrame(in: proxy)
-        if presentation.accessory?.style == .bar {
-            // Collapsing while a sidebar covers the bar, the cover follows the
-            // bar below the window.
+    private func compactArtworkFrame(in accessory: PlayerAccessoryLayout) -> PlayerArtworkFrame {
+        if accessory.style == .bar {
             return PlayerArtworkFrame(
-                rect: PadPlayerBarLayout(width: accessory.width).artworkFrame(in: accessory)
-                    .offsetBy(dx: 0, dy: coveredBarOffset(in: proxy)),
+                rect: PadPlayerBarLayout(width: accessory.frame.width).artworkFrame(in: accessory.frame),
                 cornerRadius: PadPlayerBarLayout.artworkCornerRadius,
                 shadowRadius: 0
             )
         }
-        let progress = presentation.accessory?.compactProgress ?? 0
-        let side: CGFloat = 30 - 6 * progress
+        let layout = MiniPlayerLayout(compactProgress: accessory.compactProgress)
         return PlayerArtworkFrame(
-            rect: CGRect(x: accessory.minX + 20 - 6 * progress,
-                         y: accessory.midY - side / 2, width: side, height: side),
-            cornerRadius: 4.5 - progress,
+            rect: layout.artworkFrame(in: accessory.frame),
+            cornerRadius: MiniPlayerLayout.artworkCornerRadius,
             shadowRadius: 0
         )
     }
 
-    private func expandedArtworkFrame(in proxy: GeometryProxy, includesWideOffset: Bool = true) -> PlayerArtworkFrame? {
+    private func expandedArtworkFrame(in proxy: GeometryProxy) -> PlayerArtworkFrame? {
         if presentation.artworkLocation == .wideCover {
             guard var frame = presentation.artworkFrames[.wideCover] else { return nil }
             let insets = proxy.safeAreaInsets
             let layout = WideNowPlayingLayout(width: proxy.size.width)
-            let offset = includesWideOffset ? layout.playbackOffset(isSplit: presentation.isWidePanelOpen) : 0
             frame.rect = frame.rect.offsetBy(
-                dx: insets.leading + layout.centeredPlaybackLeading + offset,
+                dx: insets.leading + layout.centeredPlaybackLeading,
                 dy: insets.top + presentation.dragOffset
             )
             return frame
@@ -757,6 +735,35 @@ private struct NowPlayingPresentation: ViewModifier {
         // Only committing dismissal changes its destination to the pill.
         expanded.rect = expanded.rect.offsetBy(dx: 0, dy: presentation.dragOffset)
         return expanded
+    }
+}
+
+/// The cover uses the same presentation transaction as the surface mask.
+/// Resolve its entire rectangle before laying out the image on each frame.
+nonisolated private struct PlayerArtworkPlacement: ViewModifier, Animatable {
+    var frame: PlayerArtworkFrame
+    var wideSlideFraction: CGFloat
+
+    var animatableData: AnimatablePair<PlayerArtworkFrame.AnimatableData, CGFloat> {
+        get { AnimatablePair(frame.animatableData, wideSlideFraction) }
+        set {
+            frame.animatableData = newValue.first
+            wideSlideFraction = newValue.second
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .frame(width: max(frame.rect.width, 0), height: max(frame.rect.height, 0))
+            .clipShape(RoundedRectangle(cornerRadius: max(frame.cornerRadius, 0), style: .continuous))
+            .shadow(
+                color: .black.opacity(0.35),
+                radius: max(frame.shadowRadius, 0),
+                y: max(frame.shadowRadius, 0) / 2
+            )
+            .modifier(WidePlaybackSlide(fraction: wideSlideFraction))
+            .position(x: frame.rect.midX, y: frame.rect.midY)
+            .transaction { $0.animation = nil }
     }
 }
 

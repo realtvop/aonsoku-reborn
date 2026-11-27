@@ -350,7 +350,7 @@ struct PadPlayerBar: View {
 
     private var track: some View {
         let songArea = HStack(spacing: 12) {
-            PlayerArtwork(cornerRadius: PadPlayerBarLayout.artworkCornerRadius, size: .small)
+            Color.clear
                 .frame(width: PadPlayerBarLayout.artworkSide, height: PadPlayerBarLayout.artworkSide)
             trackSwipe.titles(height: PadPlayerBarLayout.height, metadata: metadata)
         }
@@ -434,18 +434,24 @@ struct PadPlayerBar: View {
     }
 
     private var moreMenu: some View {
-        Menu {
+        let buttonHeight: CGFloat = 44
+        let topInset = (PadPlayerBarLayout.height - buttonHeight) / 2 + 8
+        return Menu {
             NowPlayingMenuItems()
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 17, weight: .semibold))
-                .frame(width: PadPlayerBarLayout.actionWidth, height: 44)
-                .contentShape([.interaction, .hoverEffect, .contextMenuPreview], Circle())
+                .frame(width: PadPlayerBarLayout.actionWidth, height: buttonHeight)
+                .contentShape([.interaction, .hoverEffect], Circle())
+                // Give the system menu a source above the bar without moving the icon.
+                .padding(.top, topInset)
+                .contentShape(.contextMenuPreview, Rectangle())
         }
         .buttonStyle(PadBarButtonStyle())
         .hoverEffect(.highlight)
         .disabled(!player.hasMedia)
         .accessibilityLabel(t("playlist.buttons.options", ["name": NowPlayingText.title(player, t)]))
+        .frame(height: buttonHeight, alignment: .bottom)
     }
 
     private var devicesButton: some View {

@@ -250,9 +250,10 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   layout marker; its native glass host is hidden. Its inline/expanded
   presentation-layer geometry, sampled by a passive `UIUpdateLink`, positions
   the actual mini controls inside `NowPlayingPresentation`, the same persistent
-  container as the full player, background and cover. Controls, artwork
-  and glass follow the native minimization frame with continuous compact
-  layout interpolation and no independent animation clock. This
+  container as the full player, background and cover. The mini player and iPad
+  bar reserve thumbnail space for that one cover, which stays opaque as it moves
+  between layouts. Controls, artwork and glass follow the native minimization
+  frame with continuous interpolation of the compact layout. This
   container owns the sole Liquid Glass surface, which moves and resizes
   into the pill itself; no separate playback pill remains underneath.
   Tapping it slides Now Playing up at the
@@ -269,10 +270,10 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   moves down and becomes transparent in the pill. Cover and container use
   the same zero-bounce settling animation. The last valid native accessory
   frame survives host recycling to keep the compact destination stable.
-  Expansion/collapse captures the expanded artwork frame and viewport before
-  animating the host's rendered state. Its layout probes and native List do
-  not inherit that animation, and live layout reports cannot retarget the
-  captured endpoints until it completes. Completion tokens discard interrupted
+  Expansion/collapse captures the expanded artwork frame, clipping viewport
+  and compact accessory layout before animating the host's rendered state.
+  Layout probes and the native List continue reporting geometry for the
+  settled state. Completion tokens discard interrupted
   transitions. An offscreen queue cover remains hidden during collapse and
   returns only at the settled mini slot.
   Tapping the handle or the accessibility escape action also collapses it.
