@@ -228,7 +228,7 @@ private struct PadPlayerColumnProbe: UIViewRepresentable {
 // MARK: - Bar
 
 /// The player on iPad, floating over the page as in Apple Music: Shuffle,
-/// the transport and Repeat; the song with a thin progress line; then
+/// the transport and Repeat; the song's artwork and metadata; then
 /// Favorite, More, Lyrics, Queue and Devices. Play is Aonsoku's own
 /// primary-colored circle and active modes carry the web player's dot.
 /// Tapping the song opens Now Playing; Lyrics and Queue open it on that page.
@@ -327,10 +327,6 @@ struct PadPlayerBar: View {
                 subtitle
                     .font(.system(size: min(subtitleSize, 15)))
                     .foregroundStyle(.secondary)
-                if player.hasMedia, !player.isRadio {
-                    PadPlayerProgress()
-                        .padding(.top, 4)
-                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -404,7 +400,7 @@ struct PadPlayerBar: View {
             Image(systemName: "ellipsis")
                 .font(.system(size: 17, weight: .semibold))
                 .frame(width: PadPlayerBarLayout.actionWidth, height: 44)
-                .contentShape([.interaction, .hoverEffect], Circle())
+                .contentShape([.interaction, .hoverEffect, .contextMenuPreview], Circle())
         }
         .buttonStyle(PadBarButtonStyle())
         .hoverEffect(.highlight)
@@ -440,33 +436,6 @@ struct PadPlayerBar: View {
 }
 
 // MARK: - Pieces
-
-/// A thin line under the song, in the theme's primary color.
-private struct PadPlayerProgress: View {
-    @Environment(PlayerStore.self) private var player
-    @Environment(\.themeContext) private var theme
-
-    var body: some View {
-        WithPerceptionTracking {
-            TimelineView(.animation(minimumInterval: 0.25, paused: player.clock.rate == 0)) { _ in
-                WithPerceptionTracking {
-                    let progress = min(max(player.clock.progress(), 0), 1)
-                    Capsule()
-                        .fill(.quaternary)
-                        .overlay(alignment: .leading) {
-                            GeometryReader { proxy in
-                                Capsule()
-                                    .fill(theme.palette.primary)
-                                    .frame(width: max(proxy.size.width * progress, 3))
-                            }
-                        }
-                        .frame(height: 3)
-                }
-            }
-            .accessibilityHidden(true)
-        }
-    }
-}
 
 /// The current song's heart: red and filled while it is a favorite.
 private struct PadFavoriteButton: View {

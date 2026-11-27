@@ -421,30 +421,10 @@ private struct NowPlayingPresentation: ViewModifier {
                                 .clipShape(shape)
                                 .background {
                                     WithPerceptionTracking {
-                                        Color.clear
-                                            .frame(width: surface.width, height: surface.height)
-                                            // Keep the content inside the glass effect so its
-                                            // semantic foreground adapts to the backdrop.
-                                            .overlay(alignment: .top) {
-                                                WithPerceptionTracking {
-                                                    Group {
-                                                        if usesBar {
-                                                            PadPlayerBar(layout: PadPlayerBarLayout(width: accessory.width))
-                                                                .frame(width: accessory.width, height: accessory.height)
-                                                        } else {
-                                                            MiniPlayer(compactProgress: presentation.accessory?.compactProgress ?? 0)
-                                                                .frame(width: accessory.width, height: accessory.height)
-                                                                .padding(.top, 6)
-                                                        }
-                                                    }
-                                                    .offset(y: isExpanded ? 8 : 0)
-                                                        .scaleEffect(isExpanded ? 0.94 : 1.0)
-                                                        .opacity(isExpanded ? 0 : 1)
-                                                }
-                                            }
-                                            .appInteractiveGlass(in: RoundedRectangle(
-                                                cornerRadius: radius, style: .continuous
-                                            ))
+                                        accessoryGlass(
+                                            surfaceSize: surface.size, accessorySize: accessory.size,
+                                            cornerRadius: radius, usesBar: usesBar
+                                        )
                                             .position(x: surface.midX, y: surface.midY)
                                             .offset(y: barOffset)
                                             .allowsHitTesting(!router.isNowPlayingPresented)
@@ -501,6 +481,41 @@ private struct NowPlayingPresentation: ViewModifier {
                 }
                 .environment(presentation)
                 .artworkPalette(coverArtId, into: $palette)
+        }
+    }
+
+    @ViewBuilder
+    private func accessoryGlass(
+        surfaceSize: CGSize, accessorySize: CGSize, cornerRadius: CGFloat, usesBar: Bool
+    ) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let backdrop = Color.clear.frame(width: surfaceSize.width, height: surfaceSize.height)
+        let controls = Group {
+            if usesBar {
+                PadPlayerBar(layout: PadPlayerBarLayout(width: accessorySize.width))
+                    .frame(width: accessorySize.width, height: accessorySize.height)
+            } else {
+                MiniPlayer(compactProgress: presentation.accessory?.compactProgress ?? 0)
+                    .frame(width: accessorySize.width, height: accessorySize.height)
+                    .padding(.top, 6)
+            }
+        }
+        .offset(y: isExpanded ? 8 : 0)
+        .scaleEffect(isExpanded ? 0.94 : 1.0)
+        .opacity(isExpanded ? 0 : 1)
+
+        if usesBar {
+            // Keep the glass out of the control hierarchy so showing a menu
+            // only lifts its source, leaving the capsule in place.
+            backdrop
+                .appGlass(in: shape)
+                .allowsHitTesting(false)
+                .overlay(alignment: .top) { controls }
+        } else {
+            // The mini player's foreground adapts to its interactive glass.
+            backdrop
+                .overlay(alignment: .top) { controls }
+                .appInteractiveGlass(in: shape)
         }
     }
 

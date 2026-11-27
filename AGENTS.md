@@ -220,10 +220,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   On iPad in regular width (`MainTabView.usesPadBar`) the collapsed player is
   `PadPlayerBar`, a floating Liquid Glass bar after Apple Music's iPad bar
   rather than the accessory mini player: Shuffle/Previous/Play/Next/Repeat,
-  the song with a thin progress line, then Favorite, More, Lyrics, Queue and
+  the song's artwork and metadata, then Favorite, More, Lyrics, Queue and
   Devices (fewer actions in narrow bars). Play is a theme-primary circle and
   active modes carry the web player's dot. Lyrics and Queue open Now Playing
-  on that page. Each navigation stack reserves a layout-only `PadPlayerBarSlot`
+  on that page. The bar's controls sit above a separate glass backdrop that
+  stays in place while More or the song context menu is open. Each navigation
+  stack reserves a layout-only `PadPlayerBarSlot`
   (`safeAreaBar` on iOS 26, `safeAreaInset` before), and its `PadPlayerColumnProbe`
   measures the main content column in window coordinates (`UITabBarController.contentLayoutGuide`
   on iOS 26+, `safeAreaLayoutGuide` earlier) so `PlayerAccessoryLayout` stays

@@ -274,12 +274,13 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   content column, after Apple Music's iPad bar but in Aonsoku's own colors.
   From the left: Shuffle, Previous, a theme-primary Play circle, Next and
   Repeat (active modes in the primary color with the web player's dot); the
-  cover, title and artist with a thin primary progress line; then Favorite,
+  cover, title and artist; then Favorite,
   More, Lyrics, Queue and Devices. Narrow bars drop Favorite and Devices
   (Devices stays while another device is controlled), and bars under 560pt
   also drop Shuffle and Repeat. Tapping the song opens Now Playing; Lyrics
-  and Queue open it on that page; the song's context menu matches the mini
-  player's. Each navigation stack reserves a layout-only `PadPlayerBarSlot`
+  and Queue open it on that page. The song's context menu matches the mini
+  player's. The glass backdrop stays in place while either menu is open.
+  Each navigation stack reserves a layout-only `PadPlayerBarSlot`
   (`safeAreaBar` on iOS 26, so content gets the scroll edge effect;
   `safeAreaInset` earlier) and `PadPlayerColumnProbe` measures the main content
   column in window coordinates (`UITabBarController.contentLayoutGuide` on
@@ -290,9 +291,9 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   the bar never draws over the sidebar. The UIKit sidebar delegate and the
   earlier split view's column visibility report through
   `PadNavigationChromeState`.
-  The presentation host draws the bar inside the same glass surface, background
-  and single cover as the mini player, so opening and closing morph between
-  the capsule and the full screen in the same way. `PadPlayerBarLayout` is the
+  The presentation host draws the bar's controls above the glass surface.
+  The bar uses the same surface and cover transition as the mini player to
+  morph between the capsule and the full screen. `PadPlayerBarLayout` is the
   one geometry source for the bar and the cover's compact destination.
   On iOS 26+, `PadTabBarController` removes the bottom accessory at regular
   width and supplies it for the mini player at compact width.
