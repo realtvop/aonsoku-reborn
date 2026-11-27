@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 
-import { vi } from "vitest";
+import { afterEach, vi } from "vitest";
 
 const localStorageMap = new Map<string, string>();
 const localStorageMock: Storage = {
@@ -21,3 +21,7 @@ const localStorageMock: Storage = {
 };
 
 vi.stubGlobal("localStorage", localStorageMock);
+
+afterEach(() => {
+  localStorageMap.clear();
+});
