@@ -5,8 +5,14 @@ import UIKit
 /// Owns the process-level hooks that SwiftUI does not expose: background
 /// task registration, background URLSession relaunches, termination and
 /// the navigation bar typeface.
-final class AppDelegate: NSObject, UIApplicationDelegate {
+final class AppDelegate: UIResponder, UIApplicationDelegate {
     private var services: AppServices { .shared }
+
+    override func buildMenu(with builder: UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        guard builder.system == .main else { return }
+        builder.remove(menu: .format)
+    }
 
     func application(
         _ application: UIApplication,

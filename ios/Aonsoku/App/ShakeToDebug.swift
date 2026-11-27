@@ -5,6 +5,7 @@ import UIKit
 
 extension Notification.Name {
     static let deviceDidShake = Notification.Name("github.realtvop.aonsoku.deviceDidShake")
+    static let openDebugPanel = Notification.Name("github.realtvop.aonsoku.openDebugPanel")
 }
 
 extension UIWindow {
@@ -17,7 +18,8 @@ extension UIWindow {
 }
 
 /// Presents the native player debug panel (Playback / Info / Logs) when the
-/// device is shaken, matching the previous host's developer entry point.
+/// device is shaken or triggered from the menu bar, matching the previous
+/// host's developer entry point.
 private struct ShakeToDebugModifier: ViewModifier {
     @State private var isPresented = false
 
@@ -25,6 +27,9 @@ private struct ShakeToDebugModifier: ViewModifier {
         WithPerceptionTracking {
             content
                 .onReceive(NotificationCenter.default.publisher(for: .deviceDidShake)) { _ in
+                    isPresented = true
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .openDebugPanel)) { _ in
                     isPresented = true
                 }
                 .sheet(isPresented: $isPresented) {

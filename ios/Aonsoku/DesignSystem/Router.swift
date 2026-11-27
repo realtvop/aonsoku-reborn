@@ -133,6 +133,7 @@ final class Router {
     var paths: [AppTab: [AppRoute]] = [:]
     /// The destinations available in the current regular-width iPad sidebar.
     var sidebarDestinations: Set<AppTab> = []
+    var isSidebarShown = false
     private var sidebarReturnOrigins: [SidebarReturnOrigin] = []
     /// Settings pages pushed in the account sheet.
     var accountPath: [SettingsPage] = []

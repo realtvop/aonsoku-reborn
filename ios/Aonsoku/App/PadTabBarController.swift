@@ -73,6 +73,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private var sidebarTitleBand: ClosedRange<CGFloat>?
         private weak var observedNavigationBar: UINavigationBar?
         private var navigationBarObservations: [NSKeyValueObservation] = []
+        private weak var controller: UITabBarController?
+        private var sidebarToggleObserver: NSObjectProtocol?
 
         private struct WeakViewBox {
             weak var view: UIView?
@@ -83,9 +85,31 @@ struct PadTabBarController: UIViewControllerRepresentable {
 
         init(_ configuration: PadTabBarController) {
             self.configuration = configuration
+            super.init()
+            sidebarToggleObserver = NotificationCenter.default.addObserver(
+                forName: .togglePadSidebar,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.toggleSidebar()
+                }
+            }
+        }
+
+        deinit {
+            if let sidebarToggleObserver {
+                NotificationCenter.default.removeObserver(sidebarToggleObserver)
+            }
+        }
+
+        private func toggleSidebar() {
+            guard let controller, !isCompact(in: controller) else { return }
+            controller.sidebar.isHidden.toggle()
         }
 
         func update(_ controller: UITabBarController, from configuration: PadTabBarController) {
+            self.controller = controller
             let languageChanged = self.configuration.language != configuration.language
             self.configuration = configuration
             isSynchronizing = true
@@ -427,6 +451,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private func publishSidebarState(in controller: UITabBarController) {
             let shown = isSidebarShown(in: controller)
             if configuration.padChrome.isSidebarShown != shown { configuration.padChrome.isSidebarShown = shown }
+            if router.isSidebarShown != shown { router.isSidebarShown = shown }
             if shown, configuration.padChrome.homeScrollOffset != 0 { configuration.padChrome.homeScrollOffset = 0 }
         }
 

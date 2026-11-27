@@ -137,7 +137,12 @@ struct MainTabView: View {
                     }
                 }
                 .appOnChange(of: columnVisibility, initial: true) { _, visibility in
-                    padChrome.isSidebarShown = visibility == .all || visibility == .doubleColumn
+                    let shown = visibility == .all || visibility == .doubleColumn
+                    padChrome.isSidebarShown = shown
+                    router.isSidebarShown = shown
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .togglePadSidebar)) { _ in
+                    columnVisibility = padChrome.isSidebarShown ? .detailOnly : .all
                 }
             } else {
                 TabView(selection: selection) {
