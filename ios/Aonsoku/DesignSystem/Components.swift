@@ -1139,7 +1139,7 @@ struct PlayButton: View {
             Button(action: action) {
                 Label(label, systemImage: "play.fill")
                     .labelStyle(.titleAndIcon)
-                    .font(.headline)
+                    .font(.title3.weight(.semibold))
                     .foregroundStyle(theme.palette.primaryForeground)
                     .lineLimit(1)
                     .frame(minWidth: 112, minHeight: 30)
@@ -1147,6 +1147,8 @@ struct PlayButton: View {
             .appGlassButtonStyle(prominent: true)
             .buttonBorderShape(.capsule)
             .controlSize(.large)
+            .contentShape(.hoverEffect, Capsule())
+            .hoverEffect(.lift)
         }
     }
 }
