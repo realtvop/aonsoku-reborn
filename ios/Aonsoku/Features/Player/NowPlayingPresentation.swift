@@ -80,6 +80,7 @@ nonisolated struct PlayerAccessoryLayout: Equatable {
 @available(iOS 26, *)
 struct PlayerAccessorySlot: View {
     var publishes = true
+    var usesUIKitPlacement = false
 
     @Environment(PlayerPresentationState.self) private var presentation
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
@@ -91,7 +92,7 @@ struct PlayerAccessorySlot: View {
                 .background {
                     WithPerceptionTracking {
                         PlayerAccessoryLayoutReader(
-                            isInline: placement == .inline,
+                            isInline: usesUIKitPlacement ? nil : placement == .inline,
                             isEnabled: publishes,
                             // Interpolate minimization only from this accessory's own
                             // frames, never from the iPad bar's.
@@ -115,7 +116,8 @@ struct PlayerAccessorySlot: View {
 /// bottomAccessory.contentView's immediate host, never the tab bar itself.
 @available(iOS 26, *)
 private struct PlayerAccessoryLayoutReader: UIViewRepresentable {
-    var isInline: Bool
+    /// SwiftUI supplies the placement for its TabView. UIKit supplies a view trait.
+    var isInline: Bool?
     var isEnabled: Bool
     var previousLayout: PlayerAccessoryLayout?
     var onChange: (PlayerAccessoryLayout) -> Void
@@ -138,6 +140,7 @@ private struct PlayerAccessoryLayoutReader: UIViewRepresentable {
 
     final class MarkerView: UIView {
         private var isInline: Bool
+        private var swiftUIPlacement: Bool?
         private var isEnabled: Bool
         private var onChange: (PlayerAccessoryLayout) -> Void
         private var updateLink: UIUpdateLink?
@@ -150,15 +153,16 @@ private struct PlayerAccessoryLayoutReader: UIViewRepresentable {
         private var startProgress: CGFloat = 0
 
         init(
-            isInline: Bool, isEnabled: Bool, previousLayout: PlayerAccessoryLayout?,
+            isInline: Bool?, isEnabled: Bool, previousLayout: PlayerAccessoryLayout?,
             onChange: @escaping (PlayerAccessoryLayout) -> Void
         ) {
-            self.isInline = isInline
+            self.isInline = isInline ?? false
+            swiftUIPlacement = isInline
             self.isEnabled = isEnabled
             self.onChange = onChange
             lastLayout = previousLayout
             startWidth = previousLayout?.frame.width ?? 0
-            startProgress = previousLayout?.compactProgress ?? (isInline ? 1 : 0)
+            startProgress = previousLayout?.compactProgress ?? (self.isInline ? 1 : 0)
             super.init(frame: .zero)
             isUserInteractionEnabled = false
         }
@@ -166,7 +170,7 @@ private struct PlayerAccessoryLayoutReader: UIViewRepresentable {
         required init?(coder: NSCoder) { nil }
 
         func update(
-            isInline: Bool, isEnabled: Bool,
+            isInline: Bool?, isEnabled: Bool,
             onChange: @escaping (PlayerAccessoryLayout) -> Void
         ) {
             self.onChange = onChange
@@ -174,6 +178,12 @@ private struct PlayerAccessoryLayoutReader: UIViewRepresentable {
                 self.isEnabled = isEnabled
                 needsReport = isEnabled
             }
+            swiftUIPlacement = isInline
+            updatePlacement()
+        }
+
+        private func updatePlacement() {
+            let isInline = swiftUIPlacement ?? (traitCollection.tabAccessoryEnvironment == .inline)
             guard self.isInline != isInline else { return }
             startWidth = lastLayout?.frame.width ?? bounds.width
             startProgress = lastLayout?.compactProgress ?? (self.isInline ? 1 : 0)
@@ -207,6 +217,7 @@ private struct PlayerAccessoryLayoutReader: UIViewRepresentable {
         private func reportPresentationLayout() {
             guard isEnabled, let window, let accessoryContent,
                   isDescendant(of: accessoryContent), !bounds.isEmpty else { return }
+            updatePlacement()
             // Walk each ancestor's presentation transform. The layout-only
             // accessory is hidden, so its own presentation layer can be nil
             // while an ancestor is still animating its bounds or position.

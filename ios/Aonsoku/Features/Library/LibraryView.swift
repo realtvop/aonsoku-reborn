@@ -25,7 +25,9 @@ struct LibraryView: View {
                         ForEach(categories) { category in
                             WithPerceptionTracking {
                                 Button {
-                                    router.navigate(to: route(for: category))
+                                    if let route = category.tab.sidebarRoute(preferences: app.services.preferences) {
+                                        router.navigate(to: route)
+                                    }
                                 } label: {
                                     LibraryRow(title: t(category.titleKey)) {
                                         IconTile(systemImage: category.symbol)
@@ -116,28 +118,12 @@ struct LibraryView: View {
     }
 
     private var categories: [LibraryCategory] {
-        LibraryCategory.allCases.filter { category in
-            category != .radios || !settings.settings.content.hideRadiosSection
-        }
-    }
-
-    /// Albums open with the order the user picked last time, read when the
-    /// row is tapped so a change made in the list is never stale.
-    private func route(for category: LibraryCategory) -> AppRoute {
-        switch category {
-        case .artists: .artists
-        case .albums: .albums(AlbumListPreference.load(app.services.preferences))
-        case .songs: .songs(SongListQuery())
-        case .genres: .genres
-        case .favorites: .favorites
-        case .radios: .radios
-        case .downloads: .downloads
-        }
+        LibraryCategory.visible(hideRadios: settings.settings.content.hideRadiosSection)
     }
 }
 
 /// The web's mobile library order, with Genres and Downloaded added.
-private enum LibraryCategory: String, CaseIterable, Identifiable {
+enum LibraryCategory: String, CaseIterable, Identifiable {
     case artists
     case songs
     case albums
@@ -147,6 +133,22 @@ private enum LibraryCategory: String, CaseIterable, Identifiable {
     case downloads
 
     var id: String { rawValue }
+
+    static func visible(hideRadios: Bool) -> [Self] {
+        allCases.filter { $0 != .radios || !hideRadios }
+    }
+
+    var tab: AppTab {
+        switch self {
+        case .artists: .artists
+        case .songs: .songs
+        case .albums: .albums
+        case .favorites: .favorites
+        case .genres: .genres
+        case .radios: .radios
+        case .downloads: .downloads
+        }
+    }
 
     var titleKey: String {
         switch self {

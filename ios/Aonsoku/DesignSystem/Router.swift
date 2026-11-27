@@ -6,6 +6,32 @@ enum AppTab: Hashable {
     case home
     case library
     case search
+    case artists
+    case songs
+    case albums
+    case favorites
+    case genres
+    case radios
+    case downloads
+    case playlist(id: String)
+
+    var isSidebarOnly: Bool {
+        self != .home && self != .library && self != .search
+    }
+
+    func sidebarRoute(preferences: PreferencesService) -> AppRoute? {
+        switch self {
+        case .home, .library, .search: nil
+        case .artists: .artists
+        case .songs: .songs(SongListQuery())
+        case .albums: .albums(AlbumListPreference.load(preferences))
+        case .favorites: .favorites
+        case .genres: .genres
+        case .radios: .radios
+        case .downloads: .downloads
+        case let .playlist(id): .playlist(id: id)
+        }
+    }
 }
 
 /// Pushed destinations, shared by every tab's navigation stack.
@@ -91,9 +117,8 @@ final class Router {
     }
 
     var selectedTab: AppTab = .home
-    var homePath: [AppRoute] = []
-    var libraryPath: [AppRoute] = []
-    var searchPath: [AppRoute] = []
+    private(set) var lastLibraryTab: AppTab = .albums
+    var paths: [AppTab: [AppRoute]] = [:]
     /// Settings pages pushed in the account sheet.
     var accountPath: [SettingsPage] = []
     var isNowPlayingPresented = false
@@ -109,16 +134,22 @@ final class Router {
         return .root
     }
 
+    func path(for tab: AppTab) -> [AppRoute] {
+        paths[tab, default: []]
+    }
+
+    func binding(for tab: AppTab) -> Binding<[AppRoute]> {
+        Binding(get: { self.path(for: tab) }, set: { self.paths[tab] = $0 })
+    }
+
+    var currentPath: [AppRoute] { path(for: selectedTab) }
+
     /// Pushes `route` on the selected tab, closing anything presented.
     func navigate(to route: AppRoute) {
         sheet = nil
         isNowPlayingPresented = false
         isAccountPresented = false
-        switch selectedTab {
-        case .home: homePath.append(route)
-        case .library: libraryPath.append(route)
-        case .search: searchPath.append(route)
-        }
+        paths[selectedTab, default: []].append(route)
     }
 
     func presentNowPlaying() {
@@ -142,26 +173,37 @@ final class Router {
     /// Pops every tab back to before the first route matching `isRemoved`,
     /// after the item it shows was deleted.
     func dismissRoutes(where isRemoved: (AppRoute) -> Bool) {
-        func truncate(_ path: inout [AppRoute]) {
+        for (tab, path) in paths {
+            if case let .playlist(id) = tab, isRemoved(.playlist(id: id)) {
+                paths.removeValue(forKey: tab)
+                continue
+            }
             if let index = path.firstIndex(where: isRemoved) {
-                path.removeSubrange(index...)
+                paths[tab] = Array(path[..<index])
             }
         }
-        truncate(&homePath)
-        truncate(&libraryPath)
-        truncate(&searchPath)
+        if case let .playlist(id) = selectedTab, isRemoved(.playlist(id: id)) {
+            paths.removeValue(forKey: selectedTab)
+            selectedTab = .home
+        }
     }
 
     /// Selecting the selected tab again returns it to its root.
     func select(_ tab: AppTab) {
-        if tab == selectedTab {
-            switch tab {
-            case .home: homePath.removeAll()
-            case .library: libraryPath.removeAll()
-            case .search: searchPath.removeAll()
-            }
+        if tab == selectedTab { paths.removeValue(forKey: tab) }
+        if LibraryCategory.allCases.contains(where: { $0.tab == tab }), lastLibraryTab != tab {
+            lastLibraryTab = tab
         }
-        selectedTab = tab
+        if selectedTab != tab { selectedTab = tab }
+    }
+
+    /// Keep the sidebar destination and its detail pages visible in compact Library.
+    func adaptSelectionForCompact(preferences: PreferencesService) {
+        let oldTab = selectedTab
+        guard let route = oldTab.sidebarRoute(preferences: preferences) else { return }
+        paths[.library] = [route] + path(for: oldTab)
+        paths.removeValue(forKey: oldTab)
+        selectedTab = .library
     }
 
     /// Clears everything on sign-out.
@@ -171,11 +213,10 @@ final class Router {
         playlistSongRemoval = nil
         isNowPlayingPresented = false
         isAccountPresented = false
-        homePath.removeAll()
-        libraryPath.removeAll()
-        searchPath.removeAll()
+        paths.removeAll()
         accountPath.removeAll()
         selectedTab = .home
+        lastLibraryTab = .albums
     }
 }
 
@@ -196,7 +237,7 @@ extension View {
     }
 }
 
-private struct RouteView: View {
+struct RouteView: View {
     let route: AppRoute
 
     var body: some View {

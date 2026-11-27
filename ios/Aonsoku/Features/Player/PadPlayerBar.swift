@@ -52,14 +52,11 @@ nonisolated struct PadPlayerBarLayout: Equatable {
 struct PadPlayerBarSlot: View {
     let isActive: Bool
     var bottomPadding: CGFloat = 4
-    /// Whether the split view's sidebar shows, before iOS 26. Nil reads the
-    /// iOS 26 tab view's sidebar from UIKit instead.
-    var splitSidebarShown: Bool?
 
     @Environment(PlayerPresentationState.self) private var presentation
+    @Environment(PadNavigationChromeState.self) private var padChrome
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var column = CGRect.zero
-    @State private var tabSidebarShown = false
 
     var body: some View {
         WithPerceptionTracking {
@@ -81,21 +78,14 @@ struct PadPlayerBarSlot: View {
                     column = rect
                     publish()
                 }
-                .background {
-                    if splitSidebarShown == nil, #available(iOS 26, *) {
-                        TabSidebarReader { tabSidebarShown = $0 }
-                    }
-                }
                 .appOnChange(of: isActive, initial: true) { publish() }
-                .appOnChange(of: isSidebarShown) { publish() }
+                .appOnChange(of: padChrome.isSidebarShown) { publish() }
                 .padding(.top, 8)
                 .padding(.bottom, bottomPadding)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
     }
-
-    private var isSidebarShown: Bool { splitSidebarShown ?? tabSidebarShown }
 
     private func publish() {
         guard isActive, column.width > 0, column.height > 0 else { return }
@@ -109,7 +99,7 @@ struct PadPlayerBarSlot: View {
             style: .bar,
             // A sidebar floating over the page leaves the column where it
             // was, from the window's leading edge; one beside the page does not.
-            isCovered: isSidebarShown && column.minX < 1
+            isCovered: padChrome.isSidebarShown && column.minX < 1
         )
         let previous = presentation.accessory
         guard previous != layout else { return }
@@ -117,62 +107,6 @@ struct PadPlayerBarSlot: View {
             withAnimation(.spring(duration: 0.35, bounce: 0)) { presentation.accessory = layout }
         } else {
             presentation.accessory = layout
-        }
-    }
-}
-
-/// Whether the iOS 26 tab view's sidebar shows. UIKit announces no change
-/// to it, so a passive update link reads it on frames the window renders
-/// anyway, such as the sidebar's own slide; it never drives a display loop.
-@available(iOS 26, *)
-private struct TabSidebarReader: UIViewRepresentable {
-    var onChange: (Bool) -> Void
-
-    func makeUIView(context: Context) -> ReaderView { ReaderView(onChange: onChange) }
-
-    func updateUIView(_ view: ReaderView, context: Context) { view.onChange = onChange }
-
-    static func dismantleUIView(_ view: ReaderView, coordinator: ()) { view.stop() }
-
-    final class ReaderView: UIView {
-        var onChange: (Bool) -> Void
-        private weak var tabs: UITabBarController?
-        private var link: UIUpdateLink?
-        private var isShown = false
-
-        init(onChange: @escaping (Bool) -> Void) {
-            self.onChange = onChange
-            super.init(frame: .zero)
-            isUserInteractionEnabled = false
-        }
-
-        required init?(coder: NSCoder) { nil }
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            stop()
-            guard window != nil else { return }
-            tabs = sequence(first: self as UIResponder, next: \.next)
-                .lazy.compactMap { $0 as? UITabBarController }.first
-            guard tabs != nil else { return }
-            let link = UIUpdateLink(view: self) { [weak self] _, _ in self?.read() }
-            link.isEnabled = true
-            self.link = link
-            // Report outside the SwiftUI update that inserted this view.
-            DispatchQueue.main.async { [weak self] in self?.read() }
-        }
-
-        func stop() {
-            link?.isEnabled = false
-            link = nil
-        }
-
-        private func read() {
-            guard let tabs else { return }
-            let shown = !tabs.sidebar.isHidden
-            guard shown != isShown else { return }
-            isShown = shown
-            onChange(shown)
         }
     }
 }

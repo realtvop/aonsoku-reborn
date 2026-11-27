@@ -7,27 +7,53 @@ import UIKit
 struct MainTabView: View {
     @State private var presentation = PlayerPresentationState()
     @State private var padChrome = PadNavigationChromeState()
-    /// Whether the window has a bottom inset: the home indicator, or the keyboard.
-    @State private var hasBottomInset = true
+    @State private var windowState = TabWindowState()
     /// The split view's sidebar before iOS 26, which floats over the page in portrait.
     @State private var columnVisibility = NavigationSplitViewVisibility.automatic
+    @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
     @Environment(PlayerStore.self) private var player
+    @Environment(PlaylistsStore.self) private var playlists
     @Environment(SettingsStore.self) private var settings
     @Environment(Localizer.self) private var t
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         WithPerceptionTracking {
             @Perception.Bindable var router = router
             Group {
-                if #available(iOS 26, *) { modernTabs }
-                else { legacyNavigation }
+                if #available(iOS 26, *) {
+                    if isPad {
+                        PadTabBarController(
+                            app: app, router: router, presentation: presentation, padChrome: padChrome,
+                            selectedTab: router.selectedTab, isCompact: sizeClass == .compact,
+                            usesPadBar: usesPadBar, windowState: windowState,
+                            categories: libraryCategories, playlists: playlists.playlists,
+                            language: t.language
+                        )
+                    } else {
+                        modernTabs
+                    }
+                } else {
+                    legacyNavigation
+                }
             }
-            .onGeometryChange(for: Bool.self, of: { $0.safeAreaInsets.bottom > 0 }) { hasBottomInset = $0 }
+            .onGeometryChange(for: Bool.self, of: { $0.safeAreaInsets.bottom > 0 }) {
+                windowState.hasBottomInset = $0
+            }
             .environment(presentation)
             .padNavigationChromeHost(padChrome)
             .nowPlayingPresentation(presentation)
+            .task { await playlists.loadIfNeeded() }
+            .appOnChange(of: scenePhase, initial: true) { _, phase in
+                if isPad { windowState.scenePhase = phase }
+            }
+            .appOnChange(of: sizeClass, initial: true) { _, sizeClass in
+                if isPad, sizeClass == .compact {
+                    router.adaptSelectionForCompact(preferences: app.services.preferences)
+                }
+            }
             .sheet(isPresented: $router.isAccountPresented) {
                 WithPerceptionTracking { AccountView() }
             }
@@ -56,13 +82,38 @@ struct MainTabView: View {
 
     private var legacyNavigation: some View {
         WithPerceptionTracking {
-            if sizeClass == .regular {
+            if usesPadBar {
                 NavigationSplitView(columnVisibility: $columnVisibility) {
                     WithPerceptionTracking {
                         List(selection: sidebarSelection) {
                             Label(t("sidebar.home"), systemImage: "house.fill").tag(AppTab.home)
-                            Label(t("sidebar.library"), systemImage: "books.vertical.fill").tag(AppTab.library)
                             Label(t("sidebar.miniSearch"), systemImage: "magnifyingglass").tag(AppTab.search)
+                            Section(t("sidebar.library")) {
+                                ForEach(libraryCategories) { category in
+                                    WithPerceptionTracking {
+                                        Label(t(category.titleKey), systemImage: category.symbol).tag(category.tab)
+                                    }
+                                }
+                            }
+                            Section {
+                                ForEach(playlists.playlists) { playlist in
+                                    Label(playlist.name, systemImage: "music.note.list")
+                                        .contextMenu { PlaylistMenuItems(playlist: playlist) }
+                                        .tag(AppTab.playlist(id: playlist.id))
+                                }
+                            } header: {
+                                HStack {
+                                    Text(t("sidebar.playlists"))
+                                    Spacer()
+                                    Button {
+                                        router.present(.createPlaylist(songs: []))
+                                    } label: {
+                                        Image(systemName: "plus")
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(t("options.playlist.create"))
+                                }
+                            }
                         }
                         .listStyle(.sidebar)
                         .scrollContentBackground(.hidden)
@@ -71,12 +122,11 @@ struct MainTabView: View {
                     }
                 } detail: {
                     WithPerceptionTracking {
-                        switch router.selectedTab {
-                        case .home: home
-                        case .library: library
-                        case .search: search
-                        }
+                        tabStack(router.selectedTab).id(router.selectedTab)
                     }
+                }
+                .appOnChange(of: columnVisibility, initial: true) { _, visibility in
+                    padChrome.isSidebarShown = visibility == .all || visibility == .doubleColumn
                 }
             } else {
                 TabView(selection: selection) {
@@ -88,57 +138,24 @@ struct MainTabView: View {
         }
     }
 
-    private var home: some View {
-        WithPerceptionTracking {
-            @Perception.Bindable var router = router
-            NavigationStack(path: $router.homePath) {
-                HomeView().appDestinations()
-            }
-            .playerAccessorySlot(playerSlot(for: .home))
-        }
+    private var home: some View { tabStack(.home) }
+    private var library: some View { tabStack(.library) }
+    private var search: some View { tabStack(.search) }
+
+    private func tabStack(_ tab: AppTab) -> AppTabStack {
+        AppTabStack(tab: tab, windowState: windowState)
     }
 
-    private var library: some View {
-        WithPerceptionTracking {
-            @Perception.Bindable var router = router
-            NavigationStack(path: $router.libraryPath) {
-                LibraryView().appDestinations()
-            }
-            .playerAccessorySlot(playerSlot(for: .library))
-        }
+    private var libraryCategories: [LibraryCategory] {
+        LibraryCategory.visible(hideRadios: settings.settings.content.hideRadiosSection)
     }
 
-    private var search: some View {
-        WithPerceptionTracking {
-            @Perception.Bindable var router = router
-            NavigationStack(path: $router.searchPath) {
-                SearchView().appDestinations()
-            }
-            .playerAccessorySlot(playerSlot(for: .search))
-        }
-    }
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     /// iPad in regular width floats its own player bar over the content
     /// column, as Apple Music does, instead of using the tab bar accessory.
     private var usesPadBar: Bool {
-        UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular
-    }
-
-    /// Keeps the bar off the screen edge on iPads without a home indicator.
-    private var padBarBottomPadding: CGFloat { hasBottomInset ? 4 : 12 }
-
-    private func playerSlot(for tab: AppTab) -> PlayerSlotContent {
-        PlayerSlotContent(
-            isActive: router.selectedTab == tab, usesPadBar: usesPadBar,
-            bottomPadding: padBarBottomPadding, splitSidebarShown: splitSidebarShown
-        )
-    }
-
-    /// Before iOS 26 the split view reports its sidebar. Nil has the slot
-    /// read the iOS 26 tab view's sidebar from UIKit.
-    private var splitSidebarShown: Bool? {
-        if #available(iOS 26, *) { return nil }
-        return columnVisibility == .all || columnVisibility == .doubleColumn
+        isPad && sizeClass == .regular
     }
 
     private var selection: Binding<AppTab> {
@@ -147,6 +164,54 @@ struct MainTabView: View {
 
     private var sidebarSelection: Binding<AppTab?> {
         Binding(get: { router.selectedTab }, set: { if let tab = $0 { router.select(tab) } })
+    }
+}
+
+/// Window values shared with the separately hosted iPad tab content.
+@MainActor
+@Perceptible
+final class TabWindowState {
+    var hasBottomInset = true
+    var scenePhase: ScenePhase = .inactive
+}
+
+/// Shared by the SwiftUI tab and split views and by each UIKit tab's host.
+struct AppTabStack: View {
+    let tab: AppTab
+    let windowState: TabWindowState
+    @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
+    @Environment(PadNavigationChromeState.self) private var padChrome
+
+    var body: some View {
+        WithPerceptionTracking {
+            // Track path mutations on iOS 16, where the binding is read by NavigationStack.
+            let _ = router.path(for: tab)
+            NavigationStack(path: router.binding(for: tab)) {
+                WithPerceptionTracking {
+                    root.appDestinations()
+                }
+            }
+            .playerAccessorySlot(
+                PlayerSlotContent(
+                    isActive: router.selectedTab == tab, usesPadBar: padChrome.isPadRegular,
+                    bottomPadding: windowState.hasBottomInset ? 4 : 12
+                )
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var root: some View {
+        switch tab {
+        case .home: HomeView()
+        case .library: LibraryView()
+        case .search: SearchView()
+        default:
+            if let route = tab.sidebarRoute(preferences: app.services.preferences) {
+                RouteView(route: route)
+            }
+        }
     }
 }
 
@@ -194,15 +259,11 @@ private struct PlayerSlotContent: View {
     let isActive: Bool
     let usesPadBar: Bool
     let bottomPadding: CGFloat
-    let splitSidebarShown: Bool?
 
     var body: some View {
         WithPerceptionTracking {
             if usesPadBar {
-                PadPlayerBarSlot(
-                    isActive: isActive, bottomPadding: bottomPadding,
-                    splitSidebarShown: splitSidebarShown
-                )
+                PadPlayerBarSlot(isActive: isActive, bottomPadding: bottomPadding)
             } else if #available(iOS 26, *) {
                 EmptyView()
             } else {

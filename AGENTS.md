@@ -179,19 +179,20 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   theme-colored separators aligned with their titles and full-width lines at
   each song list's start and end; album headers,
   disc labels, loading states and recommendations hide their separators.
-  On iOS 26, `MainTabView` uses the system tab bar, a fixed search-role tab and the
-  native bottom accessory for a layout-only `PlayerAccessorySlot`. Search stays separate from the
-  other tabs; minimization and transitions are system-owned. `SearchView`
-  owns its text/query state and native `searchable` field, using the system's
-  default placement and activation behavior. On iOS 26 the system owns the
-  search-role tab, bottom accessory and tab-bar minimization. Earlier systems
-  use classic tabs on phones and NavigationSplitView on iPad, with a layout-only
-  mini-player inset inside each navigation stack. Only the selected stack
-  publishes its compact artwork destination; the presentation host and single
-  artwork remain shared. Search uses the older system's native field placement.
-  Typing debounces and submitting
-  searches immediately. Keep `searchable` scoped to `SearchView` so other
-  tabs do not gain a search field. iPad keeps the adaptable sidebar.
+  On iOS 26, iPhone keeps the SwiftUI Home, Library and search-role tabs,
+  scroll-down minimization and the native bottom accessory. iPad uses
+  `PadTabBarController` in UIKit sidebar mode. Home, the Library overview and
+  Search appear in the top tab bar and in compact windows. The sidebar has
+  Library category and playlist sections. Opening it from the Library tab
+  selects the last Library category before hiding the overview row.
+  Playlist tabs and their hosting controllers are cached by playlist ID.
+  Earlier iPads use the same sections in a regular-width NavigationSplitView.
+  Earlier iPhones and compact windows use classic tabs with layout-only
+  mini-player insets. `Router` stores a separate path per tab and transfers
+  a selected sidebar destination and its pushed routes to Library when an
+  iPad window becomes compact. Only the selected stack publishes the artwork
+  destination. `SearchView` owns its text/query state and native `searchable`
+  field. Typing debounces and submitting searches immediately.
   `MainTabView` hosts `PadNavigationChromeState` outside the navigation stacks.
   On regular-width iPad, its material overlay uses the root's top safe-area
   inset and sits beneath Now Playing. Pages can opt into transparent navigation
@@ -208,11 +209,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   about two thirds of its width (600–900pt). The column excludes a sidebar
   beside the page, which may only inset the page's safe area. While a sidebar
   floats over the page (portrait), the layout is `isCovered` and the bar drops
-  below the window: iOS 26 reads `UITabBarController.sidebar.isHidden` with a
-  passive `UIUpdateLink` (`TabSidebarReader`; UIKit announces no change), and
-  earlier systems read the split view's column visibility. iOS 26.1+ disables the bottom
-  accessory there; on 26.0 it stays hidden and its reader stays silent.
-  Compact iPad windows keep the accessory mini player. `PadPlayerBarLayout`
+  below the window. UIKit's sidebar delegate and the legacy split view's
+  column visibility both report through `PadNavigationChromeState`.
+  On iOS 26 and later, the UIKit controller supplies a layout-only
+  `PlayerAccessorySlot` in compact width and removes the accessory in regular
+  width. `PadPlayerBarLayout`
   is the bar's only geometry source: the bar and the presentation host's
   compact artwork frame both read it, never a measured view.
   `NowPlayingPresentation` keeps the full-screen player in the same view
