@@ -1,0 +1,44 @@
+name: coordination server
+
+on:
+  push:
+    paths:
+      - "coordination-server/**"
+      - ".github/workflows/coordination-server.yml"
+  pull_request:
+    paths:
+      - "coordination-server/**"
+      - ".github/workflows/coordination-server.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: coordination-server
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry and build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            coordination-server/target/
+          key: ${{ runner.os }}-cargo-coordination-server-${{ hashFiles('coordination-server/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-coordination-server-
+
+      - name: Run Rust unit and integration tests
+        run: cargo test
