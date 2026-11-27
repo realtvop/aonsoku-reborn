@@ -60,8 +60,9 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                     Button { history.clear() } label: {
                                         Text(t("generic.clear"))
                                             .frame(minWidth: 44, minHeight: 44)
-                                            .contentShape(.rect)
+                                            .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 8, style: .continuous))
                                     }
+                                    .hoverEffect(.highlight)
                                 }
                                 .queuePinnedHeader(isVisible: rowsAreVisible)
                             }
@@ -415,9 +416,10 @@ private struct QueueSongRow: View {
                             .accessibilityHidden(true)
                     }
                 }
-                .contentShape(.rect)
+                .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .buttonStyle(.touchFeedback)
+            .hoverEffect(.highlight)
         }
     }
 }
@@ -482,11 +484,12 @@ private struct QueueModeToggle: View {
                     .padding(.vertical, 8)
                     .frame(minWidth: 120)
                     .background(.white.opacity(isOn ? 0.92 : 0.12), in: .capsule)
-                    .contentShape(.capsule)
+                    .contentShape([.interaction, .hoverEffect], Capsule())
             }
             .buttonStyle(.pressable)
             .accessibilityAddTraits(isOn ? .isSelected : [])
             .accessibilityHint(hint)
+            .help(hint)
             .animation(.smooth(duration: 0.25), value: isOn)
             .haptic(.selection, trigger: feedback)
         }

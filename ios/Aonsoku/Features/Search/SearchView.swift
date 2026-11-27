@@ -338,9 +338,12 @@ private struct FullWidthSearchBar: View {
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .themeForeground(.mutedForeground)
+                            .contentShape([.interaction, .hoverEffect], Circle())
                     }
                     .buttonStyle(.plain)
+                    .hoverEffect(.highlight)
                     .accessibilityLabel(t("generic.clear"))
+                    .help(t("generic.clear"))
                 }
             }
             .padding(.horizontal, 14)

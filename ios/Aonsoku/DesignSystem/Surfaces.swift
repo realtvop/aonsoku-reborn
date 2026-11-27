@@ -26,7 +26,7 @@ private struct CardSurfaceModifier: ViewModifier {
                         shape.strokeBorder(theme.palette.border, lineWidth: 1)
                     }
                 }
-                .contentShape(shape)
+                .contentShape([.interaction, .hoverEffect], shape)
         }
     }
 }

@@ -219,6 +219,8 @@ struct RowHighlightStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         WithPerceptionTracking {
             configuration.label
+                .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .hoverEffect(.highlight)
                 .background {
                     WithPerceptionTracking {
                         if configuration.isPressed {

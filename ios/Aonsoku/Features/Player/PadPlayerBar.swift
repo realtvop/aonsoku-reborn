@@ -372,7 +372,8 @@ struct PadPlayerBar: View {
         }
         .padding(.trailing, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .contentShape(.rect)
+        .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .hoverEffect(.highlight)
         .onTapGesture {
             openNowPlaying()
         }
@@ -452,6 +453,7 @@ struct PadPlayerBar: View {
     private var moreMenu: some View {
         let buttonHeight: CGFloat = 44
         let topInset = (PadPlayerBarLayout.height - buttonHeight) / 2 + 8
+        let optionsLabel = t("playlist.buttons.options", ["name": NowPlayingText.title(player, t)])
         return Menu {
             NowPlayingMenuItems()
         } label: {
@@ -459,14 +461,15 @@ struct PadPlayerBar: View {
                 .font(.system(size: 17, weight: .semibold))
                 .frame(width: PadPlayerBarLayout.actionWidth, height: buttonHeight)
                 .contentShape([.interaction, .hoverEffect], Circle())
+                .hoverEffect(.highlight)
                 // Give the system menu a source above the bar without moving the icon.
                 .padding(.top, topInset)
                 .contentShape(.contextMenuPreview, Rectangle())
         }
         .buttonStyle(PadBarButtonStyle())
-        .hoverEffect(.highlight)
         .disabled(!player.hasMedia)
-        .accessibilityLabel(t("playlist.buttons.options", ["name": NowPlayingText.title(player, t)]))
+        .accessibilityLabel(optionsLabel)
+        .help(optionsLabel)
         .frame(height: buttonHeight, alignment: .bottom)
     }
 

@@ -191,6 +191,10 @@ struct NowPlayingView: View {
             Capsule()
                 .fill(.white.opacity(0.35))
                 .frame(width: 38, height: 5)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .contentShape(.hoverEffect, Capsule())
+                .hoverEffect(.highlight)
                 .frame(maxWidth: .infinity)
                 .frame(height: Self.grabberHeight)
                 .contentShape(.rect)
@@ -216,6 +220,8 @@ struct NowPlayingView: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
                         .appGlass(in: .capsule)
+                        .contentShape(.hoverEffect, Capsule())
+                        .hoverEffect(.highlight)
                     }
                 }
             }
@@ -257,9 +263,10 @@ struct NowPlayingView: View {
             selectPanel(nil)
         } label: {
             PlayerArtworkSlot(location: .header, cornerRadius: 8, shadowRadius: 10)
-                .contentShape(.rect)
+                .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
+        .hoverEffect(.lift)
         .accessibilityLabel(t("fullscreen.playing"))
     }
 
@@ -269,16 +276,19 @@ struct NowPlayingView: View {
             if let song = player.currentSong {
                 NowPlayingFavoriteButton(songId: song.id)
             }
+            let optionsLabel = t("playlist.buttons.options", ["name": NowPlayingText.title(player, t)])
             Menu {
                 NowPlayingMenuItems()
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 22, weight: .semibold))
                     .frame(width: 44, height: 44)
-                    .contentShape(.rect)
+                    .contentShape([.interaction, .hoverEffect], Circle())
             }
             .buttonStyle(.touchFeedback)
-            .accessibilityLabel(t("playlist.buttons.options", ["name": NowPlayingText.title(player, t)]))
+            .hoverEffect(.highlight)
+            .accessibilityLabel(optionsLabel)
+            .help(optionsLabel)
             .disabled(!player.hasMedia)
         }
     }
@@ -372,11 +382,13 @@ struct NowPlayingView: View {
                 .foregroundStyle(isOn ? .black : .white.opacity(0.7))
                 .frame(width: 44, height: 44)
                 .background(.white.opacity(isOn ? 0.92 : 0), in: .circle)
-                .contentShape(.rect)
+                .contentShape([.interaction, .hoverEffect], Circle())
                 .animation(.easeInOut(duration: 0.2), value: isOn)
         }
         .buttonStyle(.touchFeedback)
+        .hoverEffect(.highlight)
         .accessibilityLabel(label)
+        .help(label)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
@@ -547,8 +559,10 @@ private struct ArtistMenu: View {
                 } label: {
                     MarqueeText(text: subtitle)
                         .foregroundStyle(.white.opacity(0.65))
+                        .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(.plain)
+                .hoverEffect(.highlight)
             } else {
                 MarqueeText(text: subtitle)
                     .foregroundStyle(.white.opacity(0.65))
@@ -575,12 +589,14 @@ private struct NowPlayingFavoriteButton: View {
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(isFavorite ? Color.red : Color.white)
                     .frame(width: 44, height: 44)
-                    .contentShape(.rect)
+                    .contentShape([.interaction, .hoverEffect], Circle())
                     .appSymbolTransition()
                     .appSymbolBounce(value: isFavorite)
             }
             .buttonStyle(.touchFeedback)
+            .hoverEffect(.highlight)
             .accessibilityLabel(t(isFavorite ? "options.unlike" : "options.like"))
+            .help(t(isFavorite ? "options.unlike" : "options.like"))
             .haptic(.lightImpact, trigger: isFavorite)
         }
     }
@@ -608,6 +624,8 @@ private struct RemoteControlCapsule: View {
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.tint)
+                    .contentShape(.hoverEffect, Capsule())
+                    .hoverEffect(.highlight)
                 }
                 .font(.footnote.weight(.semibold))
                 .padding(.horizontal, 12)
@@ -634,10 +652,12 @@ private struct DevicesButton: View {
                     .font(.title3.weight(.medium))
                     .foregroundStyle(isRemote ? AnyShapeStyle(.tint) : AnyShapeStyle(.white.opacity(0.7)))
                     .frame(width: 44, height: 44)
-                    .contentShape(.rect)
+                    .contentShape([.interaction, .hoverEffect], Circle())
             }
             .buttonStyle(.touchFeedback)
+            .hoverEffect(.highlight)
             .accessibilityLabel(t("settings.crossDevice.title"))
+            .help(t("settings.crossDevice.title"))
         }
     }
 }

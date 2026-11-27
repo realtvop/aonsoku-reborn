@@ -211,8 +211,10 @@ struct AlbumDetailView: View {
                 }
             } label: {
                 Text(album.artistLine)
+                    .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
             .buttonStyle(.plain)
+            .hoverEffect(.highlight)
             .menuIndicator(.hidden)
             .foregroundStyle(.tint)
         } else if let credit = credits.first, let id = credit.id {
@@ -220,8 +222,10 @@ struct AlbumDetailView: View {
                 router.navigate(to: .artist(id: id, name: credit.name))
             } label: {
                 Text(album.artistLine)
+                    .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
             .buttonStyle(.plain)
+            .hoverEffect(.highlight)
             .foregroundStyle(.tint)
         } else {
             Text(album.artistLine)
@@ -236,8 +240,10 @@ struct AlbumDetailView: View {
                     router.navigate(to: .albums(.byGenre(genre)))
                 } label: {
                     Text(genre.uppercased(with: locale))
+                        .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(.plain)
+                .hoverEffect(.highlight)
             }
             if let year = album.year, year > 0 {
                 if album.primaryGenre != nil {

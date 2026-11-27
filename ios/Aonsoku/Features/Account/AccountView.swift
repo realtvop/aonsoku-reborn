@@ -298,9 +298,12 @@ struct AccountButton: View {
                 router.openSettings()
             } label: {
                 AvatarImage(username: session.account?.username ?? "", size: 32)
+                    .contentShape([.interaction, .hoverEffect], Circle())
             }
             .buttonStyle(.plain)
+            .hoverEffect(.highlight)
             .accessibilityLabel(t("settings.label"))
+            .help(t("settings.label"))
         }
     }
 }
@@ -331,7 +334,7 @@ struct SidebarAccountBar: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .contentShape(.rect)
+                .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(.touchFeedback)
             .hoverEffect(.highlight)

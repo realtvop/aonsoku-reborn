@@ -63,6 +63,7 @@ struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         WithPerceptionTracking {
             configuration.label
+                .hoverEffect(.highlight)
                 .scaleEffect(configuration.isPressed ? 0.97 : 1)
                 .animation(.spring(duration: 0.25), value: configuration.isPressed)
         }
@@ -128,8 +129,10 @@ struct SectionHeader: View {
                             heading
                         }
                         .displayFont(.section)
+                        .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
                     .buttonStyle(.touchFeedback)
+                    .hoverEffect(.highlight)
                     .accessibilityHint(moreTitle ?? t("generic.seeMore"))
                 } else {
                     heading
@@ -185,7 +188,7 @@ struct AlbumTile: View {
                         .themeForeground(.mutedForeground)
                     }
                 }
-                .contentShape(.rect)
+                .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: Layout.artworkRadius, style: .continuous))
             }
             .buttonStyle(.pressable)
             .contextMenu {
@@ -227,7 +230,7 @@ struct PlaylistTile: View {
                         .themeForeground(.mutedForeground)
                     }
                 }
-                .contentShape(.rect)
+                .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: Layout.artworkRadius, style: .continuous))
             }
             .buttonStyle(.pressable)
             .contextMenu {
@@ -251,7 +254,7 @@ struct ArtistTile: View {
                         .foregroundStyle(Color.primary)
                         .lineLimit(1)
                 }
-                .contentShape(.rect)
+                .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: Layout.artworkRadius, style: .continuous))
             }
             .buttonStyle(.pressable)
             .contextMenu {
@@ -420,10 +423,12 @@ struct SongRow: View {
                         }
                     }
                     .frame(minHeight: 44)
-                    .contentShape(.rect)
+                    .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 .buttonStyle(.touchFeedback)
+                .hoverEffect(.highlight)
 
+                let optionsLabel = t("playlist.buttons.options", ["name": song.title])
                 Menu {
                     SongMenuItems(song: song, context: context)
                 } label: {
@@ -431,10 +436,12 @@ struct SongRow: View {
                         .font(.subheadline.weight(.semibold))
                         .themeForeground(.mutedForeground)
                         .frame(width: 44, height: 44)
-                        .contentShape(.rect)
+                        .contentShape([.interaction, .hoverEffect], Circle())
                 }
                 .buttonStyle(.borderless)
-                .accessibilityLabel(t("playlist.buttons.options", ["name": song.title]))
+                .hoverEffect(.highlight)
+                .accessibilityLabel(optionsLabel)
+                .help(optionsLabel)
             }
             .overlay(alignment: .top) {
                 WithPerceptionTracking {
@@ -1158,12 +1165,14 @@ struct ActionIconButton: View {
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(foreground)
                     .frame(width: 48, height: 48)
-                    .contentShape(.rect)
+                    .contentShape([.interaction, .hoverEffect], Circle())
                     .appSymbolTransition()
             }
             .buttonStyle(.touchFeedback)
+            .hoverEffect(.highlight)
             .opacity(isEnabled ? 1 : 0.4)
             .accessibilityLabel(label)
+            .help(label)
         }
     }
 }
