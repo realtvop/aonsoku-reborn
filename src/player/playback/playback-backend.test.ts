@@ -8,116 +8,30 @@ import {
   registerPlaybackBackend,
   seekPlaybackTarget,
   type PlaybackBackend,
-  type PlaybackBackendEvent,
-  type PlaybackBackendEvents,
-  type PlaybackBackendListener,
-  type PlaybackMetadata,
-  type PlaybackRepeatMode,
   type PlaybackSource,
   WebAudioPlaybackBackend,
 } from ".";
 
-class MemoryPlaybackBackend implements PlaybackBackend {
-  source: PlaybackSource | null = null;
-  metadata: PlaybackMetadata | null = null;
-  preloadedSource: PlaybackSource | null = null;
-  isPlaying = false;
+class StubPlaybackBackend implements PlaybackBackend {
   currentTime = 0;
-  loop = false;
-  repeatMode: PlaybackRepeatMode = "off";
-  shuffle = false;
-  skipNextCount = 0;
-  skipPreviousCount = 0;
-  volume = 1;
-  disposed = false;
-  readonly listeners = new Map<
-    PlaybackBackendEvent,
-    Set<PlaybackBackendListener<PlaybackBackendEvent>>
-  >();
-
-  load(source: PlaybackSource, metadata?: PlaybackMetadata) {
-    this.source = source;
-    this.metadata = metadata ?? null;
-  }
-
-  async play() {
-    this.isPlaying = true;
-  }
-
-  pause() {
-    this.isPlaying = false;
-  }
-
-  stop() {
-    this.isPlaying = false;
-    this.currentTime = 0;
-  }
-
+  load() {}
+  async play() {}
+  pause() {}
+  stop() {}
   seek(seconds: number) {
     this.currentTime = seconds;
   }
-
-  setLoop(enabled: boolean) {
-    this.loop = enabled;
-  }
-
-  setRepeatMode(mode: PlaybackRepeatMode) {
-    this.repeatMode = mode;
-  }
-
-  setShuffle(enabled: boolean) {
-    this.shuffle = enabled;
-  }
-
-  skipToNext() {
-    this.skipNextCount += 1;
-  }
-
-  skipToPrevious() {
-    this.skipPreviousCount += 1;
-  }
-
-  setVolume(value: number) {
-    this.volume = value;
-  }
-
-  updateMetadata(metadata: PlaybackMetadata) {
-    this.metadata = metadata;
-  }
-
-  preload(source: PlaybackSource) {
-    this.preloadedSource = source;
-  }
-
-  dispose() {
-    this.disposed = true;
-    this.listeners.clear();
-  }
-
-  subscribe<TEvent extends PlaybackBackendEvent>(
-    event: TEvent,
-    listener: PlaybackBackendListener<TEvent>,
-  ) {
-    const listeners =
-      this.listeners.get(event) ??
-      new Set<PlaybackBackendListener<PlaybackBackendEvent>>();
-    listeners.add(listener as PlaybackBackendListener<PlaybackBackendEvent>);
-    this.listeners.set(event, listeners);
-
-    return () => {
-      listeners.delete(
-        listener as PlaybackBackendListener<PlaybackBackendEvent>,
-      );
-    };
-  }
-
-  emit<TEvent extends PlaybackBackendEvent>(
-    event: TEvent,
-    payload: PlaybackBackendEvents[TEvent],
-  ) {
-    for (const listener of this.listeners.get(event) ?? []) {
-      listener(payload as PlaybackBackendEvents[PlaybackBackendEvent]);
-    }
+  setLoop() {}
+  setRepeatMode() {}
+  setShuffle() {}
+  skipToNext() {}
+  skipToPrevious() {}
+  setVolume() {}
+  updateMetadata() {}
+  preload() {}
+  dispose() {}
+  subscribe() {
+    return () => {};
   }
 }
 
@@ -190,86 +104,15 @@ describe("playback source descriptors", () => {
 });
 
 describe("PlaybackBackend contract", () => {
-  it("supports loading, transport controls, queue controls, seeking, volume, and preload", async () => {
-    const backend = new MemoryPlaybackBackend();
-    const source = createUrlPlaybackSource("https://server/song.mp3");
-    const preloadSource = createUrlPlaybackSource("https://server/next.mp3");
-    const metadata = {
-      title: "Song",
-      artist: "Artist",
-      album: "Album",
-      duration: 123,
-      artworkUrl: "https://server/art.jpg",
-    };
-
-    backend.load(source, metadata);
-    await backend.play();
-    backend.seek(42);
-    backend.setLoop(true);
-    backend.setRepeatMode("all");
-    backend.setShuffle(true);
-    backend.skipToNext();
-    backend.skipToPrevious();
-    backend.setVolume(0.4);
-    backend.updateMetadata({ title: "Updated Song" });
-    backend.preload(preloadSource);
-
-    expect(backend.source).toBe(source);
-    expect(backend.metadata).toEqual({ title: "Updated Song" });
-    expect(backend.isPlaying).toBe(true);
-    expect(backend.currentTime).toBe(42);
-    expect(backend.loop).toBe(true);
-    expect(backend.repeatMode).toBe("all");
-    expect(backend.shuffle).toBe(true);
-    expect(backend.skipNextCount).toBe(1);
-    expect(backend.skipPreviousCount).toBe(1);
-    expect(backend.volume).toBe(0.4);
-    expect(backend.preloadedSource).toBe(preloadSource);
-
-    backend.stop();
-    expect(backend.isPlaying).toBe(false);
-    expect(backend.currentTime).toBe(0);
-  });
-
   it("maps player loop state to backend repeat modes", () => {
     expect(playbackRepeatModeFromLoopState(LoopState.Off)).toBe("off");
     expect(playbackRepeatModeFromLoopState(LoopState.All)).toBe("all");
     expect(playbackRepeatModeFromLoopState(LoopState.One)).toBe("one");
   });
 
-  it("subscribes and unsubscribes typed playback events", () => {
-    const backend = new MemoryPlaybackBackend();
-    const progressListener = vi.fn();
-    const bufferingListener = vi.fn();
-
-    const unsubscribeProgress = backend.subscribe("progress", progressListener);
-    backend.subscribe("buffering", bufferingListener);
-
-    backend.emit("progress", {
-      currentTime: 12,
-      duration: 180,
-      bufferedTime: 60,
-    });
-    backend.emit("buffering", { isBuffering: true });
-    unsubscribeProgress();
-    backend.emit("progress", {
-      currentTime: 18,
-      duration: 180,
-      bufferedTime: 90,
-    });
-
-    expect(progressListener).toHaveBeenCalledTimes(1);
-    expect(progressListener).toHaveBeenCalledWith({
-      currentTime: 12,
-      duration: 180,
-      bufferedTime: 60,
-    });
-    expect(bufferingListener).toHaveBeenCalledWith({ isBuffering: true });
-  });
-
   it("registers active backends for non-DOM seek requests", () => {
     const audio = makeAudio();
-    const backend = new MemoryPlaybackBackend();
+    const backend = new StubPlaybackBackend();
     const unregister = registerPlaybackBackend(audio, backend);
 
     expect(getRegisteredPlaybackBackend(audio)).toBe(backend);

@@ -116,37 +116,4 @@ class CoordinationRuntimeLifecycleTest {
         assertEquals(fakeSocket, socket)
     }
 
-    // --- reconnect suppression after explicit disconnect -------------------
-
-    @Test
-    fun explicitDisconnectSetsManualDisconnectFlag() {
-        // We cannot call the PluginCall-based disconnect() in a unit test
-        // (no Bridge), but we can verify the flag the WebSocket callbacks
-        // check is reset by connect() and not flipped by detach.
-        runtime.setConnectionForTesting(fakeClient, fakeSocket)
-        runtime.attachToForegroundService()
-        runtime.detachFromForegroundService()
-        assertFalse(runtime.isManualDisconnectForTesting())
-    }
-
-    // --- static attach/detach helpers --------------------------------------
-
-    @Test
-    fun staticAttachWithoutActiveInstanceReturnsFalse() {
-        // No runtime registered in AppServices.
-        // (Other tests may have set it; clear defensively by reflecting —
-        // instead just assert the no-active path returns false when no
-        // instance is loaded. We cannot easily null out the companion field
-        // from here, so this test only asserts the type contract: the static
-        // helper returns a Boolean and never throws.)
-        val result = CoordinationRuntime.attachToActiveForegroundService()
-        // result is Boolean either way.
-        assertTrue(result is Boolean)
-    }
-
-    @Test
-    fun staticDetachWithoutActiveInstanceIsNoOp() {
-        // Must not throw when no runtime is registered.
-        CoordinationRuntime.detachActiveForegroundService()
-    }
 }

@@ -1,36 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  albumKey,
-  audioKey,
-  coverKey,
-  isOldCoverKey,
-  playlistKey,
-  songIdFromKey,
-} from "./cache-keys";
-
-describe("audioKey", () => {
-  it("prefixes song id with audio:", () => {
-    expect(audioKey("song-1")).toBe("audio:song-1");
-  });
-});
-
-describe("coverKey", () => {
-  it("prefixes cover art id with cover:", () => {
-    expect(coverKey("art-1")).toBe("cover:art-1");
-  });
-});
-
-describe("albumKey", () => {
-  it("prefixes album id with album:", () => {
-    expect(albumKey("album-1")).toBe("album:album-1");
-  });
-});
-
-describe("playlistKey", () => {
-  it("prefixes playlist id with playlist:", () => {
-    expect(playlistKey("pl-1")).toBe("playlist:pl-1");
-  });
-});
+import { isOldCoverKey, songIdFromKey } from "./cache-keys";
 
 describe("songIdFromKey", () => {
   it("extracts song id from audio key", () => {

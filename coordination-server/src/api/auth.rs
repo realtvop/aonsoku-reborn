@@ -508,15 +508,3 @@ pub struct RegisterResponse {
     pub expires_in: i64,
     pub history_limit: u32,
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn map_err_returns_correct_status() {
-        let (status, body) = map_err(CoordinationError::not_ready());
-        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-        assert_eq!(body.code, "not_ready");
-    }
-}

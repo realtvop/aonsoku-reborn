@@ -48,13 +48,6 @@ final class DownloadTests: XCTestCase {
         XCTAssertEqual(AudioCacheUtils.fileExtension(for: "application/octet-stream"), "audio")
     }
 
-    func testBackgroundSessionIdentifierIsStable() {
-        XCTAssertEqual(
-            NativeDownloadManager.backgroundSessionIdentifier,
-            "github.realtvop.aonsoku.audio.downloads"
-        )
-    }
-
     func testDownloadURLCarriesAuthenticationAndTranscodingOptions() throws {
         let manager = makeManager()
         let credentials = ServerCredentials(

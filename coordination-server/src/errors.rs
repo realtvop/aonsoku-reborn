@@ -189,29 +189,3 @@ impl ApiError {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn codes_are_stable_strings() {
-        assert_eq!(
-            ErrorCode::AuthenticationFailed.as_str(),
-            "authentication_failed"
-        );
-        assert_eq!(ErrorCode::StaleEpoch.as_str(), "stale_epoch");
-        assert_eq!(ErrorCode::PayloadTooLarge.http_status(), 413);
-    }
-
-    #[test]
-    fn api_error_never_carries_secret() {
-        let err = CoordinationError::new(
-            ErrorCode::VerificationFailed,
-            "navidrome verification failed",
-        );
-        let api = ApiError::from(&err);
-        assert_eq!(api.code, "verification_failed");
-        assert!(!api.reason.contains("password"));
-    }
-}

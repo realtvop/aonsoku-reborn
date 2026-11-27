@@ -1,3 +1,5 @@
+import MediaPlayer
+import UIKit
 import XCTest
 @testable import AonsokuKit
 
@@ -203,6 +205,32 @@ final class PlaybackLifecycleTests: XCTestCase {
         XCTAssertEqual(snapshot.currentTime, 0)
         XCTAssertEqual(snapshot.duration, 0)
         XCTAssertNil(snapshot.queue)
+        service.shutdown()
+    }
+
+    @MainActor
+    func testVolumeHUDControlStaysAttachedWhenTheHostChanges() throws {
+        let database = try TemporaryDatabase()
+        let service = AudioService(
+            databaseManager: database.manager,
+            scrobbleBuffer: makeIsolatedScrobbleBuffer(),
+            scrobbleSubmitter: makeIsolatedScrobbleSubmitter()
+        )
+        let firstHost = UIView()
+        let secondHost = UIView()
+
+        service.start(volumeHostView: firstHost)
+        service.setVolumeHUDEnabled(false)
+
+        XCTAssertEqual(firstHost.subviews.filter { $0 is MPVolumeView }.count, 1)
+
+        service.start(volumeHostView: secondHost)
+
+        XCTAssertFalse(firstHost.subviews.contains { $0 is MPVolumeView })
+        XCTAssertEqual(secondHost.subviews.filter { $0 is MPVolumeView }.count, 1)
+
+        service.setVolumeHUDEnabled(true)
+        XCTAssertFalse(secondHost.subviews.contains { $0 is MPVolumeView })
         service.shutdown()
     }
 }

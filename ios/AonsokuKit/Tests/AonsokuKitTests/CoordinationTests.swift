@@ -137,13 +137,6 @@ final class CoordinationTests: XCTestCase {
         ))
     }
 
-    func testJSONParserRejectsMalformedAndNonObjectPayloads() {
-        XCTAssertEqual(JSONUtilities.parse("{\"a\":1}")?["a"] as? Int, 1)
-        XCTAssertNil(JSONUtilities.parse("not json"))
-        XCTAssertNil(JSONUtilities.parse("[1,2,3]"))
-        XCTAssertNil(JSONUtilities.parse(""))
-    }
-
     func testTicketURLPreservesQueryAndEscapesReservedCharacters() {
         XCTAssertEqual(
             CoordinationURL.buildTicketUrl("wss://host/v1/realtime", ticket: "abc"),

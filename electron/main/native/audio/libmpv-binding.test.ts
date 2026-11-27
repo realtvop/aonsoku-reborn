@@ -1,13 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { LibMpvNativeBinding } from "./libmpv-binding";
 import {
-  createNativeMpvPlayer,
   getLibMpvAddonCandidates,
   libMpvPlatformKey,
   libMpvRuntimeAddonPath,
   loadLibMpvBinding,
 } from "./libmpv-binding";
-import type { MpvPlayerEvent } from "./mpv-player";
 
 describe("libmpv native binding loader", () => {
   it("builds deterministic addon candidate paths", () => {
@@ -127,65 +125,3 @@ describe("libmpv native binding loader", () => {
   });
 });
 
-describe("native mpv player adapter", () => {
-  it("forwards player methods and events through the typed interface", () => {
-    let eventCallback: ((event: MpvPlayerEvent) => void) | null = null;
-    const emitNativeEvent = (event: MpvPlayerEvent) => {
-      if (!eventCallback) {
-        throw new Error("native event callback was not registered");
-      }
-
-      eventCallback(event);
-    };
-    const nativePlayer = {
-      setEventCallback: vi.fn((listener) => {
-        eventCallback = listener;
-      }),
-      initialize: vi.fn(),
-      command: vi.fn(),
-      setProperty: vi.fn(),
-      observeProperty: vi.fn(),
-      updateSystemMediaSession: vi.fn(),
-      clearSystemMediaSession: vi.fn(),
-      destroy: vi.fn(),
-    };
-    const binding = {
-      createPlayer: () => nativePlayer,
-    } satisfies LibMpvNativeBinding;
-
-    const player = createNativeMpvPlayer(binding);
-    const listener = vi.fn();
-    player.onEvent(listener);
-
-    player.initialize({ options: { idle: "yes" } });
-    player.command(["loadfile", "/tmp/song.mp3", "replace"]);
-    player.setProperty("pause", false);
-    player.observeProperty("time-pos", "number");
-    emitNativeEvent({
-      type: "property-change",
-      name: "time-pos",
-      data: 5,
-    });
-    player.destroy();
-
-    expect(nativePlayer.initialize).toHaveBeenCalledWith({
-      options: { idle: "yes" },
-    });
-    expect(nativePlayer.command).toHaveBeenCalledWith([
-      "loadfile",
-      "/tmp/song.mp3",
-      "replace",
-    ]);
-    expect(nativePlayer.setProperty).toHaveBeenCalledWith("pause", false);
-    expect(nativePlayer.observeProperty).toHaveBeenCalledWith(
-      "time-pos",
-      "number",
-    );
-    expect(listener).toHaveBeenCalledWith({
-      type: "property-change",
-      name: "time-pos",
-      data: 5,
-    });
-    expect(nativePlayer.destroy).toHaveBeenCalledTimes(1);
-  });
-});

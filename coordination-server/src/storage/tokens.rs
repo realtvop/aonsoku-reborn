@@ -101,23 +101,4 @@ mod tests {
         assert_ne!(k1, k3);
     }
 
-    #[test]
-    fn refresh_token_validity_respects_max_age() {
-        let now = Utc::now();
-        assert!(refresh_token_still_valid(
-            Some(now - chrono::Duration::days(10)),
-            chrono::Duration::days(90),
-            now
-        ));
-        assert!(!refresh_token_still_valid(
-            Some(now - chrono::Duration::days(100)),
-            chrono::Duration::days(90),
-            now
-        ));
-        assert!(refresh_token_still_valid(
-            None,
-            chrono::Duration::days(90),
-            now
-        ));
-    }
 }

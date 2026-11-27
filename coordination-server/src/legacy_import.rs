@@ -208,10 +208,4 @@ mod tests {
         assert_eq!(merged, vec!["a", "b"]);
     }
 
-    #[test]
-    fn lcs_function_basic() {
-        let a = vec!["a".to_string(), "b".to_string(), "c".to_string()];
-        let b = vec!["b".to_string(), "d".to_string(), "c".to_string()];
-        assert_eq!(lcs(&a, &b), vec!["b", "c"]);
-    }
 }

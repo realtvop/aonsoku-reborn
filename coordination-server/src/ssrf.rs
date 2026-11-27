@@ -111,7 +111,7 @@ pub fn resolve_and_pin(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::net::{Ipv4Addr, Ipv6Addr};
+    use std::net::Ipv4Addr;
 
     fn strict() -> SsrfPolicy {
         SsrfPolicy::strict()
@@ -168,7 +168,6 @@ mod tests {
         let p = strict();
         assert!(is_address_allowed(&p, IpAddr::V4(Ipv4Addr::new(0, 0, 0, 1))).is_err());
         assert!(is_address_allowed(&p, IpAddr::V4(Ipv4Addr::new(240, 0, 0, 1))).is_err());
-        let _ = Ipv6Addr::new(0, 0, 0, 0, 0, 0, 0, 0);
     }
 
     #[test]
