@@ -574,10 +574,12 @@ private struct NowPlayingPresentation: ViewModifier {
         player.currentSong?.coverArtId(preferAlbum: settings.settings.playback.useAlbumCoverForSongs)
     }
 
+    private var activeCornerRadius: CGFloat {
+        viewportCornerRadius > 0 ? viewportCornerRadius : 32
+    }
+
     private var expandedRadius: CGFloat {
-        guard presentation.dragOffset > 0 else { return 0 }
-        let maxRadius = viewportCornerRadius > 0 ? viewportCornerRadius : 32
-        return min(presentation.dragOffset / 3, maxRadius)
+        artworkTransition == nil && presentation.dragOffset <= 0 ? 0 : activeCornerRadius
     }
 
     private var presentationAnimation: Animation {
