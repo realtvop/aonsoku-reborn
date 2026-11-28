@@ -307,12 +307,22 @@ final class MacSnapshotDriver {
         }
     }
 
+    /// An accessibility string of `element`. Some system elements of macOS 27
+    /// answer with an attributed string, which the typed accessors cannot
+    /// bridge, so the class is checked first.
+    private func accessibilityText(_ element: Any, _ name: String) -> String {
+        let selector = NSSelectorFromString(name)
+        guard let object = element as? NSObject, object.responds(to: selector),
+              let value = object.perform(selector)?.takeUnretainedValue() else { return "" }
+        return (value as? String) ?? (value as? NSAttributedString)?.string ?? ""
+    }
+
     private func dumpAccessibility(_ element: Any, depth: Int, into lines: inout [String]) {
         guard depth < 40, let node = element as? NSAccessibilityProtocol else { return }
         let role = node.accessibilityRole()?.rawValue ?? "?"
-        let label = node.accessibilityLabel() ?? ""
-        let title = node.accessibilityTitle() ?? ""
-        let value = (node.accessibilityValue() as? String) ?? ""
+        let label = accessibilityText(element, "accessibilityLabel")
+        let title = accessibilityText(element, "accessibilityTitle")
+        let value = accessibilityText(element, "accessibilityValue")
         let interesting: Set<String> = [
             "AXButton", "AXCheckBox", "AXPopUpButton", "AXMenuButton", "AXSlider", "AXRadioButton",
             "AXTextField", "AXLink", "AXIncrementor", "AXDisclosureTriangle", "AXSegmentedControl",
@@ -322,8 +332,8 @@ final class MacSnapshotDriver {
         if isControl, label.isEmpty, title.isEmpty {
             // Where it is and what else it says, to find it on the PNG.
             let frame = node.accessibilityFrame()
-            let help = node.accessibilityHelp() ?? ""
-            let identifier = node.accessibilityIdentifier() ?? ""
+            let help = accessibilityText(element, "accessibilityHelp")
+            let identifier = accessibilityText(element, "accessibilityIdentifier")
             flag = " UNLABELED at \(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))x\(Int(frame.height))"
                 + (help.isEmpty ? "" : " help=\(help)") + (identifier.isEmpty ? "" : " id=\(identifier)")
         }
