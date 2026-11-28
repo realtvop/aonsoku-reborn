@@ -2148,7 +2148,7 @@ describe("NativeAudioService", () => {
         requestId: "desktop-native-queue-2",
         currentIndex: 0,
         songId: "A",
-        reason: "skip",
+        reason: "next",
         isInUserQueue: true,
       },
     });
