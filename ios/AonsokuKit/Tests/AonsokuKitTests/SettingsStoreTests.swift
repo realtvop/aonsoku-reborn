@@ -103,4 +103,85 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(store.settings.cache.downloadConcurrency, 2)
         XCTAssertEqual(preferences.audioDownloadConcurrency, 2)
     }
+
+    func testLibraryLayoutDefaultsToEveryCategoryButRadio() throws {
+        let database = try TemporaryDatabase()
+        let preferences = PreferencesService(db: database.manager.dbPool)
+        let store = SettingsStore(preferences: preferences)
+        // Settings saved before the layout existed.
+        preferences.setString(#"{"content":{"hideRadiosSection":true}}"#, for: SettingsStore.storageKey)
+        store.load()
+
+        let content = store.settings.content
+        XCTAssertEqual(content.libraryOrder, [])
+        XCTAssertEqual(content.hiddenLibraryCategories, [])
+        XCTAssertEqual(content.libraryCategories, LibraryCategory.allCases)
+        XCTAssertEqual(
+            content.visibleLibraryCategories,
+            [.artists, .songs, .albums, .favorites, .genres, .downloads]
+        )
+    }
+
+    func testLibraryOrderPutsArrangedCategoriesFirstAndIgnoresUnknownOnes() {
+        var content = ContentSettings(
+            hideRadiosSection: false,
+            libraryOrder: ["downloads", "playlists", "albums", "downloads"]
+        )
+
+        XCTAssertEqual(
+            content.libraryCategories,
+            [.downloads, .albums, .artists, .songs, .favorites, .genres, .radios]
+        )
+
+        content.setLibraryOrder([.genres, .songs])
+        XCTAssertEqual(
+            content.libraryOrder,
+            ["genres", "songs", "artists", "albums", "favorites", "radios", "downloads"]
+        )
+
+        // The default order is stored as no order, so it follows later defaults.
+        content.setLibraryOrder(LibraryCategory.allCases)
+        XCTAssertEqual(content.libraryOrder, [])
+        XCTAssertEqual(content.libraryCategories, LibraryCategory.allCases)
+    }
+
+    func testHidingLibraryCategoriesKeepsTheirOrderAndRadioUsesItsSetting() throws {
+        let database = try TemporaryDatabase()
+        let preferences = PreferencesService(db: database.manager.dbPool)
+        let store = SettingsStore(preferences: preferences)
+        store.load()
+
+        store.update {
+            $0.content.setLibraryOrder([.albums, .favorites, .artists])
+            $0.content.setHidden(true, for: .favorites)
+            $0.content.setHidden(true, for: .favorites)
+            $0.content.setHidden(true, for: .genres)
+            $0.content.setHidden(false, for: .radios)
+        }
+
+        let content = store.settings.content
+        XCTAssertEqual(content.hiddenLibraryCategories, ["favorites", "genres"])
+        XCTAssertFalse(content.hideRadiosSection)
+        XCTAssertTrue(content.isHidden(.favorites))
+        XCTAssertFalse(content.isHidden(.radios))
+        XCTAssertEqual(content.visibleLibraryCategories, [.albums, .artists, .songs, .radios, .downloads])
+
+        store.update {
+            $0.content.setHidden(false, for: .favorites)
+            $0.content.setHidden(true, for: .radios)
+        }
+        XCTAssertEqual(store.settings.content.hiddenLibraryCategories, ["genres"])
+        XCTAssertTrue(store.settings.content.hideRadiosSection)
+        XCTAssertEqual(
+            store.settings.content.visibleLibraryCategories,
+            [.albums, .favorites, .artists, .songs, .downloads]
+        )
+
+        let restored = SettingsStore(preferences: preferences)
+        restored.load()
+        XCTAssertEqual(restored.settings.content, store.settings.content)
+
+        store.reset()
+        XCTAssertEqual(store.settings.content, ContentSettings())
+    }
 }

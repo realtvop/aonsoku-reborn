@@ -31,7 +31,7 @@ struct MainTabView: View {
                             isCompact: sizeClass == .compact,
                             homeScrollOffset: padChrome.homeScrollOffset,
                             usesPadBar: usesPadBar, windowState: windowState,
-                            categories: libraryCategories, playlists: playlists.playlists,
+                            libraryLayout: settings.settings.content, playlists: playlists.playlists,
                             language: t.language
                         )
                         .ignoresSafeArea()
@@ -91,54 +91,7 @@ struct MainTabView: View {
         WithPerceptionTracking {
             if usesPadBar {
                 NavigationSplitView(columnVisibility: $columnVisibility) {
-                    WithPerceptionTracking {
-                        List(selection: sidebarSelection) {
-                            Label(t("sidebar.home"), systemImage: "house.fill").tag(AppTab.home)
-                            Label(t("sidebar.miniSearch"), systemImage: "magnifyingglass").tag(AppTab.search)
-                            Section(t("sidebar.library")) {
-                                ForEach(libraryCategories) { category in
-                                    WithPerceptionTracking {
-                                        Label(t(category.titleKey), systemImage: category.symbol).tag(category.tab)
-                                    }
-                                }
-                            }
-                            Section {
-                                ForEach(playlists.playlists) { playlist in
-                                    Label {
-                                        Text(playlist.name)
-                                    } icon: {
-                                        ArtworkImage(
-                                            id: playlist.coverArt, size: .small,
-                                            cornerRadius: Layout.rowArtworkRadius, placeholder: "music.note.list"
-                                        )
-                                        .frame(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
-                                    }
-                                    .contextMenu { PlaylistMenuItems(playlist: playlist) }
-                                    .tag(AppTab.playlist(id: playlist.id))
-                                }
-                            } header: {
-                                HStack {
-                                    Text(t("sidebar.playlists"))
-                                    Spacer()
-                                    Button {
-                                        router.present(.createPlaylist(songs: []))
-                                    } label: {
-                                        Image(systemName: "plus")
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel(t("options.playlist.create"))
-                                }
-                            }
-                        }
-                        .listStyle(.sidebar)
-                        .scrollContentBackground(.hidden)
-                        .themedBackground()
-                        .safeAreaInset(edge: .bottom, spacing: 0) {
-                            SidebarAccountBar()
-                                .background(.thickMaterial, ignoresSafeAreaEdges: .bottom)
-                        }
-                        .navigationTitle("Aonsoku")
-                    }
+                    LegacyPadSidebar()
                 } detail: {
                     WithPerceptionTracking {
                         tabStack(router.selectedTab).id(router.selectedTab)
@@ -170,15 +123,11 @@ struct MainTabView: View {
         AppTabStack(tab: tab, windowState: windowState)
     }
 
-    private var libraryCategories: [LibraryCategory] {
-        LibraryCategory.visible(hideRadios: settings.settings.content.hideRadiosSection)
-    }
-
     /// Library categories a link opens as their sidebar tab. Playlist links
-    /// push onto the current stack instead.
+    /// and categories the user hid push onto the current stack instead.
     private var sidebarDestinations: Set<AppTab> {
         guard usesPadBar else { return [] }
-        return Set(libraryCategories.map(\.tab))
+        return Set(settings.settings.content.visibleLibraryCategories.map(\.tab))
     }
 
     private var currentPageTitle: String? {
@@ -197,8 +146,128 @@ struct MainTabView: View {
     private var selection: Binding<AppTab> {
         Binding(get: { router.selectedTab }, set: { router.select($0) })
     }
+}
 
-    private var sidebarSelection: Binding<AppTab?> {
+/// The split view's sidebar before iOS 26. Edit arranges the Library
+/// categories and hides them, like the UIKit sidebar on iOS 26.
+private struct LegacyPadSidebar: View {
+    @Environment(Router.self) private var router
+    @Environment(PlaylistsStore.self) private var playlists
+    @Environment(SettingsStore.self) private var settings
+    @Environment(Localizer.self) private var t
+    @State private var editMode = EditMode.inactive
+
+    var body: some View {
+        WithPerceptionTracking {
+            // Rows aren't selected while editing, and no selection circles appear.
+            List(selection: isEditing ? nil : selection) {
+                Label(t("sidebar.home"), systemImage: "house.fill").tag(AppTab.home)
+                Label(t("sidebar.miniSearch"), systemImage: "magnifyingglass").tag(AppTab.search)
+                Section(t("sidebar.library")) {
+                    if isEditing {
+                        editableCategories
+                    } else {
+                        ForEach(content.visibleLibraryCategories) { category in
+                            WithPerceptionTracking {
+                                Label(t(category.titleKey), systemImage: category.symbol).tag(category.tab)
+                            }
+                        }
+                    }
+                }
+                Section {
+                    ForEach(playlists.playlists) { playlist in
+                        Label {
+                            Text(playlist.name)
+                        } icon: {
+                            ArtworkImage(
+                                id: playlist.coverArt, size: .small,
+                                cornerRadius: Layout.rowArtworkRadius, placeholder: "music.note.list"
+                            )
+                            .frame(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
+                        }
+                        .contextMenu { PlaylistMenuItems(playlist: playlist) }
+                        .tag(AppTab.playlist(id: playlist.id))
+                    }
+                } header: {
+                    HStack {
+                        Text(t("sidebar.playlists"))
+                        Spacer()
+                        Button {
+                            router.present(.createPlaylist(songs: []))
+                        } label: {
+                            Image(systemName: "plus")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(t("options.playlist.create"))
+                    }
+                }
+            }
+            .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
+            .themedBackground()
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                SidebarAccountBar()
+                    .background(.thickMaterial, ignoresSafeAreaEdges: .bottom)
+            }
+            .navigationTitle("Aonsoku")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) { EditButton() }
+            }
+            .environment(\.editMode, $editMode)
+            .onDisappear { editMode = .inactive }
+            .appOnChange(of: showsHiddenCategory, initial: true) { _, hidden in
+                guard hidden else { return }
+                router.select(content.sidebarTab(preferring: router.lastLibraryTab) ?? .library, resetPaths: true)
+            }
+        }
+    }
+
+    /// Every category in the user's order, with a checkmark for the ones
+    /// the sidebar shows.
+    private var editableCategories: some View {
+        ForEach(content.libraryCategories) { category in
+            WithPerceptionTracking {
+                let shown = !content.isHidden(category)
+                Button {
+                    settings.update { $0.content.setHidden(shown, for: category) }
+                } label: {
+                    HStack(spacing: 12) {
+                        Group {
+                            if shown {
+                                Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint)
+                            } else {
+                                Image(systemName: "circle").themeForeground(.mutedForeground)
+                            }
+                        }
+                        .font(.title3)
+                        Label(t(category.titleKey), systemImage: category.symbol)
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(shown ? .isSelected : [])
+            }
+        }
+        .onMove { source, destination in
+            var order = content.libraryCategories
+            order.move(fromOffsets: source, toOffset: destination)
+            settings.update { $0.content.setLibraryOrder(order) }
+        }
+    }
+
+    private var content: ContentSettings { settings.settings.content }
+
+    private var isEditing: Bool { editMode.isEditing }
+
+    /// The selected page is a category the user hid. It changes once
+    /// editing ends, not while the user is still choosing.
+    private var showsHiddenCategory: Bool {
+        guard !isEditing, let category = LibraryCategory(router.selectedTab) else { return false }
+        return content.isHidden(category)
+    }
+
+    private var selection: Binding<AppTab?> {
         Binding(get: { router.selectedTab }, set: { if let tab = $0 { router.select(tab, resetPaths: true) } })
     }
 }

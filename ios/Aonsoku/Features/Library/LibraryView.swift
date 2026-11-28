@@ -119,25 +119,18 @@ struct LibraryView: View {
         }
     }
 
+    /// The categories the user keeps, in their order. They arrange them in
+    /// the iPad sidebar.
     private var categories: [LibraryCategory] {
-        LibraryCategory.visible(hideRadios: settings.settings.content.hideRadiosSection)
+        settings.settings.content.visibleLibraryCategories
     }
 }
 
-/// The web's mobile library order, with Genres and Downloaded added.
-enum LibraryCategory: String, CaseIterable, Identifiable {
-    case artists
-    case songs
-    case albums
-    case favorites
-    case genres
-    case radios
-    case downloads
-
-    var id: String { rawValue }
-
-    static func visible(hideRadios: Bool) -> [Self] {
-        allCases.filter { $0 != .radios || !hideRadios }
+extension LibraryCategory {
+    /// The category whose sidebar tab `tab` is.
+    init?(_ tab: AppTab) {
+        guard let category = Self.allCases.first(where: { $0.tab == tab }) else { return nil }
+        self = category
     }
 
     var tab: AppTab {
@@ -174,6 +167,16 @@ enum LibraryCategory: String, CaseIterable, Identifiable {
         case .radios: "dot.radiowaves.left.and.right"
         case .downloads: "arrow.down.circle"
         }
+    }
+}
+
+extension ContentSettings {
+    /// The category the iPad sidebar opens for Library: `last` while the
+    /// user keeps it, otherwise the first one they keep.
+    func sidebarTab(preferring last: AppTab) -> AppTab? {
+        let visible = visibleLibraryCategories
+        if let category = LibraryCategory(last), visible.contains(category) { return last }
+        return visible.first?.tab
     }
 }
 

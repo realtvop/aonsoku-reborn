@@ -16,7 +16,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
     let homeScrollOffset: CGFloat
     let usesPadBar: Bool
     let windowState: TabWindowState
-    let categories: [LibraryCategory]
+    /// The Library categories' order and visibility, which the sidebar's
+    /// Edit changes.
+    let libraryLayout: ContentSettings
     let playlists: [Playlist]
     let language: AppLanguage
 
@@ -50,8 +52,21 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private var tabs: [AppTab: UITab] = [:]
         private typealias TabHost = (container: UIViewController, content: UIViewController)
         private var hosts: [AppTab: TabHost] = [:]
-        private let libraryGroup = Coordinator.makeGroup("section.library")
+        private let libraryGroup: UITabGroup = {
+            let group = Coordinator.makeGroup("section.library")
+            // The sidebar's Edit arranges the categories and hides them.
+            group.allowsReordering = true
+            return group
+        }()
         private let playlistsGroup = Coordinator.makeGroup("section.playlists")
+        /// The Library layout the sidebar shows. Saving an edit updates it
+        /// before SwiftUI passes the new settings back.
+        private var libraryLayout: ContentSettings
+        private var appliedLibraryLayout: ContentSettings?
+        /// Categories the layout shows once the open sidebar is no longer dimmed.
+        private var deferredCategories: [UITab] = []
+        /// UIKit owns the categories' order and visibility while the user edits the sidebar.
+        private var isEditingSidebar = false
         private var loadingPlaylistCovers: Set<String> = []
         private var lastSidebarTab: UITab?
         private let currentPageContainer = UIViewController()
@@ -86,6 +101,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
 
         init(_ configuration: PadTabBarController) {
             self.configuration = configuration
+            libraryLayout = configuration.libraryLayout
             super.init()
             sidebarToggleObserver = NotificationCenter.default.addObserver(
                 forName: .togglePadSidebar,
@@ -113,6 +129,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
             self.controller = controller
             let languageChanged = self.configuration.language != configuration.language
             let previousPlaylists = self.configuration.playlists
+            if configuration.libraryLayout != self.configuration.libraryLayout {
+                libraryLayout = configuration.libraryLayout
+            }
             self.configuration = configuration
             isSynchronizing = true
             defer { isSynchronizing = false }
@@ -137,7 +156,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 accountHost.sizingOptions = .intrinsicContentSize
                 accountHost.safeAreaRegions = []
                 accountHost.view.backgroundColor = .clear
-                controller.sidebar.bottomBarView = SidebarAccountBottomBar(content: accountHost.view)
+                let bottomBar = SidebarAccountBottomBar(content: accountHost.view)
+                bottomBar.onTintAdjustmentChange = { [weak self] in self?.showDeferredCategories() }
+                controller.sidebar.bottomBarView = bottomBar
                 sidebarBottomBarHost = accountHost
             }
             updateSidebarItems(languageChanged: languageChanged)
@@ -169,8 +190,14 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 tabs[.search]?.title = t("sidebar.miniSearch")
             }
 
-            let categories = configuration.categories.map { category in
-                tab(category.tab, identifier: category.rawValue, title: t(category.titleKey), symbol: category.symbol)
+            // Every category stays a child. The layout hides and orders them.
+            let categories = LibraryCategory.allCases.map { category in
+                let item = tab(category.tab, identifier: category.rawValue, title: t(category.titleKey), symbol: category.symbol)
+                if !item.allowsHiding {
+                    item.allowsHiding = true
+                    item.isHiddenByDefault = ContentSettings().isHidden(category)
+                }
+                return item
             }
             let playlists = configuration.playlists.map { playlist in
                 tab(
@@ -188,6 +215,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 ]
             }
             if libraryGroup.children != categories { libraryGroup.children = categories }
+            applyLibraryLayout()
             if playlistsGroup.children != playlists {
                 let removed = Set(playlistsGroup.children).subtracting(playlists)
                 playlistsGroup.children = playlists
@@ -199,6 +227,71 @@ struct PadTabBarController: UIViewControllerRepresentable {
                     hosts.removeValue(forKey: page)
                 }
             }
+        }
+
+        /// Shows the saved order and visibility of the Library categories.
+        /// UIKit owns them while the user edits the sidebar.
+        private func applyLibraryLayout() {
+            showDeferredCategories()
+            guard !isEditingSidebar, appliedLibraryLayout != libraryLayout else { return }
+            let previous = appliedLibraryLayout
+            appliedLibraryLayout = libraryLayout
+            let order = libraryLayout.libraryCategories.map(\.rawValue)
+            if libraryGroup.displayOrderIdentifiers != order { libraryGroup.displayOrderIdentifiers = order }
+            for category in LibraryCategory.allCases {
+                let hidden = libraryLayout.isHidden(category)
+                // Leave a top bar projection's suppression to synchronizeSelection.
+                guard previous?.isHidden(category) != hidden, let tab = tabs[category.tab] else { continue }
+                deferredCategories.removeAll { $0 === tab }
+                if !hidden, isSidebarDimmed {
+                    deferredCategories.append(tab)
+                } else if tab.isHidden != hidden {
+                    tab.isHidden = hidden
+                }
+            }
+        }
+
+        /// A sheet over the open sidebar dims it, for example Settings opened
+        /// from its account bar. A row UIKit adds then never gets the
+        /// sidebar's monochrome icon and text, so a category shown meanwhile
+        /// waits for the sheet to close.
+        private var isSidebarDimmed: Bool {
+            guard let controller, !controller.sidebar.isHidden,
+                  let bar = controller.sidebar.bottomBarView, bar.window != nil else { return false }
+            return bar.tintAdjustmentMode == .dimmed
+        }
+
+        private func showDeferredCategories() {
+            guard !deferredCategories.isEmpty, !isEditingSidebar, !isSidebarDimmed else { return }
+            let shown = deferredCategories
+            deferredCategories = []
+            for tab in shown where tab.isHidden && !isUserHidden(tab) { tab.isHidden = false }
+        }
+
+        /// Saves the layout the user arranged in the sidebar. Reordering also
+        /// works by dragging outside editing, when only the order changes.
+        private func saveLibraryLayout(includingVisibility: Bool) {
+            guard !isEditingSidebar else { return }
+            let order = libraryGroup.displayOrder.compactMap { LibraryCategory(rawValue: $0.identifier) }
+            let hidden = LibraryCategory.allCases.filter { tabs[$0.tab]?.isHidden == true }
+            let arrange = { (content: inout ContentSettings) in
+                content.setLibraryOrder(order)
+                guard includingVisibility else { return }
+                for category in LibraryCategory.allCases {
+                    content.setHidden(hidden.contains(category), for: category)
+                }
+            }
+            var layout = libraryLayout
+            arrange(&layout)
+            appliedLibraryLayout = layout
+            guard layout != libraryLayout else { return }
+            libraryLayout = layout
+            configuration.app.settings.update { arrange(&$0.content) }
+        }
+
+        private func isUserHidden(_ tab: UITab) -> Bool {
+            guard let page = tab.userInfo as? AppTab, let category = LibraryCategory(page) else { return false }
+            return libraryLayout.isHidden(category)
         }
 
         private func tab(_ page: AppTab, identifier: String, title: String, symbol: String) -> UITab {
@@ -388,6 +481,11 @@ struct PadTabBarController: UIViewControllerRepresentable {
 
         private func visibleSelection(_ selection: AppTab, in controller: UITabBarController) -> AppTab {
             if isCompact(in: controller) && selection.isSidebarOnly { return .library }
+            if let category = LibraryCategory(selection), libraryLayout.isHidden(category) {
+                // The user hid this category. The open sidebar shows another one instead.
+                guard isSidebarShown(in: controller) else { return .library }
+                return libraryLayout.sidebarTab(preferring: router.lastLibraryTab) ?? .library
+            }
             if let tab = tabs[selection], controller.tab(forIdentifier: tab.identifier) === tab {
                 return selection
             }
@@ -420,17 +518,20 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 selectedTab = tabs[page]
             }
             let previousSidebarTab = lastSidebarTab
-            if (selectedTab?.userInfo as? AppTab)?.isSidebarOnly == true {
-                if selectedTab?.isHidden == true { selectedTab?.isHidden = false }
+            if let selectedTab, (selectedTab.userInfo as? AppTab)?.isSidebarOnly == true {
+                // The sidebar's checkmarks show hidden tabs while the user edits it.
+                if selectedTab.isHidden, !isEditingSidebar, !isUserHidden(selectedTab) {
+                    selectedTab.isHidden = false
+                }
                 lastSidebarTab = selectedTab
             }
             if controller.selectedTab !== selectedTab { controller.selectedTab = selectedTab }
             if selectedTab !== currentPageTab, !currentPageTab.isHidden { currentPageTab.isHidden = true }
             if showSidebar, library?.isHidden == false { library?.isHidden = true }
-            if !compact, let previousSidebarTab, previousSidebarTab !== selectedTab {
+            if !compact, !isEditingSidebar, let previousSidebarTab, previousSidebarTab !== selectedTab {
                 // UIKit remembers the last sidebar-only selection in the top bar.
                 // Suppress that projection until a new sidebar tab takes its place.
-                let hide = !showSidebar && lastSidebarTab === previousSidebarTab
+                let hide = isUserHidden(previousSidebarTab) || (!showSidebar && lastSidebarTab === previousSidebarTab)
                 if previousSidebarTab.isHidden != hide { previousSidebarTab.isHidden = hide }
             }
         }
@@ -545,9 +646,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
             isSynchronizing = true
             defer { isSynchronizing = false }
             let compact = isCompact(in: controller)
-            if !compact, isSidebarShown(in: controller), router.selectedTab == .library, router.currentPath.isEmpty {
-                let last = router.lastLibraryTab
-                router.select(tabs[last].map(libraryGroup.children.contains) == true ? last : .albums, resetPaths: true)
+            if !compact, isSidebarShown(in: controller), router.selectedTab == .library, router.currentPath.isEmpty,
+               let category = libraryLayout.sidebarTab(preferring: router.lastLibraryTab) {
+                router.select(category, resetPaths: true)
             }
             let selection = router.selectedTab
             updateAccessory(in: controller)
@@ -595,6 +696,34 @@ struct PadTabBarController: UIViewControllerRepresentable {
             guard !isCompact(in: tabBarController) || !router.selectedTab.isSidebarOnly else { return }
             if previousTab === currentPageTab, page == router.selectedTab { return }
             router.select(page, resetPaths: !isCompact(in: tabBarController))
+        }
+
+        func tabBarControllerWillBeginEditing(_ tabBarController: UITabBarController) {
+            isEditingSidebar = true
+            deferredCategories = []
+            // Edit the saved layout, not a top bar projection's suppression.
+            for category in LibraryCategory.allCases {
+                guard let tab = tabs[category.tab] else { continue }
+                let hidden = libraryLayout.isHidden(category)
+                if tab.isHidden != hidden { tab.isHidden = hidden }
+            }
+        }
+
+        func tabBarControllerDidEndEditing(_ tabBarController: UITabBarController) {
+            isEditingSidebar = false
+            saveLibraryLayout(includingVisibility: true)
+            // A category the user hid can't stay selected.
+            scheduleSynchronize(in: tabBarController)
+        }
+
+        func tabBarController(_ tabBarController: UITabBarController, visibilityDidChangeFor tabs: [UITab]) {
+            saveLibraryLayout(includingVisibility: true)
+            scheduleSynchronize(in: tabBarController)
+        }
+
+        func tabBarController(_ tabBarController: UITabBarController, displayOrderDidChangeFor group: UITabGroup) {
+            guard group === libraryGroup else { return }
+            saveLibraryLayout(includingVisibility: false)
         }
 
         func tabBarController(
@@ -762,6 +891,8 @@ private struct PadHostedContent<Content: View>: View {
 private final class SidebarAccountBottomBar: UIView {
     private let content: UIView
     private let edgeInteraction = UIScrollEdgeElementContainerInteraction()
+    /// Called when a presentation starts or stops dimming the sidebar.
+    var onTintAdjustmentChange: (() -> Void)?
 
     init(content: UIView) {
         self.content = content
@@ -782,6 +913,11 @@ private final class SidebarAccountBottomBar: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    override func tintColorDidChange() {
+        super.tintColorDidChange()
+        onTintAdjustmentChange?()
     }
 
     override func layoutSubviews() {

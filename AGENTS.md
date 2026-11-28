@@ -211,8 +211,15 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   existing stack.
   The open sidebar hides the Library overview row and shows Library categories
   and Playlists, including Create Playlist, playlist context menus and swipe
-  actions for owned playlists. Opening it from the Library overview root
-  selects the last Library category. Opening it over a pushed Library page
+  actions for owned playlists. The sidebar's Edit mode orders and hides the
+  Library categories (UIKit `allowsHiding` tabs in a reorderable group on
+  iOS 26+, an `EditButton` list before). `ContentSettings.libraryOrder` and
+  `hiddenLibraryCategories` store that layout (Radio keeps `hideRadiosSection`);
+  the app's settings override UIKit's own saved customization, and the Library
+  overview follows them too. Opening the sidebar from the Library overview root
+  selects the last kept Library category, or the first one. A category shown
+  while a sheet dims the open sidebar appears once the sheet closes, so its row
+  gets the sidebar's monochrome styling. Opening it over a pushed Library page
   preserves that page. Playlist tabs and hosts are cached by playlist ID.
   On iOS 16–18, regular-width iPad uses `NavigationSplitView` with matching
   sections, while iPhones and compact iPad windows use classic tabs with

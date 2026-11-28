@@ -206,8 +206,11 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   width, opening the sidebar hides the standalone Library overview row and
   shows desktop-style Library category and Playlists sections. The Playlists
   section has a Create Playlist action and playlist context menus. Owned playlists
-  also have Edit and Delete swipe actions in the UIKit sidebar. Opening that
-  sidebar from the Library overview root selects the last Library category.
+  also have Edit and Delete swipe actions in the UIKit sidebar. The sidebar's
+  Edit button reorders and hides the Library categories; the Library overview
+  and both sidebars follow that layout, which Content settings store. Opening
+  that sidebar from the Library overview root selects the last kept Library
+  category, or the first one.
   Opening it over a pushed Library page keeps that page visible. Regular-width
   iPad on iOS 16–18 uses `NavigationSplitView` with the same sections, Create
   Playlist action and playlist context menus. Compact windows on those versions
@@ -435,7 +438,7 @@ iOS 26 system animated artwork uses generated silent static/camera/depth clips i
 | Audio: lyrics (prefer synced, translation, source priority, custom server URL/password) | Same options; priority list is reorderable. |
 | Audio: play history size | Same limit (10–1000). |
 | Audio: browser Picture in Picture | Not applicable on iOS (no document Picture in Picture); omitted. |
-| Content: hide radios | Hides Radio in Library and Search. |
+| Content: hide radios | Hides Radio in Library and Search; the iPad sidebar's Edit mode shows or hides it too. |
 | Storage: library sync, cover art sync, cover concurrency, sync now/cancel | Same; library caching is always on, as in the former iOS app. |
 | Storage: smart downloads (favorite songs, favorite playlists) | Same rules. |
 | Storage: track download concurrency | Defaults to 2; choose 1/2/4/8. Explicit, smart and cache-repair transfers share the limit. Waiting requests are persisted separately from running background transfers and restored on launch/reconnect; lowering the limit lets running transfers finish. |

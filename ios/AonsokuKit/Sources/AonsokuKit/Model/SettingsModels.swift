@@ -318,17 +318,84 @@ public struct CacheSettings: Codable, Hashable, Sendable {
 
 // MARK: - Content, privacy, history
 
-public struct ContentSettings: Codable, Hashable, Sendable {
-    /// Hides Radio in Library and Search.
-    public var hideRadiosSection = true
+/// The kinds of things the Library page and the iPad sidebar list, in their
+/// default order: the web's mobile library order, with Genres and Downloaded
+/// added. `ContentSettings` stores the raw values.
+public enum LibraryCategory: String, CaseIterable, Codable, Hashable, Sendable, Identifiable {
+    case artists
+    case songs
+    case albums
+    case favorites
+    case genres
+    case radios
+    case downloads
 
-    public init(hideRadiosSection: Bool = true) {
+    public var id: String { rawValue }
+}
+
+public struct ContentSettings: Codable, Hashable, Sendable {
+    /// Hides Radio in Library and Search. It is also Radio's visibility
+    /// among the Library categories.
+    public var hideRadiosSection = true
+    /// Library categories by raw value, in the order the user arranged
+    /// them. Empty keeps the default order. Categories it leaves out follow
+    /// in their default order, and unknown values are ignored.
+    public var libraryOrder: [String] = []
+    /// Library categories the user hid, by raw value. Radio uses
+    /// `hideRadiosSection` instead.
+    public var hiddenLibraryCategories: [String] = []
+
+    public init(
+        hideRadiosSection: Bool = true,
+        libraryOrder: [String] = [],
+        hiddenLibraryCategories: [String] = []
+    ) {
         self.hideRadiosSection = hideRadiosSection
+        self.libraryOrder = libraryOrder
+        self.hiddenLibraryCategories = hiddenLibraryCategories
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         hideRadiosSection = c.value(.hideRadiosSection, default: true)
+        libraryOrder = c.value(.libraryOrder, default: [])
+        hiddenLibraryCategories = c.value(.hiddenLibraryCategories, default: [])
+    }
+
+    /// Every Library category in the user's order, hidden ones included.
+    public var libraryCategories: [LibraryCategory] {
+        var arranged: [LibraryCategory] = []
+        for category in libraryOrder.compactMap(LibraryCategory.init(rawValue:)) where !arranged.contains(category) {
+            arranged.append(category)
+        }
+        return arranged + LibraryCategory.allCases.filter { !arranged.contains($0) }
+    }
+
+    /// The Library categories to show, in the user's order.
+    public var visibleLibraryCategories: [LibraryCategory] {
+        libraryCategories.filter { !isHidden($0) }
+    }
+
+    public func isHidden(_ category: LibraryCategory) -> Bool {
+        category == .radios ? hideRadiosSection : hiddenLibraryCategories.contains(category.rawValue)
+    }
+
+    public mutating func setHidden(_ hidden: Bool, for category: LibraryCategory) {
+        if category == .radios {
+            hideRadiosSection = hidden
+        } else if !hidden {
+            hiddenLibraryCategories.removeAll { $0 == category.rawValue }
+        } else if !hiddenLibraryCategories.contains(category.rawValue) {
+            hiddenLibraryCategories.append(category.rawValue)
+        }
+    }
+
+    /// Arranges the Library categories in `order`. Categories it leaves out
+    /// follow in their default order.
+    public mutating func setLibraryOrder(_ order: [LibraryCategory]) {
+        libraryOrder = order.map(\.rawValue)
+        let arranged = libraryCategories
+        libraryOrder = arranged == LibraryCategory.allCases ? [] : arranged.map(\.rawValue)
     }
 }
 
