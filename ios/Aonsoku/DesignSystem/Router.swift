@@ -53,9 +53,11 @@ enum AppRoute: Hashable {
         .album(id: album.id, preview: album)
     }
 
+    /// The sidebar category a link to this route selects instead of pushing.
+    /// Playlist links push like album links, so they keep the native Back
+    /// button and the swipe back.
     var sidebarDestination: AppTab? {
         switch self {
-        case let .playlist(id): .playlist(id: id)
         case .artists: .artists
         case .favorites: .favorites
         case .genres: .genres

@@ -166,9 +166,11 @@ struct MainTabView: View {
         LibraryCategory.visible(hideRadios: settings.settings.content.hideRadiosSection)
     }
 
+    /// Library categories a link opens as their sidebar tab. Playlist links
+    /// push onto the current stack instead.
     private var sidebarDestinations: Set<AppTab> {
         guard usesPadBar else { return [] }
-        return Set(libraryCategories.map(\.tab) + playlists.playlists.map { .playlist(id: $0.id) })
+        return Set(libraryCategories.map(\.tab))
     }
 
     private var currentPageTitle: String? {
