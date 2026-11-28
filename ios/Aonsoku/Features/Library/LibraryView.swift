@@ -25,7 +25,9 @@ struct LibraryView: View {
                         ForEach(categories) { category in
                             WithPerceptionTracking {
                                 Button {
-                                    router.navigate(to: route(for: category))
+                                    if let route = category.tab.sidebarRoute(preferences: app.services.preferences) {
+                                        router.navigate(to: route, sidebarDestination: category.tab)
+                                    }
                                 } label: {
                                     LibraryRow(title: t(category.titleKey)) {
                                         IconTile(systemImage: category.symbol)
@@ -41,6 +43,7 @@ struct LibraryView: View {
                 .padding(.top, 4)
                 .padding(.bottom, 24)
             }
+            .padSidebarPageHeading(t("sidebar.library"))
             .offlineBanner()
             .themedBackground()
             .rootPageHeader(t("sidebar.library"))
@@ -100,6 +103,7 @@ struct LibraryView: View {
                                         cornerRadius: Layout.rowArtworkRadius,
                                         placeholder: "music.note.list"
                                     )
+                                    .detailZoomSource(.playlist(playlist.id), cornerRadius: Layout.rowArtworkRadius)
                                     .frame(width: 44, height: 44)
                                 }
                             }
@@ -115,38 +119,31 @@ struct LibraryView: View {
         }
     }
 
+    /// The categories the user keeps, in their order. They arrange them in
+    /// the iPad sidebar.
     private var categories: [LibraryCategory] {
-        LibraryCategory.allCases.filter { category in
-            category != .radios || !settings.settings.content.hideRadiosSection
-        }
+        settings.settings.content.visibleLibraryCategories
+    }
+}
+
+extension LibraryCategory {
+    /// The category whose sidebar tab `tab` is.
+    init?(_ tab: AppTab) {
+        guard let category = Self.allCases.first(where: { $0.tab == tab }) else { return nil }
+        self = category
     }
 
-    /// Albums open with the order the user picked last time, read when the
-    /// row is tapped so a change made in the list is never stale.
-    private func route(for category: LibraryCategory) -> AppRoute {
-        switch category {
+    var tab: AppTab {
+        switch self {
         case .artists: .artists
-        case .albums: .albums(AlbumListPreference.load(app.services.preferences))
-        case .songs: .songs(SongListQuery())
-        case .genres: .genres
+        case .songs: .songs
+        case .albums: .albums
         case .favorites: .favorites
+        case .genres: .genres
         case .radios: .radios
         case .downloads: .downloads
         }
     }
-}
-
-/// The web's mobile library order, with Genres and Downloaded added.
-private enum LibraryCategory: String, CaseIterable, Identifiable {
-    case artists
-    case songs
-    case albums
-    case favorites
-    case genres
-    case radios
-    case downloads
-
-    var id: String { rawValue }
 
     var titleKey: String {
         switch self {
@@ -170,6 +167,16 @@ private enum LibraryCategory: String, CaseIterable, Identifiable {
         case .radios: "dot.radiowaves.left.and.right"
         case .downloads: "arrow.down.circle"
         }
+    }
+}
+
+extension ContentSettings {
+    /// The category the iPad sidebar opens for Library: `last` while the
+    /// user keeps it, otherwise the first one they keep.
+    func sidebarTab(preferring last: AppTab) -> AppTab? {
+        let visible = visibleLibraryCategories
+        if let category = LibraryCategory(last), visible.contains(category) { return last }
+        return visible.first?.tab
     }
 }
 

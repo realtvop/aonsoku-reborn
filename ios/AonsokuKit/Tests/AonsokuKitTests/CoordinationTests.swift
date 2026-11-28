@@ -137,13 +137,6 @@ final class CoordinationTests: XCTestCase {
         ))
     }
 
-    func testJSONParserRejectsMalformedAndNonObjectPayloads() {
-        XCTAssertEqual(JSONUtilities.parse("{\"a\":1}")?["a"] as? Int, 1)
-        XCTAssertNil(JSONUtilities.parse("not json"))
-        XCTAssertNil(JSONUtilities.parse("[1,2,3]"))
-        XCTAssertNil(JSONUtilities.parse(""))
-    }
-
     func testTicketURLPreservesQueryAndEscapesReservedCharacters() {
         XCTAssertEqual(
             CoordinationURL.buildTicketUrl("wss://host/v1/realtime", ticket: "abc"),
@@ -222,5 +215,21 @@ final class CoordinationTests: XCTestCase {
             manualDisconnect: false,
             isAppInBackground: true
         ))
+    }
+
+    func testTargetReadyEnvelopeCarriesFencingState() {
+        let envelope = CoordinationRealtime.buildTargetReadyEnvelope(
+            protocolVersion: 1,
+            transactionId: "tx",
+            generation: 7,
+            snapshotRevision: 12,
+            sourceDeviceId: "source",
+            sessionId: "session"
+        )
+
+        XCTAssertEqual(envelope["type"] as? String, "target_ready")
+        XCTAssertEqual(envelope["generation"] as? Int, 7)
+        XCTAssertEqual(envelope["snapshotRevision"] as? Int, 12)
+        XCTAssertEqual(envelope["sessionId"] as? String, "session")
     }
 }

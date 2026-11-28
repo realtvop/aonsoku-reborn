@@ -37,29 +37,39 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				AonsokuApp.swift,
+				AppCommands.swift,
 				AppDelegate.swift,
 				MainTabView.swift,
+				PadTabBarController.swift,
 				ShakeToDebug.swift,
+				SiriMediaIntentHandler.swift,
 			);
 			target = 4E5A00000000000000001501 /* AonsokuMac */;
 		};
 		4E5A00000000000000001312 /* Exceptions for "Features" folder in "AonsokuMac" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Player/LyricsText.swift,
 				Player/MiniPlayer.swift,
 				Player/NowPlayingPresentation.swift,
 				Player/NowPlayingView.swift,
+				Player/PadPlayerBar.swift,
 				Player/PlaybackControls.swift,
 				Player/PlayerDismissGesture.swift,
+				Player/PlayerTrackSwipe.swift,
 				Player/QueueHeaderTrackingReader.swift,
 				Player/QueuePanel.swift,
+				Player/WideNowPlayingLayout.swift,
 			);
 			target = 4E5A00000000000000001501 /* AonsokuMac */;
 		};
 		4E5A00000000000000001313 /* Exceptions for "Resources" folder in "AonsokuMac" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				App.entitlements,
 				Assets.xcassets,
+				CarPlay.entitlements,
+				CarPlaySceneDelegate.swift,
 				Info.plist,
 			);
 			target = 4E5A00000000000000001501 /* AonsokuMac */;
@@ -68,6 +78,14 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
+			);
+			target = 4E5A00000000000000001501 /* AonsokuMac */;
+		};
+		4E5A00000000000000001315 /* Exceptions for "DesignSystem" folder in "AonsokuMac" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				DetailZoomTransition.swift,
+				PadNavigationChrome.swift,
 			);
 			target = 4E5A00000000000000001501 /* AonsokuMac */;
 		};
@@ -89,6 +107,9 @@
 		};
 		4E5A00000000000000001303 /* DesignSystem */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				4E5A00000000000000001315 /* Exceptions for "DesignSystem" folder in "AonsokuMac" target */,
+			);
 			path = DesignSystem;
 			sourceTree = "<group>";
 		};
@@ -441,8 +462,10 @@
 		4E5A00000000000000000721 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				AONSOKU_ENTITLEMENTS = Aonsoku/Resources/CarPlay.entitlements;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "$(AONSOKU_ENTITLEMENTS)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = ZW372988NV;
@@ -450,10 +473,12 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Aonsoku/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Aonsoku;
+				INFOPLIST_KEY_ITSEncryptionExportComplianceCode = "";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Aonsoku uses your local network to reach music servers and establish direct Tailscale connections.";
+				INFOPLIST_KEY_NSSiriUsageDescription = "Aonsoku uses Siri to play music and favorite songs.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -479,8 +504,10 @@
 		4E5A00000000000000000722 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				AONSOKU_ENTITLEMENTS = Aonsoku/Resources/CarPlay.entitlements;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "$(AONSOKU_ENTITLEMENTS)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = ZW372988NV;
@@ -488,10 +515,12 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Aonsoku/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Aonsoku;
+				INFOPLIST_KEY_ITSEncryptionExportComplianceCode = "";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Aonsoku uses your local network to reach music servers and establish direct Tailscale connections.";
+				INFOPLIST_KEY_NSSiriUsageDescription = "Aonsoku uses Siri to play music and favorite songs.";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (

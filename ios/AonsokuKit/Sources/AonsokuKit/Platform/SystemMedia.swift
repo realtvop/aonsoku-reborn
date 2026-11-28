@@ -59,6 +59,21 @@ struct SystemNowPlayingInfo {
     /// 1 while audio is coming out, 0 while paused or still buffering.
     var rate: Double
     var artwork: PlatformImage?
+    /// Immersive artwork, where the system shows any.
+    var animatedArtwork: [SystemAnimatedArtwork.Shape: SystemAnimatedArtwork] = [:]
+}
+
+/// Immersive artwork: a still preview and the looping video the system asks for.
+struct SystemAnimatedArtwork {
+    enum Shape: Hashable, Sendable, CaseIterable {
+        case tall
+        case square
+    }
+
+    let id: String
+    let preview: PlatformImage
+    let onPreviewRequest: (CGSize) -> Void
+    let requestVideo: (CGSize, @escaping (URL?) -> Void) -> Void
 }
 
 /// What `AudioService` needs from the system's media surface.
@@ -77,6 +92,13 @@ protocol SystemMediaSession: AnyObject {
     /// Whether the Like command shows the current song as liked. Called on the
     /// main thread.
     func setLikeActive(_ active: Bool)
+
+    /// The shapes of immersive artwork the system shows on this device.
+    var supportedAnimatedArtwork: [SystemAnimatedArtwork.Shape] { get }
+}
+
+extension SystemMediaSession {
+    var supportedAnimatedArtwork: [SystemAnimatedArtwork.Shape] { [] }
 }
 
 enum PlatformSystemMedia {
@@ -94,6 +116,17 @@ enum PlatformSystemMedia {
         return MediaPlayerSystemMedia(reportsStoppedState: true)
         #else
         return MediaPlayerSystemMedia(reportsStoppedState: false)
+        #endif
+    }
+
+    /// Whether the platform has a surface for immersive artwork at all, as a
+    /// Mac does not. `SystemMediaSession.supportedAnimatedArtwork` says what
+    /// the system of this device shows there.
+    static var offersImmersiveArtwork: Bool {
+        #if os(macOS)
+        false
+        #else
+        true
         #endif
     }
 }
@@ -117,6 +150,7 @@ final class MediaPlayerSystemMedia: SystemMediaSession, @unchecked Sendable {
     /// The system object for the artwork last published, so republishing the
     /// entry (every seek and pause does) does not hand it a new image.
     private var publishedArtwork: (image: PlatformImage, item: MPMediaItemArtwork)?
+    private var publishedAnimatedArtwork: [SystemAnimatedArtwork.Shape: (id: String, item: Any)] = [:]
 
     /// - Parameter reportsStoppedState: whether withdrawing the entry also
     ///   sets `playbackState` to `.stopped`. A Mac needs it, since the state
@@ -130,14 +164,17 @@ final class MediaPlayerSystemMedia: SystemMediaSession, @unchecked Sendable {
         let center = MPNowPlayingInfoCenter.default()
         guard let info else {
             publishedArtwork = nil
+            publishedAnimatedArtwork.removeAll()
             center.nowPlayingInfo = nil
             if reportsStoppedState { center.playbackState = .stopped }
             return
         }
-        center.nowPlayingInfo = Self.dictionary(
+        var entry = Self.dictionary(
             for: info,
             artwork: artwork(for: info.artwork)
         )
+        addAnimatedArtwork(info.animatedArtwork, to: &entry)
+        center.nowPlayingInfo = entry
         // The state is what the system picks the app for the media keys by,
         // so it follows an entry that is already complete.
         center.playbackState = Self.playbackState(for: state)
@@ -228,6 +265,59 @@ final class MediaPlayerSystemMedia: SystemMediaSession, @unchecked Sendable {
             entry[MPMediaItemPropertyArtwork] = artwork
         }
         return entry
+    }
+
+    var supportedAnimatedArtwork: [SystemAnimatedArtwork.Shape] { Self.supportedShapes }
+
+    static var supportedShapes: [SystemAnimatedArtwork.Shape] {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            let keys = MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys
+            return SystemAnimatedArtwork.Shape.allCases.filter { keys.contains(key(for: $0)) }
+        }
+        #endif
+        return []
+    }
+
+    #if compiler(>=6.2)
+    @available(iOS 26.0, macOS 26.0, *)
+    private static func key(for shape: SystemAnimatedArtwork.Shape) -> String {
+        switch shape {
+        case .tall: MPNowPlayingInfoProperty3x4AnimatedArtwork
+        case .square: MPNowPlayingInfoProperty1x1AnimatedArtwork
+        }
+    }
+    #endif
+
+    private func addAnimatedArtwork(
+        _ artwork: [SystemAnimatedArtwork.Shape: SystemAnimatedArtwork],
+        to entry: inout [String: Any]
+    ) {
+        #if compiler(>=6.2)
+        guard #available(iOS 26.0, macOS 26.0, *) else { return }
+        for shape in SystemAnimatedArtwork.Shape.allCases {
+            guard let value = artwork[shape] else {
+                publishedAnimatedArtwork[shape] = nil
+                continue
+            }
+            if let published = publishedAnimatedArtwork[shape], published.id == value.id {
+                entry[Self.key(for: shape)] = published.item
+                continue
+            }
+            let item = MPMediaItemAnimatedArtwork(
+                artworkID: value.id,
+                previewImageRequestHandler: { size, completion in
+                    value.onPreviewRequest(size)
+                    completion(value.preview)
+                },
+                videoAssetFileURLRequestHandler: { size, completion in
+                    value.requestVideo(size) { completion($0) }
+                }
+            )
+            publishedAnimatedArtwork[shape] = (value.id, item)
+            entry[Self.key(for: shape)] = item
+        }
+        #endif
     }
 
     private func artwork(for image: PlatformImage?) -> MPMediaItemArtwork? {

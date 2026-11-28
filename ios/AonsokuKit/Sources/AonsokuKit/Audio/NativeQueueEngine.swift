@@ -112,7 +112,8 @@ enum QueueAdvanceReason: String {
 }
 
 protocol NativeQueueEngineDelegate: AnyObject {
-    func queueEngine(_ engine: NativeQueueEngine, loadSong song: QueueSong, autoplay: Bool, startTime: Double?)
+    /// A nil autoplay preference preserves the player's current playback intent.
+    func queueEngine(_ engine: NativeQueueEngine, loadSong song: QueueSong, autoplay: Bool?, startTime: Double?)
     func queueEngine(_ engine: NativeQueueEngine, didAdvanceTo index: Int, songId: String, reason: QueueAdvanceReason)
     func queueEngine(_ engine: NativeQueueEngine, didChangeContents reason: String)
     func queueEngineDidExhaustQueue(_ engine: NativeQueueEngine)
@@ -248,7 +249,7 @@ class NativeQueueEngine {
         let newSongId = self.currentSong?.id
         if previousSongId != newSongId {
             if let song = self.currentSong {
-                delegate?.queueEngine(self, loadSong: song, autoplay: true, startTime: nil)
+                delegate?.queueEngine(self, loadSong: song, autoplay: nil, startTime: nil)
                 delegate?.queueEngine(self, didAdvanceTo: self.currentIndex, songId: song.id, reason: .skip)
             }
         } else {
@@ -380,12 +381,25 @@ class NativeQueueEngine {
         isInUserQueue = false
         currentIndex = index
         if let song = currentSong {
-            delegate?.queueEngine(self, loadSong: song, autoplay: true, startTime: startTime)
+            delegate?.queueEngine(self, loadSong: song, autoplay: nil, startTime: startTime)
             delegate?.queueEngine(self, didAdvanceTo: currentIndex, songId: song.id, reason: .skip)
         }
     }
 
     // MARK: - Playback Control
+
+    /// Select an occurrence, rather than a song ID (a queue may contain duplicates).
+    func playUserQueueAtIndex(_ index: Int) {
+        guard userQueue.indices.contains(index) else { return }
+        playedUserQueueHistory.append(contentsOf: userQueue.prefix(index))
+        userQueue.removeFirst(index)
+        isInUserQueue = true
+        if let song = currentSong {
+            delegate?.queueEngine(self, loadSong: song, autoplay: nil, startTime: nil)
+            delegate?.queueEngine(self, didAdvanceTo: currentIndex, songId: song.id, reason: .skip)
+            delegate?.queueEngine(self, didChangeContents: "queue-edit")
+        }
+    }
 
     func handleEnded() {
         if loopState == .one {
@@ -404,8 +418,8 @@ class NativeQueueEngine {
         advanceToNext(reason: .ended)
     }
 
-    func skipToNext() {
-        advanceToNext(reason: .next)
+    func skipToNext(autoplay: Bool? = nil) {
+        advanceToNext(reason: .next, autoplay: autoplay)
     }
 
     func skipToPrevious(currentTime: Double) {
@@ -420,14 +434,14 @@ class NativeQueueEngine {
 
     // MARK: - Advance Logic
 
-    private func advanceToNext(reason: QueueAdvanceReason) {
+    private func advanceToNext(reason: QueueAdvanceReason, autoplay: Bool? = nil) {
         if isInUserQueue {
             let consumed = userQueue.removeFirst()
             playedUserQueueHistory.append(consumed)
             pushShuffleHistory(consumed.id)
 
             if !userQueue.isEmpty {
-                notifyAdvance(reason: reason)
+                notifyAdvance(reason: reason, autoplay: autoplay)
                 return
             }
 
@@ -437,7 +451,7 @@ class NativeQueueEngine {
             } else if loopState == .all {
                 wrapToStart()
             }
-            notifyAdvance(reason: reason)
+            notifyAdvance(reason: reason, autoplay: autoplay)
             return
         }
 
@@ -446,7 +460,7 @@ class NativeQueueEngine {
                 pushShuffleHistory(song.id)
             }
             isInUserQueue = true
-            notifyAdvance(reason: reason)
+            notifyAdvance(reason: reason, autoplay: autoplay)
             return
         }
 
@@ -456,13 +470,13 @@ class NativeQueueEngine {
 
         if currentIndex < contextSongs.count - 1 {
             currentIndex += 1
-            notifyAdvance(reason: reason)
+            notifyAdvance(reason: reason, autoplay: autoplay)
             return
         }
 
         if loopState == .all {
             wrapToStart()
-            notifyAdvance(reason: reason)
+            notifyAdvance(reason: reason, autoplay: autoplay)
             return
         }
 
@@ -504,9 +518,9 @@ class NativeQueueEngine {
         reshuffleForWrap(lastPlayedSongId: lastPlayedId)
     }
 
-    private func notifyAdvance(reason: QueueAdvanceReason) {
+    private func notifyAdvance(reason: QueueAdvanceReason, autoplay: Bool? = nil) {
         guard let song = currentSong else { return }
-        delegate?.queueEngine(self, loadSong: song, autoplay: true, startTime: nil)
+        delegate?.queueEngine(self, loadSong: song, autoplay: autoplay, startTime: nil)
         delegate?.queueEngine(self, didAdvanceTo: currentIndex, songId: song.id, reason: reason)
     }
 

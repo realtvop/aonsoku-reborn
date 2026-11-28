@@ -10,30 +10,24 @@ import {
 const PINNED = RELEASE_MPV_VERSIONS[DEFAULT_MPV_VERSION];
 
 describe("parseArgs", () => {
-  it("parses staging and jobs", () => {
-    const parsed = parseArgs(["--staging", "./build", "--jobs", "3"]);
-    expect(parsed).toEqual({ staging: "./build", jobs: 3 });
-  });
-
-  it("parses mpv-version and expected-commit value options", () => {
-    const parsed = parseArgs([
-      "--mpv-version",
-      "v0.35.0",
-      "--expected-commit",
-      "deadbeef",
-    ]);
-    expect(parsed).toEqual({
+  it("parses value flags, boolean flags, and empty args", () => {
+    expect(parseArgs(["--staging", "./build", "--jobs", "3"])).toEqual({
+      staging: "./build",
+      jobs: 3,
+    });
+    expect(
+      parseArgs([
+        "--mpv-version",
+        "v0.35.0",
+        "--expected-commit",
+        "deadbeef",
+        "--allow-unpinned",
+      ]),
+    ).toEqual({
       mpvVersion: "v0.35.0",
       expectedCommit: "deadbeef",
+      allowUnpinned: true,
     });
-  });
-
-  it("parses --allow-unpinned as a boolean flag without consuming a value", () => {
-    const parsed = parseArgs(["--allow-unpinned", "--staging", "./build"]);
-    expect(parsed).toEqual({ allowUnpinned: true, staging: "./build" });
-  });
-
-  it("falls back to defaults when flags are absent", () => {
     expect(parseArgs([])).toEqual({});
   });
 });

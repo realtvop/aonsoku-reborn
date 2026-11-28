@@ -12,6 +12,13 @@ struct PlaybackSettingsView: View {
         WithPerceptionTracking {
             let replayGain = settings.settings.replayGain
             ThemedForm {
+                if ArtworkPreferences.isAvailable {
+                    Section {
+                        NavigationLink { ArtworkSettingsView() } label: {
+                            Text(t("settings.audio.lockScreenArtwork.group"))
+                        }
+                    }
+                }
                 WithPerceptionTracking {
                     Section {
                         SettingsToggle(

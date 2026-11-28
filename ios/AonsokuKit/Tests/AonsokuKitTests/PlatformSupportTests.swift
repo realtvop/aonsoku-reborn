@@ -204,6 +204,16 @@ final class PlatformImageTests: XCTestCase {
         XCTAssertNil(PlatformImage(data: Data("not an image".utf8)))
     }
 
+    func testOnlyIOSPreparesImmersiveArtwork() {
+        #if os(macOS)
+        XCTAssertFalse(ArtworkPreferences.isAvailable)
+        // Otherwise a Mac would fetch every song's original cover for nothing.
+        XCTAssertFalse(LockScreenArtworkSettings.shared.value.immersiveEnabled)
+        #else
+        XCTAssertTrue(ArtworkPreferences.isAvailable)
+        #endif
+    }
+
     private static func makeBitmap(width: Int, height: Int) throws -> CGImage {
         let context = try XCTUnwrap(CGContext(
             data: nil,

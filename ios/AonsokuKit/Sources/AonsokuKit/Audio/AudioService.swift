@@ -21,6 +21,17 @@ public final class AudioService: NSObject, @unchecked Sendable {
 
     private let audioSession: PlaybackAudioSession
     private let volumeControl: OutputVolumeControlling
+    private let carPlayLibrary: CarPlayLibraryProvider
+    private let carPlaySelectionLock = NSLock()
+    private var carPlayGeneration = 0
+    private var carPlaySelectionGeneration: Int {
+        get { carPlaySelectionLock.lock(); defer { carPlaySelectionLock.unlock() }; return carPlayGeneration }
+        set { carPlaySelectionLock.lock(); defer { carPlaySelectionLock.unlock() }; carPlayGeneration = newValue }
+    }
+    private var carPlaySelectionTask: Task<Void, Never>?
+    private var carPlaySelectionTimeout: DispatchWorkItem?
+    private var carPlaySelectionCompletion: ((Result<Void, Error>) -> Void)?
+    private var queueRevision = 0
     private let databaseManager: DatabaseManager
     private let queueEngine: NativeQueueEngine
     private let sourceResolver: NativeSourceResolver
@@ -81,6 +92,13 @@ public final class AudioService: NSObject, @unchecked Sendable {
     private var replayGainConfig: AudioReplayGainConfig?
     private var currentReplayGain: AudioReplayGain?
     private var metadata = AudioMetadata()
+    private let artworkGeneration = LockScreenArtworkGeneration()
+    private let artworkPreparationQueue = DispatchQueue(label: "com.aonsoku.artwork-preparation", qos: .utility)
+    private var artworkPublishedStages: [String: Int] = [:]
+    private let dynamicCoverRegistry = DynamicCoverRegistry<LockScreenArtworkAsset>()
+    private var publishedArtworkSource: String?
+    private var publishedArtworkOriginalReady = false
+    private var artworkResourceObservers: [NSObjectProtocol] = []
     private var nowPlayingRevision = 0
     private var artworkTask: Task<Void, Never>?
     private let artworkClient: HTTPClient
@@ -134,15 +152,19 @@ public final class AudioService: NSObject, @unchecked Sendable {
         artworkClient: HTTPClient = NetworkService.shared.client(),
         audioSession: PlaybackAudioSession = PlatformAudio.makeSession(),
         volumeControl: OutputVolumeControlling = PlatformAudio.makeVolumeControl(),
-        systemMedia: SystemMediaSession = PlatformSystemMedia.makeSession()
+        systemMedia: SystemMediaSession = PlatformSystemMedia.makeSession(),
+        carPlayLibrary: CarPlayLibraryProvider? = nil
     ) {
+        let sourceResolver = sourceResolver ?? NativeSourceResolver(storage: storage)
         self.audioSession = audioSession
         self.volumeControl = volumeControl
         self.systemMedia = systemMedia
+        self.carPlayLibrary = carPlayLibrary ?? CarPlayLibraryProvider(db: databaseManager.dbPool,
+            credentials: { KeychainManager.retrieve() }, cacheDirectories: sourceResolver.cacheDirectories)
         self.databaseManager = databaseManager
         self.storage = storage
         self.queueEngine = queueEngine
-        self.sourceResolver = sourceResolver ?? NativeSourceResolver(storage: storage)
+        self.sourceResolver = sourceResolver
         self.downloadManager = downloadManager ?? NativeDownloadManager(storage: storage)
         self.scrobbleBuffer = scrobbleBuffer
         self.scrobbleSubmitter = scrobbleSubmitter
@@ -160,12 +182,31 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     deinit {
+        artworkResourceObservers.forEach(NotificationCenter.default.removeObserver)
         teardown(deactivateSession: false)
     }
 
     /// - Parameter volumeHostView: iOS hosts the hidden system volume slider in
     ///   this view. macOS has no such slider and ignores it.
     public func start(volumeHostView: PlatformView? = nil) {
+        if artworkResourceObservers.isEmpty {
+            for name in [LockScreenArtworkSettings.changed, LockScreenArtworkModelManager.ready,
+                         LockScreenArtworkDemand.changed, LockScreenArtworkRequests.changed,
+                         LockScreenArtworkMotionPolicy.resourcesChanged,
+                         SystemApplicationLifecycle.didBecomeActiveNotification] {
+                artworkResourceObservers.append(NotificationCenter.default.addObserver(
+                    forName: name, object: nil, queue: .main) { [weak self] _ in
+                        guard let self else { return }
+                        if !LockScreenArtworkSettings.shared.value.immersiveEnabled || !LockScreenArtworkMotionPolicy.shared.allowsPlayback,
+                           var info = self.nowPlaying, !info.animatedArtwork.isEmpty {
+                            info.animatedArtwork = [:]
+                            self.applyNowPlayingPlaybackFields(to: &info)
+                            self.publishNowPlaying(info)
+                        }
+                        self.updateNowPlayingInfo()
+                    })
+            }
+        }
         dispatchMain { [weak self] in
             guard let self else { return }
             self.volumeControl.setHostView(volumeHostView)
@@ -190,7 +231,10 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     public func shutdown() {
+        artworkResourceObservers.forEach(NotificationCenter.default.removeObserver)
+        artworkResourceObservers.removeAll()
         dispatchMain { [weak self] in
+            self?.cancelCarPlayRequests()
             self?.teardown(deactivateSession: true)
         }
     }
@@ -520,6 +564,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     public func stop() {
+        cancelCarPlaySelection()
         dispatchMain { [weak self] in
             guard let self else { return }
             self.pausedResumePosition = nil
@@ -633,6 +678,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         startTime: Double? = nil,
         repeatMode: AudioRepeatMode? = nil
     ) {
+        cancelCarPlaySelection()
         stateQueue.async { [weak self] in
             guard let self, !songs.isEmpty else { return }
             self.isQueueActive = true
@@ -733,10 +779,16 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     public func skipToNext() {
-        stateQueue.async { [weak self] in self?.queueEngine.skipToNext() }
+        skipToNext(autoplay: nil)
+    }
+
+    func skipToNext(autoplay: Bool?) {
+        cancelCarPlaySelection()
+        stateQueue.async { [weak self] in self?.queueEngine.skipToNext(autoplay: autoplay) }
     }
 
     public func skipToPrevious() {
+        cancelCarPlaySelection()
         let currentTime = player?.currentTime().seconds ?? 0
         stateQueue.async { [weak self] in
             self?.queueEngine.skipToPrevious(currentTime: currentTime)
@@ -752,6 +804,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     public func updateRemotePlaybackState(_ projection: AudioRemotePlaybackProjection) {
+        cancelCarPlaySelection()
         dispatchMain { [weak self] in
             self?.remoteProjection = projection
             self?.updateNowPlayingInfo()
@@ -766,6 +819,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     public func clear() {
+        cancelCarPlaySelection()
         invalidateRemoteCommands()
         stateQueue.sync {
             queueEngine.clearAll()
@@ -1535,6 +1589,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         let item: AVPlayerItem
         if let prepared,
            let queuePlayer = player as? AVQueuePlayer {
+            if !autoplay { queuePlayer.pause() }
             item = prepared.item
             preparedQueueItem = nil
             if queuePlayer.currentItem !== item {
@@ -2064,7 +2119,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
 
     private func loadQueueSong(
         _ song: QueueSong,
-        autoplay: Bool,
+        autoplay autoplayPreference: Bool?,
         startTime: Double?
     ) {
         guard let resolved = sourceResolver.resolveSource(for: song) else {
@@ -2077,6 +2132,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         }
         dispatchMain { [weak self] in
             guard let self else { return }
+            let autoplay = autoplayPreference ?? self.wantsPlayback
             do {
                 try self.configureAudioSession()
                 if autoplay { try self.activateAudioSession() }
@@ -2120,7 +2176,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
                         currentTime: self.player?.currentTime() ?? .zero
                     )
                 }
-                if !usedPreloadedItem {
+                if !usedPreloadedItem || !autoplay {
                     self.emitPlaybackState(autoplay ? .loading : .paused, force: true)
                 }
                 let begin = { [weak self] in
@@ -2650,6 +2706,10 @@ public final class AudioService: NSObject, @unchecked Sendable {
     private func updateNowPlayingInfo() {
         nowPlayingRevision += 1
         let revision = nowPlayingRevision
+        artworkGeneration.update(revision)
+        artworkPublishedStages.removeAll()
+        dynamicCoverRegistry.begin(coverArtId: currentNowPlayingCoverArtId())
+        LockScreenArtworkDemand.shared.setCurrentCover(currentNowPlayingCoverArtId())
         artworkTask?.cancel()
         artworkTask = nil
 
@@ -2660,6 +2720,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
             return
         }
         let displayedMetadata = remoteProjection?.metadata ?? metadata
+        // The same cover stays up while it is prepared again.
+        let keepsArtwork = publishedArtworkSource == displayedMetadata.artworkUrl
         var info = SystemNowPlayingInfo(
             title: displayedMetadata.title,
             artist: displayedMetadata.artist,
@@ -2667,7 +2729,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
             duration: nil,
             elapsed: 0,
             rate: 0,
-            artwork: nil
+            artwork: keepsArtwork ? nowPlaying?.artwork : nil,
+            animatedArtwork: keepsArtwork ? nowPlaying?.animatedArtwork ?? [:] : [:]
         )
         applyNowPlayingPlaybackFields(to: &info)
         publishNowPlaying(info)
@@ -2728,104 +2791,273 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     private func loadNowPlayingArtwork(
-        _ urlString: String,
-        coverArtId explicitCoverArtId: String?,
-        revision: Int
+        _ urlString: String, coverArtId: String?, revision: Int
     ) {
-        let coverArtId: String? = {
-            if let explicitCoverArtId { return explicitCoverArtId }
-            guard let components = URLComponents(string: urlString),
-                  components.scheme == "aonsoku-media" else { return nil }
-            return components.queryItems?.first(where: { $0.name == "id" })?.value
-        }()
-        let imageCache: ImageCacheManager?
-        let publication: ImageCachePublicationToken?
-        if let coverArtId, !coverArtId.isEmpty {
-            let cache = ImageCacheManager(db: databaseManager.dbPool, storage: storage)
-            imageCache = cache
-            publication = cache.publicationToken(for: coverArtId)
-        } else {
-            imageCache = nil
-            publication = nil
-        }
-
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+        let needsOriginal = LockScreenArtworkSettings.shared.value.immersiveEnabled || LockScreenArtworkDemand.shared.requested
+        let cache = ImageCacheManager(db: databaseManager.dbPool, storage: storage)
+        let publication = coverArtId.map { cache.publicationToken(for: $0) }
+        let client = artworkClient
+        artworkTask = Task.detached { [weak self] in
             guard let self else { return }
-
-            if let coverArtId, !coverArtId.isEmpty,
-               let imageCache, let publication {
-                let cache = imageCache
-                if let localURL = cache.resolveCoverImage(coverArtId: coverArtId),
-                   let data = try? Data(contentsOf: localURL),
-                   let image = PlatformImage(data: data) {
-                    self.publishNowPlayingArtwork(image, revision: revision)
-                    return
-                }
-
-                if URL(string: urlString)?.scheme == "aonsoku-media" {
-                    Task {
-                        do {
-                            _ = try await cache.downloadCoverImage(
-                                coverArtId: coverArtId,
-                                size: "800",
-                                expectedPublication: publication
-                            )
-                        } catch {
-                            NativeLogger.shared.warn(
-                                "Now Playing artwork download failed for \(coverArtId): \(error.localizedDescription)",
-                                source: "NowPlayingArtwork"
-                            )
-                        }
-                    }
-                    return
-                }
+            func publish(_ data: Data, original: Bool) {
+                guard !Task.isCancelled, let image = LockScreenArtworkRenderer.decode(data) else { return }
+                self.publishNowPlayingArtwork(image, data: data, source: urlString,
+                    revision: revision, originalReady: original)
             }
-
-            guard let url = URL(string: urlString) else { return }
-            DispatchQueue.main.async {
-                guard self.nowPlayingRevision == revision else { return }
-                let client = self.artworkClient
-                self.artworkTask = Task.detached { [weak self] in
-                    do {
-                        let (data, response) = try await client.data(from: url)
-                        guard !Task.isCancelled, let self,
-                              let image = PlatformImage(data: data) else { return }
-                        if let coverArtId, !coverArtId.isEmpty,
-                           let imageCache, let publication {
-                            let contentType = (response as? HTTPURLResponse)?
-                                .value(forHTTPHeaderField: "Content-Type") ?? "image/jpeg"
-                            _ = try? imageCache.storeCoverImage(
-                                coverArtId: coverArtId,
-                                data: data,
-                                contentType: contentType,
-                                coverSize: "800",
-                                expectedPublication: publication
-                            )
-                        }
-                        self.publishNowPlayingArtwork(image, revision: revision)
-                    } catch {
-                        // Artwork is optional; cancellation and request failures
-                        // retain the current placeholder, as with data tasks.
+            if let id = coverArtId, let cached = cache.readCoverImage(coverArtId: id) {
+                publish(cached.data, original: CoverImageQuality.isOriginal(cached.quality))
+                if !needsOriginal || CoverImageQuality.isOriginal(cached.quality) { return }
+            }
+            do {
+                let size = needsOriginal ? "original" : "800"
+                if let id = coverArtId, let publication {
+                    _ = try await cache.downloadCoverImage(coverArtId: id, size: size, expectedPublication: publication)
+                    if let cached = cache.readCoverImage(coverArtId: id) {
+                        publish(cached.data, original: CoverImageQuality.isOriginal(cached.quality))
                     }
+                } else if let url = URL(string: urlString), ["https", "http"].contains(url.scheme) {
+                    let (data, _) = try await client.data(from: needsOriginal ? CoverImageQuality.unrestrictedURL(url) : url)
+                    publish(data, original: needsOriginal)
                 }
+            } catch {
+                NativeLogger.shared.warn("Artwork load failed: \(error.localizedDescription)", source: "NowPlayingArtwork")
             }
         }
     }
 
-    private func publishNowPlayingArtwork(_ image: PlatformImage, revision: Int) {
+    private func logNowPlayingArtworkDiagnostics(_ phase: String) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            let info = self.nowPlaying
+            NativeLogger.shared.info(
+                "diagnostics phase=\(phase) \(PlatformApplication.artworkDiagnostics) "
+                    + "supported=\(self.systemMedia.supportedAnimatedArtwork) "
+                    + "lowPower=\(ProcessInfo.processInfo.isLowPowerModeEnabled) "
+                    + "thermal=\(ProcessInfo.processInfo.thermalState.rawValue) "
+                    + "revision=\(self.nowPlayingRevision) staticInstalled=\(info?.artwork != nil) "
+                    + "tallInstalled=\(info?.animatedArtwork[.tall] != nil) squareInstalled=\(info?.animatedArtwork[.square] != nil)",
+                source: "NowPlayingArtwork"
+            )
+        }
+    }
+
+    private func publishNowPlayingArtwork(
+        _ image: CGImage, data: Data, source: String, revision: Int, originalReady: Bool
+    ) {
+        let sourceDimensions = CoverImageQuality.dimensions(data)
+        let staticImage = PlatformImage.make(cgImage: image)
         DispatchQueue.main.async { [weak self] in
             guard let self, self.nowPlayingRevision == revision,
-                  var info = self.nowPlaying else { return }
-            info.artwork = image
+                var info = self.nowPlaying
+            else { return }
+            info.artwork = staticImage
+            if !originalReady { info.animatedArtwork = [:] }
+            self.publishedArtworkSource = source
+            self.publishedArtworkOriginalReady = originalReady
             // The entry went out before the artwork was at hand. Bring its
             // position and state up to date as well, or the system would jump
             // back to where the song was when the entry was published.
             self.applyNowPlayingPlaybackFields(to: &info)
             self.publishNowPlaying(info)
+            self.logNowPlayingArtworkDiagnostics("ordinary-published")
+            for format in ["1:1", "3:4"] {
+                LockScreenArtworkDiagnostics.shared.update(format,
+                    ["sourceQuality": originalReady ? "originalReady" : "waitingForOriginal",
+                     "sourcePixels": "\(sourceDimensions?.width ?? image.width)×\(sourceDimensions?.height ?? image.height)",
+                     "decodedPixels": "\(image.width)×\(image.height) (max 1200px)"])
+            }
+            guard originalReady else { return }
+
+            let options = LockScreenArtworkSettings.shared.value
+            guard options.immersiveEnabled || LockScreenArtworkDemand.shared.requested else { return }
+            var variants: [(LockScreenArtworkFormat, SystemAnimatedArtwork.Shape?)] =
+                self.systemMedia.supportedAnimatedArtwork.map { ($0 == .tall ? .tall : .square, $0) }
+            if variants.isEmpty && LockScreenArtworkDemand.shared.requested { variants = [(.square, nil)] }
+            if !options.immersiveEnabled, let preferred = variants.first { variants = [preferred] }
+            let observations = variants.map { format, shape in
+                (format, shape, LockScreenArtworkRequests.shared.target(portrait: !format.isSquare))
+            }
+            let budget = LockScreenArtworkRequests.budgetBytes
+            let locked = options.immersiveEnabled
+            self.artworkPreparationQueue.async { [weak self] in
+                guard let self, let sourceSize = LockScreenArtworkResolution.sourceSize(data) else { return }
+                let current = { [artworkGeneration = self.artworkGeneration] in artworkGeneration.contains(revision) }
+                LockScreenArtworkStore.shared.restoreCached(data: data, shouldContinue: current) { assets in
+                    DispatchQueue.main.async {
+                        guard self.nowPlayingRevision == revision else { return }
+                        for asset in assets {
+                            let shape = observations.first { $0.0.label == asset.format.label }?.1
+                            self.deliverImmersiveArtwork(asset, shape: shape, revision: revision)
+                        }
+                    }
+                    // Cache restoration/publication is independent of generation policy.
+                    guard LockScreenArtworkMotionPolicy.shared.allowsStaticGeneration else { return }
+                    // A fullscreen consumer accepts existing files of any size/aspect.
+                    // Only the lock-screen producer may request an upgraded format.
+                    if !locked && assets.contains(where: { !$0.motion }) && (assets.contains(where: { $0.motion && $0.backend != "camera" }) || !LockScreenArtworkDemand.shared.dynamicRequested) { return }
+                    let existing = !locked ? assets.max(by: { ($0.motion ? 1 : 0) < ($1.motion ? 1 : 0) }) : nil
+                    let jobs = existing.map { asset in [(asset.format, observations.first { $0.0.label == asset.format.label }?.1, (size: CGSize(width: asset.format.width, height: asset.format.height), origin: "reused-existing-video"))] } ?? observations
+                    for (format, shape, target) in jobs {
+                        guard current() else { continue }
+                        guard let plan = LockScreenArtworkResolution.plan(source: sourceSize,
+                            target: target.size, portrait: !format.isSquare, budgetBytes: budget) else {
+                            LockScreenArtworkDiagnostics.shared.update(format.label,
+                                ["resolutionReason": "resource-or-hardware-unavailable", "outputPixels": "unavailable", "targetOrigin": target.origin])
+                            continue
+                        }
+                        guard let decoded = LockScreenArtworkRenderer.decode(data, maxPixelSize: plan.decodeLimit) else {
+                            LockScreenArtworkDiagnostics.shared.update(format.label, ["resolutionReason": "source-decode-failed"])
+                            continue
+                        }
+                        LockScreenArtworkDiagnostics.shared.update(format.label,
+                            ["targetOrigin": target.origin, "targetPixels": "\(target.size.width)×\(target.size.height)",
+                             "outputPixels": "\(plan.format.width)×\(plan.format.height)", "resolutionReason": plan.reason,
+                             "decodedPixels": "\(decoded.width)×\(decoded.height)", "algorithm": "minimal-extension-v2"])
+                        self.prepareImmersiveArtwork(decoded, data: data, format: plan.format, shape: shape, revision: revision, existing: assets, allowLegacyReuse: !locked, consumerMotion: !locked || format.label == observations.first?.0.label)
+                    }
+                }
+            }
         }
     }
 
+    private func deliverImmersiveArtwork(
+        _ asset: LockScreenArtworkAsset, shape: SystemAnimatedArtwork.Shape?, revision: Int
+    ) {
+        guard nowPlayingRevision == revision else { return }
+        let stage = asset.motion ? (asset.backend == "camera" ? 1 : 2) : 0
+        dynamicCoverRegistry.publish(asset, format: asset.format.consumerFormat, rank: stage)
+        NotificationCenter.default.post(name: .aonsokuDynamicArtworkChanged, object: self)
+        let options = LockScreenArtworkSettings.shared.value
+        guard options.immersiveEnabled, !asset.motion || (options.dynamicEnabled && LockScreenArtworkMotionPolicy.shared.allowsPlayback), let shape else { return }
+        let stageKey = "\(revision)-\(asset.format.label)"
+        guard stage >= (artworkPublishedStages[stageKey] ?? -1) else { return }
+        artworkPublishedStages[stageKey] = stage
+        guard var info = nowPlaying else { return }
+        info.animatedArtwork[shape] = SystemAnimatedArtwork(
+            id: asset.id,
+            preview: PlatformImage.make(cgImage: asset.preview),
+            onPreviewRequest: { size in
+                NativeLogger.shared.info(
+                    "\(asset.format.label) preview requested revision=\(revision) size=\(size)",
+                    source: "NowPlayingArtwork")
+                DispatchQueue.main.async {
+                    LockScreenArtworkRequests.shared.record(format: asset.format, size: size, kind: "preview")
+                }
+            },
+            requestVideo: { size, completion in
+                let started = Date()
+                DispatchQueue.main.async {
+                    LockScreenArtworkRequests.shared.record(format: asset.format, size: size, kind: "video")
+                }
+                NativeLogger.shared.info(
+                    "\(asset.format.label) video requested revision=\(revision) size=\(size)",
+                    source: "NowPlayingArtwork")
+                asset.requestVideo { url in
+                    if url == nil {
+                        NativeLogger.shared.warn(
+                            "\(asset.format.label) video unavailable; using system fallback",
+                            source: "NowPlayingArtwork")
+                    }
+                    let bytes =
+                        url.flatMap {
+                            try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize
+                        } ?? 0
+                    NativeLogger.shared.info(
+                        "\(asset.format.label) video returned revision=\(revision) local=\(url?.isFileURL ?? false) bytes=\(bytes) elapsedMs=\(Int(Date().timeIntervalSince(started) * 1000))",
+                        source: "NowPlayingArtwork")
+                    LockScreenArtworkDiagnostics.shared.update(asset.format.label,
+                        ["systemVideo": url == nil ? "unavailable" : "delivered",
+                         "systemBackend": asset.backend, "bytes": "\(bytes)",
+                         "requestMs": "\(Int(Date().timeIntervalSince(started) * 1000)) ms"])
+                    completion(url)
+                }
+            }
+        )
+        LockScreenArtworkDiagnostics.shared.update(asset.format.label,
+            ["publishedRevision": "\(revision)", "publishedBackend": asset.backend,
+             "publishedMode": asset.motion ? "motion" : "static",
+             "publishedReason": asset.analysisReason ?? "disk-cache",
+             "motionAmplitude": "\(asset.parameters.amplitude)×",
+             "motionSpeed": "\(asset.parameters.speed)×",
+             "loopDuration": "\(asset.motion ? asset.parameters.duration : 2) s",
+             "asset": String(asset.id.prefix(45))])
+        applyNowPlayingPlaybackFields(to: &info)
+        publishNowPlaying(info)
+        NativeLogger.shared.info(
+            "\(asset.format.label) artwork published revision=\(revision)",
+            source: "NowPlayingArtwork")
+        NativeLogger.shared.info("backend=\(asset.backend) motion=\(asset.motion) analysis=\(asset.analysisReason ?? "cached")", source: "NowPlayingArtwork")
+        logNowPlayingArtworkDiagnostics("\(asset.format.label)-published")
+    }
+
+    private func prepareImmersiveArtwork(
+        _ image: CGImage, data: Data, format: LockScreenArtworkFormat, shape: SystemAnimatedArtwork.Shape?, revision: Int, existing: [LockScreenArtworkAsset], allowLegacyReuse: Bool, consumerMotion: Bool
+    ) {
+        let prepared: (LockScreenArtworkAsset?) -> Void = { [weak self] asset in
+            guard let asset else { return }
+            DispatchQueue.main.async { self?.deliverImmersiveArtwork(asset, shape: shape, revision: revision) }
+        }
+            let reusableDepth = allowLegacyReuse ? existing.first(where: { $0.motion && $0.backend != "camera" && $0.format.label == format.label }) : nil
+            let options = LockScreenArtworkSettings.shared.value
+            let policy = LockScreenArtworkMotionPolicy.shared
+            let target = policy.effectiveTier ?? LockScreenArtworkTier.automatic(memory: ProcessInfo.processInfo.physicalMemory)
+            var tier = target
+            if ((options.immersiveEnabled && options.dynamicEnabled) || (consumerMotion && LockScreenArtworkDemand.shared.dynamicRequested)) && !LockScreenArtworkStore.shared.hasReadyVideo(data: data, format: format, backend: target.backend),
+                let available = LockScreenArtworkModelManager.shared.availableTier(upTo: target) {
+                tier = available
+            }
+            let motion = ((options.immersiveEnabled && options.dynamicEnabled) || (consumerMotion && LockScreenArtworkDemand.shared.dynamicRequested)) && policy.allowsPlayback
+            let backend = tier.backend
+            LockScreenArtworkDiagnostics.shared.update(format.label,
+                ["targetTier": target.rawValue, "selectedTier": tier.rawValue,
+                 "policy": policy.generationReason])
+            if motion && reusableDepth == nil && policy.allowsGeneration
+                && LockScreenArtworkModelManager.shared.modelURL(target) == nil
+                && !LockScreenArtworkStore.shared.hasReadyVideo(data: data, format: format, backend: target.backend) {
+                LockScreenArtworkModelManager.shared.request(target, automatic: true)
+            }
+            let current = { [artworkGeneration] in artworkGeneration.contains(revision) }
+            let motionCurrent = { current() && ((LockScreenArtworkSettings.shared.value.immersiveEnabled && LockScreenArtworkSettings.shared.value.dynamicEnabled) || (consumerMotion && LockScreenArtworkDemand.shared.dynamicRequested)) }
+            let store = LockScreenArtworkStore.shared
+            let afterStatic: (LockScreenArtworkAsset?) -> Void = { staticAsset in
+                prepared(staticAsset)
+                if let reusableDepth {
+                    reusableDepth.retainedStaticAsset = staticAsset
+                    prepared(reusableDepth); return
+                }
+                guard motion, motionCurrent() else { return }
+                let prepareDepth = {
+                    store.prepare(data: data, source: image, format: format,
+                        motion: true, backend: backend, shouldContinue: motionCurrent) { depthAsset in
+                        guard let depthAsset, depthAsset.motion, depthAsset.backend != "camera" else { return }
+                        depthAsset.retainedStaticAsset = staticAsset
+                        prepared(depthAsset)
+                        store.retireCameraVideo(for: depthAsset)
+                    }
+                }
+                if store.hasReadyVideo(data: data, format: format, backend: backend) {
+                    prepareDepth()
+                    return
+                }
+                let afterCamera: (LockScreenArtworkAsset?) -> Void = { cameraAsset in
+                    cameraAsset?.retainedStaticAsset = staticAsset
+                    prepared(cameraAsset)
+                    guard motionCurrent() else { return }
+                    prepareDepth()
+                }
+                if let cachedCamera = existing.first(where: { $0.motion && $0.backend == "camera" && $0.format == format }) { afterCamera(cachedCamera) }
+                else { store.prepare(data: data, source: image, format: format, motion: true, backend: "camera", shouldContinue: motionCurrent, completion: afterCamera) }
+            }
+            if let cachedStatic = existing.first(where: { !$0.motion && $0.format == format }) { afterStatic(cachedStatic) }
+            else { store.prepare(data: data, source: image, format: format, shouldContinue: current, completion: afterStatic) }
+    }
+
     private func clearNowPlayingInfo() {
+        artworkGeneration.update(nowPlayingRevision + 1)
+        dynamicCoverRegistry.begin(coverArtId: nil)
+        LockScreenArtworkDemand.shared.setCurrentCover(nil)
+        publishedArtworkSource = nil
+        publishedArtworkOriginalReady = false
         nowPlayingRevision += 1
         artworkTask?.cancel()
         artworkTask = nil
@@ -2937,6 +3169,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
     /// `.aonsokuAudioStateDidChange` observers that its contents or modes
     /// changed. The queue engine delegate uses it for every content change.
     private func publishQueueChange(reason: String) {
+        queueRevision += 1
         persistence.markStateDirty()
         emit(.queueContentsChanged(reason: reason))
         publishStateUpdate()
@@ -3400,9 +3633,11 @@ extension AudioService: NativeQueueEngineDelegate {
     func queueEngine(
         _ engine: NativeQueueEngine,
         loadSong song: QueueSong,
-        autoplay: Bool,
+        autoplay: Bool?,
         startTime: Double?
     ) {
+        queueRevision += 1
+        CarPlayLibraryProvider.recordPlayed(songId: song.id, database: databaseManager.dbPool)
         loadQueueSong(song, autoplay: autoplay, startTime: startTime)
     }
 
@@ -3461,8 +3696,12 @@ extension AudioService: NativeQueueEngineDelegate {
     ) {
         dispatchMain { [weak self] in
             guard let self, let player = self.player else { return }
-            let generation = self.playbackGeneration
             self.isHandlingQueueEnd = false
+            if !self.wantsPlayback {
+                self.seek(to: 0)
+                return
+            }
+            let generation = self.playbackGeneration
             player.seek(to: .zero) { [weak self, weak player] _ in
                 self?.dispatchMain {
                     guard let self, let player,
@@ -3696,6 +3935,7 @@ extension AudioService: NativeDownloadManagerDelegate {
         contentType: String,
         sizeBytes: Int64
     ) {
+        CarPlayLibraryProvider.recordCached(songId: songId, size: Int(sizeBytes), database: databaseManager.dbPool)
         let file = CachedAudioFile(
             songId: songId,
             uri: fileUrl.absoluteString,
@@ -3773,4 +4013,160 @@ public extension Notification.Name {
     static let aonsokuAudioStateDidChange = Notification.Name(
         "AonsokuAudioServiceStateDidChange"
     )
+}
+
+// MARK: - CarPlay transport-independent API
+
+extension AudioService {
+    private func cancelCarPlaySelection() {
+        if Thread.isMainThread { cancelCarPlayRequests() }
+        else { DispatchQueue.main.async { self.cancelCarPlayRequests() } }
+    }
+
+    public func carPlaySnapshot(
+        queueOffset: Int = 0, queueLimit: Int = 100,
+        _ completion: @escaping (CarPlayPlaybackSnapshot) -> Void
+    ) {
+        precondition(Thread.isMainThread)
+        let isPlaying = player?.timeControlStatus == .playing
+        let isRemote = remoteProjection != nil
+        let currentTime = player == nil ? (savedRestoreTime ?? 0) : CMTimeGetSeconds(player?.currentTime() ?? .zero)
+        stateQueue.async {
+            let engine = self.queueEngine
+            let revision = self.queueRevision
+            var entries: [CarPlayQueueEntry] = []
+            let offset = max(0, queueOffset)
+            let limit = max(1, queueLimit)
+            let currentCount = !engine.isInUserQueue && engine.currentSong != nil ? 1 : 0
+            if offset == 0, !engine.isInUserQueue, let song = engine.currentSong {
+                entries.append(CarPlayQueueEntry(id: song.id, title: song.title, artist: song.artist,
+                    isCurrent: true, index: engine.currentIndex, isUserQueue: false, revision: revision))
+            }
+            entries += engine.userQueue.enumerated().dropFirst(max(0, offset - currentCount))
+                .prefix(max(0, limit - entries.count)).map { index, song in
+                CarPlayQueueEntry(id: song.id, title: song.title, artist: song.artist,
+                    isCurrent: engine.isInUserQueue && index == 0, index: index, isUserQueue: true, revision: revision)
+            }
+            let start = min(engine.currentIndex + 1, engine.contextSongs.count)
+            let contextOffset = start + max(0, offset - currentCount - engine.userQueue.count)
+            entries += engine.contextSongs.enumerated().dropFirst(contextOffset).prefix(max(0, limit - entries.count)).map { index, song in
+                CarPlayQueueEntry(id: song.id, title: song.title, artist: song.artist,
+                    isCurrent: false, index: index, isUserQueue: false, revision: revision)
+            }
+            let snapshot = CarPlayPlaybackSnapshot(title: engine.currentSong?.title,
+                isPlaying: isPlaying, currentTime: currentTime, isRemote: isRemote, shuffle: engine.isShuffleActive,
+                repeatMode: engine.loopState.rawValue, queueOffset: offset,
+                queueTotal: currentCount + engine.userQueue.count + engine.contextSongs.count - start, queue: entries)
+            DispatchQueue.main.async { completion(snapshot) }
+        }
+    }
+
+    public func performCarPlay(_ command: CarPlayPlaybackCommand,
+                               completion: @escaping (Result<Void, Error>) -> Void) {
+        precondition(Thread.isMainThread)
+        guard remoteProjection == nil else { completion(.failure(CarPlayError.remotePlayback)); return }
+        cancelCarPlaySelection()
+        stateQueue.async {
+            guard self.remoteProjection == nil else {
+                DispatchQueue.main.async { completion(.failure(CarPlayError.remotePlayback)) }; return
+            }
+            switch command {
+            case .play: self.play()
+            case .pause: self.pause()
+            case .next: self.skipToNext()
+            case .previous: self.skipToPrevious()
+            case .shuffle(let enabled): self.setShuffle(enabled)
+            case .repeatMode(let mode): self.setRepeatMode(AudioRepeatMode(rawValue: mode) ?? .off)
+            case .queueEntry(let entry):
+                let songs = entry.isUserQueue ? self.queueEngine.userQueue : self.queueEngine.contextSongs
+                guard entry.revision == self.queueRevision, songs.indices.contains(entry.index),
+                      songs[entry.index].id == entry.id else {
+                    DispatchQueue.main.async { completion(.failure(CarPlayError.staleSelection)) }; return
+                }
+                if entry.isUserQueue { self.queueEngine.playUserQueueAtIndex(entry.index) }
+                else { self.queueEngine.playAtIndex(entry.index, startTime: nil) }
+                self.persistence.markStateDirty()
+                self.publishQueueChange(reason: "queue-edit")
+            }
+            DispatchQueue.main.async { completion(.success(())) }
+        }
+    }
+
+    public func playCarPlayLibrary(_ route: CarPlayLibraryRoute, pageOffset: Int, pageLimit: Int = 40,
+                                    index: Int, expectedId: String, sourceName: String,
+                                    completion: @escaping (Result<Void, Error>) -> Void) {
+        precondition(Thread.isMainThread)
+        guard remoteProjection == nil else { completion(.failure(CarPlayError.remotePlayback)); return }
+        cancelCarPlayRequests()
+        let generation = carPlaySelectionGeneration
+        carPlaySelectionCompletion = completion
+        let startedAt = Date()
+        NativeLogger.shared.info("CarPlay selection started generation=\(generation)", source: "CarPlay")
+        let timeout = DispatchWorkItem { [weak self] in
+            guard let self, self.carPlaySelectionGeneration == generation,
+                self.carPlaySelectionCompletion != nil else { return }
+            self.carPlaySelectionTask?.cancel()
+            self.carPlaySelectionGeneration += 1
+            self.finishCarPlaySelection(.failure(CarPlayError.selectionTimedOut))
+            NativeLogger.shared.warn("CarPlay selection timed out generation=\(generation)", source: "CarPlay")
+        }
+        carPlaySelectionTimeout = timeout
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: timeout)
+        carPlaySelectionTask = Task { @MainActor in
+            do {
+                let songs = try await self.carPlayLibrary.selection(route, pageOffset: pageOffset, pageLimit: pageLimit,
+                    index: index, expectedId: expectedId)
+                try Task.checkCancellation()
+                guard self.carPlaySelectionGeneration == generation, self.remoteProjection == nil else {
+                    throw CancellationError()
+                }
+                let queueIndex: Int
+                let sourceId: AudioQueueSource?
+                switch route {
+                case .album(let id): queueIndex = index; sourceId = AudioQueueSource(type: "album", id: id)
+                case .playlist(let id): queueIndex = index; sourceId = AudioQueueSource(type: "playlist", id: id)
+                default: queueIndex = index - pageOffset; sourceId = nil
+                }
+                self.stateQueue.async {
+                    guard self.carPlaySelectionGeneration == generation, self.remoteProjection == nil else { return }
+                    self.isQueueActive = true
+                    self.queueEngine.setContextQueue(songs: songs, currentIndex: queueIndex, autoplay: true, startTime: nil,
+                        sourceId: sourceId.map { QueueSourceId(type: $0.type, id: $0.id) }, sourceName: sourceName)
+                    self.persistence.markStateDirty()
+                    DispatchQueue.main.async {
+                        guard self.carPlaySelectionGeneration == generation else { return }
+                        self.finishCarPlaySelection(.success(()))
+                        NativeLogger.shared.info(
+                            "CarPlay selection accepted generation=\(generation) elapsed=\(Date().timeIntervalSince(startedAt))",
+                            source: "CarPlay")
+                    }
+                }
+            } catch {
+                // A superseded task must never complete a newer selection.
+                guard self.carPlaySelectionGeneration == generation else { return }
+                self.finishCarPlaySelection(.failure(error))
+                NativeLogger.shared.warn(
+                    "CarPlay selection failed generation=\(generation) elapsed=\(Date().timeIntervalSince(startedAt))",
+                    source: "CarPlay")
+            }
+        }
+    }
+
+    private func finishCarPlaySelection(_ result: Result<Void, Error>) {
+        precondition(Thread.isMainThread)
+        carPlaySelectionTimeout?.cancel()
+        carPlaySelectionTimeout = nil
+        carPlaySelectionTask = nil
+        let completion = carPlaySelectionCompletion
+        carPlaySelectionCompletion = nil
+        completion?(result)
+    }
+
+    public func cancelCarPlayRequests() {
+        precondition(Thread.isMainThread)
+        carPlaySelectionGeneration += 1
+        carPlaySelectionTask?.cancel()
+        // Release the CarPlay row immediately, even if a DB read has not returned.
+        finishCarPlaySelection(.failure(CancellationError()))
+    }
 }

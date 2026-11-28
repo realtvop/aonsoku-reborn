@@ -8,15 +8,17 @@ import UIKit
 @Perceptible
 final class PlayerPresentationState {
     static func panelAnimation(reduceMotion: Bool) -> Animation {
-        reduceMotion ? .linear(duration: 0.15) : .spring(duration: 0.45, bounce: 0)
+        reduceMotion ? .linear(duration: 0.15) : .spring(duration: 0.32, bounce: 0)
     }
 
     var dragOffset: CGFloat = 0
     var isExpanded = false
     var panel: PlayerPanel?
     var usesWideLayout = false
+    var isWidePanelOpen: Bool { usesWideLayout && panel != nil }
     var artworkLocation: PlayerArtworkLocation {
-        if usesWideLayout || panel == nil { return .cover }
+        if usesWideLayout { return .wideCover }
+        if panel == nil { return .cover }
         return panel == .queue ? .queue : .header
     }
     var artworkFrames: [PlayerArtworkLocation: PlayerArtworkFrame] = [:]
@@ -48,33 +50,63 @@ enum PlayerPanel: Hashable {
 
 nonisolated enum PlayerArtworkLocation: Hashable {
     case cover
+    case wideCover
     case header
     case queue
 
     static let coordinateSpace = "nowPlayingArtwork"
     static let containerCoordinateSpace = "playerContainer"
+    static let wideCoordinateSpace = "wideNowPlayingArtwork"
+}
+
+/// The mini player in the tab bar accessory (iPhone and narrow iPad
+/// windows), or the iPad's floating bar in regular width.
+nonisolated enum PlayerAccessoryStyle: Hashable {
+    case mini
+    case bar
 }
 
 nonisolated struct PlayerAccessoryLayout: Equatable {
     var frame: CGRect
     var compactProgress: CGFloat
+    var style: PlayerAccessoryStyle = .mini
+    /// A sidebar floats over the iPad bar's place; the bar steps aside.
+    var isCovered = false
 }
 
 /// The system accessory supplies layout only. The presentation container
 /// owns the sole glass surface, both control layouts, and the artwork.
+/// While the iPad bar owns the layout, it stays silent.
 @available(iOS 26, *)
 struct PlayerAccessorySlot: View {
+    var publishes = true
+    var usesUIKitPlacement = false
+
     @Environment(PlayerPresentationState.self) private var presentation
-    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
 
     var body: some View {
+        if usesUIKitPlacement {
+            slot(isInline: nil)
+        } else {
+            SwiftUIPlayerAccessoryPlacement { isInline in
+                slot(isInline: isInline)
+            }
+        }
+    }
+
+    private func slot(isInline: Bool?) -> some View {
         WithPerceptionTracking {
             Color.clear
                 .frame(height: 36)
                 .background {
                     WithPerceptionTracking {
                         PlayerAccessoryLayoutReader(
-                            isInline: placement == .inline, previousLayout: presentation.accessory
+                            isInline: isInline,
+                            isEnabled: publishes,
+                            // Interpolate minimization only from this accessory's own
+                            // frames, never from the iPad bar's.
+                            previousLayout: presentation.accessory?.style == .mini
+                                ? presentation.accessory : nil
                         ) { layout in
                             presentation.accessory = layout
                         }
@@ -88,154 +120,200 @@ struct PlayerAccessorySlot: View {
     }
 }
 
+/// Only a SwiftUI tab accessory supplies this environment value.
+@available(iOS 26, *)
+private struct SwiftUIPlayerAccessoryPlacement<Content: View>: View {
+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+    let content: (Bool) -> Content
+
+    var body: some View {
+        content(placement == .inline)
+    }
+}
+
 /// Keep native accessory placement/minimization without leaving a second
 /// glass pill underneath the moving player. Scope this to the public
 /// bottomAccessory.contentView's immediate host, never the tab bar itself.
 @available(iOS 26, *)
 private struct PlayerAccessoryLayoutReader: UIViewRepresentable {
-    var isInline: Bool
+    /// SwiftUI supplies the placement for its TabView. UIKit supplies a view trait.
+    var isInline: Bool?
+    var isEnabled: Bool
     var previousLayout: PlayerAccessoryLayout?
     var onChange: (PlayerAccessoryLayout) -> Void
 
-    func makeUIView(context: Context) -> MarkerView {
-        MarkerView(isInline: isInline, previousLayout: previousLayout, onChange: onChange)
+    func makeUIView(context: Context) -> PlayerAccessoryMarkerView {
+        PlayerAccessoryMarkerView(
+            isInline: isInline, isEnabled: isEnabled,
+            previousLayout: previousLayout, onChange: onChange
+        )
     }
 
-    func updateUIView(_ view: MarkerView, context: Context) {
-        view.update(isInline: isInline, onChange: onChange)
+    func updateUIView(_ view: PlayerAccessoryMarkerView, context: Context) {
+        view.update(isInline: isInline, isEnabled: isEnabled, onChange: onChange)
         view.suppressAccessoryGlass()
     }
 
-    static func dismantleUIView(_ view: MarkerView, coordinator: ()) {
+    static func dismantleUIView(_ view: PlayerAccessoryMarkerView, coordinator: ()) {
         view.stopObserving()
     }
+}
 
-    final class MarkerView: UIView {
-        private var isInline: Bool
-        private var onChange: (PlayerAccessoryLayout) -> Void
-        private var updateLink: UIUpdateLink?
-        private weak var accessoryContent: UIView?
-        private var lastLayout: PlayerAccessoryLayout?
-        private var startWidth: CGFloat = 0
-        private var startProgress: CGFloat = 0
+@available(iOS 26, *)
+final class PlayerAccessoryMarkerView: UIView {
+    private var isInline: Bool
+    private var swiftUIPlacement: Bool?
+    private var isEnabled: Bool
+    private var onChange: (PlayerAccessoryLayout) -> Void
+    private var updateLink: UIUpdateLink?
+    private weak var accessoryContent: UIView?
+    private var lastLayout: PlayerAccessoryLayout?
+    /// Report the next frame even if it equals the last one, because the
+    /// iPad bar replaced the shared layout while this marker was silent.
+    private var needsReport = false
+    private var startWidth: CGFloat = 0
+    private var startProgress: CGFloat = 0
 
-        init(
-            isInline: Bool, previousLayout: PlayerAccessoryLayout?,
-            onChange: @escaping (PlayerAccessoryLayout) -> Void
-        ) {
-            self.isInline = isInline
-            self.onChange = onChange
-            lastLayout = previousLayout
-            startWidth = previousLayout?.frame.width ?? 0
-            startProgress = previousLayout?.compactProgress ?? (isInline ? 1 : 0)
-            super.init(frame: .zero)
-            isUserInteractionEnabled = false
-        }
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: UIView.noIntrinsicMetric, height: 36)
+    }
 
-        required init?(coder: NSCoder) { nil }
+    init(
+        isInline: Bool?, isEnabled: Bool, previousLayout: PlayerAccessoryLayout?,
+        onChange: @escaping (PlayerAccessoryLayout) -> Void
+    ) {
+        self.isInline = isInline ?? false
+        swiftUIPlacement = isInline
+        self.isEnabled = isEnabled
+        self.onChange = onChange
+        lastLayout = previousLayout
+        startWidth = previousLayout?.frame.width ?? 0
+        startProgress = previousLayout?.compactProgress ?? (self.isInline ? 1 : 0)
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+    }
 
-        func update(isInline: Bool, onChange: @escaping (PlayerAccessoryLayout) -> Void) {
-            self.onChange = onChange
-            guard self.isInline != isInline else { return }
-            startWidth = lastLayout?.frame.width ?? bounds.width
-            startProgress = lastLayout?.compactProgress ?? (self.isInline ? 1 : 0)
-            self.isInline = isInline
-        }
+    required init?(coder: NSCoder) { nil }
 
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            stopObserving()
-            guard window != nil else { return }
-            suppressAccessoryGlass()
-            // Observe UIKit's existing updates; never drive an idle display loop
-            // or run a second spring with a different clock from the tab bar.
-            let link = UIUpdateLink(view: self) { [weak self] _, _ in
-                self?.reportPresentationLayout()
+    func update(
+        isInline: Bool?, isEnabled: Bool,
+        onChange: @escaping (PlayerAccessoryLayout) -> Void
+    ) {
+        self.onChange = onChange
+        if self.isEnabled != isEnabled {
+            self.isEnabled = isEnabled
+            needsReport = isEnabled
+            if !isEnabled {
+                lastLayout = nil
             }
-            link.isEnabled = true
-            updateLink = link
         }
+        swiftUIPlacement = isInline
+        updatePlacement()
+    }
 
-        func stopObserving() {
-            updateLink?.isEnabled = false
-            updateLink = nil
+    private func updatePlacement() {
+        let isInline = swiftUIPlacement ?? (traitCollection.tabAccessoryEnvironment == .inline)
+        guard self.isInline != isInline else { return }
+        startWidth = lastLayout?.frame.width ?? bounds.width
+        startProgress = lastLayout?.compactProgress ?? (self.isInline ? 1 : 0)
+        self.isInline = isInline
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        stopObserving()
+        guard window != nil else { return }
+        suppressAccessoryGlass()
+        // Observe UIKit's existing updates; never drive an idle display loop
+        // or run a second spring with a different clock from the tab bar.
+        let link = UIUpdateLink(view: self) { [weak self] _, _ in
+            self?.reportPresentationLayout()
         }
+        link.isEnabled = true
+        updateLink = link
+    }
 
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            suppressAccessoryGlass()
+    func stopObserving() {
+        updateLink?.isEnabled = false
+        updateLink = nil
+        accessoryContent = nil
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        suppressAccessoryGlass()
+    }
+
+    private func reportPresentationLayout() {
+        guard isEnabled, let window, let accessoryContent,
+              isDescendant(of: accessoryContent), !bounds.isEmpty else { return }
+        updatePlacement()
+        // Walk each ancestor's presentation transform. The layout-only
+        // accessory is hidden, so its own presentation layer can be nil
+        // while an ancestor is still animating its bounds or position.
+        var frame = layer.presentation()?.bounds ?? bounds
+        var current: CALayer? = layer
+        while let model = current, model !== window.layer {
+            let visible = model.presentation() ?? model
+            frame = visible.convert(frame, to: visible.superlayer)
+            current = model.superlayer
         }
-
-        private func reportPresentationLayout() {
-            guard let window, let accessoryContent,
-                  isDescendant(of: accessoryContent), !bounds.isEmpty else { return }
-            // Walk each ancestor's presentation transform. The layout-only
-            // accessory is hidden, so its own presentation layer can be nil
-            // while an ancestor is still animating its bounds or position.
-            var frame = layer.presentation()?.bounds ?? bounds
-            var current: CALayer? = layer
-            while let model = current, model !== window.layer {
-                let visible = model.presentation() ?? model
-                frame = visible.convert(frame, to: visible.superlayer)
-                current = model.superlayer
-            }
-            guard current != nil, frame.width > 0, frame.height > 0 else { return }
-            let targetWidth = convert(bounds, to: window).width
-            let targetProgress: CGFloat = isInline ? 1 : 0
-            var progress = lastLayout?.compactProgress ?? targetProgress
-            let distance = targetWidth - startWidth
-            if lastLayout != nil, abs(distance) > 1 {
-                let fraction = min(max((frame.width - startWidth) / distance, 0), 1)
-                progress = startProgress + (targetProgress - startProgress) * fraction
-            }
-            let layout = PlayerAccessoryLayout(frame: frame, compactProgress: progress)
-            guard layout != lastLayout else { return }
-            lastLayout = layout
-            onChange(layout)
+        guard current != nil,
+              frame.origin.x.isFinite, frame.origin.y.isFinite,
+              frame.width.isFinite, frame.height.isFinite,
+              frame.width > 0, frame.height > 0 else { return }
+        let targetWidth = convert(bounds, to: window).width
+        guard targetWidth.isFinite else { return }
+        let targetProgress: CGFloat = isInline ? 1 : 0
+        var progress = lastLayout?.compactProgress ?? targetProgress
+        let distance = targetWidth - startWidth
+        if lastLayout != nil, abs(distance) > 1 {
+            let fraction = min(max((frame.width - startWidth) / distance, 0), 1)
+            progress = startProgress + (targetProgress - startProgress) * fraction
         }
+        let layout = PlayerAccessoryLayout(frame: frame, compactProgress: progress)
+        guard needsReport || layout != lastLayout else { return }
+        needsReport = false
+        lastLayout = layout
+        onChange(layout)
+    }
 
-        func suppressAccessoryGlass() {
-            guard let root = window?.rootViewController else { return }
-            suppressAccessoryGlass(in: root)
+    func suppressAccessoryGlass() {
+        guard let root = window?.rootViewController else { return }
+        suppressAccessoryGlass(in: root)
+    }
+
+    private func suppressAccessoryGlass(in controller: UIViewController) {
+        if let tabs = controller as? UITabBarController,
+           let content = tabs.bottomAccessory?.contentView,
+           isDescendant(of: content),
+           let host = content.superview,
+           host !== tabs.view,
+           !tabs.tabBar.isDescendant(of: host) {
+            host.isHidden = true
+            accessoryContent = content
+            // Do not restore this during marker recycling: the native
+            // accessory remains layout-only for its entire lifetime.
+            return
         }
-
-        private func suppressAccessoryGlass(in controller: UIViewController) {
-            if let tabs = controller as? UITabBarController,
-               let content = tabs.bottomAccessory?.contentView,
-               isDescendant(of: content),
-               let host = content.superview,
-               host !== tabs.view,
-               !tabs.tabBar.isDescendant(of: host) {
-                host.isHidden = true
-                accessoryContent = content
-                // Do not restore this during marker recycling: the native
-                // accessory remains layout-only for its entire lifetime.
-                return
-            }
-            for child in controller.children {
-                suppressAccessoryGlass(in: child)
-            }
+        for child in controller.children {
+            suppressAccessoryGlass(in: child)
         }
     }
 }
 
-nonisolated struct PlayerArtworkFrame: Equatable {
+nonisolated struct PlayerArtworkFrame: Equatable, Animatable {
     var rect: CGRect
     var cornerRadius: CGFloat
     var shadowRadius: CGFloat
 
-    func interpolated(to other: Self, progress: CGFloat) -> Self {
-        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * progress }
-        return Self(
-            rect: CGRect(
-                x: mix(rect.minX, other.rect.minX),
-                y: mix(rect.minY, other.rect.minY),
-                width: mix(rect.width, other.rect.width),
-                height: mix(rect.height, other.rect.height)
-            ),
-            cornerRadius: mix(cornerRadius, other.cornerRadius),
-            shadowRadius: mix(shadowRadius, other.shadowRadius)
-        )
+    var animatableData: AnimatablePair<CGRect.AnimatableData, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(rect.animatableData, AnimatablePair(cornerRadius, shadowRadius)) }
+        set {
+            rect.animatableData = newValue.first
+            cornerRadius = newValue.second.first
+            shadowRadius = newValue.second.second
+        }
     }
 }
 
@@ -254,7 +332,8 @@ struct PlayerArtworkSlot: View {
             Color.clear
                 .aspectRatio(1, contentMode: .fit)
                 .onGeometryChange(for: CGRect.self) { proxy in
-                    proxy.frame(in: .named(PlayerArtworkLocation.coordinateSpace))
+                    proxy.frame(in: .named(location == .wideCover
+                        ? PlayerArtworkLocation.wideCoordinateSpace : PlayerArtworkLocation.coordinateSpace))
                 } action: { rect in
                     guard rect.width > 0, rect.height > 0 else { return }
                     presentation.artworkFrames[location] = PlayerArtworkFrame(
@@ -282,8 +361,9 @@ private struct NowPlayingPresentation: ViewModifier {
 
     private struct ArtworkTransition {
         let id = UUID()
+        let location: PlayerArtworkLocation
         let frame: PlayerArtworkFrame?
-        let compactFrame: PlayerArtworkFrame
+        let accessory: PlayerAccessoryLayout
         let viewport: CGRect
         let dragOffset: CGFloat
         let hidesArtwork: Bool
@@ -302,8 +382,12 @@ private struct NowPlayingPresentation: ViewModifier {
                                 let width = proxy.size.width + insets.leading + insets.trailing
                                 let height = proxy.size.height + insets.top + insets.bottom
                                 let full = CGRect(x: 0, y: 0, width: width, height: height)
-                                let accessory = accessoryFrame(in: proxy)
-                                let pill = accessory.insetBy(dx: 0, dy: -6)
+                                let accessory = artworkTransition?.accessory ?? compactLayout(in: proxy)
+                                let usesBar = accessory.style == .bar
+                                // The iPad bar's slot reports the whole capsule; the
+                                // native accessory reports the mini player's content.
+                                let pill = usesBar ? accessory.frame : accessory.frame.insetBy(dx: 0, dy: -6)
+                                let isBarCovered = !isExpanded && accessory.isCovered
                                 let surface = isExpanded
                                     ? full.offsetBy(dx: 0, dy: presentation.dragOffset) : pill
                                 let radius = isExpanded
@@ -312,8 +396,7 @@ private struct NowPlayingPresentation: ViewModifier {
                                 ZStack(alignment: .topLeading) {
                                     ZStack(alignment: .topLeading) {
                                         NowPlayingBackground()
-                                            .frame(width: surface.width, height: surface.height)
-                                            .position(x: surface.midX, y: surface.midY)
+                                            .frame(width: width, height: height)
                                         NowPlayingView()
                                             .padding(insets)
                                             .frame(width: width, height: height)
@@ -322,7 +405,10 @@ private struct NowPlayingPresentation: ViewModifier {
                                             // native List. Otherwise their intermediate frames
                                             // become new artwork destinations mid-transition.
                                             .transaction { $0.animation = nil }
-                                            .offset(y: surface.minY)
+                                            .modifier(PlayerContentOffset(
+                                                x: surface.midX - full.midX,
+                                                y: surface.minY
+                                            ))
                                             .allowsHitTesting(router.isNowPlayingPresented)
                                             .accessibilityHidden(!router.isNowPlayingPresented)
                                     }
@@ -330,35 +416,35 @@ private struct NowPlayingPresentation: ViewModifier {
                                     // fading toward the glass. Independent alpha exposes a
                                     // solid rectangle where a header overlaps the backdrop.
                                     .compositingGroup()
-                                    .opacity(expandedContentOpacity(viewportHeight: height))
-                                    sharedArtwork(in: proxy)
+                                    .modifier(LateFadeOpacity(
+                                        progress: expandedContentOpacity(viewportHeight: height),
+                                        fadeStart: 0.3
+                                    ))
+                                    sharedArtwork(in: proxy, accessory: accessory)
                                 }
+                                .modifier(WidePlaybackMotion(offset: widePlaybackOffset(in: proxy)))
+                                .animation(
+                                    WideNowPlayingLayout.slideAnimation(reduceMotion: reduceMotion),
+                                    value: presentation.isWidePanelOpen
+                                )
                                 .environment(\.nowPlayingPalette, palette)
                                 .frame(width: width, height: height, alignment: .topLeading)
                                 .coordinateSpace(name: PlayerArtworkLocation.containerCoordinateSpace)
                                 .clipShape(shape)
                                 .background {
                                     WithPerceptionTracking {
-                                        Color.clear
-                                            .frame(width: surface.width, height: surface.height)
-                                            // Keep the content inside the glass effect so its
-                                            // semantic foreground adapts to the backdrop.
-                                            .overlay(alignment: .top) {
-                                                WithPerceptionTracking {
-                                                    MiniPlayer(compactProgress: presentation.accessory?.compactProgress ?? 0)
-                                                        .frame(width: accessory.width, height: accessory.height)
-                                                        .padding(.top, 6)
-                                                        .offset(y: isExpanded ? 8 : 0)
-                                                        .scaleEffect(isExpanded ? 0.94 : 1.0)
-                                                        .opacity(isExpanded ? 0 : 1)
-                                                }
-                                            }
-                                            .appInteractiveGlass(in: RoundedRectangle(
-                                                cornerRadius: radius, style: .continuous
-                                            ))
+                                        accessoryGlass(
+                                            surfaceSize: surface.size, accessory: accessory,
+                                            cornerRadius: radius
+                                        )
                                             .position(x: surface.midX, y: surface.midY)
+                                            .clipShape(PlayerSurfaceShape(
+                                                frame: isExpanded || artworkTransition != nil
+                                                    ? surface : full.insetBy(dx: -100, dy: -100),
+                                                cornerRadius: isExpanded || artworkTransition != nil ? radius : 0
+                                            ))
                                             .allowsHitTesting(!router.isNowPlayingPresented)
-                                            .accessibilityHidden(router.isNowPlayingPresented)
+                                            .accessibilityHidden(router.isNowPlayingPresented || isBarCovered)
                                     }
                                 }
                                 .modifier(LegacyPlayerTransitionCompletion(
@@ -366,6 +452,8 @@ private struct NowPlayingPresentation: ViewModifier {
                                     completion: finishTransition
                                 ))
                                 .contentShape(shape)
+                                // Let the sidebar and page receive touches while the bar is covered.
+                                .allowsHitTesting(!isBarCovered)
                                 .opacity(router.isNowPlayingPresented || presentation.accessory != nil ? 1 : 0)
                                 .playerDismissGesture(
                                     presentation: presentation,
@@ -406,15 +494,52 @@ private struct NowPlayingPresentation: ViewModifier {
         }
     }
 
+    @ViewBuilder
+    private func accessoryGlass(
+        surfaceSize: CGSize, accessory: PlayerAccessoryLayout, cornerRadius: CGFloat
+    ) -> some View {
+        let accessorySize = accessory.frame.size
+        let usesBar = accessory.style == .bar
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let backdrop = Color.clear.frame(width: surfaceSize.width, height: surfaceSize.height)
+        let controls = Group {
+            if usesBar {
+                PadPlayerBar(layout: PadPlayerBarLayout(width: accessorySize.width))
+                    .frame(width: accessorySize.width, height: accessorySize.height)
+            } else {
+                MiniPlayer(compactProgress: accessory.compactProgress)
+                    .frame(width: accessorySize.width, height: accessorySize.height)
+                    .padding(.top, 6)
+            }
+        }
+        .offset(y: isExpanded ? 8 : 0)
+        .scaleEffect(isExpanded ? 0.94 : 1.0)
+        .opacity(isExpanded ? 0 : 1)
+
+        if usesBar {
+            // Keep the glass out of the control hierarchy so showing a menu
+            // only lifts its source, leaving the capsule in place.
+            backdrop
+                .appGlass(in: shape)
+                .allowsHitTesting(false)
+                .overlay(alignment: .top) { controls }
+        } else {
+            // The mini player's foreground adapts to its interactive glass.
+            backdrop
+                .overlay(alignment: .top) { controls }
+                .appInteractiveGlass(in: shape)
+        }
+    }
+
     private func transition(to expanded: Bool, in proxy: GeometryProxy, force: Bool = false) {
         guard force || expanded != isExpanded else { return }
-        if expanded, presentation.artworkLocation == .queue {
+        if expanded, presentation.panel == .queue {
             presentation.prepareQueueForPresentation?()
         }
-        let frame = expandedArtworkFrame()
+        let frame = expandedArtworkFrame(in: proxy)
         let viewport = expandedArtworkViewport(in: proxy)
         let snapshot = ArtworkTransition(
-            frame: frame, compactFrame: compactArtworkFrame(in: proxy),
+            location: presentation.artworkLocation, frame: frame, accessory: compactLayout(in: proxy),
             viewport: viewport, dragOffset: presentation.dragOffset,
             hidesArtwork: !expanded && presentation.artworkLocation == .queue
                 && (!presentation.isQueueHeaderVisible
@@ -449,7 +574,7 @@ private struct NowPlayingPresentation: ViewModifier {
     }
 
     private var expandedRadius: CGFloat {
-        viewportCornerRadius > 0 ? viewportCornerRadius : min(presentation.dragOffset / 3, 32)
+        viewportCornerRadius > 0 ? viewportCornerRadius : 32
     }
 
     private var presentationAnimation: Animation {
@@ -461,27 +586,40 @@ private struct NowPlayingPresentation: ViewModifier {
         return Double(1 - min(presentation.dragOffset / max(viewportHeight, 1), 1))
     }
 
-    private func accessoryFrame(in proxy: GeometryProxy) -> CGRect {
+    private func compactLayout(in proxy: GeometryProxy) -> PlayerAccessoryLayout {
+        guard var accessory = presentation.accessory else {
+            return PlayerAccessoryLayout(
+                frame: CGRect(x: 20, y: proxy.size.height - 100, width: max(proxy.size.width - 40, 0), height: 36),
+                compactProgress: 0
+            )
+        }
         let origin = proxy.frame(in: .global).origin
-        return presentation.accessory?.frame.offsetBy(
+        accessory.frame = accessory.frame.offsetBy(
             dx: proxy.safeAreaInsets.leading - origin.x,
             dy: proxy.safeAreaInsets.top - origin.y
-        ) ?? CGRect(x: 20, y: proxy.size.height - 100, width: max(proxy.size.width - 40, 0), height: 36)
+        )
+        // Move the entire capsule, including its artwork and mask, out of the
+        // window while a floating iPad sidebar covers its slot.
+        if accessory.isCovered {
+            let bottom = fullArtworkViewport(in: proxy).maxY + 16
+            accessory.frame.origin.y = max(accessory.frame.minY, bottom)
+        }
+        return accessory
     }
 
-    private func sharedArtwork(in proxy: GeometryProxy) -> some View {
-        let geometry = artworkFrame(in: proxy)
+    private func sharedArtwork(in proxy: GeometryProxy, accessory: PlayerAccessoryLayout) -> some View {
+        let compact = compactArtworkFrame(in: accessory)
+        let expanded = isExpanded ? expandedArtworkDestination(in: proxy) : nil
+        let geometry = expanded ?? compact
+        let location = artworkTransition?.location ?? presentation.artworkLocation
+        let visible = isArtworkVisible
         return PlayerArtwork(cornerRadius: 0, size: .large)
-            .frame(width: geometry?.rect.width ?? 0, height: geometry?.rect.height ?? 0)
-            .clipShape(RoundedRectangle(
-                cornerRadius: geometry?.cornerRadius ?? 0, style: .continuous
+            .opacity(visible ? 1 : 0)
+            .animation(nil, value: visible)
+            .modifier(PlayerArtworkPlacement(
+                frame: geometry,
+                wideSlideFraction: expanded != nil && location == .wideCover ? 1 : 0
             ))
-            .shadow(
-                color: .black.opacity(0.35),
-                radius: geometry?.shadowRadius ?? 0,
-                y: (geometry?.shadowRadius ?? 0) / 2
-            )
-            .position(x: geometry?.rect.midX ?? 0, y: geometry?.rect.midY ?? 0)
             // Keep one animatable mask throughout the transition. Replacing
             // Rectangle/EdgeFade branches invalidates the artwork's render
             // subtree; omitting the mask lets queue scrolling paint over the
@@ -489,17 +627,20 @@ private struct NowPlayingPresentation: ViewModifier {
             .clipShape(PlayerSurfaceShape(frame: artworkViewport(in: proxy), cornerRadius: 0))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-            .opacity(artworkOpacity)
             .animation(presentationAnimation, value: presentation.artworkLocation)
             .animation(presentationAnimation, value: presentation.artworkFrames[.cover])
+            .animation(presentationAnimation, value: presentation.artworkFrames[.wideCover])
             .animation(presentationAnimation, value: presentation.artworkFrames[.header])
     }
 
-    private var artworkOpacity: Double {
-        if let artworkTransition { return artworkTransition.hidesArtwork ? 0 : 1 }
-        guard isExpanded else { return 0 }
-        return presentation.artworkLocation == .queue && isExpanded
-            && presentation.queueHeaderFrame != nil && !presentation.isQueueHeaderVisible ? 0 : 1
+    private func widePlaybackOffset(in proxy: GeometryProxy) -> CGFloat {
+        WideNowPlayingLayout(width: proxy.size.width).playbackOffset(isSplit: presentation.isWidePanelOpen)
+    }
+
+    private var isArtworkVisible: Bool {
+        if let artworkTransition { return !artworkTransition.hidesArtwork }
+        return !isExpanded || presentation.artworkLocation != .queue
+            || presentation.queueHeaderFrame == nil || presentation.isQueueHeaderVisible
     }
 
     private func artworkViewport(in proxy: GeometryProxy) -> CGRect {
@@ -535,32 +676,43 @@ private struct NowPlayingPresentation: ViewModifier {
         )
     }
 
-    private func artworkFrame(in proxy: GeometryProxy) -> PlayerArtworkFrame? {
-        if isExpanded {
-            if let artworkTransition, var frame = artworkTransition.frame {
-                frame.rect = frame.rect.offsetBy(
-                    dx: 0, dy: presentation.dragOffset - artworkTransition.dragOffset
-                )
-                return frame
-            }
-            return expandedArtworkFrame()
+    private func expandedArtworkDestination(in proxy: GeometryProxy) -> PlayerArtworkFrame? {
+        if let artworkTransition, var frame = artworkTransition.frame {
+            frame.rect = frame.rect.offsetBy(
+                dx: 0, dy: presentation.dragOffset - artworkTransition.dragOffset
+            )
+            return frame
         }
-        return artworkTransition?.compactFrame ?? compactArtworkFrame(in: proxy)
+        return expandedArtworkFrame(in: proxy)
     }
 
-    private func compactArtworkFrame(in proxy: GeometryProxy) -> PlayerArtworkFrame {
-        let accessory = accessoryFrame(in: proxy)
-        let progress = presentation.accessory?.compactProgress ?? 0
-        let side: CGFloat = 30 - 6 * progress
+    private func compactArtworkFrame(in accessory: PlayerAccessoryLayout) -> PlayerArtworkFrame {
+        if accessory.style == .bar {
+            return PlayerArtworkFrame(
+                rect: PadPlayerBarLayout(width: accessory.frame.width).artworkFrame(in: accessory.frame),
+                cornerRadius: PadPlayerBarLayout.artworkCornerRadius,
+                shadowRadius: 0
+            )
+        }
+        let layout = MiniPlayerLayout(compactProgress: accessory.compactProgress)
         return PlayerArtworkFrame(
-            rect: CGRect(x: accessory.minX + 20 - 6 * progress,
-                         y: accessory.midY - side / 2, width: side, height: side),
-            cornerRadius: 4.5 - progress,
+            rect: layout.artworkFrame(in: accessory.frame),
+            cornerRadius: MiniPlayerLayout.artworkCornerRadius,
             shadowRadius: 0
         )
     }
 
-    private func expandedArtworkFrame() -> PlayerArtworkFrame? {
+    private func expandedArtworkFrame(in proxy: GeometryProxy) -> PlayerArtworkFrame? {
+        if presentation.artworkLocation == .wideCover {
+            guard var frame = presentation.artworkFrames[.wideCover] else { return nil }
+            let insets = proxy.safeAreaInsets
+            let layout = WideNowPlayingLayout(width: proxy.size.width)
+            frame.rect = frame.rect.offsetBy(
+                dx: insets.leading + layout.centeredPlaybackLeading,
+                dy: insets.top + presentation.dragOffset
+            )
+            return frame
+        }
         if presentation.artworkLocation == .queue,
            let header = presentation.queueHeaderFrame,
            let viewport = presentation.queueViewportFrame {
@@ -586,6 +738,71 @@ private struct NowPlayingPresentation: ViewModifier {
     }
 }
 
+/// The cover uses the same presentation transaction as the surface mask.
+/// Resolve its entire rectangle before laying out the image on each frame.
+nonisolated private struct PlayerArtworkPlacement: ViewModifier, Animatable {
+    var frame: PlayerArtworkFrame
+    var wideSlideFraction: CGFloat
+
+    var animatableData: AnimatablePair<PlayerArtworkFrame.AnimatableData, CGFloat> {
+        get { AnimatablePair(frame.animatableData, wideSlideFraction) }
+        set {
+            frame.animatableData = newValue.first
+            wideSlideFraction = newValue.second
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .frame(width: max(frame.rect.width, 0), height: max(frame.rect.height, 0))
+            .clipShape(RoundedRectangle(cornerRadius: max(frame.cornerRadius, 0), style: .continuous))
+            .shadow(
+                color: .black.opacity(0.35),
+                radius: max(frame.shadowRadius, 0),
+                y: max(frame.shadowRadius, 0) / 2
+            )
+            .modifier(WidePlaybackSlide(fraction: wideSlideFraction))
+            .position(x: frame.rect.midX, y: frame.rect.midY)
+            .transaction { $0.animation = nil }
+    }
+}
+
+/// Moves the fullscreen content in lockstep with `PlayerSurfaceShape` without
+/// re-animating `NowPlayingView`'s internal layout probes or `List`.
+nonisolated private struct PlayerContentOffset: ViewModifier, Animatable {
+    var x: CGFloat
+    var y: CGFloat
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(x, y) }
+        set {
+            x = newValue.first
+            y = newValue.second
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content.offset(x: x, y: y)
+    }
+}
+
+/// Keeps the expanded player opaque through most of a drag or collapse,
+/// fading only in the final stretch as it docks into the bar.
+nonisolated private struct LateFadeOpacity: ViewModifier, Animatable {
+    var progress: Double
+    var fadeStart: Double
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let opacity = fadeStart > 0 ? min(max(progress / fadeStart, 0), 1) : progress
+        content.opacity(opacity)
+    }
+}
+
 /// The same mask encloses the background, both control layouts, and cover.
 /// Its bounds stay full-width during a pan and morph only after release.
 nonisolated private struct PlayerSurfaceShape: Shape {
@@ -601,7 +818,8 @@ nonisolated private struct PlayerSurfaceShape: Shape {
     }
 
     func path(in rect: CGRect) -> Path {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).path(in: frame)
+        let effectiveRadius = frame.minY <= 0 ? 0 : cornerRadius
+        return RoundedRectangle(cornerRadius: effectiveRadius, style: .continuous).path(in: frame)
     }
 }
 

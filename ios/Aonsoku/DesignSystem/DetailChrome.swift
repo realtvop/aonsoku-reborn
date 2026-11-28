@@ -9,7 +9,7 @@ import SwiftUI
 /// page, the name, a subtitle and the details. Centered on a phone; the
 /// cover beside the text on iPad. In a scroll view the header draws its own
 /// band; a list draws it with `detailBand` instead.
-struct DetailHeader<Cover: View, Subtitle: View>: View {
+struct DetailHeader<Cover: View, Subtitle: View, Actions: View>: View {
     /// "Album", "Playlist" or "Artist".
     let kind: String
     let title: String
@@ -18,6 +18,7 @@ struct DetailHeader<Cover: View, Subtitle: View>: View {
     var drawsBand = true
     @ViewBuilder let cover: Cover
     @ViewBuilder let subtitle: Subtitle
+    @ViewBuilder let actions: Actions
 
     @Environment(\.themeContext) private var theme
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -29,8 +30,11 @@ struct DetailHeader<Cover: View, Subtitle: View>: View {
                 if sizeClass == .regular {
                     HStack(alignment: .bottom, spacing: 28) {
                         framedCover(side: 220)
-                        texts(alignment: .leading, isDark: isDark)
-                        Spacer(minLength: 0)
+                        VStack(alignment: .leading, spacing: 20) {
+                            texts(alignment: .leading, isDark: isDark)
+                            actions
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 220, alignment: .bottomLeading)
                     }
                     .padding(.top, 16)
                 } else {
@@ -43,7 +47,7 @@ struct DetailHeader<Cover: View, Subtitle: View>: View {
                 }
             }
             .pageMargins()
-            .padding(.bottom, 8)
+            .padding(.bottom, sizeClass == .regular ? 16 : 8)
             .foregroundStyle(isDark ? Color.white : Color.black)
             .environment(\.colorScheme, isDark ? .dark : .light)
             .background {
@@ -52,6 +56,7 @@ struct DetailHeader<Cover: View, Subtitle: View>: View {
                         DetailBand(palette: palette)
                             .padding(.top, -DetailBand.overscroll)
                             .padding(.bottom, -DetailBand.fadeHeight)
+                            .appBackgroundExtensionEffect()
                     }
                 }
             }
@@ -84,6 +89,30 @@ struct DetailHeader<Cover: View, Subtitle: View>: View {
                     .opacity(0.8)
                     .padding(.top, 2)
             }
+        }
+    }
+}
+
+extension DetailHeader where Actions == EmptyView {
+    init(
+        kind: String,
+        title: String,
+        metadata: [MetadataItem] = [],
+        palette: ArtworkPalette?,
+        drawsBand: Bool = true,
+        @ViewBuilder cover: () -> Cover,
+        @ViewBuilder subtitle: () -> Subtitle
+    ) {
+        self.init(
+            kind: kind,
+            title: title,
+            metadata: metadata,
+            palette: palette,
+            drawsBand: drawsBand,
+            cover: cover,
+            subtitle: subtitle
+        ) {
+            EmptyView()
         }
     }
 }
@@ -222,12 +251,15 @@ private struct ScrollRevealedTitle: ViewModifier {
     let headerIsDark: Bool?
 
     @State private var isRevealed = false
+    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
+            let isPadRegular = chrome?.isPadRegular == true
             content
                 .navigationTitle(title)
                 .appTitleDisplayMode(.inline)
+                .appShowNavigationBar()
                 .appToolbarColorScheme(barColorScheme)
                 .appOnScrollGeometryChange(for: Bool.self) { geometry in
                     geometry.contentOffset.y + geometry.contentInsets.top > threshold
@@ -237,17 +269,20 @@ private struct ScrollRevealedTitle: ViewModifier {
                     }
                 }
                 .toolbar {
-                    ToolbarItem(placement: .principal) {
-                        WithPerceptionTracking {
-                            Text(title)
-                                .displayFont(.inline)
-                                .lineLimit(1)
-                                .opacity(isRevealed ? 1 : 0)
-                                .accessibilityHidden(!isRevealed)
+                    if !isPadRegular {
+                        ToolbarItem(placement: .principal) {
+                            WithPerceptionTracking {
+                                Text(title)
+                                    .displayFont(.inline)
+                                    .lineLimit(1)
+                                    .opacity(isRevealed ? 1 : 0)
+                                    .accessibilityHidden(!isRevealed)
+                            }
                         }
+                        .appHideSharedBackground()
                     }
-                    .appHideSharedBackground()
                 }
+                .padTransparentNavigationChrome(suppressesTitle: true)
         }
     }
 
@@ -339,10 +374,12 @@ struct PlaylistDownloadButton: View {
                         .font(.system(size: 22, weight: .semibold))
                         .foregroundStyle(.tint)
                         .frame(width: 48, height: 48)
-                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .contentShape([.interaction, .hoverEffect], Circle())
+                .hoverEffect(.highlight)
                 .accessibilityLabel(t("offline.badge.downloaded"))
+                .help(t("offline.badge.downloaded"))
             }
         }
     }

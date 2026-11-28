@@ -6,6 +6,32 @@ enum AppTab: Hashable {
     case home
     case library
     case search
+    case artists
+    case songs
+    case albums
+    case favorites
+    case genres
+    case radios
+    case downloads
+    case playlist(id: String)
+
+    var isSidebarOnly: Bool {
+        self != .home && self != .library && self != .search
+    }
+
+    func sidebarRoute(preferences: PreferencesService) -> AppRoute? {
+        switch self {
+        case .home, .library, .search: nil
+        case .artists: .artists
+        case .songs: .songs(SongListQuery())
+        case .albums: .albums(AlbumListPreference.load(preferences))
+        case .favorites: .favorites
+        case .genres: .genres
+        case .radios: .radios
+        case .downloads: .downloads
+        case let .playlist(id): .playlist(id: id)
+        }
+    }
 }
 
 /// How the signed-in interface keeps its navigation stacks.
@@ -93,6 +119,20 @@ enum AppRoute: Hashable {
     static func album(_ album: Album) -> AppRoute {
         .album(id: album.id, preview: album)
     }
+
+    /// The sidebar category a link to this route selects instead of pushing.
+    /// Playlist links push like album links, so they keep the native Back
+    /// button, the swipe back and the artwork zoom from their tile.
+    var sidebarDestination: AppTab? {
+        switch self {
+        case .artists: .artists
+        case .favorites: .favorites
+        case .genres: .genres
+        case .radios: .radios
+        case .downloads: .downloads
+        default: nil
+        }
+    }
 }
 
 /// Sheets any screen can present. They appear over whatever is on top,
@@ -164,9 +204,12 @@ final class Router {
     }
 
     var selectedTab: AppTab = .home
-    var homePath: [AppRoute] = []
-    var libraryPath: [AppRoute] = []
-    var searchPath: [AppRoute] = []
+    private(set) var lastLibraryTab: AppTab = .albums
+    var paths: [AppTab: [AppRoute]] = [:]
+    /// The destinations available in the current regular-width iPad sidebar.
+    var sidebarDestinations: Set<AppTab> = []
+    var isSidebarShown = false
+    private var sidebarReturnOrigins: [SidebarReturnOrigin] = []
     /// Settings pages pushed in the account sheet.
     var accountPath: [SettingsPage] = []
     var isNowPlayingPresented = false
@@ -200,23 +243,62 @@ final class Router {
         return .root
     }
 
-    /// Pushes `route` on the selected tab or section, closing what is
-    /// presented over it.
-    func navigate(to route: AppRoute) {
+    func path(for tab: AppTab) -> [AppRoute] {
+        paths[tab, default: []]
+    }
+
+    func binding(for tab: AppTab) -> Binding<[AppRoute]> {
+        Binding(get: { self.path(for: tab) }, set: { path in
+            let previous = self.path(for: tab)
+            if let route = path.last, path.count == previous.count + 1,
+               path.dropLast().elementsEqual(previous) {
+                if self.openSidebarDestination(route.sidebarDestination, from: tab) { return }
+                DetailZoom.noteLinkPush(route)
+            }
+            self.paths[tab] = path
+        })
+    }
+
+    var currentPath: [AppRoute] { path(for: selectedTab) }
+
+    /// Opens `route` on the selected tab or section, closing what is presented
+    /// over it.
+    func navigate(to route: AppRoute, sidebarDestination: AppTab? = nil) {
         sheet = nil
         isAccountPresented = false
         switch style {
         case .tabs:
             isNowPlayingPresented = false
-            switch selectedTab {
-            case .home: homePath.append(route)
-            case .library: libraryPath.append(route)
-            case .search: searchPath.append(route)
-            }
+            if openSidebarDestination(sidebarDestination ?? route.sidebarDestination, from: selectedTab) { return }
+            paths[selectedTab, default: []].append(route)
         case .sidebar:
             sectionPaths[section, default: []].append(route)
             forwardPaths[section] = nil
         }
+    }
+
+    private struct SidebarReturnOrigin {
+        let tab: AppTab
+        var path: [AppRoute]
+    }
+
+    private func openSidebarDestination(_ destination: AppTab?, from tab: AppTab) -> Bool {
+        guard let destination, sidebarDestinations.contains(destination), selectedTab == tab else { return false }
+        if destination == tab { return currentPath.isEmpty }
+        sidebarReturnOrigins.append(SidebarReturnOrigin(tab: tab, path: currentPath))
+        paths.removeValue(forKey: destination)
+        activate(destination)
+        return true
+    }
+
+    func canReturnFromSidebarTab(_ tab: AppTab) -> Bool {
+        selectedTab == tab && sidebarDestinations.contains(tab) && currentPath.isEmpty && !sidebarReturnOrigins.isEmpty
+    }
+
+    func returnToSidebarOrigin() {
+        guard canReturnFromSidebarTab(selectedTab), let origin = sidebarReturnOrigins.popLast() else { return }
+        paths[origin.tab] = origin.path
+        activate(origin.tab)
     }
 
     // MARK: Sidebar
@@ -312,16 +394,34 @@ final class Router {
     /// Pops every tab back to before the first route matching `isRemoved`,
     /// after the item it shows was deleted.
     func dismissRoutes(where isRemoved: (AppRoute) -> Bool) {
-        func truncate(_ path: inout [AppRoute]) {
+        for (tab, path) in paths {
+            if case let .playlist(id) = tab, isRemoved(.playlist(id: id)) {
+                paths.removeValue(forKey: tab)
+                continue
+            }
             if let index = path.firstIndex(where: isRemoved) {
-                path.removeSubrange(index...)
+                paths[tab] = Array(path[..<index])
             }
         }
-        truncate(&homePath)
-        truncate(&libraryPath)
-        truncate(&searchPath)
-        for key in Array(sectionPaths.keys) {
-            truncate(&sectionPaths[key, default: []])
+        // An origin may have been saved before a playlist or a page in its path was deleted.
+        sidebarReturnOrigins.removeAll { origin in
+            if case let .playlist(id) = origin.tab { return isRemoved(.playlist(id: id)) }
+            return false
+        }
+        for index in sidebarReturnOrigins.indices {
+            let path = sidebarReturnOrigins[index].path
+            if let removed = path.firstIndex(where: isRemoved) {
+                sidebarReturnOrigins[index].path = Array(path[..<removed])
+            }
+        }
+        if case let .playlist(id) = selectedTab, isRemoved(.playlist(id: id)) {
+            paths.removeValue(forKey: selectedTab)
+            select(.home)
+        }
+        for (key, path) in sectionPaths {
+            if let index = path.firstIndex(where: isRemoved) {
+                sectionPaths[key] = Array(path[..<index])
+            }
         }
         for key in Array(forwardPaths.keys) {
             forwardPaths[key]?.removeAll(where: isRemoved)
@@ -329,15 +429,32 @@ final class Router {
     }
 
     /// Selecting the selected tab again returns it to its root.
-    func select(_ tab: AppTab) {
-        if tab == selectedTab {
-            switch tab {
-            case .home: homePath.removeAll()
-            case .library: libraryPath.removeAll()
-            case .search: searchPath.removeAll()
-            }
+    func select(_ tab: AppTab, resetPaths: Bool = false) {
+        if !sidebarReturnOrigins.isEmpty { sidebarReturnOrigins.removeAll() }
+        if resetPaths {
+            paths.removeValue(forKey: selectedTab)
+            paths.removeValue(forKey: tab)
+        } else if tab == selectedTab {
+            paths.removeValue(forKey: tab)
         }
-        selectedTab = tab
+        activate(tab)
+    }
+
+    private func activate(_ tab: AppTab) {
+        if LibraryCategory.allCases.contains(where: { $0.tab == tab }), lastLibraryTab != tab {
+            lastLibraryTab = tab
+        }
+        if selectedTab != tab { selectedTab = tab }
+    }
+
+    /// Keep the sidebar destination and its detail pages visible in compact Library.
+    func adaptSelectionForCompact(preferences: PreferencesService) {
+        if !sidebarReturnOrigins.isEmpty { sidebarReturnOrigins.removeAll() }
+        let oldTab = selectedTab
+        guard let route = oldTab.sidebarRoute(preferences: preferences) else { return }
+        paths[.library] = [route] + path(for: oldTab)
+        paths.removeValue(forKey: oldTab)
+        selectedTab = .library
     }
 
     /// Clears everything on sign-out.
@@ -347,11 +464,11 @@ final class Router {
         playlistSongRemoval = nil
         isNowPlayingPresented = false
         isAccountPresented = false
-        homePath.removeAll()
-        libraryPath.removeAll()
-        searchPath.removeAll()
+        paths.removeAll()
+        sidebarReturnOrigins.removeAll()
         accountPath.removeAll()
         selectedTab = .home
+        lastLibraryTab = .albums
         searchText = ""
         sectionPaths.removeAll()
         forwardPaths.removeAll()
@@ -363,10 +480,11 @@ final class Router {
 
 extension View {
     /// Registers the shared routes on a navigation stack.
-    func appDestinations() -> some View {
+    func appDestinations(in tab: AppTab = .home) -> some View {
         navigationDestination(for: AppRoute.self) { route in
             RouteView(route: route)
                 .appHidesSystemBackButton()
+                .environment(\.padPageDestination, PadPageDestination(tab: tab, route: route))
         }
     }
 
@@ -377,7 +495,7 @@ extension View {
     }
 }
 
-private struct RouteView: View {
+struct RouteView: View {
     let route: AppRoute
 
     var body: some View {
@@ -561,6 +679,14 @@ private struct GlobalSheetView: View {
 // MARK: - Titles
 
 extension AlbumListFilter {
+    func pageTitle(_ t: Localizer) -> String {
+        switch self {
+        case let .byGenre(genre): genre
+        case .discography: t("album.list.filter.discography")
+        default: t("sidebar.albums")
+        }
+    }
+
     func title(_ t: Localizer) -> String {
         switch self {
         case .alphabeticalByName: t("album.list.filter.name")
@@ -574,6 +700,17 @@ extension AlbumListFilter {
         case let .byGenre(genre): genre
         case .discography: t("album.list.filter.discography")
         case let .search(query): query
+        }
+    }
+}
+
+extension SongListQuery {
+    func pageTitle(_ t: Localizer) -> String {
+        switch scope {
+        case .all, .album: t("sidebar.songs")
+        case .favorites: t("favorites.headline")
+        case let .artist(_, name): t("songs.list.byArtist", ["artist": name])
+        case let .genre(genre): genre
         }
     }
 }

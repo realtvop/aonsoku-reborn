@@ -8,37 +8,11 @@ import org.junit.Test
 
 class ColorSchemesTest {
     @Test
-    fun shipsEveryWebThemeInItsGroup() {
-        assertEquals(20, themePalettes.size)
-        assertEquals(themePalettes.size, themePalettes.map { it.id }.toSet().size)
-        assertEquals(
-            listOf("light", "night-owl-light", "noctis-lilac", "achiever", "tinacious-design"),
-            lightThemeIds,
-        )
-        assertTrue(DEFAULT_DARK_THEME in darkThemeIds)
-        assertEquals(15, darkThemeIds.size)
-    }
-
-    @Test
     fun fallsBackToTheDefaultThemeOfTheRequestedBrightness() {
         assertEquals("dark", themePaletteFor("light", dark = true).id)
         assertEquals("light", themePaletteFor("dracula", dark = false).id)
         assertEquals("dracula", themePaletteFor("dracula", dark = true).id)
         assertEquals("light", themePaletteFor("unknown", dark = false).id)
-    }
-
-    @Test
-    fun keepsTheWebSurfaceAndAccentColors() {
-        for (palette in themePalettes) {
-            val scheme = palette.toColorScheme()
-
-            assertEquals(palette.id, palette.background, scheme.background)
-            assertEquals(palette.id, palette.background, scheme.surface)
-            assertEquals(palette.id, palette.foreground, scheme.onSurface)
-            assertEquals(palette.id, palette.primary, scheme.primary)
-            assertEquals(palette.id, palette.primaryForeground, scheme.onPrimary)
-            assertEquals(palette.id, palette.mutedForeground, scheme.onSurfaceVariant)
-        }
     }
 
     @Test

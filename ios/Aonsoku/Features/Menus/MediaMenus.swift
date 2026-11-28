@@ -377,7 +377,6 @@ struct PlaylistMenuItems: View {
     @Environment(PlayerStore.self) private var player
     @Environment(DownloadsStore.self) private var downloads
     @Environment(SessionStore.self) private var session
-    @Environment(ToastCenter.self) private var toasts
     @Environment(Localizer.self) private var t
 
     var body: some View {
@@ -394,12 +393,12 @@ struct PlaylistMenuItems: View {
                     Label(t("shortcuts.playback.shuffle"), systemImage: "shuffle")
                 }
                 Button {
-                    withSongs { player.enqueue($0, position: .next, announcingWith: toasts) }
+                    Task { await playlist.enqueueSongs(position: .next, app: app) }
                 } label: {
                     Label(t("options.playNext"), systemImage: QueueSymbol.playNext)
                 }
                 Button {
-                    withSongs { player.enqueue($0, position: .last, announcingWith: toasts) }
+                    Task { await playlist.enqueueSongs(position: .last, app: app) }
                 } label: {
                     Label(t("options.addLast"), systemImage: QueueSymbol.playLast)
                 }
@@ -440,16 +439,6 @@ struct PlaylistMenuItems: View {
                 Task { await downloads.remove(playlistId: playlist.id) }
             } label: {
                 Label(t("options.removeDownload"), systemImage: "trash")
-            }
-        }
-    }
-
-    private func withSongs(_ action: @escaping ([Song]) -> Void) {
-        Task {
-            do {
-                action(try await app.repository.playlist(id: playlist.id).songs)
-            } catch {
-                toasts.show(error: error)
             }
         }
     }
@@ -558,6 +547,16 @@ struct PinButton: View {
 }
 
 extension Playlist {
+    @MainActor
+    func enqueueSongs(position: QueueInsertPosition, app: AppModel) async {
+        do {
+            let songs = try await app.repository.playlist(id: id).songs
+            app.player.enqueue(songs, position: position, announcingWith: app.toasts)
+        } catch {
+            app.toasts.show(error: error)
+        }
+    }
+
     /// Whether `username` may edit the playlist. Playlists without an owner
     /// are treated as editable, as the web does.
     func isOwned(by username: String?) -> Bool {

@@ -54,6 +54,7 @@ struct RadiosView: View {
                     }
                 }
             }
+            .padSidebarPageHeading(t("sidebar.radios"))
             .listStyle(.plain)
             .loadStates(radios.phase, isEmpty: radios.stations.isEmpty) {
                 Task { await radios.load() }
@@ -67,8 +68,7 @@ struct RadiosView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .navigationTitle(t("sidebar.radios"))
-            .appTitleDisplayMode(.large)
+            .padListNavigationChrome(t("sidebar.radios"))
             .toolbar {
                 ToolbarItem(placement: .appTrailing) {
                     WithPerceptionTracking {

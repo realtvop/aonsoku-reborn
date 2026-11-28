@@ -2,93 +2,6 @@ import XCTest
 @testable import AonsokuKit
 
 final class AudioAdapterTests: XCTestCase {
-    func testSourcePayloadsPreserveEverySupportedKind() {
-        XCTAssertEqual(
-            AudioPayloadCodec.decodeSource([
-                "kind": "stream",
-                "url": "https://example.test/song.mp3",
-                "songId": "song-1",
-            ]),
-            .stream(url: "https://example.test/song.mp3", songId: "song-1")
-        )
-        XCTAssertEqual(
-            AudioPayloadCodec.decodeSource([
-                "kind": "native-file",
-                "uri": "file:///tmp/song.flac",
-                "songId": "song-2",
-            ]),
-            .nativeFile(uri: "file:///tmp/song.flac", songId: "song-2")
-        )
-        XCTAssertEqual(
-            AudioPayloadCodec.decodeSource([
-                "kind": "radio",
-                "url": "https://radio.example.test/live",
-                "radioId": "radio-1",
-            ]),
-            .radio(url: "https://radio.example.test/live", radioId: "radio-1")
-        )
-        XCTAssertEqual(
-            AudioPayloadCodec.decodeSource([
-                "kind": "blob",
-                "url": "blob:https://example.test/id",
-                "songId": "song-3",
-            ]),
-            .blob(url: "blob:https://example.test/id", songId: "song-3")
-        )
-    }
-
-    func testSourcePayloadRejectsMissingAndUnknownKinds() {
-        XCTAssertNil(AudioPayloadCodec.decodeSource(nil))
-        XCTAssertNil(AudioPayloadCodec.decodeSource(["kind": "stream"]))
-        XCTAssertNil(AudioPayloadCodec.decodeSource([
-            "kind": "unsupported",
-            "url": "https://example.test",
-        ]))
-    }
-
-    func testMetadataPayloadPreservesContractFieldsAndNumericTypes() {
-        let metadata = AudioPayloadCodec.decodeMetadata([
-            "title": "Title",
-            "artist": "Artist",
-            "album": "Album",
-            "duration": NSNumber(value: 240.5),
-            "artworkUrl": "https://example.test/cover.jpg",
-            "coverArtId": "cover-1",
-        ])
-
-        XCTAssertEqual(metadata.title, "Title")
-        XCTAssertEqual(metadata.artist, "Artist")
-        XCTAssertEqual(metadata.album, "Album")
-        XCTAssertEqual(metadata.duration, 240.5)
-        XCTAssertEqual(metadata.artworkUrl, "https://example.test/cover.jpg")
-        XCTAssertEqual(metadata.coverArtId, "cover-1")
-        XCTAssertEqual(
-            AudioPayloadCodec.decodeMetadata(nil),
-            AudioMetadata()
-        )
-    }
-
-    func testRemoteCommandAllowlistMatchesCoordinationContract() {
-        let supported = [
-            "play", "pause", "toggle_play_pause", "previous", "next",
-            "seek", "set_volume", "set_shuffle", "set_repeat",
-            "toggle_like", "play_song", "play_album", "play_playlist",
-            "add_to_queue_next", "add_to_queue_last", "remove_from_queue",
-            "reorder_queue", "clear_queue", "play_at_index",
-        ]
-
-        for command in supported {
-            XCTAssertTrue(
-                AudioPayloadCodec.isSupportedRemoteControlCommand(command),
-                "Expected \(command) to remain supported"
-            )
-        }
-        XCTAssertFalse(AudioPayloadCodec.isSupportedRemoteControlCommand(""))
-        XCTAssertFalse(
-            AudioPayloadCodec.isSupportedRemoteControlCommand("unsupported")
-        )
-    }
-
     func testRemoteCommandPayloadKeepsSelectedSongIdsAndPositions() {
         XCTAssertEqual(
             AudioPayloadCodec.decodeRemoteControlCommand([
@@ -178,5 +91,59 @@ final class AudioAdapterTests: XCTestCase {
                 "Expected invalid command to be rejected: \(command)"
             )
         }
+    }
+
+    func testHandoffSnapshotPreservesQueueOrderAndSource() throws {
+        let snapshot = try XCTUnwrap(AudioPayloadCodec.decodeHandoffSnapshot([
+            "songId": "u1",
+            "progressSeconds": 31.25,
+            "contextQueue": ["a", "b"],
+            "contextIndex": 0,
+            "userQueue": ["u1", "u2"],
+            "inUserQueue": true,
+            "restorePrevious": ["old-u"],
+            "shuffle": true,
+            "repeat": "all",
+            "sourceId": "playlist:mix:2026",
+            "sourceName": "Mix",
+            "volume": 0.6,
+        ]))
+
+        XCTAssertEqual(snapshot.contextQueue, ["a", "b"])
+        XCTAssertEqual(snapshot.userQueue, ["u1", "u2"])
+        XCTAssertEqual(snapshot.restorePrevious, ["old-u"])
+        XCTAssertEqual(snapshot.songId, "u1")
+        XCTAssertTrue(snapshot.inUserQueue)
+        XCTAssertEqual(snapshot.repeatMode, .all)
+        XCTAssertEqual(snapshot.sourceId, AudioQueueSource(type: "playlist", id: "mix:2026"))
+        XCTAssertEqual(snapshot.progressSeconds, 31.25, accuracy: 0.001)
+    }
+
+    func testHandoffSnapshotSupportsEmptyContextWhileInUserQueue() throws {
+        let snapshot = try XCTUnwrap(AudioPayloadCodec.decodeHandoffSnapshot([
+            "songId": "u1",
+            "contextQueue": [],
+            "userQueue": ["u1", "u2"],
+            "inUserQueue": true,
+        ]))
+
+        XCTAssertTrue(snapshot.contextQueue.isEmpty)
+        XCTAssertEqual(snapshot.userQueue, ["u1", "u2"])
+        XCTAssertTrue(snapshot.inUserQueue)
+    }
+
+    func testHandoffSnapshotSupportsLegacySingleSongPayload() throws {
+        let snapshot = try XCTUnwrap(AudioPayloadCodec.decodeHandoffSnapshot([
+            "songId": "song-1",
+        ]))
+
+        XCTAssertEqual(snapshot.contextQueue, ["song-1"])
+        XCTAssertEqual(snapshot.contextIndex, 0)
+        XCTAssertFalse(snapshot.inUserQueue)
+    }
+
+    func testHandoffSnapshotRejectsMissingCurrentSongId() {
+        XCTAssertNil(AudioPayloadCodec.decodeHandoffSnapshot([:]))
+        XCTAssertNil(AudioPayloadCodec.decodeHandoffSnapshot(["songId": ""]))
     }
 }

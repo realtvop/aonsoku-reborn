@@ -45,6 +45,7 @@ struct PlaylistsListView: View {
                     }
                 }
             }
+            .padSidebarPageHeading(t("sidebar.playlists"))
             .listStyle(.plain)
             .loadStates(playlists.phase, isEmpty: playlists.playlists.isEmpty) {
                 Task { await playlists.reload() }
@@ -65,8 +66,7 @@ struct PlaylistsListView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .navigationTitle(t("sidebar.playlists"))
-            .appTitleDisplayMode(.large)
+            .padListNavigationChrome(t("sidebar.playlists"))
             .appFilterField(text: $searchText, prompt: t("options.playlist.search"))
             .refreshable { await playlists.reload() }
             .task { await playlists.loadIfNeeded() }
@@ -139,6 +139,7 @@ struct PlaylistRow: View {
                         cornerRadius: Layout.rowArtworkRadius,
                         placeholder: "music.note.list"
                     )
+                    .detailZoomSource(.playlist(playlist.id), cornerRadius: Layout.rowArtworkRadius)
                     .frame(width: 48, height: 48)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(playlist.name)

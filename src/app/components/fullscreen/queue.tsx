@@ -43,6 +43,7 @@ import {
   usePlayerCurrentSongIndex,
   usePlayerLoop,
   usePlayerShuffle,
+  usePlayerStore,
   useUserQueue,
 } from "@/store/player.store";
 import {
@@ -275,7 +276,8 @@ function UnifiedQueueView({
   const playHistorySong = useCallback(
     (song: ISong) => {
       setNextOnQueue([song]);
-      playFromUserQueue(0);
+      const index = usePlayerStore.getState().songlist.isInUserQueue ? 1 : 0;
+      playFromUserQueue(index);
     },
     [setNextOnQueue, playFromUserQueue],
   );

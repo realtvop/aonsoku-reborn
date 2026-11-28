@@ -1,6 +1,9 @@
 import AonsokuKit
 import Perception
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// The account sheet, opened from the avatar: who is signed in to which
 /// server, the connection and library sync, every settings page, About and
@@ -251,20 +254,56 @@ extension View {
     /// would. Pages pushed on top set their own title display mode, since
     /// they would otherwise inherit this inline one.
     func rootPageHeader(_ title: String) -> some View {
+        #if os(macOS)
         navigationTitle(title)
-            .appRootPageHeader {
-                // At its ideal width: the bar collapses a flexible title
-                // into its overflow button.
-                Text(title)
-                    .displayFont(.largeTitle)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .accessibilityAddTraits(.isHeader)
-            } account: {
-                AccountButton()
-            }
+        #else
+        modifier(RootPageHeader(title: title))
+        #endif
     }
 }
+
+#if !os(macOS)
+private struct RootPageHeader: ViewModifier {
+    let title: String
+    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
+
+    func body(content: Content) -> some View {
+        WithPerceptionTracking {
+            let isPadRegular = chrome?.isPadRegular == true
+            let isSidebarMode = isPadRegular && chrome?.isSidebarShown == true
+            let showsAccountButton = !isSidebarMode
+            content
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if !isPadRegular {
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            Text(title)
+                                .displayFont(.largeTitle)
+                                .lineLimit(1)
+                                .fixedSize()
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                        .appHideSharedBackground()
+                    }
+                    if showsAccountButton {
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            WithPerceptionTracking {
+                                AccountButton()
+                            }
+                        }
+                        .appHideSharedBackground()
+                    }
+                }
+                .toolbar(.visible, for: .navigationBar)
+                .appSoftScrollEdgeEffect(for: .top, isEnabled: isPadRegular && !isSidebarMode)
+                .appHideScrollEdgeEffects(for: .top, isHidden: isSidebarMode)
+                .appHideNavigationBarBackground(isPadRegular)
+                .appHideNavigationTitle(true)
+        }
+    }
+}
+#endif
 
 /// The signed-in user's avatar, opening the account sheet.
 struct AccountButton: View {
@@ -278,9 +317,72 @@ struct AccountButton: View {
                 router.openSettings()
             } label: {
                 AvatarImage(username: session.account?.username ?? "", size: 32)
+                    .contentShape([.interaction, .hoverEffect], Circle())
             }
             .buttonStyle(.plain)
+            .hoverEffect(.highlight)
+            .accessibilityLabel(t("settings.label"))
+            .help(t("settings.label"))
+        }
+    }
+}
+
+#if !os(macOS)
+/// The signed-in user's avatar and name pinned to the bottom of the iPad sidebar.
+struct SidebarAccountBar: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(Router.self) private var router
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            let username = session.account?.username ?? ""
+            Button {
+                router.openSettings()
+            } label: {
+                HStack(spacing: 12) {
+                    AvatarImage(username: username, size: 32)
+                    if #available(iOS 26, *) {
+                        SidebarAccountName(username: username)
+                    } else {
+                        Text(username)
+                            .font(.body)
+                            .foregroundStyle(Color.primary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .buttonStyle(.touchFeedback)
+            .hoverEffect(.highlight)
             .accessibilityLabel(t("settings.label"))
         }
     }
 }
+
+/// The sidebar's UIKit scroll edge effect uses the label as a foreground element.
+private struct SidebarAccountName: UIViewRepresentable {
+    let username: String
+
+    func makeUIView(context: Context) -> UILabel {
+        let label = UILabel()
+        label.font = .preferredFont(forTextStyle: .body)
+        label.adjustsFontForContentSizeCategory = true
+        label.lineBreakMode = .byTruncatingTail
+        label.textColor = .label
+        return label
+    }
+
+    func updateUIView(_ label: UILabel, context: Context) {
+        label.text = username
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
+        let size = uiView.sizeThatFits(.zero)
+        return CGSize(width: min(proposal.width ?? size.width, size.width), height: size.height)
+    }
+}
+#endif

@@ -81,8 +81,20 @@ extension View {
     }
 
     @ViewBuilder
-    func appHideScrollEdgeEffects() -> some View {
-        if #available(iOS 26, macOS 26, *) { scrollEdgeEffectHidden() }
+    func appHideScrollEdgeEffects(for edges: Edge.Set = .all, isHidden: Bool = true) -> some View {
+        if #available(iOS 26, macOS 26, *) { scrollEdgeEffectHidden(isHidden, for: edges) }
+        else { self }
+    }
+
+    @ViewBuilder
+    func appSoftScrollEdgeEffect(for edges: Edge.Set, isEnabled: Bool = true) -> some View {
+        if #available(iOS 26, macOS 26, *) { scrollEdgeEffectStyle(isEnabled ? .soft : nil, for: edges) }
+        else { self }
+    }
+
+    @ViewBuilder
+    func appBackgroundExtensionEffect() -> some View {
+        if #available(iOS 26, macOS 26, *) { backgroundExtensionEffect() }
         else { self }
     }
 
@@ -375,9 +387,20 @@ enum AppStyle {
 
 extension View {
     @ViewBuilder
-    func appHideNavigationTitle() -> some View {
-        if #available(iOS 18, *) { toolbar(removing: .title) }
-        else { navigationTitle("") }
+    func appHideNavigationBarBackground(_ isHidden: Bool = true) -> some View {
+        #if os(macOS)
+        self
+        #else
+        if #available(iOS 18, *) { toolbarBackgroundVisibility(isHidden ? .hidden : .automatic, for: .navigationBar) }
+        else { toolbarBackground(isHidden ? .hidden : .automatic, for: .navigationBar) }
+        #endif
+    }
+
+    @ViewBuilder
+    func appHideNavigationTitle(_ isHidden: Bool = true) -> some View {
+        if #available(iOS 18, *) { toolbar(removing: isHidden ? .title : nil) }
+        else if isHidden { navigationTitle("") }
+        else { self }
     }
 }
 
@@ -405,19 +428,31 @@ extension Color {
 }
 
 extension View {
-    @ViewBuilder
     func appNavigationSubtitle(_ subtitle: String) -> some View {
-        if #available(iOS 26, *) { navigationSubtitle(subtitle) }
-        else {
-            safeAreaInset(edge: .top, spacing: 0) {
-                if !subtitle.isEmpty {
-                    Text(subtitle)
-                        .font(.caption)
-                        .themeForeground(.mutedForeground)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 4)
-                        .themeBackground(.page, in: Rectangle())
+        modifier(AppNavigationSubtitle(subtitle: subtitle))
+    }
+}
+
+private struct AppNavigationSubtitle: ViewModifier {
+    let subtitle: String
+    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
+
+    func body(content: Content) -> some View {
+        WithPerceptionTracking {
+            let visibleSubtitle = chrome?.hidesPageTitleBar == true ? "" : subtitle
+            if #available(iOS 26, *) {
+                content.navigationSubtitle(visibleSubtitle)
+            } else {
+                content.safeAreaInset(edge: .top, spacing: 0) {
+                    if !visibleSubtitle.isEmpty {
+                        Text(visibleSubtitle)
+                            .font(.caption)
+                            .themeForeground(.mutedForeground)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, 4)
+                            .themeBackground(.page, in: Rectangle())
+                    }
                 }
             }
         }
@@ -433,7 +468,20 @@ extension View {
             safeAreaBar(edge: edge) { WithPerceptionTracking { content() } }
         } else {
             safeAreaInset(edge: edge, spacing: 0) {
-                WithPerceptionTracking { content().background(.regularMaterial) }
+                WithPerceptionTracking { content().background { LegacySafeAreaBarBackground(edge: edge) } }
+            }
+        }
+    }
+}
+
+private struct LegacySafeAreaBarBackground: View {
+    let edge: VerticalEdge
+    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
+
+    var body: some View {
+        WithPerceptionTracking {
+            if edge != .top || chrome?.isPadRegular != true {
+                Rectangle().fill(.regularMaterial)
             }
         }
     }

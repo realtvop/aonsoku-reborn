@@ -189,6 +189,22 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   regular 20pt tinted artist links, and genre/year badges. Artist and genre
   navigation use plain buttons without disclosure arrows. The shared capsule
   Liquid Glass playback row and its Shuffle/Favorite actions stay below.
+  On iOS 18+, album and playlist links open their page with UIKit's zoom
+  transition out of the tapped artwork (`DetailZoomTransition.swift`).
+  `detailZoomSource` and `detailZoomDestination` put transparent anchors
+  behind tile/row artwork and the page cover. `Router.binding(for:)` records
+  each link push; `UINavigationController` push/`setViewControllers` hooks
+  attach `.zoom` to the hosting controller SwiftUI pushes, and its
+  `alignmentRectProvider` lines the page cover up with the artwork (the whole
+  page zooms when the cover is not half visible). A `UIWindow.sendEvent` hook
+  keeps the last touch to choose between tiles of the same album. Popping
+  zooms back into that artwork, or into the same item's artwork nearest its
+  old frame when a list recreated it, and hides the artwork until the pop
+  ends or the swipe back is cancelled. SwiftUI clears the transition of
+  pages it pushes, so a `preferredTransition` setter hook keeps it on zoomed
+  pages. Only horizontal interactive dismissal (the swipe back) may begin;
+  vertical drags still scroll and pull to refresh. Menu and other
+  programmatic navigation pushes normally, as does iOS 16/17.
   ThemeColor tokens resolve through environment-reading foreground/fill/background
   modifiers on all systems; custom ShapeStyle conformance is limited to iOS 17+.
   Keep new screens on the `ThemeColor`, `displayFont` and `ThemedForm`
@@ -198,23 +214,123 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   theme-colored separators aligned with their titles and full-width lines at
   each song list's start and end; album headers,
   disc labels, loading states and recommendations hide their separators.
-  On iOS 26, `MainTabView` uses the system tab bar, a fixed search-role tab and the
-  native bottom accessory for a layout-only `PlayerAccessorySlot`. Search stays separate from the
-  other tabs; minimization and transitions are system-owned. The search text
+  On iOS 26+, iPhone uses SwiftUI `TabView` with a search-role tab, scroll-down
+  minimization and the native bottom accessory. iPad uses
+  `PadTabBarController` in UIKit `.tabSidebar` mode with
+  `sidebar.preferredLayout = .overlap`, so tab content renders full-bleed
+  underneath the translucent Liquid Glass sidebar. In landscape, a view pinned
+  to UIKit's `contentLayoutGuide` reports its onscreen frame during the sidebar
+  transition. The selected SwiftUI host uses that frame for its horizontal safe
+  area on both open and close. A portrait window keeps the full content width
+  while the sidebar floats over it.
+  Home, Library and Search
+  stay in the top bar and in compact windows. In top-bar
+  mode, the active sidebar category or playlist appears immediately before
+  Search. A pushed page uses that slot for a temporary title tab with the
+  existing stack.
+  The open sidebar starts with Search and Home, followed by Library categories
+  and Playlists, including Create Playlist, playlist context menus and swipe
+  actions for owned playlists. It hides the Library overview row. The sidebar's
+  Edit mode orders and hides Library categories (UIKit `allowsHiding` tabs in a
+  reorderable group on iOS 26+, an `EditButton` list before).
+  `ContentSettings.libraryOrder` and `hiddenLibraryCategories` store that layout
+  (Radio keeps `hideRadiosSection`);
+  the app's settings override UIKit's own saved customization, and the Library
+  overview follows them too. Opening the sidebar from the Library overview root
+  selects the last kept Library category, or the first one. A category shown
+  while a sheet dims the open sidebar appears once the sheet closes, so its row
+  gets the sidebar's monochrome styling. Opening it over a pushed Library page
+  preserves that page. Playlist tabs and hosts are cached by playlist ID.
+  On iOS 16–18, regular-width iPad uses `NavigationSplitView` with matching
+  sections, while iPhones and compact iPad windows use classic tabs with
+  layout-only mini-player insets.
+  Both iPad sidebars show playlist cover thumbnails from the shared artwork
+  cache, with a playlist symbol when artwork is unavailable. Top-level Library
+  links select the corresponding row.
+  Back from the destination root restores the source stack until manual tab
+  selection clears that history. Playlist links push onto the current stack
+  like album links, keeping the native Back button, the swipe back and the
+  top bar's inline navigation items; only the sidebar row itself opens a
+  playlist as its own tab. `Router` keeps a path per
+  tab and transfers the selected sidebar stack into Library at compact width.
+  At regular iPad width, manual tab selection resets both the previous and
+  newly selected tab paths to root.
+  Only the selected stack publishes the artwork destination. The search text
   lives in `Router.searchText` (Return counts `searchSubmissions`); `SearchView`
-  owns the debounced query and attaches the native `searchable` field through
-  `appSearchField`, using the system's default placement and activation
-  behavior (a Mac window's toolbar field writes the same text instead). On iOS 26 the system owns the
-  search-role tab, bottom accessory and tab-bar minimization. Earlier systems
-  use classic tabs on phones and NavigationSplitView on iPad, with a layout-only
-  mini-player inset inside each navigation stack. Only the selected stack
-  publishes its compact artwork destination; the presentation host and single
-  artwork remain shared. Search uses the older system's native field placement.
-  Typing debounces and submitting
-  searches immediately. Keep `searchable` scoped to `SearchView` so other
-  tabs do not gain a search field; pages that filter their own list use
-  `appFilterField` (the navigation bar's field on iOS, a filter bar over the
-  page on a Mac). iPad keeps the adaptable sidebar.
+  owns the query and attaches the field through `appSearchField`, so no other
+  page gains one. Typing debounces and submitting searches immediately. Pages
+  that filter their own list use `appFilterField` (the navigation bar's field on
+  iOS, a filter bar over the page on a Mac).
+  `MainTabView` hosts `PadNavigationChromeState` outside the navigation stacks,
+  and `PadTabBarController` ignores SwiftUI safe-area insets with clear
+  container backgrounds so content fills the full viewport. At regular iPad
+  width, root, Library list and detail pages hide the navigation bar
+  background. Top-bar mode applies the system `.soft` top scroll edge effect
+  to root, list and detail pages. Sidebar mode suppresses that tall top scroll
+  edge effect and renders a native `.soft` `UIScrollEdgeEffect` status-bar-only
+  blur (`PadSidebarStatusBarBlur`) inside `AppTabStack`'s content column,
+  preserving the bottom effect for `PadPlayerBar` and leaving the sidebar and
+  navigation bar band unobstructed.
+  `DetailHeader` applies
+  `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
+  underneath the sidebar. Top-bar mode hides root and list
+  titles and subtitles while keeping `AccountButton` on root pages. Opening the
+  sidebar draws a leading Poppins heading over the existing navigation band
+  for Home and Library lists (`PadTabBarController` observes the active
+  `UINavigationBar` frame and normalizes transient top-bar offsets so the
+  heading aligns on first open). The heading follows the scroll offset
+  out of view without changing the scroll layout when sidebar visibility changes.
+  At regular iPad width, Search shows a full-width search field with no page
+  heading.
+  Account access moves to
+  `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
+  iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses
+  the sidebar rows' body text size. The UIKit footer includes its actual bottom
+  safe-area inset in its fitting height and keeps the row above it. It uses
+  a native `UILabel` for the name so the sidebar list's system `.soft` bottom
+  scroll edge effect can blur scrolling menu text beneath it. The older
+  split-view sidebar uses a material behind the row.
+  Album, artist and
+  playlist detail bars show only navigation controls in both modes and keep a
+  header-aware toolbar color scheme.
+  On iOS 26+ in top-bar mode, Home root tracks continuous scroll distance
+  (`homeScrollOffset` clamped over `0...80pt`) and translates and fades the top
+  tab bar and Home navigation bar together (fading out over `64pt`) while
+  keeping the navigation bar in layout. Leaving Home root, opening the sidebar
+  or entering compact width animates both bars back.
+  On iPad in regular width (`MainTabView.usesPadBar`) the collapsed player is
+  `PadPlayerBar`, a floating Liquid Glass bar after Apple Music's iPad bar
+  rather than the accessory mini player: Shuffle/Previous/Play/Next/Repeat,
+  the song's artwork and metadata, then Favorite, More, Lyrics, Queue and
+  Devices (fewer actions in narrow bars). Play is a plain primary-colored
+  Play/Pause symbol and active modes carry the web player's dot. Lyrics and Queue open Now Playing
+  on that page. `PlayerTrackSwipe` drives horizontal song paging for the
+  mini player and for the artwork and metadata area of the iPad bar. Drag
+  left for the next queued song or right for the previous song in history.
+  The bar's controls sit above a separate glass backdrop that
+  stays in place while More or the song context menu is open. Each navigation
+  stack reserves a layout-only `PadPlayerBarSlot`
+  (`safeAreaBar` on iOS 26, `safeAreaInset` before), and its `PadPlayerColumnProbe`
+  measures the main content column in window coordinates (`UITabBarController.contentLayoutGuide`
+  on iOS 26+, `safeAreaLayoutGuide` earlier) so `PlayerAccessoryLayout` stays
+  centered inside the unobscured content column. The bar targets 85% of the
+  column when the sidebar is docked (660–900pt) and 64% when it is hidden
+  (600–900pt), with at least 16pt of clearance on each side. While a sidebar
+  floats over the page (portrait), the bar keeps the full window's content
+  width and is marked `isCovered`, dropping it below the window. On iOS 26+,
+  closing restores the frame from the full window even before UIKit resets
+  `contentLayoutGuide`. The sidebar animation completion resamples the frame
+  even if the slot's layout did not change. UIKit's sidebar delegate and the
+  legacy split view's column visibility report through `PadNavigationChromeState`.
+  On iOS 26 and later, `PadTabBarController` attaches a layout-only
+  `PlayerAccessoryMarkerView` directly in `UITabAccessory` in compact width
+  and removes the accessory in regular width, without adding non-tab child
+  `UIHostingController`s to `UITabBarController`; horizontal size-class and
+  sidebar-visibility transitions defer synchronization to a main-actor task.
+  The UIKit marker reads its placement from UIKit view traits.
+  `PadPlayerBarLayout`
+  is the bar's only geometry source: the bar and the presentation host's
+  compact artwork frame both read it, never a measured view.
   `NowPlayingPresentation` keeps the full-screen player in the same view
   tree as the tabs. One persistent container owns `MiniPlayer`,
   `NowPlayingView`, their shared background and the sole `PlayerArtwork`.
@@ -260,10 +376,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   and explicitly into the native bottom accessory. The system accessory's
   separate hosting tree must not rely on environment injection from inside
   the presentation modifier.
-  The presentation host captures the expanded artwork frame and clipping
-  viewport before animating its rendered expansion state. Layout/scroll
-  probes do not inherit the host animation or retarget those endpoints in
-  flight. Interrupted transitions invalidate older completion callbacks.
+  The presentation host captures the expanded artwork frame, clipping
+  viewport and compact accessory layout before animating its rendered state.
+  Layout and scroll probes keep reporting live geometry for the settled state.
+  Interrupted transitions invalidate older completion callbacks.
   A queue cover that is already offscreen stays hidden throughout collapse
   and reappears only in its settled mini slot.
   While the finger is down, artwork keeps its expanded size and moves only
@@ -279,9 +395,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   bounds while the cover retargets its mini slot; a canceled drag restores
   the whole expanded container. The same mask encloses background, controls
   and artwork throughout, without recreating the image reader.
-  The same host renders one persistent `PlayerArtwork` at large resolution.
-  The main player and lyrics header contain only `PlayerArtworkSlot` layout
-  markers; the queue uses `QueueHeaderTrackingReader` for its native row.
+  The same host renders one persistent `PlayerArtwork` at large resolution
+  in both compact and expanded states. The mini player and iPad bar reserve
+  its thumbnail space. The main player and lyrics header contain only
+  `PlayerArtworkSlot` layout markers; the queue uses `QueueHeaderTrackingReader`
+  for its native row.
   The compact cover destination is derived directly from
   the stationary native accessory. Keep its last valid frame while native
   accessory hosts are recycled, so a closing player cannot lose its target.
@@ -294,7 +412,21 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   current-track images to them.
   Full-screen layouts share one compact transport/slider layout
   (`TransportControls(scale: 0.85)` with
-  6pt vertical transport padding) across all pages. On compact layouts,
+  6pt vertical transport padding) across all pages. Regular-width landscape
+  windows at least 900pt wide use `WideNowPlayingLayout` to reserve both
+  columns across all pages. The playback column keeps the same cover slot,
+  song metadata, scrubber, transport and volume. It slides horizontally
+  between centered and split positions. Its artwork slot reports its frame
+  within the column, and the presentation host applies the same horizontal offset and
+  spring to the shared cover. The grabber and bottom actions stay fixed.
+  Switching between Lyrics and Queue only animates the right panel. Wide
+  lyrics scrolling keeps playback controls visible. The wide transport puts
+  icon-only Shuffle and Repeat at the ends of the playback row. The wide
+  queue opens at a stable row between History and the upcoming sections.
+  Continue Playing is a native pinned section header, showing the source name
+  when available. A trailing spacer gives short queues room to reach the
+  opening position. Compact queues keep the playback mode controls. Reduce
+  Motion positions the column immediately and fades the right panel. On compact layouts,
   `PlayerContentLayout` positions the cover/lyrics metadata and both persistent artwork
   markers above those controls. The metadata layout slots stay mounted.
   Leaving the cover page moves its title/actions upward toward the compact
@@ -302,9 +434,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   from 64pt below. Compact lyrics/queue metadata crossfades in place between
   those pages and moves downward only when returning to the cover page.
   Entering a panel from the cover delays its compact metadata by 160ms.
-  Lyrics, queue rows and section headers float up 24pt after a 140ms delay,
-  with a 380ms zero-bounce spring and fade; outgoing content fades downward
-  over 180ms. Queue effects apply to row/header rendering, leaving the List,
+  Compact lyrics, queue rows and section headers float up 24pt after a 140ms
+  delay, with a 380ms zero-bounce spring and fade; outgoing content fades
+  downward over 180ms. Queue effects apply to row/header rendering, leaving the List,
   native current-song marker and viewport stationary. The content viewport
   clips these effects above the fixed playback controls.
   Page buttons animate their selection appearance while staying bottom-aligned.
@@ -320,8 +452,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   descendants do not inherit an animation transaction. Never animate page
   selection, native List layout/scroll resets or artwork markers through a
   global transaction.
-  Manually scrolling down through synced or plain lyrics collapses the entire
-  footer (progress, transport, volume and bottom actions) and expands the lyrics
+  In compact layouts, manually scrolling down through synced or plain lyrics
+  collapses the footer (progress, transport, volume and bottom actions) and expands the lyrics
   viewport. Scrolling back or tapping lyrics restores it, as do changing panels,
   songs or fullscreen presentation. Playback-following scrolls and viewport
   resize callbacks do not toggle the footer. The footer stays mounted to retain
@@ -340,7 +472,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   extend into the page margins. It expands to the full surface on other pages;
   never conditionally replace
   the artwork's mask or let a scrolling cover paint over transport controls.
-  Every queue entry, including reopening fullscreen with Queue selected,
+  Every compact queue entry, including reopening fullscreen with Queue selected,
   positions the current track at the top. The mounted queue registers a
   preparation callback that resets its offset before selection and supplies
   the artwork's top-row destination synchronously, before List layout catches
@@ -425,8 +557,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   stack drops its inspector while a page is pushed), drawn over `NowPlayingBackground` tinted with the cover in
   the dark scheme, like the iOS player. A segmented control picks Lyrics, the
   shared `LyricsPanel` (synced lines follow playback and a click seeks; the
-  sliders button opens the per-song lyrics settings; lines use
-  `AppMetrics.lyricLine`, 24 pt on a Mac), or Queue: one selectable `List`
+  sliders button opens the per-song lyrics settings; `LyricsMetrics` sizes the
+  lines for the column, and `Mac/Player/MacLyricsText` measures and draws them
+  with AppKit), or Queue: one selectable `List`
   with the listening history, the current song, the user's queue (Clear) and
   the rest of the album or playlist, opening scrolled to the current song.
   There a double-click or Return plays (a history song plays next, a queue row
@@ -504,14 +637,21 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   synchronized groups shared by both targets, so a file added to one compiles
   for both. What must stay iOS-only is excluded from the Mac target by a
   per-target `membershipExceptions` set in `project.pbxproj`: in `App/`,
-  `AonsokuApp`, `AppDelegate`, `MainTabView` and `ShakeToDebug`; in
-  `Features/Player/`, `MiniPlayer`, `NowPlayingPresentation`, `NowPlayingView`,
-  `PlaybackControls`, `PlayerDismissGesture`, `QueueHeaderTrackingReader` and
-  `QueuePanel`; and in `Resources/`, the iOS `Info.plist` and `Assets.xcassets`.
+  `AonsokuApp`, `AppCommands`, `AppDelegate`, `MainTabView`,
+  `PadTabBarController`, `ShakeToDebug` and `SiriMediaIntentHandler`; in
+  `DesignSystem/`, `DetailZoomTransition` and `PadNavigationChrome`; in
+  `Features/Player/`, `LyricsText`, `MiniPlayer`, `NowPlayingPresentation`,
+  `NowPlayingView`, `PadPlayerBar`, `PlaybackControls`, `PlayerDismissGesture`,
+  `PlayerTrackSwipe`, `QueueHeaderTrackingReader`, `QueuePanel` and
+  `WideNowPlayingLayout`; and in `Resources/`, `CarPlaySceneDelegate`, the iOS
+  `Info.plist`, entitlements and `Assets.xcassets`. CarPlay, Siri media intents
+  and the lock-screen artwork are iOS-only.
   A new iOS-only file in a shared folder breaks the Mac build until it gets
   the same exception; platform-neutral pieces of the player stack (such as
   `PlayerShared.swift`, `SleepTimer.swift`, `LyricsPanel` and
-  `QueueScrollAnchors`) stay shared.
+  `QueueScrollAnchors`) stay shared. What shared pages ask of the iPad chrome
+  (navigation chrome, page headings, the artwork zoom, pointer hover effects)
+  has Mac counterparts in `Mac/Shell/MacSharedChrome.swift` that do nothing.
   Mac-only files live in `ios/Aonsoku/Mac/`, which only the Mac target
   includes: `AonsokuMacApp` (entry point, `NSApplicationDelegateAdaptor`),
   `Shell/` (window shell, menu commands, Settings window), `Player/` (player
@@ -530,8 +670,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   the `.appTrailing`/`.appLeading` toolbar placements, `appToolbarColorScheme`,
   `appURLField`, `appAutocapitalization`, `appSearchableDrawer`,
   `appSearchField`, `appFilterField`, `appHidesSystemBackButton`,
-  `appRootPageHeader` (the iOS large title and avatar; a Mac window uses its
-  title bar and toolbar), `appGroupedFormStyle` (`ThemedForm` draws grouped,
+  `appGroupedFormStyle` (`ThemedForm` draws grouped,
   and a field in a labeled row hides its own title, on a Mac),
   `appPageTabViewStyle`, `appAlwaysEditing`, `Image(platformImage:)` and
   `AppDevice` (device name and platform). `appGlassButtonStyle(prominent:)`
@@ -543,7 +682,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   shows toasts in a click-through floating `NSPanel` that follows the window's
   top edge (a `UIWindow` on iOS), so a toast stays above sheets; it hides while
   the app is in the background. Scroll observation uses the iOS 18 / macOS 15
-  SwiftUI APIs on macOS; the UIKit observers exist only for iOS 16/17.
+  SwiftUI APIs on macOS; the UIKit observers exist only for iOS 16/17. Synced
+  lyrics drive the scroll view itself, as `AppScrollView` (`UIScrollView` or
+  `NSScrollView`) found by `LegacyScrollObserver`, on the frames of
+  `ViewUpdateLink`.
 - Android Home restores its account/server-scoped `home.snapshot.v1` from
   `HomeCache` (native preferences), seeds missing results from Room, then
   refreshes each section independently online. Missing sections use individual
@@ -757,6 +899,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   and recovery keep the pause action and expanded artwork, while the playback
   clock stays stopped during buffering. Paused loads remain paused, and a pause
   during a pending initial seek prevents its completion from starting playback.
+  Switching tracks in the active queue keeps the current playback intent,
+  including while paused or buffering. Starting playback from the library
+  still requests autoplay.
   Both player sizes show a buffering indicator after 800ms without replacing
   the pause action.
   `PlaybackSettings.estimateContentLength` defaults to true and can be disabled
@@ -843,6 +988,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   parses its `.xcresult` and requires a non-zero executed test count;
   `build-ios.yml` preserves that result bundle before packaging, and the tag
   release workflow calls it to attach the unsigned native iOS IPA.
+  The build and TestFlight workflows select the latest stable Xcode installed
+  on GitHub's `xcode-27` runner before running native scripts or archiving.
 - `AonsokuKit` builds and passes its tests natively on macOS 15 (`cd
   ios/AonsokuKit && swift test`, `platforms: [.iOS(.v16), .macOS(.v15)]`) as the
   library of the macOS app target, with no behavior change on iOS 16+. The iOS
@@ -855,8 +1002,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `NSBackgroundActivityScheduler`, `os(iOS)`, `os(macOS)`,
   `canImport(UIKit)`, `canImport(AppKit)`, `canImport(CTailscale)` or an import of
   UIKit, AppKit, MediaPlayer, BackgroundTasks or CTailscale appears outside
-  `Platform/` and the UIKit-only `Debug/` folder. Add the next platform
-  difference there, not inline.
+  `Platform/` and the UIKit-only `Debug/` folder. Its `allowedFiles` names the
+  files that keep conditions of their own (the CarPlay templates, and the
+  lock-screen artwork pipeline that `scripts/ios/test-lock-screen-artwork.mjs`
+  compiles on a Mac without the abstractions), and the test also fails when a
+  listed file no longer needs it. Add the next platform difference to
+  `Platform/`, not inline.
   The seams:
   - `PlaybackAudioSession` (`SystemAudioSession`, `PlatformAudio.makeSession()`):
     iOS wraps `AVAudioSession` (category, activation, interruptions, route
@@ -901,6 +1052,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   - `PlatformImage`/`PlatformView` (`UIImage`/`NSImage`, `UIView`/`NSView`)
     with `make(cgImage:)` and `platformCGImage`, used by `ArtworkProvider`;
     `ObservationToken`, the idempotent cancel handle every observation returns.
+  - `PlatformDisplay` and `PlatformMemory` (`Platform/DisplayMetrics.swift`): the
+    screen's native size and name, the scope the lock-screen artwork's request
+    records are kept under, and the memory left for depth estimation.
   - `StorageLayout` (`PlatformStorage.current`, `Platform/StorageLayout.swift`):
     where every file lives; see "Mac and Electron on one Mac" below.
     `PlatformStorage.supportsLegacyWebImport` is false on macOS (Capacitor never
@@ -913,8 +1067,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
     `AudioService` describes the song with `SystemNowPlayingInfo`, reports a
     `SystemPlaybackState` and receives `SystemMediaCommand`s. `MPNowPlayingInfoCenter`
     and `MPRemoteCommandCenter` appear only in `MediaPlayerSystemMedia` (iOS
-    and macOS). A Mac test process gets `DetachedSystemMedia`, so no test can take
-    the user's real Now Playing slot or media keys.
+    and macOS), which also hands over the lock-screen artwork. A Mac has no
+    surface for that artwork: `PlatformSystemMedia.offersImmersiveArtwork` is
+    false there, `LockScreenArtworkOptions` starts disabled and
+    `ArtworkPreferences.isAvailable` hides its settings. A Mac test process gets
+    `DetachedSystemMedia`, so no test can take the user's real Now Playing slot
+    or media keys.
   - `PlatformDevice.coordinationPlatform` (`Platform/DeviceIdentity.swift`): the
     platform name this build registers with, `capacitor-ios` on iOS and `macos`
     on the Mac.
@@ -1055,6 +1213,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
 - Platform/runtime detection is centralized in `src/utils/capabilities.ts`,
   with lower-level helpers in `src/utils/desktop.ts` and
   `src/utils/platform.ts`.
+
+### iOS lock-screen artwork
+
+AonsokuKit Audio/LockScreenArtwork*.swift owns iOS 26 immersive static/animated artwork, DAV2 FP16/P8/P6 model downloads, resource policy and the leased video cache. Earlier systems retain normal artwork. ArtworkPreferences exposes SwiftUI model/video management; original-quality image publications must not be overwritten by thumbnails. AudioService remains the only system media owner. Run `node scripts/ios/test-lock-screen-artwork.mjs`, `node scripts/ios/test-dynamic-cover-interface.mjs`, `node scripts/check-ios-strings.mjs` and `bash scripts/test-ios-native.sh`. Model downloads are opt-in through `AONSOKU_TEST_MODEL_DOWNLOAD=1`.
 
 ### State Management
 
@@ -1224,6 +1386,14 @@ Electron follows the same renderer/native ownership boundary as Capacitor:
   metadata traffic shares one raised connection ceiling instead of saturating
   Node's default low-limit global pool and starving IPC handlers.
 
+### Native iOS CarPlay
+
+CarPlaySceneDelegate registers the system CarPlay scene. AonsokuKit/CarPlay owns native GRDB browsing and templates; AudioService remains the single playback owner. Queue rows carry occurrence indices and revisions, selections have a 15-second deadline, and cancellation releases row completion immediately. Remote projection disables transport. Default signing uses CarPlay.entitlements; builds without the capability can set `AONSOKU_ENTITLEMENTS=Aonsoku/Resources/App.entitlements`. Run `bash scripts/test-ios-native.sh` for library, playback and template tests.
+
+The default `UIApplicationSceneManifest` enables multiple scenes for the
+iPhone UI and CarPlay. The iPad-specific `UIApplicationSceneManifest~ipad`
+limits Aonsoku to one window while keeping normal iPad window resizing.
+
 ### Cross-Device Coordination
 
 Aonsoku includes a Rust coordination service in `coordination-server/` for
@@ -1362,12 +1532,20 @@ location from inside a cached subtree unless the freeze above is extended.
   back button handling, metadata sync, coordination, network monitoring, and
   smart downloads.
 
+### Native iOS AMLL lyrics
+
+SyncedLyricsView.swift and the pure Swift LyricsMotion.swift implement native AMLL-style line springs, following and browsing. LyricsText.swift measures and draws unlimited wrapping UILabel text at an explicit width; transforms must not feed back into line geometry. Keep original text semibold to preserve wrapping. Run `bash scripts/test-ios-lyrics-motion.sh` and, with an iPhone Simulator, `bash scripts/test-ios-lyrics-layout.sh`.
+
 ### Styling
 
 Tailwind CSS uses CSS custom properties for layout dimensions
 (`--header-height`, `--sidebar-width`, `--player-height`, safe-area variables,
 etc.). Theme variables (HSL colors for dark/light) are in `src/themes.css`.
 Dark mode is class-based.
+
+### Web fullscreen artwork
+
+Fullscreen ImmersiveArtwork renders optional leased silent video with mirrored content-region edges, feathering and root-level CSS atmosphere. Hosts may install `window.aonsokuDynamicCover` using src/native/artwork/types.ts. No native producer is included: absent/unsupported providers preserve static artwork and hide the opt-in setting. Demand and acquire are separate; release leases through their granting provider, including when disposed or superseded. Pause hidden/background/Reduced Motion content. Run the dynamic-cover unit tests, fullscreen Cypress components and `pnpm run build`. This does not embed Web UI into the native iOS app.
 
 ### Code Splitting
 
@@ -1785,6 +1963,10 @@ Key files:
 - `src/player/playback/types.ts` — unified `PlaybackBackend` interface.
 - `src/player/playback/backend-factory.ts` — platform-aware backend selection.
 - `src/native/audio/` — native audio facade and shared TS types.
+- The web queue leaves the store's playback intent intact during track changes.
+  Android uses ExoPlayer's `playWhenReady` and Electron resolves the intent in
+  the native audio service. Electron's `playAtIndex` accepts a queue tier so
+  selecting a manually queued track updates the native queue in one operation.
 - `electron/preload/native-audio.ts` and `electron/main/native/audio/` —
   desktop bridge IPC plus a minimal Node.js `NativeAudioService`
   implementing the base `@aonsoku/audio-contract` playback methods through an

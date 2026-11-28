@@ -27,6 +27,7 @@ struct GenresView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             }
+            .padSidebarPageHeading(t("table.columns.genres"))
             .loadStates(phase, isEmpty: genres.isEmpty) {
                 Task { await load() }
             } empty: {
@@ -41,8 +42,7 @@ struct GenresView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .navigationTitle(t("table.columns.genres"))
-            .appTitleDisplayMode(.large)
+            .padListNavigationChrome(t("table.columns.genres"))
             .appFilterField(text: $searchText, prompt: t("album.list.genre.search"))
             .refreshable { await load() }
             .task {

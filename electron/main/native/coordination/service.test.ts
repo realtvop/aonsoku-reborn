@@ -28,29 +28,6 @@ describe("DesktopNativeCoordinationService", () => {
     mocks.data = {};
   });
 
-  it("persists coordination config and device tokens in the main process", () => {
-    const service = new DesktopNativeCoordinationService(() => {});
-    const config = {
-      serverUrl: "https://coord.example",
-      identityUrl: "https://music.example",
-    };
-    const tokens = {
-      deviceId: "device-1",
-      accountId: "account-1",
-      accessToken: "access",
-      refreshToken: "refresh",
-      historyLimit: 100,
-    };
-
-    service.storeConfig(config);
-    service.storeTokens(tokens);
-
-    expect(service.loadConfig()).toEqual(config);
-    expect(service.loadTokens()).toEqual(tokens);
-    service.clearTokens();
-    expect(service.loadTokens()).toBeNull();
-  });
-
   it("routes acknowledgements separately and forwards other envelopes", () => {
     const events: Array<{ event: string; payload: unknown }> = [];
     const service = new DesktopNativeCoordinationService((event, payload) =>

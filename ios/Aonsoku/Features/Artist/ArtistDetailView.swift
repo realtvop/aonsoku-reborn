@@ -71,7 +71,7 @@ struct ArtistDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     header
-                    if albumCount > 0 {
+                    if sizeClass != .regular, albumCount > 0 {
                         playButtons
                             .pageMargins()
                             .padding(.top, 16)
@@ -88,6 +88,7 @@ struct ArtistDetailView: View {
             }
             .artworkPalette(artist?.coverArt, into: $palette)
             .themedBackground()
+            .padPageTitle(artistName)
             .scrollRevealedTitle(
                 artistName,
                 threshold: sizeClass == .regular ? 200 : 290,
@@ -130,6 +131,11 @@ struct ArtistDetailView: View {
             ArtworkImage(id: artist?.coverArt, size: .large, isCircular: true, placeholder: "music.mic")
         } subtitle: {
             EmptyView()
+        } actions: {
+            if albumCount > 0 {
+                playButtons
+                    .transition(.opacity)
+            }
         }
     }
 
@@ -334,6 +340,7 @@ private struct LatestReleaseCard: View {
             NavigationLink(value: AppRoute.album(album)) {
                 HStack(spacing: 14) {
                     ArtworkImage(id: album.coverArt, cornerRadius: Layout.artworkRadius)
+                        .detailZoomSource(.album(album.id), cornerRadius: Layout.artworkRadius)
                         .frame(width: 88)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(t("native.artist.latestRelease"))

@@ -1,6 +1,9 @@
 import AonsokuKit
 import Perception
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Home, laid out like the web's: what other devices are playing, the
 /// featured album carousel, the albums and playlists the user pinned, then
@@ -63,6 +66,8 @@ struct HomeView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             }
+            .padSidebarPageHeading(t("sidebar.home"))
+            .modifier(HomeChromeScroll())
             .overlay { states }
             .offlineBanner()
             .themedBackground()
@@ -115,6 +120,76 @@ struct HomeView: View {
                 )
             }
         }
+    }
+}
+
+private struct HomeChromeScroll: ViewModifier {
+    @Environment(PadNavigationChromeState.self) private var padChrome: PadNavigationChromeState?
+    @Environment(Router.self) private var router
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var lastPosition: ScrollPosition?
+    @State private var baselineTopInset: CGFloat?
+
+    private struct ScrollPosition: Equatable {
+        let offset: CGFloat
+        let topInset: CGFloat
+    }
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        content
+        #else
+        if #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .pad {
+            WithPerceptionTracking {
+                content
+                    .appOnScrollGeometryChange(for: ScrollPosition.self) { geometry in
+                        ScrollPosition(offset: geometry.contentOffset.y, topInset: geometry.contentInsets.top)
+                    } action: { _, position in
+                        lastPosition = position
+                        updateChrome(for: position)
+                    }
+                    .appOnChange(of: sizeClass) {
+                        baselineTopInset = nil
+                    }
+                    .appOnChange(of: canHideChrome) { _, canHide in
+                        if !canHide {
+                            resetChrome()
+                        } else if let lastPosition {
+                            updateChrome(for: lastPosition)
+                        }
+                    }
+                    .onDisappear { resetChrome() }
+            }
+        } else {
+            content
+        }
+        #endif
+    }
+
+    private var canHideChrome: Bool {
+        sizeClass == .regular && padChrome?.isTopBarMode == true
+            && router.selectedTab == .home && router.currentPath.isEmpty
+    }
+
+    private func updateChrome(for position: ScrollPosition) {
+        guard let padChrome, canHideChrome else { return }
+        if baselineTopInset == nil || padChrome.homeScrollOffset == 0 {
+            baselineTopInset = position.topInset
+        }
+        let topInset = baselineTopInset ?? position.topInset
+        let distance = max(0, position.offset + topInset)
+        let clamped = min(distance, PadNavigationChromeState.homeScrollCollapseDistance)
+        let current = padChrome.homeScrollOffset
+        if abs(current - clamped) > 0.25
+            || (clamped == 0 && current != 0)
+            || (clamped == PadNavigationChromeState.homeScrollCollapseDistance && current != clamped) {
+            padChrome.homeScrollOffset = clamped
+        }
+    }
+
+    private func resetChrome() {
+        if padChrome?.homeScrollOffset != 0 { padChrome?.homeScrollOffset = 0 }
     }
 }
 
@@ -407,6 +482,7 @@ private struct FeaturedCard: View {
             NavigationLink(value: AppRoute.album(album)) {
                 HStack(spacing: padding) {
                     ArtworkImage(id: album.coverArt, cornerRadius: 8)
+                        .detailZoomSource(.album(album.id), cornerRadius: 8)
                         .frame(width: height - padding * 2, height: height - padding * 2)
                         .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
                     VStack(alignment: .leading, spacing: 2) {

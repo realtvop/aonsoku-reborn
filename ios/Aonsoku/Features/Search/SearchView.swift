@@ -17,6 +17,11 @@ struct SearchView: View {
     @Environment(PlayerStore.self) private var player
     @Environment(NetworkMonitor.self) private var network
     @Environment(Localizer.self) private var t
+    @Environment(PadNavigationChromeState.self) private var padChrome: PadNavigationChromeState?
+
+    private var usesFullWidthSearchBar: Bool {
+        padChrome?.isPadRegular == true
+    }
 
     var body: some View {
         WithPerceptionTracking {
@@ -30,10 +35,19 @@ struct SearchView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .navigationTitle(t("sidebar.miniSearch"))
             // The text lives in the router, so a Mac window's toolbar field
             // can search from any section.
-            .appSearchField(text: $router.searchText, prompt: Text(t("command.inputPlaceholder"))) {
+            .modifier(SearchNavigationChrome(
+                usesFullWidthSearchBar: usesFullWidthSearchBar,
+                text: $router.searchText,
+                title: t("sidebar.miniSearch"),
+                prompt: t("command.inputPlaceholder")
+            ) {
+                router.submitSearch()
+            })
+            .appSearchField(
+                !usesFullWidthSearchBar, text: $router.searchText, prompt: Text(t("command.inputPlaceholder"))
+            ) {
                 router.submitSearch()
             }
             .appOnChange(of: router.searchSubmissions) {
@@ -254,6 +268,7 @@ private struct AlbumResultRow: View {
             NavigationLink(value: AppRoute.album(album)) {
                 HStack(spacing: 12) {
                     ArtworkImage(id: album.coverArt, size: .small, cornerRadius: Layout.rowArtworkRadius)
+                        .detailZoomSource(.album(album.id), cornerRadius: Layout.rowArtworkRadius)
                         .frame(width: 44, height: 44)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 4) {
@@ -296,6 +311,79 @@ private struct SongResultRow: View {
             SongRow(song: song, isFirst: isFirst, isLast: isLast) {
                 player.play(song: song)
             }
+        }
+    }
+}
+
+/// Gives regular-width iPad a full-width field below the navigation bar.
+private struct SearchNavigationChrome: ViewModifier {
+    let usesFullWidthSearchBar: Bool
+    @Binding var text: String
+    let title: String
+    let prompt: String
+    let onSubmit: () -> Void
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if usesFullWidthSearchBar {
+            content
+                .appSafeAreaBar(edge: .top) {
+                    FullWidthSearchBar(text: $text, prompt: prompt, onSubmit: onSubmit)
+                }
+                .padListNavigationChrome(title, displayMode: .inline)
+        } else {
+            content.padListNavigationChrome(title)
+        }
+    }
+}
+
+/// Full-width search field used on iPadOS regular-width layouts instead of
+/// the compact navigation bar search pill.
+private struct FullWidthSearchBar: View {
+    @Binding var text: String
+    let prompt: String
+    let onSubmit: () -> Void
+
+    @FocusState private var isFocused: Bool
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .font(.body.weight(.medium))
+                    .themeForeground(.mutedForeground)
+                TextField(prompt, text: $text)
+                    .focused($isFocused)
+                    .autocorrectionDisabled()
+                    .appAutocapitalization(.never)
+                    .submitLabel(.search)
+                    .onSubmit(onSubmit)
+                if !text.isEmpty {
+                    Button {
+                        text = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .themeForeground(.mutedForeground)
+                            .contentShape([.interaction, .hoverEffect], Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .hoverEffect(.highlight)
+                    .accessibilityLabel(t("generic.clear"))
+                    .help(t("generic.clear"))
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.capsule)
+            .onTapGesture {
+                isFocused = true
+            }
+            .appInteractiveGlass(in: .capsule)
+            .pageMargins()
+            .padding(.top, 8)
+            .padding(.bottom, 12)
         }
     }
 }

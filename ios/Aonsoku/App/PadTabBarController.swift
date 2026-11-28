@@ -1,0 +1,1051 @@
+import AonsokuKit
+import Perception
+import SwiftUI
+import UIKit
+
+/// Native tab bar and sidebar for iPad on iOS 26 and later.
+@available(iOS 26, *)
+struct PadTabBarController: UIViewControllerRepresentable {
+    let app: AppModel
+    let router: Router
+    let presentation: PlayerPresentationState
+    let padChrome: PadNavigationChromeState
+    let selectedTab: AppTab
+    let currentPageTitle: String?
+    let isCompact: Bool
+    let homeScrollOffset: CGFloat
+    let usesPadBar: Bool
+    let windowState: TabWindowState
+    /// The Library categories' order and visibility, which the sidebar's
+    /// Edit changes.
+    let libraryLayout: ContentSettings
+    let playlists: [Playlist]
+    let language: AppLanguage
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    func makeUIViewController(context: Context) -> UITabBarController {
+        let controller = AdaptivePadTabBarController()
+        controller.mode = .tabSidebar
+        controller.sidebar.preferredLayout = .overlap
+        controller.view.backgroundColor = .clear
+        controller.sidebar.delegate = context.coordinator
+        controller.delegate = context.coordinator
+        controller.onHorizontalSizeClassChange = { [weak coordinator = context.coordinator] controller in
+            coordinator?.handleHorizontalSizeClassChange(in: controller)
+        }
+        controller.onContentColumnChange = { [weak coordinator = context.coordinator] controller, column in
+            coordinator?.applyContentColumn(column, in: controller)
+        }
+        return controller
+    }
+
+    func updateUIViewController(_ controller: UITabBarController, context: Context) {
+        context.coordinator.update(controller, from: self)
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UITabBarControllerDelegate, UITabBarController.Sidebar.Delegate {
+        private var configuration: PadTabBarController
+        private var tabs: [AppTab: UITab] = [:]
+        private typealias TabHost = (container: UIViewController, content: UIViewController)
+        private var hosts: [AppTab: TabHost] = [:]
+        private let libraryGroup: UITabGroup = {
+            let group = Coordinator.makeGroup("section.library")
+            // The sidebar's Edit arranges the categories and hides them.
+            group.allowsReordering = true
+            return group
+        }()
+        private let playlistsGroup = Coordinator.makeGroup("section.playlists")
+        /// The Library layout the sidebar shows. Saving an edit updates it
+        /// before SwiftUI passes the new settings back.
+        private var libraryLayout: ContentSettings
+        private var appliedLibraryLayout: ContentSettings?
+        /// Categories the layout shows once the open sidebar is no longer dimmed.
+        private var deferredCategories: [UITab] = []
+        /// UIKit owns the categories' order and visibility while the user edits the sidebar.
+        private var isEditingSidebar = false
+        private var loadingPlaylistCovers: Set<String> = []
+        private var lastSidebarTab: UITab?
+        private let currentPageContainer = UIViewController()
+        private var currentPageHost: AppTab?
+        private lazy var currentPageTab: UITab = {
+            let tab = UITab(title: "", image: nil, identifier: "current-page") { [currentPageContainer] _ in
+                currentPageContainer
+            }
+            tab.preferredPlacement = .fixed
+            tab.isHidden = true
+            return tab
+        }()
+        private var accessory: UITabAccessory?
+        private var accessoryMarker: PlayerAccessoryMarkerView?
+        private var sidebarBottomBarHost: UIHostingController<PadHostedContent<SidebarAccountBar>>?
+        private var transformedChromeViews: [WeakViewBox] = []
+        private var appliedHomeScrollOffset: CGFloat = 0
+        private var pendingSyncTask: Task<Void, Never>?
+        private var isSynchronizing = false
+        private var sidebarTitleBand: ClosedRange<CGFloat>?
+        private weak var observedNavigationBar: UINavigationBar?
+        private var navigationBarObservations: [NSKeyValueObservation] = []
+        private weak var controller: UITabBarController?
+        private var sidebarToggleObserver: NSObjectProtocol?
+
+        private struct WeakViewBox {
+            weak var view: UIView?
+        }
+
+        private var t: Localizer { configuration.app.localizer }
+        private var router: Router { configuration.router }
+
+        init(_ configuration: PadTabBarController) {
+            self.configuration = configuration
+            libraryLayout = configuration.libraryLayout
+            super.init()
+            sidebarToggleObserver = NotificationCenter.default.addObserver(
+                forName: .togglePadSidebar,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.toggleSidebar()
+                }
+            }
+        }
+
+        deinit {
+            if let sidebarToggleObserver {
+                NotificationCenter.default.removeObserver(sidebarToggleObserver)
+            }
+        }
+
+        private func toggleSidebar() {
+            guard let controller, !isCompact(in: controller) else { return }
+            controller.sidebar.isHidden.toggle()
+        }
+
+        func update(_ controller: UITabBarController, from configuration: PadTabBarController) {
+            self.controller = controller
+            let languageChanged = self.configuration.language != configuration.language
+            let previousPlaylists = self.configuration.playlists
+            if configuration.libraryLayout != self.configuration.libraryLayout {
+                libraryLayout = configuration.libraryLayout
+            }
+            self.configuration = configuration
+            isSynchronizing = true
+            defer { isSynchronizing = false }
+
+            if controller.tabs.isEmpty {
+                currentPageContainer.view.backgroundColor = .clear
+                let home = tab(.home, identifier: "home", title: t("sidebar.home"), symbol: "house.fill")
+                let library = tab(
+                    .library, identifier: "library", title: t("sidebar.library"), symbol: "books.vertical.fill"
+                )
+                let search = UISearchTab { [weak self] _ in
+                    self?.host(for: .search).container ?? UIViewController()
+                }
+                search.automaticallyActivatesSearch = false
+                search.title = t("sidebar.miniSearch")
+                search.userInfo = AppTab.search
+                tabs[.search] = search
+                controller.compactTabIdentifiers = [home.identifier, library.identifier, search.identifier]
+                controller.tabs = [search, home, library, libraryGroup, playlistsGroup, currentPageTab]
+
+                let accountHost = makeHost(SidebarAccountBar())
+                accountHost.sizingOptions = .intrinsicContentSize
+                accountHost.safeAreaRegions = []
+                accountHost.view.backgroundColor = .clear
+                let bottomBar = SidebarAccountBottomBar(content: accountHost.view)
+                bottomBar.onTintAdjustmentChange = { [weak self] in self?.showDeferredCategories() }
+                controller.sidebar.bottomBarView = bottomBar
+                sidebarBottomBarHost = accountHost
+            }
+            updateSidebarItems(languageChanged: languageChanged)
+            refreshChangedPlaylistCovers(in: controller.sidebar, previous: previousPlaylists)
+            updateAccessory(in: controller)
+            updateHomeChrome(in: controller)
+            synchronizeSelection(in: controller, from: configuration.selectedTab)
+            publishSidebarStateAfterUpdate(in: controller)
+        }
+
+        private static func makeGroup(_ identifier: String) -> UITabGroup {
+            // UIKit requires a controller for root groups, even for section-only groups.
+            let group = UITabGroup(title: "", image: nil, identifier: identifier, children: []) { _ in
+                UIViewController()
+            }
+            group.preferredPlacement = .sidebarOnly
+            group.sidebarAppearance = .rootSection
+            group.isSidebarDestination = false
+            let navigation = UINavigationController()
+            navigation.setNavigationBarHidden(true, animated: false)
+            group.managingNavigationController = navigation
+            return group
+        }
+
+        private func updateSidebarItems(languageChanged: Bool) {
+            if languageChanged {
+                tabs[.home]?.title = t("sidebar.home")
+                tabs[.library]?.title = t("sidebar.library")
+                tabs[.search]?.title = t("sidebar.miniSearch")
+            }
+
+            // Every category stays a child. The layout hides and orders them.
+            let categories = LibraryCategory.allCases.map { category in
+                let item = tab(category.tab, identifier: category.rawValue, title: t(category.titleKey), symbol: category.symbol)
+                if !item.allowsHiding {
+                    item.allowsHiding = true
+                    item.isHiddenByDefault = ContentSettings().isHidden(category)
+                }
+                return item
+            }
+            let playlists = configuration.playlists.map { playlist in
+                tab(
+                    .playlist(id: playlist.id), identifier: "playlist:\(playlist.id)",
+                    title: playlist.name, symbol: "music.note.list"
+                )
+            }
+            if libraryGroup.title.isEmpty || languageChanged {
+                libraryGroup.title = t("sidebar.library")
+                playlistsGroup.title = t("sidebar.playlists")
+                playlistsGroup.sidebarActions = [
+                    UIAction(title: t("options.playlist.create"), image: UIImage(systemName: "plus")) {
+                        [weak self] _ in self?.router.present(.createPlaylist(songs: []))
+                    }
+                ]
+            }
+            if libraryGroup.children != categories { libraryGroup.children = categories }
+            applyLibraryLayout()
+            if playlistsGroup.children != playlists {
+                let removed = Set(playlistsGroup.children).subtracting(playlists)
+                playlistsGroup.children = playlists
+                for tab in removed {
+                    guard let page = tab.userInfo as? AppTab else { continue }
+                    if currentPageHost == page { restoreCurrentPageHost() }
+                    if lastSidebarTab === tab { lastSidebarTab = nil }
+                    tabs.removeValue(forKey: page)
+                    hosts.removeValue(forKey: page)
+                }
+            }
+        }
+
+        /// Shows the saved order and visibility of the Library categories.
+        /// UIKit owns them while the user edits the sidebar.
+        private func applyLibraryLayout() {
+            showDeferredCategories()
+            guard !isEditingSidebar, appliedLibraryLayout != libraryLayout else { return }
+            let previous = appliedLibraryLayout
+            appliedLibraryLayout = libraryLayout
+            let order = libraryLayout.libraryCategories.map(\.rawValue)
+            if libraryGroup.displayOrderIdentifiers != order { libraryGroup.displayOrderIdentifiers = order }
+            for category in LibraryCategory.allCases {
+                let hidden = libraryLayout.isHidden(category)
+                // Leave a top bar projection's suppression to synchronizeSelection.
+                guard previous?.isHidden(category) != hidden, let tab = tabs[category.tab] else { continue }
+                deferredCategories.removeAll { $0 === tab }
+                if !hidden, isSidebarDimmed {
+                    deferredCategories.append(tab)
+                } else if tab.isHidden != hidden {
+                    tab.isHidden = hidden
+                }
+            }
+        }
+
+        /// A sheet over the open sidebar dims it, for example Settings opened
+        /// from its account bar. A row UIKit adds then never gets the
+        /// sidebar's monochrome icon and text, so a category shown meanwhile
+        /// waits for the sheet to close.
+        private var isSidebarDimmed: Bool {
+            guard let controller, !controller.sidebar.isHidden,
+                  let bar = controller.sidebar.bottomBarView, bar.window != nil else { return false }
+            return bar.tintAdjustmentMode == .dimmed
+        }
+
+        private func showDeferredCategories() {
+            guard !deferredCategories.isEmpty, !isEditingSidebar, !isSidebarDimmed else { return }
+            let shown = deferredCategories
+            deferredCategories = []
+            for tab in shown where tab.isHidden && !isUserHidden(tab) { tab.isHidden = false }
+        }
+
+        /// Saves the layout the user arranged in the sidebar. Reordering also
+        /// works by dragging outside editing, when only the order changes.
+        private func saveLibraryLayout(includingVisibility: Bool) {
+            guard !isEditingSidebar else { return }
+            let order = libraryGroup.displayOrder.compactMap { LibraryCategory(rawValue: $0.identifier) }
+            let hidden = LibraryCategory.allCases.filter { tabs[$0.tab]?.isHidden == true }
+            let arrange = { (content: inout ContentSettings) in
+                content.setLibraryOrder(order)
+                guard includingVisibility else { return }
+                for category in LibraryCategory.allCases {
+                    content.setHidden(hidden.contains(category), for: category)
+                }
+            }
+            var layout = libraryLayout
+            arrange(&layout)
+            appliedLibraryLayout = layout
+            guard layout != libraryLayout else { return }
+            libraryLayout = layout
+            configuration.app.settings.update { arrange(&$0.content) }
+        }
+
+        private func isUserHidden(_ tab: UITab) -> Bool {
+            guard let page = tab.userInfo as? AppTab, let category = LibraryCategory(page) else { return false }
+            return libraryLayout.isHidden(category)
+        }
+
+        private func tab(_ page: AppTab, identifier: String, title: String, symbol: String) -> UITab {
+            if let tab = tabs[page] {
+                if tab.title != title { tab.title = title }
+                return tab
+            }
+            let tab = UITab(title: title, image: UIImage(systemName: symbol), identifier: identifier) {
+                [weak self] _ in self?.host(for: page).container ?? UIViewController()
+            }
+            tab.userInfo = page
+            tab.preferredPlacement = page.isSidebarOnly ? .sidebarOnly : .fixed
+            tabs[page] = tab
+            return tab
+        }
+
+        private func host(for page: AppTab) -> TabHost {
+            if let host = hosts[page] { return host }
+            let container = UIViewController()
+            container.view.backgroundColor = .clear
+            let content = makeHost(AppTabStack(tab: page, windowState: configuration.windowState))
+            content.view.backgroundColor = .clear
+            hosts[page] = (container, content)
+            mount(content, in: container)
+            return (container, content)
+        }
+
+        /// Each UITab needs its own controller. Move the existing SwiftUI host
+        /// between those containers so its NavigationStack and Back gesture survive.
+        private func mount(_ content: UIViewController, in container: UIViewController) {
+            if content.parent != nil {
+                content.willMove(toParent: nil)
+                content.view.removeFromSuperview()
+                content.removeFromParent()
+            }
+            container.addChild(content)
+            let view: UIView = content.view
+            view.translatesAutoresizingMaskIntoConstraints = false
+            container.view.addSubview(view)
+            NSLayoutConstraint.activate([
+                view.leadingAnchor.constraint(equalTo: container.view.leadingAnchor),
+                view.trailingAnchor.constraint(equalTo: container.view.trailingAnchor),
+                view.topAnchor.constraint(equalTo: container.view.topAnchor),
+                view.bottomAnchor.constraint(equalTo: container.view.bottomAnchor)
+            ])
+            content.didMove(toParent: container)
+        }
+
+        private func restoreCurrentPageHost() {
+            if let page = currentPageHost, let host = hosts[page] {
+                mount(host.content, in: host.container)
+            }
+            currentPageHost = nil
+        }
+
+        private func makeHost<Content: View>(_ content: Content) -> UIHostingController<PadHostedContent<Content>> {
+            UIHostingController(rootView: PadHostedContent(
+                content: content, app: configuration.app, router: router,
+                presentation: configuration.presentation, padChrome: configuration.padChrome,
+                windowState: configuration.windowState
+            ))
+        }
+
+        private func updateAccessory(in controller: UITabBarController) {
+            let usesPadBar = !isCompact(in: controller)
+            let behavior: UITabBarController.MinimizeBehavior = usesPadBar ? .never : .onScrollDown
+            if controller.tabBarMinimizeBehavior != behavior { controller.tabBarMinimizeBehavior = behavior }
+            if usesPadBar {
+                accessoryMarker?.update(isInline: nil, isEnabled: false) { _ in }
+                if controller.bottomAccessory != nil { controller.bottomAccessory = nil }
+                return
+            }
+            let presentation = configuration.presentation
+            let onChange: (PlayerAccessoryLayout) -> Void = { [weak presentation] layout in
+                presentation?.accessory = layout
+            }
+            if let accessoryMarker, let accessory {
+                accessoryMarker.update(isInline: nil, isEnabled: true, onChange: onChange)
+                if controller.bottomAccessory !== accessory {
+                    controller.bottomAccessory = accessory
+                }
+            } else {
+                let previous = presentation.accessory?.style == .mini ? presentation.accessory : nil
+                let marker = PlayerAccessoryMarkerView(
+                    isInline: nil, isEnabled: true, previousLayout: previous, onChange: onChange
+                )
+                marker.backgroundColor = .clear
+                let accessory = UITabAccessory(contentView: marker)
+                accessoryMarker = marker
+                self.accessory = accessory
+                controller.bottomAccessory = accessory
+            }
+        }
+
+        private func isCompact(in controller: UITabBarController) -> Bool {
+            let sizeClass = controller.traitCollection.horizontalSizeClass
+            if sizeClass != .unspecified { return sizeClass == .compact }
+            return configuration.isCompact || !configuration.usesPadBar
+        }
+
+        private func isSidebarShown(in controller: UITabBarController) -> Bool {
+            !isCompact(in: controller) && !controller.sidebar.isHidden
+        }
+
+        private func updateHomeChrome(in controller: UITabBarController, animated: Bool = false) {
+            if controller.isTabBarHidden {
+                controller.setTabBarHidden(false, animated: false)
+            }
+
+            let isHomeTopBar = !isSidebarShown(in: controller) && !isCompact(in: controller)
+                && configuration.selectedTab == .home && router.selectedTab == .home
+                && router.currentPath.isEmpty
+            let offset: CGFloat = isHomeTopBar
+                ? min(max(configuration.homeScrollOffset, 0), PadNavigationChromeState.homeScrollCollapseDistance)
+                : 0
+            let shouldAnimateRestore = animated || (!isHomeTopBar && appliedHomeScrollOffset > 0)
+
+            let targets = offset > 0 ? homeChromeViews(in: controller) : []
+            for box in transformedChromeViews {
+                guard let previous = box.view else { continue }
+                if offset == 0 || !targets.contains(where: { $0 === previous }) {
+                    resetChromeView(previous, animated: shouldAnimateRestore)
+                }
+            }
+
+            if offset > 0 {
+                let progress = min(max(offset / 64, 0), 1)
+                let alpha = max(0, 1 - progress)
+                let transform = CGAffineTransform(translationX: 0, y: -offset)
+                for view in targets {
+                    view.transform = transform
+                    view.alpha = alpha
+                    view.isUserInteractionEnabled = progress < 0.85
+                }
+                transformedChromeViews = targets.map { WeakViewBox(view: $0) }
+            } else {
+                transformedChromeViews.removeAll()
+            }
+            appliedHomeScrollOffset = offset
+        }
+
+        private func homeChromeViews(in controller: UITabBarController) -> [UIView] {
+            var seen = Set<ObjectIdentifier>()
+            var result: [UIView] = []
+            func appendUnique(_ view: UIView?) {
+                guard let view, seen.insert(ObjectIdentifier(view)).inserted else { return }
+                result.append(view)
+            }
+
+            appendUnique(navigationBar(in: hosts[.home]?.content.viewIfLoaded))
+            if !controller.tabBar.isHidden, controller.tabBar.superview != nil {
+                appendUnique(controller.tabBar)
+            }
+
+            let childViews = Set(controller.children.compactMap { $0.viewIfLoaded }.map(ObjectIdentifier.init))
+            let accessoryViewId = accessory.map { ObjectIdentifier($0.contentView) }
+            for subview in controller.view.subviews {
+                let id = ObjectIdentifier(subview)
+                guard !childViews.contains(id), id != accessoryViewId,
+                      !subview.isHidden,
+                      subview.bounds.height > 0, subview.bounds.height <= 120,
+                      subview.center.y <= 140 else { continue }
+                appendUnique(subview)
+            }
+            return result
+        }
+
+        private func resetChromeView(_ view: UIView, animated: Bool) {
+            view.isUserInteractionEnabled = true
+            guard view.transform != .identity || view.alpha != 1 else { return }
+            if animated {
+                UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+                    view.transform = .identity
+                    view.alpha = 1
+                }
+            } else {
+                view.transform = .identity
+                view.alpha = 1
+            }
+        }
+
+        private func navigationBar(in view: UIView?) -> UINavigationBar? {
+            guard let view else { return nil }
+            if let bar = view as? UINavigationBar { return bar }
+            return view.subviews.lazy.compactMap { self.navigationBar(in: $0) }.first
+        }
+
+        private func visibleSelection(_ selection: AppTab, in controller: UITabBarController) -> AppTab {
+            if isCompact(in: controller) && selection.isSidebarOnly { return .library }
+            if let category = LibraryCategory(selection), libraryLayout.isHidden(category) {
+                // The user hid this category. The open sidebar shows another one instead.
+                guard isSidebarShown(in: controller) else { return .library }
+                return libraryLayout.sidebarTab(preferring: router.lastLibraryTab) ?? .library
+            }
+            if let tab = tabs[selection], controller.tab(forIdentifier: tab.identifier) === tab {
+                return selection
+            }
+            return .home
+        }
+
+        private func synchronizeSelection(in controller: UITabBarController, from selection: AppTab) {
+            let compact = isCompact(in: controller)
+            let showSidebar = isSidebarShown(in: controller)
+            let page = visibleSelection(selection, in: controller)
+            let library = tabs[.library]
+            if !showSidebar, library?.isHidden == true { library?.isHidden = false }
+
+            let selectedTab: UITab?
+            if !showSidebar, !compact, page == selection, page == configuration.selectedTab,
+               let title = configuration.currentPageTitle {
+                if currentPageTab.title != title { currentPageTab.title = title }
+                if currentPageTab.isHidden { currentPageTab.isHidden = false }
+                if currentPageHost != page {
+                    restoreCurrentPageHost()
+                    mount(host(for: page).content, in: currentPageContainer)
+                    currentPageHost = page
+                }
+                selectedTab = currentPageTab
+            } else {
+                restoreCurrentPageHost()
+                // UIKit keeps a selected hidden tab's content, but reveal Library
+                // before selecting it to guarantee it can be reached from a Back action.
+                if page == .library, controller.selectedTab !== library { library?.isHidden = false }
+                selectedTab = tabs[page]
+            }
+            let previousSidebarTab = lastSidebarTab
+            if let selectedTab, (selectedTab.userInfo as? AppTab)?.isSidebarOnly == true {
+                // The sidebar's checkmarks show hidden tabs while the user edits it.
+                if selectedTab.isHidden, !isEditingSidebar, !isUserHidden(selectedTab) {
+                    selectedTab.isHidden = false
+                }
+                lastSidebarTab = selectedTab
+            }
+            if controller.selectedTab !== selectedTab { controller.selectedTab = selectedTab }
+            if selectedTab !== currentPageTab, !currentPageTab.isHidden { currentPageTab.isHidden = true }
+            if showSidebar, library?.isHidden == false { library?.isHidden = true }
+            if !compact, !isEditingSidebar, let previousSidebarTab, previousSidebarTab !== selectedTab {
+                // UIKit remembers the last sidebar-only selection in the top bar.
+                // Suppress that projection until a new sidebar tab takes its place.
+                let hide = isUserHidden(previousSidebarTab) || (!showSidebar && lastSidebarTab === previousSidebarTab)
+                if previousSidebarTab.isHidden != hide { previousSidebarTab.isHidden = hide }
+            }
+        }
+
+        private func publishSidebarStateAfterUpdate(in controller: UITabBarController) {
+            let selection = configuration.selectedTab
+            let needsSelection = !isCompact(in: controller) && visibleSelection(selection, in: controller) != selection
+            guard needsSelection || configuration.padChrome.isSidebarShown != isSidebarShown(in: controller) else {
+                return
+            }
+            // UIKit is already synchronized. Publish to SwiftUI after its update pass.
+            Task { @MainActor [weak self, weak controller] in
+                guard let self, let controller else { return }
+                publishSidebarState(in: controller)
+                if router.selectedTab == selection, !isCompact(in: controller) {
+                    publishSelection(from: selection, in: controller)
+                }
+            }
+        }
+
+        private func publishSidebarState(in controller: UITabBarController) {
+            let shown = isSidebarShown(in: controller)
+            if configuration.padChrome.isSidebarShown != shown { configuration.padChrome.isSidebarShown = shown }
+            if router.isSidebarShown != shown { router.isSidebarShown = shown }
+            if shown, configuration.padChrome.homeScrollOffset != 0 { configuration.padChrome.homeScrollOffset = 0 }
+        }
+
+        private func publishSelection(from selection: AppTab, in controller: UITabBarController) {
+            let page = visibleSelection(selection, in: controller)
+            guard page != selection else { return }
+            if case let .playlist(id) = selection, page == .home {
+                router.dismissRoutes { $0 == .playlist(id: id) }
+            } else {
+                router.select(page, resetPaths: !isCompact(in: controller))
+            }
+        }
+
+        func handleHorizontalSizeClassChange(in controller: UITabBarController) {
+            scheduleSynchronize(in: controller, animatedHomeChrome: true)
+        }
+
+        func applyContentColumn(_ column: CGRect?, in controller: UITabBarController) {
+            let page = (controller.selectedTab?.userInfo as? AppTab) ?? currentPageHost
+            guard let page, let host = hosts[page]?.content, let container = host.parent?.view,
+                  let window = controller.view.window, container.window === window else { return }
+            observeNavigationBar(in: host, controller: controller)
+            let native = container.convert(container.safeAreaLayoutGuide.layoutFrame, to: window)
+            // Keep the host full-bleed and adjust only the content's safe area.
+            var insets = host.additionalSafeAreaInsets
+            let left = column.map { $0.minX - native.minX } ?? 0
+            let right = column.map { native.maxX - $0.maxX } ?? 0
+            guard abs(insets.left - left) > 0.25 || abs(insets.right - right) > 0.25 else { return }
+            insets.left = left
+            insets.right = right
+            host.additionalSafeAreaInsets = insets
+        }
+
+        private func observeNavigationBar(in host: UIViewController, controller: UITabBarController) {
+            let bar = navigationBar(in: host.viewIfLoaded)
+            if bar !== observedNavigationBar {
+                observedNavigationBar = bar
+                navigationBarObservations = bar.map { bar in
+                    [
+                        bar.observe(\.bounds, options: [.new]) { [weak self, weak controller] _, _ in
+                            Task { @MainActor [weak self, weak controller] in
+                                guard let self, let controller else { return }
+                                self.updateSidebarTitleBand(in: controller)
+                            }
+                        },
+                        bar.observe(\.center, options: [.new]) { [weak self, weak controller] _, _ in
+                            Task { @MainActor [weak self, weak controller] in
+                                guard let self, let controller else { return }
+                                self.updateSidebarTitleBand(in: controller)
+                            }
+                        }
+                    ]
+                } ?? []
+            }
+            updateSidebarTitleBand(in: controller)
+        }
+
+        private func updateSidebarTitleBand(in controller: UITabBarController) {
+            guard !controller.sidebar.isHidden,
+                  let page = (controller.selectedTab?.userInfo as? AppTab) ?? currentPageHost,
+                  let host = hosts[page]?.content,
+                  let window = controller.view.window,
+                  let bar = navigationBar(in: host.viewIfLoaded) else { return }
+            let frame = bar.convert(bar.bounds, to: window)
+            let safeTop = window.safeAreaLayoutGuide.layoutFrame.minY
+            guard frame.height > 0 else { return }
+            let minY = frame.minY > safeTop + 20 ? safeTop : frame.minY
+            let band = minY...(minY + frame.height)
+            guard sidebarTitleBand != band else { return }
+            sidebarTitleBand = band
+            Task { @MainActor [weak self] in
+                guard let self, sidebarTitleBand == band else { return }
+                configuration.padChrome.sidebarTitleBand = band
+            }
+        }
+
+        private func scheduleSynchronize(in controller: UITabBarController, animatedHomeChrome: Bool = false) {
+            pendingSyncTask?.cancel()
+            pendingSyncTask = Task { @MainActor [weak self, weak controller] in
+                guard let self, let controller, !Task.isCancelled else { return }
+                self.pendingSyncTask = nil
+                self.synchronizeFromUIKit(in: controller, animatedHomeChrome: animatedHomeChrome)
+            }
+        }
+
+        private func synchronizeFromUIKit(in controller: UITabBarController, animatedHomeChrome: Bool) {
+            guard !isSynchronizing else { return }
+            isSynchronizing = true
+            defer { isSynchronizing = false }
+            let compact = isCompact(in: controller)
+            if !compact, isSidebarShown(in: controller), router.selectedTab == .library, router.currentPath.isEmpty,
+               let category = libraryLayout.sidebarTab(preferring: router.lastLibraryTab) {
+                router.select(category, resetPaths: true)
+            }
+            let selection = router.selectedTab
+            updateAccessory(in: controller)
+            updateHomeChrome(in: controller, animated: animatedHomeChrome)
+            synchronizeSelection(in: controller, from: selection)
+            publishSidebarState(in: controller)
+            // MainTabView transfers the path when entering compact width.
+            if !compact { publishSelection(from: selection, in: controller) }
+        }
+
+        func tabBarController(
+            _ tabBarController: UITabBarController, sidebarVisibilityWillChange sidebar: UITabBarController.Sidebar,
+            animator: any UITabBarController.Sidebar.Animating
+        ) {
+            (tabBarController as? AdaptivePadTabBarController)?.trackContentColumn(with: animator) { [weak self, weak tabBarController] in
+                guard let self else { return }
+                self.configuration.padChrome.sidebarLayoutRevision &+= 1
+                if let tabBarController,
+                   let page = (tabBarController.selectedTab?.userInfo as? AppTab) ?? self.currentPageHost,
+                   let host = self.hosts[page]?.content {
+                    self.observeNavigationBar(in: host, controller: tabBarController)
+                }
+            }
+            guard !isSynchronizing else { return }
+            updateHomeChrome(in: tabBarController, animated: true)
+            scheduleSynchronize(in: tabBarController, animatedHomeChrome: true)
+        }
+
+        func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
+            guard !isSynchronizing else { return true }
+            if tab === currentPageTab { return false }
+            if let page = tab.userInfo as? AppTab, router.selectedTab == page {
+                router.select(page, resetPaths: !isCompact(in: tabBarController))
+                return false
+            }
+            return true
+        }
+
+        func tabBarController(
+            _ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?
+        ) {
+            guard !isSynchronizing, let page = selectedTab.userInfo as? AppTab else { return }
+            if currentPageHost != nil, selectedTab !== currentPageTab { restoreCurrentPageHost() }
+            // UIKit can update its traits before SwiftUI transfers the sidebar stack.
+            guard !isCompact(in: tabBarController) || !router.selectedTab.isSidebarOnly else { return }
+            if previousTab === currentPageTab, page == router.selectedTab { return }
+            router.select(page, resetPaths: !isCompact(in: tabBarController))
+        }
+
+        func tabBarControllerWillBeginEditing(_ tabBarController: UITabBarController) {
+            isEditingSidebar = true
+            deferredCategories = []
+            // Edit the saved layout, not a top bar projection's suppression.
+            for category in LibraryCategory.allCases {
+                guard let tab = tabs[category.tab] else { continue }
+                let hidden = libraryLayout.isHidden(category)
+                if tab.isHidden != hidden { tab.isHidden = hidden }
+            }
+        }
+
+        func tabBarControllerDidEndEditing(_ tabBarController: UITabBarController) {
+            isEditingSidebar = false
+            saveLibraryLayout(includingVisibility: true)
+            // A category the user hid can't stay selected.
+            scheduleSynchronize(in: tabBarController)
+        }
+
+        func tabBarController(_ tabBarController: UITabBarController, visibilityDidChangeFor tabs: [UITab]) {
+            saveLibraryLayout(includingVisibility: true)
+            scheduleSynchronize(in: tabBarController)
+        }
+
+        func tabBarController(_ tabBarController: UITabBarController, displayOrderDidChangeFor group: UITabGroup) {
+            guard group === libraryGroup else { return }
+            saveLibraryLayout(includingVisibility: false)
+        }
+
+        func tabBarController(
+            _ tabBarController: UITabBarController, displayedViewControllersFor tab: UITab,
+            proposedViewControllers: [UIViewController]
+        ) -> [UIViewController] {
+            // Section headers supply no page. Each child owns its own SwiftUI stack.
+            if tab === libraryGroup || tab === playlistsGroup { return [] }
+            return proposedViewControllers
+        }
+
+        private func playlist(for tab: UITab) -> Playlist? {
+            guard case let .playlist(id)? = tab.userInfo as? AppTab else { return nil }
+            return configuration.playlists.first { $0.id == id }
+        }
+
+        func tabBarController(
+            _ tabBarController: UITabBarController, sidebar: UITabBarController.Sidebar,
+            itemFor request: UITabSidebarItem.Request
+        ) -> UITabSidebarItem {
+            let item = UITabSidebarItem(request: request)
+            configurePlaylistCover(for: item)
+            return item
+        }
+
+        func tabBarController(
+            _ tabBarController: UITabBarController, sidebar: UITabBarController.Sidebar,
+            update item: UITabSidebarItem
+        ) {
+            configurePlaylistCover(for: item)
+        }
+
+        private func configurePlaylistCover(for item: UITabSidebarItem) {
+            guard case .tab(let tab) = item.content, let playlist = playlist(for: tab) else { return }
+            var content = item.defaultContentConfiguration()
+            let size = CGSize(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
+            content.imageProperties.reservedLayoutSize = size
+            content.imageProperties.maximumSize = size
+            if let id = playlist.coverArt {
+                let artwork = configuration.app.artwork
+                if let image = artwork.cachedImage(for: id, size: .small) {
+                    content.image = image.withRenderingMode(.alwaysOriginal)
+                    content.imageProperties.cornerRadius = Layout.rowArtworkRadius
+                } else {
+                    loadPlaylistCover(id, artwork: artwork)
+                }
+            }
+            item.contentConfiguration = content
+        }
+
+        private func loadPlaylistCover(_ id: String, artwork: ArtworkProvider) {
+            guard loadingPlaylistCovers.insert(id).inserted else { return }
+            Task { [weak self] in
+                let image = await artwork.image(for: id, size: .small)
+                guard let self else { return }
+                loadingPlaylistCovers.remove(id)
+                guard image != nil, let sidebar = controller?.sidebar else { return }
+                for playlist in configuration.playlists where playlist.coverArt == id {
+                    if let tab = tabs[.playlist(id: playlist.id)] {
+                        sidebar.reconfigureItem(for: tab)
+                    }
+                }
+            }
+        }
+
+        private func refreshChangedPlaylistCovers(in sidebar: UITabBarController.Sidebar, previous: [Playlist]) {
+            let playlists = configuration.playlists
+            guard previous != playlists else { return }
+            let previousByID = Dictionary(previous.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            for playlist in playlists {
+                guard let old = previousByID[playlist.id], old.coverArt != playlist.coverArt,
+                      let tab = tabs[.playlist(id: playlist.id)] else { continue }
+                sidebar.reconfigureItem(for: tab)
+            }
+        }
+
+        func tabBarController(
+            _ tabBarController: UITabBarController, sidebar: UITabBarController.Sidebar,
+            contextMenuConfigurationFor tab: UITab
+        ) -> UIContextMenuConfiguration? {
+            guard let playlist = playlist(for: tab) else { return nil }
+            return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+                self?.playlistMenu(for: playlist)
+            }
+        }
+
+        private func playlistMenu(for playlist: Playlist) -> UIMenu {
+            let app = configuration.app
+            let playback: [UIAction] = [
+                UIAction(title: t("options.play"), image: UIImage(systemName: "play")) { _ in
+                    Task { await app.player.playPlaylist(id: playlist.id) }
+                },
+                UIAction(title: t("shortcuts.playback.shuffle"), image: UIImage(systemName: "shuffle")) { _ in
+                    Task { await app.player.playPlaylist(id: playlist.id, shuffle: true) }
+                },
+                UIAction(title: t("options.playNext"), image: UIImage(systemName: QueueSymbol.playNext)) { _ in
+                    Task { await playlist.enqueueSongs(position: .next, app: app) }
+                },
+                UIAction(title: t("options.addLast"), image: UIImage(systemName: QueueSymbol.playLast)) { _ in
+                    Task { await playlist.enqueueSongs(position: .last, app: app) }
+                }
+            ]
+            var sections = [UIMenu(options: .displayInline, children: playback)]
+            if playlist.isOwned(by: app.session.account?.username) {
+                let edit = UIAction(title: t("options.playlist.edit"), image: UIImage(systemName: "pencil")) {
+                    [weak self] _ in self?.router.present(.editPlaylist(playlist))
+                }
+                let delete = UIAction(
+                    title: t("options.playlist.delete"), image: UIImage(systemName: "trash"), attributes: .destructive
+                ) { [weak self] _ in self?.router.playlistPendingDeletion = playlist }
+                sections.append(UIMenu(options: .displayInline, children: [edit, delete]))
+            }
+            return UIMenu(children: sections)
+        }
+
+        func tabBarController(
+            _ tabBarController: UITabBarController, sidebar: UITabBarController.Sidebar,
+            trailingSwipeActionsConfigurationFor tab: UITab
+        ) -> UISwipeActionsConfiguration? {
+            guard let playlist = playlist(for: tab),
+                  playlist.isOwned(by: configuration.app.session.account?.username) else { return nil }
+            let delete = UIContextualAction(style: .destructive, title: t("options.playlist.delete")) {
+                [weak self] _, _, complete in
+                self?.router.playlistPendingDeletion = playlist
+                complete(true)
+            }
+            delete.image = UIImage(systemName: "trash")
+            let edit = UIContextualAction(style: .normal, title: t("options.playlist.edit")) {
+                [weak self] _, _, complete in
+                self?.router.present(.editPlaylist(playlist))
+                complete(true)
+            }
+            edit.image = UIImage(systemName: "pencil")
+            let actions = UISwipeActionsConfiguration(actions: [delete, edit])
+            actions.performsFirstActionWithFullSwipe = false
+            return actions
+        }
+    }
+}
+
+/// UIKit hosting starts a new SwiftUI tree, including for the accessory.
+private struct PadHostedContent<Content: View>: View {
+    let content: Content
+    let app: AppModel
+    let router: Router
+    let presentation: PlayerPresentationState
+    let padChrome: PadNavigationChromeState
+    let windowState: TabWindowState
+
+    var body: some View {
+        WithPerceptionTracking {
+            content
+                .themeRoot()
+                .appEnvironment(app, router: router)
+                .environment(presentation)
+                .environment(padChrome)
+                // A standalone hosting controller defaults to a background scene phase.
+                .environment(\.scenePhase, windowState.scenePhase)
+        }
+    }
+}
+
+/// The sidebar positions this view at its bottom edge, including any overlap with the window's safe area.
+@available(iOS 26, *)
+private final class SidebarAccountBottomBar: UIView {
+    private let content: UIView
+    private let edgeInteraction = UIScrollEdgeElementContainerInteraction()
+    /// Called when a presentation starts or stops dimming the sidebar.
+    var onTintAdjustmentChange: (() -> Void)?
+
+    init(content: UIView) {
+        self.content = content
+        super.init(frame: .zero)
+
+        edgeInteraction.edge = .bottom
+        addInteraction(edgeInteraction)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(content)
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor),
+            content.topAnchor.constraint(equalTo: topAnchor),
+            content.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor)
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func tintColorDidChange() {
+        super.tintColorDidChange()
+        onTintAdjustmentChange?()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+
+        // UIKit doesn't expose the sidebar's collection view. Search only inside its glass container.
+        var container = superview
+        while let view = container, !(view is UIVisualEffectView) {
+            container = view.superview
+        }
+        let list = container.flatMap { sidebarList(in: $0) }
+        guard list !== edgeInteraction.scrollView else { return }
+        list?.bottomEdgeEffect.style = .soft
+        list?.bottomEdgeEffect.isHidden = false
+        edgeInteraction.scrollView = list
+    }
+
+    private func sidebarList(in view: UIView) -> UICollectionView? {
+        if view === self { return nil }
+        if let list = view as? UICollectionView { return list }
+        return view.subviews.lazy.compactMap { self.sidebarList(in: $0) }.first
+    }
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        invalidateIntrinsicContentSize()
+        superview?.setNeedsLayout()
+    }
+
+    override func systemLayoutSizeFitting(
+        _ targetSize: CGSize,
+        withHorizontalFittingPriority horizontalFittingPriority: UILayoutPriority,
+        verticalFittingPriority: UILayoutPriority
+    ) -> CGSize {
+        var size = content.systemLayoutSizeFitting(
+            targetSize,
+            withHorizontalFittingPriority: horizontalFittingPriority,
+            verticalFittingPriority: verticalFittingPriority
+        )
+        // UIKit reserves this full height in the sidebar's scroll insets.
+        size.height += safeAreaInsets.bottom
+        return size
+    }
+}
+
+@available(iOS 26, *)
+private final class AdaptivePadTabBarController: UITabBarController {
+    var onHorizontalSizeClassChange: ((UITabBarController) -> Void)?
+    var onContentColumnChange: ((UITabBarController, CGRect?) -> Void)?
+
+    private let contentColumnMarker = UIView()
+    private var contentColumnLink: UIUpdateLink?
+    private var sidebarTransition = 0
+
+    init() {
+        super.init(nibName: nil, bundle: nil)
+        registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: AdaptivePadTabBarController, _) in
+            controller.onHorizontalSizeClassChange?(controller)
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        contentColumnMarker.isUserInteractionEnabled = false
+        contentColumnMarker.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(contentColumnMarker)
+        NSLayoutConstraint.activate([
+            contentColumnMarker.leftAnchor.constraint(equalTo: contentLayoutGuide.leftAnchor),
+            contentColumnMarker.rightAnchor.constraint(equalTo: contentLayoutGuide.rightAnchor),
+            contentColumnMarker.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            contentColumnMarker.heightAnchor.constraint(equalToConstant: 1)
+        ])
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateContentColumn()
+    }
+
+    func trackContentColumn(with animator: any Sidebar.Animating, completion: @escaping () -> Void) {
+        sidebarTransition &+= 1
+        let transition = sidebarTransition
+        if contentColumnLink == nil, !UIAccessibility.isReduceMotionEnabled {
+            let updateLink = UIUpdateLink(view: contentColumnMarker) { [weak self] _, _ in
+                self?.updateContentColumn()
+            }
+            updateLink.isEnabled = true
+            contentColumnLink = updateLink
+        }
+        animator.addCompletion { [weak self] in
+            guard let self, sidebarTransition == transition else { return }
+            contentColumnLink?.isEnabled = false
+            contentColumnLink = nil
+            updateContentColumn()
+            // A floating sidebar may leave the slot's own geometry unchanged.
+            Task { @MainActor in completion() }
+        }
+    }
+
+    private func updateContentColumn() {
+        guard let window = view.window else { return }
+        guard traitCollection.horizontalSizeClass == .regular else {
+            onContentColumnChange?(self, nil)
+            return
+        }
+        // A view pinned to the guide exposes its onscreen frame while UIKit animates.
+        let guideFrame = contentColumnLink != nil
+            ? contentColumnMarker.layer.presentation()?.frame ?? contentColumnMarker.frame
+            : sidebar.isHidden ? nil : contentLayoutGuide.layoutFrame
+        onContentColumnChange?(self, padContentColumn(in: window, guideFrame: guideFrame))
+    }
+}
+
+@available(iOS 26, *)
+extension UITabBarController {
+    var padSidebarFloatsOverContent: Bool { view.bounds.height > view.bounds.width }
+
+    func padContentColumn(in window: UIWindow, guideFrame: CGRect?) -> CGRect {
+        let viewport = view.convert(view.bounds, to: window)
+        let fullColumn = viewport.intersection(window.safeAreaLayoutGuide.layoutFrame)
+        // UIKit's guide excludes the sidebar's footprint even when it floats.
+        guard !padSidebarFloatsOverContent, let guideFrame else { return fullColumn }
+        let column = view.convert(guideFrame, to: window).intersection(fullColumn)
+        return column.isEmpty ? fullColumn : column
+    }
+}

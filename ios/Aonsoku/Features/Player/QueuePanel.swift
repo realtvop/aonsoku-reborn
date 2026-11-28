@@ -26,23 +26,25 @@ struct QueuePanel<CurrentMetadata: View>: View {
     @State private var snapAnimation = QueueScrollSnapAnimation()
 
     private let currentID = "current-track"
-    private let modesID = "modes"
+    private let upcomingStartID = "upcoming-start"
 
     var body: some View {
         WithPerceptionTracking {
             let queue = player.queue
+            let sourceSubtitle = queue.sourceName.map { t("fullscreen.queueFromSource", ["source": $0]) }
+            let hasHistory = !history.songs.isEmpty
+            let hasManualQueue = !queue.userQueue.isEmpty
+            let hasSeparateContinueSection = !showsCurrentTrack && hasManualQueue && !queue.upNext.isEmpty
+            let isViewportReady = showsCurrentTrack || viewportHeight > 0
+            // The wide layout reveals the whole sidebar in one animation.
+            let rowsAreVisible = !showsCurrentTrack || isActive
             ScrollViewReader { proxy in
                 WithPerceptionTracking {
                     List {
-                        if !history.songs.isEmpty {
+                        if hasHistory {
                             // Let even a short history occupy the whole viewport,
                             // with the current track completely below its lower edge.
-                            Color.clear
-                                .frame(height: historyTopPadding)
-                                .listRowInsets(EdgeInsets())
-                                .listRowBackground(Color.clear)
-                                .listRowSeparator(.hidden)
-                                .accessibilityHidden(true)
+                            queueSpacer(height: historyTopPadding)
                             Section {
                                 // Oldest first, ending right above what plays now.
                                 ForEach(Array(history.songs.enumerated().reversed()), id: \.offset) { _, song in
@@ -50,7 +52,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                         QueueSongRow(song: song) {
                                             player.playFromHistory(song)
                                         }
-                                        .queueRow(isActive: isActive)
+                                        .queueRow(isVisible: rowsAreVisible)
                                     }
                                 }
                             } header: {
@@ -58,10 +60,11 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                     Button { history.clear() } label: {
                                         Text(t("generic.clear"))
                                             .frame(minWidth: 44, minHeight: 44)
-                                            .contentShape(.rect)
+                                            .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 8, style: .continuous))
                                     }
+                                    .hoverEffect(.highlight)
                                 }
-                                .queuePinnedHeader(isActive: isActive)
+                                .queuePinnedHeader(isVisible: rowsAreVisible)
                             }
                         }
 
@@ -92,7 +95,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                         QueueHeaderTrackingReader(
                                             isActive: isActive,
                                             reduceMotion: reduceMotion,
-                                            hasHistory: !history.songs.isEmpty,
+                                            hasHistory: hasHistory,
                                             historyPadding: historyTopPadding,
                                             snapAnimation: snapAnimation,
                                             onHistoryPadding: { padding in historyTopPadding = padding },
@@ -117,101 +120,76 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                 .listRowBackground(Color.clear)
                                 .listRowSeparator(.hidden)
                             }
+                        } else {
+                            // Target a native row just before the sticky header.
+                            // The header itself can be pinned or offscreen.
+                            queueSpacer(height: 1)
+                                .id(upcomingStartID)
                         }
 
                         Section {
-                            if !queue.userQueue.isEmpty {
-                                ForEach(queue.userQueue) { entry in
-                                    WithPerceptionTracking {
-                                        QueueSongRow(song: entry.song, isMovable: true) {
-                                            player.play(entry: entry)
-                                        }
-                                        .contextMenu {
-                                            SongMenuItems(song: entry.song, context: .queue(entry))
-                                        }
-                                        .queueRow(isActive: isActive)
-                                    }
-                                }
-                                .onMove { source, destination in
-                                    player.move(in: .user, from: source, to: destination)
-                                }
-                                .onDelete { offsets in
-                                    player.remove(entries: offsets.map { queue.userQueue[$0] })
-                                }
+                            if hasManualQueue {
+                                upcomingRows(queue.userQueue, tier: .user, isVisible: rowsAreVisible)
                             }
-                            if !queue.upNext.isEmpty {
-                                if !queue.userQueue.isEmpty {
+                            if !hasSeparateContinueSection, !queue.upNext.isEmpty {
+                                if hasManualQueue {
                                     QueueSectionHeader(
                                         title: t("fullscreen.queueContinue"),
-                                        subtitle: queue.sourceName.map { t("fullscreen.queueFromSource", ["source": $0]) }
+                                        subtitle: sourceSubtitle
                                     ) { EmptyView() }
-                                        .queueHeaderRow(isActive: isActive)
+                                        .queueHeaderRow(isVisible: rowsAreVisible)
                                 }
-                                ForEach(queue.upNext) { entry in
-                                    WithPerceptionTracking {
-                                        QueueSongRow(song: entry.song, isMovable: true) {
-                                            player.play(entry: entry)
-                                        }
-                                        .contextMenu {
-                                            SongMenuItems(song: entry.song, context: .queue(entry))
-                                        }
-                                        .queueRow(isActive: isActive)
-                                    }
-                                }
-                                .onMove { source, destination in
-                                    player.move(in: .context, from: source, to: destination)
-                                }
-                                .onDelete { offsets in
-                                    player.remove(entries: offsets.map { queue.upNext[$0] })
-                                }
+                                upcomingRows(queue.upNext, tier: .context, isVisible: rowsAreVisible)
                             }
                             if queue.remainingCount == 0 {
                                 Text(t("fullscreen.emptyQueue"))
                                     .font(.footnote)
                                     .foregroundStyle(.white.opacity(0.5))
                                     .frame(maxWidth: .infinity)
-                                    .queueRow(isActive: isActive)
+                                    .queueRow(isVisible: rowsAreVisible)
                             }
-                            if player.repeatMode != .off {
+                            if showsCurrentTrack, player.repeatMode != .off {
                                 QueueModeNote(
                                     title: t("fullscreen.queueRepeating"),
                                     systemImage: player.repeatMode == .one ? "repeat.1" : "repeat"
                                 )
-                                .queueRow(isActive: isActive)
+                                .queueRow(isVisible: rowsAreVisible)
                             }
-                            if player.isShuffleActive {
+                            if showsCurrentTrack, player.isShuffleActive {
                                 QueueModeNote(title: t("fullscreen.queueShuffling"), systemImage: "shuffle")
-                                    .queueRow(isActive: isActive)
+                                    .queueRow(isVisible: rowsAreVisible)
                             }
-                            // Even an empty/short queue can rest at the current-song
-                            // boundary instead of exposing history on initial entry.
-                            if showsCurrentTrack {
-                                Color.clear
-                                    .frame(height: max(
-                                        viewportHeight - currentHeaderHeight - 16 - 80
-                                            - CGFloat(queue.remainingCount) * 56, 0
-                                    ))
-                                    .listRowInsets(EdgeInsets())
-                                    .listRowBackground(Color.clear)
-                                    .listRowSeparator(.hidden)
-                                    .accessibilityHidden(true)
+                            if !hasSeparateContinueSection {
+                                upcomingEndSpacer(for: queue)
                             }
                         } header: {
                             VStack(alignment: .leading, spacing: 12) {
-                                QueueModeButtons()
-                                    .frame(maxWidth: .infinity)
-                                    .id(modesID)
+                                if showsCurrentTrack {
+                                    QueueModeButtons()
+                                        .frame(maxWidth: .infinity)
+                                }
                                 QueueSectionHeader(
-                                    title: t(queue.userQueue.isEmpty ? "fullscreen.queueContinue" : "fullscreen.queue"),
-                                    subtitle: queue.userQueue.isEmpty
-                                        ? queue.sourceName.map { t("fullscreen.queueFromSource", ["source": $0]) } : nil
+                                    title: t(hasManualQueue ? "fullscreen.queue" : "fullscreen.queueContinue"),
+                                    subtitle: hasManualQueue ? nil : sourceSubtitle
                                 ) {
-                                    if !queue.userQueue.isEmpty {
+                                    if hasManualQueue {
                                         Button(t("generic.clear")) { player.remove(entries: queue.userQueue) }
                                     }
                                 }
                             }
-                            .queuePinnedHeader(isActive: isActive)
+                            .queuePinnedHeader(isVisible: rowsAreVisible)
+                        }
+                        if hasSeparateContinueSection {
+                            Section {
+                                upcomingRows(queue.upNext, tier: .context, isVisible: rowsAreVisible)
+                                upcomingEndSpacer(for: queue)
+                            } header: {
+                                QueueSectionHeader(
+                                    title: t("fullscreen.queueContinue"),
+                                    subtitle: sourceSubtitle
+                                ) { EmptyView() }
+                                    .queuePinnedHeader(isVisible: rowsAreVisible)
+                            }
                         }
                     }
                     .listStyle(.plain)
@@ -252,21 +230,64 @@ struct QueuePanel<CurrentMetadata: View>: View {
                         if active { presentation.prepareQueueForPresentation?() }
                         else { snapAnimation.cancel() }
                     }
-                    .task(id: history.songs.isEmpty) {
-                        // Prepare the initial offset when history finishes loading.
-                        guard !history.songs.isEmpty else { return }
+                    .task(id: QueueEntryLayout(
+                        isActive: isActive,
+                        hasHistory: hasHistory,
+                        isViewportReady: isViewportReady
+                    )) {
+                        // Retry once the visible List has applied its layout,
+                        // including a late history load or wide end spacer.
+                        guard isActive, isViewportReady else { return }
                         await Task.yield()
                         guard !Task.isCancelled else { return }
+                        registerPreparation(proxy)
                         presentation.prepareQueueForPresentation?()
                     }
                 }
             }
-            .mask(EdgeFade(top: 24, bottom: 28))
+            .mask(EdgeFade(top: showsCurrentTrack ? 24 : 0, bottom: 28))
         }
     }
 
+    private func upcomingRows(_ entries: [QueueEntry], tier: QueueTier, isVisible: Bool) -> some View {
+        ForEach(entries) { entry in
+            WithPerceptionTracking {
+                QueueSongRow(song: entry.song, isMovable: true) {
+                    player.play(entry: entry)
+                }
+                .contextMenu {
+                    SongMenuItems(song: entry.song, context: .queue(entry))
+                }
+                .queueRow(isVisible: isVisible)
+            }
+        }
+        .onMove { source, destination in
+            player.move(in: tier, from: source, to: destination)
+        }
+        .onDelete { offsets in
+            player.remove(entries: offsets.map { entries[$0] })
+        }
+    }
+
+    private func queueSpacer(height: CGFloat) -> some View {
+        Color.clear
+            .frame(height: height)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .accessibilityHidden(true)
+    }
+
+    private func upcomingEndSpacer(for queue: PlayerQueue) -> some View {
+        // A short queue still needs a viewport of content after the anchor,
+        // so the native List can position it above all of History.
+        let headerHeight = showsCurrentTrack ? currentHeaderHeight + 16 + 80 : 20
+        let rowsHeight = CGFloat(queue.remainingCount) * 56
+        return queueSpacer(height: max(viewportHeight - headerHeight - rowsHeight, 0))
+    }
+
     private func registerPreparation(_ proxy: ScrollViewProxy) {
-        let target = showsCurrentTrack ? currentID : modesID
+        let target = showsCurrentTrack ? currentID : upcomingStartID
         let showsCurrentTrack = showsCurrentTrack
         let headerHeight = currentHeaderHeight
         presentation.prepareQueueForPresentation = { [weak presentation] in
@@ -290,16 +311,22 @@ struct QueuePanel<CurrentMetadata: View>: View {
     }
 }
 
+private struct QueueEntryLayout: Equatable {
+    let isActive: Bool
+    let hasHistory: Bool
+    let isViewportReady: Bool
+}
+
 private extension View {
-    func queueRow(isActive: Bool) -> some View {
+    func queueRow(isVisible: Bool) -> some View {
         frame(minHeight: 32)
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
-            .modifier(PlayerPageContent(isVisible: isActive))
+            .modifier(PlayerPageContent(isVisible: isVisible))
     }
 
-    func queuePinnedHeader(isActive: Bool) -> some View {
+    func queuePinnedHeader(isVisible: Bool) -> some View {
         textCase(nil)
             .padding(.vertical, 10)
             .foregroundStyle(.white)
@@ -313,14 +340,14 @@ private extension View {
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-            .modifier(PlayerPageContent(isVisible: isActive))
+            .modifier(PlayerPageContent(isVisible: isVisible))
     }
 
-    func queueHeaderRow(isActive: Bool) -> some View {
+    func queueHeaderRow(isVisible: Bool) -> some View {
         listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 14, leading: 0, bottom: 2, trailing: 0))
-            .modifier(PlayerPageContent(isVisible: isActive))
+            .modifier(PlayerPageContent(isVisible: isVisible))
     }
 }
 
@@ -338,6 +365,7 @@ private struct QueueSectionHeader<Actions: View>: View {
                     Text(title)
                         .displayFont(.inline)
                         .foregroundStyle(.white)
+                        .accessibilityAddTraits(.isHeader)
                     if let subtitle {
                         Text(subtitle)
                             .font(.footnote)
@@ -388,9 +416,12 @@ private struct QueueSongRow: View {
                             .accessibilityHidden(true)
                     }
                 }
-                .contentShape(.rect)
+                .padding(.horizontal, 8)
+                .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .buttonStyle(.touchFeedback)
+            .hoverEffect(.highlight)
+            .padding(.horizontal, -8)
         }
     }
 }
@@ -455,11 +486,13 @@ private struct QueueModeToggle: View {
                     .padding(.vertical, 8)
                     .frame(minWidth: 120)
                     .background(.white.opacity(isOn ? 0.92 : 0.12), in: .capsule)
-                    .contentShape(.capsule)
+                    .contentShape([.interaction, .hoverEffect], Capsule())
             }
             .buttonStyle(.pressable)
+            .hoverEffect(.highlight)
             .accessibilityAddTraits(isOn ? .isSelected : [])
             .accessibilityHint(hint)
+            .help(hint)
             .animation(.smooth(duration: 0.25), value: isOn)
             .haptic(.selection, trigger: feedback)
         }

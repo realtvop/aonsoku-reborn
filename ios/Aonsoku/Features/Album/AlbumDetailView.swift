@@ -56,9 +56,11 @@ struct AlbumDetailView: View {
                             } action: { height in
                                 headerHeight = height
                             }
-                        playButtons(album)
-                            .pageMargins()
-                            .padding(.top, 16)
+                        if sizeClass != .regular {
+                            playButtons(album)
+                                .pageMargins()
+                                .padding(.top, 16)
+                        }
                         if let notes = extras?.notes {
                             AboutCard(
                                 title: t("album.info.about", ["name": album.name]),
@@ -115,6 +117,7 @@ struct AlbumDetailView: View {
             .artworkPalette(album?.coverArt, into: $palette)
             .detailBand(palette, headerHeight: headerHeight)
             .themedBackground()
+            .padPageTitle(album?.name)
             .scrollRevealedTitle(
                 album?.name ?? "",
                 threshold: sizeClass == .regular ? 220 : 330,
@@ -157,10 +160,13 @@ struct AlbumDetailView: View {
             HStack(alignment: .bottom, spacing: 28) {
                 cover(album)
                     .frame(width: 220, height: 220)
-                VStack(alignment: .leading, spacing: 4) {
-                    titles(album, font: .title.bold())
+                VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        titles(album, font: .title.bold())
+                    }
+                    playButtons(album)
                 }
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, minHeight: 220, alignment: .bottomLeading)
             }
             .padding(.horizontal, 32)
             .padding(.top, 12)
@@ -183,6 +189,7 @@ struct AlbumDetailView: View {
 
     private func cover(_ album: Album) -> some View {
         ArtworkImage(id: album.coverArt, size: .large, cornerRadius: 10)
+            .detailZoomDestination(.album(albumId), cornerRadius: 10)
             .shadow(color: .black.opacity(0.22), radius: 20, y: 10)
     }
 
@@ -216,8 +223,10 @@ struct AlbumDetailView: View {
                 }
             } label: {
                 Text(album.artistLine)
+                    .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
             .buttonStyle(.plain)
+            .hoverEffect(.highlight)
             .menuIndicator(.hidden)
             .foregroundStyle(.tint)
         } else if let credit = credits.first, let id = credit.id {
@@ -225,8 +234,10 @@ struct AlbumDetailView: View {
                 router.navigate(to: .artist(id: id, name: credit.name))
             } label: {
                 Text(album.artistLine)
+                    .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
             .buttonStyle(.plain)
+            .hoverEffect(.highlight)
             .foregroundStyle(.tint)
         } else {
             Text(album.artistLine)
@@ -241,8 +252,10 @@ struct AlbumDetailView: View {
                     router.navigate(to: .albums(.byGenre(genre)))
                 } label: {
                     Text(genre.uppercased(with: locale))
+                        .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(.plain)
+                .hoverEffect(.highlight)
             }
             if let year = album.year, year > 0 {
                 if album.primaryGenre != nil {

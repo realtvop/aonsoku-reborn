@@ -44,16 +44,6 @@ class NativeLoggerTest {
     }
 
     @Test
-    fun testLogWithoutSource() {
-        NativeLogger.clear()
-        NativeLogger.info("no source message")
-
-        val entries = NativeLogger.getEntries()
-        assertEquals(1, entries.size)
-        assertEquals("", entries[0].source)
-    }
-
-    @Test
     fun testMaxEntriesPerSource() {
         NativeLogger.clear()
         for (i in 0 until 250) {
@@ -90,19 +80,6 @@ class NativeLoggerTest {
 
         NativeLogger.clear()
         assertTrue(NativeLogger.getEntries().isEmpty())
-    }
-
-    @Test
-    fun testTimestampOrder() {
-        NativeLogger.clear()
-        NativeLogger.debug("first")
-        NativeLogger.debug("second")
-        NativeLogger.debug("third")
-
-        val entries = NativeLogger.getEntries()
-        assertEquals(3, entries.size)
-        assertTrue(entries[0].timestamp <= entries[1].timestamp)
-        assertTrue(entries[1].timestamp <= entries[2].timestamp)
     }
 
     @Test

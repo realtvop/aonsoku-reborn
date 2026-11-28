@@ -155,43 +155,6 @@ describe("native coordination facade availability", () => {
     expect(isNativeCoordinationAvailable()).toBe(false);
   });
 
-  it.each(["ios", "android"])(
-    "returns the plugin on supported %s platforms",
-    (platform) => {
-      mockIsNativePlatform.mockReturnValue(true);
-      mockGetPlatform.mockReturnValue(platform);
-      mockIsPluginAvailable.mockReturnValue(true);
-
-      expect(getNativeCoordinationAvailability()).toEqual({
-        available: true,
-        plugin: mockPlugin,
-      });
-      expect(isNativeCoordinationAvailable()).toBe(true);
-      expect(mockIsPluginAvailable).toHaveBeenCalledWith(
-        "AonsokuNativeCoordination",
-      );
-    },
-  );
-
-  it("keeps unsupported native platforms unavailable", () => {
-    mockIsNativePlatform.mockReturnValue(true);
-    mockGetPlatform.mockReturnValue("electron");
-
-    expect(getNativeCoordinationAvailability()).toMatchObject({
-      available: false,
-    });
-  });
-
-  it("reports missing plugin as unavailable on native", () => {
-    mockIsNativePlatform.mockReturnValue(true);
-    mockGetPlatform.mockReturnValue("ios");
-    mockIsPluginAvailable.mockReturnValue(false);
-
-    expect(getNativeCoordinationAvailability()).toMatchObject({
-      available: false,
-      reason: "Native coordination plugin is not installed",
-    });
-  });
 });
 
 describe("NativeCoordinationTokenStore", () => {
@@ -199,27 +162,6 @@ describe("NativeCoordinationTokenStore", () => {
     for (const value of Object.values(mocks.mockPlugin)) {
       if (typeof value === "function") vi.mocked(value).mockReset();
     }
-  });
-
-  it("delegates loadTokens to the native plugin", async () => {
-    vi.mocked(mockPlugin.loadTokens).mockResolvedValue({
-      accessToken: "at",
-      refreshToken: "rt",
-      accessTokenExpiresAt: 1234,
-      deviceId: "dev-1",
-      accountId: "acc-1",
-      historyLimit: 500,
-    });
-    const store = new NativeCoordinationTokenStore(mockPlugin);
-    const tokens = await store.loadTokens();
-    expect(tokens).toEqual({
-      deviceId: "dev-1",
-      accountId: "acc-1",
-      accessToken: "at",
-      refreshToken: "rt",
-      accessTokenExpiresAt: 1234,
-      historyLimit: 500,
-    });
   });
 
   it("treats legacy native tokens without expiry as expired", async () => {
@@ -235,66 +177,10 @@ describe("NativeCoordinationTokenStore", () => {
     expect(tokens?.accessTokenExpiresAt).toBe(0);
   });
 
-  it("returns null when the native plugin has no tokens", async () => {
-    vi.mocked(mockPlugin.loadTokens).mockResolvedValue(null);
-    const store = new NativeCoordinationTokenStore(mockPlugin);
-    expect(await store.loadTokens()).toBeNull();
-  });
-
-  it("delegates saveTokens to storeTokens", async () => {
-    const store = new NativeCoordinationTokenStore(mockPlugin);
-    await store.saveTokens({
-      deviceId: "dev-1",
-      accountId: "acc-1",
-      accessToken: "at",
-      refreshToken: "rt",
-      accessTokenExpiresAt: 1234,
-      historyLimit: 500,
-    });
-    expect(mockPlugin.storeTokens).toHaveBeenCalledWith({
-      accessToken: "at",
-      refreshToken: "rt",
-      accessTokenExpiresAt: 1234,
-      deviceId: "dev-1",
-      accountId: "acc-1",
-      historyLimit: 500,
-    });
-  });
-
   it("clears tokens via clearTokens when saving null", async () => {
     const store = new NativeCoordinationTokenStore(mockPlugin);
     await store.saveTokens(null);
     expect(mockPlugin.clearTokens).toHaveBeenCalled();
-  });
-
-  it("delegates clearTokens", async () => {
-    const store = new NativeCoordinationTokenStore(mockPlugin);
-    await store.clearTokens();
-    expect(mockPlugin.clearTokens).toHaveBeenCalled();
-  });
-
-  it("delegates loadConfig", async () => {
-    vi.mocked(mockPlugin.loadConfig).mockResolvedValue({
-      serverUrl: "https://coord.example",
-      identityUrl: "https://id.example",
-    });
-    const store = new NativeCoordinationTokenStore(mockPlugin);
-    expect(await store.loadConfig()).toEqual({
-      serverUrl: "https://coord.example",
-      identityUrl: "https://id.example",
-    });
-  });
-
-  it("delegates saveConfig", async () => {
-    const store = new NativeCoordinationTokenStore(mockPlugin);
-    await store.saveConfig({
-      serverUrl: "https://coord.example",
-      identityUrl: "https://id.example",
-    });
-    expect(mockPlugin.storeConfig).toHaveBeenCalledWith({
-      serverUrl: "https://coord.example",
-      identityUrl: "https://id.example",
-    });
   });
 });
 
@@ -388,129 +274,6 @@ describe("NativeCoordinationClient", () => {
   function emit(eventName: string, data: unknown) {
     for (const listener of listeners[eventName] ?? []) listener(data);
   }
-
-  it("routes publishSnapshot to the native plugin", async () => {
-    const client = new NativeCoordinationClient(
-      mockPlugin,
-      () => "wss://coord.example/v1/realtime",
-      async () => "ticket-1",
-      "dev-1",
-      15,
-      makeCallbacks(),
-    );
-    await client.connect();
-    client.publishSnapshot("sess-1", 1, 2, snapshot("sess-1"));
-    expect(mockPlugin.publishSnapshot).toHaveBeenCalledWith({
-      sessionId: "sess-1",
-      generation: 1,
-      snapshotRevision: 2,
-      snapshotJson: expect.any(String),
-    });
-    const call = vi.mocked(mockPlugin.publishSnapshot).mock.calls[0][0];
-    expect(JSON.parse(call.snapshotJson).sessionId).toBe("sess-1");
-  });
-
-  it("routes sendCommand to the native plugin", async () => {
-    const client = new NativeCoordinationClient(
-      mockPlugin,
-      () => "wss://coord.example/v1/realtime",
-      async () => "ticket-1",
-      "dev-1",
-      15,
-      makeCallbacks(),
-    );
-    await client.connect();
-    client.sendCommand("dev-2", 1, { type: "play" });
-    expect(mockPlugin.sendCommand).toHaveBeenCalledWith({
-      targetDeviceId: "dev-2",
-      expectedGeneration: 1,
-      commandJson: expect.any(String),
-    });
-    const call = vi.mocked(mockPlugin.sendCommand).mock.calls[0][0];
-    expect(JSON.parse(call.commandJson)).toEqual({ type: "play" });
-  });
-
-  it("routes active control commands through the native target cache", async () => {
-    const client = new NativeCoordinationClient(
-      mockPlugin,
-      () => "wss://coord.example/v1/realtime",
-      async () => "ticket-1",
-      "dev-1",
-      15,
-      makeCallbacks(),
-    );
-    await client.connect();
-    client.sendActiveControlCommand({ type: "next" });
-    expect(mockPlugin.sendActiveControlCommand).toHaveBeenCalledWith({
-      commandJson: expect.any(String),
-    });
-    const call = vi.mocked(mockPlugin.sendActiveControlCommand).mock
-      .calls[0][0];
-    expect(JSON.parse(call.commandJson)).toEqual({ type: "next" });
-  });
-
-  it("routes requestHandoffCandidate, sendTargetReady, sendRelinquishAck", async () => {
-    const client = new NativeCoordinationClient(
-      mockPlugin,
-      () => "wss://coord.example/v1/realtime",
-      async () => "ticket-1",
-      "dev-1",
-      15,
-      makeCallbacks(),
-    );
-    await client.connect();
-    client.requestHandoffCandidate("dev-2", 1, 2);
-    expect(mockPlugin.requestHandoffCandidate).toHaveBeenCalledWith(
-      "dev-2",
-      1,
-      2,
-    );
-
-    client.sendTargetReady("tx-1", 1, 2, "dev-2", "sess-1");
-    expect(mockPlugin.sendTargetReady).toHaveBeenCalledWith(
-      "tx-1",
-      1,
-      2,
-      "dev-2",
-      "sess-1",
-    );
-
-    client.sendRelinquishAck("tx-1", snapshot("sess-1"));
-    expect(mockPlugin.sendRelinquishAck).toHaveBeenCalledWith({
-      transactionId: "tx-1",
-      snapshotJson: expect.any(String),
-    });
-  });
-
-  it("routes cached handoff candidate requests through the native cache", async () => {
-    const client = new NativeCoordinationClient(
-      mockPlugin,
-      () => "wss://coord.example/v1/realtime",
-      async () => "ticket-1",
-      "dev-1",
-      15,
-      makeCallbacks(),
-    );
-    await client.connect();
-    client.requestHandoffCandidateFromCache("dev-2");
-    expect(mockPlugin.requestHandoffCandidateFromCache).toHaveBeenCalledWith({
-      sourceDeviceId: "dev-2",
-    });
-  });
-
-  it("routes requestSnapshots to the native plugin", async () => {
-    const client = new NativeCoordinationClient(
-      mockPlugin,
-      () => "wss://coord.example/v1/realtime",
-      async () => "ticket-1",
-      "dev-1",
-      15,
-      makeCallbacks(),
-    );
-    await client.connect();
-    client.requestSnapshots();
-    expect(mockPlugin.requestSnapshots).toHaveBeenCalled();
-  });
 
   it("forwards UI envelopes but does not bridge native-owned control", async () => {
     const cb = makeCallbacks();

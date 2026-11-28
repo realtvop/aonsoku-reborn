@@ -24,7 +24,7 @@ struct SongsListView: View {
                 try await repository.songs(query, offset: offset, limit: limit)
             } content: { collection in
                 WithPerceptionTracking {
-                    PagedSongList(collection: collection) { index in
+                    PagedSongList(collection: collection, pageTitle: title) { index in
                         player.play(collection.items, startingAt: index, source: source, sourceName: title)
                     } header: {
                         PlayShuffleButtons {
@@ -45,8 +45,7 @@ struct SongsListView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .navigationTitle(title)
-            .appTitleDisplayMode(.large)
+            .padListNavigationChrome(title)
             .appFilterField(text: $searchText, prompt: t("songs.list.search.placeholder"))
             .toolbar {
                 ToolbarItem(placement: .appTrailing) {
@@ -72,14 +71,7 @@ struct SongsListView: View {
         return effective
     }
 
-    private var title: String {
-        switch query.scope {
-        case .all, .album: t("sidebar.songs")
-        case .favorites: t("favorites.headline")
-        case let .artist(_, name): t("songs.list.byArtist", ["artist": name])
-        case let .genre(genre): genre
-        }
-    }
+    private var title: String { query.pageTitle(t) }
 
     private var source: QueueSource? {
         switch query.scope {
@@ -171,6 +163,7 @@ struct SongsListView: View {
 /// comes into view. Shared by the song list and Favorites.
 struct PagedSongList<Header: View, Empty: View>: View {
     let collection: PagedCollection<Song>
+    let pageTitle: String
     let play: (_ index: Int) -> Void
     @ViewBuilder let header: Header
     @ViewBuilder let empty: Empty
@@ -204,6 +197,7 @@ struct PagedSongList<Header: View, Empty: View>: View {
                         .themedRow(plain: true)
                 }
             }
+            .padSidebarPageHeading(pageTitle)
             .listStyle(.plain)
             .appSelectionMenu(forSelectionType: SongRowTag.self) { tags in
                 SongSelectionMenuItems(songs: songs(at: tags)) { playFirst(of: tags) }

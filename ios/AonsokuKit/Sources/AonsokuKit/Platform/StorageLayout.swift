@@ -41,6 +41,11 @@ public struct StorageLayout: Equatable, Sendable {
     public let audioManagedDirectories: [URL]
     /// The embedded Tailscale node's state (iOS only in practice).
     public let tailscaleDirectory: URL
+    /// The looping videos of immersive artwork. On iOS they sit beside the
+    /// app's directory, where the first release put them.
+    public let artworkVideoDirectory: URL
+    /// The depth models downloaded for immersive artwork.
+    public let artworkModelDirectory: URL
 
     public var databaseFileURL: URL {
         databaseDirectory.appendingPathComponent("library.sqlite", isDirectory: false)
@@ -73,7 +78,11 @@ public struct StorageLayout: Equatable, Sendable {
             audioCacheDirectory: audio,
             audioLookupDirectories: lookup,
             audioManagedDirectories: managed,
-            tailscaleDirectory: support.appendingPathComponent("Tailscale", isDirectory: true)
+            tailscaleDirectory: support.appendingPathComponent("Tailscale", isDirectory: true),
+            artworkVideoDirectory: applicationSupport
+                .appendingPathComponent("AonsokuLockScreenArtwork", isDirectory: true),
+            artworkModelDirectory: applicationSupport
+                .appendingPathComponent("AonsokuArtworkModels", isDirectory: true)
         )
     }
 
@@ -90,7 +99,11 @@ public struct StorageLayout: Equatable, Sendable {
             audioCacheDirectory: audio,
             audioLookupDirectories: [audio],
             audioManagedDirectories: [audio],
-            tailscaleDirectory: support.appendingPathComponent("Tailscale", isDirectory: true)
+            tailscaleDirectory: support.appendingPathComponent("Tailscale", isDirectory: true),
+            artworkVideoDirectory: support
+                .appendingPathComponent("LockScreenArtwork", isDirectory: true),
+            artworkModelDirectory: support
+                .appendingPathComponent("ArtworkModels", isDirectory: true)
         )
     }
 
@@ -107,7 +120,11 @@ public struct StorageLayout: Equatable, Sendable {
             audioCacheDirectory: audio,
             audioLookupDirectories: [audio],
             audioManagedDirectories: [audio],
-            tailscaleDirectory: root.appendingPathComponent("Tailscale", isDirectory: true)
+            tailscaleDirectory: root.appendingPathComponent("Tailscale", isDirectory: true),
+            artworkVideoDirectory: root
+                .appendingPathComponent("LockScreenArtwork", isDirectory: true),
+            artworkModelDirectory: root
+                .appendingPathComponent("ArtworkModels", isDirectory: true)
         )
     }
 

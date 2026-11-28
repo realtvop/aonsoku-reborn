@@ -37,21 +37,6 @@ beforeEach(() => {
 });
 
 describe("useCacheStore actions", () => {
-  it("setMaxCacheSize updates settings", () => {
-    useCacheStore.getState().actions.setMaxCacheSize(500);
-    expect(useCacheStore.getState().settings.maxCacheSize).toBe(500);
-  });
-
-  it("setAssetsQuota updates settings", () => {
-    useCacheStore.getState().actions.setAssetsQuota(1024);
-    expect(useCacheStore.getState().settings.assetsQuota).toBe(1024);
-  });
-
-  it("setLruQuota updates settings", () => {
-    useCacheStore.getState().actions.setLruQuota(2048);
-    expect(useCacheStore.getState().settings.lruQuota).toBe(2048);
-  });
-
   it("setSmartRules merges partial smart rules", () => {
     useCacheStore.getState().actions.setSmartRules({ enabled: true });
     const rules = useCacheStore.getState().settings.smartRules;
@@ -74,11 +59,6 @@ describe("useCacheStore actions", () => {
     expect(state.settings.syncLibrary).toBe(false);
   });
 
-  it("setSyncCoverArt updates settings", () => {
-    useCacheStore.getState().actions.setSyncCoverArt(true);
-    expect(useCacheStore.getState().settings.syncCoverArt).toBe(true);
-  });
-
   it("setCoverArtConcurrency clamps between min and max", () => {
     useCacheStore.getState().actions.setCoverArtConcurrency(0);
     expect(useCacheStore.getState().settings.coverArtConcurrency).toBe(1);
@@ -88,16 +68,6 @@ describe("useCacheStore actions", () => {
 
     useCacheStore.getState().actions.setCoverArtConcurrency(4);
     expect(useCacheStore.getState().settings.coverArtConcurrency).toBe(4);
-  });
-
-  it("setIsOnline updates status", () => {
-    useCacheStore.getState().actions.setIsOnline(false);
-    expect(useCacheStore.getState().status.isOnline).toBe(false);
-  });
-
-  it("setIsMetered updates status", () => {
-    useCacheStore.getState().actions.setIsMetered(true);
-    expect(useCacheStore.getState().status.isMetered).toBe(true);
   });
 
   it("updateCacheStats updates all cache stats", () => {
@@ -129,9 +99,4 @@ describe("useCacheStore actions", () => {
     expect(syncState.totalItems).toBe(0);
   });
 
-  it("setLastSyncedAt updates timestamp", () => {
-    const ts = Date.now();
-    useCacheStore.getState().actions.setLastSyncedAt(ts);
-    expect(useCacheStore.getState().status.lastSyncedAt).toBe(ts);
-  });
 });

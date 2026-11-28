@@ -14,6 +14,7 @@ struct AonsokuApp: App {
         let services = AppServices.shared
         services.lifecycle.didFinishLaunching()
         let model = AppModel(services: services)
+        SiriMediaIntentHandler.shared.favorites = model.favorites
         model.start()
         _app = State(initialValue: model)
     }
@@ -21,6 +22,9 @@ struct AonsokuApp: App {
     var body: some Scene {
         WindowGroup {
             AppRoot(app: app, router: router)
+        }
+        .commands {
+            AppCommands(app: app, router: router)
         }
         .onChange(of: scenePhase) { phase in
             let lifecycle = app.services.lifecycle

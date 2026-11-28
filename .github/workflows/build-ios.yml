@@ -18,10 +18,15 @@ on:
 
 jobs:
   build-ios:
-    runs-on: macos-26
+    runs-on: xcode-27
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Select latest stable Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
 
       - name: Setup node
         uses: actions/setup-node@v4
@@ -55,6 +60,22 @@ jobs:
           name: ios-native-xcresult
           path: ${{ runner.temp }}/AonsokuNativeTests.xcresult
           if-no-files-found: warn
+
+      - name: Test iOS lyrics motion and queue scroll scripts
+        run: |
+          bash scripts/test-ios-lyrics-motion.sh
+          bash scripts/test-ios-queue-scroll.sh
+
+      - name: Test iOS lyrics layout script
+        run: |
+          simulator_id="$(xcrun simctl list devices available | sed -nE 's/^[[:space:]]*iPhone[^()]*\(([0-9A-F-]{36})\)[[:space:]]*\((Booted|Shutdown)\).*$/\1/p' | head -n 1)"
+          if [[ -z "$simulator_id" ]]; then
+            echo "No available iPhone Simulator was found." >&2
+            exit 1
+          fi
+          xcrun simctl boot "$simulator_id" || true
+          xcrun simctl bootstatus "$simulator_id" -b
+          IOS_SIMULATOR_ID="$simulator_id" bash scripts/test-ios-lyrics-layout.sh
 
       - name: Check iOS strings
         run: node scripts/check-ios-strings.mjs

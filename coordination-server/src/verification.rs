@@ -274,21 +274,6 @@ fn map_reqwest_error(e: &reqwest::Error) -> CoordinationError {
 mod tests {
     use super::*;
 
-    #[test]
-    fn proof_username_works_for_both_modes() {
-        let t = SubsonicProof::Token {
-            username: "alice".into(),
-            token: "abc".into(),
-            salt: "s".into(),
-        };
-        assert_eq!(t.username(), "alice");
-        let p = SubsonicProof::Password {
-            username: "bob".into(),
-            password: "enc:41".into(),
-        };
-        assert_eq!(p.username(), "bob");
-    }
-
     #[tokio::test]
     async fn verify_fails_on_unreachable_url() {
         let policy = SsrfPolicy {

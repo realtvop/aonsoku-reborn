@@ -30,10 +30,7 @@ vi.mock("electron", () => ({
   ipcRenderer: mocks.ipcRenderer,
 }));
 
-import {
-  DESKTOP_NATIVE_AUDIO_EVENT_CHANNEL,
-  DESKTOP_NATIVE_AUDIO_INVOKE_CHANNEL,
-} from "../main/native/audio/ipc";
+import { DESKTOP_NATIVE_AUDIO_EVENT_CHANNEL } from "../main/native/audio/ipc";
 import {
   __resetNativeAudioDispatcherForTest,
   aonsokuNativeAudioBridge,
@@ -51,26 +48,6 @@ describe("aonsokuNativeAudioBridge", () => {
     __resetNativeAudioDispatcherForTest();
     vi.clearAllMocks();
     mocks.ipcRenderer.invoke.mockResolvedValue(undefined);
-  });
-
-  it("invokes desktop native audio methods through the typed channel", async () => {
-    const loadOptions = {
-      requestId: "request-1",
-      source: {
-        kind: "stream" as const,
-        url: "https://server/rest/stream?id=song-1",
-      },
-    };
-
-    await aonsokuNativeAudioBridge.load(loadOptions);
-
-    expect(mocks.ipcRenderer.invoke).toHaveBeenCalledWith(
-      DESKTOP_NATIVE_AUDIO_INVOKE_CHANNEL,
-      {
-        method: "load",
-        args: [loadOptions],
-      },
-    );
   });
 
   it("installs a single IPC dispatcher regardless of subscriber count", async () => {

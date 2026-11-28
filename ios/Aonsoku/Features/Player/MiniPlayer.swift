@@ -2,6 +2,22 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
+nonisolated struct MiniPlayerLayout {
+    let compactProgress: CGFloat
+
+    static let artworkCornerRadius: CGFloat = 4.5
+
+    var artworkSide: CGFloat { 30 - 6 * compactProgress }
+    var leadingPadding: CGFloat { 20 - 6 * compactProgress }
+
+    func artworkFrame(in accessory: CGRect) -> CGRect {
+        CGRect(
+            x: accessory.minX + leadingPadding, y: accessory.midY - artworkSide / 2,
+            width: artworkSide, height: artworkSide
+        )
+    }
+}
+
 /// The player in the tab bar accessory, as in Apple Music: the cover, the
 /// song, Play/Pause and Next. A tap opens Now Playing. Beside the minimized
 /// tab bar it keeps the cover, title, artist and Play/Pause. Swipe the pill
@@ -20,50 +36,36 @@ struct MiniPlayer: View {
     @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
 
-    @State private var swipeContext: MiniPlayerSwipeContext?
-    @State private var swipeOffset: CGFloat = 0
-    @State private var titlesWidth: CGFloat = 0
-    @State private var armedSwipe: MiniPlayerSwipeDirection?
-    @State private var swipeHapticTrigger = 0
-    @State private var settleTask: Task<Void, Never>?
-
-    private let trackSpacing: CGFloat = 32
+    private var trackSwipe = PlayerTrackSwipe()
 
     var body: some View {
         WithPerceptionTracking {
-            HStack(spacing: mix(10, 7)) {
-                PlayerArtwork(cornerRadius: 4.5, size: .small)
-                    .frame(width: mix(30, 24), height: mix(30, 24))
-                titles
+            let layout = MiniPlayerLayout(compactProgress: compactProgress)
+            let pill = HStack(spacing: mix(10, 7)) {
+                Color.clear
+                    .frame(width: layout.artworkSide, height: layout.artworkSide)
+                trackSwipe.titles(height: mix(32, 28), leadingOverflow: 16, metadata: metadata)
                 Spacer(minLength: 4)
                 controls
             }
-            .padding(.leading, mix(20, 14))
+            .padding(.leading, layout.leadingPadding)
             .padding(.trailing, mix(7, 3))
             .foregroundStyle(.primary)
             .contentShape(.rect)
             .onTapGesture {
                 open()
             }
-            .simultaneousGesture(trackSwipeGesture)
-            .contextMenu {
-                if let song = player.currentSong {
-                    SongMenuItems(song: song)
+
+            trackSwipe.attach(to: pill)
+                .contextMenu {
+                    if let song = player.currentSong {
+                        SongMenuItems(song: song)
+                    }
                 }
-            }
-            .haptic(.selection, trigger: swipeHapticTrigger)
-            .onDisappear {
-                settleTask?.cancel()
-                settleTask = nil
-            }
-            .appOnChange(of: player.currentSong?.id) {
-                guard settleTask == nil, swipeContext != nil else { return }
-                resetSwipe(animated: false)
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityAction(named: t("fullscreen.switchButton")) {
-                open()
-            }
+                .accessibilityElement(children: .contain)
+                .accessibilityAction(named: t("fullscreen.switchButton")) {
+                    open()
+                }
         }
     }
 
@@ -72,39 +74,8 @@ struct MiniPlayer: View {
         router.presentNowPlaying()
     }
 
-    private var titles: some View {
-        let context = swipeContext ?? makeSwipeContext()
-        return GeometryReader { proxy in
-            let viewportWidth = max(proxy.size.width, 1)
-            let pageStride = viewportWidth + trackSpacing
-            ZStack(alignment: .leading) {
-                metadata(context.current, isActive: swipeContext == nil)
-                    .frame(width: viewportWidth, alignment: .leading)
-                    .offset(x: swipeOffset)
-                if let previous = context.previous {
-                    metadata(previous.metadata, isActive: false)
-                        .frame(width: viewportWidth, alignment: .leading)
-                        .offset(x: swipeOffset - pageStride)
-                }
-                if let next = context.next {
-                    metadata(next.metadata, isActive: false)
-                        .frame(width: viewportWidth, alignment: .leading)
-                        .offset(x: swipeOffset + pageStride)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: mix(32, 28))
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { titlesWidth = $0 }
-        .mask(alignment: .trailing) {
-            Rectangle()
-                .frame(width: titlesWidth + 16)
-        }
-        .layoutPriority(1)
-    }
-
     @ViewBuilder
-    private func metadata(_ metadata: MiniPlayerMetadata, isActive: Bool) -> some View {
+    private func metadata(_ metadata: PlayerTrackMetadata, isActive: Bool) -> some View {
         VStack(alignment: .leading, spacing: mix(1, 0)) {
             MarqueeText(text: metadata.title, respectsReduceMotion: false, isActive: isActive)
                 .font(.system(size: mix(expandedTitleSize, compactTitleSize), weight: .semibold))
@@ -117,7 +88,7 @@ struct MiniPlayer: View {
     }
 
     @ViewBuilder
-    private func subtitleView(_ subtitle: MiniPlayerMetadata.Subtitle, isActive: Bool) -> some View {
+    private func subtitleView(_ subtitle: PlayerTrackMetadata.Subtitle, isActive: Bool) -> some View {
         switch subtitle {
         case let .device(name):
             HStack(spacing: 4) {
@@ -129,157 +100,6 @@ struct MiniPlayer: View {
         case let .text(text):
             MarqueeText(text: text, respectsReduceMotion: false, isActive: isActive)
         }
-    }
-
-    private func makeSwipeContext() -> MiniPlayerSwipeContext {
-        let queue = player.queue
-        let currentSubtitle: MiniPlayerMetadata.Subtitle? =
-            if case let .remote(_, deviceName) = player.target {
-                .device(deviceName)
-            } else if let subtitle = NowPlayingText.subtitle(player, t) {
-                .text(subtitle)
-            } else {
-                nil
-            }
-        let previous = queue.history.last.map(destination)
-        let nextEntry = queue.userQueue.first
-            ?? queue.upNext.first
-            ?? repeatAllEntry(in: queue)
-        return MiniPlayerSwipeContext(
-            current: MiniPlayerMetadata(
-                title: NowPlayingText.title(player, t),
-                subtitle: currentSubtitle
-            ),
-            previous: previous,
-            next: nextEntry.map(destination)
-        )
-    }
-
-    private func destination(_ entry: QueueEntry) -> MiniPlayerSwipeDestination {
-        MiniPlayerSwipeDestination(
-            entry: entry,
-            metadata: MiniPlayerMetadata(
-                title: entry.song.title,
-                subtitle: .text(entry.song.artistLine)
-            )
-        )
-    }
-
-    private func repeatAllEntry(in queue: PlayerQueue) -> QueueEntry? {
-        guard player.repeatMode == .all, !player.isShuffleActive else { return nil }
-        return queue.history.first
-    }
-
-    private var trackSwipeGesture: some Gesture {
-        DragGesture(minimumDistance: 8)
-            .onChanged { value in
-                guard settleTask == nil,
-                      abs(value.translation.width) > abs(value.translation.height)
-                else { return }
-                let context = swipeContext ?? makeSwipeContext()
-                swipeContext = context
-                let direction = MiniPlayerSwipeDirection(translation: value.translation.width)
-                let width = max(titlesWidth, 1) + trackSpacing
-                let limited = min(max(value.translation.width, -width), width)
-                swipeOffset = context.destination(in: direction) == nil
-                    ? limited * 0.12
-                    : limited
-                updateSwipeHaptic(
-                    direction: direction,
-                    translation: value.translation.width,
-                    context: context
-                )
-            }
-            .onEnded { value in
-                guard settleTask == nil, let context = swipeContext,
-                      abs(value.translation.width) > abs(value.translation.height)
-                else {
-                    resetSwipe(animated: true)
-                    return
-                }
-                let direction = MiniPlayerSwipeDirection(translation: value.translation.width)
-                guard let destination = context.destination(in: direction) else {
-                    resetSwipe(animated: true)
-                    return
-                }
-                let distance = abs(value.translation.width)
-                let projectedDistance = abs(value.predictedEndTranslation.width)
-                let commits = distance >= swipeThreshold
-                    || (distance >= 12 && projectedDistance >= max(titlesWidth * 0.65, 60))
-                guard commits else {
-                    resetSwipe(animated: true)
-                    return
-                }
-                if armedSwipe != direction {
-                    swipeHapticTrigger += 1
-                }
-                armedSwipe = nil
-                settle(on: destination, direction: direction)
-            }
-    }
-
-    private var swipeThreshold: CGFloat {
-        min(max(titlesWidth * 0.24, 36), 72)
-    }
-
-    private func updateSwipeHaptic(
-        direction: MiniPlayerSwipeDirection,
-        translation: CGFloat,
-        context: MiniPlayerSwipeContext
-    ) {
-        let crossed = abs(translation) >= swipeThreshold
-            && context.destination(in: direction) != nil
-        guard crossed else {
-            armedSwipe = nil
-            return
-        }
-        guard armedSwipe != direction else { return }
-        armedSwipe = direction
-        swipeHapticTrigger += 1
-    }
-
-    private func settle(
-        on destination: MiniPlayerSwipeDestination,
-        direction: MiniPlayerSwipeDirection
-    ) {
-        let width = max(titlesWidth, 1) + trackSpacing
-        withAnimation(.spring(duration: 0.24, bounce: 0.05)) {
-            swipeOffset = direction == .next ? -width : width
-        }
-        let targetSongID = destination.entry.song.id
-        settleTask = Task { @MainActor in
-            do {
-                try await Task.sleep(for: .seconds(0.24))
-                if player.currentSong?.id != targetSongID {
-                    try await Task.sleep(for: .seconds(0.6))
-                }
-            } catch {
-                return
-            }
-            resetSwipe(animated: false)
-            settleTask = nil
-        }
-        if direction == .next {
-            player.next()
-        } else {
-            player.play(entry: destination.entry)
-        }
-    }
-
-    private func resetSwipe(animated: Bool) {
-        armedSwipe = nil
-        if animated {
-            withAnimation(.spring(duration: 0.22, bounce: 0.08)) {
-                swipeOffset = 0
-            }
-        } else {
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) {
-                swipeOffset = 0
-            }
-        }
-        swipeContext = nil
     }
 
     private func mix(_ expanded: CGFloat, _ compact: CGFloat) -> CGFloat {
@@ -295,8 +115,9 @@ struct MiniPlayer: View {
                     .font(.system(size: mix(expandedControlSize, compactControlSize)))
                     .appSymbolTransition()
                     .frame(width: 44, height: 44)
-                    .contentShape(.rect)
+                    .contentShape([.interaction, .hoverEffect], Circle())
             }
+            .hoverEffect(.highlight)
             .overlay(alignment: .topTrailing) {
                 WithPerceptionTracking {
                     PlayerBufferingIndicator()
@@ -310,8 +131,9 @@ struct MiniPlayer: View {
                 Image(systemName: "forward.fill")
                     .font(.system(size: expandedControlSize))
                     .frame(width: 44, height: 44)
-                    .contentShape(.rect)
+                    .contentShape([.interaction, .hoverEffect], Circle())
             }
+            .hoverEffect(.highlight)
             .frame(width: mix(44, 0))
             .opacity(1 - compactProgress)
             .clipped()
@@ -320,43 +142,6 @@ struct MiniPlayer: View {
             .accessibilityLabel(t("player.tooltips.next"))
         }
         .buttonStyle(.touchFeedback)
-    }
-}
-
-private enum MiniPlayerSwipeDirection {
-    case previous
-    case next
-
-    init(translation: CGFloat) {
-        self = translation < 0 ? .next : .previous
-    }
-}
-
-private struct MiniPlayerMetadata {
-    enum Subtitle {
-        case device(String)
-        case text(String)
-    }
-
-    let title: String
-    let subtitle: Subtitle?
-}
-
-private struct MiniPlayerSwipeDestination {
-    let entry: QueueEntry
-    let metadata: MiniPlayerMetadata
-}
-
-private struct MiniPlayerSwipeContext {
-    let current: MiniPlayerMetadata
-    let previous: MiniPlayerSwipeDestination?
-    let next: MiniPlayerSwipeDestination?
-
-    func destination(in direction: MiniPlayerSwipeDirection) -> MiniPlayerSwipeDestination? {
-        switch direction {
-        case .previous: previous
-        case .next: next
-        }
     }
 }
 
@@ -370,6 +155,7 @@ private struct MiniPlayerPreviewContainer: View {
 
     var body: some View {
         WithPerceptionTracking {
+            let layout = MiniPlayerLayout(compactProgress: 0)
             ZStack(alignment: .bottom) {
                 Color.black.ignoresSafeArea()
 
@@ -379,6 +165,12 @@ private struct MiniPlayerPreviewContainer: View {
                 .frame(height: 36)
                 .padding(.vertical, 6)
                 .appInteractiveGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .overlay(alignment: .leading) {
+                    PlayerArtwork(cornerRadius: MiniPlayerLayout.artworkCornerRadius, size: .large)
+                        .frame(width: layout.artworkSide, height: layout.artworkSide)
+                        .padding(.leading, layout.leadingPadding)
+                        .allowsHitTesting(false)
+                }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
             }

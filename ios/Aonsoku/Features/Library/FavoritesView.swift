@@ -49,10 +49,9 @@ struct FavoritesView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .navigationTitle(t("favorites.headline"))
             // A large title would sit under the blur of the bar holding the
             // picker, so the title stays inline.
-            .appTitleDisplayMode(.inline)
+            .padListNavigationChrome(t("favorites.headline"), displayMode: .inline)
         }
     }
 }
@@ -70,7 +69,7 @@ private struct FavoriteSongs: View {
                 try await repository.songs(query, offset: offset, limit: limit)
             } content: { collection in
                 WithPerceptionTracking {
-                    PagedSongList(collection: collection) { index in
+                    PagedSongList(collection: collection, pageTitle: t("favorites.headline")) { index in
                         player.play(collection.items, startingAt: index, sourceName: t("favorites.headline"))
                     } header: {
                         PlayShuffleButtons {
@@ -124,6 +123,7 @@ private struct FavoriteAlbums: View {
                             .padding(.top, 8)
                             .padding(.bottom, 24)
                     }
+                    .padSidebarPageHeading(t("favorites.headline"))
                     .pagedStates(collection) {
                         EmptyStateView(title: t("native.favorites.noAlbums"), systemImage: "heart")
                     }
@@ -146,7 +146,7 @@ private struct FavoriteArtists: View {
                 try await repository.artists(starredOnly: true, offset: offset, limit: limit)
             } content: { collection in
                 WithPerceptionTracking {
-                    PagedArtistList(collection: collection) {
+                    PagedArtistList(collection: collection, pageTitle: t("favorites.headline")) {
                         EmptyStateView(title: t("native.favorites.noArtists"), systemImage: "heart")
                     }
                     .appNavigationSubtitle("")

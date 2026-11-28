@@ -415,7 +415,6 @@ export function createQueueActions(shared: SharedDeps) {
         set((state) => {
           state.playerProgress.progress = 0;
           state.playerProgress.bufferedProgress = 0;
-          state.playerState.isPlaying = true;
           state.songlist.contextQueue.currentIndex = contextIndex;
           if (
             state.playerState.loopState === LoopState.All &&
@@ -450,7 +449,6 @@ export function createQueueActions(shared: SharedDeps) {
         state.songlist.isShuffleActive = false;
         state.songlist.shuffleHistory = [];
         state.playerState.mediaType = "song";
-        state.playerState.isPlaying = true;
         state.songlist.radioList = [];
       });
     },
@@ -491,7 +489,6 @@ export function createQueueActions(shared: SharedDeps) {
         state.songlist.playedUserQueueHistory.push(...songsBefore);
         state.songlist.isInUserQueue = true;
         state.playerProgress.progress = 0;
-        state.playerState.isPlaying = true;
       });
     },
 
@@ -824,12 +821,9 @@ export function createQueueActions(shared: SharedDeps) {
           state.playerProgress.progress = 0;
           state.playerProgress.bufferedProgress = 0;
 
-          if (state.songlist.userQueue.songs.length > 0) {
-            state.playerState.isPlaying = true;
-          } else {
+          if (state.songlist.userQueue.songs.length === 0) {
             state.songlist.isInUserQueue = false;
             advancePlaybackQueue(state.songlist, loopState);
-            state.playerState.isPlaying = true;
           }
           state.playerState.isTransitioning = true;
           const nextSong = getCurrentSong(state.songlist as ISongList);
@@ -846,7 +840,6 @@ export function createQueueActions(shared: SharedDeps) {
           state.songlist.isInUserQueue = true;
           state.playerProgress.progress = 0;
           state.playerProgress.bufferedProgress = 0;
-          state.playerState.isPlaying = true;
           state.playerState.isTransitioning = true;
           const nextSong = getCurrentSong(state.songlist as ISongList);
           state.songlist.currentSong = nextSong;
@@ -865,7 +858,6 @@ export function createQueueActions(shared: SharedDeps) {
           advancePlaybackQueue(state.songlist, loopState);
           state.playerProgress.progress = 0;
           state.playerProgress.bufferedProgress = 0;
-          state.playerState.isPlaying = true;
           state.playerState.isTransitioning = true;
           const nextSong = getCurrentSong(state.songlist as ISongList);
           state.songlist.currentSong = nextSong;
@@ -938,7 +930,6 @@ export function createQueueActions(shared: SharedDeps) {
             );
           }
 
-          state.playerState.isPlaying = true;
           state.playerState.isTransitioning = true;
           const nextSong = getCurrentSong(state.songlist as ISongList);
           state.songlist.currentSong = nextSong;
@@ -954,7 +945,6 @@ export function createQueueActions(shared: SharedDeps) {
           state.songlist.isInUserQueue = false;
           state.playerProgress.progress = 0;
           state.playerProgress.bufferedProgress = 0;
-          state.playerState.isPlaying = true;
           state.playerState.isTransitioning = true;
           const nextSong = getCurrentSong(state.songlist as ISongList);
           state.songlist.currentSong = nextSong;
@@ -970,7 +960,6 @@ export function createQueueActions(shared: SharedDeps) {
           state.songlist.contextQueue.currentIndex -= 1;
           state.playerProgress.progress = 0;
           state.playerProgress.bufferedProgress = 0;
-          state.playerState.isPlaying = true;
           state.playerState.isTransitioning = true;
           const nextSong = getCurrentSong(state.songlist as ISongList);
           state.songlist.currentSong = nextSong;

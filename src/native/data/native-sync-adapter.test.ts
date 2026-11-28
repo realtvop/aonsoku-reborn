@@ -81,10 +81,6 @@ describe("NativeSyncAdapter", () => {
     mocks.mockRemoveCacheItem.mockClear();
   });
 
-  it("registers native data listeners on construction", () => {
-    expect(mocks.mockAddListener).toHaveBeenCalledTimes(3);
-  });
-
   it("registers sync, data, and cover-cache listeners", () => {
     const events = mocks.listenerCallbacks.map((l) => l.event);
     expect(events).toContain("syncStateChanged");

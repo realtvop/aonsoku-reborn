@@ -17,6 +17,7 @@ enum Layout {
     static let artworkRadius: CGFloat = 6
     /// Covers in rows.
     static let rowArtworkRadius: CGFloat = 5
+    static let sidebarArtworkSize: CGFloat = 24
 }
 
 extension View {
@@ -128,8 +129,10 @@ struct SectionHeader: View {
                             heading
                         }
                         .displayFont(.section)
+                        .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
                     .buttonStyle(.touchFeedback)
+                    .hoverEffect(.highlight)
                     .accessibilityHint(moreTitle ?? t("generic.seeMore"))
                 } else {
                     heading
@@ -169,6 +172,7 @@ struct AlbumTile: View {
             NavigationLink(value: AppRoute.album(album)) {
                 VStack(alignment: .leading, spacing: 8) {
                     ArtworkImage(id: album.coverArt, cornerRadius: Layout.artworkRadius)
+                        .detailZoomSource(.album(album.id), cornerRadius: Layout.artworkRadius)
                         .appHoverPlayButton(label: t("options.play")) {
                             Task { await player.playAlbum(id: album.id) }
                         }
@@ -220,6 +224,7 @@ struct PlaylistTile: View {
             NavigationLink(value: AppRoute.playlist(id: playlist.id)) {
                 VStack(alignment: .leading, spacing: 8) {
                     ArtworkImage(id: playlist.coverArt, cornerRadius: Layout.artworkRadius, placeholder: "music.note.list")
+                        .detailZoomSource(.playlist(playlist.id), cornerRadius: Layout.artworkRadius)
                         .appHoverPlayButton(label: t("options.play")) {
                             Task { await player.playPlaylist(id: playlist.id) }
                         }
@@ -400,9 +405,10 @@ enum SongRowSubtitle: Equatable {
 /// A song in a list, like the web's mobile song rows: cover or number,
 /// title and artist, its download state, length and a menu. Separators
 /// start at the title, with full-width list boundaries; swipe right to
-/// queue it in a native List. In a Mac list that selects its rows, a click
-/// selects the row and the list plays it and shows its menu; hovering shows
-/// a play button and the menu button.
+/// queue it and swipe left to download or remove its download in a native
+/// List. In a Mac list that selects its rows, a click selects the row and the
+/// list plays it and shows its menu; hovering shows a play button and the
+/// menu button.
 struct SongRow: View {
     let song: Song
     var leading: SongRowLeading = .artwork
@@ -414,6 +420,8 @@ struct SongRow: View {
     let play: () -> Void
 
     @Environment(PlayerStore.self) private var player
+    @Environment(DownloadsStore.self) private var downloads
+    @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
     @Environment(\.themeContext) private var theme
     @Environment(\.displayScale) private var displayScale
@@ -422,21 +430,27 @@ struct SongRow: View {
 
     var body: some View {
         WithPerceptionTracking {
-            HStack(spacing: 4) {
+            let _ = downloads.revision
+            ZStack(alignment: .trailing) {
                 activation
+
+                let optionsLabel = t("playlist.buttons.options", ["name": song.title])
                 Menu {
                     SongMenuItems(song: song, context: context)
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.subheadline.weight(.semibold))
                         .themeForeground(.mutedForeground)
-                        .frame(width: AppMetrics.iconButton, height: AppMetrics.iconButton)
-                        .contentShape(.rect)
+                        .frame(width: 28, height: 28)
                 }
                 .buttonStyle(.borderless)
                 .menuIndicator(.hidden)
                 .opacity(rowsSelectable && !isHovered ? 0 : 1)
-                .accessibilityLabel(t("playlist.buttons.options", ["name": song.title]))
+                .contentShape([.interaction, .hoverEffect], Circle())
+                .hoverEffect(.highlight)
+                .frame(width: AppMetrics.iconButton, height: AppMetrics.iconButton)
+                .accessibilityLabel(optionsLabel)
+                .help(optionsLabel)
             }
             .overlay(alignment: .top) {
                 WithPerceptionTracking {
@@ -463,6 +477,23 @@ struct SongRow: View {
             .swipeActions(edge: .leading) {
                 EnqueueSwipeActions(songs: [song])
             }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if case let .playlist(id, index) = context {
+                    // The row stays until the removal is confirmed.
+                    Button {
+                        router.playlistSongRemoval = PlaylistSongRemoval(
+                            playlistId: id,
+                            indexes: [index]
+                        )
+                    } label: {
+                        Label(t("options.playlist.removeSong"), systemImage: "minus.circle")
+                    }
+                    .tint(.red)
+                    SongDownloadSwipeAction(song: song, removeTint: .orange)
+                } else {
+                    SongDownloadSwipeAction(song: song)
+                }
+            }
             .appDraggableSongs { [song] }
             .onHover { isHovered = $0 }
         }
@@ -473,15 +504,20 @@ struct SongRow: View {
     private var activation: some View {
         if rowsSelectable {
             rowContent
+                .padding(.trailing, AppMetrics.iconButton + 4)
                 .frame(minHeight: AppMetrics.rowHeight)
                 .contentShape(.rect)
         } else {
             Button(action: play) {
                 rowContent
+                    .padding(.leading, 8)
+                    .padding(.trailing, AppMetrics.iconButton + 4)
                     .frame(minHeight: AppMetrics.rowHeight)
-                    .contentShape(.rect)
+                    .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .buttonStyle(.touchFeedback)
+            .hoverEffect(.highlight)
+            .padding(.leading, -8)
         }
     }
 
@@ -744,6 +780,39 @@ struct EnqueueSwipeActions: View {
                 Label(t("options.addLast"), systemImage: QueueSymbol.playLast)
             }
             .tint(.orange)
+        }
+    }
+}
+
+/// Download or remove download, for a song row's trailing swipe.
+struct SongDownloadSwipeAction: View {
+    let song: Song
+    var removeTint: Color = .red
+
+    @Environment(DownloadsStore.self) private var downloads
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            let _ = downloads.revision
+            switch downloads.state(ofSong: song.id) {
+            case .cached(.explicit, _), .downloading:
+                // Not a destructive role: the row stays in the list while
+                // only its offline copy is removed.
+                Button {
+                    Task { await downloads.remove(songIds: [song.id]) }
+                } label: {
+                    Label(t("options.removeDownload"), systemImage: "trash")
+                }
+                .tint(removeTint)
+            default:
+                Button {
+                    Task { await downloads.download(songs: [song]) }
+                } label: {
+                    Label(t("options.download"), systemImage: "arrow.down.circle")
+                }
+                .tint(.blue)
+            }
         }
     }
 }
@@ -1086,7 +1155,7 @@ private struct OfflineBannerModifier: ViewModifier {
 struct PlayShuffleButtons<Trailing: View>: View {
     /// False for a single song, which has nothing to shuffle.
     var canShuffle = true
-    /// Centered on a phone; leading under an iPad header.
+    /// Centered on a phone; leading beside an iPad header.
     var alignment: Alignment = .center
     let play: () -> Void
     let shuffle: () -> Void
@@ -1146,7 +1215,7 @@ struct PlayButton: View {
             Button(action: action) {
                 Label(label, systemImage: "play.fill")
                     .labelStyle(.titleAndIcon)
-                    .font(.headline)
+                    .font(.title3.weight(.semibold))
                     .foregroundStyle(theme.palette.primaryForeground)
                     .lineLimit(1)
                     .frame(minWidth: 112, minHeight: 30)
@@ -1154,6 +1223,8 @@ struct PlayButton: View {
             .appGlassButtonStyle(prominent: true)
             .buttonBorderShape(.capsule)
             .controlSize(.large)
+            .contentShape(.hoverEffect, Capsule())
+            .hoverEffect(.lift)
         }
     }
 }
@@ -1175,12 +1246,14 @@ struct ActionIconButton: View {
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(foreground)
                     .frame(width: 48, height: 48)
-                    .contentShape(.rect)
+                    .contentShape([.interaction, .hoverEffect], Circle())
                     .appSymbolTransition()
             }
             .buttonStyle(.touchFeedback)
+            .hoverEffect(.highlight)
             .opacity(isEnabled ? 1 : 0.4)
             .accessibilityLabel(label)
+            .help(label)
         }
     }
 }

@@ -27,6 +27,7 @@ struct AlbumsListView: View {
                             .padding(.top, 8)
                             .padding(.bottom, 24)
                     }
+                    .padSidebarPageHeading(title)
                     .pagedStates(collection) {
                         if isSearching {
                             EmptyStateView(title: t("command.noResults"), systemImage: "magnifyingglass")
@@ -43,9 +44,8 @@ struct AlbumsListView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .navigationTitle(title)
             .appNavigationSubtitle(subtitle)
-            .appTitleDisplayMode(.large)
+            .padListNavigationChrome(title)
             .appFilterField(isSortable, text: $searchText, prompt: t("album.list.search.placeholder"))
             .toolbar {
                 if isSortable {
@@ -94,13 +94,7 @@ struct AlbumsListView: View {
         }
     }
 
-    private var title: String {
-        switch filter {
-        case let .byGenre(genre): genre
-        case .discography: t("album.list.filter.discography")
-        default: t("sidebar.albums")
-        }
-    }
+    private var title: String { filter.pageTitle(t) }
 
     private var subtitle: String {
         switch filter {

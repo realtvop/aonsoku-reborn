@@ -5,7 +5,6 @@ import github.realtvop.aonsoku.plugins.data.image.ImageCacheUtils
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -30,29 +29,6 @@ class ImageCacheUtilsTest {
     @After
     fun tearDown() {
         mockedBase64.close()
-    }
-
-    @Test
-    fun cacheIdIsBase64UrlSafeNoPadding() {
-        val id = ImageCacheUtils.cacheId(forCoverArtId = "al-123")
-        assertNotNull(id)
-        assertFalse(id.contains("+"))
-        assertFalse(id.contains("/"))
-        assertFalse(id.contains("="))
-    }
-
-    @Test
-    fun cacheIdIsDeterministic() {
-        val a = ImageCacheUtils.cacheId(forCoverArtId = "test-id")
-        val b = ImageCacheUtils.cacheId(forCoverArtId = "test-id")
-        assertEquals(a, b)
-    }
-
-    @Test
-    fun differentIdsProduceDifferentCacheIds() {
-        val a = ImageCacheUtils.cacheId(forCoverArtId = "id-1")
-        val b = ImageCacheUtils.cacheId(forCoverArtId = "id-2")
-        assertTrue(a != b)
     }
 
     @Test

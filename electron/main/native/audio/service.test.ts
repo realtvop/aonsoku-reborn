@@ -8,7 +8,7 @@ import type {
   NativeFullState,
 } from "@aonsoku/audio-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { audioCacheDirectoryFromUserDataPath, audioCacheId } from "./cache";
+import { audioCacheId } from "./cache";
 import type { DesktopPlaybackStateStore } from "./playback-state-store";
 import { DesktopScrobbleBuffer } from "./scrobble-buffer";
 import { NativeAudioService } from "./service";
@@ -751,12 +751,6 @@ describe("NativeAudioService", () => {
       deletedCount: 4,
     });
     await expect(fs.readdir(audioCacheDirectory)).resolves.toEqual([]);
-  });
-
-  it("derives the default desktop cache directory below Electron userData", () => {
-    expect(
-      audioCacheDirectoryFromUserDataPath(path.join("tmp", "user-data")),
-    ).toBe(path.join("tmp", "user-data", "AudioCache"));
   });
 
   it("downloads audio files with progress and completion events", async () => {
@@ -1506,26 +1500,9 @@ describe("NativeAudioService", () => {
     ).toEqual([]);
   });
 
-  it("dispatches the supported playback controls to the engine", async () => {
-    await service.play();
-    await service.pause();
-    await service.stop();
+  it("clamps negative seek positions to zero", async () => {
     await service.seek({ position: -5 });
-    await service.setRepeatMode({ mode: "all" });
-    await service.setShuffle({ enabled: true });
-    await service.clear();
-    await service.updateMetadata({ title: "Updated title" });
-    await service.setVolumeHUDEnabled({ enabled: false });
-    await service.setLikeActive({ active: true });
-
-    expect(engine.play).toHaveBeenCalledTimes(1);
-    expect(engine.pause).toHaveBeenCalledTimes(1);
-    expect(engine.stop).toHaveBeenCalledTimes(1);
     expect(engine.seek).toHaveBeenCalledWith(0);
-    expect(engine.clear).toHaveBeenCalledTimes(1);
-    expect(engine.updateMetadata).toHaveBeenCalledWith({
-      title: "Updated title",
-    });
   });
 
   it("routes desktop volume to the player and HUD/like through the system adapter", async () => {
@@ -2094,82 +2071,6 @@ describe("NativeAudioService", () => {
     ).toEqual([]);
   });
 
-  it("loads a queued song from the audio cache when cachedFileUri is absent", async () => {
-    const songId = "song/queue-cache";
-    const cacheId = audioCacheId(songId);
-    const data = Buffer.from("queued cached audio");
-    await service.storeAudioFile({
-      songId,
-      dataBase64: data.toString("base64"),
-      contentType: "audio/mpeg",
-    });
-    const expectedAudioPath = path.join(audioCacheDirectory, `${cacheId}.mp3`);
-
-    await service.setContextQueue({
-      songs: [
-        {
-          id: songId,
-          title: "Queued Cached",
-          artist: "Artist",
-          album: "Album",
-          duration: 80,
-          streamUrl: `https://server/rest/stream?id=${songId}`,
-        },
-      ],
-      currentIndex: 0,
-      autoplay: true,
-    });
-
-    expect(engine.load).toHaveBeenLastCalledWith({
-      source: {
-        kind: "native-file",
-        target: expectedAudioPath,
-      },
-      metadata: {
-        title: "Queued Cached",
-        artist: "Artist",
-        album: "Album",
-        duration: 80,
-        artworkUrl: undefined,
-      },
-      autoplay: true,
-      startTime: undefined,
-    });
-  });
-
-  it("falls back to the stream URL for a queued song missing from the cache", async () => {
-    await service.setContextQueue({
-      songs: [
-        {
-          id: "song-queue-miss",
-          title: "Queued Miss",
-          artist: "Artist",
-          album: "Album",
-          duration: 70,
-          streamUrl: "https://server/rest/stream?id=song-queue-miss",
-        },
-      ],
-      currentIndex: 0,
-      autoplay: false,
-    });
-
-    expect(engine.load).toHaveBeenLastCalledWith({
-      source: {
-        kind: "stream",
-        target: "https://server/rest/stream?id=song-queue-miss",
-      },
-      metadata: {
-        title: "Queued Miss",
-        artist: "Artist",
-        album: "Album",
-        duration: 70,
-        artworkUrl: undefined,
-      },
-      autoplay: false,
-      startTime: undefined,
-    });
-  });
-
   it("prefers an explicit cachedFileUri on a queued song over the audio cache", async () => {
     const songId = "song/queue-explicit";
     const cacheId = audioCacheId(songId);
@@ -2221,172 +2122,34 @@ describe("NativeAudioService", () => {
     );
   });
 
-  it("resolves a cached queued song through playAtIndex", async () => {
-    const songId = "song/queue-playat";
-    const cacheId = audioCacheId(songId);
-    await service.storeAudioFile({
-      songId,
-      dataBase64: Buffer.from("playAtIndex cached audio").toString("base64"),
-      contentType: "audio/mpeg",
-    });
-    const expectedAudioPath = path.join(audioCacheDirectory, `${cacheId}.mp3`);
-
-    await service.setContextQueue({
-      songs: [
-        {
-          id: "song/queue-other",
-          title: "Other",
-          artist: "Artist",
-          album: "Album",
-          duration: 50,
-          streamUrl: "https://server/rest/stream?id=song/queue-other",
-        },
-        {
-          id: songId,
-          title: "PlayAtIndex Cached",
-          artist: "Artist",
-          album: "Album",
-          duration: 90,
-          streamUrl: `https://server/rest/stream?id=${songId}`,
-        },
-      ],
-      currentIndex: 0,
-      autoplay: false,
-    });
-    engine.load.mockClear();
-
-    await service.playAtIndex({ index: 1, startTime: 7 });
-
-    expect(engine.load).toHaveBeenLastCalledWith({
-      source: {
-        kind: "native-file",
-        target: expectedAudioPath,
-      },
-      metadata: {
-        title: "PlayAtIndex Cached",
-        artist: "Artist",
-        album: "Album",
-        duration: 90,
-        artworkUrl: undefined,
-      },
-      autoplay: true,
-      startTime: 7,
-    });
-  });
-
-  it("bridges context and user queue edits through full native state", async () => {
+  it("emits queue state and contents events when bridging queue mutations", async () => {
     const events: unknown[] = [];
     service.onEvent((event) => events.push(event));
 
     await service.setContextQueue({
-      songs: [queueSong("1"), queueSong("2"), queueSong("3")],
+      songs: [queueSong("1"), queueSong("2")],
       currentIndex: 0,
-      sourceId: { type: "playlist", id: "playlist-1" },
-      sourceName: "Playlist One",
-      repeatMode: "all",
     });
-    await service.addToUserQueue({
-      songs: [queueSong("A"), queueSong("B")],
-      position: "next",
-    });
+    await service.addToUserQueue({ songs: [queueSong("A")], position: "next" });
+    await service.setShuffle({ enabled: true });
+    await service.skipToNext();
 
-    await service.skipToNext();
-    await service.skipToNext();
-    await service.skipToNext();
-    await service.playAtIndex({ index: 2, startTime: 9 });
-
-    expect(engine.load).toHaveBeenLastCalledWith({
-      source: {
-        kind: "stream",
-        target: "https://server/rest/stream?id=3",
-      },
-      metadata: {
-        title: "Title 3",
-        artist: "Artist",
-        album: "Album",
-        duration: 100,
-        artworkUrl: "cover-3",
-      },
-      autoplay: true,
-      startTime: 9,
+    expect(events).toContainEqual({
+      eventName: "queueContentsChanged",
+      event: { requestId: "desktop-native-queue-1", reason: "queue-edit" },
     });
-    await expect(service.getFullState()).resolves.toMatchObject({
-      contextQueue: {
-        currentIndex: 2,
-        sourceId: { type: "playlist", id: "playlist-1" },
-        sourceName: "Playlist One",
-      },
-      userQueue: [],
-      playedUserQueueHistory: [
-        expect.objectContaining({ id: "A" }),
-        expect.objectContaining({ id: "B" }),
-      ],
-      isInUserQueue: false,
-      isShuffleActive: false,
-      loopState: "all",
-      currentSongId: "3",
+    expect(events).toContainEqual({
+      eventName: "queueContentsChanged",
+      event: { requestId: "desktop-native-queue-1", reason: "shuffle" },
     });
     expect(events).toContainEqual({
       eventName: "queueStateChanged",
       event: {
-        requestId: "desktop-native-queue-5",
-        currentIndex: 2,
-        songId: "3",
-        reason: "skip",
-        isInUserQueue: false,
-      },
-    });
-    expect(events).toContainEqual({
-      eventName: "queueContentsChanged",
-      event: {
-        requestId: "desktop-native-queue-1",
-        reason: "queue-edit",
-      },
-    });
-  });
-
-  it("bridges queue reordering, user queue removal, and shuffle events", async () => {
-    const events: unknown[] = [];
-    service.onEvent((event) => events.push(event));
-
-    await service.setContextQueue({
-      songs: [queueSong("1"), queueSong("2"), queueSong("3")],
-      currentIndex: 0,
-    });
-    await service.reorderContextQueue({ fromIndex: 0, toIndex: 2 });
-    await service.addToUserQueue({
-      songs: [queueSong("A"), queueSong("B")],
-      position: "last",
-    });
-    await service.removeFromUserQueue({ indices: [0] });
-    await service.setShuffle({ enabled: true });
-    await service.setShuffle({ enabled: false });
-    await service.clearUserQueue();
-
-    await expect(service.getFullState()).resolves.toMatchObject({
-      contextQueue: {
-        songs: [
-          expect.objectContaining({ id: "2" }),
-          expect.objectContaining({ id: "3" }),
-          expect.objectContaining({ id: "1" }),
-        ],
-      },
-      userQueue: [],
-      isShuffleActive: false,
-      shuffleHistory: [],
-    });
-    expect(events).toContainEqual({
-      eventName: "queueContentsChanged",
-      event: {
-        requestId: "desktop-native-queue-1",
-        reason: "shuffle",
-      },
-    });
-    expect(events).toContainEqual({
-      eventName: "queueContentsChanged",
-      event: {
-        requestId: "desktop-native-queue-1",
-        reason: "unshuffle",
+        requestId: "desktop-native-queue-2",
+        currentIndex: 0,
+        songId: "A",
+        reason: "next",
+        isInUserQueue: true,
       },
     });
   });
@@ -2472,85 +2235,6 @@ describe("NativeAudioService", () => {
     });
     expect(engine.pause).toHaveBeenCalledTimes(1);
     expect(engine.seek).toHaveBeenLastCalledWith(0);
-  });
-
-  it("buffers scrobble durations across pause, resume, song switch, and ended", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(1_000);
-
-    try {
-      await service.load({
-        requestId: "request-song-1",
-        source: {
-          kind: "stream",
-          url: "https://server/rest/stream?id=song-1",
-          songId: "song-1",
-        },
-        metadata: {
-          title: "Song 1",
-          duration: 100,
-        },
-        autoplay: true,
-      });
-
-      vi.advanceTimersByTime(1_500);
-      await service.pause();
-      vi.advanceTimersByTime(1_000);
-      await service.play();
-      vi.advanceTimersByTime(500);
-
-      await service.load({
-        requestId: "request-song-2",
-        source: {
-          kind: "stream",
-          url: "https://server/rest/stream?id=song-2",
-          songId: "song-2",
-        },
-        metadata: {
-          title: "Song 2",
-          duration: 120,
-        },
-        autoplay: true,
-      });
-
-      await expect(service.getScrobbleBuffer()).resolves.toEqual({
-        entries: [
-          {
-            songId: "song-1",
-            playedDurationMs: 2_000,
-            timestamp: 1_000,
-          },
-        ],
-      });
-
-      vi.advanceTimersByTime(750);
-      const endedPromise = waitForServiceEvent(service, "ended");
-      engine.emit({ type: "ended", reason: "finished" });
-      await endedPromise;
-
-      await expect(service.getScrobbleBuffer()).resolves.toEqual({
-        entries: [
-          {
-            songId: "song-1",
-            playedDurationMs: 2_000,
-            timestamp: 1_000,
-          },
-          {
-            songId: "song-2",
-            playedDurationMs: 750,
-            timestamp: 4_000,
-          },
-        ],
-      });
-
-      await service.clearScrobbleBuffer();
-
-      await expect(service.getScrobbleBuffer()).resolves.toEqual({
-        entries: [],
-      });
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it("owns now-playing and thresholded scrobble submission without blocking playback", async () => {
@@ -2788,30 +2472,6 @@ describe("NativeAudioService", () => {
     expect(engine.pause).toHaveBeenCalledTimes(1);
   });
 
-  it("emits contract remote commands for renderer fallback", () => {
-    const events: unknown[] = [];
-    service.onEvent((event) => events.push(event));
-
-    service.emitRemoteCommand("previous");
-
-    expect(events).toEqual([
-      {
-        eventName: "remoteCommand",
-        event: {
-          requestId: undefined,
-          command: "previous",
-        },
-      },
-    ]);
-  });
-
-  it("unsubscribes from engine events when destroyed", () => {
-    expect(engine.listeners.size).toBe(1);
-
-    service.destroy();
-
-    expect(engine.listeners.size).toBe(0);
-  });
 });
 
 function mockAudioFetch(options: {

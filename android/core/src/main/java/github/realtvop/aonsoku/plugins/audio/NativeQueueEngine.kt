@@ -4,7 +4,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 interface NativeQueueEngineDelegate {
-    fun queueEngineLoadSong(engine: NativeQueueEngine, song: QueueSong, autoplay: Boolean, startTime: Double?)
+    /** A null autoplay preference preserves the player's current playback intent. */
+    fun queueEngineLoadSong(engine: NativeQueueEngine, song: QueueSong, autoplay: Boolean?, startTime: Double?)
     fun queueEngineDidAdvanceTo(engine: NativeQueueEngine, index: Int, songId: String, reason: QueueAdvanceReason)
     fun queueEngineDidChangeContents(engine: NativeQueueEngine, reason: String)
     fun queueEngineDidExhaustQueue(engine: NativeQueueEngine)
@@ -118,7 +119,7 @@ class NativeQueueEngine {
         val newSongId = currentSong?.id
         if (previousSongId != newSongId) {
             currentSong?.let {
-                delegate?.queueEngineLoadSong(this, it, autoplay = true, startTime = null)
+                delegate?.queueEngineLoadSong(this, it, autoplay = null, startTime = null)
                 delegate?.queueEngineDidAdvanceTo(this, this.currentIndex, it.id, QueueAdvanceReason.SKIP)
             }
         } else {
@@ -180,7 +181,7 @@ class NativeQueueEngine {
         isInUserQueue = false
         currentIndex = index
         currentSong?.let {
-            delegate?.queueEngineLoadSong(this, it, autoplay = true, startTime = startTime)
+            delegate?.queueEngineLoadSong(this, it, autoplay = null, startTime = startTime)
             delegate?.queueEngineDidAdvanceTo(this, currentIndex, it.id, QueueAdvanceReason.SKIP)
         }
     }
@@ -349,7 +350,7 @@ class NativeQueueEngine {
 
     private fun notifyAdvance(reason: QueueAdvanceReason) {
         val song = currentSong ?: return
-        delegate?.queueEngineLoadSong(this, song, autoplay = true, startTime = null)
+        delegate?.queueEngineLoadSong(this, song, autoplay = null, startTime = null)
         delegate?.queueEngineDidAdvanceTo(this, currentIndex, song.id, reason)
     }
 

@@ -19,6 +19,20 @@ final class PlatformBoundaryTests: XCTestCase {
     /// and compiled out on macOS.
     private static let allowedFolders: Set<String> = ["Platform", "Debug"]
 
+    /// Single files that keep their own conditions.
+    private static let allowedFiles: Set<String> = [
+        // CarPlay is UIKit-only, and compiled out on macOS.
+        "CarPlayTemplateController.swift",
+        // `scripts/ios/test-lock-screen-artwork.mjs` compiles the artwork
+        // pipeline on a Mac by itself, without the abstractions.
+        "LockScreenArtworkDepthModel.swift",
+        "LockScreenArtworkMeasurement.swift",
+        "LockScreenArtworkModelManager.swift",
+        "LockScreenArtworkMotion.swift",
+        "LockScreenArtworkSettings.swift",
+        "LockScreenArtworkStore.swift",
+    ]
+
     private var packageRoot: URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
@@ -32,6 +46,7 @@ final class PlatformBoundaryTests: XCTestCase {
             FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)
         )
         var checked = 0
+        var exceptions: Set<String> = []
 
         for case let file as URL in files where file.pathExtension == "swift" {
             let folder = file.deletingLastPathComponent().lastPathComponent
@@ -43,6 +58,10 @@ final class PlatformBoundaryTests: XCTestCase {
                 .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
                 .joined(separator: "\n")
             for symbol in Self.platformSpecific where code.contains(symbol) {
+                if Self.allowedFiles.contains(file.lastPathComponent) {
+                    exceptions.insert(file.lastPathComponent)
+                    continue
+                }
                 XCTFail(
                     "\(file.lastPathComponent) uses \(symbol) directly; "
                         + "reach it through an abstraction in Platform/ instead"
@@ -50,6 +69,7 @@ final class PlatformBoundaryTests: XCTestCase {
             }
         }
         XCTAssertGreaterThan(checked, 20, "The scan found too few source files")
+        XCTAssertEqual(exceptions, Self.allowedFiles, "Drop the exceptions that are no longer needed")
     }
 
     func testPlatformFolderExists() {

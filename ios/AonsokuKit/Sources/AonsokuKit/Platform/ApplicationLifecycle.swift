@@ -47,6 +47,14 @@ struct SystemApplicationLifecycle: ApplicationLifecycleObserving {
         #endif
     }
 
+    static var didBecomeActiveNotification: Notification.Name {
+        #if canImport(UIKit)
+        UIApplication.didBecomeActiveNotification
+        #else
+        NSApplication.didBecomeActiveNotification
+        #endif
+    }
+
     func observe(
         _ handler: @escaping @Sendable (ApplicationLifecycleEvent) -> Void
     ) -> ObservationToken {
@@ -67,6 +75,20 @@ struct SystemApplicationLifecycle: ApplicationLifecycleObserving {
 
 /// Process-level facts about the host application.
 enum PlatformApplication {
+    /// The facts an artwork report needs about the device. Main thread only.
+    static var artworkDiagnostics: String {
+        #if canImport(UIKit)
+        let orientations = UIApplication.shared.connectedScenes.compactMap {
+            ($0 as? UIWindowScene)?.interfaceOrientation.rawValue
+        }
+        return "os=\(UIDevice.current.systemVersion) idiom=\(UIDevice.current.userInterfaceIdiom.rawValue) "
+            + "orientations=\(orientations) appState=\(UIApplication.shared.applicationState.rawValue) "
+            + "reduceMotion=\(UIAccessibility.isReduceMotionEnabled)"
+        #else
+        return "os=\(ProcessInfo.processInfo.operatingSystemVersionString)"
+        #endif
+    }
+
     /// Whether the process is running in the background right now. Only the
     /// main thread can ask `UIApplication`, so other threads report `false`.
     ///

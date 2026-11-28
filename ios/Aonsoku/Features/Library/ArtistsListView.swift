@@ -15,7 +15,7 @@ struct ArtistsListView: View {
                 try await repository.artists(search: search, offset: offset, limit: limit)
             } content: { collection in
                 WithPerceptionTracking {
-                    PagedArtistList(collection: collection) {
+                    PagedArtistList(collection: collection, pageTitle: t("sidebar.artists")) {
                         if isSearching {
                             EmptyStateView(title: t("command.noResults"), systemImage: "magnifyingglass")
                         } else {
@@ -26,8 +26,7 @@ struct ArtistsListView: View {
             }
             .offlineBanner()
             .themedBackground()
-            .navigationTitle(t("sidebar.artists"))
-            .appTitleDisplayMode(.large)
+            .padListNavigationChrome(t("sidebar.artists"))
             .appFilterField(text: $searchText, prompt: t("native.artists.search"))
         }
     }
@@ -45,6 +44,7 @@ struct ArtistsListView: View {
 /// view. Shared by Artists and Favorites.
 struct PagedArtistList<Empty: View>: View {
     let collection: PagedCollection<Artist>
+    let pageTitle: String
     @ViewBuilder let empty: Empty
 
     var body: some View {
@@ -64,6 +64,7 @@ struct PagedArtistList<Empty: View>: View {
                         .themedRow(plain: true)
                 }
             }
+            .padSidebarPageHeading(pageTitle)
             .listStyle(.plain)
             .pagedStates(collection) { empty }
             .refreshable { await collection.refresh() }

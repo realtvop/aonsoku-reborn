@@ -104,6 +104,16 @@ extension View {
         #endif
     }
 
+    /// Shows the navigation bar, which an iPad page may hide. A Mac window
+    /// keeps its toolbar.
+    func appShowNavigationBar() -> some View {
+        #if os(macOS)
+        self
+        #else
+        toolbar(.visible, for: .navigationBar)
+        #endif
+    }
+
     /// The color scheme of the navigation bar, or of a Mac window's toolbar.
     func appToolbarColorScheme(_ scheme: ColorScheme?) -> some View {
         #if os(macOS)
@@ -191,14 +201,21 @@ extension View {
 extension View {
     /// The Search page's field. A Mac window's toolbar has one search field
     /// for every section, which writes the same text, so the page adds none.
-    func appSearchField(text: Binding<String>, prompt: Text, onSubmit: @escaping () -> Void) -> some View {
+    @ViewBuilder
+    func appSearchField(
+        _ isEnabled: Bool = true, text: Binding<String>, prompt: Text, onSubmit: @escaping () -> Void
+    ) -> some View {
         #if os(macOS)
         self
         #else
-        searchable(text: text, prompt: prompt)
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.never)
-            .onSubmit(of: .search, onSubmit)
+        if isEnabled {
+            searchable(text: text, prompt: prompt)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .onSubmit(of: .search, onSubmit)
+        } else {
+            self
+        }
         #endif
     }
 
@@ -273,32 +290,6 @@ extension View {
         navigationBarBackButtonHidden(true)
         #else
         self
-        #endif
-    }
-
-    /// The large leading title and the account avatar that Home and Library
-    /// show in the iOS navigation bar. A Mac window shows the title in its
-    /// title bar and keeps the account menu in its own toolbar.
-    @ViewBuilder
-    func appRootPageHeader<Title: View, Account: View>(
-        @ViewBuilder title: @escaping () -> Title,
-        @ViewBuilder account: @escaping () -> Account
-    ) -> some View {
-        #if os(macOS)
-        self
-        #else
-        appTitleDisplayMode(.inline)
-            .appHideNavigationTitle()
-            .toolbar {
-                ToolbarItem(placement: .appLeading) {
-                    WithPerceptionTracking { title() }
-                }
-                .appHideSharedBackground()
-                ToolbarItem(placement: .appTrailing) {
-                    WithPerceptionTracking { account() }
-                }
-                .appHideSharedBackground()
-            }
         #endif
     }
 
@@ -417,16 +408,6 @@ enum AppMetrics {
         26
         #else
         44
-        #endif
-    }
-
-    /// Synced lyric lines: the full-screen player on iOS, the narrower
-    /// inspector on a Mac.
-    static var lyricLine: CGFloat {
-        #if os(macOS)
-        24
-        #else
-        30
         #endif
     }
 }

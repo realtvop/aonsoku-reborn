@@ -122,8 +122,6 @@ describe("DesktopQueueEngine", () => {
     expect(delegate.queueEngineLoadSong).toHaveBeenCalledWith(
       engine,
       expect.objectContaining({ id: "3" }),
-      true,
-      undefined,
     );
     expect(delegate.queueEngineDidAdvanceTo).toHaveBeenCalledWith(
       engine,

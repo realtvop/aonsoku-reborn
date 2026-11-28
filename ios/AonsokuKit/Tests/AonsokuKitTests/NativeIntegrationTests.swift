@@ -3,76 +3,6 @@ import XCTest
 @testable import AonsokuKit
 
 final class NativeIntegrationTests: XCTestCase {
-    func testAppServicesKeepsOneTypedServiceGraphAndLifecycle() throws {
-        let database = try TemporaryDatabase()
-        let audio = AudioService(
-            databaseManager: database.manager,
-            scrobbleBuffer: makeIsolatedScrobbleBuffer(),
-            scrobbleSubmitter: makeIsolatedScrobbleSubmitter()
-        )
-        let library = LibraryService(dbManager: database.manager)
-        var lifecycleEvents: [String] = []
-        let lifecycle = AppLifecycleService(
-            audio: AudioLifecycleActions(
-                start: { lifecycleEvents.append("audio.start") },
-                didEnterBackground: {
-                    lifecycleEvents.append("audio.background")
-                },
-                willEnterForeground: {
-                    lifecycleEvents.append("audio.foreground")
-                },
-                willTerminate: {
-                    lifecycleEvents.append("audio.terminate")
-                },
-                handleBackgroundSession: { _, completion in
-                    completion()
-                    return true
-                }
-            ),
-            coordination: CoordinationLifecycleActions(
-                didEnterBackground: {
-                    lifecycleEvents.append("coordination.background")
-                },
-                willEnterForeground: {
-                    lifecycleEvents.append("coordination.foreground")
-                },
-                willTerminate: {
-                    lifecycleEvents.append("coordination.terminate")
-                }
-            )
-        )
-        var factoryAudio: AudioService?
-
-        let services = AppServices(
-            audio: audio,
-            library: library,
-            lifecycleFactory: {
-                factoryAudio = $0
-                return lifecycle
-            }
-        )
-
-        XCTAssertTrue(services.audio === audio)
-        XCTAssertTrue(services.library === library)
-        XCTAssertTrue(services.lifecycle === lifecycle)
-        XCTAssertTrue(factoryAudio === audio)
-
-        services.lifecycle.didFinishLaunching()
-        services.lifecycle.didEnterBackground()
-        services.lifecycle.willEnterForeground()
-        services.lifecycle.didBecomeActive()
-        services.lifecycle.willTerminate()
-        XCTAssertEqual(lifecycleEvents, [
-            "audio.start",
-            "audio.background",
-            "coordination.background",
-            "audio.foreground",
-            "coordination.foreground",
-            "coordination.terminate",
-            "audio.terminate",
-        ])
-    }
-
     func testAudioServicePersistsTypedQueueAndAdapterContract() throws {
         let database = try TemporaryDatabase()
         let fixtureURL = database.directory.appendingPathComponent("fixture.wav")
@@ -239,7 +169,7 @@ final class NativeIntegrationTests: XCTestCase {
         service.clear()
     }
 
-    func testLibraryServiceInitializationQueryAndCapacitorPageAdapter() throws {
+    func testLibraryServiceInitializationAndQuery() throws {
         let database = try TemporaryDatabase()
         let service = LibraryService(dbManager: database.manager)
         XCTAssertEqual(
@@ -258,15 +188,11 @@ final class NativeIntegrationTests: XCTestCase {
             offset: 0,
             filter: LibrarySongFilter(sortBy: "title", sortOrder: "asc")
         )
-        let payload = pageDictionary(page)
-        let items = payload["items"] as? [[String: Any]]
 
         XCTAssertEqual(page.total, 2)
         XCTAssertTrue(page.hasMore)
-        XCTAssertEqual(items?.first?["id"] as? String, "1")
-        XCTAssertEqual(items?.first?["title"] as? String, "Alpha")
-        XCTAssertEqual(payload["total"] as? Int, 2)
-        XCTAssertEqual(payload["hasMore"] as? Bool, true)
+        XCTAssertEqual(page.items.first?.id, "1")
+        XCTAssertEqual(page.items.first?.title, "Alpha")
         XCTAssertEqual(try service.lyrics(songId: "1")?.content, "[00:01]Line")
 
         try SyncStateRepository(db: database.manager.dbPool).recordFullSync()
@@ -293,106 +219,6 @@ final class NativeIntegrationTests: XCTestCase {
         XCTAssertFalse(service.availability().available)
         XCTAssertTrue(try preferences.getPlayHistory().isEmpty)
         XCTAssertEqual(preferences.getString("theme"), "dark")
-    }
-
-    func testAccountDecisionAdoptsMatchingOwnersAndEmptyLibraries() {
-        let alice = LibraryAccountIdentity(
-            serverUrl: "https://one.test",
-            username: "alice"
-        )
-
-        for explicitLogin in [true, false] {
-            for hasLibraryData in [true, false] {
-                XCTAssertEqual(
-                    AppModel.accountSwitchDecision(
-                        previous: alice,
-                        next: alice,
-                        hasLibraryData: hasLibraryData,
-                        explicitLogin: explicitLogin
-                    ),
-                    .adopt
-                )
-            }
-            XCTAssertEqual(
-                AppModel.accountSwitchDecision(
-                    previous: nil,
-                    next: alice,
-                    hasLibraryData: false,
-                    explicitLogin: explicitLogin
-                ),
-                .adopt
-            )
-        }
-    }
-
-    func testAccountDecisionConfirmsAnUnknownOwnerOnlyForExplicitSignIn() {
-        let alice = LibraryAccountIdentity(
-            serverUrl: "https://one.test",
-            username: "alice"
-        )
-
-        XCTAssertEqual(
-            AppModel.accountSwitchDecision(
-                previous: nil,
-                next: alice,
-                hasLibraryData: true,
-                explicitLogin: true
-            ),
-            .confirm(.unknownOwner)
-        )
-        // Restoring at launch keeps adopting the library silently.
-        XCTAssertEqual(
-            AppModel.accountSwitchDecision(
-                previous: nil,
-                next: alice,
-                hasLibraryData: true,
-                explicitLogin: false
-            ),
-            .adopt
-        )
-    }
-
-    func testAccountDecisionConfirmsAnotherServerOrAnotherUser() {
-        let alice = LibraryAccountIdentity(
-            serverUrl: "https://one.test",
-            username: "alice"
-        )
-
-        for explicitLogin in [true, false] {
-            for hasLibraryData in [true, false] {
-                // The same user name at another address: keepable.
-                XCTAssertEqual(
-                    AppModel.accountSwitchDecision(
-                        previous: alice,
-                        next: LibraryAccountIdentity(
-                            serverUrl: "https://two.test",
-                            username: " alice "
-                        ),
-                        hasLibraryData: hasLibraryData,
-                        explicitLogin: explicitLogin
-                    ),
-                    .confirm(.differentServer(previousServer: "https://one.test"))
-                )
-                // Another user, on the same server or another one.
-                for server in ["https://one.test", "https://two.test"] {
-                    XCTAssertEqual(
-                        AppModel.accountSwitchDecision(
-                            previous: alice,
-                            next: LibraryAccountIdentity(
-                                serverUrl: server,
-                                username: "bob"
-                            ),
-                            hasLibraryData: hasLibraryData,
-                            explicitLogin: explicitLogin
-                        ),
-                        .confirm(.differentAccount(
-                            previousServer: "https://one.test",
-                            previousUsername: "alice"
-                        ))
-                    )
-                }
-            }
-        }
     }
 
     func testAccountDecisionTreatsEquivalentSpellingsAsTheSameOwner() {

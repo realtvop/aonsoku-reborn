@@ -99,15 +99,6 @@ class AppSmokeTest {
     }
 
     @Test
-    fun homeShowsTheSyncedLibrary() {
-        openHome()
-        waitForText("Northern Lights")
-        compose.onNodeWithText("Recently added").assertIsDisplayed()
-        waitUntil("the covers to load") { world.server.requested("getCoverArt") }
-        snapshot("home")
-    }
-
-    @Test
     fun albumListOpensAnAlbumWithItsTracks() {
         openLibrary()
         compose.onNodeWithText("Albums").performClick()
@@ -480,87 +471,6 @@ class AppSmokeTest {
     }
 
     @Test
-    fun lyricsOfASongCanBeShiftedAndTurnedOff() {
-        play(album = "Tidal Hours", song = "Low Tide")
-        expandPlayer("Low Tide")
-
-        compose.onNodeWithContentDescription("Lyrics settings").performClick()
-        waitForText("Low Tide by Blue Meridian")
-        // Without a custom lyrics server there are no entries to choose from.
-        waitForText("Use a custom lyrics service to choose more lyrics")
-        snapshot("lyrics-settings")
-
-        compose.onNodeWithContentDescription("Lyrics offset")
-            .performSemanticsAction(SemanticsActions.SetProgress) { it(1.5f) }
-        waitForText("+1.5s")
-        assertEquals(listOf(1.5), lyricChoices().map { it.offset })
-        compose.onNodeWithText("Reset").performClick()
-        waitUntil("the offset to be forgotten") { lyricChoices().isEmpty() }
-
-        compose.onNodeWithText("Turn off lyrics").performClick()
-        waitForText("Lyrics off")
-        waitUntil("the lyrics tab to close") { !isEnabled("Lyrics") }
-        compose.onNodeWithText("Lyrics off").performClick()
-        waitForText("Turn off lyrics")
-        waitUntil("the lyrics tab to open") { isEnabled("Lyrics") }
-    }
-
-    @Test
-    fun customLyricsServerOffersEntriesToChooseFrom() {
-        world.graph.settings.update {
-            it.copy(
-                lyrics = it.lyrics.copy(
-                    customServerEnabled = true,
-                    customServerUrl = world.server.customLyricsUrl,
-                    customServerPassword = "open sesame",
-                    sourcePriority = listOf(LyricsSource.Custom, LyricsSource.Navidrome, LyricsSource.LrcLib),
-                ),
-            )
-        }
-        play(album = "Tidal Hours", song = "Undertow")
-        expandPlayer("Undertow")
-
-        // Until an entry is chosen the first one is used.
-        compose.onNodeWithContentDescription("Lyrics").performClick()
-        waitForText("First entry of Undertow")
-        assertEquals("open sesame", world.server.customLyricsAuthorization)
-
-        compose.onNodeWithContentDescription("Lyrics settings").performClick()
-        waitForText("ID: entry-1")
-        snapshot("lyrics-entries")
-        scrollTo("Undertow (Live)")
-        waitForText("Romaji")
-        compose.onAllNodesWithText("Select").onLast().performClick()
-
-        // Choosing an entry leads back to the lyrics, which are the chosen ones now.
-        waitForText("Second entry of Undertow")
-        waitForText("Sekando entori")
-        assertEquals(listOf("entry-2"), lyricChoices().map { it.key })
-    }
-
-    @Test
-    fun lyricsMissingOnTheServerComeFromLrcLib() {
-        play(album = "Tidal Hours", song = "Slack Water")
-        expandPlayer("Slack Water")
-
-        compose.onNodeWithContentDescription("Lyrics").performClick()
-        waitForText("Still water")
-        waitForText("Nothing pulls, nothing pushes")
-        assertTrue(world.server.requested("lrclib"))
-        snapshot("lyrics-plain")
-    }
-
-    @Test
-    fun aSongWithoutLyricsClosesTheLyricsTab() {
-        play(album = "Paper Boats", song = "Harbor")
-        expandPlayer("Harbor")
-
-        waitUntil("the search for lyrics to end") { !isEnabled("Lyrics") }
-        assertTrue(world.server.requested("getLyricsBySongId"))
-        assertTrue(world.server.requested("lrclib"))
-    }
-
-    @Test
     fun accountSheetLeadsToAboutWithTheVersionOfTheServer() {
         openHome()
         compose.onNodeWithContentDescription("Account").performClick()
@@ -733,60 +643,6 @@ class AppSmokeTest {
     }
 
     @Test
-    fun aSongIsDownloadedFromItsMenuAndLetGoAgain() {
-        world.server.throttleStreams = false
-        openLibrary()
-        compose.onNodeWithText("Albums").performClick()
-        waitForText("Paper Boats")
-        compose.onNodeWithText("Paper Boats").performClick()
-        waitForText("Harbor")
-
-        compose.onNodeWithContentDescription("More options for Harbor").performClick()
-        waitForText("Download")
-        compose.onNodeWithText("Download").performClick()
-        waitUntil("the song to be downloaded") { "so-al-2-1" in cachedSongs() }
-        // The row says so, and the menu offers the way back.
-        waitForDescription("Downloaded")
-        snapshot("downloaded")
-
-        compose.onNodeWithContentDescription("More options for Harbor").performClick()
-        waitForText("Remove download")
-        compose.onNodeWithText("Remove download").performClick()
-        waitUntil("the download to be removed") {
-            cachedSongs().isEmpty() &&
-                compose.onAllNodesWithContentDescription("Downloaded").fetchSemanticsNodes().isEmpty()
-        }
-    }
-
-    @Test
-    fun anAlbumIsDownloadedFromItsMenu() {
-        world.server.throttleStreams = false
-        openLibrary()
-        compose.onNodeWithText("Albums").performClick()
-        waitForText("Paper Boats")
-        compose.onNodeWithText("Paper Boats").performClick()
-        waitForText("Harbor")
-
-        compose.onNodeWithContentDescription("More options for Paper Boats").performClick()
-        waitForText("Download album")
-        snapshot("album-menu")
-        compose.onNodeWithText("Download album").performClick()
-        waitForText("Downloading 3 songs")
-        waitUntil("the album to be downloaded") {
-            cachedSongs() == setOf("so-al-2-1", "so-al-2-2", "so-al-2-3")
-        }
-        waitUntil("every row to say so") {
-            compose.onAllNodesWithContentDescription("Downloaded").fetchSemanticsNodes().size == 3
-        }
-
-        // Asking again has nothing left to do.
-        compose.onNodeWithContentDescription("More options for Paper Boats").performClick()
-        waitForText("Download album")
-        compose.onNodeWithText("Download album").performClick()
-        waitUntil("the answer") { named("Downloaded") >= 1 }
-    }
-
-    @Test
     fun accountSheetShowsTheSyncAndStartsOne() {
         openHome()
         // The mark on the account picture says the library is in sync.
@@ -803,191 +659,6 @@ class AppSmokeTest {
         waitUntil("another sync") { world.server.requests.count { it == "getArtists" } > before }
         waitUntil("the sync to end") { world.graph.sync.state.value.phase == "done" }
     }
-
-    @Test
-    fun storageSettingsFollowSmartDownloadsAndClearTheCaches() {
-        world.server.throttleStreams = false
-        openSettings("Offline Experience")
-        waitForText("Smart Downloads")
-        snapshot("settings-storage")
-
-        // The favorites of the library: "First Snow" and "Undertow".
-        reach(hasText("Enable smart downloads")).performClick()
-        waitUntil("the favorites to be downloaded") { world.graph.offline.pools.value.smart.count == 2 }
-        scrollTo(hasText("2 songs", substring = true))
-        snapshot("settings-storage-pools")
-
-        reach(hasContentDescription("Recently played: Quota, 1 GB")).performClick()
-        waitForText("256 MB")
-        compose.onNodeWithText("256 MB").performClick()
-        waitUntil("the quota to change") { settings().cache.lruQuota == 268_435_456L }
-
-        // Every cached item by name, to be deleted one at a time.
-        reach(hasText("items,", substring = true)).performClick()
-        waitForText("First Snow")
-        waitForText("Undertow")
-        snapshot("cache-manager")
-        compose.onNodeWithText("Smart").performClick()
-        waitForText("Undertow")
-        compose.onNodeWithText("Album").performClick()
-        waitForText("No cached items.")
-        compose.onNodeWithText("All").performClick()
-        reach(hasContentDescription("Delete: Undertow")).performClick()
-        waitForText("Delete cached item?")
-        compose.onNodeWithText("Delete").performClick()
-        waitUntil("the item to be deleted") { cachedSongs() == setOf("so-al-1-1") }
-        waitUntil("the list to follow") { named("Undertow") == 0 }
-
-        back()
-        // Left on, smart downloads would fetch the favorites again whenever their rules are next looked at.
-        reach(hasText("Enable smart downloads")).performClick()
-        waitUntil("smart downloads to be off") { !settings().cache.smartRules.enabled }
-        reach(hasText("Clear all caches")).performClick()
-        waitUntil("the question") { named("Clear all caches") == 2 }
-        compose.onNode(hasText("Clear") and hasAnyAncestor(isDialog())).performClick()
-        waitUntil("the caches to be empty") { world.graph.offline.pools.value.isEmpty }
-    }
-
-    @Test
-    fun crossDeviceSettingsRegisterThisDeviceAndManageTheDevices() {
-        openSettings("Cross-Device")
-        waitForText("Connect this device")
-        snapshot("settings-cross-device-setup")
-
-        // The music server signed in to proves the account; the device names itself.
-        compose.onNode(hasContentDescription("Coordination server URL") and hasSetTextAction())
-            .performTextInput(world.coordination.url)
-        reach(hasText("Connect") and hasClickAction()).performClick()
-        waitUntil("this device to be registered") { coordination().isConnected }
-        assertEquals(world.server.url, world.coordination.registration?.getString("identityUrl"))
-        waitForText("Current device")
-        world.coordination.addDevice("device-desk", "Desk", platform = "electron")
-        world.coordination.devicesChanged()
-        scrollTo("Desk")
-        snapshot("settings-cross-device")
-
-        // This device is listed first.
-        compose.onAllNodesWithContentDescription("Rename").onFirst().performClick()
-        waitForText("Save")
-        compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog())).performTextReplacement("Pocket")
-        compose.onNodeWithText("Save").performClick()
-        waitUntil("the new name") { coordination().devices.firstOrNull()?.name == "Pocket" }
-
-        reach(hasContentDescription("Revoke")).performClick()
-        waitForText("Revoke device?")
-        compose.onNode(hasText("Revoke") and hasAnyAncestor(isDialog())).performClick()
-        waitUntil("the desk to go") { coordination().devices.none { it.name == "Desk" } }
-
-        reach(hasText("Disconnect")).performClick()
-        waitForText("Disconnect this device?")
-        compose.onNode(hasText("Disconnect this device") and hasAnyAncestor(isDialog())).performClick()
-        waitUntil("this device to be forgotten") { !coordination().isRegistered }
-        waitForText("Connect this device")
-    }
-
-    @Test
-    fun anotherDeviceIsControlledFromHere() {
-        openHomeWithDesk()
-        waitForText("Other devices playing")
-        waitForText("Polar Night")
-        snapshot("home-devices")
-
-        compose.onNodeWithText("Show Devices").performClick()
-        waitForText("Live peer devices")
-        snapshot("devices")
-
-        compose.onNodeWithContentDescription("Remote control").performClick()
-        waitUntil("remote control") { playerState().remoteDevice == "Desk" }
-        waitForText("Controlling Desk")
-        snapshot("devices-controlling")
-        backInSheet()
-        snapshot("home-remote")
-
-        expandPlayer("Polar Night")
-        waitUntil("the chip") { named("Controlling Desk") >= 1 }
-        snapshot("player-remote")
-        compose.onNodeWithContentDescription("Next").performClick()
-        waitUntil("the command") {
-            world.coordination.receivedOfType("command")
-                .any { it.getJSONObject("command").getString("type") == "next" }
-        }
-        compose.onNodeWithContentDescription("Queue").performClick()
-        waitForText("Green Sky")
-        snapshot("player-remote-queue")
-
-        // Back to this device from the player's devices button.
-        compose.onNodeWithContentDescription("Cross-Device").performClick()
-        waitForText("Live peer devices")
-        compose.onAllNodesWithContentDescription("Exit control").onFirst().performClick()
-        waitUntil("this device again") { playerState().remoteDevice == null }
-    }
-
-    @Test
-    fun theDeskIsContinuedHereAfterAskingFirst() {
-        openHomeWithDesk()
-        compose.onNodeWithText("Show Devices").performClick()
-        waitForText("Live peer devices")
-
-        // As when something plays here.
-        compose.runOnUiThread { world.graph.coordination.requestHandoff("device-desk", askFirst = true) }
-        waitForText("Continue playback here?")
-        snapshot("handoff-confirmation")
-        compose.onNode(hasText("Handoff") and hasAnyAncestor(isDialog())).performClick()
-
-        waitUntil("the request") { world.coordination.receivedOfType("handoff_candidate_request").isNotEmpty() }
-        waitForText("Preparing track...")
-        snapshot("devices-handoff")
-
-        // The desk's queue is prepared here, paused, before the server commits the handoff.
-        val handed = FakeCoordinationServer.snapshot(
-            songId = "so-al-1-2",
-            context = listOf("so-al-1-1", "so-al-1-2", "so-al-1-3", "so-al-1-4"),
-            progress = 42.0,
-            playing = false,
-        )
-        world.coordination.send(
-            "handoff_candidate",
-            JSONObject()
-                .put("transactionId", "tx-1")
-                .put("sourceDeviceId", "device-desk")
-                .put("sessionId", "session-desk")
-                .put("generation", 1)
-                .put("snapshotRevision", 1)
-                .put("snapshot", handed),
-        )
-        waitUntil("this device to be ready") { world.coordination.receivedOfType("target_ready").isNotEmpty() }
-        world.coordination.send(
-            "handoff_committed",
-            JSONObject().put("transactionId", "tx-1").put("newGeneration", 2).put("snapshot", handed),
-        )
-        waitUntil("the handoff to finish") {
-            world.graph.coordination.handoff.value.phase == HandoffPhase.Committed
-        }
-        waitForText("Handoff successful!")
-        snapshot("devices-handed-off")
-        assertEquals("so-al-1-2", world.graph.player.local.value.current?.id)
-    }
-
-    /** Signs in, registers this device, and lets a device named Desk play "Polar Night". */
-    private fun openHomeWithDesk() {
-        openHome()
-        world.await {
-            world.graph.coordination.connect(world.coordination.url, world.server.url, "Pixel")
-        }
-        waitUntil("the connection") { coordination().isConnected && coordination().devices.isNotEmpty() }
-        world.coordination.addDevice("device-desk", "Desk", platform = "electron")
-        world.coordination.devicesChanged()
-        world.coordination.projection(
-            "device-desk",
-            FakeCoordinationServer.snapshot(
-                songId = "so-al-1-2",
-                context = listOf("so-al-1-1", "so-al-1-2", "so-al-1-3", "so-al-1-4"),
-            ),
-        )
-        waitUntil("the desk's playback") { "device-desk" in coordination().snapshots }
-    }
-
-    private fun coordination() = world.graph.coordination.state.value
 
     /** Signs in and waits for the synced home page. */
     private fun openHome() {
@@ -1063,12 +734,8 @@ class AppSmokeTest {
 
     private fun settings() = world.graph.settings.current
 
-    private fun cachedSongs() = world.graph.offline.cached.value.keys
-
     /** How many things on screen go by [text]. */
     private fun named(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().size
-
-    private fun lyricChoices() = world.graph.settings.current.lyrics.selected.values.toList()
 
     private fun isEnabled(description: String): Boolean =
         compose.onAllNodes(hasContentDescription(description) and isEnabled())

@@ -22,8 +22,8 @@ struct PlaylistDetailView: View {
     @Environment(NetworkMonitor.self) private var network
     @Environment(PlayerStore.self) private var player
     @Environment(PlaylistsStore.self) private var playlists
-    @Environment(SessionStore.self) private var session
     @Environment(Router.self) private var router
+    @Environment(SessionStore.self) private var session
     @Environment(Localizer.self) private var t
     @Environment(\.themeContext) private var theme
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -75,10 +75,12 @@ struct PlaylistDetailView: View {
                         .listRowInsets(EdgeInsets())
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color.clear)
-                    playButtons(playlist)
-                        .listRowInsets(EdgeInsets(top: 8, leading: margin, bottom: 12, trailing: margin))
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
+                    if sizeClass != .regular {
+                        playButtons(playlist)
+                            .listRowInsets(EdgeInsets(top: 8, leading: margin, bottom: 12, trailing: margin))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                    }
                     songRows(playlist)
                     footer
                 }
@@ -112,6 +114,7 @@ struct PlaylistDetailView: View {
             .artworkPalette(coverArt, into: $palette)
             .detailBand(palette, headerHeight: headerHeight)
             .themedBackground()
+            .padPageTitle(playlist?.name)
             .scrollRevealedTitle(
                 playlist?.name ?? "",
                 threshold: sizeClass == .regular ? 200 : 290,
@@ -155,8 +158,11 @@ struct PlaylistDetailView: View {
             drawsBand: false
         ) {
             ArtworkImage(id: coverArt, size: .large, cornerRadius: Layout.artworkRadius, placeholder: "music.note.list")
+                .detailZoomDestination(.playlist(playlistId), cornerRadius: Layout.artworkRadius)
         } subtitle: {
             description(playlist)
+        } actions: {
+            playButtons(playlist)
         }
     }
 
@@ -260,20 +266,6 @@ struct PlaylistDetailView: View {
                         isLast: index == songs.count - 1
                     ) {
                         play(playlist, startingAt: index, shuffle: false)
-                    }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        if isOwned {
-                            // The row stays until the removal is confirmed.
-                            Button {
-                                router.playlistSongRemoval = PlaylistSongRemoval(
-                                    playlistId: playlist.id,
-                                    indexes: [index]
-                                )
-                            } label: {
-                                Label(t("options.playlist.removeSong"), systemImage: "minus.circle")
-                            }
-                            .tint(.red)
-                        }
                     }
                     .listRowBackground(Color.clear)
                     .tag(SongRowTag(position: index))

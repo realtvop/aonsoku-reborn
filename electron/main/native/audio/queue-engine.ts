@@ -14,10 +14,11 @@ export type DesktopQueueContentsReason =
   NativeAudioEvents["queueContentsChanged"]["reason"];
 
 export interface DesktopQueueEngineDelegate {
+  /** An undefined autoplay preference preserves the player's playback intent. */
   queueEngineLoadSong(
     engine: DesktopQueueEngine,
     song: NativeQueueSong,
-    autoplay: boolean,
+    autoplay?: boolean,
     startTime?: number,
   ): void | Promise<void>;
   queueEngineDidAdvanceTo(
@@ -174,7 +175,7 @@ export class DesktopQueueEngine {
     if (previousSongId !== (song?.id ?? null)) {
       if (!song) return;
 
-      await this.delegate?.queueEngineLoadSong(this, song, true, undefined);
+      await this.delegate?.queueEngineLoadSong(this, song);
       await this.delegate?.queueEngineDidAdvanceTo(
         this,
         this.currentIndex,
@@ -254,17 +255,23 @@ export class DesktopQueueEngine {
 
     this.isInUserQueue = false;
     this.currentIndex = index;
+    await this.#notifyAdvance("skip", startTime);
+  }
 
-    const song = this.currentSong;
-    if (!song) return;
+  async playUserQueueAtIndex(index: number, startTime?: number): Promise<void> {
+    if (!isValidIndex(index, this.userQueue)) return;
+    if (this.isInUserQueue && index === 0 && startTime === undefined) return;
 
-    await this.delegate?.queueEngineLoadSong(this, song, true, startTime);
-    await this.delegate?.queueEngineDidAdvanceTo(
-      this,
-      this.currentIndex,
-      song.id,
-      "skip",
-    );
+    if (!this.isInUserQueue && this.currentSong) {
+      this.#pushShuffleHistory(this.currentSong.id);
+    }
+    const skipped = this.userQueue.slice(0, index);
+    for (const song of skipped) this.#pushShuffleHistory(song.id);
+    this.playedUserQueueHistory = [...this.playedUserQueueHistory, ...skipped];
+    this.userQueue = this.userQueue.slice(index);
+    this.isInUserQueue = true;
+    await this.#notifyAdvance("skip", startTime);
+    await this.delegate?.queueEngineDidChangeContents(this, "queue-edit");
   }
 
   async handleEnded(): Promise<void> {
@@ -459,11 +466,14 @@ export class DesktopQueueEngine {
     this.#reshuffleForWrap(lastPlayedId);
   }
 
-  async #notifyAdvance(reason: DesktopQueueAdvanceReason): Promise<void> {
+  async #notifyAdvance(
+    reason: DesktopQueueAdvanceReason,
+    startTime?: number,
+  ): Promise<void> {
     const song = this.currentSong;
     if (!song) return;
 
-    await this.delegate?.queueEngineLoadSong(this, song, true, undefined);
+    await this.delegate?.queueEngineLoadSong(this, song, undefined, startTime);
     await this.delegate?.queueEngineDidAdvanceTo(
       this,
       this.currentIndex,
