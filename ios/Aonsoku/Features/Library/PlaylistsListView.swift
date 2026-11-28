@@ -139,6 +139,7 @@ struct PlaylistRow: View {
                         cornerRadius: Layout.rowArtworkRadius,
                         placeholder: "music.note.list"
                     )
+                    .detailZoomSource(.playlist(playlist.id), cornerRadius: Layout.rowArtworkRadius)
                     .frame(width: 48, height: 48)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(playlist.name)

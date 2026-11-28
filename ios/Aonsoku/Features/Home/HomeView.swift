@@ -475,6 +475,7 @@ private struct FeaturedCard: View {
             NavigationLink(value: AppRoute.album(album)) {
                 HStack(spacing: padding) {
                     ArtworkImage(id: album.coverArt, cornerRadius: 8)
+                        .detailZoomSource(.album(album.id), cornerRadius: 8)
                         .frame(width: height - padding * 2, height: height - padding * 2)
                         .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
                     VStack(alignment: .leading, spacing: 2) {

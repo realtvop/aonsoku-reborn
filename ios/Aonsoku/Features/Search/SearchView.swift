@@ -242,6 +242,7 @@ private struct AlbumResultRow: View {
             NavigationLink(value: AppRoute.album(album)) {
                 HStack(spacing: 12) {
                     ArtworkImage(id: album.coverArt, size: .small, cornerRadius: Layout.rowArtworkRadius)
+                        .detailZoomSource(.album(album.id), cornerRadius: Layout.rowArtworkRadius)
                         .frame(width: 44, height: 44)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 4) {

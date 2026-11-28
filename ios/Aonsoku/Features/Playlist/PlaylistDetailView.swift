@@ -144,6 +144,7 @@ struct PlaylistDetailView: View {
             drawsBand: false
         ) {
             ArtworkImage(id: coverArt, size: .large, cornerRadius: Layout.artworkRadius, placeholder: "music.note.list")
+                .detailZoomDestination(.playlist(playlistId), cornerRadius: Layout.artworkRadius)
         } subtitle: {
             description(playlist)
         } actions: {

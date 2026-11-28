@@ -340,6 +340,7 @@ private struct LatestReleaseCard: View {
             NavigationLink(value: AppRoute.album(album)) {
                 HStack(spacing: 14) {
                     ArtworkImage(id: album.coverArt, cornerRadius: Layout.artworkRadius)
+                        .detailZoomSource(.album(album.id), cornerRadius: Layout.artworkRadius)
                         .frame(width: 88)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(t("native.artist.latestRelease"))

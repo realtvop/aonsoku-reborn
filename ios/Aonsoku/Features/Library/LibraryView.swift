@@ -103,6 +103,7 @@ struct LibraryView: View {
                                         cornerRadius: Layout.rowArtworkRadius,
                                         placeholder: "music.note.list"
                                     )
+                                    .detailZoomSource(.playlist(playlist.id), cornerRadius: Layout.rowArtworkRadius)
                                     .frame(width: 44, height: 44)
                                 }
                             }

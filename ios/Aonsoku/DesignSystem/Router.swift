@@ -55,7 +55,7 @@ enum AppRoute: Hashable {
 
     /// The sidebar category a link to this route selects instead of pushing.
     /// Playlist links push like album links, so they keep the native Back
-    /// button and the swipe back.
+    /// button, the swipe back and the artwork zoom from their tile.
     var sidebarDestination: AppTab? {
         switch self {
         case .artists: .artists
@@ -160,9 +160,9 @@ final class Router {
         Binding(get: { self.path(for: tab) }, set: { path in
             let previous = self.path(for: tab)
             if let route = path.last, path.count == previous.count + 1,
-               path.dropLast().elementsEqual(previous),
-               self.openSidebarDestination(route.sidebarDestination, from: tab) {
-                return
+               path.dropLast().elementsEqual(previous) {
+                if self.openSidebarDestination(route.sidebarDestination, from: tab) { return }
+                DetailZoom.noteLinkPush(route)
             }
             self.paths[tab] = path
         })

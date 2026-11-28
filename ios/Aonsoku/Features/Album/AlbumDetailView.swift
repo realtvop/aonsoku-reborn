@@ -183,6 +183,7 @@ struct AlbumDetailView: View {
 
     private func cover(_ album: Album) -> some View {
         ArtworkImage(id: album.coverArt, size: .large, cornerRadius: 10)
+            .detailZoomDestination(.album(albumId), cornerRadius: 10)
             .shadow(color: .black.opacity(0.22), radius: 20, y: 10)
     }
 

@@ -170,6 +170,16 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   regular 20pt tinted artist links, and genre/year badges. Artist and genre
   navigation use plain buttons without disclosure arrows. The shared capsule
   Liquid Glass playback row and its Shuffle/Favorite actions stay below.
+  On iOS 18+, album and playlist links open their page with UIKit's zoom
+  transition out of the tapped artwork (`DetailZoomTransition.swift`).
+  `detailZoomSource` and `detailZoomDestination` put transparent anchors
+  behind tile/row artwork and the page cover. `Router.binding(for:)` records
+  each link push; `UINavigationController` push/`setViewControllers` hooks
+  attach `.zoom` to the hosting controller SwiftUI pushes, and its
+  `alignmentRectProvider` lines the page cover up with the artwork (the whole
+  page zooms when the cover is not half visible). A `UIWindow.sendEvent` hook
+  keeps the last touch to choose between tiles of the same album. Menu and
+  other programmatic navigation pushes normally, as does iOS 16/17.
   ThemeColor tokens resolve through environment-reading foreground/fill/background
   modifiers on all systems; custom ShapeStyle conformance is limited to iOS 17+.
   Keep new screens on the `ThemeColor`, `displayFont` and `ThemedForm`

@@ -168,6 +168,7 @@ struct AlbumTile: View {
             NavigationLink(value: AppRoute.album(album)) {
                 VStack(alignment: .leading, spacing: 8) {
                     ArtworkImage(id: album.coverArt, cornerRadius: Layout.artworkRadius)
+                        .detailZoomSource(.album(album.id), cornerRadius: Layout.artworkRadius)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 4) {
                             Text(album.name)
@@ -215,6 +216,7 @@ struct PlaylistTile: View {
             NavigationLink(value: AppRoute.playlist(id: playlist.id)) {
                 VStack(alignment: .leading, spacing: 8) {
                     ArtworkImage(id: playlist.coverArt, cornerRadius: Layout.artworkRadius, placeholder: "music.note.list")
+                        .detailZoomSource(.playlist(playlist.id), cornerRadius: Layout.artworkRadius)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(playlist.name)
                             .font(.subheadline.weight(.semibold))
