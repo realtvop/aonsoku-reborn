@@ -150,7 +150,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 search.userInfo = AppTab.search
                 tabs[.search] = search
                 controller.compactTabIdentifiers = [home.identifier, library.identifier, search.identifier]
-                controller.tabs = [home, library, libraryGroup, playlistsGroup, currentPageTab, search]
+                controller.tabs = [search, home, library, libraryGroup, playlistsGroup, currentPageTab]
 
                 let accountHost = makeHost(SidebarAccountBar())
                 accountHost.sizingOptions = .intrinsicContentSize

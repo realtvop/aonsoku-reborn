@@ -209,12 +209,13 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   mode, the active sidebar category or playlist appears immediately before
   Search. A pushed page uses that slot for a temporary title tab with the
   existing stack.
-  The open sidebar hides the Library overview row and shows Library categories
+  The open sidebar starts with Search and Home, followed by Library categories
   and Playlists, including Create Playlist, playlist context menus and swipe
-  actions for owned playlists. The sidebar's Edit mode orders and hides the
-  Library categories (UIKit `allowsHiding` tabs in a reorderable group on
-  iOS 26+, an `EditButton` list before). `ContentSettings.libraryOrder` and
-  `hiddenLibraryCategories` store that layout (Radio keeps `hideRadiosSection`);
+  actions for owned playlists. It hides the Library overview row. The sidebar's
+  Edit mode orders and hides Library categories (UIKit `allowsHiding` tabs in a
+  reorderable group on iOS 26+, an `EditButton` list before).
+  `ContentSettings.libraryOrder` and `hiddenLibraryCategories` store that layout
+  (Radio keeps `hideRadiosSection`);
   the app's settings override UIKit's own saved customization, and the Library
   overview follows them too. Opening the sidebar from the Library overview root
   selects the last kept Library category, or the first one. A category shown
@@ -236,8 +237,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   At regular iPad width, manual tab selection resets both the previous and
   newly selected tab paths to root.
   Only the selected stack publishes the artwork destination. `SearchView`
-  owns its query and native `searchable` field. Typing debounces and submitting
-  searches immediately.
+  owns its query and search field. Typing debounces and submitting searches
+  immediately.
   `MainTabView` hosts `PadNavigationChromeState` outside the navigation stacks,
   and `PadTabBarController` ignores SwiftUI safe-area insets with clear
   container backgrounds so content fills the full viewport. At regular iPad
@@ -253,10 +254,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   underneath the sidebar. Top-bar mode hides root and list
   titles and subtitles while keeping `AccountButton` on root pages. Opening the
   sidebar draws a leading Poppins heading over the existing navigation band
-  for Home, Search and Library lists (`PadTabBarController` observes the active
+  for Home and Library lists (`PadTabBarController` observes the active
   `UINavigationBar` frame and normalizes transient top-bar offsets so the
   heading aligns on first open). The heading follows the scroll offset
   out of view without changing the scroll layout when sidebar visibility changes.
+  At regular iPad width, Search shows a full-width search field with no page
+  heading.
   Account access moves to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
   iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses

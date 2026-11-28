@@ -161,8 +161,8 @@ private struct LegacyPadSidebar: View {
         WithPerceptionTracking {
             // Rows aren't selected while editing, and no selection circles appear.
             List(selection: isEditing ? nil : selection) {
-                Label(t("sidebar.home"), systemImage: "house.fill").tag(AppTab.home)
                 Label(t("sidebar.miniSearch"), systemImage: "magnifyingglass").tag(AppTab.search)
+                Label(t("sidebar.home"), systemImage: "house.fill").tag(AppTab.home)
                 Section(t("sidebar.library")) {
                     if isEditing {
                         editableCategories

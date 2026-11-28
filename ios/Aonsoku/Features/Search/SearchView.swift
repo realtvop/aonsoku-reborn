@@ -119,7 +119,6 @@ struct SearchView: View {
                 }
             }
         }
-        .padSidebarPageHeading(t("sidebar.miniSearch"))
         .listStyle(.plain)
         .scrollDismissesKeyboard(.immediately)
         .loadStates(phase, isEmpty: results?.isEmpty ?? true) {
@@ -202,7 +201,6 @@ private struct BrowseGenres: View {
                     .padding(.bottom, 24)
                 }
             }
-            .padSidebarPageHeading(t("sidebar.miniSearch"))
             .scrollDismissesKeyboard(.immediately)
             .overlay {
                 WithPerceptionTracking {
