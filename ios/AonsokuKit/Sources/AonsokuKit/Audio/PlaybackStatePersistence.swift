@@ -103,6 +103,9 @@ class PlaybackStatePersistence {
     }
 
     private func saveProgressIfNeeded() {
+        // A timer event that was already due when `finish()` saved still
+        // arrives after it.
+        guard stateProvider != nil else { return }
         let progress = pendingProgress
         guard abs(progress - lastSavedProgress) > 0.5 else { return }
         lastSavedProgress = progress
