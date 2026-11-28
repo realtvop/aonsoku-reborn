@@ -166,7 +166,7 @@ private struct MacSectionStack: View {
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationStack(path: router.sectionPath) {
+            NavigationStack(path: router.sectionPath(for: section)) {
                 MacSectionRoot(section: section)
                     .appDestinations()
             }

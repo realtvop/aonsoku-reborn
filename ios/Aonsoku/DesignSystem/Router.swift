@@ -306,11 +306,15 @@ final class Router {
     /// The selected section's stack, for its `NavigationStack`. Popping
     /// through it, as the stack's own gestures do, keeps the pages for
     /// Forward; pushing anything else forgets them.
-    var sectionPath: Binding<[AppRoute]> {
-        let section = section
-        return Binding(
+    var sectionPath: Binding<[AppRoute]> { sectionPath(for: section) }
+
+    /// The stack of `section`, for the stack that shows it. A section that
+    /// is no longer selected keeps its pages: SwiftUI empties the path of a
+    /// stack it takes down.
+    func sectionPath(for section: SidebarSection) -> Binding<[AppRoute]> {
+        Binding(
             get: { self.sectionPaths[section] ?? [] },
-            set: { self.setPath($0, in: section) }
+            set: { if section == self.section { self.setPath($0, in: section) } }
         )
     }
 
