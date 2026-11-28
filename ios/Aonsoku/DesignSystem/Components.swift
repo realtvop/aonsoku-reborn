@@ -17,6 +17,7 @@ enum Layout {
     static let artworkRadius: CGFloat = 6
     /// Covers in rows.
     static let rowArtworkRadius: CGFloat = 5
+    static let sidebarArtworkSize: CGFloat = 24
 }
 
 extension View {

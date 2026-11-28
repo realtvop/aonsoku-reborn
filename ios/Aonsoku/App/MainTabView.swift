@@ -104,9 +104,17 @@ struct MainTabView: View {
                             }
                             Section {
                                 ForEach(playlists.playlists) { playlist in
-                                    Label(playlist.name, systemImage: "music.note.list")
-                                        .contextMenu { PlaylistMenuItems(playlist: playlist) }
-                                        .tag(AppTab.playlist(id: playlist.id))
+                                    Label {
+                                        Text(playlist.name)
+                                    } icon: {
+                                        ArtworkImage(
+                                            id: playlist.coverArt, size: .small,
+                                            cornerRadius: Layout.rowArtworkRadius, placeholder: "music.note.list"
+                                        )
+                                        .frame(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
+                                    }
+                                    .contextMenu { PlaylistMenuItems(playlist: playlist) }
+                                    .tag(AppTab.playlist(id: playlist.id))
                                 }
                             } header: {
                                 HStack {

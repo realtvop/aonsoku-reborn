@@ -52,6 +52,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private var hosts: [AppTab: TabHost] = [:]
         private let libraryGroup = Coordinator.makeGroup("section.library")
         private let playlistsGroup = Coordinator.makeGroup("section.playlists")
+        private var loadingPlaylistCovers: Set<String> = []
         private var lastSidebarTab: UITab?
         private let currentPageContainer = UIViewController()
         private var currentPageHost: AppTab?
@@ -111,6 +112,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
         func update(_ controller: UITabBarController, from configuration: PadTabBarController) {
             self.controller = controller
             let languageChanged = self.configuration.language != configuration.language
+            let previousPlaylists = self.configuration.playlists
             self.configuration = configuration
             isSynchronizing = true
             defer { isSynchronizing = false }
@@ -139,6 +141,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 sidebarBottomBarHost = accountHost
             }
             updateSidebarItems(languageChanged: languageChanged)
+            refreshChangedPlaylistCovers(in: controller.sidebar, previous: previousPlaylists)
             updateAccessory(in: controller)
             updateHomeChrome(in: controller)
             synchronizeSelection(in: controller, from: configuration.selectedTab)
@@ -606,6 +609,66 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private func playlist(for tab: UITab) -> Playlist? {
             guard case let .playlist(id)? = tab.userInfo as? AppTab else { return nil }
             return configuration.playlists.first { $0.id == id }
+        }
+
+        func tabBarController(
+            _ tabBarController: UITabBarController, sidebar: UITabBarController.Sidebar,
+            itemFor request: UITabSidebarItem.Request
+        ) -> UITabSidebarItem {
+            let item = UITabSidebarItem(request: request)
+            configurePlaylistCover(for: item)
+            return item
+        }
+
+        func tabBarController(
+            _ tabBarController: UITabBarController, sidebar: UITabBarController.Sidebar,
+            update item: UITabSidebarItem
+        ) {
+            configurePlaylistCover(for: item)
+        }
+
+        private func configurePlaylistCover(for item: UITabSidebarItem) {
+            guard case .tab(let tab) = item.content, let playlist = playlist(for: tab) else { return }
+            var content = item.defaultContentConfiguration()
+            let size = CGSize(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
+            content.imageProperties.reservedLayoutSize = size
+            content.imageProperties.maximumSize = size
+            if let id = playlist.coverArt {
+                let artwork = configuration.app.artwork
+                if let image = artwork.cachedImage(for: id, size: .small) {
+                    content.image = image.withRenderingMode(.alwaysOriginal)
+                    content.imageProperties.cornerRadius = Layout.rowArtworkRadius
+                } else {
+                    loadPlaylistCover(id, artwork: artwork)
+                }
+            }
+            item.contentConfiguration = content
+        }
+
+        private func loadPlaylistCover(_ id: String, artwork: ArtworkProvider) {
+            guard loadingPlaylistCovers.insert(id).inserted else { return }
+            Task { [weak self] in
+                let image = await artwork.image(for: id, size: .small)
+                guard let self else { return }
+                loadingPlaylistCovers.remove(id)
+                guard image != nil, let sidebar = controller?.sidebar else { return }
+                for playlist in configuration.playlists where playlist.coverArt == id {
+                    if let tab = tabs[.playlist(id: playlist.id)] {
+                        sidebar.reconfigureItem(for: tab)
+                    }
+                }
+            }
+        }
+
+        private func refreshChangedPlaylistCovers(in sidebar: UITabBarController.Sidebar, previous: [Playlist]) {
+            let playlists = configuration.playlists
+            guard previous != playlists else { return }
+            let previousByID = Dictionary(previous.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            for playlist in playlists {
+                guard let old = previousByID[playlist.id], old.coverArt != playlist.coverArt,
+                      let tab = tabs[.playlist(id: playlist.id)] else { continue }
+                sidebar.reconfigureItem(for: tab)
+            }
         }
 
         func tabBarController(

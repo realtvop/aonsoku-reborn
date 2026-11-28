@@ -217,7 +217,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   On iOS 16–18, regular-width iPad uses `NavigationSplitView` with matching
   sections, while iPhones and compact iPad windows use classic tabs with
   layout-only mini-player insets.
-  In both sidebars, top-level Library links select the corresponding row.
+  Both iPad sidebars show playlist cover thumbnails from the shared artwork
+  cache, with a playlist symbol when artwork is unavailable. Top-level Library
+  links select the corresponding row.
   Back from the destination root restores the source stack until manual tab
   selection clears that history. Playlist links push onto the current stack
   like album links, keeping the native Back button, the swipe back and the
