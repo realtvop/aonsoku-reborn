@@ -27,20 +27,38 @@ extension View {
     /// this artwork with its own cover lined up on it, as the mini player
     /// grows into Now Playing. Earlier systems than iOS 18 push as before.
     func detailZoomSource(_ key: DetailZoomKey, cornerRadius: CGFloat) -> some View {
-        background {
-            if DetailZoom.isSupported {
-                DetailZoomAnchor(role: .source, key: key, cornerRadius: cornerRadius)
-            }
-        }
+        modifier(DetailZoomSourceModifier(key: key, cornerRadius: cornerRadius))
     }
 
     /// Marks the cover that the zoom into `key`'s page lands on.
     func detailZoomDestination(_ key: DetailZoomKey, cornerRadius: CGFloat) -> some View {
         background {
             if DetailZoom.isSupported {
-                DetailZoomAnchor(role: .destination, key: key, cornerRadius: cornerRadius)
+                DetailZoomAnchor(role: .destination, key: key, cornerRadius: cornerRadius, setArtworkHidden: nil)
             }
         }
+    }
+}
+
+private struct DetailZoomSourceModifier: ViewModifier {
+    let key: DetailZoomKey
+    let cornerRadius: CGFloat
+    /// Hidden while the page zooms back into this artwork, so the artwork
+    /// does not show twice while the page is dragged away from it.
+    @State private var isArtworkHidden = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isArtworkHidden ? 0 : 1)
+            .background {
+                if DetailZoom.isSupported {
+                    DetailZoomAnchor(role: .source, key: key, cornerRadius: cornerRadius) { hidden in
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) { isArtworkHidden = hidden }
+                    }
+                }
+            }
     }
 }
 
@@ -72,6 +90,8 @@ private final class DetailZoomAnchorView: UIView {
 
     var role = Role.source
     var key: DetailZoomKey?
+    /// Hides or shows the SwiftUI artwork in front of a source anchor.
+    var setArtworkHidden: ((Bool) -> Void)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -90,6 +110,7 @@ private struct DetailZoomAnchor: UIViewRepresentable {
     let role: DetailZoomAnchorView.Role
     let key: DetailZoomKey
     let cornerRadius: CGFloat
+    let setArtworkHidden: ((Bool) -> Void)?
 
     func makeUIView(context: Context) -> DetailZoomAnchorView {
         let view = DetailZoomAnchorView()
@@ -103,6 +124,7 @@ private struct DetailZoomAnchor: UIViewRepresentable {
         view.role = role
         view.key = key
         view.layer.cornerRadius = cornerRadius
+        view.setArtworkHidden = setArtworkHidden
     }
 }
 
@@ -116,18 +138,24 @@ private struct DetailZoomAnchor: UIViewRepresentable {
 final class DetailZoomTransitions {
     static let shared = DetailZoomTransitions()
 
-    /// A zoom from one artwork into one page.
+    /// A zoom from one artwork into one page, and back.
     private final class Zoom {
         let key: DetailZoomKey
         weak var source: DetailZoomAnchorView?
+        /// Where the artwork was, in window coordinates, to find it again
+        /// after a list recreated its view.
+        var sourceFrame: CGRect
 
-        init(key: DetailZoomKey, source: DetailZoomAnchorView) {
+        init(key: DetailZoomKey, source: DetailZoomAnchorView, sourceFrame: CGRect) {
             self.key = key
             self.source = source
+            self.sourceFrame = sourceFrame
         }
     }
 
     private let anchors = NSHashTable<DetailZoomAnchorView>.weakObjects()
+    /// Pages that opened with the zoom and keep it until they are popped.
+    private let zoomedPages = NSHashTable<UIViewController>.weakObjects()
     private var pendingPush: (key: DetailZoomKey, time: CFTimeInterval)?
     private var lastTouch: (point: CGPoint, time: CFTimeInterval)?
     private weak var lastTouchWindow: UIWindow?
@@ -150,21 +178,43 @@ final class DetailZoomTransitions {
     }
 
     /// Attaches the zoom to the page a link is pushing.
-    fileprivate func willPush(_ page: UIViewController, onto navigationController: UINavigationController) {
+    fileprivate func willPush(
+        _ page: UIViewController, onto navigationController: UINavigationController, animated: Bool
+    ) {
+        if zoomedPages.contains(page) {
+            // A page pushed again starts without its earlier zoom.
+            zoomedPages.remove(page)
+            page.preferredTransition = nil
+        }
         guard let pending = pendingPush else { return }
         pendingPush = nil
-        guard CACurrentMediaTime() - pending.time < 1,
+        guard animated, CACurrentMediaTime() - pending.time < 1,
               let sourceController = navigationController.topViewController, sourceController !== page,
               let container = sourceController.viewIfLoaded,
               let source = tappedSource(for: pending.key, in: container)
         else { return }
-        page.preferredTransition = transition(Zoom(key: pending.key, source: source))
+        page.preferredTransition = transition(
+            Zoom(key: pending.key, source: source.anchor, sourceFrame: source.frame)
+        )
+        zoomedPages.add(page)
+    }
+
+    /// SwiftUI clears the transition of the pages it pushes, on later
+    /// updates too. A page that opened with the zoom keeps it, so that it
+    /// zooms back into its artwork when popped.
+    fileprivate func keepsTransition(of page: UIViewController) -> Bool {
+        zoomedPages.contains(page)
     }
 
     private func transition(_ zoom: Zoom) -> UIViewController.Transition {
         let options = UIViewController.Transition.ZoomOptions()
         options.alignmentRectProvider = { context in
             self.coverFrame(for: zoom.key, in: context.zoomedViewController)
+        }
+        // Swiping back from the edge zooms the page back into its artwork. A
+        // vertical drag keeps scrolling the page and pulling to refresh.
+        options.interactiveDismissShouldBegin = { context in
+            context.willBegin && abs(context.velocity.dy) <= abs(context.velocity.dx)
         }
         return .zoom(options: options) { context in
             self.sourceView(for: zoom, in: context)
@@ -174,10 +224,53 @@ final class DetailZoomTransitions {
     private func sourceView(
         for zoom: Zoom, in context: UIViewController.Transition.ZoomSourceViewProviderContext
     ) -> UIView? {
-        guard let source = zoom.source, let container = context.sourceViewController.viewIfLoaded,
-              source.isDescendant(of: container)
-        else { return nil }
+        guard let container = context.sourceViewController.viewIfLoaded else { return nil }
+        let page = context.zoomedViewController
+        guard let coordinator = page.transitionCoordinator,
+              coordinator.viewController(forKey: .from) === page
+        else {
+            return zoom.source.flatMap { $0.isDescendant(of: container) ? $0 : nil }
+        }
+        guard let source = returningSource(for: zoom, in: container) else { return nil }
+        hideArtwork(of: source, during: coordinator, in: container)
         return source
+    }
+
+    /// The artwork a page zooms back into: the one it opened from, or the
+    /// same item's artwork nearest to where that was, when a list recreated
+    /// its view in the meantime.
+    private func returningSource(for zoom: Zoom, in container: UIView) -> DetailZoomAnchorView? {
+        let candidates = anchors(.source, for: zoom.key, in: container)
+        if let source = zoom.source, candidates.contains(where: { $0 === source }) {
+            // The page shrinks on its own when the artwork is out of sight.
+            return source.window == nil || Self.visibleFrame(of: source) != nil ? source : nil
+        }
+        let nearest = candidates
+            .compactMap { anchor in Self.visibleFrame(of: anchor).map { (anchor: anchor, frame: $0) } }
+            .min { first, second in
+                Self.distance(between: first.frame, and: zoom.sourceFrame)
+                    < Self.distance(between: second.frame, and: zoom.sourceFrame)
+            }
+        zoom.source = nearest?.anchor
+        if let nearest { zoom.sourceFrame = nearest.frame }
+        return nearest?.anchor
+    }
+
+    /// UIKit hides the anchor during the transition, but the anchor is
+    /// transparent: hide the artwork in front of it until the page is gone
+    /// or the swipe back is cancelled.
+    private func hideArtwork(
+        of source: DetailZoomAnchorView, during coordinator: UIViewControllerTransitionCoordinator,
+        in container: UIView
+    ) {
+        guard let setArtworkHidden = source.setArtworkHidden else { return }
+        setArtworkHidden(true)
+        let isQueued = coordinator.animate(alongsideTransition: nil) { _ in
+            setArtworkHidden(false)
+            // Show the artwork in the frame that removes the page.
+            container.layoutIfNeeded()
+        }
+        if !isQueued { setArtworkHidden(false) }
     }
 
     /// The page's cover in the page's own coordinates, which UIKit lines up
@@ -196,23 +289,25 @@ final class DetailZoomTransitions {
 
     /// The artwork the user tapped. Several links on a page can open the
     /// same album, so the touch decides between them.
-    private func tappedSource(for key: DetailZoomKey, in container: UIView) -> DetailZoomAnchorView? {
+    private func tappedSource(
+        for key: DetailZoomKey, in container: UIView
+    ) -> (anchor: DetailZoomAnchorView, frame: CGRect)? {
         let visible = anchors(.source, for: key, in: container).compactMap { anchor in
             Self.visibleFrame(of: anchor).map { (anchor: anchor, frame: $0) }
         }
         if let touch = lastTouch, CACurrentMediaTime() - touch.time < 1.5 {
             let touched = visible.filter { $0.anchor.window === lastTouchWindow }
             if let hit = touched.first(where: { $0.frame.insetBy(dx: -4, dy: -4).contains(touch.point) }) {
-                return hit.anchor
+                return hit
             }
             // A card links from beside its artwork too.
             let nearest = touched.min { first, second in
                 Self.distance(from: touch.point, to: first.frame) < Self.distance(from: touch.point, to: second.frame)
             }
-            if let nearest { return nearest.anchor }
+            if let nearest { return nearest }
         }
         // Without a touch (from a keyboard, say), only a single artwork is unambiguous.
-        return visible.count == 1 ? visible[0].anchor : nil
+        return visible.count == 1 ? visible[0] : nil
     }
 
     private func anchors(
@@ -228,6 +323,10 @@ final class DetailZoomTransitions {
         return frame.isNull || frame.isEmpty ? nil : frame
     }
 
+    private static func distance(between first: CGRect, and second: CGRect) -> CGFloat {
+        hypot(first.midX - second.midX, first.midY - second.midY)
+    }
+
     private static func distance(from point: CGPoint, to rect: CGRect) -> CGFloat {
         let dx = max(rect.minX - point.x, 0, point.x - rect.maxX)
         let dy = max(rect.minY - point.y, 0, point.y - rect.maxY)
@@ -236,8 +335,9 @@ final class DetailZoomTransitions {
 
     // MARK: Hooks
 
-    /// SwiftUI creates and pushes the pages, and links do not report where
-    /// they were tapped, so pushes and touches are observed at the UIKit level.
+    /// SwiftUI creates, configures and pushes the pages, and links do not
+    /// report where they were tapped, so pushes, touches and transition
+    /// changes are observed at the UIKit level.
     private func installIfNeeded() {
         guard !isInstalled else { return }
         isInstalled = true
@@ -252,6 +352,11 @@ final class DetailZoomTransitions {
             #selector(UINavigationController.aonsoku_setViewControllers(_:animated:))
         )
         Self.exchange(UIWindow.self, #selector(UIWindow.sendEvent(_:)), #selector(UIWindow.aonsoku_sendEvent(_:)))
+        Self.exchange(
+            UIViewController.self,
+            #selector(setter: UIViewController.preferredTransition),
+            #selector(UIViewController.aonsoku_setPreferredTransition(_:))
+        )
     }
 
     private static func exchange(_ type: AnyClass, _ original: Selector, _ replacement: Selector) {
@@ -274,8 +379,8 @@ extension UINavigationController {
     /// Exchanged with `pushViewController(_:animated:)`, so calling it runs
     /// the original.
     @objc fileprivate dynamic func aonsoku_pushViewController(_ viewController: UIViewController, animated: Bool) {
-        if #available(iOS 18.0, *), animated {
-            DetailZoomTransitions.shared.willPush(viewController, onto: self)
+        if #available(iOS 18.0, *) {
+            DetailZoomTransitions.shared.willPush(viewController, onto: self, animated: animated)
         }
         aonsoku_pushViewController(viewController, animated: animated)
     }
@@ -283,12 +388,22 @@ extension UINavigationController {
     /// Exchanged with `setViewControllers(_:animated:)`. Only a stack that
     /// gains one page on top counts as a push.
     @objc fileprivate dynamic func aonsoku_setViewControllers(_ viewControllers: [UIViewController], animated: Bool) {
-        if #available(iOS 18.0, *), animated, let page = viewControllers.last,
+        if #available(iOS 18.0, *), let page = viewControllers.last,
            viewControllers.count == self.viewControllers.count + 1,
            zip(viewControllers, self.viewControllers).allSatisfy({ $0 === $1 }) {
-            DetailZoomTransitions.shared.willPush(page, onto: self)
+            DetailZoomTransitions.shared.willPush(page, onto: self, animated: animated)
         }
         aonsoku_setViewControllers(viewControllers, animated: animated)
+    }
+}
+
+extension UIViewController {
+    /// Exchanged with the `preferredTransition` setter, so that a zoomed
+    /// page keeps its zoom when SwiftUI clears the transition.
+    @available(iOS 18.0, *)
+    @objc fileprivate dynamic func aonsoku_setPreferredTransition(_ transition: UIViewController.Transition?) {
+        if DetailZoomTransitions.shared.keepsTransition(of: self) { return }
+        aonsoku_setPreferredTransition(transition)
     }
 }
 

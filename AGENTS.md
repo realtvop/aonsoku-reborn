@@ -178,8 +178,14 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   attach `.zoom` to the hosting controller SwiftUI pushes, and its
   `alignmentRectProvider` lines the page cover up with the artwork (the whole
   page zooms when the cover is not half visible). A `UIWindow.sendEvent` hook
-  keeps the last touch to choose between tiles of the same album. Menu and
-  other programmatic navigation pushes normally, as does iOS 16/17.
+  keeps the last touch to choose between tiles of the same album. Popping
+  zooms back into that artwork, or into the same item's artwork nearest its
+  old frame when a list recreated it, and hides the artwork until the pop
+  ends or the swipe back is cancelled. SwiftUI clears the transition of
+  pages it pushes, so a `preferredTransition` setter hook keeps it on zoomed
+  pages. Only horizontal interactive dismissal (the swipe back) may begin;
+  vertical drags still scroll and pull to refresh. Menu and other
+  programmatic navigation pushes normally, as does iOS 16/17.
   ThemeColor tokens resolve through environment-reading foreground/fill/background
   modifiers on all systems; custom ShapeStyle conformance is limited to iOS 17+.
   Keep new screens on the `ThemeColor`, `displayFont` and `ThemedForm`
