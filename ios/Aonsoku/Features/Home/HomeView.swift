@@ -355,6 +355,7 @@ private struct FeaturedCarousel: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(TabWindowState.self) private var windowState: TabWindowState?
 
     var body: some View {
         WithPerceptionTracking {
@@ -428,8 +429,12 @@ private struct FeaturedCarousel: View {
         albums.count > 1 ? albums.count + 2 : albums.count
     }
 
+    private var activeScenePhase: ScenePhase {
+        UIDevice.current.userInterfaceIdiom == .pad ? (windowState?.scenePhase ?? scenePhase) : scenePhase
+    }
+
     private var canAutoAdvance: Bool {
-        albums.count > 1 && scenePhase == .active && !reduceMotion && !voiceOver && !isScrolling
+        albums.count > 1 && activeScenePhase == .active && !reduceMotion && !voiceOver && !isScrolling
     }
 
     private func albumIndex(for page: Int) -> Int {

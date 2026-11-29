@@ -17,7 +17,6 @@ struct MainTabView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(Localizer.self) private var t
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         WithPerceptionTracking {
@@ -43,16 +42,19 @@ struct MainTabView: View {
                 }
             }
             .onGeometryChange(for: Bool.self, of: { $0.safeAreaInsets.bottom > 0 }) {
+                guard windowState.scenePhase != .background, windowState.hasBottomInset != $0 else { return }
                 windowState.hasBottomInset = $0
+            }
+            .background {
+                if isPad {
+                    PadScenePhaseBridge(windowState: windowState)
+                }
             }
             .environment(presentation)
             .environment(windowState)
             .padNavigationChromeHost(padChrome)
             .nowPlayingPresentation(presentation)
             .task { await playlists.loadIfNeeded() }
-            .appOnChange(of: scenePhase, initial: true) { _, phase in
-                if isPad { windowState.scenePhase = phase }
-            }
             .appOnChange(of: sidebarDestinations, initial: true) { _, destinations in
                 router.sidebarDestinations = destinations
             }
@@ -279,6 +281,24 @@ private struct LegacyPadSidebar: View {
 final class TabWindowState {
     var hasBottomInset = true
     var scenePhase: ScenePhase = .inactive
+}
+
+/// Bridges the window's `scenePhase` into `TabWindowState` without
+/// re-evaluating `MainTabView` or `PadTabBarController` on lifecycle changes.
+private struct PadScenePhaseBridge: View {
+    let windowState: TabWindowState
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .appOnChange(of: scenePhase, initial: true) { _, phase in
+                if windowState.scenePhase != phase {
+                    windowState.scenePhase = phase
+                }
+            }
+    }
 }
 
 /// Shared by the SwiftUI tab and split views and by each UIKit tab's host.

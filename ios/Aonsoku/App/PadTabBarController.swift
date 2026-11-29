@@ -884,8 +884,6 @@ private struct PadHostedContent<Content: View>: View {
                 .environment(presentation)
                 .environment(padChrome)
                 .environment(windowState)
-                // A standalone hosting controller defaults to a background scene phase.
-                .environment(\.scenePhase, windowState.scenePhase)
         }
     }
 }
@@ -975,11 +973,31 @@ private final class AdaptivePadTabBarController: UITabBarController {
     private let contentColumnMarker = UIView()
     private var contentColumnLink: UIUpdateLink?
     private var sidebarTransition = 0
+    private var hasAppliedContentColumn = false
+    private var didActivateObserver: NSObjectProtocol?
 
     init() {
         super.init(nibName: nil, bundle: nil)
         registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: AdaptivePadTabBarController, _) in
             controller.onHorizontalSizeClassChange?(controller)
+        }
+        didActivateObserver = NotificationCenter.default.addObserver(
+            forName: UIScene.didActivateNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            Task { @MainActor [weak self] in
+                guard let self,
+                      let scene = self.view.window?.windowScene,
+                      notification.object as? UIScene === scene else { return }
+                self.updateContentColumn()
+            }
+        }
+    }
+
+    deinit {
+        if let didActivateObserver {
+            NotificationCenter.default.removeObserver(didActivateObserver)
         }
     }
 
@@ -1028,6 +1046,10 @@ private final class AdaptivePadTabBarController: UITabBarController {
 
     private func updateContentColumn() {
         guard let window = view.window else { return }
+        if hasAppliedContentColumn, window.windowScene?.activationState != .foregroundActive {
+            return
+        }
+        hasAppliedContentColumn = true
         guard traitCollection.horizontalSizeClass == .regular else {
             onContentColumnChange?(self, nil)
             return
@@ -1036,6 +1058,7 @@ private final class AdaptivePadTabBarController: UITabBarController {
         let guideFrame = contentColumnLink != nil
             ? contentColumnMarker.layer.presentation()?.frame ?? contentColumnMarker.frame
             : sidebar.isHidden ? nil : contentLayoutGuide.layoutFrame
+        if let guideFrame, guideFrame.isEmpty { return }
         onContentColumnChange?(self, padContentColumn(in: window, guideFrame: guideFrame))
     }
 }
