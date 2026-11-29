@@ -360,6 +360,7 @@ private struct FullWidthSearchBar: View {
                     .appAutocapitalization(.never)
                     .submitLabel(.search)
                     .onSubmit(onSubmit)
+                    .accessibilityLabel(prompt)
                 if !text.isEmpty {
                     Button {
                         text = ""

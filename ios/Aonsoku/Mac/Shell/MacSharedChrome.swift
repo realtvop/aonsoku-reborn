@@ -123,6 +123,7 @@ private struct MacFilterFieldContent: View {
             TextField(prompt, text: $text)
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
+                .accessibilityLabel(prompt)
                 .onExitCommand { text = "" }
             if !text.isEmpty {
                 Button {
