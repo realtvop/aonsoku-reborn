@@ -39,8 +39,8 @@ enum NavigationStyle {
     /// One stack per tab, with Now Playing and the account sheet presented
     /// over them (iOS).
     case tabs
-    /// One stack per sidebar section; Now Playing is an inspector beside
-    /// the content and Settings a window of its own (macOS).
+    /// One stack per sidebar section, with Now Playing presented over them
+    /// and Settings in a window of its own (macOS).
     case sidebar
 }
 
@@ -58,8 +58,6 @@ enum SidebarSection: Hashable {
     case downloads
     /// One of the user's playlists, from the sidebar's playlist list.
     case playlist(id: String)
-    /// An album or playlist pinned to Home.
-    case pinned(PinnedItem)
 
     /// A stable text form, for restoring the selection.
     var storageKey: String {
@@ -75,12 +73,11 @@ enum SidebarSection: Hashable {
         case .radios: "radios"
         case .downloads: "downloads"
         case let .playlist(id): "playlist:\(id)"
-        case let .pinned(item): "pinned:\(item.kind.rawValue):\(item.itemId)"
         }
     }
 
     init?(storageKey: String) {
-        let parts = storageKey.split(separator: ":", maxSplits: 2).map(String.init)
+        let parts = storageKey.split(separator: ":", maxSplits: 1).map(String.init)
         switch parts.first {
         case "home": self = .home
         case "search": self = .search
@@ -93,9 +90,6 @@ enum SidebarSection: Hashable {
         case "radios": self = .radios
         case "downloads": self = .downloads
         case "playlist" where parts.count == 2: self = .playlist(id: parts[1])
-        case "pinned" where parts.count == 3:
-            guard let kind = PinnedItem.Kind(rawValue: parts[1]) else { return nil }
-            self = .pinned(PinnedItem(itemId: parts[2], kind: kind))
         default: return nil
         }
     }
@@ -215,8 +209,7 @@ final class Router {
     var isNowPlayingPresented = false
     var isAccountPresented = false
     var sheet: GlobalSheet?
-    /// The search field's text. Search reads it; on a Mac the window's
-    /// toolbar field writes it from any section.
+    /// The search field's text.
     var searchText = ""
     /// Counts searches submitted with Return, which skip the typing pause.
     private(set) var searchSubmissions = 0
@@ -237,8 +230,7 @@ final class Router {
     var playlistSongRemoval: PlaylistSongRemoval?
 
     var topLayer: Layer {
-        // A sidebar's Now Playing is an inspector in the window, not a layer.
-        if isNowPlayingPresented, style == .tabs { return .nowPlaying }
+        if isNowPlayingPresented { return .nowPlaying }
         if isAccountPresented { return .account }
         return .root
     }
@@ -266,9 +258,9 @@ final class Router {
     func navigate(to route: AppRoute, sidebarDestination: AppTab? = nil) {
         sheet = nil
         isAccountPresented = false
+        isNowPlayingPresented = false
         switch style {
         case .tabs:
-            isNowPlayingPresented = false
             if openSidebarDestination(sidebarDestination ?? route.sidebarDestination, from: selectedTab) { return }
             paths[selectedTab, default: []].append(route)
         case .sidebar:
@@ -367,8 +359,11 @@ final class Router {
         searchSubmissions += 1
     }
 
-    /// Asks the window to put the cursor in its search field.
+    /// Opens Search and asks for the cursor in its field (Find).
     func focusSearch() {
+        sheet = nil
+        isNowPlayingPresented = false
+        select(section: .search)
         searchFocusRequests += 1
     }
 
@@ -487,6 +482,7 @@ extension View {
     func appDestinations(in tab: AppTab = .home) -> some View {
         navigationDestination(for: AppRoute.self) { route in
             RouteView(route: route)
+                .appPlayerBarRoom()
                 .appHidesSystemBackButton()
                 .environment(\.padPageDestination, PadPageDestination(tab: tab, route: route))
         }

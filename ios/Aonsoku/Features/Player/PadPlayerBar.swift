@@ -242,7 +242,8 @@ struct PadPlayerBar: View {
 
     private var moreMenu: some View {
         let buttonHeight: CGFloat = 44
-        let topInset = (PadPlayerBarLayout.height - buttonHeight) / 2 + 8
+        let topInset = AppMetrics.menusGrowFromSource
+            ? (PadPlayerBarLayout.height - buttonHeight) / 2 + 8 : 0
         let optionsLabel = t("playlist.buttons.options", ["name": NowPlayingText.title(player, t)])
         return Menu {
             NowPlayingMenuItems()
@@ -254,6 +255,7 @@ struct PadPlayerBar: View {
                 .padding(.top, topInset)
                 .contentShape(.contextMenuPreview, Rectangle())
         }
+        .appButtonMenu()
         .buttonStyle(PadBarButtonStyle())
         .contentShape(.hoverEffect, Circle().offset(y: topInset / 2))
         .hoverEffect(.highlight)

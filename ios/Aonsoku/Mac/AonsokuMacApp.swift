@@ -11,6 +11,7 @@ struct AonsokuMacApp: App {
     @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var appDelegate
     @State private var app: AppModel
     @State private var router: Router
+    @State private var presentation: PlayerPresentationState
     @StateObject private var commandState: MacCommandState
 
     init() {
@@ -27,22 +28,27 @@ struct AonsokuMacApp: App {
         model.start()
         let router = Router(style: .sidebar)
         _app = State(initialValue: model)
+        let presentation = PlayerPresentationState()
         _router = State(initialValue: router)
-        _commandState = StateObject(wrappedValue: MacCommandState(app: model, router: router))
+        _presentation = State(initialValue: presentation)
+        _commandState = StateObject(
+            wrappedValue: MacCommandState(app: model, router: router, presentation: presentation)
+        )
         MacAppDelegate.app = model
+        MacAppDelegate.router = router
         #if DEBUG
-        MacSnapshotDriver.startIfRequested(app: model, router: router)
+        MacSnapshotDriver.startIfRequested(app: model, router: router, presentation: presentation)
         #endif
     }
 
     var body: some Scene {
         Window("Aonsoku", id: MacWindowID.main) {
-            MacAppRoot(app: app, router: router)
+            MacAppRoot(app: app, router: router, presentation: presentation)
         }
         .defaultSize(width: 1200, height: 780)
         .windowToolbarStyle(.unified)
         .commands {
-            MacCommands(app: app, router: router, state: commandState)
+            MacCommands(app: app, router: router, presentation: presentation, state: commandState)
         }
 
         Settings {
@@ -73,6 +79,7 @@ enum MacWindowID {
 private struct MacAppRoot: View {
     let app: AppModel
     let router: Router
+    let presentation: PlayerPresentationState
 
     @Environment(\.openWindow) private var openWindow
 
@@ -95,6 +102,7 @@ private struct MacAppRoot: View {
                     // The Dock brings the window back after it was closed.
                     MacAppDelegate.openMainWindow = { openWindow(id: MacWindowID.main) }
                 }
+                .environment(presentation)
                 .appEnvironment(app, router: router)
         }
     }
@@ -125,13 +133,14 @@ private struct MacSceneRoot<Content: View>: View {
 final class MacAppDelegate: NSObject, NSApplicationDelegate {
     /// The app's model, for the Dock menu, activation and key routing.
     static var app: AppModel?
+    static var router: Router?
     /// Opens (or brings forward) the main window.
     static var openMainWindow: (() -> Void)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         SyncScheduler.register()
-        if let player = Self.app?.player {
-            MacKeyRouting.install(player: player)
+        if let app = Self.app, let router = Self.router {
+            MacKeyRouting.install(player: app.player, router: router)
         }
     }
 

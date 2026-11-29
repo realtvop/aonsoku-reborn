@@ -1,7 +1,8 @@
 import AVKit
 import SwiftUI
 
-/// The system AirPlay and output picker, as a borderless toolbar-sized button.
+/// The system AirPlay and output picker, as a borderless button in the full
+/// player's white.
 struct MacRoutePicker: NSViewRepresentable {
     /// What VoiceOver reads for the picker and its button.
     let label: String
@@ -9,6 +10,8 @@ struct MacRoutePicker: NSViewRepresentable {
     func makeNSView(context: Context) -> LabeledRoutePickerView {
         let view = LabeledRoutePickerView()
         view.isRoutePickerButtonBordered = false
+        view.setRoutePickerButtonColor(.white.withAlphaComponent(0.65), for: .normal)
+        view.setRoutePickerButtonColor(.white, for: .active)
         view.label = label
         return view
     }

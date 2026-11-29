@@ -87,9 +87,6 @@
         "hideNowPlaying": "Hide Now Playing",
         "airPlay": "AirPlay and Outputs"
       },
-      "inspector": {
-        "title": "Now Playing"
-      },
       "queue": {
         "removeFromHistory": "Remove from History"
       },

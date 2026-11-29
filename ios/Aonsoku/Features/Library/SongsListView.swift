@@ -47,7 +47,7 @@ struct SongsListView: View {
             .themedBackground()
             .padListNavigationChrome(title)
             .appFilterField(text: $searchText, prompt: t("songs.list.search.placeholder"))
-            .toolbar {
+            .appPageToolbar {
                 ToolbarItem(placement: .appTrailing) {
                     WithPerceptionTracking {
                         sortMenu

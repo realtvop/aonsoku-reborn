@@ -114,10 +114,11 @@ extension View {
         #endif
     }
 
-    /// The color scheme of the navigation bar, or of a Mac window's toolbar.
+    /// The color scheme of the navigation bar, or of a Mac window's toolbar,
+    /// which is dark over Now Playing.
     func appToolbarColorScheme(_ scheme: ColorScheme?) -> some View {
         #if os(macOS)
-        toolbarColorScheme(scheme, for: .windowToolbar)
+        modifier(MacToolbarColorScheme(scheme: scheme))
         #else
         toolbarColorScheme(scheme, for: .navigationBar)
         #endif
@@ -293,6 +294,29 @@ extension View {
         #endif
     }
 
+    /// Room under a page for the floating player bar of a Mac window. On iOS
+    /// the tab's navigation stack keeps it for all of its pages.
+    func appPlayerBarRoom() -> some View {
+        #if os(macOS)
+        modifier(MacPlayerBarRoom())
+        #else
+        self
+        #endif
+    }
+
+    /// A page's actions, in the navigation bar or a Mac window's toolbar. That
+    /// toolbar stays above Now Playing, which covers the page they belong to,
+    /// so they step aside while it is open.
+    func appPageToolbar<Items: ToolbarContent>(
+        @ToolbarContentBuilder _ items: @escaping () -> Items
+    ) -> some View {
+        #if os(macOS)
+        modifier(MacPageToolbar(items: items))
+        #else
+        toolbar(content: items)
+        #endif
+    }
+
     /// Grouped rows like the iOS default, which a Mac form draws as System
     /// Settings does. A Mac text field shows its own title beside it, so a
     /// field inside a labeled row hides it there.
@@ -318,6 +342,19 @@ private struct AppFormRowStyle: LabeledContentStyle {
     }
 }
 #endif
+
+extension View {
+    /// A menu drawn with its label alone and the surrounding button style,
+    /// which a Mac menu otherwise replaces with a pop-up button.
+    func appButtonMenu() -> some View {
+        #if os(macOS)
+        menuStyle(.button)
+            .menuIndicator(.hidden)
+        #else
+        self
+        #endif
+    }
+}
 
 // MARK: - Selectable lists
 
@@ -408,6 +445,16 @@ enum AppMetrics {
         26
         #else
         44
+        #endif
+    }
+
+    /// Whether a menu grows out of its source, as on iOS. A Mac menu opens
+    /// beside it.
+    static var menusGrowFromSource: Bool {
+        #if os(macOS)
+        false
+        #else
+        true
         #endif
     }
 }

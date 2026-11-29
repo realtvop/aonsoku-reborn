@@ -63,19 +63,21 @@ final class MacSnapshotDriver {
     let options: Options
     let app: AppModel
     let router: Router
+    let presentation: PlayerPresentationState
     private var report: [String] = []
     private var index = 0
 
-    init(options: Options, app: AppModel, router: Router) {
+    init(options: Options, app: AppModel, router: Router, presentation: PlayerPresentationState) {
         self.options = options
         self.app = app
         self.router = router
+        self.presentation = presentation
     }
 
     /// Starts the script once the main window exists. Call once at launch.
-    static func startIfRequested(app: AppModel, router: Router) {
+    static func startIfRequested(app: AppModel, router: Router, presentation: PlayerPresentationState) {
         guard let options else { return }
-        let driver = MacSnapshotDriver(options: options, app: app, router: router)
+        let driver = MacSnapshotDriver(options: options, app: app, router: router, presentation: presentation)
         Task { @MainActor in
             await driver.run()
             // Through the normal path, so the app delegate flushes state;

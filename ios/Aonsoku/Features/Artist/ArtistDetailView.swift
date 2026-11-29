@@ -94,7 +94,7 @@ struct ArtistDetailView: View {
                 threshold: sizeClass == .regular ? 200 : 290,
                 headerIsDark: theme.palette.isDark
             )
-            .toolbar {
+            .appPageToolbar {
                 ToolbarItem(placement: .appTrailing) {
                     WithPerceptionTracking {
                         Menu {

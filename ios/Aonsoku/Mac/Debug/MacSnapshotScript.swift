@@ -78,17 +78,20 @@ enum MacSnapshotScript {
             try? await Task.sleep(for: .seconds(3))
             driver.notePlayer()
         },
-        .init(name: "inspector-lyrics", settle: .seconds(3)) { driver in
-            UserDefaults.standard.set(MacInspectorPanel.lyrics.rawValue, forKey: MacInspectorPanel.storageKey)
-            driver.router.isNowPlayingPresented = true
+        .init(name: "now-playing", settle: .seconds(2)) { driver in
+            driver.router.presentNowPlaying()
+        },
+        .init(name: "now-playing-lyrics", settle: .seconds(3)) { driver in
+            driver.presentation.panel = .lyrics
             try? await Task.sleep(for: .seconds(3))
             driver.note("lyrics \(driver.app.lyrics.state)".prefix(160).description)
         },
-        .init(name: "inspector-queue", settle: .seconds(2)) { driver in
+        .init(name: "now-playing-queue", settle: .seconds(2)) { driver in
             if let songs = try? await driver.app.repository.songs(ids: ["so20", "so31"]) {
                 driver.app.player.enqueue(songs, position: .last)
             }
-            UserDefaults.standard.set(MacInspectorPanel.queue.rawValue, forKey: MacInspectorPanel.storageKey)
+            driver.presentation.prepareQueueForPresentation?()
+            driver.presentation.panel = .queue
             try? await Task.sleep(for: .seconds(1))
             driver.notePlayer()
         },

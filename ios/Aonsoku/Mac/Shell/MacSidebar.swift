@@ -8,7 +8,6 @@ import SwiftUI
 struct MacSidebar: View {
     @Environment(Router.self) private var router
     @Environment(PlaylistsStore.self) private var playlists
-    @Environment(PinnedHomeStore.self) private var pinned
     @Environment(SettingsStore.self) private var settings
     @Environment(Localizer.self) private var t
 
@@ -30,15 +29,6 @@ struct MacSidebar: View {
                         row(.radios, t("sidebar.radios"), systemImage: "dot.radiowaves.left.and.right")
                     }
                     row(.downloads, t("offline.badge.downloaded"), systemImage: "arrow.down.circle")
-                }
-                if !pinned.resolved.isEmpty {
-                    Section(t("home.pinned")) {
-                        ForEach(pinned.resolved) { content in
-                            WithPerceptionTracking {
-                                SidebarPinnedRow(content: content)
-                            }
-                        }
-                    }
                 }
                 Section {
                     ForEach(playlists.playlists) { playlist in
@@ -81,36 +71,6 @@ struct MacSidebar: View {
     private func row(_ section: SidebarSection, _ title: String, systemImage: String) -> some View {
         Label(title, systemImage: systemImage)
             .tag(section)
-    }
-}
-
-/// An album or playlist pinned to Home.
-private struct SidebarPinnedRow: View {
-    let content: PinnedContent
-
-    var body: some View {
-        WithPerceptionTracking {
-            switch content {
-            case let .album(album):
-                label(album.name, coverArt: album.coverArt, placeholder: "square.stack")
-                    .tag(SidebarSection.pinned(PinnedItem(itemId: album.id, kind: .album)))
-                    .contextMenu { AlbumMenuItems(album: album) }
-            case let .playlist(playlist):
-                label(playlist.name, coverArt: playlist.coverArt, placeholder: "music.note.list")
-                    .tag(SidebarSection.pinned(PinnedItem(itemId: playlist.id, kind: .playlist)))
-                    .contextMenu { PlaylistMenuItems(playlist: playlist) }
-            }
-        }
-    }
-
-    private func label(_ title: String, coverArt: String?, placeholder: String) -> some View {
-        Label {
-            Text(title)
-                .lineLimit(1)
-        } icon: {
-            ArtworkImage(id: coverArt, size: .small, cornerRadius: 3, placeholder: placeholder)
-                .frame(width: 18, height: 18)
-        }
     }
 }
 

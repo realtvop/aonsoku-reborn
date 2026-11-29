@@ -16,10 +16,77 @@ enum HoverEffect {
 
 extension ContentShapeKinds {
     static var hoverEffect: ContentShapeKinds { [] }
+    static var contextMenuPreview: ContentShapeKinds { [] }
 }
 
 extension View {
-    func hoverEffect(_ effect: HoverEffect = .automatic) -> some View { self }
+    /// The iPad pointer's highlight, as a fill behind the control.
+    @ViewBuilder
+    func hoverEffect(_ effect: HoverEffect = .automatic) -> some View {
+        switch effect {
+        case .highlight: modifier(HoverHighlight())
+        case .automatic, .lift: self
+        }
+    }
+}
+
+/// A circle behind a roughly square control, else a rounded rectangle.
+private struct HoverHighlight: ViewModifier {
+    @State private var isHovered = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                HoverHighlightShape()
+                    .fill(.primary.opacity(isHovered && isEnabled ? 0.1 : 0))
+                    .allowsHitTesting(false)
+            }
+            .onHover { isHovered = $0 }
+            .animation(.easeOut(duration: 0.12), value: isHovered)
+    }
+}
+
+nonisolated private struct HoverHighlightShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let side = min(rect.width, rect.height)
+        guard max(rect.width, rect.height) <= side * 1.3 else {
+            return RoundedRectangle(cornerRadius: min(8, side / 2), style: .continuous).path(in: rect)
+        }
+        return Path(ellipseIn: CGRect(
+            x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side
+        ))
+    }
+}
+
+// MARK: - Window toolbar
+
+/// A page's toolbar items, left out while Now Playing covers the page.
+struct MacPageToolbar<Items: ToolbarContent>: ViewModifier {
+    @ToolbarContentBuilder let items: () -> Items
+
+    @Environment(Router.self) private var router
+
+    func body(content: Content) -> some View {
+        WithPerceptionTracking {
+            let isCovered = router.isNowPlayingPresented
+            content.toolbar {
+                if !isCovered { items() }
+            }
+        }
+    }
+}
+
+struct MacToolbarColorScheme: ViewModifier {
+    let scheme: ColorScheme?
+
+    @Environment(Router.self) private var router
+
+    func body(content: Content) -> some View {
+        WithPerceptionTracking {
+            content.toolbarColorScheme(router.isNowPlayingPresented ? .dark : scheme, for: .windowToolbar)
+        }
+    }
 }
 
 // MARK: - iPad navigation chrome

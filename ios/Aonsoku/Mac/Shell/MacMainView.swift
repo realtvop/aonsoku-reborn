@@ -1,129 +1,84 @@
 import AonsokuKit
+import AppKit
 import Perception
 import SwiftUI
 
-/// The signed-in Mac window: the sidebar of sections, each section's own
-/// navigation stack with Back and Forward in the toolbar, one search field
-/// for the whole library, the player bar along the bottom and Now Playing
-/// as an inspector beside the content.
+/// The signed-in Mac window, laid out as a landscape iPad: the sidebar, each
+/// section's own navigation stack with Back and Forward in the toolbar, and
+/// the player bar floating over the content, which opens into the
+/// full-window player.
 struct MacMainView: View {
     @Environment(Router.self) private var router
+    @Environment(PlayerPresentationState.self) private var presentation
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(PinnedHomeStore.self) private var pinned
-    @Environment(SettingsStore.self) private var settings
-    @Environment(PlayerStore.self) private var player
-    @Environment(Localizer.self) private var t
     @Environment(\.openSettings) private var openSettings
 
     @AppStorage("mac.sidebar.section") private var storedSection = SidebarSection.home.storageKey
     @State private var columnVisibility = NavigationSplitViewVisibility.all
+    @State private var placement = MacPlayerBarPlacement()
 
     var body: some View {
         WithPerceptionTracking {
-            // The player sits below the columns rather than over them, so no
-            // column (the tinted inspector least of all) shows through it.
-            VStack(spacing: 0) {
-                splitView
-                    .modifier(MacToolbarSearch(showSearch: showSearch))
-                    .toolbar {
-                        ToolbarItemGroup(placement: .navigation) {
-                            WithPerceptionTracking {
-                                MacHistoryButtons()
-                            }
-                        }
-                        ToolbarItem(placement: .primaryAction) {
-                            WithPerceptionTracking {
-                                MacAccountMenu()
-                            }
-                        }
-                        ToolbarItem(placement: .primaryAction) {
-                            WithPerceptionTracking {
-                                MacInspectorToggle()
-                            }
-                        }
-                    }
-                MacPlayerBar()
-            }
-            .environment(\.horizontalSizeClass, .regular)
-            .globalPresentations(.root)
-            .modifier(MacShellObservers(storedSection: $storedSection, showSearch: showSearch))
-            .onAppear {
-                router.settingsWindowOpener = { openSettings() }
-                if let section = SidebarSection(storageKey: storedSection) {
-                    router.section = section
+            splitView
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                    placement.windowChanged(to: frame, in: presentation)
                 }
-            }
-            .task { await playlists.loadIfNeeded() }
-            .task(id: pinned.items) { await pinned.refresh() }
+                .nowPlayingPresentation(presentation)
+                .modifier(MacShellObservers(storedSection: $storedSection))
+                .globalPresentations(.root)
+                .onAppear {
+                    router.settingsWindowOpener = { openSettings() }
+                    if let section = SidebarSection(storageKey: storedSection) {
+                        router.section = section
+                    }
+                }
+                .onDisappear {
+                    presentation.accessory = nil
+                    presentation.panel = nil
+                }
+                .task { await playlists.loadIfNeeded() }
+                .task(id: pinned.items) { await pinned.refresh() }
+                .environment(\.horizontalSizeClass, .regular)
         }
     }
 
     private var splitView: some View {
         WithPerceptionTracking {
-            @AppBindable var router = router
+            // The window's toolbar stays above the full-window player.
+            let isCovered = router.isNowPlayingPresented
+            let hasHistory = router.canGoBack || router.canGoForward
             NavigationSplitView(columnVisibility: $columnVisibility) {
                 MacSidebar()
                     .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
+                    .toolbar(removing: isCovered ? .sidebarToggle : nil)
             } detail: {
                 WithPerceptionTracking {
                     MacSectionStack(section: router.section)
                         .id(router.section)
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { leading in
+                    placement.columnMoved(to: leading, in: presentation)
+                }
             }
-            // On the split view rather than the section's stack, which drops
-            // its inspector while a page is pushed.
-            .inspector(isPresented: $router.isNowPlayingPresented) {
-                MacNowPlayingInspector()
-                    .inspectorColumnWidth(min: 300, ideal: 360, max: 560)
+            .toolbar {
+                if isCovered {
+                    ToolbarItem(placement: .navigation) { MacCloseNowPlayingButton() }
+                } else if hasHistory {
+                    ToolbarItem(placement: .navigation) { MacHistoryButtons() }
+                }
             }
-        }
-    }
-
-    /// Typing in the toolbar field shows its results, from any section.
-    private func showSearch() {
-        if router.section != .search {
-            router.section = .search
-        } else if router.canGoBack {
-            router.popToRoot()
+            .toolbar(removing: .title)
+            .toolbarColorScheme(isCovered ? .dark : nil, for: .windowToolbar)
+            .toolbarBackgroundVisibility(isCovered ? .hidden : .automatic, for: .windowToolbar)
         }
     }
 }
 
-/// The window's search field, which searches from any section.
-private struct MacToolbarSearch: ViewModifier {
-    let showSearch: () -> Void
-
-    @FocusState private var isFocused: Bool
-
-    @Environment(Router.self) private var router
-    @Environment(Localizer.self) private var t
-
-    func body(content: Content) -> some View {
-        WithPerceptionTracking {
-            @AppBindable var router = router
-            content
-                .searchable(
-                    text: $router.searchText,
-                    placement: .toolbar,
-                    prompt: Text(t("command.inputPlaceholder"))
-                )
-                .searchFocused($isFocused)
-                .onSubmit(of: .search) {
-                    showSearch()
-                    router.submitSearch()
-                }
-                .appOnChange(of: router.searchFocusRequests) {
-                    isFocused = true
-                }
-        }
-    }
-}
-
-/// What the window follows: the search text, the selection to restore,
-/// a playlist deleted under its own section and playback that starts.
+/// What the window follows: the selection to restore, a playlist deleted
+/// under its own section, playback that starts and Now Playing opening.
 private struct MacShellObservers: ViewModifier {
     @Binding var storedSection: String
-    let showSearch: () -> Void
 
     @Environment(Router.self) private var router
     @Environment(PlaylistsStore.self) private var playlists
@@ -133,9 +88,6 @@ private struct MacShellObservers: ViewModifier {
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             content
-                .appOnChange(of: router.searchText) { _, text in
-                    if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { showSearch() }
-                }
                 .appOnChange(of: router.section) { _, section in
                     storedSection = section.storageKey
                 }
@@ -146,13 +98,16 @@ private struct MacShellObservers: ViewModifier {
                     }
                 }
                 .appOnChange(of: player.playbackStarts) {
-                    if settings.settings.playback.autoOpenNowPlaying, !router.isNowPlayingPresented {
+                    if settings.settings.playback.autoOpenNowPlaying, router.topLayer == .root {
                         router.presentNowPlaying()
                     }
                 }
-                .appOnChange(of: player.hasMedia) { _, hasMedia in
-                    // As on iOS, Now Playing closes once nothing is loaded.
-                    if !hasMedia { router.isNowPlayingPresented = false }
+                .appOnChange(of: router.isNowPlayingPresented) { _, isPresented in
+                    // The covered page's fields and lists give up the keyboard.
+                    guard isPresented else { return }
+                    NSApp.windows
+                        .first { $0.identifier?.rawValue.hasPrefix(MacWindowID.main) == true }?
+                        .makeFirstResponder(nil)
                 }
         }
     }
@@ -182,43 +137,41 @@ private struct MacSectionRoot: View {
 
     var body: some View {
         WithPerceptionTracking {
-            switch section {
-            case .home: HomeView()
-            case .search: SearchView()
-            case .albums: AlbumsListView(filter: AlbumListPreference.load(app.services.preferences))
-            case .artists: ArtistsListView()
-            case .songs: SongsListView(query: SongListQuery())
-            case .playlists: PlaylistsListView()
-            case .favorites: FavoritesView()
-            case .genres: GenresView()
-            case .radios: RadiosView()
-            case .downloads: DownloadsView()
-            case let .playlist(id): PlaylistDetailView(playlistId: id)
-            case let .pinned(item):
-                switch item.kind {
-                case .album: AlbumDetailView(albumId: item.itemId, preview: nil)
-                case .playlist: PlaylistDetailView(playlistId: item.itemId)
-                }
-            }
+            page.appPlayerBarRoom()
+        }
+    }
+
+    @ViewBuilder
+    private var page: some View {
+        switch section {
+        case .home: HomeView()
+        case .search: SearchView()
+        case .albums: AlbumsListView(filter: AlbumListPreference.load(app.services.preferences))
+        case .artists: ArtistsListView()
+        case .songs: SongsListView(query: SongListQuery())
+        case .playlists: PlaylistsListView()
+        case .favorites: FavoritesView()
+        case .genres: GenresView()
+        case .radios: RadiosView()
+        case .downloads: DownloadsView()
+        case let .playlist(id): PlaylistDetailView(playlistId: id)
         }
     }
 }
 
-/// Shows and hides Now Playing beside the content.
-private struct MacInspectorToggle: View {
+/// Returns from the full-window player, whose grabber sits below the toolbar.
+private struct MacCloseNowPlayingButton: View {
     @Environment(Router.self) private var router
-    @Environment(PlayerStore.self) private var player
     @Environment(Localizer.self) private var t
 
     var body: some View {
         WithPerceptionTracking {
-            let label = t(router.isNowPlayingPresented ? "native.mac.player.hideNowPlaying" : "native.mac.player.showNowPlaying")
+            let label = t("native.mac.player.hideNowPlaying")
             Button {
-                router.isNowPlayingPresented.toggle()
+                router.isNowPlayingPresented = false
             } label: {
-                Label(label, systemImage: "sidebar.right")
+                Label(label, systemImage: "chevron.down")
             }
-            .disabled(!player.hasMedia && !router.isNowPlayingPresented)
             .help(label)
         }
     }

@@ -25,6 +25,7 @@ final class MacCommandState: ObservableObject {
         var canGoBack = false
         var canGoForward = false
         var isNowPlayingPresented = false
+        var panel: PlayerPanel?
         var isSignedIn = false
         var isSyncing = false
         var isOnline = false
@@ -36,10 +37,12 @@ final class MacCommandState: ObservableObject {
 
     private let app: AppModel
     private let router: Router
+    private let presentation: PlayerPresentationState
 
-    init(app: AppModel, router: Router) {
+    init(app: AppModel, router: Router, presentation: PlayerPresentationState) {
         self.app = app
         self.router = router
+        self.presentation = presentation
         observe()
     }
 
@@ -71,6 +74,7 @@ final class MacCommandState: ObservableObject {
             canGoBack: router.canGoBack,
             canGoForward: router.canGoForward,
             isNowPlayingPresented: router.isNowPlayingPresented,
+            panel: presentation.panel,
             isSignedIn: app.session.isSignedIn,
             isSyncing: app.sync.isSyncing,
             isOnline: app.network.isOnline,
@@ -86,9 +90,9 @@ final class MacCommandState: ObservableObject {
 struct MacCommands: Commands {
     let app: AppModel
     let router: Router
+    let presentation: PlayerPresentationState
     @ObservedObject var state: MacCommandState
 
-    @AppStorage(MacInspectorPanel.storageKey) private var panel = MacInspectorPanel.lyrics
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openURL) private var openURL
 
@@ -146,7 +150,11 @@ struct MacCommands: Commands {
     @ViewBuilder
     private func viewItems(_ now: MacCommandState.Snapshot, _ t: Localizer) -> some View {
         Button(t(now.isNowPlayingPresented ? "native.mac.player.hideNowPlaying" : "native.mac.player.showNowPlaying")) {
-            router.isNowPlayingPresented.toggle()
+            if now.isNowPlayingPresented {
+                router.isNowPlayingPresented = false
+            } else {
+                router.presentNowPlaying()
+            }
         }
         .keyboardShortcut("i", modifiers: [.command, .control])
         .disabled(!now.hasMedia && !now.isNowPlayingPresented)
@@ -168,26 +176,28 @@ struct MacCommands: Commands {
             router.goBack()
         }
         .keyboardShortcut("[")
-        .disabled(!now.canGoBack)
+        .disabled(!now.canGoBack || now.isNowPlayingPresented)
         Button(t("native.mac.navigation.forward")) {
             router.goForward()
         }
         .keyboardShortcut("]")
-        .disabled(!now.canGoForward)
+        .disabled(!now.canGoForward || now.isNowPlayingPresented)
         Divider()
     }
 
-    /// On while Now Playing shows `target`; switching it on shows it.
-    private func panelBinding(_ target: MacInspectorPanel, _ now: MacCommandState.Snapshot) -> Binding<Bool> {
+    /// On while Now Playing shows `target`; switching it off returns to the
+    /// cover.
+    private func panelBinding(_ target: PlayerPanel, _ now: MacCommandState.Snapshot) -> Binding<Bool> {
         Binding(
-            get: { now.isNowPlayingPresented && panel == target },
+            get: { now.isNowPlayingPresented && now.panel == target },
             set: { isOn in
-                if isOn {
-                    panel = target
-                    router.isNowPlayingPresented = true
-                } else {
-                    router.isNowPlayingPresented = false
+                guard isOn else {
+                    presentation.panel = nil
+                    return
                 }
+                if target == .queue { presentation.prepareQueueForPresentation?() }
+                presentation.panel = target
+                router.presentNowPlaying()
             }
         )
     }
@@ -342,19 +352,33 @@ enum MacPlaybackShortcut: CaseIterable {
 /// keys they share with text editing (Space, and Command with an arrow for
 /// line, document and word moves) go to the text, past the menus' key
 /// equivalents. Otherwise the shortcut acts on the player at once. Sheets
-/// and panels keep Space for their own buttons.
+/// and panels keep Space for their own buttons. Esc closes Now Playing.
 @MainActor
 enum MacKeyRouting {
     private static var monitor: Any?
 
-    static func install(player: PlayerStore) {
+    static func install(player: PlayerStore, router: Router) {
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             // Local monitors run on the main thread, which owns the event.
             nonisolated(unsafe) let keyEvent = event
-            let consumed = MainActor.assumeIsolated { route(keyEvent, player: player) }
+            let consumed = MainActor.assumeIsolated {
+                closesNowPlaying(keyEvent, router: router) || route(keyEvent, player: player)
+            }
             return consumed ? nil : event
         }
+    }
+
+    /// Esc in the main window, unless a text field or a sheet uses it.
+    private static func closesNowPlaying(_ event: NSEvent, router: Router) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        guard event.keyCode == 53, flags.isEmpty, router.isNowPlayingPresented,
+              let window = event.window,
+              window.identifier?.rawValue.hasPrefix(MacWindowID.main) == true,
+              window.attachedSheet == nil, !(window.firstResponder is NSText)
+        else { return false }
+        router.isNowPlayingPresented = false
+        return true
     }
 
     /// True when the event was delivered here and must go no further.

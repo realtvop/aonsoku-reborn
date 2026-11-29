@@ -123,7 +123,7 @@ struct AlbumDetailView: View {
                 threshold: sizeClass == .regular ? 220 : 330,
                 headerIsDark: theme.palette.isDark
             )
-            .toolbar {
+            .appPageToolbar {
                 ToolbarItem(placement: .appTrailing) {
                     WithPerceptionTracking {
                         Menu {

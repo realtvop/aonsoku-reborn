@@ -47,7 +47,7 @@ struct AlbumsListView: View {
             .appNavigationSubtitle(subtitle)
             .padListNavigationChrome(title)
             .appFilterField(isSortable, text: $searchText, prompt: t("album.list.search.placeholder"))
-            .toolbar {
+            .appPageToolbar {
                 if isSortable {
                     ToolbarItem(placement: .appTrailing) {
                         WithPerceptionTracking {

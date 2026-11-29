@@ -223,6 +223,7 @@ struct NowPlayingView: View {
                         .contentShape(.hoverEffect, Capsule())
                         .hoverEffect(.highlight)
                     }
+                    .appButtonMenu()
                 }
             }
             .padding(.top, 4)
@@ -283,6 +284,7 @@ struct NowPlayingView: View {
                     .font(.system(size: 22, weight: .semibold))
                     .frame(width: 44, height: 44)
             }
+            .appButtonMenu()
             .buttonStyle(.touchFeedback)
             .contentShape([.interaction, .hoverEffect], Circle())
             .hoverEffect(.highlight)
@@ -560,6 +562,7 @@ private struct ArtistMenu: View {
                         .foregroundStyle(.white.opacity(0.65))
                         .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
+                .appButtonMenu()
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)
             } else {
