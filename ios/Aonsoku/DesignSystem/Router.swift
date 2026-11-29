@@ -494,7 +494,7 @@ extension View {
         navigationDestination(for: AppRoute.self) { route in
             RouteView(route: route)
                 .padPlayerBarInset()
-                .appHidesSystemBackButton()
+                .appStackPage()
                 .environment(\.padPageDestination, PadPageDestination(tab: tab, route: route))
         }
     }

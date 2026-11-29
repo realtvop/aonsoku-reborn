@@ -294,7 +294,7 @@ platforms' SwiftUI differ, instead of branching themselves: `AppBindable`,
 `appToolbarColorScheme`, `appURLField`, `appAutocapitalization`,
 `appSearchableDrawer`, `appSearchField`, `appFilterField`, `appPageToolbar`,
 `appResizableSheet`, `appShelfSnapping`, `appSafeAreaBar`,
-`appHidesSystemBackButton`, `appGroupedFormStyle`, `appPageTabViewStyle`,
+`appStackPage`, `appGroupedFormStyle`, `appPageTabViewStyle`,
 `appAlwaysEditing`, `Image(platformImage:)`, `AppDevice` and `AppScrollView`.
 APIs new in iOS 26 are gated with `#available(iOS 26, macOS 26, *)`.
 The Tailscale entries in Login and Server settings are hidden unless

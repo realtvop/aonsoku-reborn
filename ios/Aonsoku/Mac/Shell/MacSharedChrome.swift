@@ -61,6 +61,20 @@ nonisolated private struct HoverHighlightShape: Shape {
 
 // MARK: - Window toolbar
 
+/// A page's part of the window's toolbar, around its items. Pages draw their
+/// titles themselves: without one, the items would follow Back and Forward
+/// instead of standing at the end. A spacer in the split view's toolbar turns
+/// into an empty button once the window reopens.
+struct MacStackPage: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .navigationBarBackButtonHidden(true)
+            .toolbar {
+                ToolbarItem(placement: .navigation) { Spacer() }
+            }
+    }
+}
+
 /// A page's toolbar items, left out while Now Playing covers the page.
 struct MacPageToolbar<Items: ToolbarContent>: ViewModifier {
     @ToolbarContentBuilder let items: () -> Items

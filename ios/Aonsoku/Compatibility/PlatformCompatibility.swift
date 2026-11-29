@@ -324,11 +324,12 @@ extension View {
 // MARK: - Navigation chrome
 
 extension View {
-    /// Hides a pushed page's own Back button where the window's toolbar
-    /// has Back and Forward for every page (macOS).
-    func appHidesSystemBackButton() -> some View {
+    /// A page of the main window's stacks. A Mac window's toolbar has Back and
+    /// Forward for every page instead of a stack's own Back button, and the
+    /// page's items at its end.
+    func appStackPage() -> some View {
         #if os(macOS)
-        navigationBarBackButtonHidden(true)
+        modifier(MacStackPage())
         #else
         self
         #endif

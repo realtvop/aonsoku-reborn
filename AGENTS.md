@@ -515,8 +515,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   section only, since SwiftUI also empties the path of a stack it takes down.
   `Mac/Shell/MacMainView` is a `NavigationSplitView` of
   `MacSidebar` and the selected section's `NavigationStack` (system Back hidden
-  by `appHidesSystemBackButton`, Back/Forward in the toolbar while there are
-  pages to go to), under the shared `nowPlayingPresentation`. The size class is
+  by `appStackPage`, Back/Forward in the toolbar while there are pages to go to),
+  under the shared `nowPlayingPresentation`. The size class is
   forced to `.regular` and the Mac's own `PadNavigationChromeState` always reports
   an iPad with its sidebar open, so shared pages take their iPad layouts. The
   selected section is saved in `@AppStorage("mac.sidebar.section")`, the window
@@ -534,10 +534,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `padSidebarPageHeading` (`MacPageHeading` in `Mac/Shell/MacSharedChrome`) draws
   a page's large title in the toolbar's 52-point band, after its leading items,
   and lets it scroll away. SwiftUI content there gets no clicks and stays under
-  the toolbar's items. The toolbar's own title is removed, a `Spacer` item keeps
-  a page's items at the trailing end, and the toolbar can be neither hidden nor
-  labeled (no `ToolbarCommands`, `windowToolbarLabelStyle(fixed: .iconOnly)`),
-  which would move the headings or lose the buttons. `appFilterField` is a field
+  the toolbar's items. The toolbar's own title is removed, a `Spacer` item of each
+  page (`appStackPage`; one in the split view's toolbar is an empty button once the
+  window reopens) keeps its items at the trailing end, and the toolbar can be
+  neither hidden nor labeled (no `ToolbarCommands`,
+  `windowToolbarLabelStyle(fixed: .iconOnly)`), which would move the headings or
+  lose the buttons. `appFilterField` is a field
   at the toolbar's trailing end, cleared by Esc; Search has the iPad's full-width
   field over its page, which ⌘F focuses (`Router.focusSearch`, taken once through
   `takeSearchFocusRequest`). Pages add their actions with `appPageToolbar`, whose
@@ -715,7 +717,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `appToolbarColorScheme`, `appURLField`, `appAutocapitalization`,
   `appSearchableDrawer`, `appSearchField`, `appFilterField`, `appPageToolbar`,
   `appResizableSheet`, `appShelfSnapping`, `appSafeAreaBar`,
-  `appHidesSystemBackButton`, `appGroupedFormStyle` (`ThemedForm` draws grouped,
+  `appStackPage`, `appGroupedFormStyle` (`ThemedForm` draws grouped,
   and a field in a labeled row hides its own title, on a Mac),
   `appPageTabViewStyle`, `appAlwaysEditing`, `Image(platformImage:)` and
   `AppDevice` (device name and platform, whether it is an iPad).

@@ -74,9 +74,6 @@ struct MacMainView: View {
                 } else if hasHistory {
                     ToolbarItem(placement: .navigation) { MacHistoryButtons() }
                 }
-                // Pages draw their titles themselves. Without one, the page's
-                // own items would follow these instead of standing at the end.
-                ToolbarItem(placement: .navigation) { Spacer() }
             }
             .toolbar(removing: .title)
             .toolbarBackgroundVisibility(isCovered ? .hidden : .automatic, for: .windowToolbar)
@@ -146,7 +143,9 @@ private struct MacSectionRoot: View {
 
     var body: some View {
         WithPerceptionTracking {
-            page.padPlayerBarInset()
+            page
+                .padPlayerBarInset()
+                .appStackPage()
         }
     }
 
