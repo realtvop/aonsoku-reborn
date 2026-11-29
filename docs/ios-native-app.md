@@ -312,8 +312,8 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   through the same `PlayerTrackSwipe` as the mini player. The glass backdrop
   stays in place while either menu is open.
   Each navigation stack reserves a layout-only `PadPlayerBarSlot`
-  (`safeAreaBar` on iOS 26, so content gets the scroll edge effect;
-  `safeAreaInset` earlier) and `PadPlayerColumnProbe` measures the main content
+  (`safeAreaInset` on iOS 26 and earlier) and `PadPlayerColumnProbe` measures
+  the main content
   column in window coordinates (`UITabBarController.contentLayoutGuide` on
   iOS 26+, `safeAreaLayoutGuide` earlier) so the selected stack publishes the
   bar's frame centered in the column. It targets 85% of that column (660–900pt)

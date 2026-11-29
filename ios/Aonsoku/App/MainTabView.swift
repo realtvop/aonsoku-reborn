@@ -364,8 +364,9 @@ private extension View {
     @ViewBuilder func playerAccessorySlot(_ slot: PlayerSlotContent) -> some View {
         if #available(iOS 26, *) {
             if UIDevice.current.userInterfaceIdiom == .pad {
-                // A bar region gives the floating player the scroll edge effect.
-                safeAreaBar(edge: .bottom) { slot }
+                // The player is drawn by the presentation host. Reserve its
+                // space with a real inset so nested lists cannot scroll under it.
+                safeAreaInset(edge: .bottom, spacing: 0) { slot }
             } else {
                 self
             }

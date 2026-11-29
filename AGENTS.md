@@ -288,7 +288,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   The bar's controls sit above a separate glass backdrop that
   stays in place while More or the song context menu is open. Each navigation
   stack reserves a layout-only `PadPlayerBarSlot`
-  (`safeAreaBar` on iOS 26, `safeAreaInset` before), and its `PadPlayerColumnProbe`
+  (`safeAreaInset` on iOS 26 and earlier), and its `PadPlayerColumnProbe`
   measures the main content column in window coordinates (`UITabBarController.contentLayoutGuide`
   on iOS 26+, `safeAreaLayoutGuide` earlier) so `PlayerAccessoryLayout` stays
   centered inside the unobscured content column. The bar targets 85% of the
