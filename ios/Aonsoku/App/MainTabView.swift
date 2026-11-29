@@ -292,21 +292,30 @@ struct AppTabStack: View {
         WithPerceptionTracking {
             // Track path mutations on iOS 16, where the binding is read by NavigationStack.
             let _ = router.path(for: tab)
-            NavigationStack(path: router.binding(for: tab)) {
-                WithPerceptionTracking {
-                    root.appDestinations(in: tab)
+            ZStack(alignment: .bottom) {
+                NavigationStack(path: router.binding(for: tab)) {
+                    WithPerceptionTracking {
+                        root.appDestinations(in: tab)
+                    }
                 }
+                .overlay(alignment: .top) { PadSidebarStatusBarBlur() }
+                .padding(.bottom, bodyBottomPadding)
             }
-            .overlay(alignment: .top) { PadSidebarStatusBarBlur() }
             .playerAccessorySlot(
                 PlayerSlotContent(
                     isActive: router.selectedTab == tab, usesPadBar: padChrome.isPadRegular,
-                    // Keep page content clear of the floating player bar even
-                    // when the window already supplies a bottom safe area.
                     bottomPadding: windowState.hasBottomInset ? 12 : 16
                 )
             )
         }
+    }
+
+    private var bodyBottomPadding: CGFloat {
+        guard #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .pad,
+              padChrome.isPadRegular else { return 0 }
+        return PadPlayerBarLayout.reservedHeight(
+            bottomPadding: windowState.hasBottomInset ? 12 : 16
+        )
     }
 
     @ViewBuilder

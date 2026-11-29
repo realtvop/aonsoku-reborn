@@ -288,9 +288,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   The bar's controls sit above a separate glass backdrop that
   stays in place while More or the song context menu is open. Each navigation
   stack reserves a layout-only `PadPlayerBarSlot`; on iOS 26 regular-width iPad,
-  `PadTabBarController` applies the bar height to each hosted page's
-  `additionalSafeAreaInsets.bottom`, while the slot only reports geometry.
-  Its `PadPlayerColumnProbe` measures the main content column in window coordinates (`UITabBarController.contentLayoutGuide`
+  the page body reserves the bar height while the full-height slot only reports
+  geometry. Its `PadPlayerColumnProbe` measures the main content column in window coordinates (`UITabBarController.contentLayoutGuide`
   on iOS 26+, `safeAreaLayoutGuide` earlier) so `PlayerAccessoryLayout` stays
   centered inside the unobscured content column. The bar targets 85% of the
   column when the sidebar is docked (660–900pt) and 64% when it is hidden

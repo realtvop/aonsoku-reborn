@@ -60,10 +60,10 @@ nonisolated struct PadPlayerBarLayout: Equatable {
 
 // MARK: - Slot
 
-/// Layout only, like the native bottom accessory on iPhone: reserves room
-/// under a tab's navigation stack and reports where the bar floats, centered
-/// in the part of that column a sidebar leaves free. The presentation host
-/// draws the bar, its glass and cover.
+/// Layout only, like the native bottom accessory on iPhone: reports where the
+/// bar floats, centered in the part of that column a sidebar leaves free. The
+/// page body reserves its clearance separately; the presentation host draws
+/// the bar, its glass and cover.
 struct PadPlayerBarSlot: View {
     let isActive: Bool
     var bottomPadding: CGFloat = 4
