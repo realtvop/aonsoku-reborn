@@ -21,19 +21,17 @@ extension View {
 
     @ViewBuilder
     func appGlassButtonStyle(prominent: Bool = false) -> some View {
-        if #available(iOS 26, macOS 26, *) {
-            if prominent { buttonStyle(.glassProminent) }
-            else { buttonStyle(.glass) }
-        } else {
+        if prominent {
             #if os(macOS)
-            // AppKit greys prominent buttons out in inactive windows, which
-            // leaves a light label on a white capsule; this one keeps its tint.
-            if prominent { buttonStyle(AppTintedButtonStyle()) }
-            else { buttonStyle(.bordered) }
+            buttonStyle(AppProminentButtonStyle())
             #else
-            if prominent { buttonStyle(.borderedProminent) }
-            else { buttonStyle(.bordered) }
+            if #available(iOS 26, *) { buttonStyle(.glassProminent) }
+            else { buttonStyle(.borderedProminent) }
             #endif
+        } else if #available(iOS 26, macOS 26, *) {
+            buttonStyle(.glass)
+        } else {
+            buttonStyle(.bordered)
         }
     }
 
@@ -160,19 +158,31 @@ extension View {
 }
 
 #if os(macOS)
-/// A capsule in the tint color whether or not its window is key.
-private struct AppTintedButtonStyle: ButtonStyle {
+/// The system's prominent button. That one loses its color in an inactive
+/// window, which leaves a light label on a white capsule; this one keeps it.
+private struct AppProminentButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
+    @Environment(\.appearsActive) private var appearsActive
+    @Environment(\.themeContext) private var theme
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .padding(.horizontal, controlSize == .large ? 16 : 10)
+        let palette = theme.palette
+        let label = configuration.label
+            .padding(.horizontal, controlSize == .large ? 15 : 10)
             .padding(.vertical, controlSize == .large ? 7 : 3)
-            .foregroundStyle(.white)
-            .background(.tint, in: .capsule)
-            .contentShape(.capsule)
-            .opacity(configuration.isPressed ? 0.75 : (isEnabled ? 1 : 0.45))
+            .foregroundStyle(palette.primaryForeground)
+        Group {
+            if #available(macOS 26, *) {
+                label
+                    .background(appearsActive ? .clear : palette.primary, in: .capsule)
+                    .glassEffect(.regular.tint(palette.primary).interactive(), in: .capsule)
+            } else {
+                label.background(palette.primary, in: .capsule)
+            }
+        }
+        .contentShape(.capsule)
+        .opacity(configuration.isPressed ? 0.75 : (isEnabled ? 1 : 0.45))
     }
 }
 #endif

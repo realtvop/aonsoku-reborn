@@ -711,8 +711,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   (`ThemedForm` draws grouped, and a field in a labeled row hides its own title,
   on a Mac), `appPageTabViewStyle`, `appAlwaysEditing`, `Image(platformImage:)`
   and `AppDevice` (device name and platform). `appGlassButtonStyle(prominent:)`
-  falls back to a tinted capsule on macOS 15, since AppKit greys prominent
-  buttons out in inactive windows. AppKit puts QuickDraw's `RGBColor`
+  draws its own tinted capsule on a Mac, since AppKit greys prominent buttons out
+  in inactive windows. AppKit puts QuickDraw's `RGBColor`
   next to `AonsokuKit.RGBColor`, so the app declares a typealias that wins.
   Write `#available(iOS 26, macOS 26, *)` for iOS 26 APIs: with `iOS 26` alone
   the `*` counts macOS 15 as new enough and the Mac build fails. `ToastOverlay`
