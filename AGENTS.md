@@ -505,9 +505,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   .sidebar)` keeps one stack per `SidebarSection` (Home, Search, the library's
   categories and the user's playlists) in `sectionPaths`, with pages left by
   Back kept in `forwardPaths` for Forward; `navigate(to:)` pushes on the selected
-  section and, like the iOS tabs, closes Now Playing. `sectionPath(for:)` takes
-  changes for the selected section only, since SwiftUI empties the path of a
-  stack it takes down. `Mac/Shell/MacMainView` is a `NavigationSplitView` of
+  section and, like the iOS tabs, closes Now Playing. `select(section:)` opens a
+  section at its root, as the iPad's sidebar does. SwiftUI empties the new
+  section's path a moment after a sidebar's selection changed, so a page pushed in
+  the same update is lost. `sectionPath(for:)` takes changes for the selected
+  section only, since SwiftUI also empties the path of a stack it takes down.
+  `Mac/Shell/MacMainView` is a `NavigationSplitView` of
   `MacSidebar` and the selected section's `NavigationStack` (system Back hidden
   by `appHidesSystemBackButton`, Back/Forward in the toolbar while there are
   pages to go to), under the shared `nowPlayingPresentation`. The size class is
@@ -632,10 +635,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   quitting) lives in `AonsokuKit` and is described with its seams below.
   Differences from the iPad: the window buttons and Back/Forward in the toolbar,
   a sidebar that is always docked, with no top tab bar or floating mode when it
-  is hidden, sections that keep their own pages (library links push instead of
-  selecting a row), no artwork zoom into album and playlist pages, an account
-  menu and a Settings window instead of the account sheet, and the Mac's denser
-  rows, hover buttons, drag and drop and menus. Gaps of a finished Mac app: song
+  is hidden, library links that push instead of selecting a row, no artwork zoom
+  into album and playlist pages, an account menu and a Settings window instead of
+  the account sheet, and the Mac's denser rows, hover buttons, drag and drop and
+  menus. Gaps of a finished Mac app: song
   lists are not sortable tables, and clicks, hover, drags, real key presses in an
   active app and VoiceOver have not been tried by hand: the snapshot mode drives
   the stores and synthesized events. No real sleep/wake, headphone unplugging,

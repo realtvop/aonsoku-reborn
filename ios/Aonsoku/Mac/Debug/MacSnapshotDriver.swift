@@ -176,6 +176,14 @@ final class MacSnapshotDriver {
         note("sync finished=\(finished) phase=\(app.sync.phase)")
     }
 
+    /// Selects a section as its sidebar row does. SwiftUI closes the pages of
+    /// a section a moment after it was selected, so a page pushed right away
+    /// would not stay.
+    func select(_ section: SidebarSection) async {
+        router.select(section: section)
+        try? await Task.sleep(for: .milliseconds(500))
+    }
+
     /// Presses a key in the key window, as typed: through the event
     /// monitors, the menu bar's key equivalents and the responder chain.
     func press(_ characters: String, keyCode: UInt16, modifiers: NSEvent.ModifierFlags = []) {

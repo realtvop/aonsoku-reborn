@@ -298,9 +298,9 @@ final class Router {
     /// Forward; pushing anything else forgets them.
     var sectionPath: Binding<[AppRoute]> { sectionPath(for: section) }
 
-    /// The stack of `section`, for the stack that shows it. A section that
-    /// is no longer selected keeps its pages: SwiftUI empties the path of a
-    /// stack it takes down.
+    /// The stack of `section`, for the stack that shows it. SwiftUI also
+    /// empties the path of a stack it takes down, which must not count as
+    /// popping the selected section's.
     func sectionPath(for section: SidebarSection) -> Binding<[AppRoute]> {
         Binding(
             get: { self.sectionPaths[section] ?? [] },
@@ -323,10 +323,16 @@ final class Router {
         sectionPaths[section, default: []].append(next)
     }
 
-    /// Selects `section`; selecting the selected one returns it to its root.
+    /// Selects `section` at its root, as the iPad's sidebar does: the pages
+    /// of the section left and of the one selected are closed. (SwiftUI closes
+    /// them too when a sidebar's selection changes, a moment later, so a page
+    /// cannot be pushed along with it.) Selecting the selected one returns it
+    /// to its root.
     func select(section: SidebarSection) {
-        if section == self.section {
-            popToRoot()
+        guard section != self.section else { return popToRoot() }
+        for section in [self.section, section] {
+            sectionPaths[section] = nil
+            forwardPaths[section] = nil
         }
         self.section = section
     }

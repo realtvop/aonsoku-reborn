@@ -12,7 +12,7 @@ enum MacSnapshotScript {
             await driver.waitForSync()
         },
         .init(name: "home", settle: .seconds(3)) { driver in
-            driver.router.section = .home
+            await driver.select(.home)
             driver.noteLayout()
         },
         .init(name: "home-scrolled") { driver in
@@ -22,13 +22,13 @@ enum MacSnapshotScript {
             driver.scrollPage(to: 300)
         },
         .init(name: "albums") { driver in
-            driver.router.section = .albums
+            await driver.select(.albums)
         },
         .init(name: "artists") { driver in
-            driver.router.section = .artists
+            await driver.select(.artists)
         },
         .init(name: "songs") { driver in
-            driver.router.section = .songs
+            await driver.select(.songs)
             try? await Task.sleep(for: .seconds(1))
             // Space plays and pauses here, so no field may have the keyboard.
             driver.noteFirstResponder()
@@ -47,18 +47,17 @@ enum MacSnapshotScript {
             driver.mainWindow?.makeFirstResponder(nil)
         },
         .init(name: "playlists") { driver in
-            driver.router.section = .home
+            await driver.select(.home)
             driver.router.navigate(to: .playlists)
         },
         .init(name: "playlist") { driver in
-            driver.router.popToRoot()
-            driver.router.section = .playlist(id: "pl1")
+            await driver.select(.playlist(id: "pl1"))
         },
         .init(name: "favorites") { driver in
-            driver.router.section = .favorites
+            await driver.select(.favorites)
         },
         .init(name: "genres") { driver in
-            driver.router.section = .genres
+            await driver.select(.genres)
         },
         .init(name: "search-empty") { driver in
             driver.router.focusSearch()
@@ -66,12 +65,12 @@ enum MacSnapshotScript {
             driver.noteFirstResponder()
         },
         .init(name: "search", settle: .seconds(2)) { driver in
-            driver.router.section = .search
+            await driver.select(.search)
             driver.router.searchText = "glass"
         },
         .init(name: "album") { driver in
             driver.router.searchText = ""
-            driver.router.section = .albums
+            await driver.select(.albums)
             driver.router.navigate(to: .album(id: "al7", preview: nil))
         },
         .init(name: "artist") { driver in
@@ -102,8 +101,7 @@ enum MacSnapshotScript {
         // goes to 0 before anything plays all the same.
         .init(name: "player", settle: .seconds(2)) { driver in
             driver.app.player.setVolume(0)
-            driver.router.section = .albums
-            driver.router.popToRoot()
+            await driver.select(.albums)
             await driver.app.player.playAlbum(id: "al1")
             _ = await driver.waitUntil(timeout: .seconds(10)) { driver.app.player.isPlaying }
             try? await Task.sleep(for: .seconds(3))
@@ -139,7 +137,7 @@ enum MacSnapshotScript {
         // which Esc closes. Windows of an inactive app may ignore the clicks,
         // so this needs `--snapshot-activate`.
         .init(name: "clicks", captures: false) { driver in
-            driver.router.section = .songs
+            await driver.select(.songs)
             try? await Task.sleep(for: .seconds(2))
             guard let bar = driver.presentation.accessory?.frame else { return driver.note("no bar") }
             let table = driver.pageScrollView()?.documentView as? NSTableView
@@ -225,7 +223,7 @@ enum MacSnapshotScript {
             )
             driver.router.searchText = ""
             window.makeFirstResponder(nil)
-            driver.router.section = .albums
+            await driver.select(.albums)
         },
         .init(name: "dock-menu", captures: false) { driver in
             let menu = MacAppDelegate().applicationDockMenu(NSApp)

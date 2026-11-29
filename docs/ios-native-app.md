@@ -229,9 +229,9 @@ player reaches the Mac too:
 
 What differs from the iPad: the window buttons and Back/Forward in the toolbar; a
 sidebar that is always docked, with no top tab bar or floating mode when it is
-hidden; sections that keep their own pages, so library links push instead of
-selecting a row; no artwork zoom into album and playlist pages; an account menu
-and a Settings window instead of the account sheet.
+hidden; library links that push instead of selecting a row; no artwork zoom into
+album and playlist pages; an account menu and a Settings window instead of the
+account sheet.
 
 Not there yet: sortable song tables, and checks with a real pointer, keyboard and
 VoiceOver, since the app has so far been looked at through its DEBUG snapshot mode

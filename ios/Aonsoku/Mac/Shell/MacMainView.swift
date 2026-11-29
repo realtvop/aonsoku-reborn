@@ -100,7 +100,7 @@ private struct MacShellObservers: ViewModifier {
                 .appOnChange(of: playlists.playlists.map(\.id)) { _, ids in
                     // A playlist deleted from its own page leaves its section.
                     if case let .playlist(id) = router.section, playlists.phase == .loaded, !ids.contains(id) {
-                        router.section = .home
+                        router.select(section: .home)
                     }
                 }
                 .appOnChange(of: player.playbackStarts) {

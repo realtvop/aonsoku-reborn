@@ -54,7 +54,7 @@ struct MacSidebar: View {
             .onDisappear { isEditing = false }
             .appOnChange(of: showsHiddenCategory, initial: true) { _, isHidden in
                 guard isHidden else { return }
-                router.section = content.visibleLibraryCategories.first?.section ?? .home
+                router.select(section: content.visibleLibraryCategories.first?.section ?? .home)
             }
         }
     }
@@ -148,11 +148,11 @@ struct MacSidebar: View {
         return content.isHidden(category)
     }
 
-    /// Clicking a row selects its section; the section keeps its pages.
+    /// Clicking a row selects its section.
     private var selection: Binding<SidebarSection?> {
         Binding(
             get: { router.section },
-            set: { if let section = $0 { router.section = section } }
+            set: { if let section = $0, section != router.section { router.select(section: section) } }
         )
     }
 }
