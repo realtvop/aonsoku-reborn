@@ -24,9 +24,11 @@ enum MacSnapshotScript {
             driver.router.section = .songs
         },
         .init(name: "playlists") { driver in
-            driver.router.section = .playlists
+            driver.router.section = .home
+            driver.router.navigate(to: .playlists)
         },
         .init(name: "playlist") { driver in
+            driver.router.popToRoot()
             driver.router.section = .playlist(id: "pl1")
         },
         .init(name: "favorites") { driver in

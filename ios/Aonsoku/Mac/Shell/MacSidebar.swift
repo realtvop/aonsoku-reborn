@@ -2,62 +2,150 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
-/// The Mac window's sidebar: Home and Search, the library's sections, what
-/// is pinned to Home and the user's playlists, with the library sync's
-/// progress at the bottom while it runs.
+/// The Mac window's sidebar, laid out as the iPad's: Search and Home, the
+/// Library categories in the user's order, the playlists, and at the bottom
+/// the account, with the library sync's progress above it while it runs.
 struct MacSidebar: View {
     @Environment(Router.self) private var router
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(SettingsStore.self) private var settings
     @Environment(Localizer.self) private var t
+    @State private var isEditing = false
 
     var body: some View {
         WithPerceptionTracking {
             List(selection: selection) {
+                row(.search, t("sidebar.miniSearch"), systemImage: "magnifyingglass")
+                row(.home, t("sidebar.home"), systemImage: "house.fill")
                 Section {
-                    row(.home, t("sidebar.home"), systemImage: "house")
-                    row(.search, t("sidebar.miniSearch"), systemImage: "magnifyingglass")
-                }
-                Section(t("sidebar.library")) {
-                    row(.albums, t("sidebar.albums"), systemImage: "square.stack")
-                    row(.artists, t("sidebar.artists"), systemImage: "music.mic")
-                    row(.songs, t("sidebar.songs"), systemImage: "music.note")
-                    row(.playlists, t("sidebar.playlists"), systemImage: "music.note.list")
-                    row(.genres, t("table.columns.genres"), systemImage: "guitars")
-                    row(.favorites, t("sidebar.favorites"), systemImage: "heart")
-                    if !settings.settings.content.hideRadiosSection {
-                        row(.radios, t("sidebar.radios"), systemImage: "dot.radiowaves.left.and.right")
+                    if isEditing {
+                        editableCategories
+                    } else {
+                        visibleCategories
                     }
-                    row(.downloads, t("offline.badge.downloaded"), systemImage: "arrow.down.circle")
+                } header: {
+                    libraryHeader
                 }
-                Section {
+                .collapsible(false)
+                Section(t("sidebar.playlists")) {
                     ForEach(playlists.playlists) { playlist in
                         WithPerceptionTracking {
                             SidebarPlaylistRow(playlist: playlist)
                         }
                     }
-                } header: {
-                    HStack {
-                        Text(t("sidebar.playlists"))
-                        Spacer()
-                        Button {
-                            router.present(.createPlaylist(songs: []))
-                        } label: {
-                            Image(systemName: "plus")
-                        }
-                        .buttonStyle(.borderless)
-                        .help(t("options.playlist.create"))
-                        .accessibilityLabel(t("options.playlist.create"))
+                    Button {
+                        router.present(.createPlaylist(songs: []))
+                    } label: {
+                        Label(t("options.playlist.create"), systemImage: "plus")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(.rect)
                     }
+                    .buttonStyle(.plain)
+                    .listItemTint(.monochrome)
                 }
             }
             .listStyle(.sidebar)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                WithPerceptionTracking {
+            .appSafeAreaBar(edge: .bottom) {
+                VStack(spacing: 0) {
                     SidebarSyncFooter()
+                    MacAccountBar()
                 }
             }
+            .onDisappear { isEditing = false }
+            .appOnChange(of: showsHiddenCategory, initial: true) { _, isHidden in
+                guard isHidden else { return }
+                router.section = content.visibleLibraryCategories.first?.section ?? .home
+            }
         }
+    }
+
+    private func row(_ section: SidebarSection, _ title: String, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .listItemTint(.monochrome)
+            .tag(section)
+    }
+
+    // MARK: Library
+
+    /// Edit arranges the categories and hides them.
+    private var libraryHeader: some View {
+        HStack {
+            Text(t("sidebar.library"))
+            Spacer()
+            Button(t(isEditing ? "native.mac.sidebar.done" : "native.mac.sidebar.edit")) {
+                isEditing.toggle()
+            }
+            .buttonStyle(.borderless)
+            .padding(.trailing, 8)
+        }
+    }
+
+    /// The categories the user keeps, which also move by dragging outside of
+    /// editing.
+    private var visibleCategories: some View {
+        ForEach(content.visibleLibraryCategories) { category in
+            WithPerceptionTracking {
+                row(category.section, t(category.titleKey), systemImage: category.symbol)
+            }
+        }
+        .onMove { source, destination in
+            var visible = content.visibleLibraryCategories
+            visible.move(fromOffsets: source, toOffset: destination)
+            // Hidden categories keep their places.
+            var moved = visible.makeIterator()
+            let order = content.libraryCategories.compactMap { content.isHidden($0) ? $0 : moved.next() }
+            settings.update { $0.content.setLibraryOrder(order) }
+        }
+    }
+
+    /// Every category in the user's order, with a checkmark for the ones the
+    /// sidebar shows. The label beside it drags the row.
+    private var editableCategories: some View {
+        ForEach(content.libraryCategories) { category in
+            WithPerceptionTracking {
+                let isShown = !content.isHidden(category)
+                HStack(spacing: 8) {
+                    Button {
+                        settings.update { $0.content.setHidden(isShown, for: category) }
+                    } label: {
+                        Group {
+                            if isShown {
+                                Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint)
+                            } else {
+                                Image(systemName: "circle").themeForeground(.mutedForeground)
+                            }
+                        }
+                        .font(.title3)
+                        .contentShape(.circle)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(t(category.titleKey))
+                    .accessibilityAddTraits(isShown ? .isSelected : [])
+                    Label(t(category.titleKey), systemImage: category.symbol)
+                        .accessibilityHidden(true)
+                    Spacer(minLength: 0)
+                    Image(systemName: "line.3.horizontal")
+                        .themeForeground(.mutedForeground)
+                        .accessibilityHidden(true)
+                }
+                .listItemTint(.monochrome)
+            }
+        }
+        .onMove { source, destination in
+            var order = content.libraryCategories
+            order.move(fromOffsets: source, toOffset: destination)
+            settings.update { $0.content.setLibraryOrder(order) }
+        }
+    }
+
+    private var content: ContentSettings { settings.settings.content }
+
+    /// The selected page is a category the user hid. It changes once
+    /// editing ends, not while the user is still choosing.
+    private var showsHiddenCategory: Bool {
+        guard !isEditing, let category = LibraryCategory.allCases.first(where: { $0.section == router.section })
+        else { return false }
+        return content.isHidden(category)
     }
 
     /// Clicking a row selects its section; the section keeps its pages.
@@ -67,10 +155,19 @@ struct MacSidebar: View {
             set: { if let section = $0 { router.section = section } }
         )
     }
+}
 
-    private func row(_ section: SidebarSection, _ title: String, systemImage: String) -> some View {
-        Label(title, systemImage: systemImage)
-            .tag(section)
+private extension LibraryCategory {
+    var section: SidebarSection {
+        switch self {
+        case .artists: .artists
+        case .songs: .songs
+        case .albums: .albums
+        case .favorites: .favorites
+        case .genres: .genres
+        case .radios: .radios
+        case .downloads: .downloads
+        }
     }
 }
 
@@ -85,20 +182,33 @@ private struct SidebarPlaylistRow: View {
 
     var body: some View {
         WithPerceptionTracking {
-            Label(playlist.name, systemImage: "music.note.list")
-                .lineLimit(1)
-                .tag(SidebarSection.playlist(id: playlist.id))
-                .contextMenu { PlaylistMenuItems(playlist: playlist) }
-                .dropDestination(for: MacSongTransfer.self) { items, _ in
-                    guard playlist.isOwned(by: session.account?.username) else { return false }
-                    let ids = items.flatMap(\.songIds)
-                    guard !ids.isEmpty else { return false }
-                    Task { await add(ids) }
-                    return true
-                } isTargeted: { isTargeted = $0 }
-                .listRowBackground(
-                    isTargeted ? RoundedRectangle(cornerRadius: 5).fill(.tint.opacity(0.25)) : nil
-                )
+            Label {
+                Text(playlist.name)
+                    .lineLimit(1)
+            } icon: {
+                if let cover = playlist.coverArt {
+                    ArtworkImage(
+                        id: cover, size: .small,
+                        cornerRadius: Layout.rowArtworkRadius, placeholder: "music.note.list"
+                    )
+                    .frame(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
+                } else {
+                    Image(systemName: "music.note.list")
+                }
+            }
+            .listItemTint(.monochrome)
+            .tag(SidebarSection.playlist(id: playlist.id))
+            .contextMenu { PlaylistMenuItems(playlist: playlist) }
+            .dropDestination(for: MacSongTransfer.self) { items, _ in
+                guard playlist.isOwned(by: session.account?.username) else { return false }
+                let ids = items.flatMap(\.songIds)
+                guard !ids.isEmpty else { return false }
+                Task { await add(ids) }
+                return true
+            } isTargeted: { isTargeted = $0 }
+            .listRowBackground(
+                isTargeted ? RoundedRectangle(cornerRadius: 5).fill(.tint.opacity(0.25)) : nil
+            )
         }
     }
 

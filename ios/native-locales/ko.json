@@ -82,6 +82,10 @@
       "account": {
         "menu": "Account"
       },
+      "sidebar": {
+        "edit": "편집",
+        "done": "완료"
+      },
       "player": {
         "showNowPlaying": "Show Now Playing",
         "hideNowPlaying": "Hide Now Playing",

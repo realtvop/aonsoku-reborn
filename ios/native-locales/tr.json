@@ -82,6 +82,10 @@
       "account": {
         "menu": "Account"
       },
+      "sidebar": {
+        "edit": "Düzenle",
+        "done": "Bitti"
+      },
       "player": {
         "showNowPlaying": "Show Now Playing",
         "hideNowPlaying": "Hide Now Playing",

@@ -117,6 +117,10 @@
       "account": {
         "menu": "Account"
       },
+      "sidebar": {
+        "edit": "编辑",
+        "done": "完成"
+      },
       "player": {
         "showNowPlaying": "Show Now Playing",
         "hideNowPlaying": "Hide Now Playing",

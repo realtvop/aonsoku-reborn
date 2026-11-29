@@ -82,6 +82,10 @@
       "account": {
         "menu": "Account"
       },
+      "sidebar": {
+        "edit": "എഡിറ്റ് ചെയ്യുക",
+        "done": "പൂർത്തിയായി"
+      },
       "player": {
         "showNowPlaying": "Show Now Playing",
         "hideNowPlaying": "Hide Now Playing",

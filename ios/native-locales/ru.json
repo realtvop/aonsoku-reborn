@@ -82,6 +82,10 @@
       "account": {
         "menu": "Account"
       },
+      "sidebar": {
+        "edit": "Изменить",
+        "done": "Готово"
+      },
       "player": {
         "showNowPlaying": "Show Now Playing",
         "hideNowPlaying": "Hide Now Playing",

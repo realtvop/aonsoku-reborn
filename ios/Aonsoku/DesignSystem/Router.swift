@@ -51,7 +51,6 @@ enum SidebarSection: Hashable {
     case albums
     case artists
     case songs
-    case playlists
     case favorites
     case genres
     case radios
@@ -67,7 +66,6 @@ enum SidebarSection: Hashable {
         case .albums: "albums"
         case .artists: "artists"
         case .songs: "songs"
-        case .playlists: "playlists"
         case .favorites: "favorites"
         case .genres: "genres"
         case .radios: "radios"
@@ -84,7 +82,6 @@ enum SidebarSection: Hashable {
         case "albums": self = .albums
         case "artists": self = .artists
         case "songs": self = .songs
-        case "playlists": self = .playlists
         case "favorites": self = .favorites
         case "genres": self = .genres
         case "radios": self = .radios

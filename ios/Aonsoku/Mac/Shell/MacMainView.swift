@@ -50,8 +50,9 @@ struct MacMainView: View {
             let hasHistory = router.canGoBack || router.canGoForward
             NavigationSplitView(columnVisibility: $columnVisibility) {
                 MacSidebar()
-                    .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
+                    // The column only takes the width when it is set last.
                     .toolbar(removing: isCovered ? .sidebarToggle : nil)
+                    .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
             } detail: {
                 WithPerceptionTracking {
                     MacSectionStack(section: router.section)
@@ -94,7 +95,7 @@ private struct MacShellObservers: ViewModifier {
                 .appOnChange(of: playlists.playlists.map(\.id)) { _, ids in
                     // A playlist deleted from its own page leaves its section.
                     if case let .playlist(id) = router.section, playlists.phase == .loaded, !ids.contains(id) {
-                        router.section = .playlists
+                        router.section = .home
                     }
                 }
                 .appOnChange(of: player.playbackStarts) {
@@ -149,7 +150,6 @@ private struct MacSectionRoot: View {
         case .albums: AlbumsListView(filter: AlbumListPreference.load(app.services.preferences))
         case .artists: ArtistsListView()
         case .songs: SongsListView(query: SongListQuery())
-        case .playlists: PlaylistsListView()
         case .favorites: FavoritesView()
         case .genres: GenresView()
         case .radios: RadiosView()
