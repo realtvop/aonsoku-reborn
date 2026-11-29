@@ -141,18 +141,6 @@ private struct MacFilterFieldContent: View {
     }
 }
 
-struct MacToolbarColorScheme: ViewModifier {
-    let scheme: ColorScheme?
-
-    @Environment(Router.self) private var router
-
-    func body(content: Content) -> some View {
-        WithPerceptionTracking {
-            content.toolbarColorScheme(router.isNowPlayingPresented ? .dark : scheme, for: .windowToolbar)
-        }
-    }
-}
-
 // MARK: - Sheets
 
 /// A list sheet as large as an iPad's, as far as the window has room for it.

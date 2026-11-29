@@ -135,11 +135,11 @@ extension View {
         #endif
     }
 
-    /// The color scheme of the navigation bar, or of a Mac window's toolbar,
-    /// which is dark over Now Playing.
+    /// The color scheme of the navigation bar. A Mac window's toolbar with one
+    /// of its own paints its background over the page.
     func appToolbarColorScheme(_ scheme: ColorScheme?) -> some View {
         #if os(macOS)
-        modifier(MacToolbarColorScheme(scheme: scheme))
+        self
         #else
         toolbarColorScheme(scheme, for: .navigationBar)
         #endif

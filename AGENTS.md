@@ -539,7 +539,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   field over its page, which ⌘F focuses (`Router.focusSearch`, taken once through
   `takeSearchFocusRequest`). Pages add their actions with `appPageToolbar`, whose
   items step aside while Now Playing covers the page. Widths set with
-  `navigationSplitViewColumnWidth` only apply after `toolbar(removing:)`.
+  `navigationSplitViewColumnWidth` only apply after `toolbar(removing:)`. The
+  toolbar never gets a color scheme of its own (`appToolbarColorScheme` does
+  nothing on a Mac): it would paint an opaque background over the pages' tinted
+  headers and leave the sidebar button white afterwards.
   Lists in sheets use `appResizableSheet`: an iPad sheet's 540×620 on a Mac, where
   a sheet is otherwise as high as its content asks for, closed by Esc. Their close
   buttons stand in the bar at the top (`.appTrailing`, or `.appClose` for iOS's
@@ -575,9 +578,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   and applied after that layout. Section
   roots and pushed pages keep `MacPlayerBarPlacement.pageRoom` free under their
   content (`appPlayerBarRoom`). The window's toolbar stays above the full player:
-  it then turns dark and shows only a chevron that closes it, and the covered page
-  gives up the keyboard. Esc, ⌃⌘I and the grabber close it too; a Mac has no pull
-  gesture.
+  it then has no background and shows only a light chevron that closes it, and the
+  covered page gives up the keyboard. Esc, ⌃⌘I and the grabber close it too; a Mac
+  has no pull gesture.
   The player's UIKit parts have Mac counterparts with the same names in
   `Mac/Player`: `MacPlaybackSliders` (`PlaybackScrubber`, which seeks on release,
   `VolumeSlider` and `AudioRoutePicker`; the bars widen under the pointer),

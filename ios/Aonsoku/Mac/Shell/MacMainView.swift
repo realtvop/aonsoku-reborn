@@ -70,6 +70,7 @@ struct MacMainView: View {
             .toolbar {
                 if isCovered {
                     ToolbarItem(placement: .navigation) { MacCloseNowPlayingButton() }
+                        .appHideSharedBackground()
                 } else if hasHistory {
                     ToolbarItem(placement: .navigation) { MacHistoryButtons() }
                 }
@@ -78,7 +79,6 @@ struct MacMainView: View {
                 ToolbarItem(placement: .navigation) { Spacer() }
             }
             .toolbar(removing: .title)
-            .toolbarColorScheme(isCovered ? .dark : nil, for: .windowToolbar)
             .toolbarBackgroundVisibility(isCovered ? .hidden : .automatic, for: .windowToolbar)
         }
     }
@@ -168,6 +168,7 @@ private struct MacSectionRoot: View {
 }
 
 /// Returns from the full-window player, whose grabber sits below the toolbar.
+/// It is drawn as the controls of that player, which is dark in every theme.
 private struct MacCloseNowPlayingButton: View {
     @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
@@ -181,6 +182,7 @@ private struct MacCloseNowPlayingButton: View {
                 Label(label, systemImage: "chevron.down")
             }
             .help(label)
+            .environment(\.colorScheme, .dark)
         }
     }
 }
