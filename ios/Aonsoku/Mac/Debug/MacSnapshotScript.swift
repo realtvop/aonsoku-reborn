@@ -97,6 +97,21 @@ enum MacSnapshotScript {
         .init(name: "dismiss-sheet", captures: false) { driver in
             driver.router.sheet = nil
         },
+        .init(name: "sheets", captures: false) { driver in
+            let song = Song(id: "so1", title: "Sheet", album: "", artist: "")
+            let sheets: [(String, GlobalSheet)] = [
+                ("add-to-playlist", .addToPlaylist([song])), ("playlist-editor", .createPlaylist(songs: [song])),
+                ("radio-editor", .radioEditor(nil)), ("devices", .devices), ("lyrics-settings", .lyricsSettings),
+            ]
+            for (name, sheet) in sheets {
+                driver.router.present(sheet)
+                try? await Task.sleep(for: .seconds(1))
+                driver.noteWindowOrder()
+                driver.capture("sheet-\(name)")
+                driver.router.sheet = nil
+                try? await Task.sleep(for: .seconds(1))
+            }
+        },
         // Playback: the fake server streams silence, and the app volume
         // goes to 0 before anything plays all the same.
         .init(name: "player", settle: .seconds(2)) { driver in

@@ -153,6 +153,26 @@ struct MacToolbarColorScheme: ViewModifier {
     }
 }
 
+// MARK: - Sheets
+
+/// A list sheet as large as an iPad's, as far as the window has room for it.
+/// By itself it would be as large as its content asks for, which for a list is
+/// next to nothing, and Esc would not press the close button in its bar.
+struct MacListSheet: ViewModifier {
+    @Environment(\.dismiss) private var dismiss
+
+    func body(content: Content) -> some View {
+        content
+            .frame(width: 540)
+            .frame(minHeight: 320, idealHeight: 620)
+            .background {
+                Button("") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                    .hidden()
+            }
+    }
+}
+
 // MARK: - iPad navigation chrome
 
 /// Always reports an iPad with its sidebar open, so pages draw their headings

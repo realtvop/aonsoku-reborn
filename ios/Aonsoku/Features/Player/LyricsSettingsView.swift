@@ -58,7 +58,7 @@ struct LyricsSettingsView: View {
                     }
                 }
             }
-            .presentationDetents([.medium, .large])
+            .appResizableSheet()
             .task(id: player.currentSong?.id) {
                 guard let song = player.currentSong else { return }
                 searchTitle = song.title

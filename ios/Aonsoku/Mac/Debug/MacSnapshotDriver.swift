@@ -347,7 +347,8 @@ final class MacSnapshotDriver {
         let windows = numbers.compactMap { NSApp.window(withWindowNumber: $0.intValue) }
         let order = windows.filter(\.isVisible).map { window in
             let kind = window.sheetParent != nil ? "sheet" : (window is NSPanel ? "panel" : "window")
-            return "\(kind)(\(window.title.isEmpty ? "-" : window.title), level \(window.level.rawValue))"
+            let size = "\(Int(window.frame.width))x\(Int(window.frame.height))"
+            return "\(kind)(\(window.title.isEmpty ? "-" : window.title), \(size), level \(window.level.rawValue))"
         }
         note("windows front to back: \(order.joined(separator: ", "))")
         let levels = NSApp.windows.filter(\.isVisible).map { window in

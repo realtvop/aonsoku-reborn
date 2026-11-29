@@ -54,7 +54,7 @@ struct SongInfoView: View {
                     }
                 }
             }
-            .presentationDetents([.medium, .large])
+            .appResizableSheet()
             .task {
                 await refresh()
             }

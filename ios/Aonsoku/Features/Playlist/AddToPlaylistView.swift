@@ -69,7 +69,7 @@ struct AddToPlaylistView: View {
                         prompt: Text(t("options.playlist.search"))
                     )
                     .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
+                        ToolbarItem(placement: .appClose) {
                             WithPerceptionTracking {
                                 AppCloseButton {
                                     dismiss()
@@ -79,7 +79,7 @@ struct AddToPlaylistView: View {
                     }
                 }
             }
-            .presentationDetents([.medium, .large])
+            .appResizableSheet()
             .task {
                 await playlists.loadIfNeeded()
             }

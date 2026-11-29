@@ -89,7 +89,7 @@ struct DevicesView: View {
                     }
                 }
             }
-            .presentationDetents([.medium, .large])
+            .appResizableSheet()
         }
     }
 

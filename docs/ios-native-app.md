@@ -289,10 +289,10 @@ highlights; the artwork zoom does nothing there.
 
 Screens call `app`-prefixed modifiers from `Compatibility/` where the two
 platforms' SwiftUI differ, instead of branching themselves: `AppBindable`,
-`appTitleDisplayMode`, `.appTrailing` / `.appLeading`, `appToolbarColorScheme`,
-`appURLField`, `appAutocapitalization`, `appSearchableDrawer`, `appSearchField`,
-`appFilterField`, `appPageToolbar`, `appPlayerBarRoom`, `appShelfSnapping`,
-`appSafeAreaBar`,
+`appTitleDisplayMode`, `.appTrailing` / `.appLeading` / `.appClose`,
+`appToolbarColorScheme`, `appURLField`, `appAutocapitalization`,
+`appSearchableDrawer`, `appSearchField`, `appFilterField`, `appPageToolbar`,
+`appPlayerBarRoom`, `appResizableSheet`, `appShelfSnapping`, `appSafeAreaBar`,
 `appHidesSystemBackButton`, `appGroupedFormStyle`, `appPageTabViewStyle`,
 `appAlwaysEditing`, `Image(platformImage:)`, `AppDevice` and `AppScrollView`.
 APIs new in iOS 26 are gated with `#available(iOS 26, macOS 26, *)`.

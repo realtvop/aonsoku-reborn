@@ -92,9 +92,30 @@ extension ToolbarItemPlacement {
         .navigationBarLeading
         #endif
     }
+
+    /// The close button of a sheet that only cancels. A Mac would put it in a
+    /// bar below the sheet.
+    static var appClose: ToolbarItemPlacement {
+        #if os(macOS)
+        .navigation
+        #else
+        .cancellationAction
+        #endif
+    }
 }
 
 extension View {
+    /// A sheet that opens half high and can be pulled up. On a Mac, where
+    /// sheets have no detents, it has the size of an iPad's.
+    @ViewBuilder
+    func appResizableSheet() -> some View {
+        #if os(macOS)
+        modifier(MacListSheet())
+        #else
+        presentationDetents([.medium, .large])
+        #endif
+    }
+
     /// Inline or large navigation title. A Mac window has one title style.
     func appTitleDisplayMode(_ mode: AppTitleDisplayMode) -> some View {
         #if os(macOS)

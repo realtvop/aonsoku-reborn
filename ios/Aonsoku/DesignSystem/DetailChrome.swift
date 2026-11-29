@@ -487,7 +487,7 @@ private struct AboutSheet: View {
                     }
                 }
             }
-            .presentationDetents([.medium, .large])
+            .appResizableSheet()
         }
     }
 }

@@ -540,6 +540,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `takeSearchFocusRequest`). Pages add their actions with `appPageToolbar`, whose
   items step aside while Now Playing covers the page. Widths set with
   `navigationSplitViewColumnWidth` only apply after `toolbar(removing:)`.
+  Lists in sheets use `appResizableSheet`: an iPad sheet's 540×620 on a Mac, where
+  a sheet is otherwise as high as its content asks for, closed by Esc. Their close
+  buttons stand in the bar at the top (`.appTrailing`, or `.appClose` for iOS's
+  cancellation place); a cancellation or confirmation action adds one below.
   Song lists use `AppList` (a selectable `List` on macOS, a plain one on iOS)
   with rows tagged by `SongRowTag` position: on a Mac a click selects, a
   double-click or Return plays from the first selected row and the
@@ -696,10 +700,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   modifiers in `Compatibility/` (`ViewCompatibility`, `PlatformCompatibility`,
   `ScrollCompatibility`): `AppBindable` (SwiftUI's `Bindable`, because
   `Perception.Bindable` is obsolete from macOS 14), `appTitleDisplayMode`,
-  the `.appTrailing`/`.appLeading` toolbar placements, `appToolbarColorScheme`,
-  `appURLField`, `appAutocapitalization`, `appSearchableDrawer`,
-  `appSearchField`, `appFilterField`, `appPageToolbar`, `appPlayerBarRoom`,
-  `appShelfSnapping`,
+  the `.appTrailing`/`.appLeading`/`.appClose` toolbar placements,
+  `appToolbarColorScheme`, `appURLField`, `appAutocapitalization`,
+  `appSearchableDrawer`, `appSearchField`, `appFilterField`, `appPageToolbar`,
+  `appPlayerBarRoom`, `appResizableSheet`, `appShelfSnapping`,
   `appSafeAreaBar`, `appHidesSystemBackButton`, `appGroupedFormStyle`
   (`ThemedForm` draws grouped, and a field in a labeled row hides its own title,
   on a Mac), `appPageTabViewStyle`, `appAlwaysEditing`, `Image(platformImage:)`
