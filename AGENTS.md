@@ -554,7 +554,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `AppMetrics` sizes (touch targets on iOS, denser Mac rows). Album, playlist
   and artist tiles show a play button on hover (`appHoverPlayButton`), and
   horizontal shelves get hover paging buttons (`appShelfPaging`), since a mouse
-  wheel scrolls only vertically.
+  wheel scrolls only vertically. Shelves do not snap on a Mac (`appShelfSnapping`):
+  in macOS 27 one inside a `List` that snaps and was paged by code crashes when its
+  page goes away.
   The player is the iPad's, from the same files: `nowPlayingPresentation` draws
   `PadPlayerBar` in its floating glass pill (Liquid Glass on macOS 26, a material
   on 15) and opens it into `NowPlayingView` over the whole window, with the one
@@ -637,8 +639,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   a sidebar that is always docked, with no top tab bar or floating mode when it
   is hidden, library links that push instead of selecting a row, no artwork zoom
   into album and playlist pages, an account menu and a Settings window instead of
-  the account sheet, and the Mac's denser rows, hover buttons, drag and drop and
-  menus. Gaps of a finished Mac app: song
+  the account sheet, shelves that do not snap, and the Mac's denser rows, hover
+  buttons, drag and drop and menus. Gaps of a finished Mac app: song
   lists are not sortable tables, and clicks, hover, drags, real key presses in an
   active app and VoiceOver have not been tried by hand: the snapshot mode drives
   the stores and synthesized events. No real sleep/wake, headphone unplugging,
@@ -694,6 +696,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   the `.appTrailing`/`.appLeading` toolbar placements, `appToolbarColorScheme`,
   `appURLField`, `appAutocapitalization`, `appSearchableDrawer`,
   `appSearchField`, `appFilterField`, `appPageToolbar`, `appPlayerBarRoom`,
+  `appShelfSnapping`,
   `appSafeAreaBar`, `appHidesSystemBackButton`, `appGroupedFormStyle`
   (`ThemedForm` draws grouped, and a field in a labeled row hides its own title,
   on a Mac), `appPageTabViewStyle`, `appAlwaysEditing`, `Image(platformImage:)`

@@ -126,6 +126,18 @@ extension View {
         else { self }
     }
 
+    /// Snaps a shelf to its tiles. On a Mac shelves scroll freely: in macOS 27
+    /// one that snaps and was scrolled by code crashes when the list it is in
+    /// goes away.
+    @ViewBuilder
+    func appShelfSnapping() -> some View {
+        #if os(macOS)
+        self
+        #else
+        appViewAlignedScrolling()
+        #endif
+    }
+
     @ViewBuilder
     func appScrollClipDisabled() -> some View {
         #if canImport(UIKit)

@@ -330,7 +330,7 @@ struct Shelf<Item: Identifiable, Tile: View>: View {
                 }
                 .appScrollTargetLayout()
             }
-            .appViewAlignedScrolling()
+            .appShelfSnapping()
             .scrollIndicators(.hidden)
             .appScrollClipDisabled()
             .appHorizontalScrollMargins(Layout.margin(sizeClass))

@@ -231,7 +231,7 @@ What differs from the iPad: the window buttons and Back/Forward in the toolbar; 
 sidebar that is always docked, with no top tab bar or floating mode when it is
 hidden; library links that push instead of selecting a row; no artwork zoom into
 album and playlist pages; an account menu and a Settings window instead of the
-account sheet.
+account sheet; shelves that do not snap to their tiles.
 
 Not there yet: sortable song tables, and checks with a real pointer, keyboard and
 VoiceOver, since the app has so far been looked at through its DEBUG snapshot mode
@@ -291,7 +291,8 @@ Screens call `app`-prefixed modifiers from `Compatibility/` where the two
 platforms' SwiftUI differ, instead of branching themselves: `AppBindable`,
 `appTitleDisplayMode`, `.appTrailing` / `.appLeading`, `appToolbarColorScheme`,
 `appURLField`, `appAutocapitalization`, `appSearchableDrawer`, `appSearchField`,
-`appFilterField`, `appPageToolbar`, `appPlayerBarRoom`, `appSafeAreaBar`,
+`appFilterField`, `appPageToolbar`, `appPlayerBarRoom`, `appShelfSnapping`,
+`appSafeAreaBar`,
 `appHidesSystemBackButton`, `appGroupedFormStyle`, `appPageTabViewStyle`,
 `appAlwaysEditing`, `Image(platformImage:)`, `AppDevice` and `AppScrollView`.
 APIs new in iOS 26 are gated with `#available(iOS 26, macOS 26, *)`.
