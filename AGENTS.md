@@ -204,6 +204,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   transition. The selected SwiftUI host uses that frame for its horizontal safe
   area on both open and close. A portrait window keeps the full content width
   while the sidebar floats over it.
+  The tab controller captures the selected page's vertical scroll position
+  before scene deactivation and reapplies it when the scene returns if UIKit
+  shifted the content during the safe-area transition.
   Home, Library and Search
   stay in the top bar and in compact windows. In top-bar
   mode, the active sidebar category or playlist appears immediately before

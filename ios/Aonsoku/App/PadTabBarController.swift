@@ -974,31 +974,36 @@ private final class AdaptivePadTabBarController: UITabBarController {
     private var contentColumnLink: UIUpdateLink?
     private var sidebarTransition = 0
     private var hasAppliedContentColumn = false
-    private var didActivateObserver: NSObjectProtocol?
+    private var sceneObservers: [NSObjectProtocol] = []
+    private var pageScrollPosition: PageScrollPosition?
+
+    private struct PageScrollPosition {
+        weak var scrollView: UIScrollView?
+        let offset: CGFloat
+        let viewportTop: CGFloat
+    }
 
     init() {
         super.init(nibName: nil, bundle: nil)
         registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: AdaptivePadTabBarController, _) in
             controller.onHorizontalSizeClassChange?(controller)
         }
-        didActivateObserver = NotificationCenter.default.addObserver(
-            forName: UIScene.didActivateNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
-            Task { @MainActor [weak self] in
-                guard let self,
-                      let scene = self.view.window?.windowScene,
-                      notification.object as? UIScene === scene else { return }
-                self.updateContentColumn()
+        for name in [UIScene.willDeactivateNotification, UIScene.willEnterForegroundNotification,
+                     UIScene.didActivateNotification] {
+            let observer = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
+                [weak self] notification in
+                MainActor.assumeIsolated {
+                    guard let self, let window = self.viewIfLoaded?.window,
+                          let scene = window.windowScene, notification.object as? UIScene === scene else { return }
+                    self.sceneChanged(name, in: window)
+                }
             }
+            sceneObservers.append(observer)
         }
     }
 
     deinit {
-        if let didActivateObserver {
-            NotificationCenter.default.removeObserver(didActivateObserver)
-        }
+        sceneObservers.forEach { NotificationCenter.default.removeObserver($0) }
     }
 
     @available(*, unavailable)
@@ -1022,6 +1027,60 @@ private final class AdaptivePadTabBarController: UITabBarController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateContentColumn()
+    }
+
+    private func sceneChanged(_ name: Notification.Name, in window: UIWindow) {
+        switch name {
+        case UIScene.willDeactivateNotification:
+            pageScrollPosition = nil
+            guard let page = selectedViewController?.viewIfLoaded,
+                  let scroll = verticalPageScroll(in: page) else { return }
+            pageScrollPosition = PageScrollPosition(
+                scrollView: scroll, offset: scroll.contentOffset.y, viewportTop: scroll.convert(scroll.bounds, to: window).minY
+            )
+        case UIScene.willEnterForegroundNotification:
+            restorePageScroll(in: window)
+        case UIScene.didActivateNotification:
+            Task { @MainActor [weak self, weak window] in
+                guard let self, let window, self.viewIfLoaded?.window === window,
+                      window.windowScene?.activationState == .foregroundActive else { return }
+                self.updateContentColumn()
+                if self.pageScrollPosition != nil {
+                    self.view.layoutIfNeeded()
+                    self.restorePageScroll(in: window)
+                    self.pageScrollPosition = nil
+                }
+            }
+        default:
+            break
+        }
+    }
+
+    private func verticalPageScroll(in view: UIView) -> UIScrollView? {
+        guard view.window != nil, !view.isHidden, view.alpha > 0 else { return nil }
+        if let scroll = view as? UIScrollView {
+            let insets = scroll.adjustedContentInset
+            let height = scroll.contentSize.height + insets.top + insets.bottom
+            return scroll.isScrollEnabled && scroll.isUserInteractionEnabled && height > scroll.bounds.height ? scroll : nil
+        }
+        // Traverse the selected tab from front to back. Don't descend into
+        // scroll views, so horizontal shelves can't replace the page scroll.
+        return view.subviews.reversed().lazy.compactMap { self.verticalPageScroll(in: $0) }.first
+    }
+
+    private func restorePageScroll(in window: UIWindow) {
+        guard let position = pageScrollPosition, let scroll = position.scrollView,
+              scroll.window === window, let page = selectedViewController?.viewIfLoaded,
+              verticalPageScroll(in: page) === scroll, !scroll.isTracking, !scroll.isDragging else { return }
+        // UIKit compensates for temporary safe-area changes on backgrounding.
+        // Keep the same content point in the window when the scene returns.
+        let viewportTop = scroll.convert(scroll.bounds, to: window).minY
+        let insets = scroll.adjustedContentInset
+        let minimum = -insets.top
+        let maximum = max(minimum, scroll.contentSize.height + insets.bottom - scroll.bounds.height)
+        let offset = min(maximum, max(minimum, position.offset + viewportTop - position.viewportTop))
+        guard abs(scroll.contentOffset.y - offset) > 0.25 else { return }
+        scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: offset), animated: false)
     }
 
     func trackContentColumn(with animator: any Sidebar.Animating, completion: @escaping () -> Void) {
