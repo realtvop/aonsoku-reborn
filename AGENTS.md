@@ -567,7 +567,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   edge: centered in the column, 16 points above the window's bottom edge, in
   `PadPlayerBarLayout`'s widths, which blend while the sidebar slides. A window
   that opens reports the sidebar's width twice over for a moment, so no edge past
-  two narrow sidebars counts. Section
+  two narrow sidebars counts. The edge is reported while the split view lays out
+  and applied after that layout. Section
   roots and pushed pages keep `MacPlayerBarPlacement.pageRoom` free under their
   content (`appPlayerBarRoom`). The window's toolbar stays above the full player:
   it then turns dark and shows only a chevron that closes it, and the covered page

@@ -34,7 +34,9 @@ final class MacPlayerBarPlacement {
         // wide as two narrow ones.
         guard leading < MacSidebar.widths.lowerBound * 2 else { return }
         columnLeading = leading
-        publish(to: presentation)
+        // Reported while the split view lays out its columns, which would skip
+        // a layout that starts meanwhile.
+        Task { publish(to: presentation) }
     }
 
     private func publish(to presentation: PlayerPresentationState) {
