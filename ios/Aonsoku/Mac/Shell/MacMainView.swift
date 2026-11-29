@@ -55,7 +55,9 @@ struct MacMainView: View {
                 MacSidebar()
                     // The column only takes the width when it is set last.
                     .toolbar(removing: isCovered ? .sidebarToggle : nil)
-                    .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
+                    .navigationSplitViewColumnWidth(
+                        min: MacSidebar.widths.lowerBound, ideal: 230, max: MacSidebar.widths.upperBound
+                    )
             } detail: {
                 WithPerceptionTracking {
                     MacSectionStack(section: router.section)

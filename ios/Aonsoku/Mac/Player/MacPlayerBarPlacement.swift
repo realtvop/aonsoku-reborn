@@ -10,8 +10,6 @@ import SwiftUI
 @MainActor
 final class MacPlayerBarPlacement {
     private static let bottomMargin: CGFloat = 16
-    /// The sidebar is docked from its narrowest width on.
-    private static let dockedSidebarWidth: CGFloat = 200
 
     /// What a page keeps free under its content: the bar, the margin below it
     /// and a gap above it.
@@ -31,6 +29,10 @@ final class MacPlayerBarPlacement {
     }
 
     func columnMoved(to leading: CGFloat, in presentation: PlayerPresentationState) {
+        // A window that opens reports the sidebar's width twice over for a
+        // moment, and not always where the column ends up. No sidebar is as
+        // wide as two narrow ones.
+        guard leading < MacSidebar.widths.lowerBound * 2 else { return }
         columnLeading = leading
         publish(to: presentation)
     }
@@ -40,7 +42,7 @@ final class MacPlayerBarPlacement {
         let leading = min(max(columnLeading, window.minX), window.maxX)
         let column = window.maxX - leading
         // Between the two widths while the sidebar slides in or out.
-        let docked = min((leading - window.minX) / Self.dockedSidebarWidth, 1)
+        let docked = min((leading - window.minX) / MacSidebar.widths.lowerBound, 1)
         let wide = PadPlayerBarLayout.width(inColumn: column, isSidebarDocked: false)
         let beside = PadPlayerBarLayout.width(inColumn: column, isSidebarDocked: true)
         let width = wide + (beside - wide) * docked

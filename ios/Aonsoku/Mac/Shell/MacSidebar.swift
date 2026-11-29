@@ -6,6 +6,8 @@ import SwiftUI
 /// Library categories in the user's order, the playlists, and at the bottom
 /// the account, with the library sync's progress above it while it runs.
 struct MacSidebar: View {
+    static let widths: ClosedRange<CGFloat> = 200...320
+
     @Environment(Router.self) private var router
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(SettingsStore.self) private var settings
