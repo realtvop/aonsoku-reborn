@@ -240,11 +240,13 @@ final class MacSnapshotDriver {
             .max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
     }
 
-    /// Scrolls the page `distance` points down from its top.
+    /// Scrolls the page `distance` points down from its top, or to its end.
     func scrollPage(to distance: CGFloat) {
         guard let scrollView = pageScrollView() else { return note("no page to scroll") }
         let clip = scrollView.contentView
-        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: distance - scrollView.contentInsets.top))
+        var bounds = clip.bounds
+        bounds.origin.y = distance - scrollView.contentInsets.top
+        clip.scroll(to: clip.constrainBoundsRect(bounds).origin)
         scrollView.reflectScrolledClipView(clip)
     }
 
