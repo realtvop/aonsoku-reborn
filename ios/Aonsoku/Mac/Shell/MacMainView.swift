@@ -146,7 +146,7 @@ private struct MacSectionRoot: View {
 
     var body: some View {
         WithPerceptionTracking {
-            page.appPlayerBarRoom()
+            page.padPlayerBarInset()
         }
     }
 

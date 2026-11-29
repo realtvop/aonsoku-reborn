@@ -9,6 +9,7 @@ import SwiftUI
 /// bar's thumbnail without measuring a view that is scaled while expanded.
 nonisolated struct PadPlayerBarLayout: Equatable {
     static let height: CGFloat = 68
+    static let topPadding: CGFloat = 16
     static let horizontalPadding: CGFloat = 16
     static let clusterSpacing: CGFloat = 14
     static let artworkSide: CGFloat = 48
@@ -19,6 +20,18 @@ nonisolated struct PadPlayerBarLayout: Equatable {
     static let modeButtonWidth: CGFloat = 36
     static let skipButtonWidth: CGFloat = 44
     static let playButtonWidth: CGFloat = 52
+
+    static func bottomPadding(hasBottomInset: Bool) -> CGFloat {
+        hasBottomInset ? 4 : 12
+    }
+
+    static func reservedHeight(hasBottomInset: Bool) -> CGFloat {
+        reservedHeight(bottomPadding: bottomPadding(hasBottomInset: hasBottomInset))
+    }
+
+    static func reservedHeight(bottomPadding: CGFloat) -> CGFloat {
+        height + topPadding + bottomPadding
+    }
 
     var width: CGFloat
 

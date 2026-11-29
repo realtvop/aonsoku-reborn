@@ -309,9 +309,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   left for the next queued song or right for the previous song in history.
   The bar's controls sit above a separate glass backdrop that
   stays in place while More or the song context menu is open. Each navigation
-  stack reserves a layout-only `PadPlayerBarSlot`
-  (`safeAreaBar` on iOS 26, `safeAreaInset` before), and its `PadPlayerColumnProbe`
-  measures the main content column in window coordinates (`UITabBarController.contentLayoutGuide`
+  stack overlays a layout-only `PadPlayerBarSlot` for window-frame measurement
+  only, while each page inside `NavigationStack` (tab root and pushed
+  destinations) applies `padPlayerBarInset()` (`safeAreaBar` on iOS 26+,
+  `safeAreaInset` earlier) so scroll views and lists keep full-bleed
+  scrolling, the `.soft` bottom scroll edge effect on iOS 26+, and bottom
+  clearance above the floating bar. Its `PadPlayerColumnProbe` measures the main content column in window coordinates (`UITabBarController.contentLayoutGuide`
   on iOS 26+, `safeAreaLayoutGuide` earlier) so `PlayerAccessoryLayout` stays
   centered inside the unobscured content column. The bar targets 85% of the
   column when the sidebar is docked (660–900pt) and 64% when it is hidden
@@ -575,12 +578,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `PadPlayerBarLayout`'s widths, which blend while the sidebar slides. A window
   that opens reports the sidebar's width twice over for a moment, so no edge past
   two narrow sidebars counts. The edge is reported while the split view lays out
-  and applied after that layout. Section
-  roots and pushed pages keep `MacPlayerBarPlacement.pageRoom` free under their
-  content (`appPlayerBarRoom`). The window's toolbar stays above the full player:
-  it then has no background and shows only a light chevron that closes it, and the
-  covered page gives up the keyboard. Esc, ⌃⌘I and the grabber close it too; a Mac
-  has no pull gesture.
+  and applied after that layout. Section roots and pushed pages keep
+  `MacPlayerBarPlacement.pageRoom` free under their content, through a Mac
+  `padPlayerBarInset()`. The window's toolbar stays above the full player: it then
+  has no background and shows only a light chevron that closes it, and the covered
+  page gives up the keyboard. Esc, ⌃⌘I and the grabber close it too; a Mac has no
+  pull gesture.
   The player's UIKit parts have Mac counterparts with the same names in
   `Mac/Player`: `MacPlaybackSliders` (`PlaybackScrubber`, which seeks on release,
   `VolumeSlider` and `AudioRoutePicker`; the bars widen under the pointer),
@@ -706,15 +709,15 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   the `.appTrailing`/`.appLeading`/`.appClose` toolbar placements,
   `appToolbarColorScheme`, `appURLField`, `appAutocapitalization`,
   `appSearchableDrawer`, `appSearchField`, `appFilterField`, `appPageToolbar`,
-  `appPlayerBarRoom`, `appResizableSheet`, `appShelfSnapping`,
-  `appSafeAreaBar`, `appHidesSystemBackButton`, `appGroupedFormStyle`
-  (`ThemedForm` draws grouped, and a field in a labeled row hides its own title,
-  on a Mac), `appPageTabViewStyle`, `appAlwaysEditing`, `Image(platformImage:)`
-  and `AppDevice` (device name and platform). `appGlassButtonStyle(prominent:)`
-  draws its own tinted capsule on a Mac, since AppKit greys prominent buttons out
-  in inactive windows. AppKit puts QuickDraw's `RGBColor`
-  next to `AonsokuKit.RGBColor`, so the app declares a typealias that wins.
-  Write `#available(iOS 26, macOS 26, *)` for iOS 26 APIs: with `iOS 26` alone
+  `appResizableSheet`, `appShelfSnapping`, `appSafeAreaBar`,
+  `appHidesSystemBackButton`, `appGroupedFormStyle` (`ThemedForm` draws grouped,
+  and a field in a labeled row hides its own title, on a Mac),
+  `appPageTabViewStyle`, `appAlwaysEditing`, `Image(platformImage:)` and
+  `AppDevice` (device name and platform, whether it is an iPad).
+  `appGlassButtonStyle(prominent:)` draws its own tinted capsule on a Mac, since
+  AppKit greys prominent buttons out in inactive windows. AppKit puts QuickDraw's
+  `RGBColor` next to `AonsokuKit.RGBColor`, so the app declares a typealias that
+  wins. Write `#available(iOS 26, macOS 26, *)` for iOS 26 APIs: with `iOS 26` alone
   the `*` counts macOS 15 as new enough and the Mac build fails. `ToastOverlay`
   shows toasts in a click-through floating `NSPanel` that follows the window's
   top edge (a `UIWindow` on iOS), so a toast stays above sheets; it hides while

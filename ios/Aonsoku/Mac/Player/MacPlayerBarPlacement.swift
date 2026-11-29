@@ -12,8 +12,8 @@ final class MacPlayerBarPlacement {
     private static let bottomMargin: CGFloat = 16
 
     /// What a page keeps free under its content: the bar, the margin below it
-    /// and a gap above it.
-    static var pageRoom: CGFloat { 8 + PadPlayerBarLayout.height + bottomMargin }
+    /// and the iPad's gap above it.
+    static var pageRoom: CGFloat { PadPlayerBarLayout.reservedHeight(bottomPadding: bottomMargin) }
 
     private var window: CGRect?
     private var columnLeading: CGFloat?
@@ -65,8 +65,15 @@ final class MacPlayerBarPlacement {
     }
 }
 
-/// Keeps room for the floating player bar under a page.
-struct MacPlayerBarRoom: ViewModifier {
+extension View {
+    /// Keeps room for the floating player bar under a page, as the iPad's
+    /// pages do.
+    func padPlayerBarInset() -> some View {
+        modifier(MacPlayerBarRoom())
+    }
+}
+
+private struct MacPlayerBarRoom: ViewModifier {
     func body(content: Content) -> some View {
         if #available(macOS 26, *) {
             content.safeAreaBar(edge: .bottom, spacing: 0) { room }

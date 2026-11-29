@@ -48,6 +48,15 @@ extension Image {
 // MARK: - Device
 
 enum AppDevice {
+    /// Whether this is an iPad, whatever size its window has.
+    @MainActor static var isPad: Bool {
+        #if canImport(UIKit)
+        UIDevice.current.userInterfaceIdiom == .pad
+        #else
+        false
+        #endif
+    }
+
     /// The name the user gave this device, such as "Ada's iPhone".
     @MainActor static var name: String {
         #if canImport(UIKit)
@@ -266,16 +275,6 @@ extension View {
     func appHidesSystemBackButton() -> some View {
         #if os(macOS)
         navigationBarBackButtonHidden(true)
-        #else
-        self
-        #endif
-    }
-
-    /// Room under a page for the floating player bar of a Mac window. On iOS
-    /// the tab's navigation stack keeps it for all of its pages.
-    func appPlayerBarRoom() -> some View {
-        #if os(macOS)
-        modifier(MacPlayerBarRoom())
         #else
         self
         #endif

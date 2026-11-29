@@ -493,7 +493,7 @@ extension View {
     func appDestinations(in tab: AppTab = .home) -> some View {
         navigationDestination(for: AppRoute.self) { route in
             RouteView(route: route)
-                .appPlayerBarRoom()
+                .padPlayerBarInset()
                 .appHidesSystemBackButton()
                 .environment(\.padPageDestination, PadPageDestination(tab: tab, route: route))
         }

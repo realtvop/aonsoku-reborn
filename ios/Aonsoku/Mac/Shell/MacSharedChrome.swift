@@ -178,6 +178,14 @@ final class PadNavigationChromeState {
     var hidesPageTitleBar: Bool { true }
 }
 
+/// What an iPad window shares with the hosts of its tabs. A Mac window's pages
+/// have SwiftUI's own values.
+@MainActor
+@Perceptible
+final class TabWindowState {
+    var scenePhase: ScenePhase = .inactive
+}
+
 struct PadPageDestination {
     let tab: AppTab
     let route: AppRoute

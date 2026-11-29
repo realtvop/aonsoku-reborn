@@ -579,7 +579,10 @@ struct PadTabBarController: UIViewControllerRepresentable {
                   let window = controller.view.window, container.window === window else { return }
             observeNavigationBar(in: host, controller: controller)
             let native = container.convert(container.safeAreaLayoutGuide.layoutFrame, to: window)
-            // Keep the host full-bleed and adjust only the content's safe area.
+            // Keep the host full-bleed and adjust only the content column's
+            // horizontal safe area. Each page inside `NavigationStack` owns
+            // its player bar clearance via `padPlayerBarInset()`, while the
+            // overlay slot stays anchored at the window's bottom safe area.
             var insets = host.additionalSafeAreaInsets
             let left = column.map { $0.minX - native.minX } ?? 0
             let right = column.map { native.maxX - $0.maxX } ?? 0
@@ -880,8 +883,7 @@ private struct PadHostedContent<Content: View>: View {
                 .appEnvironment(app, router: router)
                 .environment(presentation)
                 .environment(padChrome)
-                // A standalone hosting controller defaults to a background scene phase.
-                .environment(\.scenePhase, windowState.scenePhase)
+                .environment(windowState)
         }
     }
 }
@@ -971,11 +973,31 @@ private final class AdaptivePadTabBarController: UITabBarController {
     private let contentColumnMarker = UIView()
     private var contentColumnLink: UIUpdateLink?
     private var sidebarTransition = 0
+    private var hasAppliedContentColumn = false
+    private var didActivateObserver: NSObjectProtocol?
 
     init() {
         super.init(nibName: nil, bundle: nil)
         registerForTraitChanges([UITraitHorizontalSizeClass.self]) { (controller: AdaptivePadTabBarController, _) in
             controller.onHorizontalSizeClassChange?(controller)
+        }
+        didActivateObserver = NotificationCenter.default.addObserver(
+            forName: UIScene.didActivateNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            Task { @MainActor [weak self] in
+                guard let self,
+                      let scene = self.view.window?.windowScene,
+                      notification.object as? UIScene === scene else { return }
+                self.updateContentColumn()
+            }
+        }
+    }
+
+    deinit {
+        if let didActivateObserver {
+            NotificationCenter.default.removeObserver(didActivateObserver)
         }
     }
 
@@ -1024,6 +1046,10 @@ private final class AdaptivePadTabBarController: UITabBarController {
 
     private func updateContentColumn() {
         guard let window = view.window else { return }
+        if hasAppliedContentColumn, window.windowScene?.activationState != .foregroundActive {
+            return
+        }
+        hasAppliedContentColumn = true
         guard traitCollection.horizontalSizeClass == .regular else {
             onContentColumnChange?(self, nil)
             return
@@ -1032,6 +1058,7 @@ private final class AdaptivePadTabBarController: UITabBarController {
         let guideFrame = contentColumnLink != nil
             ? contentColumnMarker.layer.presentation()?.frame ?? contentColumnMarker.frame
             : sidebar.isHidden ? nil : contentLayoutGuide.layoutFrame
+        if let guideFrame, guideFrame.isEmpty { return }
         onContentColumnChange?(self, padContentColumn(in: window, guideFrame: guideFrame))
     }
 }

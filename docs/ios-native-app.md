@@ -213,7 +213,7 @@ player reaches the Mac too:
   floating `PadPlayerBar` pill opens into `NowPlayingView` over the whole window
   with the one shared cover. `Mac/Player/MacPlayerBarPlacement` places the bar in
   the detail column in the iPad's widths, 16 points above the window's bottom
-  edge, and pages keep room for it (`appPlayerBarRoom`). While the player is open
+  edge, and pages keep room for it (`padPlayerBarInset`). While the player is open
   the toolbar shows only the chevron that closes it; Esc, ⌃⌘I and the grabber
   close it too. The UIKit parts have Mac counterparts with the same names in
   `Mac/Player`: sliders and route picker, lyrics lines, the queue list, and the
@@ -292,7 +292,7 @@ platforms' SwiftUI differ, instead of branching themselves: `AppBindable`,
 `appTitleDisplayMode`, `.appTrailing` / `.appLeading` / `.appClose`,
 `appToolbarColorScheme`, `appURLField`, `appAutocapitalization`,
 `appSearchableDrawer`, `appSearchField`, `appFilterField`, `appPageToolbar`,
-`appPlayerBarRoom`, `appResizableSheet`, `appShelfSnapping`, `appSafeAreaBar`,
+`appResizableSheet`, `appShelfSnapping`, `appSafeAreaBar`,
 `appHidesSystemBackButton`, `appGroupedFormStyle`, `appPageTabViewStyle`,
 `appAlwaysEditing`, `Image(platformImage:)`, `AppDevice` and `AppScrollView`.
 APIs new in iOS 26 are gated with `#available(iOS 26, macOS 26, *)`.
@@ -469,9 +469,12 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   to the next or previous song. The song details slide with the gesture
   through the same `PlayerTrackSwipe` as the mini player. The glass backdrop
   stays in place while either menu is open.
-  Each navigation stack reserves a layout-only `PadPlayerBarSlot`
-  (`safeAreaBar` on iOS 26, so content gets the scroll edge effect;
-  `safeAreaInset` earlier) and `PadPlayerColumnProbe` measures the main content
+  Each navigation stack overlays a layout-only `PadPlayerBarSlot` for
+  window-frame measurement only, while each page inside `NavigationStack` (tab
+  root and pushed destinations) applies `padPlayerBarInset()` (`safeAreaBar` on
+  iOS 26+, `safeAreaInset` earlier) so scroll views and lists keep full-bleed
+  scrolling, the `.soft` bottom scroll edge effect on iOS 26+, and bottom
+  clearance above the floating bar. `PadPlayerColumnProbe` measures the main content
   column in window coordinates (`UITabBarController.contentLayoutGuide` on
   iOS 26+, `safeAreaLayoutGuide` earlier) so the selected stack publishes the
   bar's frame centered in the column. It targets 85% of that column (660–900pt)

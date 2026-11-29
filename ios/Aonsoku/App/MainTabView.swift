@@ -17,7 +17,6 @@ struct MainTabView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(Localizer.self) private var t
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         WithPerceptionTracking {
@@ -43,15 +42,19 @@ struct MainTabView: View {
                 }
             }
             .onGeometryChange(for: Bool.self, of: { $0.safeAreaInsets.bottom > 0 }) {
+                guard windowState.scenePhase != .background, windowState.hasBottomInset != $0 else { return }
                 windowState.hasBottomInset = $0
             }
+            .background {
+                if isPad {
+                    PadScenePhaseBridge(windowState: windowState)
+                }
+            }
             .environment(presentation)
+            .environment(windowState)
             .padNavigationChromeHost(padChrome)
             .nowPlayingPresentation(presentation)
             .task { await playlists.loadIfNeeded() }
-            .appOnChange(of: scenePhase, initial: true) { _, phase in
-                if isPad { windowState.scenePhase = phase }
-            }
             .appOnChange(of: sidebarDestinations, initial: true) { _, destinations in
                 router.sidebarDestinations = destinations
             }
@@ -280,6 +283,24 @@ final class TabWindowState {
     var scenePhase: ScenePhase = .inactive
 }
 
+/// Bridges the window's `scenePhase` into `TabWindowState` without
+/// re-evaluating `MainTabView` or `PadTabBarController` on lifecycle changes.
+private struct PadScenePhaseBridge: View {
+    let windowState: TabWindowState
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .appOnChange(of: scenePhase, initial: true) { _, phase in
+                if windowState.scenePhase != phase {
+                    windowState.scenePhase = phase
+                }
+            }
+    }
+}
+
 /// Shared by the SwiftUI tab and split views and by each UIKit tab's host.
 struct AppTabStack: View {
     let tab: AppTab
@@ -294,14 +315,16 @@ struct AppTabStack: View {
             let _ = router.path(for: tab)
             NavigationStack(path: router.binding(for: tab)) {
                 WithPerceptionTracking {
-                    root.appDestinations(in: tab)
+                    root
+                        .padPlayerBarInset()
+                        .appDestinations(in: tab)
                 }
             }
             .overlay(alignment: .top) { PadSidebarStatusBarBlur() }
             .playerAccessorySlot(
                 PlayerSlotContent(
                     isActive: router.selectedTab == tab, usesPadBar: padChrome.isPadRegular,
-                    bottomPadding: windowState.hasBottomInset ? 4 : 12
+                    bottomPadding: PadPlayerBarLayout.bottomPadding(hasBottomInset: windowState.hasBottomInset)
                 )
             )
         }
@@ -356,17 +379,21 @@ private extension View {
 }
 
 private extension View {
-    /// Reserves room for the player under a tab's navigation stack, rather
-    /// than under the whole TabView. iPhone on iOS 26 leaves that to the
-    /// native bottom accessory.
+    /// Measures the player bar's window frame without altering the tab stack's
+    /// layout on regular-width iPad (each page reserves clearance internally via
+    /// `padPlayerBarInset()`), or reserves mini-player space before iOS 26.
+    /// iPhone on iOS 26 leaves that to the native bottom accessory.
     @ViewBuilder func playerAccessorySlot(_ slot: PlayerSlotContent) -> some View {
         if #available(iOS 26, *) {
             if UIDevice.current.userInterfaceIdiom == .pad {
-                // A bar region gives the floating player the scroll edge effect.
-                safeAreaBar(edge: .bottom) { slot }
+                // Keep this marker in the host's bounds so it reports the
+                // floating bar's window frame without adding a second inset.
+                overlay(alignment: .bottom) { slot }
             } else {
                 self
             }
+        } else if slot.usesPadBar {
+            overlay(alignment: .bottom) { slot }
         } else {
             safeAreaInset(edge: .bottom, spacing: 0) { slot }
         }
