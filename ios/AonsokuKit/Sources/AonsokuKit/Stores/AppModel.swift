@@ -372,8 +372,10 @@ public final class AppModel {
         observePlayback()
         sync.start()
         coordination.start()
-        activation = Task { [weak self] in
-            guard let self else { return }
+        activation = Task { [weak self, services] in
+            // Reading the web view's data can take long, and the model may go
+            // away meanwhile.
+            guard !Task.isCancelled, self != nil else { return }
             let importer = LegacyWebDataImporter(
                 library: services.library,
                 preferences: services.preferences
@@ -381,7 +383,7 @@ public final class AppModel {
             if importer.isNeeded {
                 _ = await importer.run()
             }
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, let self else { return }
             downloads.start()
             await favorites.load()
             guard !Task.isCancelled else { return }
