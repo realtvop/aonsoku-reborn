@@ -267,6 +267,8 @@ struct AppUnavailableView<Label: View, Description: View, Actions: View>: View {
         WithPerceptionTracking {
             if #available(iOS 17, *) {
                 ContentUnavailableView { label } description: { description } actions: { actions }
+                    // A Mac form proposes no more than the ideal width.
+                    .frame(maxWidth: .infinity)
             } else {
                 VStack(spacing: 16) {
                     label.labelStyle(UnavailableLabelStyle())
