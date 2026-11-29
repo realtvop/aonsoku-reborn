@@ -25,6 +25,11 @@ final class MacPlayerBarPlacement {
         publish(to: presentation)
     }
 
+    /// A reopened window is where it was, so its geometry does not change.
+    func windowAppeared(in presentation: PlayerPresentationState) {
+        publish(to: presentation)
+    }
+
     func columnMoved(to leading: CGFloat, in presentation: PlayerPresentationState) {
         columnLeading = leading
         publish(to: presentation)

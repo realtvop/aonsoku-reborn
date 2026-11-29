@@ -268,6 +268,8 @@ enum MacSnapshotScript {
             let handled = MacAppDelegate().applicationShouldHandleReopen(NSApp, hasVisibleWindows: false)
             _ = await driver.waitUntil(timeout: .seconds(5)) { NSApp.windows.contains { isMain($0) && $0.isVisible } }
             driver.noteWindows("after reopen (default handling \(handled), section \(driver.router.section.storageKey))")
+            try? await Task.sleep(for: .seconds(1))
+            driver.noteLayout()
         },
         .init(name: "player-paused") { driver in
             driver.app.player.pause()

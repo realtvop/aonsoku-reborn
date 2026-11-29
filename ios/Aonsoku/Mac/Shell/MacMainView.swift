@@ -33,6 +33,7 @@ struct MacMainView: View {
                     if let section = SidebarSection(storageKey: storedSection) {
                         router.section = section
                     }
+                    placement.windowAppeared(in: presentation)
                 }
                 .onDisappear {
                     presentation.accessory = nil
