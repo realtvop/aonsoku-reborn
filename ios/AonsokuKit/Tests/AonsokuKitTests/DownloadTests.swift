@@ -12,9 +12,15 @@ final class DownloadTests: XCTestCase {
         XCTAssertEqual(tasks[0].taskIdentifier, tasks[1].taskIdentifier)
         XCTAssertEqual(fixture.manager.activeDownloadSongIds, ["tailnet-one", "tailnet-two"])
         XCTAssertEqual(Set(fixture.persistedSongIds), ["tailnet-one", "tailnet-two"])
+        // Each download prepares its session on its own, so either may have come first.
+        let remaining = try XCTUnwrap(tasks.first { task in
+            task.originalRequest?.url
+                .flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
+                .queryItems?.contains(URLQueryItem(name: "id", value: "tailnet-two")) == true
+        })
         fixture.manager.cancel(songId: "tailnet-one")
         XCTAssertEqual(fixture.manager.activeDownloadSongIds, ["tailnet-two"])
-        XCTAssertEqual(tasks[1].state, .running)
+        XCTAssertEqual(remaining.state, .running)
         XCTAssertEqual(fixture.persistedSongIds, ["tailnet-two"])
     }
 
