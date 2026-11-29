@@ -550,9 +550,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   a sheet is otherwise as high as its content asks for, closed by Esc. Their close
   buttons stand in the bar at the top (`.appTrailing`, or `.appClose` for iOS's
   cancellation place); a cancellation or confirmation action adds one below.
-  Song lists use `AppList` (a selectable `List` on macOS, a plain one on iOS)
-  with rows tagged by `SongRowTag` position: on a Mac a click selects, a
-  double-click or Return plays from the first selected row and the
+  Song lists are an `AppList` with a selection, which only a Mac uses, and rows
+  tagged by `SongRowTag` position: on a Mac a click selects, a double-click or
+  Return plays from the first selected row and the
   right-click menu is `SongSelectionMenuItems` (Play, then the song's own
   menu for one song, or Play Next, Add to Queue, Add to Playlist, Like and
   Download for several), all through `appSelectionMenu`. Delete removes the
@@ -578,12 +578,14 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `PadPlayerBarLayout`'s widths, which blend while the sidebar slides. A window
   that opens reports the sidebar's width twice over for a moment, so no edge past
   two narrow sidebars counts. The edge is reported while the split view lays out
-  and applied after that layout. Section roots and pushed pages keep
-  `MacPlayerBarPlacement.pageRoom` free under their content, through a Mac
-  `padPlayerBarInset()`. The window's toolbar stays above the full player: it then
-  has no background and shows only a light chevron that closes it, and the covered
-  page gives up the keyboard. Esc, ⌃⌘I and the grabber close it too; a Mac has no
-  pull gesture.
+  and applied after that layout. Pages scroll in `AppPageScroll` or `AppList`
+  (plain SwiftUI ones on iOS), which on a Mac end with
+  `MacPlayerBarPlacement.pageRoom` of their own: AppKit takes a bottom inset for a
+  bar and passes no clicks on to the content there. The Mac `padPlayerBarInset()`
+  only keeps what a page centers above the bar. The window's toolbar stays above
+  the full player: it then has no background and shows only a light chevron that
+  closes it, and the covered page gives up the keyboard. Esc, ⌃⌘I and the grabber
+  close it too; a Mac has no pull gesture.
   The player's UIKit parts have Mac counterparts with the same names in
   `Mac/Player`: `MacPlaybackSliders` (`PlaybackScrubber`, which seeks on release,
   `VolumeSlider` and `AudioRoutePicker`; the bars widen under the pointer),

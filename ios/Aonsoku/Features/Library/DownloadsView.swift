@@ -105,7 +105,7 @@ private struct DownloadedAlbums: View {
             DownloadedItems(emptyTitle: t("native.downloads.noAlbums"), systemImage: "square.stack") {
                 await downloads.downloadedAlbums()
             } content: { albums in
-                ScrollView {
+                AppPageScroll {
                     TileGrid {
                         WithPerceptionTracking {
                             ForEach(albums) { album in
@@ -133,7 +133,7 @@ private struct DownloadedPlaylists: View {
             DownloadedItems(emptyTitle: t("native.downloads.noPlaylists"), systemImage: "music.note.list") {
                 await downloads.downloadedPlaylists()
             } content: { playlists in
-                ScrollView {
+                AppPageScroll {
                     TileGrid {
                         WithPerceptionTracking {
                             ForEach(playlists) { playlist in

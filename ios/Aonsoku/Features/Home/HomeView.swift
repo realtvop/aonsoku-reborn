@@ -18,7 +18,7 @@ struct HomeView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            ScrollView {
+            AppPageScroll {
                 LazyVStack(alignment: .leading, spacing: Layout.sectionSpacing) {
                     OtherDevicesSection()
                     Group {

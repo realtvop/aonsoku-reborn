@@ -213,11 +213,12 @@ player reaches the Mac too:
   floating `PadPlayerBar` pill opens into `NowPlayingView` over the whole window
   with the one shared cover. `Mac/Player/MacPlayerBarPlacement` places the bar in
   the detail column in the iPad's widths, 16 points above the window's bottom
-  edge, and pages keep room for it (`padPlayerBarInset`). While the player is open
-  the toolbar shows only the chevron that closes it; Esc, ⌃⌘I and the grabber
-  close it too. The UIKit parts have Mac counterparts with the same names in
-  `Mac/Player`: sliders and route picker, lyrics lines, the queue list, and the
-  viewport and dismiss-gesture hooks, which do nothing.
+  edge. Pages scroll in `AppPageScroll` or `AppList`, whose content ends with the
+  bar's room: content under a bottom inset gets no clicks on a Mac. While the
+  player is open the toolbar shows only the chevron that closes it; Esc, ⌃⌘I and
+  the grabber close it too. The UIKit parts have Mac counterparts with the same
+  names in `Mac/Player`: sliders and route picker, lyrics lines, the queue list,
+  and the viewport and dismiss-gesture hooks, which do nothing.
 - **Menus** (`Mac/Shell/MacCommands`): File, Edit, View, Playback, Library and
   Help with Mac shortcuts; Space plays and pauses except while typing.
 - **Windows**: Settings (⌘,, `Mac/Shell/MacSettingsView`) with every settings

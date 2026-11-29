@@ -49,7 +49,7 @@ struct PagedArtistList<Empty: View>: View {
 
     var body: some View {
         WithPerceptionTracking {
-            List {
+            AppList {
                 ForEach(collection.items) { artist in
                     WithPerceptionTracking {
                         ArtistRow(artist: artist)

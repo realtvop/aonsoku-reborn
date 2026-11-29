@@ -332,7 +332,28 @@ extension View {
     }
 }
 
-// MARK: - Selectable lists
+// MARK: - Page content
+
+/// The `ScrollView` of a page in the main window. On a Mac its content ends with
+/// the room for the player bar that `padPlayerBarInset` keeps on an iPad: AppKit
+/// takes a bottom inset for a bar and passes no clicks on to the content there.
+struct AppPageScroll<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        #if os(macOS)
+        ScrollView {
+            content
+                .padding(.bottom, MacPlayerBarPlacement.pageRoom)
+        }
+        .ignoresSafeArea(.container, edges: .bottom)
+        #else
+        ScrollView {
+            content
+        }
+        #endif
+    }
+}
 
 extension EnvironmentValues {
     /// True inside a list whose rows a Mac user selects. Its rows then leave
@@ -340,24 +361,45 @@ extension EnvironmentValues {
     @Entry var appRowsSelectable = false
 }
 
-/// A `List` whose rows a Mac user selects with clicks, Shift and Command, and
-/// the arrow keys. iOS selects only while editing, so there it is a plain
-/// list whose rows act on a tap.
+/// The `List` of a page in the main window, with the player bar's room at its
+/// end as in `AppPageScroll`. With a selection, a Mac user selects rows with
+/// clicks, Shift and Command, and the arrow keys. iOS selects only while
+/// editing, so there the rows act on a tap.
 struct AppList<Selection: Hashable, Content: View>: View {
-    @Binding var selection: Set<Selection>
-    @ViewBuilder let content: Content
+    private let selection: Binding<Set<Selection>>?
+    private let content: Content
+
+    init(selection: Binding<Set<Selection>>, @ViewBuilder content: () -> Content) {
+        self.selection = selection
+        self.content = content()
+    }
 
     var body: some View {
         #if os(macOS)
-        List(selection: $selection) {
+        List(selection: selection) {
             content
+            Color.clear
+                .frame(height: MacPlayerBarPlacement.pageRoom)
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+                .selectionDisabled()
+                .accessibilityHidden(true)
         }
-        .environment(\.appRowsSelectable, true)
+        .ignoresSafeArea(.container, edges: .bottom)
+        .environment(\.appRowsSelectable, selection != nil)
         #else
         List {
             content
         }
         #endif
+    }
+}
+
+extension AppList where Selection == Never {
+    init(@ViewBuilder content: () -> Content) {
+        selection = nil
+        self.content = content()
     }
 }
 

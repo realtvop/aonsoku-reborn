@@ -68,7 +68,7 @@ struct ArtistDetailView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            ScrollView {
+            AppPageScroll {
                 VStack(alignment: .leading, spacing: 0) {
                     header
                     if sizeClass != .regular, albumCount > 0 {

@@ -118,7 +118,7 @@ private struct FavoriteAlbums: View {
                 try await repository.albums(filter, offset: offset, limit: limit)
             } content: { collection in
                 WithPerceptionTracking {
-                    ScrollView {
+                    AppPageScroll {
                         AlbumGrid(collection: collection)
                             .padding(.top, 8)
                             .padding(.bottom, 24)

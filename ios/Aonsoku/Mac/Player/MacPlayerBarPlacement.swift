@@ -66,27 +66,16 @@ final class MacPlayerBarPlacement {
 }
 
 extension View {
-    /// Keeps room for the floating player bar under a page, as the iPad's
-    /// pages do.
+    /// Keeps what a page centers above the floating player bar, as on the iPad.
+    /// Content that scrolls has the room for the bar at its own end
+    /// (`AppPageScroll`, `AppList`).
     func padPlayerBarInset() -> some View {
-        modifier(MacPlayerBarRoom())
-    }
-}
-
-private struct MacPlayerBarRoom: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(macOS 26, *) {
-            content.safeAreaBar(edge: .bottom, spacing: 0) { room }
-        } else {
-            content.safeAreaInset(edge: .bottom, spacing: 0) { room }
+        safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear
+                .frame(height: MacPlayerBarPlacement.pageRoom)
+                .frame(maxWidth: .infinity)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
-    }
-
-    private var room: some View {
-        Color.clear
-            .frame(height: MacPlayerBarPlacement.pageRoom)
-            .frame(maxWidth: .infinity)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
     }
 }

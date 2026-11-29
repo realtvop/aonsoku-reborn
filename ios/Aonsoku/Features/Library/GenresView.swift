@@ -14,7 +14,7 @@ struct GenresView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            ScrollView {
+            AppPageScroll {
                 TileGrid(minimumWidth: 160) {
                     WithPerceptionTracking {
                         ForEach(filtered) { genre in

@@ -15,7 +15,7 @@ struct RadiosView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            List {
+            AppList {
                 ForEach(Array(radios.stations.enumerated()), id: \.element.id) { index, station in
                     WithPerceptionTracking {
                         RadioRow(station: station, isCurrent: isCurrent(station), isPlaying: player.isPlaying) {

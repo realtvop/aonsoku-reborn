@@ -14,7 +14,7 @@ struct PlaylistsListView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            List {
+            AppList {
                 if !isSearching, !playlists.playlists.isEmpty {
                     NewPlaylistRow {
                         router.present(.createPlaylist(songs: []))

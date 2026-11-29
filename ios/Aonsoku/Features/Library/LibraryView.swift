@@ -19,7 +19,7 @@ struct LibraryView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            ScrollView {
+            AppPageScroll {
                 VStack(alignment: .leading, spacing: Layout.sectionSpacing) {
                     VStack(spacing: 2) {
                         ForEach(categories) { category in

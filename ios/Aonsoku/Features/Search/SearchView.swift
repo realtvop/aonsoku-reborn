@@ -208,7 +208,7 @@ private struct BrowseGenres: View {
 
     var body: some View {
         WithPerceptionTracking {
-            ScrollView {
+            AppPageScroll {
                 if let genres, !genres.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: t("table.columns.genres"), route: .genres)

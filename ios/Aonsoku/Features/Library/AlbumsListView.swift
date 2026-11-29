@@ -22,7 +22,7 @@ struct AlbumsListView: View {
                 try await repository.albums(filter, offset: offset, limit: limit)
             } content: { collection in
                 WithPerceptionTracking {
-                    ScrollView {
+                    AppPageScroll {
                         AlbumGrid(collection: collection, caption: caption)
                             .padding(.top, 8)
                             .padding(.bottom, 24)
