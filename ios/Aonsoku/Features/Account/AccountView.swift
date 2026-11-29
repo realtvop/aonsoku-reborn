@@ -255,7 +255,7 @@ extension View {
     /// they would otherwise inherit this inline one.
     func rootPageHeader(_ title: String) -> some View {
         #if os(macOS)
-        navigationTitle(title)
+        padListNavigationChrome(title)
         #else
         modifier(RootPageHeader(title: title))
         #endif

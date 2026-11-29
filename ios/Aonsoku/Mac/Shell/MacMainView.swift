@@ -16,6 +16,7 @@ struct MacMainView: View {
 
     @AppStorage("mac.sidebar.section") private var storedSection = SidebarSection.home.storageKey
     @State private var columnVisibility = NavigationSplitViewVisibility.all
+    @State private var chrome = PadNavigationChromeState()
     @State private var placement = MacPlayerBarPlacement()
 
     var body: some View {
@@ -39,6 +40,7 @@ struct MacMainView: View {
                 }
                 .task { await playlists.loadIfNeeded() }
                 .task(id: pinned.items) { await pinned.refresh() }
+                .environment(chrome)
                 .environment(\.horizontalSizeClass, .regular)
         }
     }
@@ -68,6 +70,9 @@ struct MacMainView: View {
                 } else if hasHistory {
                     ToolbarItem(placement: .navigation) { MacHistoryButtons() }
                 }
+                // Pages draw their titles themselves. Without one, the page's
+                // own items would follow these instead of standing at the end.
+                ToolbarItem(placement: .navigation) { Spacer() }
             }
             .toolbar(removing: .title)
             .toolbarColorScheme(isCovered ? .dark : nil, for: .windowToolbar)

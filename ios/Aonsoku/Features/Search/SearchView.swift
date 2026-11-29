@@ -35,8 +35,6 @@ struct SearchView: View {
             }
             .offlineBanner()
             .themedBackground()
-            // The text lives in the router, so a Mac window's toolbar field
-            // can search from any section.
             .modifier(SearchNavigationChrome(
                 usesFullWidthSearchBar: usesFullWidthSearchBar,
                 text: $router.searchText,
@@ -315,7 +313,8 @@ private struct SongResultRow: View {
     }
 }
 
-/// Gives regular-width iPad a full-width field below the navigation bar.
+/// Gives regular-width iPad and a Mac window a full-width field below the
+/// navigation bar or toolbar.
 private struct SearchNavigationChrome: ViewModifier {
     let usesFullWidthSearchBar: Bool
     @Binding var text: String
@@ -337,14 +336,15 @@ private struct SearchNavigationChrome: ViewModifier {
     }
 }
 
-/// Full-width search field used on iPadOS regular-width layouts instead of
-/// the compact navigation bar search pill.
+/// Full-width search field used on iPadOS regular-width layouts and on a Mac
+/// instead of the compact navigation bar search pill.
 private struct FullWidthSearchBar: View {
     @Binding var text: String
     let prompt: String
     let onSubmit: () -> Void
 
     @FocusState private var isFocused: Bool
+    @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
 
     var body: some View {
@@ -354,6 +354,7 @@ private struct FullWidthSearchBar: View {
                     .font(.body.weight(.medium))
                     .themeForeground(.mutedForeground)
                 TextField(prompt, text: $text)
+                    .textFieldStyle(.plain)
                     .focused($isFocused)
                     .autocorrectionDisabled()
                     .appAutocapitalization(.never)
@@ -384,6 +385,9 @@ private struct FullWidthSearchBar: View {
             .pageMargins()
             .padding(.top, 8)
             .padding(.bottom, 12)
+            .task(id: router.searchFocusRequests) {
+                if router.takeSearchFocusRequest() { isFocused = true }
+            }
         }
     }
 }

@@ -2,9 +2,9 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
-// The Mac side of chrome that shared pages ask for and only an iPad draws: the
-// regular-width sidebar chrome, the artwork zoom and the pointer hover effects.
-// A Mac window has a sidebar, a toolbar and hover of its own.
+// The Mac side of chrome that shared pages ask for and iOS draws with UIKit:
+// the iPad's page headings, the artwork zoom and the pointer hover effects. A
+// Mac window has a toolbar and hover of its own.
 
 // MARK: - Pointer
 
@@ -77,6 +77,70 @@ struct MacPageToolbar<Items: ToolbarContent>: ViewModifier {
     }
 }
 
+/// The field that narrows what a page lists, at the trailing end of the window's
+/// toolbar as the iPad's is in its navigation bar.
+struct MacFilterField: ViewModifier {
+    @Binding var text: String
+    let prompt: String
+
+    func body(content: Content) -> some View {
+        content.appPageToolbar {
+            // The field's glass stays apart from the page's buttons.
+            if #available(macOS 26, *) {
+                ToolbarSpacer(.fixed, placement: .primaryAction)
+            }
+            ToolbarItem(placement: .primaryAction) {
+                MacFilterFieldContent(text: $text, prompt: prompt)
+            }
+        }
+    }
+}
+
+private struct MacFilterFieldContent: View {
+    @Binding var text: String
+    let prompt: String
+
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            if #available(macOS 26, *) {
+                // The toolbar draws the glass behind an item this tall.
+                field.frame(width: 200, height: 36)
+            } else {
+                field
+                    .frame(width: 200, height: 28)
+                    .background(.quaternary.opacity(0.6), in: .capsule)
+            }
+        }
+    }
+
+    private var field: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField(prompt, text: $text)
+                .textFieldStyle(.plain)
+                .autocorrectionDisabled()
+                .onExitCommand { text = "" }
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(t("generic.clear"))
+                .help(t("generic.clear"))
+            }
+        }
+        .padding(.horizontal, 10)
+    }
+}
+
 struct MacToolbarColorScheme: ViewModifier {
     let scheme: ColorScheme?
 
@@ -91,17 +155,18 @@ struct MacToolbarColorScheme: ViewModifier {
 
 // MARK: - iPad navigation chrome
 
-/// Always reports a window without iPad chrome.
+/// Always reports an iPad with its sidebar open, so pages draw their headings
+/// themselves and the toolbar shows no titles.
 @MainActor
 @Perceptible
 final class PadNavigationChromeState {
     static let homeScrollCollapseDistance: CGFloat = 80
 
-    var isPadRegular = false
-    var isSidebarShown = false
+    let isPadRegular = true
+    let isSidebarShown = true
     var homeScrollOffset: CGFloat = 0
     var isTopBarMode: Bool { false }
-    var hidesPageTitleBar: Bool { false }
+    var hidesPageTitleBar: Bool { true }
 }
 
 struct PadPageDestination {
@@ -114,16 +179,110 @@ extension EnvironmentValues {
 }
 
 extension View {
-    func padTransparentNavigationChrome(suppressesTitle: Bool = false) -> some View { self }
+    /// Fades the page out under the toolbar's items. The window's toolbar never
+    /// shows titles.
+    func padTransparentNavigationChrome(suppressesTitle: Bool = false) -> some View {
+        appSoftScrollEdgeEffect(for: .top)
+    }
 
+    /// The title names the window in the Window menu and Mission Control.
     func padListNavigationChrome(_ title: String, displayMode: AppTitleDisplayMode = .large) -> some View {
         navigationTitle(title)
             .appTitleDisplayMode(displayMode)
+            .padTransparentNavigationChrome(suppressesTitle: true)
     }
 
-    func padSidebarPageHeading(_ title: String) -> some View { self }
+    func padSidebarPageHeading(_ title: String) -> some View {
+        modifier(MacPageHeading(title: title))
+    }
 
     func padPageTitle(_ title: String?) -> some View { self }
+}
+
+/// A page's large title between the toolbar's items, where the iPad draws it
+/// beside its sidebar. It scrolls away with the page.
+private struct MacPageHeading: ViewModifier {
+    let title: String
+
+    @Environment(Router.self) private var router
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.themeContext) private var theme
+    @State private var scrollDistance: CGFloat = 0
+
+    /// The height of the window's unified toolbar.
+    private static let toolbarHeight: CGFloat = 52
+    /// Where the window buttons and the sidebar toggle end while the sidebar
+    /// is hidden, and the width of Back and Forward after them.
+    private static let windowControlsEnd: CGFloat = 132
+    private static let historyWidth: CGFloat = 73
+    /// A page's filter field and one button beside it.
+    private static let trailingItemsWidth: CGFloat = 268
+
+    func body(content: Content) -> some View {
+        WithPerceptionTracking {
+            let page = content
+                .appOnScrollGeometryChange(for: CGFloat.self) { geometry in
+                    min(max(0, geometry.contentOffset.y + geometry.contentInsets.top), 120)
+                } action: { _, distance in
+                    scrollDistance = distance
+                }
+                .overlay(alignment: .topLeading) { heading }
+            if #available(macOS 26, *) {
+                page
+            } else {
+                // The older toolbar's background would cover the heading.
+                page.toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+            }
+        }
+    }
+
+    private var heading: some View {
+        GeometryReader { geometry in
+            WithPerceptionTracking {
+                let frame = geometry.frame(in: .global)
+                let height = Self.toolbarHeight
+                ZStack(alignment: .topLeading) {
+                    if scrollDistance > 0, !Self.fadesUnderToolbar {
+                        let page = ThemeColor.page.color(in: theme.palette)
+                        LinearGradient(colors: [page.opacity(0.85), page.opacity(0)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: height)
+                            .accessibilityHidden(true)
+                    }
+                    if scrollDistance < height {
+                        Text(title)
+                            .displayFont(.largeTitle)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.5)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(height: height, alignment: .leading)
+                            .padding(.leading, leading(columnLeading: frame.minX) - frame.minX)
+                            .padding(.trailing, Self.trailingItemsWidth)
+                            .offset(y: -scrollDistance)
+                            .frame(height: height, alignment: .topLeading)
+                            .clipped()
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                }
+                .offset(y: -frame.minY)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// On the page's margin, past the toolbar's leading items.
+    private func leading(columnLeading: CGFloat) -> CGFloat {
+        var itemsEnd = max(columnLeading, Self.windowControlsEnd)
+        if router.canGoBack || router.canGoForward {
+            itemsEnd += 7 + Self.historyWidth
+        }
+        return max(columnLeading + Layout.margin(sizeClass), itemsEnd + 12)
+    }
+
+    /// The system fades content out under the toolbar's items.
+    private static var fadesUnderToolbar: Bool {
+        if #available(macOS 26, *) { true } else { false }
+    }
 }
 
 // MARK: - Artwork zoom

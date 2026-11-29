@@ -47,6 +47,8 @@ struct AonsokuMacApp: App {
         }
         .defaultSize(width: 1200, height: 780)
         .windowToolbarStyle(.unified)
+        // Labels would make the toolbar, where pages draw their headings, taller.
+        .windowToolbarLabelStyle(fixed: .iconOnly)
         .commands {
             MacCommands(app: app, router: router, presentation: presentation, state: commandState)
         }

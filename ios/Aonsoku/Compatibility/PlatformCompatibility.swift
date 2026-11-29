@@ -200,8 +200,8 @@ extension View {
 // MARK: - Search and filter fields
 
 extension View {
-    /// The Search page's field. A Mac window's toolbar has one search field
-    /// for every section, which writes the same text, so the page adds none.
+    /// The Search page's field in the navigation bar. A Mac's Search page has
+    /// the regular-width iPad's field over its top instead.
     @ViewBuilder
     func appSearchField(
         _ isEnabled: Bool = true, text: Binding<String>, prompt: Text, onSubmit: @escaping () -> Void
@@ -221,15 +221,13 @@ extension View {
     }
 
     /// A field that narrows what the page lists: the navigation bar's search
-    /// field on iOS. On a Mac, whose toolbar field searches the whole
-    /// library, a filter field over the top of the page.
+    /// field, or one in a Mac window's toolbar, which steps aside with the
+    /// page's actions. Call it before `appPageToolbar` to end up after them.
     @ViewBuilder
     func appFilterField(_ isEnabled: Bool = true, text: Binding<String>, prompt: String) -> some View {
         if isEnabled {
             #if os(macOS)
-            safeAreaInset(edge: .top, spacing: 0) {
-                AppFilterBar(text: text, prompt: prompt)
-            }
+            modifier(MacFilterField(text: text, prompt: prompt))
             #else
             searchable(text: text, prompt: Text(prompt))
             #endif
@@ -238,48 +236,6 @@ extension View {
         }
     }
 }
-
-#if os(macOS)
-/// A Mac filter field at the trailing end of a bar over the page.
-private struct AppFilterBar: View {
-    @Binding var text: String
-    let prompt: String
-
-    @Environment(Localizer.self) private var t
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Spacer(minLength: 0)
-            HStack(spacing: 4) {
-                Image(systemName: "line.3.horizontal.decrease")
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                TextField(prompt, text: $text)
-                    .textFieldStyle(.plain)
-                    .autocorrectionDisabled()
-                    .accessibilityLabel(prompt)
-                if !text.isEmpty {
-                    Button {
-                        text = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(t("generic.clear"))
-                }
-            }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .frame(width: 240)
-            .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 6))
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 8)
-        .themeBackground(.page, in: Rectangle())
-    }
-}
-#endif
 
 // MARK: - Navigation chrome
 

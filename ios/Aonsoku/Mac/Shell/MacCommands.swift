@@ -100,7 +100,6 @@ struct MacCommands: Commands {
         let now = state.snapshot
         let t = app.localizer
         SidebarCommands()
-        ToolbarCommands()
         CommandGroup(replacing: .newItem) {
             Button(t("options.playlist.create")) {
                 router.present(.createPlaylist(songs: []))

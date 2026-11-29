@@ -212,6 +212,7 @@ final class Router {
     private(set) var searchSubmissions = 0
     /// Counts requests to put the cursor in the search field (Find).
     private(set) var searchFocusRequests = 0
+    @PerceptionIgnored private var takenSearchFocusRequests = 0
 
     // Sidebar navigation (`style == .sidebar`).
     var section: SidebarSection = .home
@@ -362,6 +363,13 @@ final class Router {
         isNowPlayingPresented = false
         select(section: .search)
         searchFocusRequests += 1
+    }
+
+    /// True once per request, for the field that takes the cursor.
+    func takeSearchFocusRequest() -> Bool {
+        guard takenSearchFocusRequests != searchFocusRequests else { return false }
+        takenSearchFocusRequests = searchFocusRequests
+        return true
     }
 
     func presentNowPlaying() {
