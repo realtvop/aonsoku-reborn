@@ -53,10 +53,12 @@ struct DetailHeader<Cover: View, Subtitle: View, Actions: View>: View {
             .background {
                 WithPerceptionTracking {
                     if drawsBand {
+                        // The effect clips the band to its bounds, so it comes
+                        // before the band reaches past the header.
                         DetailBand(palette: palette)
+                            .appBackgroundExtensionEffect()
                             .padding(.top, -DetailBand.overscroll)
                             .padding(.bottom, -DetailBand.fadeHeight)
-                            .appBackgroundExtensionEffect()
                     }
                 }
             }
