@@ -976,6 +976,8 @@ private final class AdaptivePadTabBarController: UITabBarController {
     private var hasAppliedContentColumn = false
     private var sceneObservers: [NSObjectProtocol] = []
     private var pageScrollPosition: PageScrollPosition?
+    private var pageScrollOffsetObservation: NSKeyValueObservation?
+    private var isRestoringPageScroll = false
 
     private struct PageScrollPosition {
         weak var scrollView: UIScrollView?
@@ -1032,12 +1034,21 @@ private final class AdaptivePadTabBarController: UITabBarController {
     private func sceneChanged(_ name: Notification.Name, in window: UIWindow) {
         switch name {
         case UIScene.willDeactivateNotification:
+            pageScrollOffsetObservation = nil
             pageScrollPosition = nil
             guard let page = selectedViewController?.viewIfLoaded,
                   let scroll = verticalPageScroll(in: page) else { return }
             pageScrollPosition = PageScrollPosition(
                 scrollView: scroll, offset: scroll.contentOffset.y, viewportTop: scroll.convert(scroll.bounds, to: window).minY
             )
+            // The switcher can capture the page during background layout.
+            // Correct UIKit's inset adjustment as it happens, before that capture.
+            pageScrollOffsetObservation = scroll.observe(\.contentOffset) { [weak self, weak window] _, _ in
+                MainActor.assumeIsolated {
+                    guard let self, let window else { return }
+                    self.restorePageScroll(in: window)
+                }
+            }
         case UIScene.willEnterForegroundNotification:
             restorePageScroll(in: window)
         case UIScene.didActivateNotification:
@@ -1046,6 +1057,7 @@ private final class AdaptivePadTabBarController: UITabBarController {
                       window.windowScene?.activationState == .foregroundActive else { return }
                 self.updateContentColumn()
                 if self.pageScrollPosition != nil {
+                    self.pageScrollOffsetObservation = nil
                     self.view.layoutIfNeeded()
                     self.restorePageScroll(in: window)
                     self.pageScrollPosition = nil
@@ -1069,7 +1081,7 @@ private final class AdaptivePadTabBarController: UITabBarController {
     }
 
     private func restorePageScroll(in window: UIWindow) {
-        guard let position = pageScrollPosition, let scroll = position.scrollView,
+        guard !isRestoringPageScroll, let position = pageScrollPosition, let scroll = position.scrollView,
               scroll.window === window, let page = selectedViewController?.viewIfLoaded,
               verticalPageScroll(in: page) === scroll, !scroll.isTracking, !scroll.isDragging else { return }
         // UIKit compensates for temporary safe-area changes on backgrounding.
@@ -1080,7 +1092,11 @@ private final class AdaptivePadTabBarController: UITabBarController {
         let maximum = max(minimum, scroll.contentSize.height + insets.bottom - scroll.bounds.height)
         let offset = min(maximum, max(minimum, position.offset + viewportTop - position.viewportTop))
         guard abs(scroll.contentOffset.y - offset) > 0.25 else { return }
-        scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: offset), animated: false)
+        isRestoringPageScroll = true
+        defer { isRestoringPageScroll = false }
+        UIView.performWithoutAnimation {
+            scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: offset), animated: false)
+        }
     }
 
     func trackContentColumn(with animator: any Sidebar.Animating, completion: @escaping () -> Void) {
