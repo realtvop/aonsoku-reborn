@@ -60,7 +60,7 @@ the same on every platform (see [Design language](#design-language)).
 | --- | --- |
 | Minimum OS | iOS 16.0 (iPhone and iPad) |
 | `AonsokuKit` also builds for | macOS 15.0 (`swift test` on the host), as the library of the `AonsokuMac` app target |
-| macOS app | Target and scheme `AonsokuMac` in the same project, macOS 15.0, sandboxed. A bring-up shell over the shared screens; see "macOS app target" |
+| macOS app | Target and scheme `AonsokuMac` in the same project, macOS 15.0, sandboxed. The iPad's layout over the shared screens; see "macOS app target" |
 | Toolchain | Xcode 26, Swift 6.2 compiler, Swift 5 language mode |
 | Player sliders | [SliderControl](https://github.com/realtvop/slidercontrol), pinned to a revision in the app target |
 | Bundle identifier | `github.realtvop.aonsoku` (unchanged, so upgrades keep data) |
@@ -187,24 +187,37 @@ covered by tests.
 `AonsokuMac` is a second app target in `ios/Aonsoku.xcodeproj`, with its own
 scheme. It links `AonsokuKit` and Perception, not SliderControl or the Tailscale
 runtime, and it is sandboxed (`com.apple.security.app-sandbox` and
-`com.apple.security.network.client`). It is a Mac app over the shared screens:
+`com.apple.security.network.client`). Its window is laid out as a landscape
+iPad from the same files, so a change to the iPad's pages, player bar or full
+player reaches the Mac too:
 
 - **Window** (`Mac/Shell/MacMainView`): one `Window` scene with a
-  `NavigationSplitView` sidebar (Home, Search, the library's sections, pinned
-  items, the user's playlists, which accept dropped songs), a navigation stack
-  per section with Back and Forward in the toolbar, one toolbar search field,
-  the account menu (server status, sync, Settings, Sign Out) and an inspector
-  button. The window frame and the selected section are restored.
-- **Pages**: song lists select rows; a double-click or Return plays, the
-  right-click menu replaces swipe actions, Delete removes from the user's
-  playlists and Downloads, rows drag onto sidebar playlists; tiles and shelves
-  have hover play and paging buttons.
-- **Player bar** (`Mac/Player/MacPlayerBar`), below the split view: cover,
-  title and artist links, like and the song's menu, shuffle, transport,
-  repeat, a scrubber that seeks on release with the quality badge, the sleep
-  timer, Lyrics and Queue, devices, AirPlay and the app volume.
-- **Now Playing inspector** (`Mac/Player/MacNowPlayingInspector`): the shared
-  `LyricsPanel` or an editable queue list over the cover-tinted background.
+  `NavigationSplitView` of the sidebar and a navigation stack per section. The
+  size class is forced to regular and `PadNavigationChromeState` always reports
+  an iPad with its sidebar open. The window frame and the selected section are
+  restored.
+- **Sidebar** (`Mac/Shell/MacSidebar`): the iPad's rows, Search and Home, the
+  Library categories (drag to reorder, Edit also hides them), the playlists with
+  their covers, which accept dropped songs, and Create Playlist. Sync progress and
+  the account (`MacAccountBar`: server status, Sync Now, Settings, Sign Out) are
+  at its bottom.
+- **Toolbar**: the unified window toolbar stands in for the iPad's navigation
+  bar. Page headings are drawn in its band and scroll away, Back and Forward
+  show while there are pages to go to, a page's filter field and actions sit at
+  the trailing end. Search has the iPad's full-width field over its page (⌘F).
+- **Pages**: the regular-width iPad layouts. Song lists select rows; a
+  double-click or Return plays, the right-click menu replaces swipe actions,
+  Delete removes from the user's playlists and Downloads, rows drag onto sidebar
+  playlists; tiles and shelves have hover play and paging buttons.
+- **Player bar and full player**: the shared `nowPlayingPresentation`. The
+  floating `PadPlayerBar` pill opens into `NowPlayingView` over the whole window
+  with the one shared cover. `Mac/Player/MacPlayerBarPlacement` places the bar in
+  the detail column in the iPad's widths, 16 points above the window's bottom
+  edge, and pages keep room for it (`appPlayerBarRoom`). While the player is open
+  the toolbar shows only the chevron that closes it; Esc, ⌃⌘I and the grabber
+  close it too. The UIKit parts have Mac counterparts with the same names in
+  `Mac/Player`: sliders and route picker, lyrics lines, the queue list, and the
+  viewport and dismiss-gesture hooks, which do nothing.
 - **Menus** (`Mac/Shell/MacCommands`): File, Edit, View, Playback, Library and
   Help with Mac shortcuts; Space plays and pauses except while typing.
 - **Windows**: Settings (⌘,, `Mac/Shell/MacSettingsView`) with every settings
@@ -214,12 +227,16 @@ runtime, and it is sandboxed (`com.apple.security.app-sandbox` and
   playback state (`AppLifecycleService.didResignActive`) without the iOS
   background transition.
 
-Not there yet: a large-cover page like the iOS player's (the cover shows in the
-bar, and the inspector holds lyrics and the queue); sortable song tables; and
-checks with a real pointer, keyboard and VoiceOver, since the app has so far
-been looked at through its DEBUG snapshot mode (`--snapshot-dir`, see
-`AGENTS.md`). Real sleep and wake, a real media key and Control Center session
-have not been observed either.
+What differs from the iPad: the window buttons and Back/Forward in the toolbar; a
+sidebar that is always docked, with no top tab bar or floating mode when it is
+hidden; sections that keep their own pages, so library links push instead of
+selecting a row; no artwork zoom into album and playlist pages; an account menu
+and a Settings window instead of the account sheet.
+
+Not there yet: sortable song tables, and checks with a real pointer, keyboard and
+VoiceOver, since the app has so far been looked at through its DEBUG snapshot mode
+(`--snapshot-dir`, see `AGENTS.md`). Real sleep and wake, a real media key and
+Control Center session have not been observed either.
 
 ### Next to the Electron desktop app
 
@@ -258,23 +275,26 @@ What stays iOS-only is excluded from the Mac target with per-target
 `AppCommands`, `AppDelegate`, `MainTabView`, `PadTabBarController`,
 `ShakeToDebug` and `SiriMediaIntentHandler`; in `DesignSystem/`,
 `DetailZoomTransition` and `PadNavigationChrome`; in `Features/Player/`,
-`LyricsText`, `MiniPlayer`, `NowPlayingPresentation`, `NowPlayingView`,
-`PadPlayerBar`, `PlaybackControls`, `PlayerDismissGesture`, `PlayerTrackSwipe`,
-`QueueHeaderTrackingReader`, `QueuePanel` and `WideNowPlayingLayout`; and in
-`Resources/`, `CarPlaySceneDelegate` and the iOS `Info.plist`, entitlements and
-`Assets.xcassets`. A new iOS-only file in a shared folder needs the same
-exception, or the Mac build fails. CarPlay, Siri media intents and the
+`LyricsText`, `PadPlayerBarSlot`, `PlaybackSliders`, `PlayerAccessorySlot`,
+`PlayerDismissGesture`, `PlayerViewportCornerReader`, `QueueHeaderTrackingReader`
+and `QueuePanel`; and in `Resources/`, `CarPlaySceneDelegate` and the iOS
+`Info.plist`, entitlements and `Assets.xcassets`. A new iOS-only file in a shared
+folder needs the same exception, or the Mac build fails, and a Mac counterpart
+with the same name when shared code uses it. CarPlay, Siri media intents and the
 lock-screen artwork are iOS-only. `RootView` takes the signed-in shell as a
 closure, so session, sign-in and account-switch handling are shared. What shared
-pages ask of the iPad's chrome has do-nothing Mac counterparts in
-`Mac/Shell/MacSharedChrome.swift`.
+pages ask of the iPad's chrome has Mac counterparts in
+`Mac/Shell/MacSharedChrome.swift`: page headings, soft scroll edges and pointer
+highlights; the artwork zoom does nothing there.
 
 Screens call `app`-prefixed modifiers from `Compatibility/` where the two
 platforms' SwiftUI differ, instead of branching themselves: `AppBindable`,
 `appTitleDisplayMode`, `.appTrailing` / `.appLeading`, `appToolbarColorScheme`,
-`appURLField`, `appAutocapitalization`, `appSearchableDrawer`,
-`appPageTabViewStyle`, `appAlwaysEditing`, `Image(platformImage:)`,
-`AppDevice` and `AppScrollView`. APIs new in iOS 26 are gated with `#available(iOS 26, macOS 26, *)`.
+`appURLField`, `appAutocapitalization`, `appSearchableDrawer`, `appSearchField`,
+`appFilterField`, `appPageToolbar`, `appPlayerBarRoom`, `appSafeAreaBar`,
+`appHidesSystemBackButton`, `appGroupedFormStyle`, `appPageTabViewStyle`,
+`appAlwaysEditing`, `Image(platformImage:)`, `AppDevice` and `AppScrollView`.
+APIs new in iOS 26 are gated with `#available(iOS 26, macOS 26, *)`.
 The Tailscale entries in Login and Server settings are hidden unless
 `TailscaleSupport.isAvailable`.
 

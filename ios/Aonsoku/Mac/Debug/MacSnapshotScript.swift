@@ -13,6 +13,13 @@ enum MacSnapshotScript {
         },
         .init(name: "home", settle: .seconds(3)) { driver in
             driver.router.section = .home
+            driver.noteLayout()
+        },
+        .init(name: "home-scrolled") { driver in
+            driver.scrollPage(to: 30)
+        },
+        .init(name: "home-scrolled-away") { driver in
+            driver.scrollPage(to: 300)
         },
         .init(name: "albums") { driver in
             driver.router.section = .albums
@@ -22,6 +29,22 @@ enum MacSnapshotScript {
         },
         .init(name: "songs") { driver in
             driver.router.section = .songs
+            try? await Task.sleep(for: .seconds(1))
+            // Space plays and pauses here, so no field may have the keyboard.
+            driver.noteFirstResponder()
+        },
+        .init(name: "songs-filter", settle: .seconds(2)) { driver in
+            guard let field = driver.textField() else { return driver.note("no filter field") }
+            driver.mainWindow?.makeFirstResponder(field)
+            driver.typeText("glass")
+            driver.noteFirstResponder()
+        },
+        .init(name: "songs-filter-cleared", captures: false) { driver in
+            driver.note("filter '\(driver.textField()?.stringValue ?? "-")'")
+            driver.press("\u{1B}", keyCode: 53)
+            try? await Task.sleep(for: .milliseconds(500))
+            driver.note("filter after escape '\(driver.textField()?.stringValue ?? "-")'")
+            driver.mainWindow?.makeFirstResponder(nil)
         },
         .init(name: "playlists") { driver in
             driver.router.section = .home
@@ -37,8 +60,13 @@ enum MacSnapshotScript {
         .init(name: "genres") { driver in
             driver.router.section = .genres
         },
+        .init(name: "search-empty") { driver in
+            driver.router.focusSearch()
+            try? await Task.sleep(for: .seconds(1))
+            driver.noteFirstResponder()
+        },
         .init(name: "search", settle: .seconds(2)) { driver in
-            driver.router.section = .home
+            driver.router.section = .search
             driver.router.searchText = "glass"
         },
         .init(name: "album") { driver in
@@ -75,13 +103,62 @@ enum MacSnapshotScript {
         .init(name: "player", settle: .seconds(2)) { driver in
             driver.app.player.setVolume(0)
             driver.router.section = .albums
+            driver.router.popToRoot()
             await driver.app.player.playAlbum(id: "al1")
             _ = await driver.waitUntil(timeout: .seconds(10)) { driver.app.player.isPlaying }
             try? await Task.sleep(for: .seconds(3))
             driver.notePlayer()
+            driver.noteLayout()
+        },
+        .init(name: "player-page-end") { driver in
+            driver.scrollPage(to: 100_000)
+        },
+        .init(name: "sidebar-hidden", settle: .seconds(2)) { driver in
+            driver.toggleSidebar()
+            try? await Task.sleep(for: .seconds(1))
+            driver.noteLayout()
+        },
+        .init(name: "sidebar-shown", captures: false) { driver in
+            driver.toggleSidebar()
+            try? await Task.sleep(for: .seconds(1))
+            driver.noteLayout()
+        },
+        .init(name: "small-window", settle: .seconds(2)) { driver in
+            driver.resizeMainWindow(to: CGSize(width: 860, height: 560))
+            try? await Task.sleep(for: .seconds(1))
+            driver.noteLayout()
+        },
+        .init(name: "small-now-playing", settle: .seconds(2)) { driver in
+            driver.router.presentNowPlaying()
+        },
+        .init(name: "restore-window", captures: false) { driver in
+            driver.router.isNowPlayingPresented = false
+            driver.resizeMainWindow(to: driver.options.size)
+        },
+        // Clicks beside the bar reach the page; its cover opens Now Playing,
+        // which Esc closes. Windows of an inactive app may ignore the clicks,
+        // so this needs `--snapshot-activate`.
+        .init(name: "clicks", captures: false) { driver in
+            driver.router.section = .songs
+            try? await Task.sleep(for: .seconds(2))
+            guard let bar = driver.presentation.accessory?.frame else { return driver.note("no bar") }
+            let table = driver.pageScrollView()?.documentView as? NSTableView
+            driver.click(at: CGPoint(x: bar.minX - 20, y: bar.midY))
+            try? await Task.sleep(for: .seconds(1))
+            driver.note("click beside the bar: selected row \(table?.selectedRow ?? -1)")
+            driver.click(at: CGPoint(x: bar.midX, y: bar.midY))
+            let opened = await driver.waitUntil(timeout: .seconds(3)) { driver.router.isNowPlayingPresented }
+            driver.note("click on the bar: now playing \(opened)")
+            try? await Task.sleep(for: .seconds(1))
+            driver.press("\u{1B}", keyCode: 53)
+            try? await Task.sleep(for: .seconds(1))
+            driver.note("escape: now playing \(driver.router.isNowPlayingPresented)")
+            driver.router.isNowPlayingPresented = false
         },
         .init(name: "now-playing", settle: .seconds(2)) { driver in
             driver.router.presentNowPlaying()
+            try? await Task.sleep(for: .seconds(1))
+            driver.noteLayout()
         },
         .init(name: "now-playing-lyrics", settle: .seconds(3)) { driver in
             driver.presentation.panel = .lyrics
@@ -102,6 +179,9 @@ enum MacSnapshotScript {
             driver.app.player.next()
             _ = await driver.waitUntil(timeout: .seconds(5)) { !driver.app.history.songs.isEmpty }
             driver.note("history \(driver.app.history.songs.map(\.title))")
+        },
+        .init(name: "now-playing-closed", settle: .seconds(2)) { driver in
+            driver.router.isNowPlayingPresented = false
         },
         // Keys: Space and Command-arrows play, pause and skip, except while
         // a text field is being edited.
@@ -129,12 +209,9 @@ enum MacSnapshotScript {
             driver.press("\u{F701}", keyCode: 125, modifiers: [.command, .numericPad, .function])
             try? await Task.sleep(for: .milliseconds(300))
             driver.note("cmd-down: volume \(player.volume)")
-            guard let field = driver.searchField(in: window) else {
-                driver.note("no search field")
-                return
-            }
-            window.makeFirstResponder(field)
-            driver.note("first responder \(window.firstResponder.map { String(describing: type(of: $0)) } ?? "none")")
+            driver.router.focusSearch()
+            _ = await driver.waitUntil(timeout: .seconds(3)) { window.firstResponder is NSText }
+            driver.noteFirstResponder()
             let playing = driver.app.player.isPlaying
             let song = driver.app.player.currentSong?.title ?? "-"
             driver.press("a", keyCode: 0)

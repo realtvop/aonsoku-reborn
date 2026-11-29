@@ -497,25 +497,46 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `AonsokuKit` and Perception, but neither SliderControl nor the Tailscale
   runtime: `TailscaleSupport.isAvailable` is false there, so the Tailscale links
   in Login and Server settings are hidden. CI does not build it yet.
+  The window is laid out as a landscape iPad: the same sidebar, the pages'
+  regular-width layouts and headings, the same floating player bar, which opens
+  into the same full player over the whole window. Change those in the shared
+  files so that both follow.
   The app has one main `Window` scene (`MacWindowID.main`). `Router(style:
   .sidebar)` keeps one stack per `SidebarSection` (Home, Search, the library's
-  sections, pinned items and the user's playlists) in `sectionPaths`, with
-  pages left by Back kept in `forwardPaths` for Forward; `navigate(to:)` pushes
-  on the selected section and, unlike the iOS tabs, leaves Now Playing open,
-  because on a Mac it is an inspector rather than a layer (`topLayer` stays
-  `.root`). `Mac/Shell/MacMainView` is a `NavigationSplitView` of
-  `MacSidebar` and the selected section's `NavigationStack` (system Back
-  hidden by `appHidesSystemBackButton`, Back/Forward in the toolbar), one
-  toolbar `searchable` over `Router.searchText` that switches to Search while
-  text is typed, `MacAccountMenu` (user, server ping, sync, Sync Now,
-  Settings, Sign Out) and the size class forced to `.regular`, so shared
-  pages take their iPad layouts. The selected section is saved in
-  `@AppStorage("mac.sidebar.section")`, the window frame under the autosave
-  name `AonsokuMainWindow`. Sidebar playlists accept dropped
-  `MacSongTransfer` songs (UTI `github.realtvop.aonsoku.songs`, declared in the
-  Mac `Info.plist`). `Router.openSettings` calls `settingsWindowOpener` when
-  the shell set one, so shared pages open the Settings window instead of the
-  account sheet.
+  categories and the user's playlists) in `sectionPaths`, with pages left by
+  Back kept in `forwardPaths` for Forward; `navigate(to:)` pushes on the selected
+  section and, like the iOS tabs, closes Now Playing. `sectionPath(for:)` takes
+  changes for the selected section only, since SwiftUI empties the path of a
+  stack it takes down. `Mac/Shell/MacMainView` is a `NavigationSplitView` of
+  `MacSidebar` and the selected section's `NavigationStack` (system Back hidden
+  by `appHidesSystemBackButton`, Back/Forward in the toolbar while there are
+  pages to go to), under the shared `nowPlayingPresentation`. The size class is
+  forced to `.regular` and the Mac's own `PadNavigationChromeState` always reports
+  an iPad with its sidebar open, so shared pages take their iPad layouts. The
+  selected section is saved in `@AppStorage("mac.sidebar.section")`, the window
+  frame under the autosave name `AonsokuMainWindow`. `Router.openSettings` calls
+  `settingsWindowOpener` when the shell set one, so shared pages open the
+  Settings window instead of the account sheet.
+  `MacSidebar` has the iPad's rows: Search and Home, the Library categories
+  (`ContentSettings.libraryOrder` and `hiddenLibraryCategories`; they reorder by
+  dragging, and the header's Edit button also hides them), the playlists with
+  their covers, and Create Playlist. Playlists accept dropped `MacSongTransfer`
+  songs (UTI `github.realtvop.aonsoku.songs`, declared in the Mac `Info.plist`).
+  The bottom bar has the library sync's progress and `MacAccountBar`, the
+  account, whose menu has the server ping, Sync Now, Settings and Sign Out.
+  The unified window toolbar stands in for the iPad's navigation bar.
+  `padSidebarPageHeading` (`MacPageHeading` in `Mac/Shell/MacSharedChrome`) draws
+  a page's large title in the toolbar's 52-point band, after its leading items,
+  and lets it scroll away. SwiftUI content there gets no clicks and stays under
+  the toolbar's items. The toolbar's own title is removed, a `Spacer` item keeps
+  a page's items at the trailing end, and the toolbar can be neither hidden nor
+  labeled (no `ToolbarCommands`, `windowToolbarLabelStyle(fixed: .iconOnly)`),
+  which would move the headings or lose the buttons. `appFilterField` is a field
+  at the toolbar's trailing end, cleared by Esc; Search has the iPad's full-width
+  field over its page, which ⌘F focuses (`Router.focusSearch`, taken once through
+  `takeSearchFocusRequest`). Pages add their actions with `appPageToolbar`, whose
+  items step aside while Now Playing covers the page. Widths set with
+  `navigationSplitViewColumnWidth` only apply after `toolbar(removing:)`.
   Song lists use `AppList` (a selectable `List` on macOS, a plain one on iOS)
   with rows tagged by `SongRowTag` position: on a Mac a click selects, a
   double-click or Return plays from the first selected row and the
@@ -531,55 +552,53 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   and artist tiles show a play button on hover (`appHoverPlayButton`), and
   horizontal shelves get hover paging buttons (`appShelfPaging`), since a mouse
   wheel scrolls only vertically.
-  `Mac/Player/MacPlayerBar` runs along the bottom of the window, below the
-  split view rather than over it, so no column shows through its `appGlass`
-  (Liquid Glass on macOS 26, a material on 15). It has the controls of the iOS
-  full-screen player: the cover
-  (toggles `Router.isNowPlayingPresented`, which opens the inspector), the
-  title and artist as links to the album and artist, the like button and the
-  song's menu, a status line (the device under remote control with Exit, the
-  sleep timer, a playback error); shuffle, transport and repeat over a native
-  `Slider` scrubber that seeks on release, with elapsed and remaining time and
-  the quality badge (radio shows that it is live); and the sleep timer menu,
-  the Lyrics and Queue buttons (which pick the inspector's panel, stored as
-  `mac.inspector.panel`), the devices sheet, AirPlay (`MacRoutePicker`, an
-  `AVRoutePickerView` labeled with the app's own string), mute and a volume
-  slider. The volume is `PlayerStore.setVolume`, which reaches
-  `AppVolumeControl` (`audio.appVolume.v1`) locally or the controlled device
-  remotely; mute remembers the volume to return to as
-  `mac.player.unmutedVolume`. There are no haptics on a Mac. The pieces both
-  players draw (`PlayerArtwork`, `NowPlayingText`, `PlayerBufferingIndicator`,
+  The player is the iPad's, from the same files: `nowPlayingPresentation` draws
+  `PadPlayerBar` in its floating glass pill (Liquid Glass on macOS 26, a material
+  on 15) and opens it into `NowPlayingView` over the whole window, with the one
+  `PlayerArtwork` moving between them. A landscape window at least 900 points wide
+  gets `WideNowPlayingLayout`, any other the compact layout. In place of the iPad's
+  `PadPlayerBarSlot`, `Mac/Player/MacPlayerBarPlacement` publishes the bar's
+  `PlayerAccessoryLayout` from the window's frame and the detail column's leading
+  edge: centered in the column, 16 points above the window's bottom edge, in
+  `PadPlayerBarLayout`'s widths, which blend while the sidebar slides. Section
+  roots and pushed pages keep `MacPlayerBarPlacement.pageRoom` free under their
+  content (`appPlayerBarRoom`). The window's toolbar stays above the full player:
+  it then turns dark and shows only a chevron that closes it, and the covered page
+  gives up the keyboard. Esc, ⌃⌘I and the grabber close it too; a Mac has no pull
+  gesture.
+  The player's UIKit parts have Mac counterparts with the same names in
+  `Mac/Player`: `MacPlaybackSliders` (`PlaybackScrubber`, which seeks on release,
+  `VolumeSlider` and `AudioRoutePicker`; the bars widen under the pointer),
+  `MacPlayerViewport` (the viewport's corner reader and the dismiss gesture, which
+  do nothing), `MacQueuePanel` (`QueuePanel`), `MacLyricsText` (`LyricsText`,
+  measured and drawn with AppKit; `LyricsMetrics` sizes the lines) and
+  `MacRoutePicker` (an `AVRoutePickerView` labeled with the app's own string).
+  The volume, in the full player and the menus, is `PlayerStore.setVolume`, which
+  reaches `AppVolumeControl` (`audio.appVolume.v1`) locally or the controlled
+  device remotely. There are no haptics on a Mac. The pieces both players draw
+  (`PlayerArtwork`, `NowPlayingText`, `PlayerBufferingIndicator`,
   `NowPlayingBackground` and the `nowPlayingPalette` environment value) live in
-  the shared `Features/Player/PlayerShared.swift`.
-  Now Playing is the split view's inspector (`Mac/Player/MacNowPlayingInspector`,
-  shown by `Router.isNowPlayingPresented`, the toolbar's inspector button and
-  the player's cover; attached to the `NavigationSplitView`, since a section's
-  stack drops its inspector while a page is pushed), drawn over `NowPlayingBackground` tinted with the cover in
-  the dark scheme, like the iOS player. A segmented control picks Lyrics, the
-  shared `LyricsPanel` (synced lines follow playback and a click seeks; the
-  sliders button opens the per-song lyrics settings; `LyricsMetrics` sizes the
-  lines for the column, and `Mac/Player/MacLyricsText` measures and draws them
-  with AppKit), or Queue: one selectable `List`
-  with the listening history, the current song, the user's queue (Clear) and
-  the rest of the album or playlist, opening scrolled to the current song.
+  the shared `Features/Player/PlayerShared.swift`, the queue's headers and mode
+  buttons in `QueuePieces.swift`.
+  `MacQueuePanel` is one selectable `List` with the listening history, the user's
+  queue (both with Clear) and the rest of the album or playlist, opening at what
+  plays next; in a narrow window the playing song and the mode buttons stay above
+  it.
   There a double-click or Return plays (a history song plays next, a queue row
-  is jumped to, the current song starts over), Delete removes from the queue or
-  the history, rows drag to a new place in their section, and the right-click
-  menu is the song's own menu for one row or Play, Add to Playlist and Remove
-  for several. `PlayerStore` applies the iOS rules for asking before songs the
-  user queued are replaced. A station shows its badge instead, since radio has
-  neither lyrics nor a queue, and the inspector closes once nothing is loaded.
-  A collapsed inspector stays built, so its lyrics and queue are only built
-  while it is shown: the queue's table would otherwise take every queue
-  change, which AppKit reports as a reentrant table operation.
+  is jumped to), Delete removes from the queue or the history, rows drag to a new
+  place in their section, and the right-click menu is the song's own menu for one
+  row or Play, Add to Playlist and Remove for several. `PlayerStore` applies the
+  iOS rules for asking before songs the user queued are replaced. The list is
+  only built while it is shown: a hidden table would take every queue change,
+  which AppKit reports as a reentrant table operation.
   The menu bar is `Mac/Shell/MacCommands`: File (New Playlist ⌘N), Edit
-  (Search… ⌘F focuses the toolbar field), View (Show/Hide Now Playing ⌃⌘I,
-  Lyrics ⌥⌘L, Queue ⌥⌘U, Go to Current Song ⌘L for its album, Back ⌘[ and
-  Forward ⌘], beside the system sidebar and toolbar items), Playback
-  (Play/Pause Space, Next ⌘→, Previous ⌘←, ten seconds on or back ⌥⌘→/⌥⌘←,
-  volume ⌘↑/⌘↓, Shuffle, Repeat off/all/one through `PlayerStore.setRepeatMode`,
-  Like, the sleep timer), Library (Sync Now ⌘R, Cancel) and Help (the
-  repository, Native Player Debug…), titled through the Localizer. SwiftUI
+  (Search… ⌘F opens Search and focuses its field), View (Show/Hide Now Playing
+  ⌃⌘I, Lyrics ⌥⌘L, Queue ⌥⌘U, Go to Current Song ⌘L for its album, Back ⌘[ and
+  Forward ⌘], beside the system sidebar item), Playback (Play/Pause Space, Next
+  ⌘→, Previous ⌘←, ten seconds on or back ⌥⌘→/⌥⌘←, volume ⌘↑/⌘↓, Shuffle, Repeat
+  off/all/one through `PlayerStore.setRepeatMode`, Like, the sleep timer), Library
+  (Sync Now ⌘R, Cancel) and Help (the repository, Native Player Debug…), titled
+  through the Localizer. SwiftUI
   rebuilds `Commands` for an observed object but not for a Perceptible store
   read inside a menu, so `MacCommandState` mirrors what titles and enablement
   need under `withObservationTracking`. It also fills a submenu's items only
@@ -611,22 +630,24 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   downloads, Now Playing and the media keys, the coordination platform name,
   sleep/wake and network changes, the playback position through reloads and
   quitting) lives in `AonsokuKit` and is described with its seams below.
-  Gaps against the iOS player and a finished Mac app: there is no large-cover
-  page (the cover is in the bar, the inspector holds lyrics and the queue),
-  long titles in the bar truncate, song lists are not sortable tables, Liquid
-  Glass has only been built (the QA host runs macOS 15), and clicks, hover,
-  drags, real key presses in an active app and VoiceOver have not been tried by
-  hand: the snapshot mode drives the stores and synthesized key events in an
-  inactive app. No real sleep/wake, headphone unplugging, media key or Control
-  Center session has been observed on a Mac either.
+  Differences from the iPad: the window buttons and Back/Forward in the toolbar,
+  a sidebar that is always docked, with no top tab bar or floating mode when it
+  is hidden, sections that keep their own pages (library links push instead of
+  selecting a row), no artwork zoom into album and playlist pages, an account
+  menu and a Settings window instead of the account sheet, and the Mac's denser
+  rows, hover buttons, drag and drop and menus. Gaps of a finished Mac app: song
+  lists are not sortable tables, and clicks, hover, drags, real key presses in an
+  active app and VoiceOver have not been tried by hand: the snapshot mode drives
+  the stores and synthesized events. No real sleep/wake, headphone unplugging,
+  media key or Control Center session has been observed on a Mac either.
   DEBUG builds have a snapshot mode for looking at the app without a screen:
   `Aonsoku --snapshot-dir <dir> --snapshot-server <url>` (user/password `qa`
   unless `--snapshot-user`/`--snapshot-password`, `--snapshot-scenes a,b` to
   pick scenes, `--snapshot-activate` to draw windows as key) signs in, walks
-  `Mac/Debug/MacSnapshotScript`, writes each window as a PNG with an
-  accessibility dump plus `menus.txt` and `report.txt`, signs out and quits. A
-  relative `<dir>` lands in the sandbox container's `tmp`; the run keeps its
-  credentials in a keychain item of its own
+  `Mac/Debug/MacSnapshotScript`, writes each window as the window server draws it
+  (Liquid Glass included) to a PNG with an accessibility dump plus `menus.txt`
+  and `report.txt`, signs out and quits. A relative `<dir>` lands in the sandbox
+  container's `tmp`; the run keeps its credentials in a keychain item of its own
   (`KeychainManager.debugServiceSuffix`), since an ad-hoc signature changes
   with every build. Run it sandboxed (`CODE_SIGN_IDENTITY=-`) and with
   `AONSOKU_DATA_ROOT` and `AONSOKU_DESKTOP_DATA` pointing at scratch folders: an
@@ -640,40 +661,40 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `AonsokuApp`, `AppCommands`, `AppDelegate`, `MainTabView`,
   `PadTabBarController`, `ShakeToDebug` and `SiriMediaIntentHandler`; in
   `DesignSystem/`, `DetailZoomTransition` and `PadNavigationChrome`; in
-  `Features/Player/`, `LyricsText`, `MiniPlayer`, `NowPlayingPresentation`,
-  `NowPlayingView`, `PadPlayerBar`, `PlaybackControls`, `PlayerDismissGesture`,
-  `PlayerTrackSwipe`, `QueueHeaderTrackingReader`, `QueuePanel` and
-  `WideNowPlayingLayout`; and in `Resources/`, `CarPlaySceneDelegate`, the iOS
-  `Info.plist`, entitlements and `Assets.xcassets`. CarPlay, Siri media intents
-  and the lock-screen artwork are iOS-only.
+  `Features/Player/`, `LyricsText`, `PadPlayerBarSlot`, `PlaybackSliders`,
+  `PlayerAccessorySlot`, `PlayerDismissGesture`, `PlayerViewportCornerReader`,
+  `QueueHeaderTrackingReader` and `QueuePanel`; and in `Resources/`,
+  `CarPlaySceneDelegate`, the iOS `Info.plist`, entitlements and
+  `Assets.xcassets`. CarPlay, Siri media intents and the lock-screen artwork are
+  iOS-only.
   A new iOS-only file in a shared folder breaks the Mac build until it gets
-  the same exception; platform-neutral pieces of the player stack (such as
-  `PlayerShared.swift`, `SleepTimer.swift`, `LyricsPanel` and
-  `QueueScrollAnchors`) stay shared. What shared pages ask of the iPad chrome
-  (navigation chrome, page headings, the artwork zoom, pointer hover effects)
-  has Mac counterparts in `Mac/Shell/MacSharedChrome.swift` that do nothing.
+  the same exception and, when shared code uses it, a Mac counterpart with the
+  same name; the player's layouts, presentation and platform-neutral pieces stay
+  shared. What shared pages ask of the iPad chrome has Mac counterparts in
+  `Mac/Shell/MacSharedChrome.swift`: page headings, soft scroll edges and pointer
+  highlights, while the artwork zoom does nothing.
   Mac-only files live in `ios/Aonsoku/Mac/`, which only the Mac target
   includes: `AonsokuMacApp` (entry point, `NSApplicationDelegateAdaptor`),
-  `Shell/` (window shell, menu commands, Settings window), `Player/` (player
-  bar and inspector), `Debug/` (the Native Player Debug window, and the
-  DEBUG-only snapshot mode), its own `Info.plist` and
-  `Aonsoku.entitlements` (app sandbox
-  and outgoing network), and an `Assets.xcassets` with the macOS app icon. The
-  bundled Poppins is registered at launch by `BrandFont.registerBundledFonts()`;
-  iOS lists the fonts in `UIAppFonts`. `RootView` is generic over the signed-in
-  shell (`RootView { MainTabView() }` on iOS, `RootView { MacMainView() }` on
-  macOS), so session, sign-in and account-switch handling stay shared.
+  `Shell/` (window shell, sidebar, menu commands, Settings window), `Player/`
+  (the floating bar's place and the player's Mac counterparts), `Debug/` (the
+  Native Player Debug window, and the DEBUG-only snapshot mode), its own
+  `Info.plist` and `Aonsoku.entitlements` (app sandbox and outgoing network), and
+  an `Assets.xcassets` with the macOS app icon. The bundled Poppins is registered
+  at launch by `BrandFont.registerBundledFonts()`; iOS lists the fonts in
+  `UIAppFonts`. `RootView` is generic over the signed-in shell
+  (`RootView { MainTabView() }` on iOS, `RootView { MacMainView() }` on macOS), so
+  session, sign-in and account-switch handling stay shared.
   Screens do not branch on the platform. API gaps are closed by `app`-prefixed
   modifiers in `Compatibility/` (`ViewCompatibility`, `PlatformCompatibility`,
   `ScrollCompatibility`): `AppBindable` (SwiftUI's `Bindable`, because
   `Perception.Bindable` is obsolete from macOS 14), `appTitleDisplayMode`,
   the `.appTrailing`/`.appLeading` toolbar placements, `appToolbarColorScheme`,
   `appURLField`, `appAutocapitalization`, `appSearchableDrawer`,
-  `appSearchField`, `appFilterField`, `appHidesSystemBackButton`,
-  `appGroupedFormStyle` (`ThemedForm` draws grouped,
-  and a field in a labeled row hides its own title, on a Mac),
-  `appPageTabViewStyle`, `appAlwaysEditing`, `Image(platformImage:)` and
-  `AppDevice` (device name and platform). `appGlassButtonStyle(prominent:)`
+  `appSearchField`, `appFilterField`, `appPageToolbar`, `appPlayerBarRoom`,
+  `appSafeAreaBar`, `appHidesSystemBackButton`, `appGroupedFormStyle`
+  (`ThemedForm` draws grouped, and a field in a labeled row hides its own title,
+  on a Mac), `appPageTabViewStyle`, `appAlwaysEditing`, `Image(platformImage:)`
+  and `AppDevice` (device name and platform). `appGlassButtonStyle(prominent:)`
   falls back to a tinted capsule on macOS 15, since AppKit greys prominent
   buttons out in inactive windows. AppKit puts QuickDraw's `RGBColor`
   next to `AonsokuKit.RGBColor`, so the app declares a typealias that wins.

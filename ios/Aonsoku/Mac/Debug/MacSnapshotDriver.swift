@@ -5,8 +5,9 @@ import SwiftUI
 
 /// A DEBUG-only way to look at the Mac app without a screen: launched with
 /// `--snapshot-dir <dir>`, it signs in to a test server when asked, walks
-/// through a script of scenes and writes each window as a PNG, with a text
-/// dump of its accessibility tree and of the menu bar, then quits.
+/// through a script of scenes and writes each window as the window server
+/// draws it to a PNG, with a text dump of its accessibility tree and of the
+/// menu bar, then quits.
 ///
 /// The sandbox only lets the app write inside its container, so a relative
 /// `<dir>` is resolved against the container's temporary directory, and the
@@ -191,16 +192,102 @@ final class MacSnapshotDriver {
         }
     }
 
-    /// The window's toolbar search field.
-    func searchField(in window: NSWindow) -> NSSearchField? {
-        func find(_ view: NSView) -> NSSearchField? {
-            if let field = view as? NSSearchField { return field }
-            for subview in view.subviews {
-                if let field = find(subview) { return field }
+    /// Types `text` into the window's first responder.
+    func typeText(_ text: String) {
+        for character in text { press(String(character), keyCode: 0) }
+    }
+
+    /// Clicks at `point` of the main window, measured from its top leading
+    /// corner. Both events wait in the queue, as tables track the mouse in a
+    /// loop of their own.
+    func click(at point: CGPoint) {
+        guard let window = mainWindow else { return }
+        let location = NSPoint(x: point.x, y: window.frame.height - point.y)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            if let event = NSEvent.mouseEvent(
+                with: type, location: location, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0
+            ) {
+                NSApp.postEvent(event, atStart: false)
             }
-            return nil
         }
-        return (window.contentView?.superview).flatMap(find)
+    }
+
+    /// The first text field the user can edit, the toolbar's included.
+    func textField() -> NSTextField? {
+        views(under: mainWindow?.contentView?.superview).lazy
+            .compactMap { $0 as? NSTextField }
+            .first { $0.isEditable && !$0.isHiddenOrHasHiddenAncestor }
+    }
+
+    /// The scroll view of the page: the largest one that scrolls vertically.
+    func pageScrollView() -> NSScrollView? {
+        views(under: mainWindow?.contentView)
+            .compactMap { $0 as? NSScrollView }
+            .filter { scrollView in
+                guard !scrollView.isHiddenOrHasHiddenAncestor, let document = scrollView.documentView else { return false }
+                return document.frame.height > scrollView.contentView.bounds.height
+            }
+            .max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
+    }
+
+    /// Scrolls the page `distance` points down from its top.
+    func scrollPage(to distance: CGFloat) {
+        guard let scrollView = pageScrollView() else { return note("no page to scroll") }
+        let clip = scrollView.contentView
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: distance - scrollView.contentInsets.top))
+        scrollView.reflectScrolledClipView(clip)
+    }
+
+    /// Shows or hides the sidebar, as its toolbar button does.
+    func toggleSidebar() {
+        guard let controller = splitViewController() else { return note("no split view") }
+        controller.toggleSidebar(nil)
+    }
+
+    private func splitViewController() -> NSSplitViewController? {
+        views(under: mainWindow?.contentView).lazy
+            .compactMap { ($0 as? NSSplitView)?.delegate as? NSSplitViewController }
+            .first
+    }
+
+    private func views(under root: NSView?) -> [NSView] {
+        guard let root else { return [] }
+        return [root] + root.subviews.flatMap { views(under: $0) }
+    }
+
+    /// Resizes the main window, keeping its top leading corner.
+    func resizeMainWindow(to size: CGSize) {
+        guard let window = mainWindow else { return }
+        var frame = window.frame
+        frame.origin.y += frame.height - size.height
+        frame.size = size
+        window.setFrame(frame, display: true)
+    }
+
+    /// Notes the size of the window and its toolbar, and where the sidebar and
+    /// the player bar are.
+    func noteLayout() {
+        guard let window = mainWindow else { return }
+        func text(_ rect: CGRect) -> String {
+            "\(Int(rect.minX)),\(Int(rect.minY)) \(Int(rect.width))x\(Int(rect.height))"
+        }
+        let sidebar = splitViewController()?.splitViewItems.first.map { item in
+            item.isCollapsed ? "hidden" : text(item.viewController.view.frame)
+        }
+        note(
+            "layout window \(Int(window.frame.width))x\(Int(window.frame.height)) "
+                + "toolbar \(Int(window.frame.height - window.contentLayoutRect.height)) "
+                + "sidebar \(sidebar ?? "none") bar \(presentation.accessory.map { text($0.frame) } ?? "none")"
+        )
+    }
+
+    /// Notes what has the keyboard.
+    func noteFirstResponder() {
+        let responder = mainWindow?.firstResponder
+        let field = ((responder as? NSText)?.delegate as? NSTextField)?.placeholderString
+        note("first responder \(responder.map { String(describing: type(of: $0)) } ?? "none") \(field ?? "")")
     }
 
     /// Chooses the menu bar item titled `title`, as a click would.
@@ -283,14 +370,7 @@ final class MacSnapshotDriver {
             let stem = String(format: "%02d-%@%@", index, name, offset == 0 ? "" : "-w\(offset)")
             guard let view = window.contentView?.superview ?? window.contentView else { continue }
             view.layoutSubtreeIfNeeded()
-            let bounds = view.bounds
-            guard let rep = NSBitmapImageRep(
-                bitmapDataPlanes: nil, pixelsWide: Int(bounds.width), pixelsHigh: Int(bounds.height),
-                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-            ) else { continue }
-            rep.size = bounds.size
-            view.cacheDisplay(in: bounds, to: rep)
+            guard let rep = compositedImage(of: window) ?? drawnImage(of: view) else { continue }
             if let data = rep.representation(using: .png, properties: [:]) {
                 try? data.write(to: options.directory.appendingPathComponent("\(stem).png"))
             }
@@ -307,6 +387,32 @@ final class MacSnapshotDriver {
             let unlabeled = lines.filter { $0.contains("UNLABELED") }
             note("captured \(stem) (\(unlabeled.count) unlabeled controls)")
         }
+    }
+
+    /// The window as the window server draws it, with Liquid Glass and the
+    /// sidebar, which views do not draw into a bitmap. An app may capture its
+    /// own windows without screen recording access, but the SDK no longer
+    /// declares the call.
+    private func compositedImage(of window: NSWindow) -> NSBitmapImageRep? {
+        typealias CreateImage = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        let everywhere = UnsafeMutableRawPointer(bitPattern: -2)
+        guard let symbol = dlsym(everywhere, "CGWindowListCreateImage") else { return nil }
+        let create = unsafeBitCast(symbol, to: CreateImage.self)
+        // This window alone (1 << 3), without its shadow (1 << 0) at 1x (1 << 4).
+        let image = create(.null, 1 << 3, UInt32(window.windowNumber), 1 << 0 | 1 << 4)?.takeRetainedValue()
+        return image.map { NSBitmapImageRep(cgImage: $0) }
+    }
+
+    private func drawnImage(of view: NSView) -> NSBitmapImageRep? {
+        let bounds = view.bounds
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(bounds.width), pixelsHigh: Int(bounds.height),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ) else { return nil }
+        rep.size = bounds.size
+        view.cacheDisplay(in: bounds, to: rep)
+        return rep
     }
 
     /// An accessibility string of `element`. Some system elements of macOS 27
