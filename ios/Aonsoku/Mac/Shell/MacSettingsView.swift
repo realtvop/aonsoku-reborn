@@ -31,8 +31,9 @@ struct MacSettingsView: View {
                         }
                     }
                 }
-                .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
                 .toolbar(removing: .sidebarToggle)
+                // The column only takes the width when it is set last.
+                .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
             } detail: {
                 WithPerceptionTracking {
                     NavigationStack(path: $path) {
