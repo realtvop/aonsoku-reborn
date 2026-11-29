@@ -63,11 +63,14 @@ final class AudioServiceTerminationTests: XCTestCase {
 
         session.service.start()
         session.service.addToUserQueue(songs: [makeSong("later")], position: "last")
-        _ = session.service.fullState()
-        try await Task.sleep(for: .milliseconds(800))
 
+        // The save comes half a second after the edit, and later than that on
+        // a busy machine.
+        let didSave = await waitForPlayerStoreTest(timeout: .seconds(10)) {
+            session.savedState?.userQueue.map(\.id) == ["queued", "later"]
+        }
+        XCTAssertTrue(didSave, "The edit was never saved")
         let saved = try XCTUnwrap(session.savedState)
-        XCTAssertEqual(saved.userQueue.map(\.id), ["queued", "later"])
         XCTAssertEqual(saved.currentTime, 1.5, accuracy: 0.1)
     }
 
