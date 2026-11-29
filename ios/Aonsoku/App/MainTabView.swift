@@ -46,6 +46,7 @@ struct MainTabView: View {
                 windowState.hasBottomInset = $0
             }
             .environment(presentation)
+            .environment(windowState)
             .padNavigationChromeHost(padChrome)
             .nowPlayingPresentation(presentation)
             .task { await playlists.loadIfNeeded() }
@@ -292,30 +293,21 @@ struct AppTabStack: View {
         WithPerceptionTracking {
             // Track path mutations on iOS 16, where the binding is read by NavigationStack.
             let _ = router.path(for: tab)
-            ZStack(alignment: .bottom) {
-                NavigationStack(path: router.binding(for: tab)) {
-                    WithPerceptionTracking {
-                        root.appDestinations(in: tab)
-                    }
+            NavigationStack(path: router.binding(for: tab)) {
+                WithPerceptionTracking {
+                    root
+                        .padPlayerBarInset()
+                        .appDestinations(in: tab)
                 }
-                .overlay(alignment: .top) { PadSidebarStatusBarBlur() }
-                .padding(.bottom, bodyBottomPadding)
             }
+            .overlay(alignment: .top) { PadSidebarStatusBarBlur() }
             .playerAccessorySlot(
                 PlayerSlotContent(
                     isActive: router.selectedTab == tab, usesPadBar: padChrome.isPadRegular,
-                    bottomPadding: windowState.hasBottomInset ? 12 : 16
+                    bottomPadding: PadPlayerBarLayout.bottomPadding(hasBottomInset: windowState.hasBottomInset)
                 )
             )
         }
-    }
-
-    private var bodyBottomPadding: CGFloat {
-        guard #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .pad,
-              padChrome.isPadRegular else { return 0 }
-        return PadPlayerBarLayout.reservedHeight(
-            bottomPadding: windowState.hasBottomInset ? 12 : 16
-        )
     }
 
     @ViewBuilder
@@ -367,19 +359,21 @@ private extension View {
 }
 
 private extension View {
-    /// Reserves room for the player under a tab's navigation stack, rather
-    /// than under the whole TabView. iPhone on iOS 26 leaves that to the
-    /// native bottom accessory.
+    /// Measures the player bar's window frame without altering the tab stack's
+    /// layout on regular-width iPad (each page reserves clearance internally via
+    /// `padPlayerBarInset()`), or reserves mini-player space before iOS 26.
+    /// iPhone on iOS 26 leaves that to the native bottom accessory.
     @ViewBuilder func playerAccessorySlot(_ slot: PlayerSlotContent) -> some View {
         if #available(iOS 26, *) {
             if UIDevice.current.userInterfaceIdiom == .pad {
-                // The UIKit host applies the actual bottom safe-area inset.
-                // Keep this marker in the host's bounds so it can report the
+                // Keep this marker in the host's bounds so it reports the
                 // floating bar's window frame without adding a second inset.
                 overlay(alignment: .bottom) { slot }
             } else {
                 self
             }
+        } else if slot.usesPadBar {
+            overlay(alignment: .bottom) { slot }
         } else {
             safeAreaInset(edge: .bottom, spacing: 0) { slot }
         }

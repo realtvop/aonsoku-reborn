@@ -301,6 +301,7 @@ extension View {
     func appDestinations(in tab: AppTab) -> some View {
         navigationDestination(for: AppRoute.self) { route in
             RouteView(route: route)
+                .padPlayerBarInset()
                 .environment(\.padPageDestination, PadPageDestination(tab: tab, route: route))
         }
     }

@@ -311,9 +311,12 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   to the next or previous song. The song details slide with the gesture
   through the same `PlayerTrackSwipe` as the mini player. The glass backdrop
   stays in place while either menu is open.
-  Each navigation stack reserves a layout-only `PadPlayerBarSlot`; on iOS 26
-  regular-width iPad, the page body reserves the bar height while the
-  full-height slot only reports geometry. `PadPlayerColumnProbe` measures the main content
+  Each navigation stack overlays a layout-only `PadPlayerBarSlot` for
+  window-frame measurement only, while each page inside `NavigationStack` (tab
+  root and pushed destinations) applies `padPlayerBarInset()` (`safeAreaBar` on
+  iOS 26+, `safeAreaInset` earlier) so scroll views and lists keep full-bleed
+  scrolling, the `.soft` bottom scroll edge effect on iOS 26+, and bottom
+  clearance above the floating bar. `PadPlayerColumnProbe` measures the main content
   column in window coordinates (`UITabBarController.contentLayoutGuide` on
   iOS 26+, `safeAreaLayoutGuide` earlier) so the selected stack publishes the
   bar's frame centered in the column. It targets 85% of that column (660–900pt)

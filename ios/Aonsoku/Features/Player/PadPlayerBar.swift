@@ -10,7 +10,7 @@ import UIKit
 /// bar's thumbnail without measuring a view that is scaled while expanded.
 nonisolated struct PadPlayerBarLayout: Equatable {
     static let height: CGFloat = 68
-    static let topPadding: CGFloat = 8
+    static let topPadding: CGFloat = 16
     static let horizontalPadding: CGFloat = 16
     static let clusterSpacing: CGFloat = 14
     static let artworkSide: CGFloat = 48
@@ -21,6 +21,14 @@ nonisolated struct PadPlayerBarLayout: Equatable {
     static let modeButtonWidth: CGFloat = 36
     static let skipButtonWidth: CGFloat = 44
     static let playButtonWidth: CGFloat = 52
+
+    static func bottomPadding(hasBottomInset: Bool) -> CGFloat {
+        hasBottomInset ? 4 : 12
+    }
+
+    static func reservedHeight(hasBottomInset: Bool) -> CGFloat {
+        reservedHeight(bottomPadding: bottomPadding(hasBottomInset: hasBottomInset))
+    }
 
     static func reservedHeight(bottomPadding: CGFloat) -> CGFloat {
         height + topPadding + bottomPadding
@@ -61,9 +69,9 @@ nonisolated struct PadPlayerBarLayout: Equatable {
 // MARK: - Slot
 
 /// Layout only, like the native bottom accessory on iPhone: reports where the
-/// bar floats, centered in the part of that column a sidebar leaves free. The
-/// page body reserves its clearance separately; the presentation host draws
-/// the bar, its glass and cover.
+/// bar floats, centered in the part of that column a sidebar leaves free. Each
+/// page inside `NavigationStack` reserves its clearance via `padPlayerBarInset()`;
+/// the presentation host draws the bar, its glass and cover.
 struct PadPlayerBarSlot: View {
     let isActive: Bool
     var bottomPadding: CGFloat = 4
@@ -122,6 +130,51 @@ struct PadPlayerBarSlot: View {
             withAnimation(.spring(duration: 0.35, bounce: 0)) { presentation.accessory = layout }
         } else {
             presentation.accessory = layout
+        }
+    }
+}
+
+extension View {
+    /// Reserves bottom clearance for the floating `PadPlayerBar` on each page
+    /// inside `NavigationStack` while keeping backgrounds full-bleed.
+    func padPlayerBarInset() -> some View {
+        modifier(PadPlayerBarInsetModifier())
+    }
+}
+
+private struct PadPlayerBarInsetModifier: ViewModifier {
+    @Environment(PadNavigationChromeState.self) private var padChrome: PadNavigationChromeState?
+    @Environment(TabWindowState.self) private var windowState: TabWindowState?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if UIDevice.current.userInterfaceIdiom != .pad {
+            content
+        } else {
+            WithPerceptionTracking {
+                let height = padChrome?.isPadRegular == true
+                    ? PadPlayerBarLayout.reservedHeight(hasBottomInset: windowState?.hasBottomInset ?? true)
+                    : 0
+                if #available(iOS 26, *) {
+                    content.safeAreaBar(edge: .bottom, spacing: 0) {
+                        spacer(height: height)
+                    }
+                } else {
+                    content.safeAreaInset(edge: .bottom, spacing: 0) {
+                        spacer(height: height)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func spacer(height: CGFloat) -> some View {
+        if height > 0 {
+            Color.clear
+                .frame(height: height)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 }

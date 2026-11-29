@@ -580,8 +580,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
             observeNavigationBar(in: host, controller: controller)
             let native = container.convert(container.safeAreaLayoutGuide.layoutFrame, to: window)
             // Keep the host full-bleed and adjust only the content column's
-            // horizontal safe area. The page body owns the player clearance;
-            // the full-height slot remains at the original bar position.
+            // horizontal safe area. Each page inside `NavigationStack` owns
+            // its player bar clearance via `padPlayerBarInset()`, while the
+            // overlay slot stays anchored at the window's bottom safe area.
             var insets = host.additionalSafeAreaInsets
             let left = column.map { $0.minX - native.minX } ?? 0
             let right = column.map { native.maxX - $0.maxX } ?? 0
@@ -882,6 +883,7 @@ private struct PadHostedContent<Content: View>: View {
                 .appEnvironment(app, router: router)
                 .environment(presentation)
                 .environment(padChrome)
+                .environment(windowState)
                 // A standalone hosting controller defaults to a background scene phase.
                 .environment(\.scenePhase, windowState.scenePhase)
         }
