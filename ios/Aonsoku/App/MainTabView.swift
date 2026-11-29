@@ -364,9 +364,10 @@ private extension View {
     @ViewBuilder func playerAccessorySlot(_ slot: PlayerSlotContent) -> some View {
         if #available(iOS 26, *) {
             if UIDevice.current.userInterfaceIdiom == .pad {
-                // The player is drawn by the presentation host. Reserve its
-                // space with a real inset so nested lists cannot scroll under it.
-                safeAreaInset(edge: .bottom, spacing: 0) { slot }
+                // The UIKit host applies the actual bottom safe-area inset.
+                // Keep this marker in the host's bounds so it can report the
+                // floating bar's window frame without adding a second inset.
+                overlay(alignment: .bottom) { slot }
             } else {
                 self
             }

@@ -10,6 +10,7 @@ import UIKit
 /// bar's thumbnail without measuring a view that is scaled while expanded.
 nonisolated struct PadPlayerBarLayout: Equatable {
     static let height: CGFloat = 68
+    static let topPadding: CGFloat = 8
     static let horizontalPadding: CGFloat = 16
     static let clusterSpacing: CGFloat = 14
     static let artworkSide: CGFloat = 48
@@ -20,6 +21,10 @@ nonisolated struct PadPlayerBarLayout: Equatable {
     static let modeButtonWidth: CGFloat = 36
     static let skipButtonWidth: CGFloat = 44
     static let playButtonWidth: CGFloat = 52
+
+    static func reservedHeight(bottomPadding: CGFloat) -> CGFloat {
+        height + topPadding + bottomPadding
+    }
 
     var width: CGFloat
 
@@ -83,7 +88,7 @@ struct PadPlayerBarSlot: View {
                     }
                 }
                 .appOnChange(of: isActive, initial: true) { publish() }
-                .padding(.top, 8)
+                .padding(.top, PadPlayerBarLayout.topPadding)
                 .padding(.bottom, bottomPadding)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)

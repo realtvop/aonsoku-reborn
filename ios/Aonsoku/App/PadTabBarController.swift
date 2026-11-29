@@ -166,6 +166,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             updateAccessory(in: controller)
             updateHomeChrome(in: controller)
             synchronizeSelection(in: controller, from: configuration.selectedTab)
+            updateHostBottomInset(in: controller)
             publishSidebarStateAfterUpdate(in: controller)
         }
 
@@ -579,14 +580,36 @@ struct PadTabBarController: UIViewControllerRepresentable {
                   let window = controller.view.window, container.window === window else { return }
             observeNavigationBar(in: host, controller: controller)
             let native = container.convert(container.safeAreaLayoutGuide.layoutFrame, to: window)
-            // Keep the host full-bleed and adjust only the content's safe area.
+            // Keep the host full-bleed, but make its bottom safe area include
+            // the floating player. SwiftUI pages live in this separate host,
+            // so an inset on the outer tab stack cannot reach their nested
+            // ScrollViews reliably.
             var insets = host.additionalSafeAreaInsets
             let left = column.map { $0.minX - native.minX } ?? 0
             let right = column.map { native.maxX - $0.maxX } ?? 0
-            guard abs(insets.left - left) > 0.25 || abs(insets.right - right) > 0.25 else { return }
+            let bottom = playerBarBottomInset(in: controller)
+            guard abs(insets.left - left) > 0.25 || abs(insets.right - right) > 0.25
+                || abs(insets.bottom - bottom) > 0.25 else { return }
             insets.left = left
             insets.right = right
+            insets.bottom = bottom
             host.additionalSafeAreaInsets = insets
+        }
+
+        private func updateHostBottomInset(in controller: UITabBarController) {
+            let page = (controller.selectedTab?.userInfo as? AppTab) ?? currentPageHost
+            guard let page, let host = hosts[page]?.content else { return }
+            let bottom = playerBarBottomInset(in: controller)
+            guard abs(host.additionalSafeAreaInsets.bottom - bottom) > 0.25 else { return }
+            var insets = host.additionalSafeAreaInsets
+            insets.bottom = bottom
+            host.additionalSafeAreaInsets = insets
+        }
+
+        private func playerBarBottomInset(in controller: UITabBarController) -> CGFloat {
+            guard !isCompact(in: controller) else { return 0 }
+            let bottomPadding: CGFloat = configuration.windowState.hasBottomInset ? 12 : 16
+            return PadPlayerBarLayout.reservedHeight(bottomPadding: bottomPadding)
         }
 
         private func observeNavigationBar(in host: UIViewController, controller: UITabBarController) {
