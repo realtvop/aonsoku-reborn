@@ -448,7 +448,7 @@ private struct AboutSheet: View {
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationStack {
+            AppSheetStack {
                 WithPerceptionTracking {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 24) {
@@ -474,16 +474,8 @@ private struct AboutSheet: View {
                         }
                         .padding(20)
                     }
-                    .navigationTitle(title)
-                    .appTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .appTrailing) {
-                            WithPerceptionTracking {
-                                AppCloseButton {
-                                    dismiss()
-                                }
-                            }
-                        }
+                    .appSheetBar(title, close: .trailing) {
+                        dismiss()
                     }
                 }
             }

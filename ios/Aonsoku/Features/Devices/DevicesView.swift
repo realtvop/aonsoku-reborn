@@ -17,7 +17,7 @@ struct DevicesView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationStack {
+            AppSheetStack {
                 WithPerceptionTracking {
                     ThemedList {
                         WithPerceptionTracking {
@@ -47,22 +47,11 @@ struct DevicesView: View {
                             connectionSections
                         }
                     }
-                    .navigationTitle(t("settings.crossDevice.title"))
-                    .appTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .appLeading) {
-                            WithPerceptionTracking {
-                                AppCloseButton {
-                                    dismiss()
-                                }
-                            }
-                        }
-                        ToolbarItem(placement: .appTrailing) {
-                            WithPerceptionTracking {
-                                Button(t("settings.label"), systemImage: "gearshape") {
-                                    router.openSettings(.crossDevice)
-                                }
-                            }
+                    .appSheetBar(t("settings.crossDevice.title"), close: .leading) {
+                        dismiss()
+                    } actions: {
+                        Button(t("settings.label"), systemImage: "gearshape") {
+                            router.openSettings(.crossDevice)
                         }
                     }
                     .refreshable {

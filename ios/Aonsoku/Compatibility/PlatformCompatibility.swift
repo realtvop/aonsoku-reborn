@@ -92,39 +92,9 @@ extension ToolbarItemPlacement {
         .navigationBarTrailing
         #endif
     }
-
-    /// The leading end of the navigation bar, or a Mac toolbar's navigation area.
-    static var appLeading: ToolbarItemPlacement {
-        #if os(macOS)
-        .navigation
-        #else
-        .navigationBarLeading
-        #endif
-    }
-
-    /// The close button of a sheet that only cancels. A Mac would put it in a
-    /// bar below the sheet.
-    static var appClose: ToolbarItemPlacement {
-        #if os(macOS)
-        .navigation
-        #else
-        .cancellationAction
-        #endif
-    }
 }
 
 extension View {
-    /// A sheet that opens half high and can be pulled up. On a Mac, where
-    /// sheets have no detents, it has the size of an iPad's.
-    @ViewBuilder
-    func appResizableSheet() -> some View {
-        #if os(macOS)
-        modifier(MacListSheet())
-        #else
-        presentationDetents([.medium, .large])
-        #endif
-    }
-
     /// Inline or large navigation title. A Mac window has one title style.
     func appTitleDisplayMode(_ mode: AppTitleDisplayMode) -> some View {
         #if os(macOS)
@@ -153,14 +123,98 @@ extension View {
         toolbarColorScheme(scheme, for: .navigationBar)
         #endif
     }
+}
 
-    /// A search field below the navigation title that is always shown, or the
-    /// Mac toolbar's search field.
-    func appSearchableDrawer(text: Binding<String>, prompt: Text) -> some View {
+// MARK: - Sheets
+
+/// A sheet's page, in a navigation stack for its bar. A Mac sheet shows no
+/// buttons in the bar of a stack, so the page has one of its own there.
+struct AppSheetStack<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
         #if os(macOS)
-        searchable(text: text, prompt: prompt)
+        content()
         #else
-        searchable(text: text, placement: .navigationBarDrawer(displayMode: .always), prompt: prompt)
+        NavigationStack(root: content)
+        #endif
+    }
+}
+
+/// Where the bar of a sheet has its close button.
+enum AppSheetClosePlacement {
+    case cancellation
+    case leading
+    case trailing
+
+    #if !os(macOS)
+    var toolbar: ToolbarItemPlacement {
+        switch self {
+        case .cancellation: .cancellationAction
+        case .leading: .navigationBarLeading
+        case .trailing: .navigationBarTrailing
+        }
+    }
+    #endif
+}
+
+extension View {
+    /// A sheet that opens half high and can be pulled up. On a Mac, where
+    /// sheets have no detents, it has the size of an iPad's.
+    @ViewBuilder
+    func appResizableSheet() -> some View {
+        #if os(macOS)
+        modifier(MacListSheet())
+        #else
+        presentationDetents([.medium, .large])
+        #endif
+    }
+
+    /// The bar of a sheet's page: its title and its close button.
+    func appSheetBar(
+        _ title: String, close placement: AppSheetClosePlacement, action: @escaping () -> Void
+    ) -> some View {
+        #if os(macOS)
+        modifier(MacSheetBar(title: title, close: placement, action: action) { EmptyView() })
+        #else
+        navigationTitle(title)
+            .appTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: placement.toolbar) {
+                    WithPerceptionTracking { AppCloseButton(action: action) }
+                }
+            }
+        #endif
+    }
+
+    /// The bar of a sheet's page, with buttons at its trailing end.
+    func appSheetBar<Actions: View>(
+        _ title: String, close placement: AppSheetClosePlacement, action: @escaping () -> Void,
+        @ViewBuilder actions: @escaping () -> Actions
+    ) -> some View {
+        #if os(macOS)
+        modifier(MacSheetBar(title: title, close: placement, action: action, actions: actions))
+        #else
+        navigationTitle(title)
+            .appTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: placement.toolbar) {
+                    WithPerceptionTracking { AppCloseButton(action: action) }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    WithPerceptionTracking { actions() }
+                }
+            }
+        #endif
+    }
+
+    /// A search field below a sheet's title that is always shown. Call it
+    /// before `appSheetBar`.
+    func appSearchableDrawer(text: Binding<String>, prompt: String) -> some View {
+        #if os(macOS)
+        modifier(MacSheetSearchField(text: text, prompt: prompt))
+        #else
+        searchable(text: text, placement: .navigationBarDrawer(displayMode: .always), prompt: Text(prompt))
         #endif
     }
 }

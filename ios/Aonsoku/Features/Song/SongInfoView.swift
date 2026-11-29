@@ -21,7 +21,7 @@ struct SongInfoView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationStack {
+            AppSheetStack {
                 WithPerceptionTracking {
                     ThemedList {
                         WithPerceptionTracking {
@@ -41,16 +41,8 @@ struct SongInfoView: View {
                             }
                         }
                     }
-                    .navigationTitle(t("songInfo.title"))
-                    .appTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .appTrailing) {
-                            WithPerceptionTracking {
-                                AppCloseButton {
-                                    dismiss()
-                                }
-                            }
-                        }
+                    .appSheetBar(t("songInfo.title"), close: .trailing) {
+                        dismiss()
                     }
                 }
             }

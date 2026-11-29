@@ -20,7 +20,7 @@ struct LyricsSettingsView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationStack {
+            AppSheetStack {
                 WithPerceptionTracking {
                     ThemedForm {
                         WithPerceptionTracking {
@@ -45,16 +45,8 @@ struct LyricsSettingsView: View {
                             }
                         }
                     }
-                    .navigationTitle(t("lyrics.customSelect.title"))
-                    .appTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .appTrailing) {
-                            WithPerceptionTracking {
-                                AppCloseButton {
-                                    dismiss()
-                                }
-                            }
-                        }
+                    .appSheetBar(t("lyrics.customSelect.title"), close: .trailing) {
+                        dismiss()
                     }
                 }
             }

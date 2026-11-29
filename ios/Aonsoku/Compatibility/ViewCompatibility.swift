@@ -354,12 +354,17 @@ struct AppCloseButton: View {
 
     var body: some View {
         WithPerceptionTracking {
-            if #available(iOS 26, macOS 26, *) {
+            #if os(macOS)
+            Button(t("fullscreen.close"), systemImage: "xmark", action: action)
+                .help(t("fullscreen.close"))
+            #else
+            if #available(iOS 26, *) {
                 Button(role: .close, action: action)
             } else {
                 Button(action: action) { Image(systemName: "xmark") }
                     .accessibilityLabel(t("fullscreen.close"))
             }
+            #endif
         }
     }
 }

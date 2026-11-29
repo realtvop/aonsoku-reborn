@@ -290,7 +290,7 @@ highlights; the artwork zoom does nothing there.
 
 Screens call `app`-prefixed modifiers from `Compatibility/` where the two
 platforms' SwiftUI differ, instead of branching themselves: `AppBindable`,
-`appTitleDisplayMode`, `.appTrailing` / `.appLeading` / `.appClose`,
+`appTitleDisplayMode`, `.appTrailing`, `AppSheetStack`, `appSheetBar`,
 `appToolbarColorScheme`, `appURLField`, `appAutocapitalization`,
 `appSearchableDrawer`, `appSearchField`, `appFilterField`, `appPageToolbar`,
 `appResizableSheet`, `appShelfSnapping`, `appSafeAreaBar`,

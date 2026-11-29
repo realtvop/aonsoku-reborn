@@ -19,7 +19,7 @@ struct AddToPlaylistView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationStack {
+            AppSheetStack {
                 WithPerceptionTracking {
                     List {
                         if !isSearching {
@@ -62,20 +62,9 @@ struct AddToPlaylistView: View {
                         }
                     }
                     .themedBackground()
-                    .navigationTitle(t("options.playlist.add"))
-                    .appTitleDisplayMode(.inline)
-                    .appSearchableDrawer(
-                        text: $searchText,
-                        prompt: Text(t("options.playlist.search"))
-                    )
-                    .toolbar {
-                        ToolbarItem(placement: .appClose) {
-                            WithPerceptionTracking {
-                                AppCloseButton {
-                                    dismiss()
-                                }
-                            }
-                        }
+                    .appSearchableDrawer(text: $searchText, prompt: t("options.playlist.search"))
+                    .appSheetBar(t("options.playlist.add"), close: .cancellation) {
+                        dismiss()
                     }
                 }
             }

@@ -547,9 +547,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   nothing on a Mac): it would paint an opaque background over the pages' tinted
   headers and leave the sidebar button white afterwards.
   Lists in sheets use `appResizableSheet`: an iPad sheet's 540×620 on a Mac, where
-  a sheet is otherwise as high as its content asks for, closed by Esc. Their close
-  buttons stand in the bar at the top (`.appTrailing`, or `.appClose` for iOS's
-  cancellation place); a cancellation or confirmation action adds one below.
+  a sheet is otherwise as high as its content asks for, closed by Esc. Such a page
+  is an `AppSheetStack` with an `appSheetBar`, its title, close button and actions,
+  and perhaps an `appSearchableDrawer` below it. On iOS that is the navigation bar.
+  A Mac sheet leaves out the buttons of a navigation stack's bar or puts them below
+  the page, so `Mac/Shell/MacSheetChrome` draws the bar over the page; only the
+  editors have Cancel and Save below their forms.
   Song lists are an `AppList` with a selection, which only a Mac uses, and rows
   tagged by `SongRowTag` position: on a Mac a click selects, a double-click or
   Return plays from the first selected row and the
@@ -708,7 +711,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   modifiers in `Compatibility/` (`ViewCompatibility`, `PlatformCompatibility`,
   `ScrollCompatibility`): `AppBindable` (SwiftUI's `Bindable`, because
   `Perception.Bindable` is obsolete from macOS 14), `appTitleDisplayMode`,
-  the `.appTrailing`/`.appLeading`/`.appClose` toolbar placements,
+  the `.appTrailing` toolbar placement, `AppSheetStack` and `appSheetBar`,
   `appToolbarColorScheme`, `appURLField`, `appAutocapitalization`,
   `appSearchableDrawer`, `appSearchField`, `appFilterField`, `appPageToolbar`,
   `appResizableSheet`, `appShelfSnapping`, `appSafeAreaBar`,

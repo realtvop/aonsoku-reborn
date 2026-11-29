@@ -100,65 +100,57 @@ private struct MacFilterFieldContent: View {
     @Binding var text: String
     let prompt: String
 
+    var body: some View {
+        if #available(macOS 26, *) {
+            // The toolbar draws the glass behind an item this tall.
+            MacSearchField(text: $text, prompt: prompt)
+                .frame(width: 200, height: 36)
+        } else {
+            MacSearchField(text: $text, prompt: prompt)
+                .frame(width: 200, height: 28)
+                .background(.quaternary.opacity(0.6), in: .capsule)
+        }
+    }
+}
+
+/// The inside of a search field: Esc or its button clear the text.
+struct MacSearchField: View {
+    @Binding var text: String
+    let prompt: String
+
+    @FocusState private var isFocused: Bool
     @Environment(Localizer.self) private var t
 
     var body: some View {
         WithPerceptionTracking {
-            if #available(macOS 26, *) {
-                // The toolbar draws the glass behind an item this tall.
-                field.frame(width: 200, height: 36)
-            } else {
-                field
-                    .frame(width: 200, height: 28)
-                    .background(.quaternary.opacity(0.6), in: .capsule)
-            }
-        }
-    }
-
-    private var field: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            TextField(prompt, text: $text)
-                .textFieldStyle(.plain)
-                .autocorrectionDisabled()
-                .accessibilityLabel(prompt)
-                .onExitCommand { text = "" }
-            if !text.isEmpty {
-                Button {
-                    text = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                        .contentShape(.circle)
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                TextField(prompt, text: $text)
+                    .textFieldStyle(.plain)
+                    .focused($isFocused)
+                    .autocorrectionDisabled()
+                    .accessibilityLabel(prompt)
+                    .onExitCommand { text = "" }
+                if !text.isEmpty {
+                    Button {
+                        text = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                            .contentShape(.circle)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(t("generic.clear"))
+                    .help(t("generic.clear"))
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(t("generic.clear"))
-                .help(t("generic.clear"))
             }
+            .padding(.horizontal, 10)
+            .frame(maxHeight: .infinity)
+            .contentShape(.rect)
+            .onTapGesture { isFocused = true }
         }
-        .padding(.horizontal, 10)
-    }
-}
-
-// MARK: - Sheets
-
-/// A list sheet as large as an iPad's, as far as the window has room for it.
-/// By itself it would be as large as its content asks for, which for a list is
-/// next to nothing, and Esc would not press the close button in its bar.
-struct MacListSheet: ViewModifier {
-    @Environment(\.dismiss) private var dismiss
-
-    func body(content: Content) -> some View {
-        content
-            .frame(width: 540)
-            .frame(minHeight: 320, idealHeight: 620)
-            .background {
-                Button("") { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                    .hidden()
-            }
     }
 }
 
