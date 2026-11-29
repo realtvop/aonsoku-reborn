@@ -301,7 +301,9 @@ struct AppTabStack: View {
             .playerAccessorySlot(
                 PlayerSlotContent(
                     isActive: router.selectedTab == tab, usesPadBar: padChrome.isPadRegular,
-                    bottomPadding: windowState.hasBottomInset ? 4 : 12
+                    // Keep page content clear of the floating player bar even
+                    // when the window already supplies a bottom safe area.
+                    bottomPadding: windowState.hasBottomInset ? 12 : 16
                 )
             )
         }
