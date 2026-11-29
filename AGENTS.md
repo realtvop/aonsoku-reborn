@@ -547,7 +547,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `navigationSplitViewColumnWidth` only apply after `toolbar(removing:)`. The
   toolbar never gets a color scheme of its own (`appToolbarColorScheme` does
   nothing on a Mac): it would paint an opaque background over the pages' tinted
-  headers and leave the sidebar button white afterwards.
+  headers and leave the sidebar button white afterwards. Its own background is
+  hidden on macOS 26+, where a window without its sidebar would draw a bar over the
+  pages that scroll under its items.
   Lists in sheets use `appResizableSheet`: an iPad sheet's 540×620 on a Mac, where
   a sheet is otherwise as high as its content asks for, closed by Esc. Such a page
   is an `AppSheetStack` with an `appSheetBar`, its title, close button and actions,

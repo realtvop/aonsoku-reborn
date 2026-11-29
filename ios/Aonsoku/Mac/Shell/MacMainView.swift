@@ -76,8 +76,14 @@ struct MacMainView: View {
                 }
             }
             .toolbar(removing: .title)
-            .toolbarBackgroundVisibility(isCovered ? .hidden : .automatic, for: .windowToolbar)
+            .toolbarBackgroundVisibility(Self.toolbarBackground(isCovered: isCovered), for: .windowToolbar)
         }
+    }
+
+    /// Pages scroll under the toolbar's items, as they do on the iPad. Without
+    /// its sidebar the window would draw a bar of its own over them.
+    private static func toolbarBackground(isCovered: Bool) -> Visibility {
+        if #available(macOS 26, *) { .hidden } else { isCovered ? .hidden : .automatic }
     }
 }
 

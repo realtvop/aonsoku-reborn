@@ -202,9 +202,10 @@ player reaches the Mac too:
   the account (`MacAccountBar`: server status, Sync Now, Settings, Sign Out) are
   at its bottom.
 - **Toolbar**: the unified window toolbar stands in for the iPad's navigation
-  bar. Page headings are drawn in its band and scroll away, Back and Forward
-  show while there are pages to go to, a page's filter field and actions sit at
-  the trailing end. Search has the iPad's full-width field over its page (⌘F).
+  bar, without a background of its own on macOS 26 and later. Page headings are
+  drawn in its band and scroll away, Back and Forward show while there are pages to
+  go to, a page's filter field and actions sit at the trailing end. Search has the
+  iPad's full-width field over its page (⌘F).
 - **Pages**: the regular-width iPad layouts. Song lists select rows; a
   double-click or Return plays, the right-click menu replaces swipe actions,
   Delete removes from the user's playlists and Downloads, rows drag onto sidebar
