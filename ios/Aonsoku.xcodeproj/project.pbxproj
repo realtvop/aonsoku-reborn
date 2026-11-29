@@ -54,11 +54,17 @@
 				Player/NowPlayingPresentation.swift,
 				Player/NowPlayingView.swift,
 				Player/PadPlayerBar.swift,
+				Player/PadPlayerBarSlot.swift,
 				Player/PlaybackControls.swift,
+				Player/PlaybackSliders.swift,
+				Player/PlayerAccessorySlot.swift,
 				Player/PlayerDismissGesture.swift,
+				Player/PlayerSliderRegion.swift,
 				Player/PlayerTrackSwipe.swift,
+				Player/PlayerViewportCornerReader.swift,
 				Player/QueueHeaderTrackingReader.swift,
 				Player/QueuePanel.swift,
+				Player/QueuePieces.swift,
 				Player/WideNowPlayingLayout.swift,
 			);
 			target = 4E5A00000000000000001501 /* AonsokuMac */;
