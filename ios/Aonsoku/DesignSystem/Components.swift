@@ -154,6 +154,24 @@ struct SectionHeader: View {
 
 // MARK: - Tiles
 
+/// Album cards push through the Mac router so the toolbar sees their history.
+struct AlbumNavigationLink<Label: View>: View {
+    let album: Album
+    @ViewBuilder let label: () -> Label
+
+    #if os(macOS)
+    @Environment(Router.self) private var router
+    #endif
+
+    var body: some View {
+        #if os(macOS)
+        Button(action: { router.navigate(to: .album(album)) }, label: label)
+        #else
+        NavigationLink(value: AppRoute.album(album), label: label)
+        #endif
+    }
+}
+
 /// An album cover with its title and artist, linking to the album.
 struct AlbumTile: View {
     enum Caption {
@@ -169,7 +187,7 @@ struct AlbumTile: View {
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationLink(value: AppRoute.album(album)) {
+            AlbumNavigationLink(album: album) {
                 VStack(alignment: .leading, spacing: 8) {
                     ArtworkImage(id: album.coverArt, cornerRadius: Layout.artworkRadius)
                         .detailZoomSource(.album(album.id), cornerRadius: Layout.artworkRadius)

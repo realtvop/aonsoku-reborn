@@ -471,7 +471,7 @@ private struct FeaturedCard: View {
         WithPerceptionTracking {
             let height: CGFloat = sizeClass == .regular ? 250 : 150
             let padding: CGFloat = sizeClass == .regular ? 22 : 14
-            NavigationLink(value: AppRoute.album(album)) {
+            AlbumNavigationLink(album: album) {
                 HStack(spacing: padding) {
                     ArtworkImage(id: album.coverArt, cornerRadius: 8)
                         .detailZoomSource(.album(album.id), cornerRadius: 8)

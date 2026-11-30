@@ -526,7 +526,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `Mac/Shell/MacMainView` is a `NavigationSplitView` of
   `MacSidebar` and the selected section's `NavigationStack` (system Back hidden
   by `appStackPage`, Back/Forward in the toolbar while there are pages to go to),
-  under the shared `nowPlayingPresentation`. The size class is
+  under the shared `nowPlayingPresentation`. Featured album cards and shared
+  album tiles push through `Router.navigate(to:)` on macOS so the toolbar
+  sees their navigation history. The size class is
   forced to `.regular` and the Mac's own `PadNavigationChromeState` always reports
   an iPad with its sidebar open, so shared pages take their iPad layouts. The
   selected section is saved in `@AppStorage("mac.sidebar.section")`, the window
