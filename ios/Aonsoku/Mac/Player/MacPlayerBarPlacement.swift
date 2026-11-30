@@ -4,9 +4,8 @@ import SwiftUI
 /// content column a little above the window's bottom edge, with the iPad's
 /// widths. The presentation host draws the bar, its glass and cover.
 ///
-/// Of the column only the leading edge is used. A split view reports it while
-/// the sidebar slides, but the column's own width can lag behind the window's,
-/// and the column ends where the window does.
+/// The split view reports the column's leading edge as the sidebar resizes.
+/// The column's own width can lag behind, and its trailing edge is the window's.
 @MainActor
 final class MacPlayerBarPlacement {
     private static let bottomMargin: CGFloat = 16
@@ -43,11 +42,7 @@ final class MacPlayerBarPlacement {
         guard let window, let columnLeading, window.width > 0, window.height > 0 else { return }
         let leading = min(max(columnLeading, window.minX), window.maxX)
         let column = window.maxX - leading
-        // Between the two widths while the sidebar slides in or out.
-        let docked = min((leading - window.minX) / MacSidebar.widths.lowerBound, 1)
-        let wide = PadPlayerBarLayout.width(inColumn: column, isSidebarDocked: false)
-        let beside = PadPlayerBarLayout.width(inColumn: column, isSidebarDocked: true)
-        let width = wide + (beside - wide) * docked
+        let width = PadPlayerBarLayout.width(inColumn: column, isSidebarDocked: true)
         let layout = PlayerAccessoryLayout(
             frame: CGRect(
                 x: leading + (column - width) / 2,

@@ -132,16 +132,6 @@ enum MacSnapshotScript {
         .init(name: "player-page-end") { driver in
             driver.scrollPage(to: 100_000)
         },
-        .init(name: "sidebar-hidden", settle: .seconds(2)) { driver in
-            driver.toggleSidebar()
-            try? await Task.sleep(for: .seconds(1))
-            driver.noteLayout()
-        },
-        .init(name: "sidebar-shown", captures: false) { driver in
-            driver.toggleSidebar()
-            try? await Task.sleep(for: .seconds(1))
-            driver.noteLayout()
-        },
         .init(name: "small-window", settle: .seconds(2)) { driver in
             driver.resizeMainWindow(to: CGSize(width: 860, height: 560))
             try? await Task.sleep(for: .seconds(1))

@@ -196,8 +196,7 @@ private struct MacPageHeading: ViewModifier {
 
     /// The height of the window's unified toolbar.
     private static let toolbarHeight: CGFloat = 52
-    /// Where the window buttons and the sidebar toggle end while the sidebar
-    /// is hidden, and the width of the Back button after them.
+    /// Leading clearance while the split view lays out the detail column.
     private static let windowControlsEnd: CGFloat = 132
     private static let backButtonWidth: CGFloat = 38
     /// A page's filter field and one button beside it.

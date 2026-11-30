@@ -15,7 +15,6 @@ struct MacMainView: View {
     @Environment(\.openSettings) private var openSettings
 
     @AppStorage("mac.sidebar.section") private var storedSection = SidebarSection.home.storageKey
-    @State private var columnVisibility = NavigationSplitViewVisibility.all
     @State private var chrome = PadNavigationChromeState()
     @State private var placement = MacPlayerBarPlacement()
 
@@ -51,10 +50,10 @@ struct MacMainView: View {
             // The window's toolbar stays above the full-window player.
             let isCovered = router.isNowPlayingPresented
             let canGoBack = router.canGoBack
-            NavigationSplitView(columnVisibility: $columnVisibility) {
+            NavigationSplitView(columnVisibility: .constant(.all)) {
                 MacSidebar()
                     // The column only takes the width when it is set last.
-                    .toolbar(removing: isCovered ? .sidebarToggle : nil)
+                    .toolbar(removing: .sidebarToggle)
                     .navigationSplitViewColumnWidth(
                         min: MacSidebar.widths.lowerBound, ideal: 230, max: MacSidebar.widths.upperBound
                     )
@@ -69,6 +68,7 @@ struct MacMainView: View {
                         }
                         .id(router.section)
                 }
+                .background { MacSidebarCollapseLock().allowsHitTesting(false) }
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { leading in
                     placement.columnMoved(to: leading, in: presentation)
                 }
@@ -90,6 +90,38 @@ struct MacMainView: View {
     /// its sidebar the window would draw a bar of its own over them.
     private static func toolbarBackground(isCovered: Bool) -> Visibility {
         if #available(macOS 26, *) { .hidden } else { isCovered ? .hidden : .automatic }
+    }
+}
+
+/// Keeps the AppKit divider resizable without letting it collapse the sidebar.
+private struct MacSidebarCollapseLock: NSViewRepresentable {
+    func makeNSView(context: Context) -> SplitViewReader { SplitViewReader() }
+
+    func updateNSView(_ view: SplitViewReader, context: Context) {
+        view.keepSidebarOpen()
+    }
+
+    final class SplitViewReader: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            keepSidebarOpen()
+        }
+
+        func keepSidebarOpen() {
+            guard window != nil else { return }
+            var ancestor = superview
+            while let view = ancestor {
+                if let splitView = view as? NSSplitView,
+                   let controller = splitView.delegate as? NSSplitViewController,
+                   let sidebar = controller.splitViewItems.first(where: { $0.behavior == .sidebar }) {
+                    sidebar.canCollapse = false
+                    sidebar.canCollapseFromWindowResize = false
+                    if sidebar.isCollapsed { sidebar.isCollapsed = false }
+                    return
+                }
+                ancestor = view.superview
+            }
+        }
     }
 }
 

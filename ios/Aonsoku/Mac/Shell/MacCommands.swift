@@ -102,7 +102,6 @@ struct MacCommands: Commands {
                 openWindow(id: MacWindowID.about)
             }
         }
-        SidebarCommands()
         CommandGroup(replacing: .newItem) {
             Button(t("options.playlist.create")) {
                 router.present(.createPlaylist(songs: []))

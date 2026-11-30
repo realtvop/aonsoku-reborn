@@ -200,7 +200,8 @@ player reaches the Mac too:
   Library categories (drag to reorder, Edit also hides them), the playlists with
   their covers, which accept dropped songs, and Create Playlist. Sync progress and
   the account (`MacAccountBar`: server status, Sync Now, Settings, Sign Out) are
-  at its bottom.
+  at its bottom. The sidebar stays open and the divider resizes it between 200
+  and 320 points.
 - **Toolbar**: the unified window toolbar stands in for the iPad's navigation
   bar, without a background of its own on macOS 26 and later. Page headings are
   drawn in its band and scroll away. Back appears when the section has a previous
@@ -234,10 +235,9 @@ player reaches the Mac too:
   background transition.
 
 What differs from the iPad: the window buttons and Back in the toolbar; a
-sidebar that is always docked, with no top tab bar or floating mode when it is
-hidden; library links that push instead of selecting a row; no artwork zoom into
-album and playlist pages; an account menu and a Settings window instead of the
-account sheet; shelves that do not snap to their tiles.
+permanently docked sidebar; library links that push instead of selecting a row;
+no artwork zoom into album and playlist pages; an account menu and a Settings
+window instead of the account sheet; shelves that do not snap to their tiles.
 
 Not there yet: sortable song tables, and checks with a real pointer, keyboard and
 VoiceOver, since the app has so far been looked at through its DEBUG snapshot mode

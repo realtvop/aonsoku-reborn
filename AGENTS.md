@@ -525,9 +525,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `Mac/Shell/MacMainView` is a `NavigationSplitView` of
   `MacSidebar` and the selected section's `NavigationStack` (system Back hidden
   by `appStackPage`, Back in the toolbar while the section has a previous page),
-  under the shared `nowPlayingPresentation`. Featured album cards and shared
-  album tiles push through `Router.navigate(to:)` on macOS so the toolbar
-  sees their navigation history. `MacBackSwipe` tracks AppKit's horizontal
+  under the shared `nowPlayingPresentation`. The sidebar stays open and users
+  can resize it from 200 to 320 points. The toolbar and View menu omit the
+  sidebar toggle, and AppKit disallows collapse by divider or window resize.
+  Featured album cards and shared album tiles push through
+  `Router.navigate(to:)` on macOS so the toolbar sees their navigation history.
+  `MacBackSwipe` tracks AppKit's horizontal
   trackpad swipe in the detail column, with horizontally scrollable views
   handling their own gestures. It keeps a few snapshots from before route
   pushes for the interactive preview, and pops the current stack when AppKit
@@ -562,9 +565,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `navigationSplitViewColumnWidth` only apply after `toolbar(removing:)`. The
   toolbar never gets a color scheme of its own (`appToolbarColorScheme` does
   nothing on a Mac): it would paint an opaque background over the pages' tinted
-  headers and leave the sidebar button white afterwards. Its own background is
-  hidden on macOS 26+, where a window without its sidebar would draw a bar over the
-  pages that scroll under its items.
+  headers. Its own background is hidden on macOS 26+, so pages scroll under
+  its items.
   Lists in sheets use `appResizableSheet`: an iPad sheet's 540×620 on a Mac, where
   a sheet is otherwise as high as its content asks for, closed by Esc. Such a page
   is an `AppSheetStack` with an `appSheetBar`, its title, close button and actions,
@@ -603,8 +605,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `PadPlayerBarSlot`, `Mac/Player/MacPlayerBarPlacement` publishes the bar's
   `PlayerAccessoryLayout` from the window's frame and the detail column's leading
   edge: centered in the column, 16 points above the window's bottom edge, in
-  `PadPlayerBarLayout`'s widths, which blend while the sidebar slides. A window
-  that opens reports the sidebar's width twice over for a moment, so no edge past
+  `PadPlayerBarLayout`'s docked-sidebar widths. A window that opens reports
+  the sidebar's width twice over for a moment, so no edge past
   two narrow sidebars counts. The edge is reported while the split view lays out
   and applied after that layout. Pages scroll in `AppPageScroll` or `AppList`
   (plain SwiftUI ones on iOS), which on a Mac end with
@@ -688,10 +690,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   sleep/wake and network changes, the playback position through reloads and
   quitting) lives in `AonsokuKit` and is described with its seams below.
   Differences from the iPad: the window buttons and Back in the toolbar,
-  a sidebar that is always docked, with no top tab bar or floating mode when it
-  is hidden, library links that push instead of selecting a row, no artwork zoom
-  into album and playlist pages, an account menu and a Settings window instead of
-  the account sheet, shelves that do not snap, and the Mac's denser rows, hover
+  a permanently docked sidebar, library links that push instead of selecting a
+  row, no artwork zoom into album and playlist pages, an account menu and a
+  Settings window instead of the account sheet, shelves that do not snap, and the Mac's denser rows, hover
   buttons, drag and drop and menus. Gaps of a finished Mac app: song
   lists are not sortable tables, and clicks, hover, drags, real key presses in an
   active app and VoiceOver have not been tried by hand: the snapshot mode drives

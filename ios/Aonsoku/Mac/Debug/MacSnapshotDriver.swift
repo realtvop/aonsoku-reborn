@@ -250,12 +250,6 @@ final class MacSnapshotDriver {
         scrollView.reflectScrolledClipView(clip)
     }
 
-    /// Shows or hides the sidebar, as its toolbar button does.
-    func toggleSidebar() {
-        guard let controller = splitViewController() else { return note("no split view") }
-        controller.toggleSidebar(nil)
-    }
-
     private func splitViewController() -> NSSplitViewController? {
         views(under: mainWindow?.contentView).lazy
             .compactMap { ($0 as? NSSplitView)?.delegate as? NSSplitViewController }
@@ -284,7 +278,8 @@ final class MacSnapshotDriver {
             "\(Int(rect.minX)),\(Int(rect.minY)) \(Int(rect.width))x\(Int(rect.height))"
         }
         let sidebar = splitViewController()?.splitViewItems.first.map { item in
-            item.isCollapsed ? "hidden" : text(item.viewController.view.frame)
+            "\(item.isCollapsed ? "hidden" : text(item.viewController.view.frame)) "
+                + "(can collapse: \(item.canCollapse), on resize: \(item.canCollapseFromWindowResize))"
         }
         note(
             "layout window \(Int(window.frame.width))x\(Int(window.frame.height)) "
