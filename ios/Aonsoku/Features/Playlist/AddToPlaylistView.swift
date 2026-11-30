@@ -41,6 +41,9 @@ struct AddToPlaylistView: View {
                         }
                     }
                     .listStyle(.plain)
+                    #if os(macOS)
+                    .alternatingRowBackgrounds(.disabled)
+                    #endif
                     .scrollDismissesKeyboard(.interactively)
                     .disabled(addingTo != nil)
                     .overlay {
@@ -130,6 +133,7 @@ private struct PlaylistChoiceRow: View {
 
     var body: some View {
         WithPerceptionTracking {
+            let artworkSize = AppMetrics.rowArtwork(mobileSize: 48)
             HStack(spacing: 12) {
                 ArtworkImage(
                     id: playlist.coverArt,
@@ -137,7 +141,7 @@ private struct PlaylistChoiceRow: View {
                     cornerRadius: Layout.rowArtworkRadius,
                     placeholder: "music.note.list"
                 )
-                .frame(width: 48, height: 48)
+                .frame(width: artworkSize, height: artworkSize)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(playlist.name)
                         .font(.callout.weight(.medium))

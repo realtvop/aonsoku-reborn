@@ -80,10 +80,11 @@ struct ArtistRow: View {
 
     var body: some View {
         WithPerceptionTracking {
+            let artworkSize = AppMetrics.rowArtwork()
             NavigationLink(value: AppRoute.artist(id: artist.id, name: artist.name)) {
                 HStack(spacing: 12) {
                     ArtworkImage(id: artist.coverArt, size: .small, isCircular: true, placeholder: "music.mic")
-                        .frame(width: 44, height: 44)
+                        .frame(width: artworkSize, height: artworkSize)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(artist.name)
                             .font(.callout.weight(.medium))

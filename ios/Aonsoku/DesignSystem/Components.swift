@@ -30,7 +30,7 @@ extension View {
     /// and below and the page margins at the sides, less `trailingInset` for
     /// a row whose trailing button brings its own padding. iOS 26's default
     /// row insets make rows half again as tall.
-    func compactRowInsets(vertical: CGFloat = 6, trailingInset: CGFloat = 0) -> some View {
+    func compactRowInsets(vertical: CGFloat = AppMetrics.rowVerticalInset, trailingInset: CGFloat = 0) -> some View {
         modifier(CompactRowInsetsModifier(vertical: vertical, trailingInset: trailingInset))
     }
 }
@@ -421,12 +421,10 @@ enum SongRowSubtitle: Equatable {
 }
 
 /// A song in a list, like the web's mobile song rows: cover or number,
-/// title and artist, its download state, length and a menu. Separators
-/// start at the title, with full-width list boundaries; swipe right to
-/// queue it and swipe left to download or remove its download in a native
-/// List. In a Mac list that selects its rows, a click selects the row and the
-/// list plays it and shows its menu; hovering shows a play button and the
-/// menu button.
+/// title and artist, its download state, length and a menu. On iOS, separators
+/// start at the title, with full-width list boundaries, and swipe actions
+/// queue or manage downloads. In a selectable Mac list, a click selects
+/// the row, and hovering reveals play and menu buttons.
 struct SongRow: View {
     let song: Song
     var leading: SongRowLeading = .artwork
@@ -442,7 +440,11 @@ struct SongRow: View {
     @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
     @Environment(\.themeContext) private var theme
+    #if os(macOS)
+    @Environment(\.backgroundProminence) private var backgroundProminence
+    #else
     @Environment(\.displayScale) private var displayScale
+    #endif
     @Environment(\.appRowsSelectable) private var rowsSelectable
     @State private var isHovered = false
 
@@ -458,7 +460,7 @@ struct SongRow: View {
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.subheadline.weight(.semibold))
-                        .themeForeground(.mutedForeground)
+                        .foregroundStyle(metadataStyle)
                         .frame(width: 28, height: 28)
                 }
                 .buttonStyle(.borderless)
@@ -470,6 +472,9 @@ struct SongRow: View {
                 .accessibilityLabel(optionsLabel)
                 .help(optionsLabel)
             }
+            #if os(macOS)
+            .listRowSeparator(.hidden)
+            #else
             .overlay(alignment: .top) {
                 WithPerceptionTracking {
                     if isFirst {
@@ -488,6 +493,7 @@ struct SongRow: View {
             .listRowSeparator(isFirst ? .hidden : .automatic, edges: .top)
             .listRowSeparatorTint(theme.palette.border)
             .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
+            #endif
             .compactRowInsets(vertical: 4, trailingInset: 8)
             .modifier(RowContextMenu(isEnabled: !rowsSelectable) {
                 SongMenuItems(song: song, context: context)
@@ -549,7 +555,7 @@ struct SongRow: View {
                 Text(Formatters.clock(TimeInterval(song.duration)))
                     .font(.footnote)
                     .monospacedDigit()
-                    .themeForeground(.mutedForeground)
+                    .foregroundStyle(metadataStyle)
             }
         }
     }
@@ -571,6 +577,7 @@ struct SongRow: View {
         .accessibilityLabel(t("options.play"))
     }
 
+    #if !os(macOS)
     private var boundarySeparator: some View {
         Rectangle()
             .fill(theme.palette.border)
@@ -578,9 +585,31 @@ struct SongRow: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
+    #endif
 
     private var isCurrent: Bool {
         player.currentSong?.id == song.id
+    }
+
+    private var hasProminentSelection: Bool {
+        #if os(macOS)
+        backgroundProminence == .increased
+        #else
+        false
+        #endif
+    }
+
+    private var metadataStyle: AnyShapeStyle {
+        hasProminentSelection ? AnyShapeStyle(.primary) : AnyShapeStyle(theme.palette.mutedForeground)
+    }
+
+    private var playbackStyle: AnyShapeStyle {
+        hasProminentSelection ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint)
+    }
+
+    private var titleStyle: AnyShapeStyle {
+        if hasProminentSelection { return AnyShapeStyle(.primary) }
+        return isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary)
     }
 
     private var subtitleText: String? {
@@ -599,8 +628,9 @@ struct SongRow: View {
     private var leadingView: some View {
         switch leading {
         case .artwork:
+            let size = AppMetrics.rowArtwork()
             SongArtwork(song: song, cornerRadius: Layout.rowArtworkRadius)
-                .frame(width: AppMetrics.rowArtwork, height: AppMetrics.rowArtwork)
+                .frame(width: size, height: size)
                 .overlay {
                     WithPerceptionTracking {
                         if isCurrent {
@@ -620,15 +650,15 @@ struct SongRow: View {
             Group {
                 if isCurrent {
                     NowPlayingIndicator(isPlaying: player.isPlaying)
-                        .foregroundStyle(.tint)
+                        .foregroundStyle(playbackStyle)
                 } else if showsHoverPlay {
                     hoverPlayButton
-                        .foregroundStyle(.tint)
+                        .foregroundStyle(playbackStyle)
                 } else {
                     Text(number.map(String.init) ?? "")
                         .font(.subheadline.weight(.medium))
                         .monospacedDigit()
-                        .themeForeground(.mutedForeground)
+                        .foregroundStyle(metadataStyle)
                 }
             }
             .frame(minWidth: 26)
@@ -642,7 +672,7 @@ struct SongRow: View {
             HStack(spacing: 4) {
                 Text(song.title)
                     .font(.callout.weight(.medium))
-                    .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary))
+                    .foregroundStyle(titleStyle)
                     .lineLimit(1)
                 if song.explicitStatus == .explicit {
                     ExplicitBadge()
@@ -651,7 +681,7 @@ struct SongRow: View {
             if let subtitleText {
                 Text(subtitleText)
                     .font(.footnote)
-                    .themeForeground(.mutedForeground)
+                    .foregroundStyle(metadataStyle)
                     .lineLimit(1)
             }
         }
@@ -955,6 +985,9 @@ private struct CollectionCacheIndicator: View {
 struct ProgressRing: View {
     let progress: Double?
     var diameter: CGFloat = 13
+    #if os(macOS)
+    @Environment(\.backgroundProminence) private var backgroundProminence
+    #endif
 
     var body: some View {
         WithPerceptionTracking {
@@ -964,7 +997,7 @@ struct ProgressRing: View {
                         .stroke(.quaternary, lineWidth: 2)
                     Circle()
                         .trim(from: 0, to: max(min(progress, 1), 0.03))
-                        .stroke(.tint, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .stroke(progressStyle, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .animation(.easeOut(duration: 0.3), value: progress)
                 }
@@ -975,6 +1008,13 @@ struct ProgressRing: View {
                     .frame(width: diameter, height: diameter)
             }
         }
+    }
+
+    private var progressStyle: AnyShapeStyle {
+        #if os(macOS)
+        if backgroundProminence == .increased { return AnyShapeStyle(.primary) }
+        #endif
+        return AnyShapeStyle(.tint)
     }
 }
 

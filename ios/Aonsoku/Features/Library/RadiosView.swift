@@ -143,11 +143,12 @@ private struct RadioRow: View {
 
     var body: some View {
         WithPerceptionTracking {
+            let artworkSize = AppMetrics.rowArtwork(mobileSize: 48)
             Button(action: action) {
                 HStack(spacing: 12) {
                     RadioBadge(name: station.name)
                         .clipShape(.rect(cornerRadius: Layout.rowArtworkRadius, style: .continuous))
-                        .frame(width: 48, height: 48)
+                        .frame(width: artworkSize, height: artworkSize)
                         .overlay {
                             WithPerceptionTracking {
                                 if isCurrent {

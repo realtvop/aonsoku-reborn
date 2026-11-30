@@ -95,11 +95,12 @@ struct NewPlaylistRow: View {
 
     var body: some View {
         WithPerceptionTracking {
+            let artworkSize = AppMetrics.rowArtwork(mobileSize: 48)
             Button(action: action) {
                 HStack(spacing: 12) {
                     RoundedRectangle(cornerRadius: Layout.rowArtworkRadius, style: .continuous)
                         .themeFill(.border)
-                        .frame(width: 48, height: 48)
+                        .frame(width: artworkSize, height: artworkSize)
                         .overlay {
                             WithPerceptionTracking {
                                 Image(systemName: "plus")
@@ -131,6 +132,7 @@ struct PlaylistRow: View {
 
     var body: some View {
         WithPerceptionTracking {
+            let artworkSize = AppMetrics.rowArtwork(mobileSize: 48)
             NavigationLink(value: AppRoute.playlist(id: playlist.id)) {
                 HStack(spacing: 12) {
                     ArtworkImage(
@@ -140,7 +142,7 @@ struct PlaylistRow: View {
                         placeholder: "music.note.list"
                     )
                     .detailZoomSource(.playlist(playlist.id), cornerRadius: Layout.rowArtworkRadius)
-                    .frame(width: 48, height: 48)
+                    .frame(width: artworkSize, height: artworkSize)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(playlist.name)
                             .font(.callout.weight(.medium))

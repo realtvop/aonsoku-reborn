@@ -263,11 +263,12 @@ private struct AlbumResultRow: View {
 
     var body: some View {
         WithPerceptionTracking {
+            let artworkSize = AppMetrics.rowArtwork()
             NavigationLink(value: AppRoute.album(album)) {
                 HStack(spacing: 12) {
                     ArtworkImage(id: album.coverArt, size: .small, cornerRadius: Layout.rowArtworkRadius)
                         .detailZoomSource(.album(album.id), cornerRadius: Layout.rowArtworkRadius)
-                        .frame(width: 44, height: 44)
+                        .frame(width: artworkSize, height: artworkSize)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 4) {
                             Text(album.name)

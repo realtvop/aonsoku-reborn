@@ -585,8 +585,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   (`appDraggableSongs`). Inside such a list `SongRow` reads
   `appRowsSelectable`: it leaves clicks and its menu to the list and shows a
   play button and its menu button on hover. Rows and buttons take
-  `AppMetrics` sizes (touch targets on iOS, denser Mac rows). Album, playlist
-  and artist tiles show a play button on hover (`appHoverPlayButton`), and
+  `AppMetrics` sizes (touch targets on iOS, denser Mac rows). On macOS, song
+  rows omit separators and boundary lines. Library, search and playlist picker
+  rows use 34pt thumbnails and 4pt vertical insets with transparent unselected
+  rows. Song and queue text uses system foreground styling on emphasized
+  selections. Album, playlist and artist tiles show a play button on hover
+  (`appHoverPlayButton`), and
   horizontal shelves get hover paging buttons (`appShelfPaging`), since a mouse
   wheel scrolls only vertically. Shelves do not snap on a Mac (`appShelfSnapping`):
   in macOS 27 one inside a `List` that snaps and was paged by code crashes when its

@@ -488,6 +488,8 @@ struct AppList<Selection: Hashable, Content: View>: View {
                 .selectionDisabled()
                 .accessibilityHidden(true)
         }
+        .alternatingRowBackgrounds(.disabled)
+        .scrollContentBackground(.hidden)
         .ignoresSafeArea(.container, edges: .bottom)
         .environment(\.appRowsSelectable, selection != nil)
         #else
@@ -552,11 +554,19 @@ enum AppMetrics {
         #endif
     }
 
-    static var rowArtwork: CGFloat {
+    static func rowArtwork(mobileSize: CGFloat = 44) -> CGFloat {
         #if os(macOS)
         34
         #else
-        44
+        mobileSize
+        #endif
+    }
+
+    static var rowVerticalInset: CGFloat {
+        #if os(macOS)
+        4
+        #else
+        6
         #endif
     }
 

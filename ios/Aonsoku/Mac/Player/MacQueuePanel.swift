@@ -129,6 +129,7 @@ private struct MacQueueList: View {
                         spacer(height: endSpacerHeight(for: queue))
                     }
                     .listStyle(.sidebar)
+                    .alternatingRowBackgrounds(.disabled)
                     .environment(\.defaultMinListRowHeight, 0)
                     .scrollContentBackground(.hidden)
                     .scrollIndicators(.hidden)
@@ -363,6 +364,7 @@ private struct MacQueueSongRow: View {
 
     let song: Song
     var isMovable = false
+    @Environment(\.backgroundProminence) private var backgroundProminence
 
     var body: some View {
         WithPerceptionTracking {
@@ -377,16 +379,16 @@ private struct MacQueueSongRow: View {
                             ExplicitBadge()
                         }
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(foreground(opacity: 1))
                     Text(song.artistLine)
                         .font(.subheadline)
-                        .foregroundStyle(.white.opacity(0.6))
+                        .foregroundStyle(foreground(opacity: 0.6))
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 if isMovable {
                     Image(systemName: "line.3.horizontal")
-                        .foregroundStyle(.white.opacity(0.4))
+                        .foregroundStyle(foreground(opacity: 0.4))
                         .accessibilityHidden(true)
                 }
             }
@@ -396,5 +398,9 @@ private struct MacQueueSongRow: View {
             .listRowSeparator(.hidden)
             .accessibilityElement(children: .combine)
         }
+    }
+
+    private func foreground(opacity: Double) -> AnyShapeStyle {
+        backgroundProminence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(.white.opacity(opacity))
     }
 }
