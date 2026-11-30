@@ -40,11 +40,13 @@ private struct CompactRowInsetsModifier: ViewModifier {
     let trailingInset: CGFloat
 
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.letterIndexInset) private var letterIndexInset
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             let margin = Layout.margin(sizeClass)
-            content.listRowInsets(EdgeInsets(top: vertical, leading: margin, bottom: vertical, trailing: margin - trailingInset))
+            let trailing = margin - trailingInset + letterIndexInset
+            content.listRowInsets(EdgeInsets(top: vertical, leading: margin, bottom: vertical, trailing: trailing))
         }
     }
 }
@@ -361,10 +363,11 @@ struct Shelf<Item: Identifiable, Tile: View>: View {
 struct AlbumGrid: View {
     let collection: PagedCollection<Album>
     var caption: AlbumTile.Caption = .artist
+    var minimumWidth: CGFloat = 150
 
     var body: some View {
         WithPerceptionTracking {
-            TileGrid {
+            TileGrid(minimumWidth: minimumWidth) {
                 WithPerceptionTracking {
                     ForEach(collection.items) { album in
                         WithPerceptionTracking {

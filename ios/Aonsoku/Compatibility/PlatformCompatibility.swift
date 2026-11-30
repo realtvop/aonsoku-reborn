@@ -628,6 +628,25 @@ enum AppMetrics {
         #endif
     }
 
+    /// Whether lists by name are grouped by letter, with an index at their
+    /// edge. A Mac window shows enough of a list without.
+    static var groupsByLetter: Bool {
+        #if os(macOS)
+        false
+        #else
+        true
+        #endif
+    }
+
+    /// Whether the library's songs are a table with sortable columns (macOS).
+    static var tabulatesSongs: Bool {
+        #if os(macOS)
+        true
+        #else
+        false
+        #endif
+    }
+
     /// Whether a menu grows out of its source, as on iOS. A Mac menu opens
     /// beside it.
     static var menusGrowFromSource: Bool {

@@ -297,6 +297,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   and, at regular width, Play and Shuffle for everything listed. Play them with
   `PlayerStore.playList` and `shuffleList`, which put at most 500 songs of a list
   into the queue.
+  Lists by name are grouped by first letter on iOS alone
+  (`AppMetrics.groupsByLetter`). They load in one page
+  (`LibraryRepository.wholeList`); `LetteredRows` (`DesignSystem/LetterIndex.swift`)
+  cuts them where `LibraryIndex.letter` changes, as `LibraryRepository` orders them,
+  and `letterIndex` puts the letters at the list's edge. Searches and other orders
+  are not grouped.
   At regular iPad width, Search shows a full-width search field with no page
   heading.
   Account access moves to
