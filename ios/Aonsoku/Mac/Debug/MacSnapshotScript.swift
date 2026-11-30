@@ -7,6 +7,16 @@ import AppKit
 enum MacSnapshotScript {
     static let scenes: [MacSnapshotDriver.Scene] = [
         .init(name: "login", settle: .milliseconds(800)) { _ in },
+        .init(name: "migration", captures: false) { driver in
+            // Offered when `AONSOKU_DESKTOP_DATA` names a desktop app's data.
+            let migration = driver.app.desktopMigration
+            guard migration.isPresented else { return }
+            await migration.migrate()
+            driver.note("migration \(migration.phase)")
+            try? await Task.sleep(for: .seconds(1))
+            driver.capture("migration")
+            migration.close()
+        },
         .init(name: "signin", captures: false) { driver in
             await driver.signInIfNeeded()
             await driver.waitForSync()
