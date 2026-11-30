@@ -155,16 +155,15 @@ enum GlobalSheet: Identifiable {
 
 /// Pages of the account sheet's settings.
 enum SettingsPage: Hashable {
+    case general
     case server
     case appearance
     case language
     case playback
     case lyrics
-    case content
     case storage
     case cacheManager
     case crossDevice
-    case privacy
     case about
 }
 

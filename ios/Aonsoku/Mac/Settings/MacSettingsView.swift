@@ -76,10 +76,10 @@ struct MacSettingsView: View {
     private func applyRequestedPage() {
         guard let page = router.settingsPage else { return }
         let target: MacSettingsTab = switch page {
-        case .language, .content, .about: .general
+        case .general, .language, .about: .general
         case .appearance: .appearance
         case .playback: .playback
-        case .lyrics, .privacy: .lyrics
+        case .lyrics: .lyrics
         case .server: .server
         case .storage, .cacheManager: .storage
         case .crossDevice: .crossDevice

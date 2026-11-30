@@ -2,8 +2,63 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
-/// Light, dark or system appearance, the theme for each, and how artwork
-/// and Now Playing look, like the web appearance settings.
+/// General preferences: interface language, sidebar visibility, and
+/// general player behavior.
+struct GeneralSettingsView: View {
+    @Environment(SettingsStore.self) private var settings
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            ThemedForm {
+                WithPerceptionTracking {
+                    Section(t("settings.options.language")) {
+                        NavigationLink(value: SettingsPage.language) {
+                            LabeledContent(t("menu.language"), value: currentLanguageLabel)
+                        }
+                    }
+
+                    Section {
+                        Toggle(
+                            t("settings.content.sidebar.radios.section"),
+                            isOn: settings.binding(\.content.hideRadiosSection)
+                        )
+                    } header: {
+                        Text(t("settings.content.sidebar.group"))
+                    } footer: {
+                        Text(t("settings.content.sidebar.description"))
+                    }
+
+                    Section {
+                        SettingsToggle(
+                            title: t("native.settings.autoOpenNowPlaying.label"),
+                            info: t("native.settings.autoOpenNowPlaying.info"),
+                            isOn: settings.binding(\.playback.autoOpenNowPlaying)
+                        )
+                        SettingsToggle(
+                            title: t("settings.appearance.general.albumCoverForSongs.label"),
+                            info: t("settings.appearance.general.albumCoverForSongs.info"),
+                            isOn: settings.binding(\.playback.useAlbumCoverForSongs)
+                        )
+                    } header: {
+                        Text(t("settings.appearance.general.group"))
+                    }
+                }
+            }
+            .navigationTitle(t("settings.desktop.general.group"))
+        }
+    }
+
+    private var currentLanguageLabel: String {
+        guard let code = settings.settings.languageCode else {
+            return t("theme.modeSystem")
+        }
+        return AppLanguage.language(code: code)?.nativeName ?? code
+    }
+}
+
+/// Light, dark or system appearance, the theme for each, and how Now
+/// Playing looks, like the web appearance settings.
 struct AppearanceSettingsView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(Localizer.self) private var t
@@ -35,20 +90,6 @@ struct AppearanceSettingsView: View {
                         Section(t("theme.dark")) {
                             ThemeGrid(themes: AppTheme.darkThemes, selection: settings.binding(\.appearance.darkTheme))
                         }
-                    }
-                    Section {
-                        SettingsToggle(
-                            title: t("native.settings.autoOpenNowPlaying.label"),
-                            info: t("native.settings.autoOpenNowPlaying.info"),
-                            isOn: settings.binding(\.playback.autoOpenNowPlaying)
-                        )
-                        SettingsToggle(
-                            title: t("settings.appearance.general.albumCoverForSongs.label"),
-                            info: t("settings.appearance.general.albumCoverForSongs.info"),
-                            isOn: settings.binding(\.playback.useAlbumCoverForSongs)
-                        )
-                    } header: {
-                        Text(t("settings.appearance.general.group"))
                     }
                     Section {
                         let intensity = settings.binding(\.appearance.nowPlayingColorIntensity)

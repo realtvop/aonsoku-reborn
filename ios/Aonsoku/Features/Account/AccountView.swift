@@ -27,19 +27,17 @@ struct AccountView: View {
                                 AccountHeader()
                             }
                             Section {
-                                row(.server, t("settings.options.server"), systemImage: "server.rack")
+                                row(.general, t("settings.desktop.general.group"), systemImage: "gearshape")
                                 row(.appearance, t("settings.options.appearance"), systemImage: "paintbrush")
-                                row(.language, t("settings.options.language"), systemImage: "globe")
                             }
                             Section {
-                                row(.playback, t("settings.options.audio"), systemImage: "headphones")
+                                row(.playback, t("shortcuts.playback.label"), systemImage: "headphones")
                                 row(.lyrics, t("settings.audio.lyrics.group"), systemImage: "quote.bubble")
-                                row(.content, t("settings.options.content"), systemImage: "square.grid.2x2")
                             }
                             Section {
+                                row(.server, t("settings.options.server"), systemImage: "server.rack")
                                 row(.storage, t("settings.options.storage"), systemImage: "internaldrive")
                                 row(.crossDevice, t("settings.options.cross-device"), systemImage: "hifispeaker.and.homepod")
-                                row(.privacy, t("settings.options.privacy"), systemImage: "hand.raised")
                             }
                             Section {
                                 row(.about, t("menu.about"), systemImage: "info.circle")
@@ -230,16 +228,15 @@ struct SettingsPageView: View {
     var body: some View {
         WithPerceptionTracking {
             switch page {
+            case .general: GeneralSettingsView()
             case .server: ServerSettingsView()
             case .appearance: AppearanceSettingsView()
             case .language: LanguageSettingsView()
             case .playback: PlaybackSettingsView()
             case .lyrics: LyricsPreferencesView()
-            case .content: ContentSettingsView()
             case .storage: StorageSettingsView()
             case .cacheManager: CacheManagerView()
             case .crossDevice: CrossDeviceSettingsView()
-            case .privacy: PrivacySettingsView()
             case .about: AboutView()
             }
         }
