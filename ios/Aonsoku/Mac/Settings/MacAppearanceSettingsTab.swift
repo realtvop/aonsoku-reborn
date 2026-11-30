@@ -179,15 +179,16 @@ private struct MacThemeCard: View {
     let isSelected: Bool
     let action: () -> Void
 
-    @State private var isHovered = false
-
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
                 MacThemePreview(palette: theme.palette)
                     .overlay {
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(borderStyle, lineWidth: isSelected ? 2.5 : 1)
+                            .strokeBorder(
+                                isSelected ? Color.accentColor : Color.primary.opacity(0.12),
+                                lineWidth: isSelected ? 2.5 : 1
+                            )
                     }
                     .overlay(alignment: .bottomTrailing) {
                         if isSelected {
@@ -207,19 +208,8 @@ private struct MacThemeCard: View {
             }
         }
         .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
         .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private var borderStyle: AnyShapeStyle {
-        if isSelected {
-            AnyShapeStyle(Color.accentColor)
-        } else if isHovered {
-            AnyShapeStyle(.primary.opacity(0.28))
-        } else {
-            AnyShapeStyle(.primary.opacity(0.12))
-        }
     }
 }
 

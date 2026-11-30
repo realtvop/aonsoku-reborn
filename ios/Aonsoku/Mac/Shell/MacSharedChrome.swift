@@ -2,9 +2,7 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
-// The Mac side of chrome that shared pages ask for and iOS draws with UIKit:
-// the iPad's page headings, the artwork zoom and the pointer hover effects. A
-// Mac window has a toolbar and hover of its own.
+// Mac counterparts for the iPad chrome used by shared pages.
 
 // MARK: - Pointer
 
@@ -20,43 +18,8 @@ extension ContentShapeKinds {
 }
 
 extension View {
-    /// The iPad pointer's highlight, as a fill behind the control.
-    @ViewBuilder
-    func hoverEffect(_ effect: HoverEffect = .automatic) -> some View {
-        switch effect {
-        case .highlight: modifier(HoverHighlight())
-        case .automatic, .lift: self
-        }
-    }
-}
-
-/// A circle behind a roughly square control, else a rounded rectangle.
-private struct HoverHighlight: ViewModifier {
-    @State private var isHovered = false
-    @Environment(\.isEnabled) private var isEnabled
-
-    func body(content: Content) -> some View {
-        content
-            .background {
-                HoverHighlightShape()
-                    .fill(.primary.opacity(isHovered && isEnabled ? 0.1 : 0))
-                    .allowsHitTesting(false)
-            }
-            .onHover { isHovered = $0 }
-            .animation(.easeOut(duration: 0.12), value: isHovered)
-    }
-}
-
-nonisolated private struct HoverHighlightShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let side = min(rect.width, rect.height)
-        guard max(rect.width, rect.height) <= side * 1.3 else {
-            return RoundedRectangle(cornerRadius: min(8, side / 2), style: .continuous).path(in: rect)
-        }
-        return Path(ellipseIn: CGRect(
-            x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side
-        ))
-    }
+    /// Shared controls use iPad pointer effects on iOS only.
+    func hoverEffect(_ effect: HoverEffect = .automatic) -> some View { self }
 }
 
 // MARK: - Window toolbar

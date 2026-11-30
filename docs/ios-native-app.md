@@ -296,10 +296,9 @@ and `QueuePanel`; and in `Resources/`, `CarPlaySceneDelegate` and the iOS
 folder needs the same exception, or the Mac build fails, and a Mac counterpart
 with the same name when shared code uses it. CarPlay, Siri media intents and the
 lock-screen artwork are iOS-only. `RootView` takes the signed-in shell as a
-closure, so session, sign-in and account-switch handling are shared. What shared
-pages ask of the iPad's chrome has Mac counterparts in
-`Mac/Shell/MacSharedChrome.swift`: page headings, soft scroll edges and pointer
-highlights; the artwork zoom does nothing there.
+closure, so session, sign-in and account-switch handling are shared.
+`Mac/Shell/MacSharedChrome.swift` provides page headings and soft scroll edges.
+Shared artwork zoom and iPad pointer highlights are iOS-only.
 
 Screens call `app`-prefixed modifiers from `Compatibility/` where the two
 platforms' SwiftUI differ, instead of branching themselves: `AppBindable`,

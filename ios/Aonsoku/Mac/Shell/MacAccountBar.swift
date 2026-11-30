@@ -37,7 +37,6 @@ struct MacAccountBar: View {
             }
             .appButtonMenu()
             .buttonStyle(.plain)
-            .hoverEffect(.highlight)
             .padding(8)
             .help(summary)
             .accessibilityLabel(t("native.mac.account.menu"))

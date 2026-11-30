@@ -459,7 +459,6 @@ private struct MacCachedItemRow: View {
 
     @Environment(Localizer.self) private var t
     @Environment(\.locale) private var locale
-    @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -491,14 +490,13 @@ private struct MacCachedItemRow: View {
             Spacer(minLength: 8)
             Button(role: .destructive, action: onDelete) {
                 Image(systemName: "trash")
-                    .foregroundStyle(isHovered ? .red : .secondary)
+                    .foregroundStyle(.secondary)
             }
             .buttonStyle(.borderless)
             .help(t("settings.storage.cacheManager.list.delete"))
             .accessibilityLabel(t("settings.storage.cacheManager.list.delete"))
         }
         .padding(.vertical, 2)
-        .onHover { isHovered = $0 }
     }
 
     private var symbol: String {

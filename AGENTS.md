@@ -713,9 +713,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   A new iOS-only file in a shared folder breaks the Mac build until it gets
   the same exception and, when shared code uses it, a Mac counterpart with the
   same name; the player's layouts, presentation and platform-neutral pieces stay
-  shared. What shared pages ask of the iPad chrome has Mac counterparts in
-  `Mac/Shell/MacSharedChrome.swift`: page headings, soft scroll edges and pointer
-  highlights, while the artwork zoom does nothing.
+  shared. `Mac/Shell/MacSharedChrome.swift` provides page headings and soft
+  scroll edges. Shared artwork zoom and iPad pointer highlights are iOS-only.
   Mac-only files live in `ios/Aonsoku/Mac/`, which only the Mac target
   includes: `AonsokuMacApp` (entry point, `NSApplicationDelegateAdaptor`),
   `Shell/` (window shell, sidebar, menu commands, desktop migration),
