@@ -491,15 +491,18 @@ class AppSmokeTest {
         for (page in SETTINGS_PAGES) compose.onNodeWithText(page).assertIsDisplayed()
         snapshot("settings")
 
-        compose.onNodeWithText("Language & Region").performClick()
+        compose.onNodeWithText("General").performClick()
+        waitForText("Language")
+        compose.onNodeWithText("Language").performClick()
         waitForText("English (US)")
         snapshot("settings-language")
         reach(hasText("简体中文")).performClick()
         waitUntil("the language to change") { settings().language == "zh-Hans" }
-        waitForText("语言和地区")
+        waitForText("语言")
 
         back()
-        waitForText("播放器和音频")
+        back()
+        waitForText("播放")
     }
 
     @Test
@@ -526,10 +529,6 @@ class AppSmokeTest {
     @Test
     fun appearanceSettingsPickTheModeAndItsTheme() {
         openSettings("Appearance")
-        waitForText("Always use album covers")
-        compose.onNodeWithText("Always use album covers").performClick()
-        waitUntil("album covers for songs") { settings().useAlbumCoverForSongs }
-
         // Following the system offers a theme for each of the two modes.
         themeMode("System").performClick()
         waitUntil("the mode to follow the system") { settings().themeMode == ThemeMode.System }
@@ -540,7 +539,7 @@ class AppSmokeTest {
         waitUntil("the light theme to change") { settings().lightTheme == "noctis-lilac" }
 
         // One mode only lists its own themes.
-        scrollTo("Always use album covers")
+        scrollTo("Theme")
         themeMode("Dark").performClick()
         waitUntil("the dark mode") { settings().themeMode == ThemeMode.Dark }
         waitUntil("the light themes to leave") {
@@ -559,7 +558,7 @@ class AppSmokeTest {
 
     @Test
     fun audioSettingsTuneReplayGainLyricsAndHistory() {
-        openSettings("Player & Audio")
+        openSettings("Playback")
         waitForText("Enable haptic feedback")
         snapshot("settings-audio")
         compose.onNodeWithText("Enable haptic feedback").performClick()
@@ -577,6 +576,13 @@ class AppSmokeTest {
         }
         snapshot("settings-replaygain")
 
+        reach(hasContentDescription("Maximum history size"))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(200f) }
+        waitUntil("the history to grow") { settings().playHistoryMaxSize == 200 }
+        snapshot("settings-history")
+
+        back()
+        compose.onNodeWithText("Lyrics").performClick()
         // The handle at the end of a source drags it; one row up swaps the two.
         reach(hasContentDescription("Drag LRCLIB source")).performTouchInput {
             down(center)
@@ -612,27 +618,24 @@ class AppSmokeTest {
             settings().lyrics.customServerUrl == "https://lyrics.example.com/api" &&
                 settings().lyrics.customServerPassword == "open sesame"
         }
-
-        reach(hasContentDescription("Maximum history size"))
-            .performSemanticsAction(SemanticsActions.SetProgress) { it(200f) }
-        waitUntil("the history to grow") { settings().playHistoryMaxSize == 200 }
-        snapshot("settings-history")
     }
 
     @Test
     fun contentAndPrivacySettingsShowRadiosAndTurnOffLrcLib() {
-        openSettings("Content")
+        openSettings("General")
         waitForText("Hide radios section")
         snapshot("settings-content")
         compose.onNodeWithText("Hide radios section").performClick()
         waitUntil("the radios to be shown") { !settings().hideRadios }
+        reach(hasText("Always use album covers")).performClick()
+        waitUntil("album covers for songs") { settings().useAlbumCoverForSongs }
 
         back()
-        waitForText("Privacy & Security")
-        compose.onNodeWithText("Privacy & Security").performClick()
+        waitForText("Lyrics")
+        compose.onNodeWithText("Lyrics").performClick()
         waitForText("LRCLIB is used to find song lyrics.")
         snapshot("settings-privacy")
-        compose.onNodeWithText("LRCLIB").performClick()
+        reach(hasText("LRCLIB")).performClick()
         waitUntil("LRCLIB to be turned off") { !settings().lrcLibEnabled }
 
         // The library lists the radios from now on.
@@ -829,12 +832,11 @@ class AppSmokeTest {
         val FLOATING_BARS = 180.dp
 
         val SETTINGS_PAGES = listOf(
-            "Server",
+            "General",
             "Appearance",
-            "Language & Region",
-            "Player & Audio",
-            "Content",
-            "Privacy & Security",
+            "Playback",
+            "Lyrics",
+            "Server",
             "Offline Experience",
             "Cross-Device",
         )

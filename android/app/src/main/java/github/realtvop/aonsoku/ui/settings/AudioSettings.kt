@@ -38,28 +38,18 @@ private val DEFAULT_GAIN_RANGE = -10..-1
 private val HISTORY_RANGE = 10..1000
 private const val HISTORY_STEP = 10
 
-/** Haptics, ReplayGain, lyrics, and the play history. */
+/** Haptics, ReplayGain, and the play history. */
 @Composable
 internal fun AudioSettings() {
     val graph = LocalAppGraph.current
     val strings = LocalStrings.current
     val settings by graph.settings.state.collectAsStateWithLifecycle()
     val replayGain = settings.replayGain
-    val lyrics = settings.lyrics
-    val invalidUrl = t("settings.audio.lyrics.customServer.url.invalid")
 
     fun updateReplayGain(change: (ReplayGainSettings) -> ReplayGainSettings) =
         graph.settings.update { it.copy(replayGain = change(it.replayGain)) }
 
-    fun updateLyrics(change: (LyricsSettings) -> LyricsSettings) =
-        graph.settings.update { it.copy(lyrics = change(it.lyrics)) }
-
-    var serverUrl by rememberSaveable(lyrics.customServerUrl) { mutableStateOf(lyrics.customServerUrl) }
-    var serverPassword by rememberSaveable(lyrics.customServerPassword) {
-        mutableStateOf(lyrics.customServerPassword)
-    }
-
-    SettingsPage(title = t("settings.options.audio")) {
+    SettingsPage(title = t("shortcuts.playback.label")) {
         settingsSection(
             key = "haptics",
             title = strings.t("settings.audio.hapticFeedback.group"),
@@ -122,6 +112,43 @@ internal fun AudioSettings() {
         }
 
         settingsSection(
+            key = "history",
+            title = strings.t("settings.audio.history.group"),
+            description = strings.t("settings.audio.history.description"),
+        ) {
+            item {
+                SliderSetting(
+                    title = t("settings.audio.history.maxSize.label"),
+                    info = t("settings.audio.history.maxSize.info"),
+                    value = settings.playHistoryMaxSize,
+                    onValueChange = { size -> graph.settings.update { it.copy(playHistoryMaxSize = size) } },
+                    range = HISTORY_RANGE,
+                    step = HISTORY_STEP,
+                )
+            }
+        }
+    }
+}
+
+/** Lyrics preferences, source priority, external services, and custom server. */
+@Composable
+internal fun LyricsSettings() {
+    val graph = LocalAppGraph.current
+    val strings = LocalStrings.current
+    val settings by graph.settings.state.collectAsStateWithLifecycle()
+    val lyrics = settings.lyrics
+    val invalidUrl = t("settings.audio.lyrics.customServer.url.invalid")
+
+    fun updateLyrics(change: (LyricsSettings) -> LyricsSettings) =
+        graph.settings.update { it.copy(lyrics = change(it.lyrics)) }
+
+    var serverUrl by rememberSaveable(lyrics.customServerUrl) { mutableStateOf(lyrics.customServerUrl) }
+    var serverPassword by rememberSaveable(lyrics.customServerPassword) {
+        mutableStateOf(lyrics.customServerPassword)
+    }
+
+    SettingsPage(title = t("settings.audio.lyrics.group")) {
+        settingsSection(
             key = "lyrics",
             title = strings.t("settings.audio.lyrics.group"),
             description = strings.t("settings.audio.lyrics.description"),
@@ -148,6 +175,30 @@ internal fun AudioSettings() {
                     onReorder = { order -> updateLyrics { it.copy(sourcePriority = order) } },
                 )
             }
+        }
+
+        settingsSection(
+            key = "services",
+            title = strings.t("settings.privacy.services.group"),
+            description = strings.t("settings.privacy.services.description"),
+        ) {
+            item {
+                SwitchSetting(
+                    title = t("settings.privacy.services.lrclib.label"),
+                    info = t("settings.privacy.services.lrclib.info"),
+                    checked = settings.lrcLibEnabled,
+                    onCheckedChange = { enabled ->
+                        graph.settings.update { it.copy(lrcLibEnabled = enabled) }
+                    },
+                )
+            }
+        }
+
+        settingsSection(
+            key = "customServer",
+            title = strings.t("settings.audio.lyrics.customServer.enabled.label"),
+            description = strings.t("settings.audio.lyrics.customServer.enabled.info"),
+        ) {
             item {
                 SwitchSetting(
                     title = t("settings.audio.lyrics.customServer.enabled.label"),
@@ -183,23 +234,6 @@ internal fun AudioSettings() {
                     placeholder = t("settings.audio.lyrics.customServer.password.placeholder"),
                     secret = true,
                     onCommit = { updateLyrics { it.copy(customServerPassword = serverPassword) } },
-                )
-            }
-        }
-
-        settingsSection(
-            key = "history",
-            title = strings.t("settings.audio.history.group"),
-            description = strings.t("settings.audio.history.description"),
-        ) {
-            item {
-                SliderSetting(
-                    title = t("settings.audio.history.maxSize.label"),
-                    info = t("settings.audio.history.maxSize.info"),
-                    value = settings.playHistoryMaxSize,
-                    onValueChange = { size -> graph.settings.update { it.copy(playHistoryMaxSize = size) } },
-                    range = HISTORY_RANGE,
-                    step = HISTORY_STEP,
                 )
             }
         }

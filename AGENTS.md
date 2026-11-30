@@ -1890,10 +1890,11 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   - Lazy list keys must be unique: lists that may repeat a song (album
     tracks, playlists, favorites) key by index + id, and id-keyed lists are
     de-duplicated before they reach a lazy layout.
-- `ui/settings/`: `SettingsScreen` shows the list of settings pages, or the
-  page `SettingsRoute.page` names (`SettingsCategory`: server, appearance,
-  language, audio, content, storage, cross-device, privacy, in the web's
-  order; opened from the account sheet in
+- `ui/settings/`: `SettingsScreen` shows the grouped settings categories, or the
+  page `SettingsRoute.page` names (`SettingsCategory`: general, appearance,
+  audio, lyrics, server, storage, cross-device, aligned with the macOS
+  hierarchy; General also pushes `"language"` and legacy route IDs redirect;
+  opened from the account sheet in
   `ui/shell/UserSheet.kt`, which also opens `AboutDialog`). Pages are built
   from `SettingsComponents.kt` (`SettingsPage` with `settingsSection` groups
   of `SwitchSetting`, `SliderSetting`, `ChoiceSetting`, `FieldSetting`,
