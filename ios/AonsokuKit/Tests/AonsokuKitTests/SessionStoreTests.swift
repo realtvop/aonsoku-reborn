@@ -333,6 +333,56 @@ final class SessionStoreTests: XCTestCase {
         XCTAssertNil(preferences.getString(SessionStore.accountStorageKey))
     }
 
+    func testAdoptStoresNormalizedCredentialsAndRestoresTheAccountWithoutProbing() async throws {
+        let database = try TemporaryDatabase()
+        let preferences = PreferencesService(db: database.manager.dbPool)
+        let saved = LockedTestBox<ServerCredentials?>(nil)
+        let client = makeClient(
+            storeCredentials: { credentials in saved.update { $0 = credentials } },
+            login: { _, _, _, _ in XCTFail("Adoption called login"); return LoginResult(success: false) },
+            ping: { _, _, _, _ in XCTFail("Adoption called ping"); return (false, nil) },
+            queryServerInfo: { _ in XCTFail("Adoption queried the server"); return ("", "") }
+        )
+        let store = makeStore(preferences: preferences, client: client)
+        let credentials = ServerCredentials(
+            serverUrl: " https://backup.test/// ", username: "alice", password: "hashed",
+            authType: "token", protocolVersion: "1.16.1", serverType: "navidrome", fallbackUrl: nil
+        )
+        try store.adopt(credentials, primaryUrl: " https://server.test// ", fallbackUrl: "https://backup.test/")
+        let account = ServerAccount(
+            primaryUrl: "https://server.test", fallbackUrl: "https://backup.test", activeUrl: "https://backup.test",
+            username: "alice", serverType: "navidrome", protocolVersion: "1.16.1", authType: "token"
+        )
+        XCTAssertEqual(store.state, .signedIn(account))
+        XCTAssertEqual(saved.read { $0 }, ServerCredentials(
+            serverUrl: account.activeUrl, username: "alice", password: "hashed",
+            authType: "token", protocolVersion: "1.16.1", serverType: "navidrome", fallbackUrl: account.fallbackUrl
+        ))
+
+        let persisted = await waitForPlayerStoreTest {
+            PreferencesService(db: database.manager.dbPool)
+                .getJSON(SessionStore.accountStorageKey, as: ServerAccount.self) == account
+        }
+        XCTAssertTrue(persisted)
+        let relaunched = makeStore(preferences: PreferencesService(db: database.manager.dbPool), client: makeClient())
+        relaunched.restore()
+        XCTAssertEqual(relaunched.state, .signedIn(account))
+    }
+
+    func testAdoptRejectsAnInvalidURLBeforeWritingCredentialsOrAccount() throws {
+        let database = try TemporaryDatabase()
+        let preferences = PreferencesService(db: database.manager.dbPool)
+        let client = makeClient(storeCredentials: { _ in XCTFail("Invalid credentials were stored") })
+        let store = makeStore(preferences: preferences, client: client)
+        store.restore()
+
+        XCTAssertThrowsError(try store.adopt(makeCredentials(), primaryUrl: "invalid", fallbackUrl: nil)) {
+            XCTAssertEqual($0 as? SubsonicAPIError, .invalidResponse("Invalid server URL"))
+        }
+        XCTAssertEqual(store.state, .signedOut)
+        XCTAssertNil(preferences.getString(SessionStore.accountStorageKey))
+    }
+
     private func makeStore(
         preferences: PreferencesService,
         api: FakeSubsonicAPI = FakeSubsonicAPI(),
