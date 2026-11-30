@@ -18,7 +18,17 @@
     },
     "sort": {
       "label": "Ordina",
-      "order": "Ordine"
+      "order": "Ordine",
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "Prima i più recenti",
+      "oldestFirst": "Prima i meno recenti",
+      "recentlyChanged": "Modificate di recente"
+    },
+    "library": {
+      "layout": "Layout",
+      "grid": "Griglia",
+      "index": "Indice alfabetico"
     },
     "songs": {
       "empty": "Nessun brano"

@@ -18,7 +18,17 @@
     },
     "sort": {
       "label": "Sırala",
-      "order": "Sıra"
+      "order": "Sıra",
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "Önce en yeni",
+      "oldestFirst": "Önce en eski",
+      "recentlyChanged": "Son değiştirilenler"
+    },
+    "library": {
+      "layout": "Düzen",
+      "grid": "Izgara",
+      "index": "Harf dizini"
     },
     "songs": {
       "empty": "Şarkı yok"

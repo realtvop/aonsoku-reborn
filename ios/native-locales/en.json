@@ -25,7 +25,17 @@
     },
     "sort": {
       "label": "Sort",
-      "order": "Order"
+      "order": "Order",
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "Newest First",
+      "oldestFirst": "Oldest First",
+      "recentlyChanged": "Recently Changed"
+    },
+    "library": {
+      "layout": "Layout",
+      "grid": "Grid",
+      "index": "Section Index"
     },
     "songs": {
       "empty": "No Songs"

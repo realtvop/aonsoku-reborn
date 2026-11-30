@@ -25,7 +25,17 @@
     },
     "sort": {
       "label": "排序",
-      "order": "顺序"
+      "order": "顺序",
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "最新优先",
+      "oldestFirst": "最早优先",
+      "recentlyChanged": "最近更改"
+    },
+    "library": {
+      "layout": "布局",
+      "grid": "网格",
+      "index": "字母索引"
     },
     "songs": {
       "empty": "没有歌曲"

@@ -18,7 +18,17 @@
     },
     "sort": {
       "label": "Сортування",
-      "order": "Порядок"
+      "order": "Порядок",
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "Спочатку нові",
+      "oldestFirst": "Спочатку старі",
+      "recentlyChanged": "Нещодавно змінені"
+    },
+    "library": {
+      "layout": "Вигляд",
+      "grid": "Сітка",
+      "index": "Алфавітний покажчик"
     },
     "songs": {
       "empty": "Немає пісень"

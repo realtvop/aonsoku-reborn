@@ -18,7 +18,17 @@
     },
     "sort": {
       "label": "Sortieren",
-      "order": "Reihenfolge"
+      "order": "Reihenfolge",
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "Neueste zuerst",
+      "oldestFirst": "Älteste zuerst",
+      "recentlyChanged": "Zuletzt geändert"
+    },
+    "library": {
+      "layout": "Layout",
+      "grid": "Raster",
+      "index": "Buchstabenindex"
     },
     "songs": {
       "empty": "Keine Lieder"

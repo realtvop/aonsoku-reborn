@@ -18,7 +18,17 @@
     },
     "sort": {
       "label": "Sortera",
-      "order": "Ordning"
+      "order": "Ordning",
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "Nyast först",
+      "oldestFirst": "Äldst först",
+      "recentlyChanged": "Nyligen ändrade"
+    },
+    "library": {
+      "layout": "Layout",
+      "grid": "Rutnät",
+      "index": "Bokstavsindex"
     },
     "songs": {
       "empty": "Inga sånger"

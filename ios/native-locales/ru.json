@@ -18,7 +18,17 @@
     },
     "sort": {
       "label": "Сортировка",
-      "order": "Порядок"
+      "order": "Порядок",
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "Сначала новые",
+      "oldestFirst": "Сначала старые",
+      "recentlyChanged": "Недавно изменённые"
+    },
+    "library": {
+      "layout": "Вид",
+      "grid": "Сетка",
+      "index": "Алфавитный указатель"
     },
     "songs": {
       "empty": "Нет треков"

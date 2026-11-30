@@ -18,7 +18,17 @@
     },
     "sort": {
       "label": "അടുക്കുക",
-      "order": "ക്രമം"
+      "order": "ക്രമം",
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "പുതിയവ ആദ്യം",
+      "oldestFirst": "പഴയവ ആദ്യം",
+      "recentlyChanged": "അടുത്തിടെ മാറ്റിയവ"
+    },
+    "library": {
+      "layout": "വിന്യാസം",
+      "grid": "ഗ്രിഡ്",
+      "index": "അക്ഷരസൂചിക"
     },
     "songs": {
       "empty": "ഗാനങ്ങളൊന്നുമില്ല"

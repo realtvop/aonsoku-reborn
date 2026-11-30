@@ -291,6 +291,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `padSidebarPageHeading` leaves room for `trailingItems` groups of buttons. With
   `keepsTitle` a small centered title follows, over a fade of the page color
   that stands in for the edge effect behind the bar and a pinned field.
+  Library lists have a `libraryToolbar` (`DesignSystem/LibraryToolbar.swift`): a
+  menu with the page's layout (`CollectionLayoutPicker`) and orders
+  (`SortMenuItem`, which turns the current order round when it is chosen again)
+  and, at regular width, Play and Shuffle for everything listed. Play them with
+  `PlayerStore.playList` and `shuffleList`, which put at most 500 songs of a list
+  into the queue.
   At regular iPad width, Search shows a full-width search field with no page
   heading.
   Account access moves to

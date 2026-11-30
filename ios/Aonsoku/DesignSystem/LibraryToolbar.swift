@@ -1,0 +1,213 @@
+import AonsokuKit
+import Perception
+import SwiftUI
+
+// MARK: - Toolbar
+
+extension View {
+    /// The bar of a library page: a menu with its layout and order and, in a
+    /// wide window, Play and Shuffle for everything it lists. A phone has
+    /// those above the list.
+    func libraryToolbar<Items: View>(
+        playback: LibraryPlayback? = nil,
+        @ViewBuilder menu: @escaping () -> Items
+    ) -> some View {
+        modifier(LibraryToolbar(playback: playback, menu: menu))
+    }
+}
+
+private struct LibraryToolbar<Items: View>: ViewModifier {
+    let playback: LibraryPlayback?
+    @ViewBuilder let menu: () -> Items
+
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(Localizer.self) private var t
+
+    func body(content: Content) -> some View {
+        WithPerceptionTracking {
+            let shownPlayback = sizeClass == .regular ? playback : nil
+            content.appPageToolbar {
+                if let shownPlayback {
+                    ToolbarItem(placement: .appTrailing) {
+                        LibraryBarButton(
+                            title: t("options.play"),
+                            systemImage: "play.fill",
+                            isEnabled: shownPlayback.isEnabled,
+                            action: shownPlayback.play
+                        )
+                    }
+                    if #available(iOS 26, macOS 26, *) {
+                        ToolbarSpacer(.fixed, placement: .appTrailing)
+                    }
+                    ToolbarItem(placement: .appTrailing) {
+                        LibraryBarButton(
+                            title: t("shortcuts.playback.shuffle"),
+                            systemImage: "shuffle",
+                            isEnabled: shownPlayback.isEnabled,
+                            action: shownPlayback.shuffle
+                        )
+                    }
+                    if #available(iOS 26, macOS 26, *) {
+                        ToolbarSpacer(.fixed, placement: .appTrailing)
+                    }
+                }
+                ToolbarItem(placement: .appTrailing) {
+                    LibraryMenu(items: menu)
+                }
+            }
+        }
+    }
+}
+
+private struct LibraryBarButton: View {
+    let title: String
+    let systemImage: String
+    let isEnabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        WithPerceptionTracking {
+            Button(action: action) {
+                Label(title, systemImage: systemImage)
+            }
+            .disabled(!isEnabled)
+            .help(title)
+        }
+    }
+}
+
+private struct LibraryMenu<Items: View>: View {
+    @ViewBuilder let items: () -> Items
+
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            Menu {
+                WithPerceptionTracking {
+                    items()
+                }
+            } label: {
+                Label(t("native.sort.label"), systemImage: "line.3.horizontal.decrease")
+            }
+            .help(t("native.sort.label"))
+        }
+    }
+}
+
+// MARK: - Menu
+
+/// An order in a library page's menu. The current one says which way it runs,
+/// and choosing it again turns it round.
+struct SortMenuItem: View {
+    let title: String
+    let isSelected: Bool
+    /// Which way the order runs, such as "A–Z"; nil for an order with one way.
+    var direction: String?
+    let choose: () -> Void
+
+    var body: some View {
+        WithPerceptionTracking {
+            Toggle(isOn: Binding(get: { isSelected }, set: { _ in choose() })) {
+                Text(title)
+                if isSelected, let direction {
+                    Text(direction)
+                }
+            }
+        }
+    }
+}
+
+/// How a library page shows its items.
+enum CollectionLayout: String, CaseIterable, Identifiable {
+    case grid
+    case list
+
+    var id: String { rawValue }
+
+    var labelKey: String {
+        switch self {
+        case .grid: "native.library.grid"
+        case .list: "generic.viewMode.modes.list"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .grid: "square.grid.2x2"
+        case .list: "list.bullet"
+        }
+    }
+}
+
+/// Grid or list, at the top of a library page's menu.
+struct CollectionLayoutPicker: View {
+    @Binding var layout: CollectionLayout
+
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            Picker(t("native.library.layout"), selection: $layout) {
+                ForEach(CollectionLayout.allCases) { layout in
+                    WithPerceptionTracking {
+                        Label(t(layout.labelKey), systemImage: layout.symbol)
+                            .tag(layout)
+                    }
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        }
+    }
+}
+
+// MARK: - Playback
+
+/// Starts everything a library page lists.
+struct LibraryPlayback {
+    /// False while there is nothing to play.
+    let isEnabled: Bool
+    let play: () -> Void
+    let shuffle: () -> Void
+}
+
+extension PlayerStore {
+    /// The most songs of a list that go into the queue. A library can hold
+    /// tens of thousands.
+    static let listQueueLimit = 500
+
+    /// Plays a list from the song at `index`. The queue of a long list gets
+    /// the songs from there on, and some of those before for Previous.
+    func playList(
+        _ songs: [Song],
+        startingAt index: Int = 0,
+        source: QueueSource? = nil,
+        sourceName: String? = nil
+    ) {
+        let start = songs.count > Self.listQueueLimit ? max(0, index - 100) : 0
+        let end = min(songs.count, start + Self.listQueueLimit)
+        guard start < end else { return }
+        play(
+            Array(songs[start..<end]),
+            startingAt: index - start,
+            source: source,
+            sourceName: sourceName
+        )
+    }
+
+    /// Shuffles a list. Of a long one, the queue gets songs from all over it.
+    func shuffleList(
+        _ songs: [Song],
+        source: QueueSource? = nil,
+        sourceName: String? = nil
+    ) {
+        let positions = songs.indices.shuffled().prefix(Self.listQueueLimit).sorted()
+        play(
+            positions.map { songs[$0] },
+            shuffle: true,
+            source: source,
+            sourceName: sourceName
+        )
+    }
+}

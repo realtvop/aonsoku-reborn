@@ -18,7 +18,17 @@
     },
     "sort": {
       "label": "정렬",
-      "order": "순서"
+      "order": "순서",
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "최신순",
+      "oldestFirst": "오래된순",
+      "recentlyChanged": "최근 변경순"
+    },
+    "library": {
+      "layout": "레이아웃",
+      "grid": "격자",
+      "index": "문자 색인"
     },
     "songs": {
       "empty": "곡 없음"

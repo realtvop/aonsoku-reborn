@@ -18,7 +18,17 @@
     },
     "sort": {
       "label": "並べ替え",
-      "order": "順序"
+      "order": "順序",
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "新しい順",
+      "oldestFirst": "古い順",
+      "recentlyChanged": "最近変更した順"
+    },
+    "library": {
+      "layout": "レイアウト",
+      "grid": "グリッド",
+      "index": "見出しの索引"
     },
     "songs": {
       "empty": "曲はありません"

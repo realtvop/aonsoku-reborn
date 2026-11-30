@@ -18,7 +18,17 @@
     },
     "sort": {
       "label": "Řazení",
-      "order": "Pořadí"
+      "order": "Pořadí",
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "Od nejnovějších",
+      "oldestFirst": "Od nejstarších",
+      "recentlyChanged": "Nedávno změněné"
+    },
+    "library": {
+      "layout": "Rozložení",
+      "grid": "Mřížka",
+      "index": "Abecední rejstřík"
     },
     "songs": {
       "empty": "Žádné skladby"
