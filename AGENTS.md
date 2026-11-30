@@ -265,8 +265,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   lives in `Router.searchText` (Return counts `searchSubmissions`); `SearchView`
   owns the query and attaches the field through `appSearchField`, so no other
   page gains one. Typing debounces and submitting searches immediately. Pages
-  that filter their own list use `appFilterField` (the navigation bar's field on
-  iOS, a filter bar over the page on a Mac).
+  that filter their own list use `appFilterField`: the navigation bar's field on
+  a phone, the Search page's full-width `FullWidthSearchBar` in a regular-width
+  iPad window, where it stays below the bar while the list scrolls
+  (`appPinnedTopBar`), and a field in a Mac window's toolbar.
   `MainTabView` hosts `PadNavigationChromeState` outside the navigation stacks,
   and `PadTabBarController` ignores SwiftUI safe-area insets with clear
   container backgrounds so content fills the full viewport. At regular iPad

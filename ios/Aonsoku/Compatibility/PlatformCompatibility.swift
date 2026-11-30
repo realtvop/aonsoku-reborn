@@ -353,7 +353,8 @@ extension View {
     }
 
     /// A field that narrows what the page lists: the navigation bar's search
-    /// field, or one in a Mac window's toolbar, which steps aside with the
+    /// field, a full-width one that stays below the bar of a regular-width iPad
+    /// window, or one in a Mac window's toolbar, which steps aside with the
     /// page's actions. Call it before `appPageToolbar` to end up after them.
     @ViewBuilder
     func appFilterField(_ isEnabled: Bool = true, text: Binding<String>, prompt: String) -> some View {
@@ -361,12 +362,61 @@ extension View {
             #if os(macOS)
             modifier(MacFilterField(text: text, prompt: prompt))
             #else
-            searchable(text: text, prompt: Text(prompt))
+            modifier(FilterField(text: text, prompt: prompt))
             #endif
         } else {
             self
         }
     }
+}
+
+#if !os(macOS)
+private struct FilterField: ViewModifier {
+    @Binding var text: String
+    let prompt: String
+
+    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
+
+    func body(content: Content) -> some View {
+        WithPerceptionTracking {
+            if chrome?.isPadRegular == true {
+                content
+                    .scrollDismissesKeyboard(.immediately)
+                    .appPinnedTopBar {
+                        FullWidthSearchBar(text: $text, prompt: prompt)
+                    }
+            } else {
+                content.searchable(text: $text, prompt: Text(prompt))
+            }
+        }
+    }
+}
+#endif
+
+extension View {
+    /// A bar that stays below the navigation bar while the page scrolls. The
+    /// page's heading, which is above it, knows its height.
+    func appPinnedTopBar<Bar: View>(@ViewBuilder content: @escaping () -> Bar) -> some View {
+        modifier(PinnedTopBar(bar: content))
+    }
+}
+
+private struct PinnedTopBar<Bar: View>: ViewModifier {
+    @ViewBuilder let bar: () -> Bar
+
+    @State private var height: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.pinnedTopBarHeight, height)
+            .appSafeAreaBar(edge: .top) {
+                bar().onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
+            }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var pinnedTopBarHeight: CGFloat = 0
 }
 
 // MARK: - Navigation chrome

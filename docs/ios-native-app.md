@@ -420,7 +420,9 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   Search and Library lists (`PadTabBarController` observes the active
   `UINavigationBar` frame and normalizes transient top-bar offsets so the
   heading aligns on first open). Its position follows the scroll offset and it
-  takes no space in the scroll layout when sidebar visibility changes.
+  takes no space in the scroll layout when sidebar visibility changes. Pages that
+  filter their own list keep a full-width search field below the bar
+  (`appFilterField`).
   Account access moves to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
   iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses
