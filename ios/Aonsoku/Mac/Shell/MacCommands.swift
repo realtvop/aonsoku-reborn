@@ -99,6 +99,11 @@ struct MacCommands: Commands {
     var body: some Commands {
         let now = state.snapshot
         let t = app.localizer
+        CommandGroup(replacing: .appInfo) {
+            Button(t("native.mac.menu.about")) {
+                openWindow(id: MacWindowID.about)
+            }
+        }
         SidebarCommands()
         CommandGroup(replacing: .newItem) {
             Button(t("options.playlist.create")) {

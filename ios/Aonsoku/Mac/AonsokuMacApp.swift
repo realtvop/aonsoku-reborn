@@ -54,10 +54,19 @@ struct AonsokuMacApp: App {
         }
 
         Settings {
-            MacSceneRoot(app: app, router: router) {
+            MacSettingsSceneRoot(app: app, router: router) {
                 MacSettingsView()
             }
         }
+        .windowResizability(.contentMinSize)
+
+        Window(app.localizer("native.mac.menu.about"), id: MacWindowID.about) {
+            MacSettingsSceneRoot(app: app, router: router) {
+                MacAboutView()
+            }
+        }
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
 
         Window(app.localizer("native.mac.debug.title"), id: MacWindowID.debug) {
             MacSceneRoot(app: app, router: router) {
@@ -72,6 +81,7 @@ struct AonsokuMacApp: App {
 /// and the DEBUG snapshot driver.
 enum MacWindowID {
     static let main = "main"
+    static let about = "about"
     static let debug = "debug"
 }
 
@@ -104,6 +114,7 @@ private struct MacAppRoot: View {
                 .onAppear {
                     // The Dock brings the window back after it was closed.
                     MacAppDelegate.openMainWindow = { openWindow(id: MacWindowID.main) }
+                    router.aboutWindowOpener = { openWindow(id: MacWindowID.about) }
                 }
                 .environment(presentation)
                 .appEnvironment(app, router: router)
@@ -111,8 +122,8 @@ private struct MacAppRoot: View {
     }
 }
 
-/// The content of the Settings and Debug windows, in the same environment
-/// and theme as the main window.
+/// The content of the Debug window, in the same environment and theme as
+/// the main window.
 private struct MacSceneRoot<Content: View>: View {
     let app: AppModel
     let router: Router
@@ -122,6 +133,33 @@ private struct MacSceneRoot<Content: View>: View {
         WithPerceptionTracking {
             content
                 .themeRoot()
+                .appEnvironment(app, router: router)
+        }
+    }
+}
+
+/// The content of the Settings and About windows: keeps system controls on the
+/// app's native AccentColor instead of overriding tint with web theme colors.
+private struct MacSettingsSceneRoot<Content: View>: View {
+    let app: AppModel
+    let router: Router
+    @ViewBuilder let content: Content
+
+    @Environment(\.colorScheme) private var systemScheme
+
+    var body: some View {
+        WithPerceptionTracking {
+            let appearance = app.settings.settings.appearance
+            let preferred: ColorScheme? = switch appearance.themeMode {
+            case .light: .light
+            case .dark: .dark
+            case .system: nil
+            }
+            let scheme = preferred ?? systemScheme
+            let theme = scheme == .dark ? appearance.darkTheme : appearance.lightTheme
+            content
+                .environment(\.themeContext, ThemeContext(theme: theme))
+                .preferredColorScheme(preferred)
                 .appEnvironment(app, router: router)
         }
     }

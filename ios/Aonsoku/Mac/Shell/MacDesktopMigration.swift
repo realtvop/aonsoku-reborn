@@ -200,7 +200,7 @@ private struct MacDesktopMigrationSheet: View {
             row("arrow.down.circle", [
                 t.desktopImportFailure(error),
                 t("native.mac.desktopMigration.result.downloadsLater", [
-                    "page": t("settings.options.storage"),
+                    "page": t("native.mac.settings.storage"),
                 ]),
             ].joined(separator: " "))
         default:

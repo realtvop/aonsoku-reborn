@@ -219,10 +219,14 @@ final class Router {
     private(set) var sectionPaths: [SidebarSection: [AppRoute]] = [:]
     /// Pages left with Back, newest last, for Forward.
     private(set) var forwardPaths: [SidebarSection: [AppRoute]] = [:]
-    /// The settings page a Settings window shows.
-    var settingsPage: SettingsPage = .server
+    /// The settings page a Settings window shows when opened for a specific page.
+    var settingsPage: SettingsPage?
+    /// Incremented each time `openSettings(_:)` targets a specific page.
+    private(set) var settingsNavigationID = 0
     /// Opens Settings in a window of its own instead of the account sheet.
     @PerceptionIgnored var settingsWindowOpener: (() -> Void)?
+    /// Opens the macOS About window instead of the Settings window.
+    @PerceptionIgnored var aboutWindowOpener: (() -> Void)?
     /// A playlist waiting for the user to confirm its deletion.
     var playlistPendingDeletion: Playlist?
     var playlistSongRemoval: PlaylistSongRemoval?
@@ -388,11 +392,18 @@ final class Router {
         self.sheet = sheet
     }
 
-    /// Opens the account sheet, or the Settings window, at `page` when given.
+    /// Opens the account sheet, or the Settings / About window, at `page` when given.
     func openSettings(_ page: SettingsPage? = nil) {
         sheet = nil
+        if page == .about, let aboutWindowOpener {
+            aboutWindowOpener()
+            return
+        }
         if let settingsWindowOpener {
-            if let page { settingsPage = page }
+            if let page {
+                settingsPage = page
+                settingsNavigationID += 1
+            }
             settingsWindowOpener()
             return
         }

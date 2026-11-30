@@ -105,6 +105,8 @@ bash scripts/test-ios-queue-scroll.sh # Queue/history snap geometry and animatio
 # scripts/build-ios-tailscale.sh once first even though the Mac app never links it.
 xcodebuild -project ios/Aonsoku.xcodeproj -scheme AonsokuMac \
   -destination 'platform=macOS' -skipMacroValidation CODE_SIGNING_ALLOWED=NO build
+# Universal macOS DMG for CI (requires the same CTailscale preparation):
+bash scripts/build-macos-dmg.sh /tmp/Aonsoku-macos-universal.dmg
 
 # Electron desktop native audio
 pnpm native-audio:build   # Build the Node-API libmpv addon
@@ -500,7 +502,14 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   and scheme (macOS 15, sandboxed, `github.realtvop.aonsoku`). It links
   `AonsokuKit` and Perception, but neither SliderControl nor the Tailscale
   runtime: `TailscaleSupport.isAvailable` is false there, so the Tailscale links
-  in Login and Server settings are hidden. CI does not build it yet.
+  in Login and Server settings are hidden. Build, Nightly and tag releases
+  use `.github/workflows/build-macos.yml` to package an arm64 and x86_64
+  universal DMG. Push and PR builds sign ad hoc. Manual builds can enable
+  Developer ID signing, and the main branch's Nightly and tag releases require
+  it. The workflow reuses the iOS `ASC_KEY_ID`, `ASC_ISSUER_ID`, and
+  `ASC_KEY_P8_B64` secrets for Xcode cloud signing and Apple notarization.
+  It staples the ticket to the app before packaging the DMG. Electron's
+  packaging matrix covers Linux and Windows.
   The window is laid out as a landscape iPad: the same sidebar, the pages'
   regular-width layouts and headings, the same floating player bar, which opens
   into the same full player over the whole window. Change those in the shared
@@ -635,11 +644,17 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   key monitor, rather than by possibly stale menu items. While a text view is
   first responder those keys go straight to its window instead, so Space and
   Command-arrows edit the text; sheets and panels keep Space for their buttons.
-  Settings (⌘,) is a `Settings` scene showing `MacSettingsView`: the account
-  sheet's pages in a sidebar, each detail in its own stack (Storage opens the
-  cache manager there), with `Router.settingsPage` as the selection; signed
-  out, Server, Storage and Cross-device are left out. Help ▸ Native Player
-  Debug… opens `Mac/Debug/MacDebugView` (window `MacWindowID.debug`), which
+  Settings (⌘,) is a `Settings` scene showing `Mac/Settings/MacSettingsView`: a
+  toolbar-tabbed window (`TabView`) with native system-styled grouped `Form`
+  panes (General, Appearance, Playback, Lyrics, and when signed in: Server,
+  Storage with its Cache Manager sheet, and Cross-Device). `MacSettingsSceneRoot`
+  applies the preferred color scheme and `ThemeContext` without overriding
+  `.tint`, keeping native macOS controls on `AccentColor`, and omits mobile-only
+  rows such as haptic feedback and the disabled iOS library-caching toggle.
+  `Router.openSettings` maps requested pages to tabs (and opens the Cache
+  Manager sheet for `.cacheManager`, or opens the standalone `MacAboutView`
+  window `MacWindowID.about` for `.about` and Aonsoku ▸ About Aonsoku). Help ▸
+  Native Player Debug… opens `Mac/Debug/MacDebugView` (window `MacWindowID.debug`), which
   replaces iOS's shake gesture: Playback (what plays, transport, the queues),
   Info (buffer, connection, memory, version) and Logs (level, source and text
   filters, Copy and ⌘C, Clear), read every two seconds from `DebugDataProvider`
@@ -703,7 +718,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   highlights, while the artwork zoom does nothing.
   Mac-only files live in `ios/Aonsoku/Mac/`, which only the Mac target
   includes: `AonsokuMacApp` (entry point, `NSApplicationDelegateAdaptor`),
-  `Shell/` (window shell, sidebar, menu commands, Settings window), `Player/`
+  `Shell/` (window shell, sidebar, menu commands, desktop migration),
+  `Settings/` (toolbar-tabbed Settings tabs, Cache Manager sheet, and
+  `MacAboutView`), `Player/`
   (the floating bar's place and the player's Mac counterparts), `Debug/` (the
   Native Player Debug window, and the DEBUG-only snapshot mode), its own
   `Info.plist` and `Aonsoku.entitlements` (app sandbox, outgoing network, and
@@ -730,8 +747,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `RGBColor` next to `AonsokuKit.RGBColor`, so the app declares a typealias that
   wins. Write `#available(iOS 26, macOS 26, *)` for iOS 26 APIs: with `iOS 26` alone
   the `*` counts macOS 15 as new enough and the Mac build fails. `ToastOverlay`
-  shows toasts in a click-through floating `NSPanel` that follows the window's
-  top edge (a `UIWindow` on iOS), so a toast stays above sheets; it hides while
+  shows toasts in a click-through floating `NSPanel` centered under the active
+  `NSApp.keyWindow` (or its `sheetParent`, falling back to the main window;
+  a `UIWindow` on iOS), so a toast stays above sheets and Settings windows; it hides while
   the app is in the background. Scroll observation uses the iOS 18 / macOS 15
   SwiftUI APIs on macOS; the UIKit observers exist only for iOS 16/17. Synced
   lyrics drive the scroll view itself, as `AppScrollView` (`UIScrollView` or
@@ -2181,21 +2199,21 @@ Key files:
 ### CI Native Audio Builds
 
 The Electron build/release/nightly GitHub Actions workflows compile the libmpv
-Node-API addon on every target platform/arch through the reusable composite
+Node-API addon on Linux and Windows through the reusable composite
 action `.github/actions/setup-native-audio`. It installs or fetches libmpv
 development files, runs `pnpm native-audio:build`, stages the runtime
 libraries into `resources/native-audio/<platform>-<arch>/`, and runs
 `pnpm native-audio:smoke:packaged` before the Electron build.
 
-- **macOS**: `brew install mpv`; `scripts/native-audio/ci/collect-runtime-darwin.mjs`
+- **Local macOS Electron packaging**: `brew install mpv`;
+  `scripts/native-audio/ci/collect-runtime-darwin.mjs`
   walks the `otool -L` closure of `libmpv.2.dylib`, copies the Homebrew dylib
 dependency set into a staging directory, rewrites their install ids and
 cross-references to `@loader_path/<name>`, and patches the addon's libmpv
 reference. Dependency traversal resolves `@loader_path` against each real
 binary and `@rpath` through its `LC_RPATH` entries, inherited runpaths and
 Homebrew's `lib` directory; unresolved dependencies fail collection before
-packaging. The x86_64 build runs on `macos-15-intel` (the last GitHub-hosted
-Intel runner; `macos-13` is retired) and the arm64 build on `macos-latest`.
+packaging.
 - **Windows**: `scripts/native-audio/ci/fetch-libmpv-windows.mjs` downloads the
 `mpv-dev-<arch>` and `mpv-<arch>` archives from `shinchiro/mpv-winbuild-cmake`,
 stages the runtime DLLs, and generates an MSVC-compatible `mpv.lib` import

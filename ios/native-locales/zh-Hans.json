@@ -130,6 +130,7 @@
         "removeFromHistory": "Remove from History"
       },
       "menu": {
+        "about": "关于 Aonsoku",
         "seekForward": "Forward 10 Seconds",
         "seekBackward": "Back 10 Seconds",
         "repeatOff": "Off",
@@ -138,6 +139,13 @@
         "goToCurrentSong": "Go to Current Song",
         "website": "Aonsoku on GitHub",
         "debug": "Native Player Debug…"
+      },
+      "settings": {
+        "storage": "存储",
+        "manageCache": "管理缓存…",
+        "moveUp": "上移",
+        "moveDown": "下移",
+        "inactive": "已停用"
       },
       "debug": {
         "title": "Native Player Debug",

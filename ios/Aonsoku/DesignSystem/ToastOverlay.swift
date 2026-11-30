@@ -192,12 +192,19 @@ private final class ToastPanelPresenter {
         if app.toasts.current != nil { setVisible(true) }
     }
 
+    private var targetWindow: NSWindow? {
+        if let key = NSApp.keyWindow, !(key is NSPanel) {
+            return key.sheetParent ?? key
+        }
+        return parent
+    }
+
     func setVisible(_ isVisible: Bool) {
         hideTask?.cancel()
-        guard let panel, let parent else { return }
+        guard let panel else { return }
         if isVisible {
+            guard let window = targetWindow, window.isVisible, !window.isMiniaturized else { return }
             position()
-            guard parent.isVisible, !parent.isMiniaturized else { return }
             panel.orderFront(nil)
         } else {
             // Leaves time for the toast's exit animation.
@@ -211,9 +218,9 @@ private final class ToastPanelPresenter {
 
     /// Centered under the title bar and toolbar.
     private func position() {
-        guard let panel, let parent else { return }
-        let frame = parent.frame
-        let contentTop = parent.contentLayoutRect.maxY
+        guard let panel, let window = targetWindow else { return }
+        let frame = window.frame
+        let contentTop = window.contentLayoutRect.maxY
         let width = min(Self.size.width, frame.width)
         panel.setFrame(
             CGRect(
