@@ -15,9 +15,21 @@ public struct SettingsMigration: Sendable {
     public static let doneKey = "settings.migrated.v1"
 
     public let preferences: PreferencesService
+    /// A store's JSON by its name.
+    private let document: @Sendable (String) -> String?
 
     public init(preferences: PreferencesService) {
+        self.init(preferences: preferences) { preferences.getString($0) }
+    }
+
+    /// Reads the stores from elsewhere: the desktop app keeps the same ones in
+    /// files of its own.
+    init(
+        preferences: PreferencesService,
+        document: @escaping @Sendable (String) -> String?
+    ) {
         self.preferences = preferences
+        self.document = document
     }
 
     /// Imports legacy settings when it has not happened yet.
@@ -29,7 +41,7 @@ public struct SettingsMigration: Sendable {
             as: AppSettings.self
         ) ?? AppSettings()
         if preferences.getString(SettingsStore.storageKey) == nil {
-            migrateSettings(into: &settings)
+            apply(to: &settings)
             do {
                 try preferences.setJSON(settings, for: SettingsStore.storageKey)
             } catch {
@@ -37,14 +49,19 @@ public struct SettingsMigration: Sendable {
             }
         }
 
-        guard migratePins(), migrateHistory(maxSize: settings.history.maxSize),
-              migrateLyricsSelections() else {
-            return
-        }
+        guard migrateAccountData(historySize: settings.history.maxSize) else { return }
         preferences.setString("true", for: Self.doneKey)
     }
 
-    private func migrateSettings(into settings: inout AppSettings) {
+    /// What belongs to the account: pinned items, play history and lyrics
+    /// choices, each only where there is none yet. False when something could
+    /// not be saved.
+    func migrateAccountData(historySize: Int) -> Bool {
+        migratePins() && migrateHistory(maxSize: historySize) && migrateLyricsSelections()
+    }
+
+    /// Replaces the settings the stores have a value for.
+    func apply(to settings: inout AppSettings) {
         if let theme = legacyState("theme_store") {
             if let raw = string(theme, ["themeMode"]), let value = ThemeMode(rawValue: raw) {
                 settings.appearance.themeMode = value
@@ -233,7 +250,7 @@ public struct SettingsMigration: Sendable {
     }
 
     private func legacyState(_ key: String) -> [String: Any]? {
-        guard let raw = preferences.getString(key),
+        guard let raw = document(key),
               let root = Self.jsonObject(raw) as? [String: Any] else {
             return nil
         }

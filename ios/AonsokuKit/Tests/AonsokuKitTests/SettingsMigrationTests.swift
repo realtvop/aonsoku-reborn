@@ -178,6 +178,35 @@ final class SettingsMigrationTests: XCTestCase {
         XCTAssertEqual(preferences.getString(SettingsMigration.doneKey), "true")
     }
 
+    func testExternalDocumentsSupplySettingsAndFillOnlyMissingAccountData() throws {
+        let database = try TemporaryDatabase()
+        let preferences = PreferencesService(db: database.manager.dbPool)
+        preferences.setString(jsonStore(["langCode": "ja"]), for: "lang_store")
+        let migration = SettingsMigration(preferences: preferences) { ElectronUserDataFixture.documents[$0] }
+        var settings = AppSettings()
+
+        migration.apply(to: &settings)
+        XCTAssertEqual(settings.languageCode, "fr")
+        XCTAssertTrue(migration.migrateAccountData(historySize: 10))
+        XCTAssertEqual(preferences.getJSON("pinned.v1", as: [PinnedItem].self),
+                       [PinnedItem(itemId: "album", kind: .album)])
+        let history = try preferences.getPlayHistory(limit: 10)
+        XCTAssertEqual(try history.compactMap { try jsonDictionary($0)["id"] as? String }, ["played"])
+        let lyrics = try jsonDictionary(XCTUnwrap(preferences.getString("lyrics.selections.v1")))
+        XCTAssertEqual((lyrics["played"] as? [String: String])?["key"], "candidate")
+
+        let pins = [PinnedItem(itemId: "own", kind: .playlist)]
+        try preferences.setJSON(pins, for: "pinned.v1")
+        try preferences.clearPlayHistory()
+        try preferences.addToPlayHistory(songJSON: #"{"id":"own"}"#)
+        let ownLyrics = #"{"own":{"key":"candidate"}}"#
+        preferences.setString(ownLyrics, for: "lyrics.selections.v1")
+        XCTAssertTrue(migration.migrateAccountData(historySize: 10))
+        XCTAssertEqual(preferences.getJSON("pinned.v1", as: [PinnedItem].self), pins)
+        XCTAssertEqual(try preferences.getPlayHistory(limit: 10), [#"{"id":"own"}"#])
+        XCTAssertEqual(preferences.getString("lyrics.selections.v1"), ownLyrics)
+    }
+
     private func jsonStore(_ state: [String: Any]) -> String {
         json(["state": state, "version": 1])
     }
