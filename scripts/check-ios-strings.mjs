@@ -60,6 +60,11 @@ function exists(key) {
   return known.has(key) || known.has(`${key}_one`) || known.has(`${key}_other`);
 }
 
+// A language may have plural forms that English lacks, such as Polish "_few".
+function englishPlural(key) {
+  return key.replace(/_(zero|one|two|few|many)$/, "_other");
+}
+
 const missing = [];
 const dynamic = [];
 const used = new Set();
@@ -95,7 +100,7 @@ for (const name of readdirSync(nativeLocales)) {
   if (!name.endsWith(".json") || name === "en.json") continue;
   const keys = readKeys(join(nativeLocales, name));
   for (const key of keys) {
-    if (!nativeKeys.has(key)) {
+    if (!nativeKeys.has(key) && !nativeKeys.has(englishPlural(key))) {
       problems.push(`ios/native-locales/${name}: ${key} is not in en.json`);
     }
   }
