@@ -25,7 +25,6 @@
     },
     "sort": {
       "label": "排序",
-      "order": "顺序",
       "aToZ": "A–Z",
       "zToA": "Z–A",
       "newestFirst": "最新优先",

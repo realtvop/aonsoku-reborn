@@ -36,7 +36,8 @@ the same on every platform (see [Design language](#design-language)).
   [Navigation and screens](#navigation-and-screens).
 - **Components**: shelves of three tiles with linked titles and adjacent
   vertically centered disclosure chevrons, two-column
-  grids, compact song rows (about the web's 56pt) without separators and
+  grids, compact song rows (about the web's 56pt), which have separators on iOS
+  alone and the artist and the album in columns where a page is wide enough,
   with the web's bouncing equalizer for the current song, icon tiles on library and settings rows, bordered
   cards (`cardSurface`) and small uppercase captions for search results and
   the device overview.
@@ -594,6 +595,12 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
 - **Library**: Artists, Songs, Albums, Favorites, Genres, Radio (unless
   hidden) and Downloaded as icon-tile rows, followed by the playlists with a
   linked section title and chevron to the full list and a New Playlist button.
+- **Songs** (the library's, a genre's, an artist's and the favorite ones): rows
+  under their first letters, with the letters at the list's edge, when the order is
+  by title, artist or album. The toolbar's menu picks the order, and choosing it
+  again turns it round. Play and Shuffle for the whole list are in the toolbar of a
+  wide page and above the rows on a phone. A wide page has the artist and the album
+  in columns and marks favorites in the margin.
 - **Detail screens**: album, artist, playlist, genre, album lists by filter,
   artist discography and tracks, song info. On iOS and native macOS, the album
   footer shows only other albums by the primary artist. The localized

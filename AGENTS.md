@@ -215,8 +215,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   Album and playlist tracks use native plain `List` rows so `SongRow`'s
   leading swipe actions can queue a song next or last. Shared song rows show
   theme-colored separators aligned with their titles and full-width lines at
-  each song list's start and end; album headers,
-  disc labels, loading states and recommendations hide their separators.
+  each song list's start and end, which a list grouped by letter leaves out;
+  album headers, disc labels, loading states and recommendations hide their
+  separators.
   `SongRowLayout.columns` puts the artist and the album in columns beside the
   title, and `marksFavorite` a heart in the margin of a favorite.
   The album footer loads only other albums by the primary artist for its
@@ -305,6 +306,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   cuts them where `LibraryIndex.letter` changes, as `LibraryRepository` orders them,
   and `letterIndex` puts the letters at the list's edge. Searches and other orders
   are not grouped.
+  The pages of the library's, a genre's, an artist's and the favorite songs show a
+  `SongCollectionView`: lettered `SongRow`s on iOS, with columns from 640 points,
+  and a table on a Mac. `Features/Library/SongListOrder.swift` has the orders they
+  share (`SongSortMenuItems`) and `PlayerStore.playAll`, which also plays what a
+  page has yet to load.
   At regular iPad width, Search shows a full-width search field with no page
   heading.
   Account access moves to

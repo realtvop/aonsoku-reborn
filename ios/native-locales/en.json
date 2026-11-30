@@ -25,7 +25,6 @@
     },
     "sort": {
       "label": "Sort",
-      "order": "Order",
       "aToZ": "A–Z",
       "zToA": "Z–A",
       "newestFirst": "Newest First",

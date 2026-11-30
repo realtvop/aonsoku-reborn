@@ -18,7 +18,6 @@
     },
     "sort": {
       "label": "Ordenar",
-      "order": "Ordem",
       "aToZ": "A–Z",
       "zToA": "Z–A",
       "newestFirst": "Mais recentes primeiro",

@@ -18,7 +18,6 @@
     },
     "sort": {
       "label": "정렬",
-      "order": "순서",
       "aToZ": "A–Z",
       "zToA": "Z–A",
       "newestFirst": "최신순",

@@ -57,8 +57,7 @@ struct FavoritesView: View {
 }
 
 private struct FavoriteSongs: View {
-    private static let query = SongListQuery(scope: .favorites, sort: .recentlyAdded, ascending: false)
-
+    @State private var query = SongListQuery(scope: .favorites, sort: .recentlyAdded, ascending: false)
     @State private var list = QueriedList<SongListQuery, Song>()
 
     @Environment(AppModel.self) private var app
@@ -69,19 +68,21 @@ private struct FavoriteSongs: View {
 
     var body: some View {
         WithPerceptionTracking {
-            QueriedCollection(list: list, query: Self.query) { repository, query, offset, limit in
+            QueriedCollection(list: list, query: query, pageSize: query.pageSize) { repository, query, offset, limit in
                 try await repository.songs(query, offset: offset, limit: limit)
-            } content: { collection, _ in
+            } content: { collection, shownQuery in
                 WithPerceptionTracking {
-                    PagedSongList(collection: collection, pageTitle: t("favorites.headline")) { index in
-                        player.play(collection.items, startingAt: index, sourceName: t("favorites.headline"))
-                    } header: {
-                        PlayShuffleButtons {
-                            playAll(collection, shuffle: false)
-                        } shuffle: {
-                            playAll(collection, shuffle: true)
-                        }
-                        .padding(.vertical, 8)
+                    SongCollectionView(
+                        collection: collection,
+                        query: shownQuery,
+                        pageTitle: t("favorites.headline"),
+                        order: { sort, ascending in
+                            query.sort = sort
+                            query.ascending = ascending
+                        },
+                        playback: playback
+                    ) { index in
+                        player.playList(collection.items, startingAt: index, sourceName: t("favorites.headline"))
                     } empty: {
                         EmptyStateView(title: t("favorites.noSongs"), systemImage: "heart")
                     }
@@ -89,22 +90,26 @@ private struct FavoriteSongs: View {
                     .reloadsOnChange(of: favorites.revision, collection)
                 }
             }
+            .libraryToolbar(playback: playback) {
+                SongSortMenuItems(query: $query)
+            }
         }
     }
 
-    /// Plays every favorite, fetching those not loaded yet.
-    private func playAll(_ collection: PagedCollection<Song>, shuffle: Bool) {
-        let name = t("favorites.headline")
-        guard collection.hasMore else {
-            player.play(collection.items, shuffle: shuffle, sourceName: name)
-            return
+    private var playback: LibraryPlayback {
+        LibraryPlayback(isEnabled: list.collection?.isEmpty == false) {
+            playAll(shuffled: false)
+        } shuffle: {
+            playAll(shuffled: true)
         }
+    }
+
+    private func playAll(shuffled: Bool) {
         let repository = app.repository
-        let total = collection.total
+        let name = t("favorites.headline")
         Task {
             do {
-                let songs = try await repository.songs(Self.query, offset: 0, limit: total).items
-                player.play(songs, shuffle: shuffle, sourceName: name)
+                try await player.playAll(of: list, shuffled: shuffled, repository: repository, sourceName: name)
             } catch {
                 toasts.show(error: error)
             }

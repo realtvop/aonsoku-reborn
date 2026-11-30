@@ -18,7 +18,6 @@
     },
     "sort": {
       "label": "Сортировка",
-      "order": "Порядок",
       "aToZ": "A–Z",
       "zToA": "Z–A",
       "newestFirst": "Сначала новые",

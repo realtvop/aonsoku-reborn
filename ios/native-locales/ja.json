@@ -18,7 +18,6 @@
     },
     "sort": {
       "label": "並べ替え",
-      "order": "順序",
       "aToZ": "A–Z",
       "zToA": "Z–A",
       "newestFirst": "新しい順",
