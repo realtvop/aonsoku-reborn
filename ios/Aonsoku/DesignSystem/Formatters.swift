@@ -25,6 +25,22 @@ enum Formatters {
         return Duration.seconds(max(seconds, 60)).formatted(style)
     }
 
+    /// A server address without its scheme or trailing slash, as people
+    /// write it: "music.example.com", "192.168.1.2:4533/navidrome".
+    static func server(_ url: String) -> String {
+        guard let components = URLComponents(string: url), let host = components.host else {
+            return url
+        }
+        var text = host
+        if let port = components.port {
+            text += ":\(port)"
+        }
+        let path = components.path.hasSuffix("/")
+            ? String(components.path.dropLast())
+            : components.path
+        return text + path
+    }
+
     static func bytes(_ bytes: Int64, locale: Locale) -> String {
         bytes.formatted(.byteCount(style: .file).locale(locale))
     }
