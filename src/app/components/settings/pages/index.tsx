@@ -2,28 +2,26 @@ import { SettingsOptions } from "@/app/components/settings/options";
 import { useAppSettings } from "@/store/app.store";
 import { Appearance } from "./appearance";
 import { Audio } from "./audio";
-import { Content } from "./content";
 import { CrossDeviceSettings } from "./cross-device";
 import { Desktop } from "./desktop";
-import { Language } from "./language";
-import { Privacy } from "./privacy";
+import { General } from "./general";
+import { Lyrics } from "./lyrics";
 import { ServerSettings } from "./server";
 import { Storage } from "./storage";
 
 const pages: Record<SettingsOptions, JSX.Element> = {
-  server: <ServerSettings />,
+  general: <General />,
   appearance: <Appearance />,
   audio: <Audio />,
-  language: <Language />,
-  content: <Content />,
+  lyrics: <Lyrics />,
+  server: <ServerSettings />,
   storage: <Storage />,
-  desktop: <Desktop />,
   "cross-device": <CrossDeviceSettings />,
-  privacy: <Privacy />,
+  desktop: <Desktop />,
 };
 
 export function Pages() {
   const { currentPage } = useAppSettings();
 
-  return pages[currentPage];
+  return pages[currentPage] ?? pages.general;
 }

@@ -297,7 +297,7 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
                 state.settings.openDialog = value;
               });
             },
-            currentPage: "appearance",
+            currentPage: "general",
             setCurrentPage: (page) => {
               set((state) => {
                 state.settings.currentPage = page;

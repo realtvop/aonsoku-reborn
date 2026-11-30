@@ -1,13 +1,12 @@
 import {
-  EarthLock,
-  FileText,
-  Globe,
   HardDrive,
   Headphones,
   LaptopIcon,
+  MessageSquareQuote,
   Paintbrush,
   Server,
   Share2,
+  SlidersHorizontal,
 } from "lucide-react";
 import { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
@@ -22,34 +21,57 @@ import { useAppSettings } from "@/store/app.store";
 import { isDesktop } from "@/utils/desktop";
 
 export type SettingsOptions =
-  | "server"
+  | "general"
   | "appearance"
-  | "language"
   | "audio"
-  | "content"
+  | "lyrics"
+  | "server"
   | "storage"
-  | "desktop"
   | "cross-device"
-  | "privacy";
+  | "desktop";
 
-interface OptionsData {
+export interface SettingsOptionData {
   id: SettingsOptions;
-  icon: ComponentType;
+  icon: ComponentType<{ className?: string }>;
 }
 
-const desktopOption: OptionsData = { id: "desktop", icon: LaptopIcon };
+const desktopOption: SettingsOptionData = { id: "desktop", icon: LaptopIcon };
 
-const options: OptionsData[] = [
-  { id: "server", icon: Server },
+export const settingsOptionsList: SettingsOptionData[] = [
+  { id: "general", icon: SlidersHorizontal },
   { id: "appearance", icon: Paintbrush },
-  { id: "language", icon: Globe },
   { id: "audio", icon: Headphones },
-  { id: "content", icon: FileText },
+  { id: "lyrics", icon: MessageSquareQuote },
+  { id: "server", icon: Server },
   { id: "storage", icon: HardDrive },
-  ...(isDesktop() ? [desktopOption] : []),
   { id: "cross-device", icon: Share2 },
-  { id: "privacy", icon: EarthLock },
+  ...(isDesktop() ? [desktopOption] : []),
 ];
+
+const settingsOptionLabelKeys: Record<SettingsOptions, string> = {
+  general: "settings.desktop.general.group",
+  appearance: "settings.options.appearance",
+  audio: "shortcuts.playback.label",
+  lyrics: "settings.audio.lyrics.group",
+  server: "settings.options.server",
+  storage: "settings.options.storage",
+  "cross-device": "settings.options.cross-device",
+  desktop: "settings.options.desktop",
+};
+
+export function getSettingsOptionLabelKey(id: SettingsOptions): string {
+  return settingsOptionLabelKeys[id];
+}
+
+export function normalizeSettingsOption(
+  raw: string | null | undefined,
+): SettingsOptions | null {
+  if (!raw) return null;
+  if (raw === "language" || raw === "content") return "general";
+  if (raw === "privacy") return "lyrics";
+  if (raw in settingsOptionLabelKeys) return raw as SettingsOptions;
+  return null;
+}
 
 export function SettingsOptions() {
   const { t } = useTranslation();
@@ -59,14 +81,14 @@ export function SettingsOptions() {
     <SidebarGroup>
       <SidebarGroupContent>
         <SidebarMenu>
-          {options.map((item) => (
+          {settingsOptionsList.map((item) => (
             <SidebarMenuItem key={item.id}>
               <SidebarMenuButton
                 isActive={item.id === currentPage}
                 onClick={() => setCurrentPage(item.id)}
               >
                 <item.icon />
-                <span>{t(`settings.options.${item.id}`)}</span>
+                <span>{t(getSettingsOptionLabelKey(item.id))}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
