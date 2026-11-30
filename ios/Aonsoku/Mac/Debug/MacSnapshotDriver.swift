@@ -325,10 +325,10 @@ final class MacSnapshotDriver {
         note("\(label): \(windows)")
     }
 
-    /// Notes the selected section's pages and Forward pages.
+    /// Notes the selected section's pages and whether Back is available.
     func notePath() {
         let path = router.sectionPath.wrappedValue.map { "\($0)".prefix(40) }
-        note("section \(router.section.storageKey) path \(path) back=\(router.canGoBack) forward=\(router.canGoForward)")
+        note("section \(router.section.storageKey) path \(path) back=\(router.canGoBack)")
     }
 
     /// Notes what the player shows.

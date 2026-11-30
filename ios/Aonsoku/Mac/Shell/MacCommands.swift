@@ -23,7 +23,6 @@ final class MacCommandState: ObservableObject {
         var isFavorite = false
         var sleepTimer = SleepTimerState.off
         var canGoBack = false
-        var canGoForward = false
         var isNowPlayingPresented = false
         var panel: PlayerPanel?
         var isSignedIn = false
@@ -72,7 +71,6 @@ final class MacCommandState: ObservableObject {
             isFavorite: song.map { app.favorites.isFavorite(.song, id: $0.id) } ?? false,
             sleepTimer: player.sleepTimer,
             canGoBack: router.canGoBack,
-            canGoForward: router.canGoForward,
             isNowPlayingPresented: router.isNowPlayingPresented,
             panel: presentation.panel,
             isSignedIn: app.session.isSignedIn,
@@ -150,7 +148,7 @@ struct MacCommands: Commands {
 
     // MARK: View
 
-    /// Now Playing and its panels, the current song's album, Back and Forward.
+    /// Now Playing and its panels, the current song's album, and Back.
     @ViewBuilder
     private func viewItems(_ now: MacCommandState.Snapshot, _ t: Localizer) -> some View {
         Button(t(now.isNowPlayingPresented ? "native.mac.player.hideNowPlaying" : "native.mac.player.showNowPlaying")) {
@@ -181,11 +179,6 @@ struct MacCommands: Commands {
         }
         .keyboardShortcut("[")
         .disabled(!now.canGoBack || now.isNowPlayingPresented)
-        Button(t("native.mac.navigation.forward")) {
-            router.goForward()
-        }
-        .keyboardShortcut("]")
-        .disabled(!now.canGoForward || now.isNowPlayingPresented)
         Divider()
     }
 

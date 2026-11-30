@@ -203,8 +203,8 @@ player reaches the Mac too:
   at its bottom.
 - **Toolbar**: the unified window toolbar stands in for the iPad's navigation
   bar, without a background of its own on macOS 26 and later. Page headings are
-  drawn in its band and scroll away, Back and Forward show while there are pages to
-  go to, a page's filter field and actions sit at the trailing end. Search has the
+  drawn in its band and scroll away. Back appears when the section has a previous
+  page. A page's filter field and actions sit at the trailing end. Search has the
   iPad's full-width field over its page (⌘F).
 - **Pages**: the regular-width iPad layouts. Song lists select rows; a
   double-click or Return plays, the right-click menu replaces swipe actions,
@@ -229,7 +229,7 @@ player reaches the Mac too:
   playback state (`AppLifecycleService.didResignActive`) without the iOS
   background transition.
 
-What differs from the iPad: the window buttons and Back/Forward in the toolbar; a
+What differs from the iPad: the window buttons and Back in the toolbar; a
 sidebar that is always docked, with no top tab bar or floating mode when it is
 hidden; library links that push instead of selecting a row; no artwork zoom into
 album and playlist pages; an account menu and a Settings window instead of the

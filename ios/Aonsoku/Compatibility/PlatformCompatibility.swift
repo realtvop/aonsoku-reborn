@@ -372,9 +372,8 @@ extension View {
 // MARK: - Navigation chrome
 
 extension View {
-    /// A page of the main window's stacks. A Mac window's toolbar has Back and
-    /// Forward for every page instead of a stack's own Back button, and the
-    /// page's items at its end.
+    /// A page of the main window's stacks. The Mac toolbar owns Back and
+    /// places the page's items at the trailing end.
     func appStackPage() -> some View {
         #if os(macOS)
         modifier(MacStackPage())

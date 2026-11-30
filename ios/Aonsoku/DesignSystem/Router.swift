@@ -216,8 +216,6 @@ final class Router {
     // Sidebar navigation (`style == .sidebar`).
     var section: SidebarSection = .home
     private(set) var sectionPaths: [SidebarSection: [AppRoute]] = [:]
-    /// Pages left with Back, newest last, for Forward.
-    private(set) var forwardPaths: [SidebarSection: [AppRoute]] = [:]
     /// The settings page a Settings window shows when opened for a specific page.
     var settingsPage: SettingsPage?
     /// Incremented each time `openSettings(_:)` targets a specific page.
@@ -266,7 +264,6 @@ final class Router {
             paths[selectedTab, default: []].append(route)
         case .sidebar:
             sectionPaths[section, default: []].append(route)
-            forwardPaths[section] = nil
         }
     }
 
@@ -296,9 +293,7 @@ final class Router {
 
     // MARK: Sidebar
 
-    /// The selected section's stack, for its `NavigationStack`. Popping
-    /// through it, as the stack's own gestures do, keeps the pages for
-    /// Forward; pushing anything else forgets them.
+    /// The stack for the selected sidebar section.
     var sectionPath: Binding<[AppRoute]> { sectionPath(for: section) }
 
     /// The stack of `section`, for the stack that shows it. SwiftUI also
@@ -307,23 +302,19 @@ final class Router {
     func sectionPath(for section: SidebarSection) -> Binding<[AppRoute]> {
         Binding(
             get: { self.sectionPaths[section] ?? [] },
-            set: { if section == self.section { self.setPath($0, in: section) } }
+            set: { path in
+                guard section == self.section, path != (self.sectionPaths[section] ?? []) else { return }
+                self.sectionPaths[section] = path
+            }
         )
     }
 
     var canGoBack: Bool { !(sectionPaths[section] ?? []).isEmpty }
-    var canGoForward: Bool { !(forwardPaths[section] ?? []).isEmpty }
 
     func goBack() {
-        guard var path = sectionPaths[section], let last = path.popLast() else { return }
+        guard var path = sectionPaths[section], !path.isEmpty else { return }
+        path.removeLast()
         sectionPaths[section] = path
-        forwardPaths[section, default: []].append(last)
-    }
-
-    func goForward() {
-        guard var forward = forwardPaths[section], let next = forward.popLast() else { return }
-        forwardPaths[section] = forward
-        sectionPaths[section, default: []].append(next)
     }
 
     /// Selects `section` at its root, as the iPad's sidebar does: the pages
@@ -333,30 +324,15 @@ final class Router {
     /// to its root.
     func select(section: SidebarSection) {
         guard section != self.section else { return popToRoot() }
-        for section in [self.section, section] {
-            sectionPaths[section] = nil
-            forwardPaths[section] = nil
-        }
+        sectionPaths[self.section] = nil
+        sectionPaths[section] = nil
         self.section = section
     }
 
-    /// Returns the selected section to its root page, keeping the pages for
-    /// Forward.
+    /// Returns the selected section to its root page.
     func popToRoot() {
-        guard let path = sectionPaths[section], !path.isEmpty else { return }
+        guard canGoBack else { return }
         sectionPaths[section] = []
-        forwardPaths[section, default: []].append(contentsOf: path.reversed())
-    }
-
-    private func setPath(_ path: [AppRoute], in section: SidebarSection) {
-        let old = sectionPaths[section] ?? []
-        guard path != old else { return }
-        if path.count < old.count, Array(old.prefix(path.count)) == path {
-            forwardPaths[section, default: []].append(contentsOf: old[path.count...].reversed())
-        } else {
-            forwardPaths[section] = nil
-        }
-        sectionPaths[section] = path
     }
 
     // MARK: Search
@@ -443,9 +419,6 @@ final class Router {
                 sectionPaths[key] = Array(path[..<index])
             }
         }
-        for key in Array(forwardPaths.keys) {
-            forwardPaths[key]?.removeAll(where: isRemoved)
-        }
     }
 
     /// Selecting the selected tab again returns it to its root.
@@ -491,7 +464,6 @@ final class Router {
         lastLibraryTab = .albums
         searchText = ""
         sectionPaths.removeAll()
-        forwardPaths.removeAll()
         section = .home
     }
 }

@@ -4,7 +4,7 @@ import Perception
 import SwiftUI
 
 /// The signed-in Mac window, laid out as a landscape iPad: the sidebar, each
-/// section's own navigation stack with Back and Forward in the toolbar, and
+/// section's own navigation stack with Back in the toolbar, and
 /// the player bar floating over the content, which opens into the
 /// full-window player.
 struct MacMainView: View {
@@ -50,7 +50,7 @@ struct MacMainView: View {
         WithPerceptionTracking {
             // The window's toolbar stays above the full-window player.
             let isCovered = router.isNowPlayingPresented
-            let hasHistory = router.canGoBack || router.canGoForward
+            let canGoBack = router.canGoBack
             NavigationSplitView(columnVisibility: $columnVisibility) {
                 MacSidebar()
                     // The column only takes the width when it is set last.
@@ -71,8 +71,8 @@ struct MacMainView: View {
                 if isCovered {
                     ToolbarItem(placement: .navigation) { MacCloseNowPlayingButton() }
                         .appHideSharedBackground()
-                } else if hasHistory {
-                    ToolbarItem(placement: .navigation) { MacHistoryButtons() }
+                } else if canGoBack {
+                    ToolbarItem(placement: .navigation) { MacBackButton() }
                 }
             }
             .toolbar(removing: .title)
@@ -192,30 +192,20 @@ private struct MacCloseNowPlayingButton: View {
     }
 }
 
-/// Back and Forward through the selected section's pages.
-private struct MacHistoryButtons: View {
+/// Returns to the previous page in the selected section.
+private struct MacBackButton: View {
     @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
 
     var body: some View {
         WithPerceptionTracking {
-            ControlGroup {
-                Button {
-                    router.goBack()
-                } label: {
-                    Label(t("navigation.back"), systemImage: "chevron.backward")
-                }
-                .disabled(!router.canGoBack)
-                .help(t("navigation.back"))
-                Button {
-                    router.goForward()
-                } label: {
-                    Label(t("native.mac.navigation.forward"), systemImage: "chevron.forward")
-                }
-                .disabled(!router.canGoForward)
-                .help(t("native.mac.navigation.forward"))
+            let label = t("navigation.back")
+            Button {
+                router.goBack()
+            } label: {
+                Label(label, systemImage: "chevron.backward")
             }
-            .controlGroupStyle(.navigation)
+            .help(label)
         }
     }
 }

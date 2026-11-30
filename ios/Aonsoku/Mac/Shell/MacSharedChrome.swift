@@ -24,10 +24,9 @@ extension View {
 
 // MARK: - Window toolbar
 
-/// A page's part of the window's toolbar, around its items. Pages draw their
-/// titles themselves: without one, the items would follow Back and Forward
-/// instead of standing at the end. A spacer in the split view's toolbar turns
-/// into an empty button once the window reopens.
+/// A page's part of the window toolbar. Pages draw their own titles, so a
+/// spacer keeps their toolbar items at the trailing end. The page owns the
+/// spacer because one on the split view becomes an empty button after reopening.
 struct MacStackPage: ViewModifier {
     func body(content: Content) -> some View {
         content
@@ -198,9 +197,9 @@ private struct MacPageHeading: ViewModifier {
     /// The height of the window's unified toolbar.
     private static let toolbarHeight: CGFloat = 52
     /// Where the window buttons and the sidebar toggle end while the sidebar
-    /// is hidden, and the width of Back and Forward after them.
+    /// is hidden, and the width of the Back button after them.
     private static let windowControlsEnd: CGFloat = 132
-    private static let historyWidth: CGFloat = 73
+    private static let backButtonWidth: CGFloat = 38
     /// A page's filter field and one button beside it.
     private static let trailingItemsWidth: CGFloat = 268
 
@@ -259,8 +258,8 @@ private struct MacPageHeading: ViewModifier {
     /// On the page's margin, past the toolbar's leading items.
     private func leading(columnLeading: CGFloat) -> CGFloat {
         var itemsEnd = max(columnLeading, Self.windowControlsEnd)
-        if router.canGoBack || router.canGoForward {
-            itemsEnd += 7 + Self.historyWidth
+        if router.canGoBack {
+            itemsEnd += 7 + Self.backButtonWidth
         }
         return max(columnLeading + Layout.margin(sizeClass), itemsEnd + 12)
     }

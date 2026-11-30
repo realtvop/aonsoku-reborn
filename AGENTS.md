@@ -516,16 +516,15 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   files so that both follow.
   The app has one main `Window` scene (`MacWindowID.main`). `Router(style:
   .sidebar)` keeps one stack per `SidebarSection` (Home, Search, the library's
-  categories and the user's playlists) in `sectionPaths`, with pages left by
-  Back kept in `forwardPaths` for Forward; `navigate(to:)` pushes on the selected
-  section and, like the iOS tabs, closes Now Playing. `select(section:)` opens a
+  categories and the user's playlists) in `sectionPaths`. `navigate(to:)` pushes
+  on the selected section and closes Now Playing. `select(section:)` opens a
   section at its root, as the iPad's sidebar does. SwiftUI empties the new
   section's path a moment after a sidebar's selection changed, so a page pushed in
   the same update is lost. `sectionPath(for:)` takes changes for the selected
   section only, since SwiftUI also empties the path of a stack it takes down.
   `Mac/Shell/MacMainView` is a `NavigationSplitView` of
   `MacSidebar` and the selected section's `NavigationStack` (system Back hidden
-  by `appStackPage`, Back/Forward in the toolbar while there are pages to go to),
+  by `appStackPage`, Back in the toolbar while the section has a previous page),
   under the shared `nowPlayingPresentation`. Featured album cards and shared
   album tiles push through `Router.navigate(to:)` on macOS so the toolbar
   sees their navigation history. The size class is
@@ -684,7 +683,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   downloads, Now Playing and the media keys, the coordination platform name,
   sleep/wake and network changes, the playback position through reloads and
   quitting) lives in `AonsokuKit` and is described with its seams below.
-  Differences from the iPad: the window buttons and Back/Forward in the toolbar,
+  Differences from the iPad: the window buttons and Back in the toolbar,
   a sidebar that is always docked, with no top tab bar or floating mode when it
   is hidden, library links that push instead of selecting a row, no artwork zoom
   into album and playlist pages, an account menu and a Settings window instead of
