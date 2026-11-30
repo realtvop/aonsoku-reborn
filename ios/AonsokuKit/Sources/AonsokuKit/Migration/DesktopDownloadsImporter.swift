@@ -87,8 +87,8 @@ public struct DesktopImportResult: Equatable, Sendable {
 public enum DesktopImportError: Error, Equatable, Sendable {
     /// This platform has no desktop app data.
     case unavailable
-    /// The folder is missing or this app may not read it (a sandboxed app
-    /// cannot read another app's `Application Support` folder).
+    /// The folder is missing or this app may not read it (a sandboxed app can
+    /// read the desktop app's default folder and those the user chose).
     case sourceUnreadable
     /// The chosen folder is this app's own cache.
     case sourceIsDestination

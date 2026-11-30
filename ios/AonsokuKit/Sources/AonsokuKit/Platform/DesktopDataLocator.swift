@@ -3,7 +3,7 @@ import Foundation
 import Darwin
 #endif
 
-/// Where the Electron desktop app (Aonsoku Desktop) keeps its downloads.
+/// Where the Electron desktop app (Aonsoku Desktop) keeps its data.
 ///
 /// The folder is only ever read: nothing in AonsokuKit creates, changes,
 /// moves or deletes anything below `directory`.
@@ -74,10 +74,11 @@ public enum DesktopDataLocator {
             .appendingPathComponent("Application Support", isDirectory: true)
     }
 
-    /// The place to look without asking: the desktop app's own folder.
+    /// The place to look without asking: the desktop app's own folder. The Mac
+    /// app's sandbox lets it read that folder and no other.
     ///
-    /// A sandboxed app cannot read it, so a scan there fails with
-    /// `DesktopImportError.sourceUnreadable` and the user picks the folder.
+    /// Nil in a debug run over scratch data that names no scratch desktop app:
+    /// it must not touch the real one.
     public static func defaultLocation(
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> DesktopDataLocation? {
@@ -89,6 +90,9 @@ public enum DesktopDataLocator {
                 isPicked: false
             )
         }
+        #if os(macOS)
+        if environment[PlatformStorage.dataRootVariable]?.isEmpty == false { return nil }
+        #endif
         #endif
         guard let support = applicationSupportDirectory else { return nil }
         return location(

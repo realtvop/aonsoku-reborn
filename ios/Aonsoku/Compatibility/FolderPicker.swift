@@ -5,7 +5,8 @@ import AppKit
 #endif
 
 /// The system's folder chooser, for the one place a sandboxed Mac app has to
-/// ask: Aonsoku Desktop's data folder lives outside the app's container.
+/// ask: Aonsoku Desktop's data in another folder than its default one, the
+/// only folder outside its container the app may read by itself.
 ///
 /// The panel runs in the system's process, and the URL it returns carries read
 /// access for this session only (`files.user-selected.read-only`). Nothing is

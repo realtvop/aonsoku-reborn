@@ -965,6 +965,18 @@ final class DesktopDataLocatorTests: XCTestCase {
         #endif
     }
 
+    #if DEBUG
+    func testScratchDataRootRequiresAnExplicitDesktopOverride() throws {
+        let world = try ImportWorld(self)
+        var environment = [PlatformStorage.dataRootVariable: world.parent.path]
+        XCTAssertNil(DesktopDataLocator.defaultLocation(environment: environment))
+
+        environment[DesktopDataLocator.overrideVariable] = world.electron.root.path
+        XCTAssertEqual(DesktopDataLocator.defaultLocation(environment: environment)?.directory.path,
+                       world.electron.root.path)
+    }
+    #endif
+
     func testPickingEitherTheDataFolderOrItsDownloadsFolder() throws {
         let data = URL(fileURLWithPath: "/tmp/picked/Aonsoku", isDirectory: true)
         let fromData = try XCTUnwrap(DesktopDataLocator.location(forPicked: data))

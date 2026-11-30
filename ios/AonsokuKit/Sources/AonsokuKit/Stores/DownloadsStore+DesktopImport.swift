@@ -33,9 +33,9 @@ extension DownloadsStore {
         PlatformStorage.supportsDesktopDownloadsImport
     }
 
-    /// Looks at the desktop app's own folder without asking the user. A
-    /// sandboxed app may not read it: the state is then `.unreadable` and the
-    /// user chooses the folder.
+    /// Looks at the desktop app's own folder without asking the user. When it
+    /// is not there or cannot be read the state is `.unreadable` and the user
+    /// chooses the folder.
     public func refreshDesktopDownloads() async {
         guard Self.supportsDesktopImport, !desktopImport.isBusy else { return }
         guard let location = desktopLocator() else {
