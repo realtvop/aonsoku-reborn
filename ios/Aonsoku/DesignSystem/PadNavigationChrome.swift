@@ -92,8 +92,11 @@ extension View {
         modifier(PadListNavigationChrome(title: title, displayMode: displayMode))
     }
 
-    func padSidebarPageHeading(_ title: String) -> some View {
-        modifier(PadSidebarPageHeading(title: title))
+    /// The page's large title, beside `trailingItems` groups of buttons. It
+    /// scrolls away with the page. `keepsTitle` then leaves a small one in the
+    /// middle of the bar, where the rows below fade out.
+    func padSidebarPageHeading(_ title: String, trailingItems: Int = 1, keepsTitle: Bool = false) -> some View {
+        modifier(PadSidebarPageHeading(title: title, trailingItems: trailingItems, keepsTitle: keepsTitle))
     }
 
     func padPageTitle(_ title: String?) -> some View {
@@ -138,6 +141,10 @@ private struct PadListNavigationChrome: ViewModifier {
 
 private struct PadSidebarPageHeading: ViewModifier {
     let title: String
+    let trailingItems: Int
+    let keepsTitle: Bool
+    @Environment(\.pinnedTopBarHeight) private var pinnedBarHeight
+    @Environment(\.themeContext) private var theme
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
     @Environment(Router.self) private var router: Router?
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -171,29 +178,66 @@ private struct PadSidebarPageHeading: ViewModifier {
                 !$0.currentPath.isEmpty || $0.canReturnFromSidebarTab($0.selectedTab)
             } ?? false
             GeometryReader { geometry in
+                let frame = geometry.frame(in: .global)
                 let height = band.map { $0.upperBound - $0.lowerBound } ?? 54
-                let top = band.map { $0.lowerBound - geometry.frame(in: .global).minY } ?? -height
-                let leadingInset = max(0, geometry.safeAreaInsets.leading - geometry.frame(in: .global).minX)
-                if scrollDistance < height {
-                    Text(title)
-                        .displayFont(.largeTitle)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.5)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .frame(height: height, alignment: .leading)
-                        .pageMargins()
-                        .padding(.leading, leadingInset + (hasBackButton ? 52 : 0))
-                        .padding(.trailing, 72)
-                        .offset(y: -scrollDistance)
-                        .frame(height: height, alignment: .topLeading)
-                        .clipped()
-                        .offset(y: top)
-                        .accessibilityAddTraits(.isHeader)
+                let top = band.map { $0.lowerBound - frame.minY } ?? -height - pinnedBarHeight
+                let leadingInset = max(0, geometry.safeAreaInsets.leading - frame.minX)
+                let trailingPadding = 72 + CGFloat(trailingItems - 1) * 56
+                ZStack(alignment: .topLeading) {
+                    if keepsTitle, scrollDistance > 0 {
+                        fade
+                            .frame(height: frame.minY + top + height + pinnedBarHeight)
+                            .padding(.leading, leadingInset)
+                            .offset(y: -frame.minY)
+                            .opacity(min(1, scrollDistance / height))
+                    }
+                    if scrollDistance < height {
+                        Text(title)
+                            .displayFont(.largeTitle)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.5)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(height: height, alignment: .leading)
+                            .pageMargins()
+                            .padding(.leading, leadingInset + (hasBackButton ? 52 : 0))
+                            .padding(.trailing, trailingPadding)
+                            .offset(y: -scrollDistance)
+                            .frame(height: height, alignment: .topLeading)
+                            .clipped()
+                            .offset(y: top)
+                            .accessibilityAddTraits(.isHeader)
+                    } else if keepsTitle {
+                        Text(title)
+                            .displayFont(.inline)
+                            .lineLimit(1)
+                            .padding(.horizontal, trailingPadding)
+                            .frame(maxWidth: .infinity)
+                            .padding(.leading, leadingInset)
+                            .frame(height: height)
+                            .offset(y: top)
+                            .accessibilityAddTraits(.isHeader)
+                    }
                 }
             }
             .allowsHitTesting(false)
         }
+    }
+
+    /// Stands in for the top edge effect, which is off beside the sidebar,
+    /// behind the small title and the bar below it.
+    private var fade: some View {
+        let page = ThemeColor.page.color(in: theme.palette)
+        return LinearGradient(
+            stops: [
+                Gradient.Stop(color: page.opacity(0.95), location: 0),
+                Gradient.Stop(color: page.opacity(0.85), location: 0.6),
+                Gradient.Stop(color: page.opacity(0), location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .accessibilityHidden(true)
     }
 }
 

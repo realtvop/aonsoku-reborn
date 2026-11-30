@@ -177,17 +177,20 @@ extension View {
             .padTransparentNavigationChrome(suppressesTitle: true)
     }
 
-    func padSidebarPageHeading(_ title: String) -> some View {
-        modifier(MacPageHeading(title: title))
+    func padSidebarPageHeading(_ title: String, trailingItems: Int = 1, keepsTitle: Bool = false) -> some View {
+        modifier(MacPageHeading(title: title, trailingItems: trailingItems, keepsTitle: keepsTitle))
     }
 
     func padPageTitle(_ title: String?) -> some View { self }
 }
 
 /// A page's large title between the toolbar's items, where the iPad draws it
-/// beside its sidebar. It scrolls away with the page.
+/// beside its sidebar. It scrolls away with the page, or stays as a small title
+/// on a page that keeps it.
 private struct MacPageHeading: ViewModifier {
     let title: String
+    let trailingItems: Int
+    let keepsTitle: Bool
 
     @Environment(Router.self) private var router
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -199,8 +202,9 @@ private struct MacPageHeading: ViewModifier {
     /// Leading clearance while the split view lays out the detail column.
     private static let windowControlsEnd: CGFloat = 132
     private static let backButtonWidth: CGFloat = 38
-    /// A page's filter field and one button beside it.
-    private static let trailingItemsWidth: CGFloat = 268
+    /// A page's filter field, and each button beside it.
+    private static let filterFieldWidth: CGFloat = 220
+    private static let trailingItemWidth: CGFloat = 48
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
@@ -232,6 +236,8 @@ private struct MacPageHeading: ViewModifier {
                             .frame(height: height)
                             .accessibilityHidden(true)
                     }
+                    let leadingPadding = leading(columnLeading: frame.minX) - frame.minX
+                    let trailingPadding = Self.filterFieldWidth + CGFloat(trailingItems) * Self.trailingItemWidth
                     if scrollDistance < height {
                         Text(title)
                             .displayFont(.largeTitle)
@@ -240,11 +246,20 @@ private struct MacPageHeading: ViewModifier {
                             .multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .frame(height: height, alignment: .leading)
-                            .padding(.leading, leading(columnLeading: frame.minX) - frame.minX)
-                            .padding(.trailing, Self.trailingItemsWidth)
+                            .padding(.leading, leadingPadding)
+                            .padding(.trailing, trailingPadding)
                             .offset(y: -scrollDistance)
                             .frame(height: height, alignment: .topLeading)
                             .clipped()
+                            .accessibilityAddTraits(.isHeader)
+                    } else if keepsTitle {
+                        Text(title)
+                            .displayFont(.inline)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(height: height)
+                            .padding(.leading, leadingPadding)
+                            .padding(.trailing, trailingPadding)
                             .accessibilityAddTraits(.isHeader)
                     }
                 }

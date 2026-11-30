@@ -204,9 +204,10 @@ player reaches the Mac too:
   and 320 points.
 - **Toolbar**: the unified window toolbar stands in for the iPad's navigation
   bar, without a background of its own on macOS 26 and later. Page headings are
-  drawn in its band and scroll away. Back appears when the section has a previous
-  page. A page's filter field and actions sit at the trailing end. Search has the
-  iPad's full-width field over its page (⌘F).
+  drawn in its band and scroll away, or shrink on the library's lists. Back
+  appears when the section has a previous page. A page's filter field and actions
+  sit at the trailing end. Search has the iPad's full-width field over its page
+  (⌘F).
 - **Trackpad**: swipe two fingers inward from the detail column's leading edge
   to go back. The page follows the swipe and springs back on cancellation.
   A swipe can also start elsewhere in the column where there is no horizontal
@@ -422,7 +423,8 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   heading aligns on first open). Its position follows the scroll offset and it
   takes no space in the scroll layout when sidebar visibility changes. Pages that
   filter their own list keep a full-width search field below the bar
-  (`appFilterField`).
+  (`appFilterField`), and, once the heading is out of view, a small centered
+  title over a fade of the page color (`keepsTitle`).
   Account access moves to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
   iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses

@@ -288,6 +288,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `UINavigationBar` frame and normalizes transient top-bar offsets so the
   heading aligns on first open). The heading follows the scroll offset
   out of view without changing the scroll layout when sidebar visibility changes.
+  `padSidebarPageHeading` leaves room for `trailingItems` groups of buttons. With
+  `keepsTitle` a small centered title follows, over a fade of the page color
+  that stands in for the edge effect behind the bar and a pinned field.
   At regular iPad width, Search shows a full-width search field with no page
   heading.
   Account access moves to
@@ -557,7 +560,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   The unified window toolbar stands in for the iPad's navigation bar.
   `padSidebarPageHeading` (`MacPageHeading` in `Mac/Shell/MacSharedChrome`) draws
   a page's large title in the toolbar's 52-point band, after its leading items,
-  and lets it scroll away. SwiftUI content there gets no clicks and stays under
+  and lets it scroll away, or makes it a small title on a page with `keepsTitle`.
+  SwiftUI content there gets no clicks and stays under
   the toolbar's items. The toolbar's own title is removed, a `Spacer` item of each
   page (`appStackPage`; one in the split view's toolbar is an empty button once the
   window reopens) keeps its items at the trailing end, and the toolbar can be
