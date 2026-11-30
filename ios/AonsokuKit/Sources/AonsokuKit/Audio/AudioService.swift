@@ -2325,70 +2325,37 @@ public final class AudioService: NSObject, @unchecked Sendable {
         )
     }
 
+    /// Takes over the queue another app left on this device, paused where it
+    /// was, as a relaunch would restore it. Does nothing once a queue is
+    /// active here.
+    @discardableResult
+    func adoptPlaybackState(_ state: PlaybackPersistState) -> Bool {
+        guard !state.contextSongs.isEmpty, !stateQueue.sync(execute: { isQueueActive }) else {
+            return false
+        }
+        do {
+            try persistence.repository.save(state)
+        } catch {
+            NativeLogger.shared.warn(
+                "Failed to save the adopted queue: \(error.localizedDescription)",
+                source: "AudioService"
+            )
+            return false
+        }
+        restorePlaybackState(state)
+        return true
+    }
+
     private func migrateFromLegacyQueueState() -> PlaybackPersistState? {
         guard let json = try? databaseManager.dbPool.read({ db in
             try String.fetchOne(
                 db,
                 sql: "SELECT stateJson FROM queueState WHERE key = 'current'"
             )
-        }),
-              let data = json.data(using: .utf8),
-              let raw = try? JSONSerialization.jsonObject(with: data)
-                as? [String: Any],
-              let contextQueue = raw["contextQueue"] as? [String: Any],
-              let songsArray = contextQueue["songs"] as? [[String: Any]],
-              !songsArray.isEmpty else {
+        }) else {
             return nil
         }
-
-        let songs = songsArray.map(legacySongToQueueSong)
-        let currentIndex = contextQueue["currentIndex"] as? Int ?? 0
-        let userQueue = raw["userQueue"] as? [String: Any]
-        let userSongs = (userQueue?["songs"] as? [[String: Any]] ?? [])
-            .map(legacySongToQueueSong)
-        let originalContextSongs = (
-            raw["originalContextSongs"] as? [[String: Any]] ?? []
-        ).map(legacySongToQueueSong)
-        let originalUserSongs = (
-            raw["originalUserSongs"] as? [[String: Any]] ?? []
-        ).map(legacySongToQueueSong)
-        let playedHistory = (
-            raw["playedUserQueueHistory"] as? [[String: Any]] ?? []
-        ).map(legacySongToQueueSong)
-
-        var sourceId: QueueSourceId?
-        if let source = contextQueue["sourceId"] as? [String: Any],
-           let type = source["type"] as? String,
-           let id = source["id"] as? String {
-            sourceId = QueueSourceId(type: type, id: id)
-        }
-
-        var state = PlaybackPersistState(from: queueEngine, currentTime: 0)
-        state.contextSongs = songs
-        state.currentIndex = currentIndex
-        state.userQueue = userSongs
-        state.originalContextSongs = originalContextSongs
-        state.originalUserSongs = originalUserSongs
-        state.isShuffleActive = raw["isShuffleActive"] as? Bool ?? false
-        state.isInUserQueue = raw["isInUserQueue"] as? Bool ?? false
-        state.shuffleHistory = raw["shuffleHistory"] as? [String] ?? []
-        state.shuffleStartHistory = raw["shuffleStartHistory"] as? [String] ?? []
-        state.playedUserQueueHistory = playedHistory
-        state.sourceId = sourceId
-        state.sourceName = contextQueue["sourceName"] as? String
-        state.loopState = "off"
-        state.currentTime = 0
-        return state
-    }
-
-    private func legacySongToQueueSong(_ dictionary: [String: Any]) -> QueueSong {
-        let id = dictionary["id"] as? String ?? ""
-        var song = dictionary
-        song["streamUrl"] = LibraryMediaReference(songID: id).urlString
-        if song["coverArtId"] == nil, let coverArt = song["coverArt"] as? String {
-            song["coverArtId"] = coverArt
-        }
-        return QueueSong(from: song)
+        return PlaybackPersistState(webQueue: Data(json.utf8))
     }
 
     private func setupPersistence() {
