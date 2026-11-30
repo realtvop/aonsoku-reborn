@@ -379,7 +379,11 @@ public final class PlayerStore {
         let generation = selectionGeneration
         do {
             let page = try await repository.songs(
-                SongListQuery(scope: .artist(id: id, name: name)),
+                SongListQuery(
+                    scope: .artist(id: id, name: name),
+                    sort: .recentlyAdded,
+                    ascending: false
+                ),
                 offset: 0,
                 limit: 10_000
             )

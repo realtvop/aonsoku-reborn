@@ -60,6 +60,10 @@ public final class LibraryRepository: @unchecked Sendable {
 
     // MARK: - Lists
 
+    /// The longest page to ask for. A list that needs all of its items at
+    /// once, such as one grouped by letter, loads pages of this size.
+    public static let wholeList = Int(Int32.max)
+
     /// Albums for a list screen. Sort and direction follow the web
     /// `sortMap`: newest and recent descending, byYear newest first unless
     /// `newestFirst` is false, random shuffled. `.search` matches every word.
@@ -68,13 +72,40 @@ public final class LibraryRepository: @unchecked Sendable {
         offset: Int,
         limit: Int
     ) async throws -> LibraryPage<Album> {
-        if isLocalReady {
-            return try localAlbums(filter, offset: offset, limit: limit)
-        }
-        return try await serverAlbums(filter, offset: offset, limit: limit)
+        try await albums(AlbumListQuery(filter: filter), offset: offset, limit: limit)
     }
 
-    /// Artists by name. `starredOnly` lists favorite artists.
+    /// Albums for a list screen that can be searched and reversed. Before
+    /// the first sync the server searches by relevance and only reverses
+    /// release years.
+    public func albums(
+        _ query: AlbumListQuery,
+        offset: Int,
+        limit: Int
+    ) async throws -> LibraryPage<Album> {
+        if isLocalReady {
+            return try localAlbums(query, offset: offset, limit: limit)
+        }
+        return try await serverAlbums(query, offset: offset, limit: limit)
+    }
+
+    /// The songs of `albums`, album by album, until there are `limit`.
+    public func songs(ofAlbums albums: [Album], limit: Int) async throws -> [Song] {
+        let isLocalReady = isLocalReady
+        var songs: [Song] = []
+        for album in albums where songs.count < limit {
+            try Task.checkCancellation()
+            if isLocalReady, let cached = await cachedAlbum(id: album.id) {
+                songs += cached.songs
+            } else {
+                songs += try await self.album(id: album.id).songs
+            }
+        }
+        return Array(songs.prefix(limit))
+    }
+
+    /// Artists by name. `starredOnly` lists favorite artists, the latest
+    /// favorite first.
     public func artists(
         search: String = "",
         starredOnly: Bool = false,
@@ -82,24 +113,28 @@ public final class LibraryRepository: @unchecked Sendable {
         limit: Int
     ) async throws -> LibraryPage<Artist> {
         if isLocalReady {
-            let page = try library.artists(
-                limit: limit,
-                offset: offset,
-                filter: LibraryArtistFilter(
-                    search: search,
-                    starredOnly: starredOnly,
-                    sortBy: starredOnly ? "starredAt" : "name",
-                    sortOrder: starredOnly ? "desc" : "asc"
-                )
-            )
-            return page.map(\.mediaValue)
+            if starredOnly {
+                return try library.artists(
+                    limit: limit,
+                    offset: offset,
+                    filter: LibraryArtistFilter(
+                        search: search,
+                        starredOnly: true,
+                        sortBy: "starredAt",
+                        sortOrder: "desc"
+                    )
+                ).map(\.mediaValue)
+            }
+            let all = try library.artists(
+                limit: Int.max,
+                filter: LibraryArtistFilter(search: search)
+            ).items.map(\.mediaValue)
+            return LibraryOrder.artists(all).page(offset: offset, limit: limit)
         }
 
         let all = try await (starredOnly ? api.starred().artists : api.artists())
-        let filtered = all
-            .filter { search.matchesEveryWord(in: [$0.name]) }
-            .sorted { $0.name.localizedAscending($1.name) }
-        return filtered.page(offset: offset, limit: limit)
+        let filtered = all.filter { search.matchesEveryWord(in: [$0.name]) }
+        return LibraryOrder.artists(filtered).page(offset: offset, limit: limit)
     }
 
     public func songs(
@@ -349,60 +384,68 @@ public final class LibraryRepository: @unchecked Sendable {
 }
 
 private extension LibraryRepository {
+    /// The most items a server is asked for at a time (Subsonic's own limit).
+    static let serverPageLimit = 500
+
     var isLocalReady: Bool { library.availability().available }
 
     func localAlbums(
-        _ filter: AlbumListFilter,
+        _ query: AlbumListQuery,
         offset: Int,
         limit: Int
     ) throws -> LibraryPage<Album> {
-        if case let .search(text) = filter, SearchHelper.tokenize(text).isEmpty {
+        if case let .search(text) = query.filter, SearchHelper.tokenize(text).isEmpty {
             return LibraryPage(items: [], total: 0, hasMore: false)
         }
-        let localFilter: LibraryAlbumFilter
-        switch filter {
+        var localFilter = LibraryAlbumFilter(search: query.search)
+        // Lists by name are ordered here: the database compares bytes, which
+        // would split a letter's group.
+        var isByName = false
+        var isByArtist = false
+        var isDescending = false
+        switch query.filter {
         case .alphabeticalByName:
-            localFilter = LibraryAlbumFilter(sortBy: "name", sortOrder: "asc")
+            isByName = true
         case .alphabeticalByArtist:
-            localFilter = LibraryAlbumFilter(sortBy: "artist", sortOrder: "asc")
+            isByName = true
+            isByArtist = true
         case .recentlyAdded:
-            localFilter = LibraryAlbumFilter(sortBy: "created", sortOrder: "desc")
+            localFilter.sortBy = "created"
+            isDescending = true
         case .recentlyPlayed:
-            localFilter = LibraryAlbumFilter(sortBy: "played", sortOrder: "desc")
+            localFilter.sortBy = "played"
+            isDescending = true
         case .mostPlayed:
-            localFilter = LibraryAlbumFilter(sortBy: "playCount", sortOrder: "desc")
+            localFilter.sortBy = "playCount"
+            isDescending = true
         case .random:
-            localFilter = LibraryAlbumFilter(sortBy: "random")
+            localFilter.sortBy = "random"
         case .favorites:
-            localFilter = LibraryAlbumFilter(
-                starredOnly: true,
-                sortBy: "starredAt",
-                sortOrder: "desc"
-            )
+            localFilter.starredOnly = true
+            localFilter.sortBy = "starredAt"
+            isDescending = true
         case let .byYear(newestFirst):
-            localFilter = LibraryAlbumFilter(
-                sortBy: "year",
-                sortOrder: newestFirst ? "desc" : "asc"
-            )
+            localFilter.sortBy = "year"
+            isDescending = newestFirst
         case let .byGenre(name):
-            localFilter = LibraryAlbumFilter(
-                genre: name,
-                sortBy: "name",
-                sortOrder: "asc"
-            )
+            localFilter.genre = name
+            isByName = true
         case let .discography(artistId):
-            localFilter = LibraryAlbumFilter(
-                artistId: artistId,
-                sortBy: "year",
-                sortOrder: "desc"
-            )
+            localFilter.artistId = artistId
+            localFilter.sortBy = "year"
+            isDescending = true
         case let .search(text):
-            localFilter = LibraryAlbumFilter(
-                search: text,
-                sortBy: "name",
-                sortOrder: "asc"
-            )
+            localFilter.search = text
+            isByName = true
         }
+        isDescending = isDescending != query.isReversed
+        if isByName {
+            let all = try library.albums(limit: Int.max, filter: localFilter)
+                .items.map(\.mediaValue)
+            return LibraryOrder.albums(all, byArtist: isByArtist, ascending: !isDescending)
+                .page(offset: offset, limit: limit)
+        }
+        localFilter.sortOrder = isDescending ? "desc" : "asc"
         return try library.albums(
             limit: limit,
             offset: offset,
@@ -411,14 +454,22 @@ private extension LibraryRepository {
     }
 
     func serverAlbums(
-        _ filter: AlbumListFilter,
+        _ query: AlbumListQuery,
         offset: Int,
         limit: Int
     ) async throws -> LibraryPage<Album> {
+        var filter = query.filter
+        if !SearchHelper.tokenize(query.search).isEmpty {
+            filter = .search(query.search)
+        } else if case let .byYear(newestFirst) = filter {
+            filter = .byYear(newestFirst: newestFirst != query.isReversed)
+        }
+        let pageLimit = min(limit, Self.serverPageLimit)
         switch filter {
         case let .discography(artistId):
             let detail = try await api.artist(id: artistId)
-            return detail.albums.sorted(by: Self.albumYearOrder).page(
+            let albums = detail.albums.sorted(by: Self.albumYearOrder)
+            return (query.isReversed ? albums.reversed() : albums).page(
                 offset: offset,
                 limit: limit
             )
@@ -426,8 +477,8 @@ private extension LibraryRepository {
             guard !SearchHelper.tokenize(text).isEmpty else {
                 return LibraryPage(items: [], total: 0, hasMore: false)
             }
-            let result = try await api.search(text, page: .albums(count: limit, offset: offset))
-            return result.albums.serverPage(offset: offset, limit: limit)
+            let result = try await api.search(text, page: .albums(count: pageLimit, offset: offset))
+            return result.albums.serverPage(offset: offset, limit: pageLimit)
         default:
             let request: (AlbumListType, Int?, Int?, String?)
             switch filter {
@@ -456,13 +507,13 @@ private extension LibraryRepository {
             }
             let items = try await api.albumList(
                 request.0,
-                size: limit,
+                size: pageLimit,
                 offset: offset,
                 fromYear: request.1,
                 toYear: request.2,
                 genre: request.3
             )
-            return items.serverPage(offset: offset, limit: limit)
+            return items.serverPage(offset: offset, limit: pageLimit)
         }
     }
 
@@ -488,26 +539,28 @@ private extension LibraryRepository {
                 .map(\.mediaValue)
                 .filter { $0.artistId == id || $0.albumId.map(albumIds.contains) == true }
                 .filter { query.search.matchesEveryWord(in: [$0.title, $0.artist, $0.album]) }
-                .sorted { Self.songOrder($0, $1, query: query) }
-            return songs.page(offset: offset, limit: limit)
+            return LibraryOrder.songs(songs, by: query.sort, ascending: query.ascending)
+                .page(offset: offset, limit: limit)
         }
 
-        var filter = LibrarySongFilter(
-            search: query.search,
-            sortBy: query.sort.localSort,
-            sortOrder: query.ascending ? "asc" : "desc"
-        )
+        var filter = LibrarySongFilter(search: query.search)
         switch query.scope {
         case .all: break
         case .favorites: filter.starredOnly = true
         case let .genre(name): filter.genre = name
         case .artist, .album: break
         }
-        return try library.songs(
-            limit: limit,
-            offset: offset,
-            filter: filter
-        ).map(\.mediaValue)
+        // The newest songs come page by page out of the database. The other
+        // orders it cannot give: it compares the bytes of names, and leaves
+        // songs that are equal in any order.
+        if query.sort == .recentlyAdded {
+            filter.sortBy = "created"
+            filter.sortOrder = query.ascending ? "asc" : "desc"
+            return try library.songs(limit: limit, offset: offset, filter: filter).map(\.mediaValue)
+        }
+        let songs = try library.songs(limit: Int.max, filter: filter).items.map(\.mediaValue)
+        return LibraryOrder.songs(songs, by: query.sort, ascending: query.ascending)
+            .page(offset: offset, limit: limit)
     }
 
     func serverSongs(
@@ -517,11 +570,12 @@ private extension LibraryRepository {
     ) async throws -> LibraryPage<Song> {
         let values: [Song]
         let isKnownTotal: Bool
+        let pageLimit = min(limit, Self.serverPageLimit)
         switch query.scope {
         case .all:
             let search = query.search.trimmingCharacters(in: .whitespacesAndNewlines)
             let text = search.isEmpty ? buildAllSongsQuery(serverType: serverType() ?? "") : search
-            values = try await api.search(text, page: .songs(count: limit, offset: offset)).songs
+            values = try await api.search(text, page: .songs(count: pageLimit, offset: offset)).songs
             isKnownTotal = false
         case .favorites:
             values = try await api.starred().songs
@@ -539,16 +593,16 @@ private extension LibraryRepository {
                 .filter { query.search.matchesEveryWord(in: [$0.title, $0.artist, $0.album]) }
             return songs.page(offset: offset, limit: limit)
         case let .genre(name):
-            values = try await api.songsByGenre(name, count: limit, offset: offset)
+            values = try await api.songsByGenre(name, count: pageLimit, offset: offset)
             isKnownTotal = false
         }
 
-        let sorted = values
+        let matches = values
             .filter { query.search.matchesEveryWord(in: [$0.title, $0.artist, $0.album]) }
-            .sorted { Self.songOrder($0, $1, query: query) }
+        let sorted = LibraryOrder.songs(matches, by: query.sort, ascending: query.ascending)
         return isKnownTotal
             ? sorted.page(offset: offset, limit: limit)
-            : sorted.serverPage(offset: offset, limit: limit)
+            : sorted.serverPage(offset: offset, limit: pageLimit)
     }
 
     func detail<T: Sendable>(
@@ -608,17 +662,6 @@ private extension LibraryRepository {
         return Array(albums.prefix(size))
     }
 
-    static func songOrder(_ lhs: Song, _ rhs: Song, query: SongListQuery) -> Bool {
-        let comparison: ComparisonResult = switch query.sort {
-        case .recentlyAdded:
-            (lhs.created ?? .distantPast).compare(rhs.created ?? .distantPast)
-        case .title: lhs.title.localizedComparison(rhs.title)
-        case .artist: lhs.artist.localizedComparison(rhs.artist)
-        case .album: lhs.album.localizedComparison(rhs.album)
-        }
-        return query.ascending ? comparison == .orderedAscending : comparison == .orderedDescending
-    }
-
     static func albumYearOrder(_ lhs: Album, _ rhs: Album) -> Bool {
         if (lhs.year ?? 0) != (rhs.year ?? 0) { return (lhs.year ?? 0) > (rhs.year ?? 0) }
         return lhs.name.localizedAscending(rhs.name)
@@ -629,17 +672,6 @@ private extension LibraryRepository {
             return (lhs.changed ?? .distantPast) > (rhs.changed ?? .distantPast)
         }
         return lhs.name.localizedAscending(rhs.name)
-    }
-}
-
-private extension SongSort {
-    var localSort: String {
-        switch self {
-        case .recentlyAdded: "created"
-        case .title: "title"
-        case .artist: "artist"
-        case .album: "album"
-        }
     }
 }
 

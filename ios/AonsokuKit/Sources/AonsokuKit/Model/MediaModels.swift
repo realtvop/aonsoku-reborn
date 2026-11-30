@@ -665,19 +665,61 @@ public enum AlbumListFilter: Hashable, Sendable {
     case search(String)
 }
 
-/// Song list order. Matches the web songs list (`SongsOrderByOptions`).
+/// An album list request: which albums and in what order, and an optional
+/// search among them.
+public struct AlbumListQuery: Hashable, Sendable {
+    public var filter: AlbumListFilter
+    /// Words that must all match the album's name or artist; empty for none.
+    public var search: String
+    /// Lists the albums the other way round than the filter does: from Z to
+    /// A, or the oldest first.
+    public var isReversed: Bool
+
+    public init(filter: AlbumListFilter, search: String = "", isReversed: Bool = false) {
+        self.filter = filter
+        self.search = search
+        self.isReversed = isReversed
+    }
+}
+
+/// Song list order.
 public enum SongSort: String, Hashable, Sendable, CaseIterable {
-    case recentlyAdded
     case title
+    case recentlyAdded
     case artist
     case album
+    case genre
+    case duration
+    case favorite
+    case playCount
 
     public var labelKey: String {
         switch self {
+        case .title: "table.columns.title"
         case .recentlyAdded: "songs.sort.lastAdded"
-        case .title: "songs.sort.title"
-        case .artist: "songs.sort.artist"
-        case .album: "songs.sort.album"
+        case .artist: "table.columns.artist"
+        case .album: "table.columns.album"
+        case .genre: "table.columns.genres"
+        case .duration: "table.columns.duration"
+        case .favorite: "table.columns.favorite"
+        case .playCount: "table.columns.plays"
+        }
+    }
+
+    /// Whether the list goes by names, whose first letters group it.
+    public var isAlphabetical: Bool {
+        switch self {
+        case .title, .artist, .album, .genre: true
+        case .recentlyAdded, .duration, .favorite, .playCount: false
+        }
+    }
+
+    /// The direction a list starts in: names from A to Z, favorites on top,
+    /// and the newest and most played songs first.
+    public var startsAscending: Bool {
+        switch self {
+        case .title, .artist, .album, .genre, .duration, .favorite: true
+        case .recentlyAdded, .playCount: false
         }
     }
 }
@@ -701,8 +743,8 @@ public struct SongListQuery: Hashable, Sendable {
     public init(
         scope: Scope = .all,
         search: String = "",
-        sort: SongSort = .recentlyAdded,
-        ascending: Bool = false
+        sort: SongSort = .title,
+        ascending: Bool = true
     ) {
         self.scope = scope
         self.search = search

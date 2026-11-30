@@ -54,6 +54,42 @@ final class LibraryRepositoryTests: XCTestCase {
         XCTAssertTrue(emptySearch.items.isEmpty)
     }
 
+    func testAlbumQueriesSearchAndReverseAnOrder() async throws {
+        let fixture = try LibraryFixture()
+        let repository = fixture.repository()
+
+        let reversed = try await repository.albums(
+            AlbumListQuery(filter: .alphabeticalByName, isReversed: true),
+            offset: 0,
+            limit: LibraryRepository.wholeList
+        )
+        let oldest = try await repository.albums(
+            AlbumListQuery(filter: .recentlyAdded, isReversed: true),
+            offset: 0,
+            limit: 10
+        )
+        let found = try await repository.albums(
+            AlbumListQuery(filter: .recentlyAdded, search: "zed"),
+            offset: 0,
+            limit: 10
+        )
+        XCTAssertEqual(reversed.items.map(\.id), ["a3", "a1", "a2"])
+        XCTAssertFalse(reversed.hasMore)
+        XCTAssertEqual(oldest.items.map(\.id), ["a1", "a3", "a2"])
+        XCTAssertEqual(found.items.map(\.id), ["a1"])
+
+        let songs = try await repository.songs(ofAlbums: reversed.items, limit: 2)
+        XCTAssertEqual(songs.map(\.id), ["s3", "s2"])
+    }
+
+    func testNamesAreListedUnderLetters() {
+        XCTAssertEqual(LibraryIndex.letter(for: "alpha"), "A")
+        XCTAssertEqual(LibraryIndex.letter(for: "(Éclair)"), "E")
+        XCTAssertEqual(LibraryIndex.letter(for: "\u{4F60}\u{597D}"), "N")
+        XCTAssertEqual(LibraryIndex.letter(for: "1999"), LibraryIndex.other)
+        XCTAssertEqual(LibraryIndex.letter(for: ""), LibraryIndex.other)
+    }
+
     func testCarouselUsesLocalAlbumsEvenOnlineAndExploreStillUsesServer() async throws {
         let fixture = try LibraryFixture()
         let api = FakeSubsonicAPI()
@@ -112,7 +148,7 @@ final class LibraryRepositoryTests: XCTestCase {
             offset: 0,
             limit: 10
         )
-        XCTAssertEqual(genre.items.map(\.id), ["s1", "s2"])
+        XCTAssertEqual(genre.items.map(\.id), ["s2", "s1"])
 
         let search = try await repository.songs(
             SongListQuery(search: "resume guest", sort: .title, ascending: true),

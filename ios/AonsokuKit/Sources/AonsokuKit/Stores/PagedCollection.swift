@@ -37,6 +37,8 @@ public final class PagedCollection<Item: Identifiable & Sendable> {
     public private(set) var total = 0
     public private(set) var phase: Phase = .idle
     public private(set) var hasMore = false
+    /// Counts the changes of `items`, for what is derived from them.
+    public private(set) var revision = 0
 
     public let pageSize: Int
 
@@ -122,6 +124,7 @@ public final class PagedCollection<Item: Identifiable & Sendable> {
     public func update(_ body: (inout [Item]) -> Void) {
         body(&items)
         seenIds = Set(items.map(\.id))
+        revision += 1
     }
 
     private func loadPage(offset: Int, generation: Int, replacing: Bool) async {
@@ -140,6 +143,7 @@ public final class PagedCollection<Item: Identifiable & Sendable> {
             nextOffset = offset + page.items.count
             total = max(page.total, items.count)
             hasMore = page.hasMore && !page.items.isEmpty
+            revision += 1
             phase = .loaded
         } catch {
             guard generation == self.generation, !Task.isCancelled else { return }
