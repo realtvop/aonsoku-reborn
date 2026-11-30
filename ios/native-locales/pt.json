@@ -172,6 +172,41 @@
           "space": "Not enough free space: {{needed}} needed, {{available}} available.",
           "storage": "Aonsoku can't use its own storage right now."
         }
+      },
+      "desktopMigration": {
+        "title": "Migrar os dados do Aonsoku Desktop?",
+        "message": "O Aonsoku Desktop tem dados neste Mac. Copie-os para continuar onde ficou, sem voltar a iniciar sessão. Os dados originais do Aonsoku Desktop ficam intactos.",
+        "account": "Conta e servidor",
+        "settings": "Configurações, elementos afixados e seleção de letras",
+        "playback": "Fila de reprodução, posição e histórico de reprodução",
+        "downloads": "Músicas descarregadas",
+        "keychain": "O elemento «Aonsoku Safe Storage» no porta‑chaves protege estes dados. Por isso, o macOS pede a palavra-passe de início de sessão deste Mac. Selecione «Permitir».",
+        "notNow": "Agora não",
+        "migrate": "Migrar",
+        "entry": "Migrar os dados do Aonsoku Desktop…",
+        "copying": "A copiar os seus dados…",
+        "copyingDownloads": "A copiar as suas músicas descarregadas…",
+        "copyingDownloadsMessage": "Os restantes dados já foram copiados. A cópia das músicas descarregadas pode continuar enquanto ouve música.",
+        "continueInBackground": "Continuar em segundo plano",
+        "failed": "Não foram migrados dados",
+        "signInManually": "Iniciar sessão manualmente",
+        "finished": "Migração concluída",
+        "done": "Concluído",
+        "result": {
+          "account": "Sessão iniciada em {{server}} como {{username}}",
+          "queue_one": "{{count}} música na fila de reprodução",
+          "queue_other": "{{count}} músicas na fila de reprodução",
+          "history_one": "{{count}} música no histórico de reprodução",
+          "history_other": "{{count}} músicas no histórico de reprodução",
+          "pinned_one": "{{count}} elemento afixado",
+          "pinned_other": "{{count}} elementos afixados",
+          "downloadsLater": "Pode importar as músicas descarregadas mais tarde em Configurações ▸ {{page}}."
+        },
+        "error": {
+          "keychain": "O macOS não permitiu que o Aonsoku lesse o elemento «Aonsoku Safe Storage» no porta‑chaves. Tente novamente e selecione «Permitir» ou inicie sessão manualmente.",
+          "unreadable": "O Aonsoku não conseguiu ler os dados do Aonsoku Desktop. Pode iniciar sessão manualmente.",
+          "storage": "O Aonsoku não conseguiu guardar os dados. Tente novamente ou inicie sessão manualmente."
+        }
       }
     }
   }

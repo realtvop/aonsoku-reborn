@@ -172,6 +172,41 @@
           "space": "Not enough free space: {{needed}} needed, {{available}} available.",
           "storage": "Aonsoku can't use its own storage right now."
         }
+      },
+      "desktopMigration": {
+        "title": "Daten von Aonsoku Desktop übernehmen?",
+        "message": "Auf diesem Mac sind Daten von Aonsoku Desktop vorhanden. Kopieren Sie sie, um ohne erneute Anmeldung dort weiterzumachen, wo Sie aufgehört haben. Die Daten in Aonsoku Desktop bleiben unverändert.",
+        "account": "Konto und Server",
+        "settings": "Einstellungen, angeheftete Elemente und Songtextauswahl",
+        "playback": "Warteschlange, Wiedergabeposition und Wiedergabeverlauf",
+        "downloads": "Geladene Titel",
+        "keychain": "„Aonsoku Safe Storage“ schützt diese Daten in Ihrem Schlüsselbund. Daher fragt macOS nach dem Anmeldepasswort für diesen Mac. Wählen Sie „Erlauben“.",
+        "notNow": "Nicht jetzt",
+        "migrate": "Übernehmen",
+        "entry": "Daten von Aonsoku Desktop übernehmen …",
+        "copying": "Ihre Daten werden kopiert …",
+        "copyingDownloads": "Ihre Downloads werden kopiert …",
+        "copyingDownloadsMessage": "Alle anderen Daten sind schon hier. Ihre Downloads können kopiert werden, während Sie Musik hören.",
+        "continueInBackground": "Im Hintergrund fortfahren",
+        "failed": "Es wurden keine Daten übernommen",
+        "signInManually": "Manuell anmelden",
+        "finished": "Datenübernahme abgeschlossen",
+        "done": "Fertig",
+        "result": {
+          "account": "Bei {{server}} als {{username}} angemeldet",
+          "queue_one": "{{count}} Titel in der Warteschlange",
+          "queue_other": "{{count}} Titel in der Warteschlange",
+          "history_one": "{{count}} Titel im Wiedergabeverlauf",
+          "history_other": "{{count}} Titel im Wiedergabeverlauf",
+          "pinned_one": "{{count}} angeheftetes Element",
+          "pinned_other": "{{count}} angeheftete Elemente",
+          "downloadsLater": "Sie können Ihre Downloads später unter Einstellungen ▸ {{page}} importieren."
+        },
+        "error": {
+          "keychain": "macOS hat Aonsoku den Zugriff auf „Aonsoku Safe Storage“ in Ihrem Schlüsselbund verweigert. Versuchen Sie es erneut und wählen Sie „Erlauben“, oder melden Sie sich manuell an.",
+          "unreadable": "Aonsoku konnte die Daten von Aonsoku Desktop nicht lesen. Sie können sich stattdessen manuell anmelden.",
+          "storage": "Aonsoku konnte die Daten nicht sichern. Versuchen Sie es erneut oder melden Sie sich manuell an."
+        }
       }
     }
   }

@@ -172,6 +172,44 @@
           "space": "Not enough free space: {{needed}} needed, {{available}} available.",
           "storage": "Aonsoku can't use its own storage right now."
         }
+      },
+      "desktopMigration": {
+        "title": "Перенести дані з Aonsoku Desktop?",
+        "message": "На цьому Mac є дані Aonsoku Desktop. Скопіюйте їх, щоб продовжити з того самого місця без повторного входу. Початкові дані в Aonsoku Desktop залишаться без змін.",
+        "account": "Обліковий запис і сервер",
+        "settings": "Налаштування, закріплені елементи й вибір текстів пісень",
+        "playback": "Черга, позиція та історія відтворення",
+        "downloads": "Завантажені пісні",
+        "keychain": "Ці дані захищено записом «Aonsoku Safe Storage» у вашій вʼязці. macOS попросить ввести пароль для входу на цей Mac. Виберіть «Дозволити».",
+        "notNow": "Не зараз",
+        "migrate": "Перенести",
+        "entry": "Перенести дані з Aonsoku Desktop…",
+        "copying": "Копіювання ваших даних…",
+        "copyingDownloads": "Копіювання завантажених пісень…",
+        "copyingDownloadsMessage": "Решту даних уже скопійовано. Завантажені пісні можна копіювати далі, поки ви слухаєте музику.",
+        "continueInBackground": "Продовжити у фоновому режимі",
+        "failed": "Дані не перенесено",
+        "signInManually": "Увійти вручну",
+        "finished": "Перенесення завершено",
+        "done": "Готово",
+        "result": {
+          "account": "Виконано вхід на {{server}} як {{username}}",
+          "queue_one": "{{count}} пісня в черзі",
+          "queue_few": "{{count}} пісні в черзі",
+          "queue_many": "{{count}} пісень у черзі",
+          "history_one": "{{count}} пісня в історії відтворення",
+          "history_few": "{{count}} пісні в історії відтворення",
+          "history_many": "{{count}} пісень в історії відтворення",
+          "pinned_one": "{{count}} закріплений елемент",
+          "pinned_few": "{{count}} закріплені елементи",
+          "pinned_many": "{{count}} закріплених елементів",
+          "downloadsLater": "Завантажені пісні можна імпортувати пізніше в розділі «Налаштування ▸ {{page}}»."
+        },
+        "error": {
+          "keychain": "macOS не дозволила Aonsoku прочитати запис «Aonsoku Safe Storage» у вашій вʼязці. Спробуйте ще раз і виберіть «Дозволити» або увійдіть вручну.",
+          "unreadable": "Aonsoku не вдалося прочитати дані Aonsoku Desktop. Ви можете увійти вручну.",
+          "storage": "Aonsoku не вдалося зберегти дані. Спробуйте ще раз або увійдіть вручну."
+        }
       }
     }
   }

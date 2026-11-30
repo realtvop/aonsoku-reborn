@@ -172,6 +172,38 @@
           "space": "Not enough free space: {{needed}} needed, {{available}} available.",
           "storage": "Aonsoku can't use its own storage right now."
         }
+      },
+      "desktopMigration": {
+        "title": "Aonsoku Desktopから移行しますか？",
+        "message": "このMacにAonsoku Desktopのデータがあります。コピーすると、再ログインせずに続きから使えます。Aonsoku Desktopの元のデータは変更されません。",
+        "account": "アカウントとサーバー",
+        "settings": "設定、ピン留めした項目、歌詞の選択",
+        "playback": "再生キュー、再生位置、再生履歴",
+        "downloads": "ダウンロード済みの曲",
+        "keychain": "このデータはキーチェーン内の「Aonsoku Safe Storage」で保護されています。macOSからこのMacのログインパスワードを求められたら、入力して「許可」を選択してください。",
+        "notNow": "今はしない",
+        "migrate": "移行",
+        "entry": "Aonsoku Desktopから移行…",
+        "copying": "データをコピー中…",
+        "copyingDownloads": "ダウンロード済みの曲をコピー中…",
+        "copyingDownloadsMessage": "ほかのデータはすでにコピーされています。曲を聴きながら、ダウンロード済みの曲のコピーを続けられます。",
+        "continueInBackground": "バックグラウンドで続ける",
+        "failed": "データは移行されませんでした",
+        "signInManually": "手動でログイン",
+        "finished": "移行が完了しました",
+        "done": "完了",
+        "result": {
+          "account": "{{username}}として{{server}}にログインしました",
+          "queue_other": "再生キューに{{count}}曲",
+          "history_other": "再生履歴に{{count}}曲",
+          "pinned_other": "ピン留めした項目が{{count}}件",
+          "downloadsLater": "ダウンロード済みの曲は、あとで「設定 ▸ {{page}}」から読み込めます。"
+        },
+        "error": {
+          "keychain": "macOSがAonsokuによるキーチェーン内の「Aonsoku Safe Storage」の読み取りを許可しませんでした。もう一度試して「許可」を選択するか、手動でログインしてください。",
+          "unreadable": "AonsokuはAonsoku Desktopのデータを読み取れませんでした。手動でログインできます。",
+          "storage": "Aonsokuはデータを保存できませんでした。もう一度試すか、手動でログインしてください。"
+        }
       }
     }
   }

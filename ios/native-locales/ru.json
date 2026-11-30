@@ -172,6 +172,44 @@
           "space": "Not enough free space: {{needed}} needed, {{available}} available.",
           "storage": "Aonsoku can't use its own storage right now."
         }
+      },
+      "desktopMigration": {
+        "title": "Перенести данные из Aonsoku Desktop?",
+        "message": "На этом Mac есть данные Aonsoku Desktop. Скопируйте их, чтобы продолжить с того же места без повторного входа. Исходные данные в Aonsoku Desktop не изменятся.",
+        "account": "Учётная запись и сервер",
+        "settings": "Настройки, закреплённые элементы и выбор текстов песен",
+        "playback": "Очередь, позиция и история воспроизведения",
+        "downloads": "Скачанные треки",
+        "keychain": "Эти данные защищены записью «Aonsoku Safe Storage» в связке ключей. macOS запросит пароль для входа на этот Mac. Нажмите «Разрешить».",
+        "notNow": "Не сейчас",
+        "migrate": "Перенести",
+        "entry": "Перенести данные из Aonsoku Desktop…",
+        "copying": "Копирование ваших данных…",
+        "copyingDownloads": "Копирование скачанных треков…",
+        "copyingDownloadsMessage": "Остальные данные уже скопированы. Копирование скачанных треков можно продолжить, пока вы слушаете музыку.",
+        "continueInBackground": "Продолжить в фоновом режиме",
+        "failed": "Данные не перенесены",
+        "signInManually": "Войти вручную",
+        "finished": "Перенос завершён",
+        "done": "Готово",
+        "result": {
+          "account": "Выполнен вход на {{server}} под именем {{username}}",
+          "queue_one": "{{count}} трек в очереди",
+          "queue_few": "{{count}} трека в очереди",
+          "queue_many": "{{count}} треков в очереди",
+          "history_one": "{{count}} трек в истории воспроизведения",
+          "history_few": "{{count}} трека в истории воспроизведения",
+          "history_many": "{{count}} треков в истории воспроизведения",
+          "pinned_one": "{{count}} закреплённый элемент",
+          "pinned_few": "{{count}} закреплённых элемента",
+          "pinned_many": "{{count}} закреплённых элементов",
+          "downloadsLater": "Скачанные треки можно импортировать позже в разделе «Настройки ▸ {{page}}»."
+        },
+        "error": {
+          "keychain": "macOS не разрешила Aonsoku прочитать запись «Aonsoku Safe Storage» в связке ключей. Повторите попытку и нажмите «Разрешить» или войдите вручную.",
+          "unreadable": "Aonsoku не удалось прочитать данные Aonsoku Desktop. Вы можете войти вручную.",
+          "storage": "Aonsoku не удалось сохранить данные. Повторите попытку или войдите вручную."
+        }
       }
     }
   }

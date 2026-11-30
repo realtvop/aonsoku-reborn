@@ -172,6 +172,41 @@
           "space": "Not enough free space: {{needed}} needed, {{available}} available.",
           "storage": "Aonsoku can't use its own storage right now."
         }
+      },
+      "desktopMigration": {
+        "title": "Trasferire i dati da Aonsoku Desktop?",
+        "message": "Su questo Mac ci sono dati di Aonsoku Desktop. Copiali per riprendere da dove avevi lasciato senza doverti collegare di nuovo. I dati originali di Aonsoku Desktop non verranno modificati.",
+        "account": "Account e server",
+        "settings": "Impostazioni, elementi fissati e scelta dei testi",
+        "playback": "Coda, posizione e cronologia di riproduzione",
+        "downloads": "Brani scaricati",
+        "keychain": "La voce «Aonsoku Safe Storage» nel tuo portachiavi protegge questi dati. macOS ti chiederà la password di accesso a questo Mac. Scegli «Consenti».",
+        "notNow": "Non ora",
+        "migrate": "Trasferisci",
+        "entry": "Trasferisci i dati da Aonsoku Desktop…",
+        "copying": "Copia dei tuoi dati…",
+        "copyingDownloads": "Copia dei brani scaricati…",
+        "copyingDownloadsMessage": "Tutti gli altri dati sono già qui. La copia dei brani scaricati può continuare mentre ascolti la musica.",
+        "continueInBackground": "Continua in background",
+        "failed": "Nessun dato trasferito",
+        "signInManually": "Collegati manualmente",
+        "finished": "Trasferimento completato",
+        "done": "Fine",
+        "result": {
+          "account": "Accesso a {{server}} effettuato come {{username}}",
+          "queue_one": "{{count}} brano in coda",
+          "queue_other": "{{count}} brani in coda",
+          "history_one": "{{count}} brano nella cronologia di riproduzione",
+          "history_other": "{{count}} brani nella cronologia di riproduzione",
+          "pinned_one": "{{count}} elemento fissato",
+          "pinned_other": "{{count}} elementi fissati",
+          "downloadsLater": "Puoi importare i brani scaricati in seguito in Impostazioni ▸ {{page}}."
+        },
+        "error": {
+          "keychain": "macOS non ha consentito ad Aonsoku di leggere «Aonsoku Safe Storage» nel tuo portachiavi. Riprova e scegli «Consenti» oppure collegati manualmente.",
+          "unreadable": "Aonsoku non ha potuto leggere i dati di Aonsoku Desktop. Puoi collegarti manualmente.",
+          "storage": "Aonsoku non ha potuto salvare i dati. Riprova o collegati manualmente."
+        }
       }
     }
   }

@@ -172,6 +172,41 @@
           "space": "Not enough free space: {{needed}} needed, {{available}} available.",
           "storage": "Aonsoku can't use its own storage right now."
         }
+      },
+      "desktopMigration": {
+        "title": "Flytta data från Aonsoku Desktop?",
+        "message": "Det finns data från Aonsoku Desktop på den här Macen. Kopiera dem så kan du fortsätta där du slutade utan att logga in igen. Uppgifterna i Aonsoku Desktop ändras inte.",
+        "account": "Konto och server",
+        "settings": "Inställningar, fästa objekt och val av låttexter",
+        "playback": "Kö, uppspelningsposition och spelhistorik",
+        "downloads": "Hämtade låtar",
+        "keychain": "”Aonsoku Safe Storage” i nyckelringen skyddar dina data. Därför ber macOS om lösenordet du använder för att logga in på den här Macen. Välj ”Tillåt”.",
+        "notNow": "Inte nu",
+        "migrate": "Flytta",
+        "entry": "Flytta data från Aonsoku Desktop …",
+        "copying": "Kopierar dina data …",
+        "copyingDownloads": "Kopierar dina hämtade låtar …",
+        "copyingDownloadsMessage": "Alla andra data är redan kopierade. De hämtade låtarna kan fortsätta kopieras medan du lyssnar.",
+        "continueInBackground": "Fortsätt i bakgrunden",
+        "failed": "Inga data flyttades",
+        "signInManually": "Logga in manuellt",
+        "finished": "Flytten är klar",
+        "done": "Klar",
+        "result": {
+          "account": "Inloggad på {{server}} som {{username}}",
+          "queue_one": "{{count}} låt i kön",
+          "queue_other": "{{count}} låtar i kön",
+          "history_one": "{{count}} låt i spelhistoriken",
+          "history_other": "{{count}} låtar i spelhistoriken",
+          "pinned_one": "{{count}} fäst objekt",
+          "pinned_other": "{{count}} fästa objekt",
+          "downloadsLater": "Du kan importera hämtade låtar senare under Inställningar ▸ {{page}}."
+        },
+        "error": {
+          "keychain": "macOS lät inte Aonsoku läsa ”Aonsoku Safe Storage” i nyckelringen. Försök igen och välj ”Tillåt” eller logga in manuellt.",
+          "unreadable": "Aonsoku kunde inte läsa data från Aonsoku Desktop. Du kan logga in manuellt i stället.",
+          "storage": "Aonsoku kunde inte spara dina data. Försök igen eller logga in manuellt."
+        }
       }
     }
   }

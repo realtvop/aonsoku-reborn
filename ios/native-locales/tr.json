@@ -172,6 +172,41 @@
           "space": "Not enough free space: {{needed}} needed, {{available}} available.",
           "storage": "Aonsoku can't use its own storage right now."
         }
+      },
+      "desktopMigration": {
+        "title": "Aonsoku Desktop verileri aktarılsın mı?",
+        "message": "Bu Mac’te Aonsoku Desktop verileri var. Yeniden giriş yapmadan kaldığın yerden devam etmek için verileri kopyala. Aonsoku Desktop’taki asıl veriler değişmez.",
+        "account": "Hesap ve sunucu",
+        "settings": "Ayarlar, sabitlenen öğeler ve şarkı sözleriyle ilgili seçimler",
+        "playback": "Kuyruk, oynatma konumu ve oynatma geçmişi",
+        "downloads": "İndirilen şarkılar",
+        "keychain": "Bu veriler anahtar zincirindeki “Aonsoku Safe Storage” öğesiyle korunur. Bu yüzden macOS, bu Mac’in giriş şifresini ister. “İzin Ver”i seç.",
+        "notNow": "Şimdi değil",
+        "migrate": "Aktar",
+        "entry": "Aonsoku Desktop verilerini aktar…",
+        "copying": "Verilerin kopyalanıyor…",
+        "copyingDownloads": "İndirdiğin şarkılar kopyalanıyor…",
+        "copyingDownloadsMessage": "Diğer veriler zaten burada. Müzik dinlerken indirilen şarkılar kopyalanmaya devam edebilir.",
+        "continueInBackground": "Arka planda devam et",
+        "failed": "Hiçbir veri aktarılmadı",
+        "signInManually": "Elle giriş yap",
+        "finished": "Aktarım tamamlandı",
+        "done": "Bitti",
+        "result": {
+          "account": "{{server}} sunucusunda {{username}} olarak oturum açıldı",
+          "queue_one": "Kuyrukta {{count}} şarkı",
+          "queue_other": "Kuyrukta {{count}} şarkı",
+          "history_one": "Oynatma geçmişinde {{count}} şarkı",
+          "history_other": "Oynatma geçmişinde {{count}} şarkı",
+          "pinned_one": "{{count}} sabitlenen öğe",
+          "pinned_other": "{{count}} sabitlenen öğe",
+          "downloadsLater": "İndirilen şarkıları daha sonra Ayarlar ▸ {{page}} bölümünden içe aktarabilirsin."
+        },
+        "error": {
+          "keychain": "macOS, Aonsoku’nun anahtar zincirindeki “Aonsoku Safe Storage” öğesini okumasına izin vermedi. Tekrar deneyip “İzin Ver”i seç veya elle giriş yap.",
+          "unreadable": "Aonsoku, Aonsoku Desktop verilerini okuyamadı. Bunun yerine elle giriş yapabilirsin.",
+          "storage": "Aonsoku verileri kaydedemedi. Tekrar dene veya elle giriş yap."
+        }
       }
     }
   }

@@ -172,6 +172,41 @@
           "space": "Not enough free space: {{needed}} needed, {{available}} available.",
           "storage": "Aonsoku can't use its own storage right now."
         }
+      },
+      "desktopMigration": {
+        "title": "Transférer les données d’Aonsoku Desktop ?",
+        "message": "Aonsoku Desktop a des données sur ce Mac. Copiez-les pour reprendre là où vous en étiez, sans vous reconnecter. Les données d’origine d’Aonsoku Desktop restent intactes.",
+        "account": "Compte et serveur",
+        "settings": "Paramètres, éléments épinglés et choix des paroles",
+        "playback": "File d’attente, position de lecture et historique d’écoute",
+        "downloads": "Morceaux téléchargés",
+        "keychain": "L’élément « Aonsoku Safe Storage » de votre trousseau protège ces données. macOS vous demande donc le mot de passe d’ouverture de session de ce Mac. Cliquez sur « Autoriser ».",
+        "notNow": "Pas maintenant",
+        "migrate": "Transférer",
+        "entry": "Transférer les données d’Aonsoku Desktop…",
+        "copying": "Copie de vos données…",
+        "copyingDownloads": "Copie de vos téléchargements…",
+        "copyingDownloadsMessage": "Les autres données sont déjà là. La copie des téléchargements peut se poursuivre pendant que vous écoutez de la musique.",
+        "continueInBackground": "Continuer en arrière-plan",
+        "failed": "Aucune donnée n’a été transférée",
+        "signInManually": "Se connecter manuellement",
+        "finished": "Transfert terminé",
+        "done": "Terminé",
+        "result": {
+          "account": "Connecté à {{server}} en tant que {{username}}",
+          "queue_one": "{{count}} morceau dans la file d’attente",
+          "queue_other": "{{count}} morceaux dans la file d’attente",
+          "history_one": "{{count}} morceau dans l’historique d’écoute",
+          "history_other": "{{count}} morceaux dans l’historique d’écoute",
+          "pinned_one": "{{count}} élément épinglé",
+          "pinned_other": "{{count}} éléments épinglés",
+          "downloadsLater": "Vous pourrez importer les téléchargements plus tard dans Paramètres ▸ {{page}}."
+        },
+        "error": {
+          "keychain": "macOS n’a pas autorisé Aonsoku à lire « Aonsoku Safe Storage » dans votre trousseau. Réessayez et cliquez sur « Autoriser », ou connectez-vous manuellement.",
+          "unreadable": "Aonsoku n’a pas pu lire les données d’Aonsoku Desktop. Vous pouvez vous connecter manuellement.",
+          "storage": "Aonsoku n’a pas pu enregistrer les données. Réessayez ou connectez-vous manuellement."
+        }
       }
     }
   }

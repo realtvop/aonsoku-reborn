@@ -172,6 +172,44 @@
           "space": "Not enough free space: {{needed}} needed, {{available}} available.",
           "storage": "Aonsoku can't use its own storage right now."
         }
+      },
+      "desktopMigration": {
+        "title": "Przenieść dane z Aonsoku Desktop?",
+        "message": "Na tym Macu są dane z Aonsoku Desktop. Skopiuj je, aby kontynuować bez ponownego logowania. Oryginalne dane w Aonsoku Desktop pozostaną bez zmian.",
+        "account": "Konto i serwer",
+        "settings": "Ustawienia, przypięte elementy i wybór tekstów piosenek",
+        "playback": "Kolejka, pozycja i historia odtwarzania",
+        "downloads": "Pobrane utwory",
+        "keychain": "Te dane chroni pozycja „Aonsoku Safe Storage” w Twoim pęku kluczy. macOS poprosi o hasło logowania do tego Maca. Wybierz „Pozwól”.",
+        "notNow": "Nie teraz",
+        "migrate": "Przenieś",
+        "entry": "Przenieś dane z Aonsoku Desktop…",
+        "copying": "Kopiowanie Twoich danych…",
+        "copyingDownloads": "Kopiowanie pobranych utworów…",
+        "copyingDownloadsMessage": "Pozostałe dane są już na miejscu. Kopiowanie pobranych utworów może trwać podczas słuchania muzyki.",
+        "continueInBackground": "Kontynuuj w tle",
+        "failed": "Nie przeniesiono żadnych danych",
+        "signInManually": "Zaloguj się ręcznie",
+        "finished": "Przenoszenie zakończone",
+        "done": "Gotowe",
+        "result": {
+          "account": "Zalogowano na serwerze {{server}} jako {{username}}",
+          "queue_one": "{{count}} utwór w kolejce",
+          "queue_few": "{{count}} utwory w kolejce",
+          "queue_many": "{{count}} utworów w kolejce",
+          "history_one": "{{count}} utwór w historii odtwarzania",
+          "history_few": "{{count}} utwory w historii odtwarzania",
+          "history_many": "{{count}} utworów w historii odtwarzania",
+          "pinned_one": "{{count}} przypięty element",
+          "pinned_few": "{{count}} przypięte elementy",
+          "pinned_many": "{{count}} przypiętych elementów",
+          "downloadsLater": "Pobrane utwory możesz zaimportować później w sekcji Ustawienia ▸ {{page}}."
+        },
+        "error": {
+          "keychain": "macOS nie pozwolił aplikacji Aonsoku odczytać pozycji „Aonsoku Safe Storage” z pęku kluczy. Spróbuj ponownie i wybierz „Pozwól” albo zaloguj się ręcznie.",
+          "unreadable": "Aplikacja Aonsoku nie mogła odczytać danych z Aonsoku Desktop. Możesz zalogować się ręcznie.",
+          "storage": "Aplikacja Aonsoku nie mogła zapisać danych. Spróbuj ponownie albo zaloguj się ręcznie."
+        }
       }
     }
   }
