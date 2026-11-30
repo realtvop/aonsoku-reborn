@@ -57,6 +57,8 @@ struct FavoritesView: View {
 }
 
 private struct FavoriteSongs: View {
+    private static let query = SongListQuery(scope: .favorites, sort: .recentlyAdded, ascending: false)
+
     @Environment(AppModel.self) private var app
     @Environment(PlayerStore.self) private var player
     @Environment(FavoritesStore.self) private var favorites
@@ -65,7 +67,7 @@ private struct FavoriteSongs: View {
 
     var body: some View {
         WithPerceptionTracking {
-            QueriedCollection(query: SongListQuery(scope: .favorites)) { repository, query, offset, limit in
+            QueriedCollection(query: Self.query) { repository, query, offset, limit in
                 try await repository.songs(query, offset: offset, limit: limit)
             } content: { collection in
                 WithPerceptionTracking {
@@ -99,7 +101,7 @@ private struct FavoriteSongs: View {
         let total = collection.total
         Task {
             do {
-                let songs = try await repository.songs(SongListQuery(scope: .favorites), offset: 0, limit: total).items
+                let songs = try await repository.songs(Self.query, offset: 0, limit: total).items
                 player.play(songs, shuffle: shuffle, sourceName: name)
             } catch {
                 toasts.show(error: error)

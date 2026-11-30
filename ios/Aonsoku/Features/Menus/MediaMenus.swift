@@ -492,7 +492,11 @@ struct ArtistMenuItems: View {
     /// Every song by the artist, newest first, like the web
     /// `getArtistAllSongs`.
     private func withSongs(_ action: @escaping ([Song]) -> Void) {
-        let query = SongListQuery(scope: .artist(id: artist.id, name: artist.name))
+        let query = SongListQuery(
+            scope: .artist(id: artist.id, name: artist.name),
+            sort: .recentlyAdded,
+            ascending: false
+        )
         Task {
             do {
                 action(try await app.repository.songs(query, offset: 0, limit: 10_000).items)
