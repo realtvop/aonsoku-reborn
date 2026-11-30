@@ -530,11 +530,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   sidebar toggle, and AppKit disallows collapse by divider or window resize.
   Featured album cards and shared album tiles push through
   `Router.navigate(to:)` on macOS so the toolbar sees their navigation history.
-  `MacBackSwipe` tracks AppKit's horizontal
-  trackpad swipe in the detail column, with horizontally scrollable views
-  handling their own gestures. It keeps a few snapshots from before route
-  pushes for the interactive preview, and pops the current stack when AppKit
-  commits the swipe. Reduce Motion skips the sliding preview. The size class is
+  `MacBackSwipe` recognizes the detail column's phased trackpad scroll events,
+  accumulating motion across the initial samples to lock the gesture direction.
+  Horizontal scroll views keep their gestures away from the column's leading
+  edge. A few snapshots from before route pushes provide the interactive
+  preview. Releasing past the return threshold pops the current stack. Reduce
+  Motion skips the sliding preview. The size class is
   forced to `.regular` and the Mac's own `PadNavigationChromeState` always reports
   an iPad with its sidebar open, so shared pages take their iPad layouts. The
   selected section is saved in `@AppStorage("mac.sidebar.section")`, the window
