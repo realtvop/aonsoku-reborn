@@ -200,7 +200,7 @@ private struct MacSectionRoot: View {
         case .search: SearchView()
         case .albums: AlbumsListView(filter: AlbumListPreference.load(app.services.preferences))
         case .artists: ArtistsListView()
-        case .songs: SongsListView(query: SongListQuery())
+        case .songs: SongsListView(query: SongListPreference.load(app.services.preferences))
         case .favorites: FavoritesView()
         case .genres: GenresView()
         case .radios: RadiosView()

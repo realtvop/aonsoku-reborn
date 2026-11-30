@@ -109,9 +109,9 @@ and it never imports Capacitor.
 The app target owns presentation only: views, navigation, animation,
 haptics, and presentation state (selected tab, sheet routing, scroll
 positions, list filters). A view calls the store for product behavior and
-renders its state. The album-list views persist their presentation-only sort
-preference through the shared `PreferencesService`; they do not perform
-library, network, playback, or coordination work directly.
+renders its state. The album and song lists persist their presentation-only
+order through the shared `PreferencesService`; they do not perform library,
+network, playback, or coordination work directly.
 
 Long-lived services are created once by `AppServices` and stores by
 `AppModel` (the composition root), which the app injects into the SwiftUI
@@ -598,9 +598,9 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
 - **Songs** (the library's, a genre's, an artist's and the favorite ones): rows
   under their first letters, with the letters at the list's edge, when the order is
   by title, artist or album. The toolbar's menu picks the order, and choosing it
-  again turns it round. Play and Shuffle for the whole list are in the toolbar of a
-  wide page and above the rows on a phone. A wide page has the artist and the album
-  in columns and marks favorites in the margin.
+  again turns it round; the library's is kept. Play and Shuffle for the whole list
+  are in the toolbar of a wide page and above the rows on a phone. A wide page has
+  the artist and the album in columns and marks favorites in the margin.
 - **Detail screens**: album, artist, playlist, genre, album lists by filter,
   artist discography and tracks, song info. On iOS and native macOS, the album
   footer shows only other albums by the primary artist. The localized

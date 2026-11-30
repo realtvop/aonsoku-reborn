@@ -8,6 +8,8 @@ struct SongsListView: View {
     @State private var query: SongListQuery
     @State private var searchText: String
     @State private var list = QueriedList<SongListQuery, Song>()
+    /// The page of the whole library keeps its order.
+    private let isLibrary: Bool
 
     @Environment(AppModel.self) private var app
     @Environment(PlayerStore.self) private var player
@@ -17,6 +19,7 @@ struct SongsListView: View {
     init(query: SongListQuery) {
         _query = State(initialValue: query)
         _searchText = State(initialValue: query.search)
+        isLibrary = query.scope == .all && query.search.isEmpty
     }
 
     var body: some View {
@@ -62,6 +65,10 @@ struct SongsListView: View {
                         query.scope = .all
                     }
                 }
+            }
+            .appOnChange(of: query) { _, query in
+                guard isLibrary else { return }
+                SongListPreference.save(query, to: app.services.preferences)
             }
         }
     }

@@ -23,7 +23,7 @@ enum AppTab: Hashable {
         switch self {
         case .home, .library, .search: nil
         case .artists: .artists
-        case .songs: .songs(SongListQuery())
+        case .songs: .songs(SongListPreference.load(preferences))
         case .albums: .albums(AlbumListPreference.load(preferences))
         case .favorites: .favorites
         case .genres: .genres

@@ -309,8 +309,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   The pages of the library's, a genre's, an artist's and the favorite songs show a
   `SongCollectionView`: lettered `SongRow`s on iOS, with columns from 640 points,
   and a table on a Mac. `Features/Library/SongListOrder.swift` has the orders they
-  share (`SongSortMenuItems`) and `PlayerStore.playAll`, which also plays what a
-  page has yet to load.
+  share (`SongSortMenuItems`), the library's saved order (`SongListPreference`) and
+  `PlayerStore.playAll`, which also plays what a page has yet to load.
   At regular iPad width, Search shows a full-width search field with no page
   heading.
   Account access moves to

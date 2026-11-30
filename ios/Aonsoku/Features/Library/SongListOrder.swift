@@ -73,6 +73,26 @@ struct SongSortMenuItems: View {
     }
 }
 
+/// The order the user picked for the library's songs.
+enum SongListPreference {
+    static let key = "songs-list-order"
+
+    /// The whole library in the saved order, or by title.
+    static func load(_ preferences: PreferencesService) -> SongListQuery {
+        var query = SongListQuery()
+        let parts = preferences.getString(key)?.split(separator: " ").map(String.init) ?? []
+        if parts.count == 2, let sort = SongSort(rawValue: parts[0]) {
+            query.sort = sort
+            query.ascending = parts[1] == "asc"
+        }
+        return query
+    }
+
+    static func save(_ query: SongListQuery, to preferences: PreferencesService) {
+        preferences.setString("\(query.sort.rawValue) \(query.ascending ? "asc" : "desc")", for: key)
+    }
+}
+
 extension PlayerStore {
     /// Plays everything a page lists, or shuffles it, with the songs the page
     /// has not loaded yet. Of the whole library or a genre, Shuffle then gets
