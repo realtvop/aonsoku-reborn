@@ -56,11 +56,11 @@ final class ElectronUserDataFixture {
         // that nothing in it changes.
         for (path, text) in [
             ("store/native-library.json", "{\"albums\":[],\"songs\":[]}"),
-            ("store/credentials.json", "{\"value\":\"ENCRYPTED\"}"),
-            ("store/preferences.json", "{\"theme\":\"dark\"}"),
-            ("store/coordination.json", "{\"deviceId\":\"electron-device\"}"),
+            ("store/native-credentials.json", "{}"),
+            ("store/native-preferences.json", #"{"preferences":{}}"#),
+            ("store/native-coordination.json", #"{"lastSeq":42}"#),
             ("CoverCache/Y292ZXI.jpg", "jpeg"),
-            ("NativeAudio/playback-state.json", "{\"queue\":[]}"),
+            ("NativeAudio/playback-state.json", #"{"contextQueue":{"songs":[],"currentIndex":-1},"userQueue":[],"currentTime":0}"#),
             ("Local Storage/leveldb/000003.log", "log"),
             ("Cache/Cache_Data/index", "index"),
             ("Preferences", "{}"),
@@ -69,6 +69,48 @@ final class ElectronUserDataFixture {
         ] {
             try Data(text.utf8).write(to: root.appendingPathComponent(path))
         }
+    }
+
+    static let credentials: [String: String] = [
+        "serverUrl": "https://desktop.test", "username": "desktop", "password": "stored-password",
+        "authType": "token", "protocolVersion": "1.16.1", "serverType": "navidrome",
+    ]
+
+    static let documents = [
+        "lang_store": #"{"state":{"langCode":"fr"},"version":1}"#,
+        "pinned_home_store": #"{"state":{"items":[{"id":"album","type":"album"}]},"version":1}"#,
+        "player_history": #"{"state":{"history":[{"id":"played"}]},"version":1}"#,
+        "player_store": #"{"state":{"settings":{"lyrics":{"selectedCustomLyrics":{"played":{"key":"candidate"}}}}},"version":1}"#,
+    ]
+
+    func writeSignIn(_ credentials: [String: String] = ElectronUserDataFixture.credentials,
+                     password: Data? = nil) throws {
+        let value = try protectedValue(credentials, key: "credentials", encryptedKey: "encryptedCredentials",
+                                       password: password)
+        try writeJSON(value, to: "store/native-credentials.json")
+    }
+
+    func writeDocuments(_ documents: [String: String], password: Data? = nil,
+                        queueState: String? = nil) throws {
+        var value = try protectedValue(documents, key: "preferences", encryptedKey: "encryptedPreferences",
+                                       password: password)
+        value["queueState"] = queueState
+        try writeJSON(value, to: "store/native-preferences.json")
+    }
+
+    func writePlayback(_ state: [String: Any]) throws {
+        try writeJSON(state, to: "NativeAudio/playback-state.json")
+    }
+
+    private func protectedValue(_ value: [String: String], key: String, encryptedKey: String,
+                                password: Data?) throws -> [String: Any] {
+        guard let password else { return [key: value] }
+        let data = try JSONEncoder().encode(value)
+        return [encryptedKey: try XCTUnwrap(ElectronSafeStorage.encrypt(data, password: password))]
+    }
+
+    func writeJSON(_ value: [String: Any], to path: String) throws {
+        try JSONSerialization.data(withJSONObject: value).write(to: root.appendingPathComponent(path))
     }
 
     /// Audio bytes that differ per song, so a copy of another song's file is
