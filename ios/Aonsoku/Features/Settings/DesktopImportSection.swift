@@ -117,13 +117,7 @@ struct DesktopImportSection: View {
                 ProgressView().controlSize(.small)
             }
             HStack(alignment: .firstTextBaseline) {
-                note(progress.total > 0
-                    ? t("native.mac.desktopImport.progress", [
-                        "completed": Formatters.number(progress.completed, locale: locale),
-                        "total": Formatters.number(progress.total, locale: locale),
-                        "size": Formatters.cacheSize(progress.bytesCopied, locale: locale),
-                    ])
-                    : t("native.mac.desktopImport.preparing"))
+                note(t.desktopImportProgress(progress))
                     .monospacedDigit()
                 Spacer()
                 Button(t("generic.cancel")) {
@@ -138,7 +132,7 @@ struct DesktopImportSection: View {
 
     private func finished(_ result: DesktopImportResult) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            note(resultText(result))
+            note(t.desktopImportResult(result))
             HStack {
                 Button(t("native.mac.desktopImport.checkAgain")) {
                     Task { await downloads.rescanDesktopDownloads() }
@@ -151,7 +145,7 @@ struct DesktopImportSection: View {
 
     private func failed(_ error: DesktopImportError) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            note(failureText(error))
+            note(t.desktopImportFailure(error))
             HStack {
                 Button(t("native.mac.desktopImport.tryAgain")) {
                     Task { await downloads.rescanDesktopDownloads() }
@@ -199,14 +193,14 @@ struct DesktopImportSection: View {
         } else {
             style = .info
         }
-        toasts.show(.text(resultText(result)), style: style)
+        toasts.show(.text(t.desktopImportResult(result)), style: style)
     }
+}
 
-    // MARK: - Text
-
+extension Localizer {
     /// What an import did, in a sentence per outcome. Plurals are resolved
     /// here because a toast message cannot carry a count.
-    private func resultText(_ result: DesktopImportResult) -> String {
+    func desktopImportResult(_ result: DesktopImportResult) -> String {
         var parts: [String] = []
         if result.imported > 0 {
             parts.append(t("native.mac.desktopImport.result.imported", count: result.imported))
@@ -229,7 +223,7 @@ struct DesktopImportSection: View {
         return parts.joined(separator: " ")
     }
 
-    private func failureText(_ error: DesktopImportError) -> String {
+    func desktopImportFailure(_ error: DesktopImportError) -> String {
         switch error {
         case .unavailable:
             t("native.mac.desktopImport.error.unavailable")
@@ -245,6 +239,15 @@ struct DesktopImportSection: View {
         case .storageUnavailable:
             t("native.mac.desktopImport.error.storage")
         }
+    }
+
+    func desktopImportProgress(_ progress: DesktopImportProgress) -> String {
+        guard progress.total > 0 else { return t("native.mac.desktopImport.preparing") }
+        return t("native.mac.desktopImport.progress", [
+            "completed": Formatters.number(progress.completed, locale: locale),
+            "total": Formatters.number(progress.total, locale: locale),
+            "size": Formatters.cacheSize(progress.bytesCopied, locale: locale),
+        ])
     }
 }
 
