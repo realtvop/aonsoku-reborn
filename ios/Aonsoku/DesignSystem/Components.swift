@@ -423,6 +423,15 @@ enum SongRowSubtitle: Equatable {
     case none
 }
 
+/// Where a song row has the artist.
+enum SongRowLayout: Equatable {
+    /// Under the title, as its subtitle.
+    case stacked
+    /// Beside the title, in a column as wide as given, with the album in
+    /// another. For lists wide enough.
+    case columns(artistWidth: CGFloat)
+}
+
 /// A song in a list, like the web's mobile song rows: cover or number,
 /// title and artist, its download state, length and a menu. On iOS, separators
 /// start at the title, with full-width list boundaries, and swipe actions
@@ -432,7 +441,10 @@ struct SongRow: View {
     let song: Song
     var leading: SongRowLeading = .artwork
     var subtitle: SongRowSubtitle = .artist
+    var layout = SongRowLayout.stacked
     var showsDuration = true
+    /// Shows a heart in the margin of a favorite.
+    var marksFavorite = false
     var context: SongMenuContext = .standard
     var isFirst = false
     var isLast = false
@@ -548,19 +560,50 @@ struct SongRow: View {
         }
     }
 
+    @ViewBuilder
     private var rowContent: some View {
-        HStack(spacing: 12) {
-            leadingView
-            titles
-            Spacer(minLength: 4)
-            SongCacheBadge(songId: song.id)
-            if showsDuration {
-                Text(Formatters.clock(TimeInterval(song.duration)))
-                    .font(.footnote)
-                    .monospacedDigit()
-                    .foregroundStyle(metadataStyle)
+        switch layout {
+        case .stacked:
+            HStack(spacing: 12) {
+                markedLeadingView
+                titles
+                Spacer(minLength: 4)
+                SongCacheBadge(songId: song.id)
+                if showsDuration { duration }
+            }
+        case let .columns(artistWidth):
+            HStack(spacing: 12) {
+                HStack(spacing: 12) {
+                    markedLeadingView
+                    titles
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                column(song.artistLine)
+                    .frame(width: artistWidth, alignment: .leading)
+                column(song.album)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                // Keeps its place in every row, with a badge or without.
+                ZStack { SongCacheBadge(songId: song.id) }
+                    .frame(width: 16)
+                if showsDuration {
+                    duration.frame(minWidth: 36, alignment: .trailing)
+                }
             }
         }
+    }
+
+    private func column(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(metadataStyle)
+            .lineLimit(1)
+    }
+
+    private var duration: some View {
+        Text(Formatters.clock(TimeInterval(song.duration)))
+            .font(.footnote)
+            .monospacedDigit()
+            .foregroundStyle(metadataStyle)
     }
 
     /// The play button a pointer over a Mac list row shows.
@@ -616,6 +659,7 @@ struct SongRow: View {
     }
 
     private var subtitleText: String? {
+        guard layout == .stacked else { return nil }
         switch subtitle {
         case .artist:
             return song.artistLine
@@ -624,6 +668,18 @@ struct SongRow: View {
             return parts.isEmpty ? nil : parts.joined(separator: " · ")
         case .none:
             return nil
+        }
+    }
+
+    /// The mark hangs in the page margin, so that all covers line up.
+    private var markedLeadingView: some View {
+        leadingView.overlay(alignment: .leading) {
+            WithPerceptionTracking {
+                if marksFavorite {
+                    FavoriteMark(songId: song.id)
+                        .offset(x: -13)
+                }
+            }
         }
     }
 
@@ -690,6 +746,25 @@ struct SongRow: View {
         }
         // The separator starts under the title, as in Apple Music.
         .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+    }
+}
+
+/// A small heart on a favorite song.
+private struct FavoriteMark: View {
+    let songId: String
+
+    @Environment(FavoritesStore.self) private var favorites
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            if favorites.isFavorite(.song, id: songId) {
+                Image(systemName: "heart.fill")
+                    .font(.system(size: 8))
+                    .foregroundStyle(.tint)
+                    .accessibilityLabel(t("table.columns.favorite"))
+            }
+        }
     }
 }
 

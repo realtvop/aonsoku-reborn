@@ -217,6 +217,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   theme-colored separators aligned with their titles and full-width lines at
   each song list's start and end; album headers,
   disc labels, loading states and recommendations hide their separators.
+  `SongRowLayout.columns` puts the artist and the album in columns beside the
+  title, and `marksFavorite` a heart in the margin of a favorite.
   The album footer loads only other albums by the primary artist for its
   recommendation shelf. Its localized title and adjacent chevron open the
   artist detail page through the router, with the hit area limited to that label.
