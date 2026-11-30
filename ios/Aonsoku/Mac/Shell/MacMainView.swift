@@ -61,6 +61,12 @@ struct MacMainView: View {
             } detail: {
                 WithPerceptionTracking {
                     MacSectionStack(section: router.section)
+                        .overlay {
+                            MacBackSwipe(section: router.section)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
                         .id(router.section)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { leading in

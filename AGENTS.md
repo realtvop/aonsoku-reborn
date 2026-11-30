@@ -527,7 +527,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   by `appStackPage`, Back in the toolbar while the section has a previous page),
   under the shared `nowPlayingPresentation`. Featured album cards and shared
   album tiles push through `Router.navigate(to:)` on macOS so the toolbar
-  sees their navigation history. The size class is
+  sees their navigation history. `MacBackSwipe` tracks AppKit's horizontal
+  trackpad swipe in the detail column, with horizontally scrollable views
+  handling their own gestures. It keeps a few snapshots from before route
+  pushes for the interactive preview, and pops the current stack when AppKit
+  commits the swipe. Reduce Motion skips the sliding preview. The size class is
   forced to `.regular` and the Mac's own `PadNavigationChromeState` always reports
   an iPad with its sidebar open, so shared pages take their iPad layouts. The
   selected section is saved in `@AppStorage("mac.sidebar.section")`, the window

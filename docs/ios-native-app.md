@@ -206,6 +206,10 @@ player reaches the Mac too:
   drawn in its band and scroll away. Back appears when the section has a previous
   page. A page's filter field and actions sit at the trailing end. Search has the
   iPad's full-width field over its page (⌘F).
+- **Trackpad**: a two-finger horizontal swipe in the detail column goes back
+  when macOS page swiping is enabled. The detail follows the swipe, then returns
+  to its original position if the gesture is canceled. Horizontally scrollable
+  content handles its own gestures.
 - **Pages**: the regular-width iPad layouts. Song lists select rows; a
   double-click or Return plays, the right-click menu replaces swipe actions,
   Delete removes from the user's playlists and Downloads, rows drag onto sidebar

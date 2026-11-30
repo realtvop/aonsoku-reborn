@@ -216,6 +216,9 @@ final class Router {
     // Sidebar navigation (`style == .sidebar`).
     var section: SidebarSection = .home
     private(set) var sectionPaths: [SidebarSection: [AppRoute]] = [:]
+    #if os(macOS)
+    @PerceptionIgnored weak var sidebarPushObserver: (any MacSidebarPushObserver)?
+    #endif
     /// The settings page a Settings window shows when opened for a specific page.
     var settingsPage: SettingsPage?
     /// Incremented each time `openSettings(_:)` targets a specific page.
@@ -263,7 +266,7 @@ final class Router {
             if openSidebarDestination(sidebarDestination ?? route.sidebarDestination, from: selectedTab) { return }
             paths[selectedTab, default: []].append(route)
         case .sidebar:
-            sectionPaths[section, default: []].append(route)
+            setSectionPath((sectionPaths[section] ?? []) + [route], for: section)
         }
     }
 
@@ -303,10 +306,21 @@ final class Router {
         Binding(
             get: { self.sectionPaths[section] ?? [] },
             set: { path in
-                guard section == self.section, path != (self.sectionPaths[section] ?? []) else { return }
-                self.sectionPaths[section] = path
+                guard section == self.section else { return }
+                self.setSectionPath(path, for: section)
             }
         )
+    }
+
+    private func setSectionPath(_ path: [AppRoute], for section: SidebarSection) {
+        let previous = sectionPaths[section] ?? []
+        guard path != previous else { return }
+        #if os(macOS)
+        if path.count > previous.count, path.starts(with: previous) {
+            sidebarPushObserver?.sidebarWillPush(in: section, from: previous)
+        }
+        #endif
+        sectionPaths[section] = path
     }
 
     var canGoBack: Bool { !(sectionPaths[section] ?? []).isEmpty }
