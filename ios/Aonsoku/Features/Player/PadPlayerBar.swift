@@ -222,9 +222,9 @@ struct PadPlayerBar: View {
             case .device(let deviceName):
                 Image(systemName: "hifispeaker.fill")
                     .accessibilityHidden(true)
-                MarqueeText(text: deviceName, respectsReduceMotion: false, isActive: isActive)
+                MarqueeText(text: deviceName, respectsReduceMotion: false, isActive: isActive, layerColor: .secondary)
             case .text(let text):
-                MarqueeText(text: text, respectsReduceMotion: false, isActive: isActive)
+                MarqueeText(text: text, respectsReduceMotion: false, isActive: isActive, layerColor: .secondary)
             case nil:
                 EmptyView()
             }

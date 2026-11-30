@@ -603,6 +603,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   the full player: it then has no background and shows only a light chevron that
   closes it, and the covered page gives up the keyboard. Esc, ⌃⌘I and the grabber
   close it too; a Mac has no pull gesture.
+  On macOS, `MacMarqueeLayer` renders overflowing player metadata into a reusable
+  image and translates it with Core Animation inside a fixed edge fade. Only
+  visible player metadata in an onscreen window animates.
   The player's UIKit parts have Mac counterparts with the same names in
   `Mac/Player`: `MacPlaybackSliders` (`PlaybackScrubber`, which seeks on release,
   `VolumeSlider` and `AudioRoutePicker`; the bars widen under the pointer),

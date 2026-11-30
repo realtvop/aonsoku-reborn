@@ -169,6 +169,7 @@ private struct NowPlayingPresentation: ViewModifier {
                                         NowPlayingBackground()
                                             .frame(width: width, height: height)
                                         NowPlayingView()
+                                            .playerMarqueeVisible(router.isNowPlayingPresented)
                                             .padding(insets)
                                             .frame(width: width, height: height)
                                             .coordinateSpace(name: PlayerArtworkLocation.coordinateSpace)
@@ -283,6 +284,7 @@ private struct NowPlayingPresentation: ViewModifier {
                     .padding(.top, 6)
             }
         }
+        .playerMarqueeVisible(!router.isNowPlayingPresented && !accessory.isCovered)
         .offset(y: isExpanded ? 8 : 0)
         .scaleEffect(isExpanded ? 0.94 : 1.0)
         .opacity(isExpanded ? 0 : 1)

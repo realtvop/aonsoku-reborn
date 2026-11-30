@@ -100,6 +100,7 @@ struct NowPlayingView: View {
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                         measuredTitleRow(isCompact: true)
+                            .playerMarqueeVisible(panel == .lyrics)
                             .modifier(PlayerPageContent(
                                 isVisible: panel == .lyrics,
                                 riseDistance: panel == nil ? 64 : 0,
@@ -242,7 +243,7 @@ struct NowPlayingView: View {
     private func titleRow(isCompact: Bool) -> some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                MarqueeText(text: NowPlayingText.title(player, t))
+                MarqueeText(text: NowPlayingText.title(player, t), layerColor: .white)
                     .displayFont(.player)
                     .accessibilityAddTraits(.isHeader)
                 ArtistMenu()
@@ -412,7 +413,7 @@ struct NowPlayingView: View {
                 currentHeaderHeight: max(64, metadataHeight),
                 metadataEntranceDelay: panelsEnteringFromCover ? 0.16 : 0,
                 onShowCover: { selectPanel(nil) }
-            ) { titleRow(isCompact: true) }
+            ) { titleRow(isCompact: true).playerMarqueeVisible(panel == .queue) }
             .padding(.horizontal, isCompact ? 30 : 12)
             .modifier(PlayerPageContent(
                 isVisible: isCompact || panel == .queue,
@@ -558,7 +559,7 @@ private struct ArtistMenu: View {
                         }
                     }
                 } label: {
-                    MarqueeText(text: subtitle)
+                    MarqueeText(text: subtitle, layerColor: .white.opacity(0.65))
                         .foregroundStyle(.white.opacity(0.65))
                         .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
@@ -566,7 +567,7 @@ private struct ArtistMenu: View {
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)
             } else {
-                MarqueeText(text: subtitle)
+                MarqueeText(text: subtitle, layerColor: .white.opacity(0.65))
                     .foregroundStyle(.white.opacity(0.65))
             }
         }

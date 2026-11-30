@@ -16,11 +16,17 @@ struct MarqueeText: View {
     var respectsReduceMotion = true
     /// Inactive carousel pages stay at the beginning until they become current.
     var isActive = true
+    /// The Mac text layer renders outside the surrounding foreground style.
+    var layerColor: Color = .primary
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var textWidth: CGFloat = 0
     @State private var availableWidth: CGFloat = 0
+    #if os(macOS)
+    @Environment(\.playerMarqueeVisible) private var isVisible
+    #else
     @State private var offset: CGFloat = 0
+    #endif
 
     private let leadFade: CGFloat = 8
     private let trailFade: CGFloat = 20
@@ -31,10 +37,6 @@ struct MarqueeText: View {
             let scrolls = allowsScrolling
                 && availableWidth > 0
                 && textWidth > availableWidth + 0.5
-            let isMoving = scrolls && isActive && offset < 0
-            let lead = isMoving ? min(leadFade, availableWidth / 4) : 0
-            let trail = scrolls ? min(trailFade, availableWidth / 4) : 0
-
             Text(text)
                 .lineLimit(1)
                 .hidden()
@@ -42,25 +44,7 @@ struct MarqueeText: View {
                 .onGeometryChange(for: CGFloat.self, of: \.size.width) { availableWidth = $0 }
                 .overlay(alignment: .leading) {
                     WithPerceptionTracking {
-                        if scrolls {
-                            HStack(spacing: gap) {
-                                Text(text)
-                                    .fixedSize()
-                                Text(text)
-                                    .fixedSize()
-                            }
-                            .offset(x: (isActive ? offset : 0) + lead)
-                            .frame(width: availableWidth + lead, alignment: .leading)
-                            .mask(alignment: .leading) {
-                                edgeFade(lead: lead, trail: trail)
-                                    .frame(width: availableWidth + lead)
-                            }
-                            .offset(x: -lead)
-                        } else {
-                            Text(text)
-                                .lineLimit(1)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
+                        marquee(scrolls: scrolls)
                     }
                 }
                 .background(alignment: .leading) {
@@ -73,6 +57,7 @@ struct MarqueeText: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(text)
+                #if !os(macOS)
                 .task(id: ScrollKey(
                     text: text,
                     scrolls: scrolls,
@@ -81,9 +66,53 @@ struct MarqueeText: View {
                 )) {
                     await run(scrolls: scrolls && isActive)
                 }
+                #endif
         }
     }
 
+    @ViewBuilder
+    private func marquee(scrolls: Bool) -> some View {
+        #if os(macOS)
+        if scrolls && isActive && isVisible {
+            let lead = min(leadFade, availableWidth / 4)
+            MacMarqueeLayer(
+                text: text, color: layerColor, gap: gap, speed: speed, pause: pause,
+                leadingFade: lead, trailingFade: min(trailFade, availableWidth / 4)
+            )
+            .frame(width: availableWidth + lead)
+            .offset(x: -lead)
+            .allowsHitTesting(false)
+        } else {
+            staticText
+        }
+        #else
+        if scrolls {
+            let lead = isActive && offset < 0 ? min(leadFade, availableWidth / 4) : 0
+            let trail = min(trailFade, availableWidth / 4)
+            HStack(spacing: gap) {
+                Text(text).fixedSize()
+                Text(text).fixedSize()
+            }
+            .offset(x: (isActive ? offset : 0) + lead)
+            .frame(width: availableWidth + lead, alignment: .leading)
+            .mask(alignment: .leading) {
+                edgeFade(lead: lead, trail: trail)
+                    .frame(width: availableWidth + lead)
+            }
+            .offset(x: -lead)
+        } else {
+            staticText
+        }
+        #endif
+    }
+
+    private var staticText: some View {
+        Text(text)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    #if !os(macOS)
     private func run(scrolls: Bool) async {
         defer { reset() }
         guard !Task.isCancelled else { return }
@@ -125,11 +154,29 @@ struct MarqueeText: View {
                 .frame(width: trail)
         }
     }
+    #endif
 }
 
+#if os(macOS)
+extension EnvironmentValues {
+    @Entry var playerMarqueeVisible = true
+}
+#else
 private struct ScrollKey: Equatable {
     let text: String
     let scrolls: Bool
     let width: CGFloat
     let isActive: Bool
+}
+#endif
+
+extension View {
+    @ViewBuilder
+    func playerMarqueeVisible(_ isVisible: Bool) -> some View {
+        #if os(macOS)
+        transformEnvironment(\.playerMarqueeVisible) { $0 = $0 && isVisible }
+        #else
+        self
+        #endif
+    }
 }
