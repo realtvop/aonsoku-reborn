@@ -243,27 +243,39 @@ Control Center session have not been observed either.
 ### Next to the Electron desktop app
 
 The Electron desktop app can be installed and running on the same Mac against
-the same server, so the Mac app keeps its own data and only reads the one thing
-worth carrying over:
+the same server, so the Mac app keeps its own data. It offers to copy Electron's
+once, when it has none itself, and never changes Electron's:
 
 - **Own data.** Database, downloads, image cache and Tailscale state live below
   `Application Support/github.realtvop.aonsoku` and `Caches/github.realtvop.aonsoku`
-  (see `StorageLayout` above). The Mac app never lists, writes or clears
-  `Application Support/Aonsoku`, the Electron app's `userData`, or `~/Documents`.
-  Coordination tokens and the device id, the library, the cover cache, the
-  native audio queue and window state are deliberately not shared: the Mac
-  registers as its own device, syncs its own library and downloads covers again.
+  (see `StorageLayout` above). The Mac app never writes or clears
+  `Application Support/Aonsoku`, the Electron app's `userData`, or `~/Documents`,
+  and reads the former only for the two features below. Coordination tokens and
+  the device id, the library, the cover cache and window state are deliberately
+  not shared: the Mac registers as its own device, syncs its own library and
+  downloads covers again.
+- **Migration.** A first launch with no account data asks whether to migrate from
+  Aonsoku Desktop when that is signed in on this Mac; the login screen keeps the
+  offer. It takes over the sign-in (both addresses), settings, pinned items,
+  lyrics choices, play history, and the queue with its position, paused; then the
+  downloads are imported as below. Electron encrypts the sign-in and settings with
+  a password from the login keychain ("Aonsoku Safe Storage"), so macOS asks the
+  user for their login password; denying it leaves everything as it was. Nothing
+  is sent to the server, and the two apps stay independent afterwards.
 - **Downloads import.** Settings → Storage → "Import downloads from Aonsoku
   Desktop…" copies the songs in Electron's `AudioCache` into the Mac app's
   cache and registers them as explicit downloads, which are never evicted
-  automatically. The Electron folder is only read. A sandboxed app cannot read
-  another app's `Application Support` folder, so the row asks the user to choose
-  it (`com.apple.security.files.user-selected.read-only`; access lasts for the
+  automatically. The Electron folder is only read: the sandbox allows it through
+  a read-only temporary exception for that one folder. For a folder elsewhere the
+  row asks the user to choose it
+  (`com.apple.security.files.user-selected.read-only`; access lasts for the
   session). The import is idempotent and resumable, checks free space first,
   skips what does not match its own cache id and uses no network.
 - **Debug runs.** DEBUG builds read `AONSOKU_DATA_ROOT` (everything below one
-  directory) and `AONSOKU_DESKTOP_DATA` (where the import looks), so snapshot
-  and manual runs never touch the real folders. `AGENTS.md` ("Mac and Electron
+  directory), `AONSOKU_DESKTOP_DATA` (the desktop app's folder to look in; none
+  with the first variable alone) and `AONSOKU_DESKTOP_KEY` (the password of its
+  encrypted files), so snapshot and manual runs never touch the real folders or
+  the keychain. `AGENTS.md` ("Mac and Electron
   on one Mac") has the details, including sleep/wake, the media keys and the
   playback position rules.
 

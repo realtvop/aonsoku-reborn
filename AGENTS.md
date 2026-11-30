@@ -87,10 +87,11 @@ IOS_TEST_RESULT_BUNDLE=/tmp/AonsokuNativeTests.xcresult ./scripts/test-ios-nativ
 # throwaway data layout, so this never reads or writes ~/Library/Application
 # Support/Aonsoku (the Electron app's folder) or ~/Documents.
 cd ios/AonsokuKit && swift test
-# The Mac system integration only (storage layout, Electron downloads import,
-# Now Playing/media keys, sleep/wake/network, position through reload and quit):
+# The Mac system integration only (storage layout, Electron migration and
+# downloads import, Now Playing/media keys, sleep/wake/network, position through
+# reload and quit):
 cd ios/AonsokuKit && swift test --filter \
-  'StorageLayoutTests|DesktopDownloadsImporterTests|DesktopImportStoreTests|SystemMediaTests|SystemPowerTests|AudioServiceSleepTests|AudioServiceTerminationTests|ReloadWindowPositionTests'
+  'StorageLayoutTests|ElectronSafeStorageTests|DesktopAppDataReaderTests|DesktopMigrationTests|PlaybackImportTests|DesktopDownloadsImporterTests|DesktopImportStoreTests|SystemMediaTests|SystemPowerTests|AudioServiceSleepTests|AudioServiceTerminationTests|ReloadWindowPositionTests'
 
 # iOS SwiftUI app
 bash scripts/build-ios-tailscale.sh # Once before Xcode/SPM; Go 1.27.1, cached device + Simulator runtime
@@ -678,9 +679,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   (`KeychainManager.debugServiceSuffix`), since an ad-hoc signature changes
   with every build. Run it sandboxed (`CODE_SIGN_IDENTITY=-`) and with
   `AONSOKU_DATA_ROOT` and `AONSOKU_DESKTOP_DATA` pointing at scratch folders: an
-  unsigned build is unsandboxed, keeps its data in
-  `~/Library/Application Support/github.realtvop.aonsoku` and could read the
-  Electron app's folder for the downloads import.
+  unsigned build is unsandboxed and keeps its data in
+  `~/Library/Application Support/github.realtvop.aonsoku`, and either build reads
+  the Electron app's real folder unless the variables say otherwise.
   `App/`, `Compatibility/`, `DesignSystem/`, `Features/` and `Resources/` are
   synchronized groups shared by both targets, so a file added to one compiles
   for both. What must stay iOS-only is excluded from the Mac target by a
@@ -705,8 +706,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `Shell/` (window shell, sidebar, menu commands, Settings window), `Player/`
   (the floating bar's place and the player's Mac counterparts), `Debug/` (the
   Native Player Debug window, and the DEBUG-only snapshot mode), its own
-  `Info.plist` and `Aonsoku.entitlements` (app sandbox and outgoing network), and
-  an `Assets.xcassets` with the macOS app icon. The bundled Poppins is registered
+  `Info.plist` and `Aonsoku.entitlements` (app sandbox, outgoing network, and
+  read-only access to the Electron app's data folder and to a folder the user
+  picks), and an `Assets.xcassets` with the macOS app icon. The bundled Poppins is registered
   at launch by `BrandFont.registerBundledFonts()`; iOS lists the fonts in
   `UIAppFonts`. `RootView` is generic over the signed-in shell
   (`RootView { MainTabView() }` on iOS, `RootView { MacMainView() }` on macOS), so
@@ -1111,7 +1113,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
     `supportsDesktopDownloadsImport` is true only there.
   - `DesktopDataLocator` (`Platform/DesktopDataLocator.swift`): finds the Electron
     desktop app's `userData` and `AudioCache` as a `DesktopDataLocation`; nil on
-    iOS.
+    iOS, and in a DEBUG run that sets `AONSOKU_DATA_ROOT` but names no scratch
+    desktop app.
   - `SystemMediaSession` (`PlatformSystemMedia`, `Platform/SystemMedia.swift`):
     `AudioService` describes the song with `SystemNowPlayingInfo`, reports a
     `SystemPlaybackState` and receives `SystemMediaCommand`s. `MPNowPlayingInfoCenter`
@@ -1156,23 +1159,53 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
     `Application Support/github.realtvop.aonsoku` and the purgeable cover/avatar
     cache in `Caches/github.realtvop.aonsoku/ImageCache`, with the same
     sub-paths inside the sandbox container or outside it (an unsigned build). It
-    never lists, writes or clears `Application Support/Aonsoku`, which is the
-    Electron app's `userData`, or `~/Documents`: `AudioService` resolves,
+    never writes or clears `Application Support/Aonsoku`, which is the Electron
+    app's `userData`, or `~/Documents`, and reads the former only for the
+    migration and the downloads import below: `AudioService` resolves,
     deletes and clears audio only in the layout's `audioManagedDirectories`, and
     `NativeSourceResolver` searches only `audioLookupDirectories`. A process that
     hosts XCTest gets a throwaway layout (`aonsoku-kit-data-<pid>` in the
     temporary directory, removed at exit) in every configuration, so `swift test`
     cannot reach the real folders; DEBUG builds also honor `AONSOKU_DATA_ROOT`
-    (everything below one directory) and `AONSOKU_DESKTOP_DATA` (where the
-    import looks). Release builds read neither. The Mac never opens a WebView
-    for Capacitor-era data (`supportsLegacyWebImport` is false there).
-  - *Not shared with the Electron app, deliberately.* Coordination tokens and
-    `deviceId` (the Mac registers its own device), the library JSON and database
-    (the Mac syncs its own from the server), `CoverCache` (covers are downloaded
-    again), the `NativeAudio` queue and playback state, and window state.
-    Electron's credentials and preferences are out of scope: its `safeStorage`
-    values are unreadable to another app, and signing in again is cheap. Only
-    the downloaded audio is worth carrying over.
+    (everything below one directory), `AONSOKU_DESKTOP_DATA` (the desktop app's
+    folder to look in) and `AONSOKU_DESKTOP_KEY` (the password of that folder's
+    encrypted files, in place of the keychain's). Release builds read none of
+    them. The Mac never opens a WebView for Capacitor-era data
+    (`supportsLegacyWebImport` is false there).
+  - *Not shared with the Electron app, deliberately.* Each app keeps its own data
+    and nothing stays in step between them afterwards. Never carried over:
+    coordination tokens and `deviceId` (the Mac registers its own device), the
+    library JSON and database (the Mac syncs its own from the server),
+    `CoverCache` (covers are downloaded again), scrobbles Electron has yet to
+    submit, its volume (which it does not keep), and window state.
+  - *Migration from the Electron app* (macOS only, one way). When the Mac app
+    starts with nothing of its own (nobody signed in, no library owner or
+    completed sync, no pinned items, no play history) and Electron is signed in
+    on this Mac, `DesktopMigrationStore` asks whether to take its data over
+    (`Mac/Shell/MacDesktopMigration`, a sheet over the login screen). Not Now is
+    remembered (`desktop.migration.answered.v1`); a denied or failed attempt is
+    not, and the login screen keeps a "Migrate from Aonsoku Desktop…" row for as
+    long as there is something to offer. Detection (`DesktopAppDataReader.signIn`)
+    looks only at whether `store/native-credentials.json` holds a sign-in and
+    whether reading it and `store/native-preferences.json` takes a password; it
+    never reads the keychain. `DesktopAppDataReader.read` then takes the sign-in,
+    the renderer's zustand documents (the latter file) and the queue with its
+    position (`NativeAudio/playback-state.json`, or the renderer's `queueState`).
+    Both stores are encrypted with Electron's `safeStorage`: `ElectronSafeStorage`
+    reimplements it (PBKDF2-HMAC-SHA1 over the password of the keychain service
+    "Aonsoku Safe Storage", AES-128-CBC), and `ElectronKeychain` reads that
+    password, for which macOS asks for the login password. Files still in plain
+    text need none. `AppModel.adoptDesktopApp` puts it all to use without asking
+    the server: `SessionStore.adopt`, `SettingsMigration` over Electron's
+    documents (settings, pinned items, play history, lyrics choices),
+    `AudioService.adoptPlaybackState` (restored paused, with `aonsoku-media://`
+    references), and the normal start of the account's stores; a failure signs
+    out again and removes the account data it had stored. The downloads import
+    below follows in the background, and smart downloads wait for it. Adding
+    something to the migration means adding it to one of those steps and to
+    `DesktopAppDataReaderTests`/`DesktopMigrationTests`; neither may look at the
+    real Electron folder or keychain, so `AppModel` takes the desktop app to look
+    at as a parameter (nil by default for tests).
   - *Downloads import* (Settings → Storage → "Import downloads from Aonsoku
     Desktop…", macOS only). `DesktopImportSection` shows `DownloadsStore`'s
     `DesktopImportState` and calls `refreshDesktopDownloads()` (the default
@@ -1199,12 +1232,15 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
     cancel, refuses this app's own cache as a source, removes the temporaries of
     an interrupted run, and uses no network. `DesktopDataLocator` finds the
     folder through the real home directory (`getpwuid`, because
-    `NSHomeDirectory()` is the container when sandboxed). A sandboxed app cannot
-    read it, so the row asks the user to choose it (`FolderPicker`;
-    `com.apple.security.files.user-selected.read-only` is the only entitlement
-    added). Access to a chosen folder lasts for the session; no bookmark is
-    stored. The strings (`native.mac.desktopImport.*` in `ios/native-locales`)
-    are English placeholders in the other locales. Tests use a fixture that
+    `NSHomeDirectory()` is the container when sandboxed). The sandbox lets the app
+    read that folder and no other
+    (`com.apple.security.temporary-exception.files.home-relative-path.read-only`);
+    for one that is elsewhere the row asks the user to choose it (`FolderPicker`,
+    `com.apple.security.files.user-selected.read-only`). Access to a chosen folder
+    lasts for the session; no bookmark is stored. The strings
+    (`native.mac.desktopImport.*` in `ios/native-locales`) are translated for
+    Simplified Chinese and English placeholders in the other locales. Tests use a
+    fixture that
     mimics Electron's `userData`, built from `cache.ts` in a temporary directory
     (`ElectronUserDataFixture`); there are no real Electron-written audio files
     on the development Mac, so playing an imported one has not been tried.

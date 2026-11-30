@@ -7,6 +7,7 @@ import SwiftUI
 struct LoginView: View {
     @Environment(AppModel.self) private var app
     @Environment(SessionStore.self) private var session
+    @Environment(DesktopMigrationStore.self) private var desktopMigration
     @Environment(SettingsStore.self) private var settings
     @Environment(ToastCenter.self) private var toasts
     @Environment(Localizer.self) private var t
@@ -38,6 +39,20 @@ struct LoginView: View {
                             }
                             .listRowBackground(Color.clear)
                             .listRowInsets(EdgeInsets())
+
+                            if desktopMigration.isAvailable {
+                                Section {
+                                    Button {
+                                        desktopMigration.present()
+                                    } label: {
+                                        Label(
+                                            t("native.mac.desktopMigration.entry"),
+                                            systemImage: "square.and.arrow.down.on.square"
+                                        )
+                                    }
+                                }
+                                .themedRow()
+                            }
 
                             Section {
                                 LabeledContent(t("login.form.url")) {

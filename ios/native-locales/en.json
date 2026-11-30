@@ -207,6 +207,41 @@
           "space": "Not enough free space: {{needed}} needed, {{available}} available.",
           "storage": "Aonsoku can't use its own storage right now."
         }
+      },
+      "desktopMigration": {
+        "title": "Migrate from Aonsoku Desktop?",
+        "message": "Aonsoku Desktop has data on this Mac. Copy it to start where you left off, without signing in again. Aonsoku Desktop's own data is not changed.",
+        "account": "Account and server",
+        "settings": "Settings, pinned items and lyrics choices",
+        "playback": "Play queue, position and play history",
+        "downloads": "Downloaded songs",
+        "keychain": "This data is protected by “Aonsoku Safe Storage” in your keychain, so macOS asks for this Mac's login password. Choose Allow.",
+        "notNow": "Not Now",
+        "migrate": "Migrate",
+        "entry": "Migrate from Aonsoku Desktop…",
+        "copying": "Copying your data…",
+        "copyingDownloads": "Copying your downloads…",
+        "copyingDownloadsMessage": "Everything else is here already, and the downloads can follow while you listen.",
+        "continueInBackground": "Continue in Background",
+        "failed": "Nothing was migrated",
+        "signInManually": "Sign In Manually",
+        "finished": "Migration complete",
+        "done": "Done",
+        "result": {
+          "account": "Signed in to {{server}} as {{username}}",
+          "queue_one": "{{count}} song in the play queue",
+          "queue_other": "{{count}} songs in the play queue",
+          "history_one": "{{count}} song in the play history",
+          "history_other": "{{count}} songs in the play history",
+          "pinned_one": "{{count}} pinned item",
+          "pinned_other": "{{count}} pinned items",
+          "downloadsLater": "You can import the downloads later in Settings ▸ {{page}}."
+        },
+        "error": {
+          "keychain": "macOS didn't let Aonsoku read “Aonsoku Safe Storage” from your keychain. Try again and choose Allow, or sign in manually.",
+          "unreadable": "Aonsoku couldn't read Aonsoku Desktop's data. You can sign in manually instead.",
+          "storage": "Aonsoku couldn't save the data. Try again, or sign in manually."
+        }
       }
     }
   }

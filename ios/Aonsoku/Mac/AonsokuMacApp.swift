@@ -89,6 +89,7 @@ private struct MacAppRoot: View {
         WithPerceptionTracking {
             RootView { MacMainView() }
                 .frame(minWidth: 860, minHeight: 560)
+                .macDesktopMigration()
                 .themeRoot()
                 .toastHost(app)
                 .background {

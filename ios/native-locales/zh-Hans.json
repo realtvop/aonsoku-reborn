@@ -207,6 +207,38 @@
           "space": "Not enough free space: {{needed}} needed, {{available}} available.",
           "storage": "Aonsoku can't use its own storage right now."
         }
+      },
+      "desktopMigration": {
+        "title": "要从 Aonsoku 桌面版迁移吗？",
+        "message": "在这台 Mac 上找到了 Aonsoku 桌面版的数据。复制过来就能接着用，无需重新登录。桌面版自己的数据不会被改动。",
+        "account": "账户和服务器",
+        "settings": "设置、固定项目和歌词选择",
+        "playback": "播放队列、进度和播放历史",
+        "downloads": "已下载的歌曲",
+        "keychain": "这些数据由钥匙串里的“Aonsoku Safe Storage”保护，macOS 会要求输入这台 Mac 的登录密码。请选择“允许”。",
+        "notNow": "以后再说",
+        "migrate": "迁移",
+        "entry": "从 Aonsoku 桌面版迁移…",
+        "copying": "正在复制数据…",
+        "copyingDownloads": "正在复制下载的歌曲…",
+        "copyingDownloadsMessage": "其他数据都已迁移完成，下载的歌曲可以在你听歌时继续复制。",
+        "continueInBackground": "在后台继续",
+        "failed": "没有迁移任何数据",
+        "signInManually": "手动登录",
+        "finished": "迁移完成",
+        "done": "完成",
+        "result": {
+          "account": "已以 {{username}} 的身份登录 {{server}}",
+          "queue_other": "播放队列中有 {{count}} 首歌曲",
+          "history_other": "播放历史中有 {{count}} 首歌曲",
+          "pinned_other": "{{count}} 个固定项目",
+          "downloadsLater": "稍后可在“设置 ▸ {{page}}”中导入下载的歌曲。"
+        },
+        "error": {
+          "keychain": "macOS 没有允许 Aonsoku 读取钥匙串里的“Aonsoku Safe Storage”。请重试并选择“允许”，或手动登录。",
+          "unreadable": "无法读取 Aonsoku 桌面版的数据，可以改为手动登录。",
+          "storage": "无法保存数据，请重试或手动登录。"
+        }
       }
     }
   }
