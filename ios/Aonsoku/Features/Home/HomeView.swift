@@ -369,23 +369,10 @@ private struct FeaturedCarousel: View {
             let margin = Layout.margin(sizeClass)
             Group {
                 if #available(iOS 17, *) {
-                    ScrollView(.horizontal) {
-                        LazyHStack(spacing: margin) {
-                            // The end copies let both swipes and autoplay cross the seam.
-                            ForEach(0..<pageCount, id: \.self) { page in
-                                WithPerceptionTracking {
-                                    FeaturedCard(album: albums[albumIndex(for: page)])
-                                        .appContainerRelativeFrame(.horizontal)
-                                }
-                            }
-                        }
-                        .appScrollTargetLayout()
+                    // The end copies let both swipes and autoplay cross the seam.
+                    AppCarousel(pageCount: pageCount, selection: $selection, margin: margin) { page in
+                        FeaturedCard(album: albums[albumIndex(for: page)])
                     }
-                    .appViewAlignedScrolling()
-                    .scrollPosition(id: $selection)
-                    .scrollIndicators(.hidden)
-                    .appScrollClipDisabled()
-                    .appHorizontalScrollMargins(margin)
                     .appOnScrollPhaseChange { _, phase in
                         isScrolling = phase != .idle
                         if phase == .idle {

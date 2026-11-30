@@ -584,6 +584,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   wheel scrolls only vertically. Shelves do not snap on a Mac (`appShelfSnapping`):
   in macOS 27 one inside a `List` that snaps and was paged by code crashes when its
   page goes away.
+  Home's featured carousel does snap (`AppCarousel`), but on a Mac its scroll view
+  has only a hairline of a leading inset: macOS 27 counts one twice, the sidebar's
+  safe area and content margins alike, when it aligns a snapping scroll view again
+  after a resize. Half of the margin is around the scroll view and half around each
+  card instead; the hairline keeps the card before in the lazy stack, where it shows
+  through the sidebar.
   The player is the iPad's, from the same files: `nowPlayingPresentation` draws
   `PadPlayerBar` in its floating glass pill (Liquid Glass on macOS 26, a material
   on 15) and opens it into `NowPlayingView` over the whole window, with the one
@@ -739,7 +745,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   the `.appTrailing` toolbar placement, `AppSheetStack` and `appSheetBar`,
   `appToolbarColorScheme`, `appURLField`, `appAutocapitalization`,
   `appSearchableDrawer`, `appSearchField`, `appFilterField`, `appPageToolbar`,
-  `appResizableSheet`, `appShelfSnapping`, `appSafeAreaBar`,
+  `appResizableSheet`, `appShelfSnapping`, `AppCarousel`, `appSafeAreaBar`,
   `appStackPage`, `appGroupedFormStyle` (`ThemedForm` draws grouped,
   and a field in a labeled row hides its own title, on a Mac),
   `appPageTabViewStyle`, `appAlwaysEditing`, `Image(platformImage:)` and

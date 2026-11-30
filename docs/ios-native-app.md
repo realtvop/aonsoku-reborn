@@ -305,9 +305,11 @@ platforms' SwiftUI differ, instead of branching themselves: `AppBindable`,
 `appTitleDisplayMode`, `.appTrailing`, `AppSheetStack`, `appSheetBar`,
 `appToolbarColorScheme`, `appURLField`, `appAutocapitalization`,
 `appSearchableDrawer`, `appSearchField`, `appFilterField`, `appPageToolbar`,
-`appResizableSheet`, `appShelfSnapping`, `appSafeAreaBar`,
+`appResizableSheet`, `appShelfSnapping`, `AppCarousel`, `appSafeAreaBar`,
 `appStackPage`, `appGroupedFormStyle`, `appPageTabViewStyle`,
 `appAlwaysEditing`, `Image(platformImage:)`, `AppDevice` and `AppScrollView`.
+`AppCarousel` gives its Mac scroll view next to no leading inset, which macOS 27
+counts twice when it aligns a snapping scroll view again after a resize.
 APIs new in iOS 26 are gated with `#available(iOS 26, macOS 26, *)`.
 The Tailscale entries in Login and Server settings are hidden unless
 `TailscaleSupport.isAvailable`.

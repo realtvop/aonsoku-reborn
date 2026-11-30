@@ -281,6 +281,54 @@ extension View {
     }
 }
 
+/// Cards as wide as the page between its margins, one at a time: a scroll view
+/// that snaps to them and is bound to the one it shows. iOS 16 pages a `TabView`
+/// instead.
+@available(iOS 17, *)
+struct AppCarousel<Card: View>: View {
+    let pageCount: Int
+    @Binding var selection: Int?
+    let margin: CGFloat
+    @ViewBuilder let card: (Int) -> Card
+
+    var body: some View {
+        #if os(macOS)
+        // After a resize macOS 27 counts the leading inset of a snapping scroll
+        // view twice, and content margins and the sidebar's safe area both are
+        // one. So half of the margin goes around the scroll view, which keeps it
+        // out of the safe area, and half around each card. The hairline that is
+        // left rounds to no inset, but keeps the card before the shown one in the
+        // lazy stack: it shows through the sidebar.
+        let hairline: CGFloat = 0.1
+        pages(spacing: 0, cardPadding: margin / 2)
+            .appHorizontalScrollMargins(hairline)
+            .padding(.horizontal, margin / 2 - hairline)
+        #else
+        pages(spacing: margin, cardPadding: 0)
+            .appHorizontalScrollMargins(margin)
+        #endif
+    }
+
+    private func pages(spacing: CGFloat, cardPadding: CGFloat) -> some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: spacing) {
+                ForEach(0..<pageCount, id: \.self) { page in
+                    WithPerceptionTracking {
+                        card(page)
+                            .padding(.horizontal, cardPadding)
+                            .appContainerRelativeFrame(.horizontal)
+                    }
+                }
+            }
+            .appScrollTargetLayout()
+        }
+        .appViewAlignedScrolling()
+        .scrollPosition(id: $selection)
+        .scrollIndicators(.hidden)
+        .appScrollClipDisabled()
+    }
+}
+
 // MARK: - Search and filter fields
 
 extension View {
