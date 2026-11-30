@@ -598,8 +598,16 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   A Mac sheet leaves out the buttons of a navigation stack's bar or puts them below
   the page, so `Mac/Shell/MacSheetChrome` draws the bar over the page; only the
   editors have Cancel and Save below their forms.
-  Song lists are an `AppList` with a selection, which only a Mac uses, and rows
-  tagged by `SongRowTag` position: on a Mac a click selects, a double-click or
+  The library's songs, a genre's, an artist's and the favorite ones are a `Table`
+  (`Mac/Library/MacSongTable`, the Mac's `SongCollectionView`): titles with the
+  song's menu, the download mark, duration, artist, album, genre, favorite and
+  plays. A header sorts by its column, as the toolbar's menu does. The whole list
+  loads at once and rows go by position. A hairline above the table keeps it and
+  its header below the toolbar and a page's pinned bar, blank rows that cannot be
+  selected are the player bar's room, and it has no system stripes, which would
+  cover the theme's page color.
+  Other song lists are an `AppList` with a selection, which only a Mac uses, and rows
+  tagged by `SongRowTag` position. In both, a click selects, a double-click or
   Return plays from the first selected row and the
   right-click menu is `SongSelectionMenuItems` (Play, then the song's own
   menu for one song, or Play Next, Add to Queue, Add to Playlist, Like and
@@ -721,11 +729,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   a permanently docked sidebar, library links that push instead of selecting a
   row, no artwork zoom into album and playlist pages, an account menu and a
   Settings window instead of the account sheet, shelves that do not snap, and the Mac's denser rows, hover
-  buttons, drag and drop and menus. Gaps of a finished Mac app: song
-  lists are not sortable tables, and clicks, hover, drags, real key presses in an
-  active app and VoiceOver have not been tried by hand: the snapshot mode drives
-  the stores and synthesized events. No real sleep/wake, headphone unplugging,
-  media key or Control Center session has been observed on a Mac either.
+  buttons, song tables, drag and drop and menus. Gaps of a finished Mac app:
+  clicks, hover, drags, real key presses in an active app and VoiceOver have not
+  been tried by hand: the snapshot mode drives the stores and synthesized events.
+  No real sleep/wake, headphone unplugging, media key or Control Center session
+  has been observed on a Mac either.
   DEBUG builds have a snapshot mode for looking at the app without a screen:
   `Aonsoku --snapshot-dir <dir> --snapshot-server <url>` (user/password `qa`
   unless `--snapshot-user`/`--snapshot-password`, `--snapshot-scenes a,b` to

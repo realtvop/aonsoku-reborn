@@ -212,10 +212,12 @@ player reaches the Mac too:
   to go back. The page follows the swipe and springs back on cancellation.
   A swipe can also start elsewhere in the column where there is no horizontal
   scroll view.
-- **Pages**: the regular-width iPad layouts. Song lists select rows; a
-  double-click or Return plays, the right-click menu replaces swipe actions,
-  Delete removes from the user's playlists and Downloads, rows drag onto sidebar
-  playlists; tiles and shelves have hover play and paging buttons.
+- **Pages**: the regular-width iPad layouts. The library's songs, a genre's, an
+  artist's and the favorite ones are a table (`Mac/Library/MacSongTable`) whose
+  headers sort it, and no list is grouped by letter. Song lists and tables select
+  rows; a double-click or Return plays, the right-click menu replaces swipe
+  actions, Delete removes from the user's playlists and Downloads, rows drag onto
+  sidebar playlists; tiles and shelves have hover play and paging buttons.
 - **Player bar and full player**: the shared `nowPlayingPresentation`. The
   floating `PadPlayerBar` pill opens into `NowPlayingView` over the whole window
   with the one shared cover. `Mac/Player/MacPlayerBarPlacement` places the bar in
@@ -238,12 +240,13 @@ player reaches the Mac too:
 What differs from the iPad: the window buttons and Back in the toolbar; a
 permanently docked sidebar; library links that push instead of selecting a row;
 no artwork zoom into album and playlist pages; an account menu and a Settings
-window instead of the account sheet; shelves that do not snap to their tiles.
+window instead of the account sheet; shelves that do not snap to their tiles; song
+tables and no letter index.
 
-Not there yet: sortable song tables, and checks with a real pointer, keyboard and
-VoiceOver, since the app has so far been looked at through its DEBUG snapshot mode
-(`--snapshot-dir`, see `AGENTS.md`). Real sleep and wake, a real media key and
-Control Center session have not been observed either.
+Not there yet: checks with a real pointer, keyboard and VoiceOver, since the app
+has so far been looked at through its DEBUG snapshot mode (`--snapshot-dir`, see
+`AGENTS.md`). Real sleep and wake, a real media key and Control Center session
+have not been observed either.
 
 ### Next to the Electron desktop app
 

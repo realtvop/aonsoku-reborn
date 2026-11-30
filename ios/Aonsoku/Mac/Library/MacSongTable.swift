@@ -1,0 +1,334 @@
+import AonsokuKit
+import Perception
+import SwiftUI
+
+/// The songs of a page as a table, in place of the rows iOS has. A column's
+/// header sorts by it, a click selects, a double-click or Return plays, a
+/// right-click opens the menu for the selection, and rows drag onto the
+/// sidebar's playlists.
+struct SongCollectionView<Empty: View>: View {
+    let collection: PagedCollection<Song>
+    let query: SongListQuery
+    let pageTitle: String
+    let order: (_ sort: SongSort, _ ascending: Bool) -> Void
+    /// The toolbar has Play and Shuffle.
+    let playback: LibraryPlayback
+    let play: (_ index: Int) -> Void
+    @ViewBuilder let empty: Empty
+
+    @State private var rowsCache = MacSongRows()
+    @State private var selection = Set<SongRowTag>()
+
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            VStack(spacing: 0) {
+                // Away from the toolbar's edge, the table stays below it and
+                // below a page's bar, with its header.
+                Color.clear
+                    .frame(height: 1)
+                    .accessibilityHidden(true)
+                table
+            }
+            .padSidebarPageHeading(pageTitle, trailingItems: 3, keepsTitle: true)
+            .pagedStates(collection) { empty }
+            .refreshable { await collection.refresh() }
+            // Rows go by their position, so they are other songs now.
+            .appOnChange(of: query) { selection = [] }
+        }
+    }
+
+    private var table: some View {
+        let rows = rowsCache.rows(of: collection)
+        return Table(of: MacSongRow.self, selection: $selection, sortOrder: sortOrder) {
+            titleColumns
+            detailColumns
+        } rows: {
+            ForEach(rows.songs) { row in
+                TableRow(row)
+                    .draggable(MacSongTransfer(songs: row.songs))
+            }
+            ForEach(rows.blanks) { row in
+                TableRow(row)
+                    .selectionDisabled()
+            }
+        }
+        .tableStyle(.inset)
+        // The system's stripes would replace the theme's page color.
+        .alternatingRowBackgrounds(.disabled)
+        .scrollContentBackground(.hidden)
+        .ignoresSafeArea(.container, edges: .bottom)
+        .appSelectionMenu(forSelectionType: SongRowTag.self) { tags in
+            SongSelectionMenuItems(songs: songs(at: tags)) { playFirst(of: tags) }
+        } primaryAction: { tags in
+            playFirst(of: tags)
+        }
+    }
+
+    // MARK: Columns
+
+    @TableColumnBuilder<MacSongRow, MacSongOrder>
+    private var titleColumns: some TableColumnContent<MacSongRow, MacSongOrder> {
+        TableColumn(t("table.columns.title"), sortUsing: MacSongOrder(.title)) { row in
+            MacSongTitleCell(song: row.song) {
+                collection.loadMoreIfNeeded(currentItem: row.song)
+            }
+        }
+        .width(min: 180, ideal: 300)
+
+        TableColumn("") { row in
+            MacSongBadgeCell(song: row.song)
+        }
+        .width(18)
+
+        TableColumn(t("table.columns.duration"), sortUsing: MacSongOrder(.duration)) { row in
+            MacSongNumberCell(text: row.song.map { Formatters.clock(TimeInterval($0.duration)) })
+        }
+        .width(min: 48, ideal: 64, max: 120)
+        .alignment(.trailing)
+    }
+
+    @TableColumnBuilder<MacSongRow, MacSongOrder>
+    private var detailColumns: some TableColumnContent<MacSongRow, MacSongOrder> {
+        TableColumn(t("table.columns.artist"), sortUsing: MacSongOrder(.artist)) { row in
+            MacSongTextCell(text: row.song?.artistLine)
+        }
+        .width(min: 100, ideal: 190)
+
+        TableColumn(t("table.columns.album"), sortUsing: MacSongOrder(.album)) { row in
+            MacSongTextCell(text: row.song?.album)
+        }
+        .width(min: 100, ideal: 210)
+
+        TableColumn(t("table.columns.genres"), sortUsing: MacSongOrder(.genre)) { row in
+            MacSongTextCell(text: row.song?.genre)
+        }
+        .width(min: 60, ideal: 110)
+
+        TableColumn(t("table.columns.favorite"), sortUsing: MacSongOrder(.favorite)) { row in
+            MacSongFavoriteCell(song: row.song)
+        }
+        .width(min: 40, ideal: 66, max: 110)
+        .alignment(.center)
+
+        TableColumn(t("table.columns.plays"), sortUsing: MacSongOrder(.playCount)) { row in
+            MacSongNumberCell(text: row.song?.playCount.map(String.init))
+        }
+        .width(min: 40, ideal: 56, max: 110)
+        .alignment(.trailing)
+    }
+
+    /// The header of the column the list goes by. Clicking one asks the page
+    /// for its order.
+    private var sortOrder: Binding<[MacSongOrder]> {
+        Binding(
+            get: { [MacSongOrder(query.sort, ascending: query.ascending)] },
+            set: { orders in
+                guard let first = orders.first else { return }
+                order(first.sort, first.order == .forward)
+            }
+        )
+    }
+
+    // MARK: Selection
+
+    private func songs(at tags: Set<SongRowTag>) -> [Song] {
+        tags.map(\.position).sorted().compactMap { position in
+            collection.items.indices.contains(position) ? collection.items[position] : nil
+        }
+    }
+
+    private func playFirst(of tags: Set<SongRowTag>) {
+        guard let first = tags.map(\.position).min(), collection.items.indices.contains(first) else { return }
+        play(first)
+    }
+}
+
+// MARK: - Rows
+
+/// A song in the table at its position, or a blank row.
+private struct MacSongRow: Identifiable {
+    let position: Int
+    let song: Song?
+
+    var id: SongRowTag { SongRowTag(position: position) }
+    var songs: [Song] { song.map { [$0] } ?? [] }
+}
+
+/// Keeps the rows of a page's list until the list changes. They end with
+/// blank ones, the player bar's room.
+@MainActor
+private final class MacSongRows {
+    private weak var collection: PagedCollection<Song>?
+    private var revision = -1
+    private var value: (songs: [MacSongRow], blanks: [MacSongRow]) = ([], [])
+
+    /// What an inset table's row is high at least.
+    private static let rowHeight: CGFloat = 24
+
+    init() {}
+
+    func rows(of collection: PagedCollection<Song>) -> (songs: [MacSongRow], blanks: [MacSongRow]) {
+        let revision = collection.revision
+        if collection !== self.collection || revision != self.revision {
+            self.collection = collection
+            self.revision = revision
+            let items = collection.items
+            let blankCount = Int((MacPlayerBarPlacement.pageRoom / Self.rowHeight).rounded(.up))
+            value = (
+                songs: items.enumerated().map { MacSongRow(position: $0.offset, song: $0.element) },
+                blanks: (items.count..<items.count + blankCount).map { MacSongRow(position: $0, song: nil) }
+            )
+        }
+        return value
+    }
+}
+
+/// The order behind a column's header. The list comes sorted, so this compares
+/// positions.
+private struct MacSongOrder: SortComparator {
+    let sort: SongSort
+    var order: SortOrder
+
+    init(_ sort: SongSort, ascending: Bool? = nil) {
+        self.sort = sort
+        order = (ascending ?? sort.startsAscending) ? .forward : .reverse
+    }
+
+    func compare(_ lhs: MacSongRow, _ rhs: MacSongRow) -> ComparisonResult {
+        if lhs.position == rhs.position { return .orderedSame }
+        return lhs.position < rhs.position ? .orderedAscending : .orderedDescending
+    }
+}
+
+// MARK: - Cells
+
+/// The title, with the song's menu at the column's end.
+private struct MacSongTitleCell: View {
+    let song: Song?
+    let loadMore: () -> Void
+
+    @Environment(PlayerStore.self) private var player
+    @Environment(Localizer.self) private var t
+    @Environment(\.backgroundProminence) private var backgroundProminence
+
+    var body: some View {
+        WithPerceptionTracking {
+            if let song {
+                let isCurrent = player.currentSong?.id == song.id
+                HStack(spacing: 6) {
+                    if isCurrent {
+                        NowPlayingIndicator(isPlaying: player.isPlaying, size: 13)
+                            .foregroundStyle(accentStyle)
+                    }
+                    Text(song.title)
+                        .foregroundStyle(isCurrent ? accentStyle : AnyShapeStyle(.primary))
+                        .lineLimit(1)
+                    if song.explicitStatus == .explicit {
+                        ExplicitBadge()
+                    }
+                    Spacer(minLength: 4)
+                    menu(for: song)
+                }
+                .onAppear { loadMore() }
+            }
+        }
+    }
+
+    private func menu(for song: Song) -> some View {
+        let label = t("playlist.buttons.options", ["name": song.title])
+        return Menu {
+            SongMenuItems(song: song)
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(accentStyle)
+                .frame(width: 20, height: 18)
+                .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.borderless)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel(label)
+        .help(label)
+    }
+
+    /// The accent color would not show on a selected row.
+    private var accentStyle: AnyShapeStyle {
+        backgroundProminence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint)
+    }
+}
+
+/// Whether the song is on this Mac.
+private struct MacSongBadgeCell: View {
+    let song: Song?
+
+    var body: some View {
+        if let song {
+            SongCacheBadge(songId: song.id)
+                .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+private struct MacSongTextCell: View {
+    let text: String?
+
+    var body: some View {
+        if let text {
+            Text(text)
+                .lineLimit(1)
+        }
+    }
+}
+
+private struct MacSongNumberCell: View {
+    let text: String?
+
+    var body: some View {
+        if let text {
+            Text(text)
+                .monospacedDigit()
+                .lineLimit(1)
+        }
+    }
+}
+
+/// A favorite's heart. Pointing at the cell shows one to click for other songs.
+private struct MacSongFavoriteCell: View {
+    let song: Song?
+
+    @Environment(FavoritesStore.self) private var favorites
+    @Environment(Localizer.self) private var t
+    @Environment(\.backgroundProminence) private var backgroundProminence
+    @State private var isHovered = false
+
+    var body: some View {
+        WithPerceptionTracking {
+            if let song {
+                let isFavorite = favorites.isFavorite(.song, id: song.id)
+                let label = t(isFavorite ? "options.unlike" : "options.like")
+                Button {
+                    Task { await favorites.toggle(.song, id: song.id) }
+                } label: {
+                    Image(systemName: isFavorite ? "heart.fill" : "heart")
+                        .foregroundStyle(style(isFavorite: isFavorite))
+                        .opacity(isFavorite || isHovered ? 1 : 0)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .onHover { isHovered = $0 }
+                .accessibilityLabel(label)
+                .help(label)
+            }
+        }
+    }
+
+    private func style(isFavorite: Bool) -> AnyShapeStyle {
+        guard isFavorite else { return AnyShapeStyle(.secondary) }
+        return backgroundProminence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint)
+    }
+}
