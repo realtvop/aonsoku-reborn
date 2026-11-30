@@ -1234,7 +1234,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
     folder through the real home directory (`getpwuid`, because
     `NSHomeDirectory()` is the container when sandboxed). The sandbox lets the app
     read that folder and no other
-    (`com.apple.security.temporary-exception.files.home-relative-path.read-only`);
+    (`com.apple.security.temporary-exception.files.home-relative-path.read-only`,
+    which Developer ID allows and the Mac App Store asks to justify);
     for one that is elsewhere the row asks the user to choose it (`FolderPicker`,
     `com.apple.security.files.user-selected.read-only`). Access to a chosen folder
     lasts for the session; no bookmark is stored. The strings
