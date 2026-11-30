@@ -8,6 +8,7 @@ import SwiftUI
 struct AlbumsListView: View {
     @State private var filter: AlbumListFilter
     @State private var searchText = ""
+    @State private var list = QueriedList<AlbumListFilter, Album>()
 
     @Environment(AppModel.self) private var app
     @Environment(Localizer.self) private var t
@@ -18,9 +19,13 @@ struct AlbumsListView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            QueriedCollection(query: query, debounce: isSearching ? .milliseconds(300) : .zero) { repository, filter, offset, limit in
+            QueriedCollection(
+                list: list,
+                query: query,
+                debounce: isSearching ? .milliseconds(300) : .zero
+            ) { repository, filter, offset, limit in
                 try await repository.albums(filter, offset: offset, limit: limit)
-            } content: { collection in
+            } content: { collection, _ in
                 WithPerceptionTracking {
                     AppPageScroll {
                         AlbumGrid(collection: collection, caption: caption)

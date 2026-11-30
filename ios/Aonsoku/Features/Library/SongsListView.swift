@@ -7,6 +7,7 @@ import SwiftUI
 struct SongsListView: View {
     @State private var query: SongListQuery
     @State private var searchText: String
+    @State private var list = QueriedList<SongListQuery, Song>()
 
     @Environment(AppModel.self) private var app
     @Environment(PlayerStore.self) private var player
@@ -20,9 +21,13 @@ struct SongsListView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            QueriedCollection(query: effectiveQuery, debounce: isSearching ? .milliseconds(300) : .zero) { repository, query, offset, limit in
+            QueriedCollection(
+                list: list,
+                query: effectiveQuery,
+                debounce: isSearching ? .milliseconds(300) : .zero
+            ) { repository, query, offset, limit in
                 try await repository.songs(query, offset: offset, limit: limit)
-            } content: { collection in
+            } content: { collection, _ in
                 WithPerceptionTracking {
                     PagedSongList(collection: collection, pageTitle: title) { index in
                         player.play(collection.items, startingAt: index, source: source, sourceName: title)

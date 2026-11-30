@@ -6,14 +6,19 @@ import SwiftUI
 /// mobile artist list.
 struct ArtistsListView: View {
     @State private var searchText = ""
+    @State private var list = QueriedList<String, Artist>()
 
     @Environment(Localizer.self) private var t
 
     var body: some View {
         WithPerceptionTracking {
-            QueriedCollection(query: trimmedSearch, debounce: isSearching ? .milliseconds(300) : .zero) { repository, search, offset, limit in
+            QueriedCollection(
+                list: list,
+                query: trimmedSearch,
+                debounce: isSearching ? .milliseconds(300) : .zero
+            ) { repository, search, offset, limit in
                 try await repository.artists(search: search, offset: offset, limit: limit)
-            } content: { collection in
+            } content: { collection, _ in
                 WithPerceptionTracking {
                     PagedArtistList(collection: collection, pageTitle: t("sidebar.artists")) {
                         if isSearching {

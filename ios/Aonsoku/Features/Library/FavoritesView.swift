@@ -59,6 +59,8 @@ struct FavoritesView: View {
 private struct FavoriteSongs: View {
     private static let query = SongListQuery(scope: .favorites, sort: .recentlyAdded, ascending: false)
 
+    @State private var list = QueriedList<SongListQuery, Song>()
+
     @Environment(AppModel.self) private var app
     @Environment(PlayerStore.self) private var player
     @Environment(FavoritesStore.self) private var favorites
@@ -67,9 +69,9 @@ private struct FavoriteSongs: View {
 
     var body: some View {
         WithPerceptionTracking {
-            QueriedCollection(query: Self.query) { repository, query, offset, limit in
+            QueriedCollection(list: list, query: Self.query) { repository, query, offset, limit in
                 try await repository.songs(query, offset: offset, limit: limit)
-            } content: { collection in
+            } content: { collection, _ in
                 WithPerceptionTracking {
                     PagedSongList(collection: collection, pageTitle: t("favorites.headline")) { index in
                         player.play(collection.items, startingAt: index, sourceName: t("favorites.headline"))
@@ -111,14 +113,16 @@ private struct FavoriteSongs: View {
 }
 
 private struct FavoriteAlbums: View {
+    @State private var list = QueriedList<AlbumListFilter, Album>()
+
     @Environment(FavoritesStore.self) private var favorites
     @Environment(Localizer.self) private var t
 
     var body: some View {
         WithPerceptionTracking {
-            QueriedCollection(query: AlbumListFilter.favorites) { repository, filter, offset, limit in
+            QueriedCollection(list: list, query: .favorites) { repository, filter, offset, limit in
                 try await repository.albums(filter, offset: offset, limit: limit)
-            } content: { collection in
+            } content: { collection, _ in
                 WithPerceptionTracking {
                     AppPageScroll {
                         AlbumGrid(collection: collection)
@@ -139,14 +143,16 @@ private struct FavoriteAlbums: View {
 }
 
 private struct FavoriteArtists: View {
+    @State private var list = QueriedList<String, Artist>()
+
     @Environment(FavoritesStore.self) private var favorites
     @Environment(Localizer.self) private var t
 
     var body: some View {
         WithPerceptionTracking {
-            QueriedCollection(query: "starred") { repository, _, offset, limit in
+            QueriedCollection(list: list, query: "starred") { repository, _, offset, limit in
                 try await repository.artists(starredOnly: true, offset: offset, limit: limit)
-            } content: { collection in
+            } content: { collection, _ in
                 WithPerceptionTracking {
                     PagedArtistList(collection: collection, pageTitle: t("favorites.headline")) {
                         EmptyStateView(title: t("native.favorites.noArtists"), systemImage: "heart")
