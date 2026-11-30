@@ -40,6 +40,7 @@ public final class AppModel {
     @PerceptionIgnored public let lyrics: LyricsStore
     @PerceptionIgnored public let downloads: DownloadsStore
     @PerceptionIgnored public let coordination: CoordinationStore
+    @PerceptionIgnored public let desktopMigration: DesktopMigrationStore
 
     @PerceptionIgnored private let powerEvents: any SystemPowerEventSource
     @PerceptionIgnored private let reconnectsOnNetworkPathChange: Bool
@@ -64,11 +65,14 @@ public final class AppModel {
             bundle: bundle,
             network: NetworkMonitor(),
             api: api,
-            sessionAuthenticationClient: nil
+            sessionAuthenticationClient: nil,
+            desktopApp: .current()
         )
     }
 
     /// - Parameters:
+    ///   - desktopApp: the Electron app whose data and downloads can be taken
+    ///     over; tests name a scratch one or none, never the user's.
     ///   - powerEvents: where the machine's sleep and wake come from; a Mac
     ///     test host gets none, and iOS suspends the app instead.
     ///   - reconnectsOnNetworkPathChange: whether a network path change checks
@@ -79,6 +83,7 @@ public final class AppModel {
         network: NetworkMonitor,
         api: any SubsonicAPI,
         sessionAuthenticationClient: SessionAuthenticationClient?,
+        desktopApp: DesktopAppDataReader? = nil,
         powerEvents: any SystemPowerEventSource = PlatformPower.makeSource(),
         reconnectsOnNetworkPathChange: Bool = PlatformPower.reconnectsOnNetworkPathChange
     ) {
@@ -143,10 +148,17 @@ public final class AppModel {
             settings: settings
         )
         coordination = CoordinationStore(service: services.coordination, repository: repository)
+        desktopMigration = DesktopMigrationStore(
+            reader: desktopApp,
+            preferences: services.preferences,
+            downloads: downloads
+        )
 
         favorites.toasts = toasts
         downloads.favorites = favorites
         downloads.toasts = toasts
+        let desktopLocation = desktopApp?.location
+        downloads.desktopLocator = { desktopLocation }
         downloads.onAssetsCleared = { [weak artwork] in
             artwork?.purgeMemory()
         }
@@ -159,6 +171,13 @@ public final class AppModel {
         }
         sync.onSyncCompleted { [weak self] in
             self?.librarySyncCompleted()
+        }
+        desktopMigration.adopt = { [weak self] data in
+            guard let self else { throw DesktopMigrationError.storageFailed }
+            return try adoptDesktopApp(data)
+        }
+        desktopMigration.onFinished = { [weak self] in
+            self?.scheduleSmartDownloads(refreshFavorites: false)
         }
     }
 
@@ -182,6 +201,7 @@ public final class AppModel {
         isStarted = true
         guard let account = session.account else {
             services.preferences.remove(Self.pendingAccountSwitchStorageKey)
+            if !hasAccountData { desktopMigration.look() }
             return
         }
         do {
@@ -217,6 +237,51 @@ public final class AppModel {
             try admit(account, explicitLogin: true)
         } catch {
             session.signOut()
+            throw error
+        }
+    }
+
+    /// Whether anything on this device belongs to an account, whoever is
+    /// signed in. Nothing does on the first launch.
+    private var hasAccountData: Bool {
+        libraryOwner() != nil
+            || services.library.availability().available
+            || services.preferences.getString("pinned.v1") != nil
+            || (try? services.preferences.getPlayHistory(limit: 1))?.isEmpty != true
+    }
+
+    /// Takes over the desktop app's account and what goes with it, then starts
+    /// the account's stores. Leaves nothing behind when it fails, except for
+    /// settings.
+    private func adoptDesktopApp(_ data: DesktopAppData) throws -> DesktopMigrationSummary {
+        guard !hasAccountData, !session.isSignedIn else {
+            throw DesktopMigrationError.storageFailed
+        }
+        let preferences = services.preferences
+        do {
+            try session.adopt(
+                data.credentials, primaryUrl: data.primaryUrl, fallbackUrl: data.fallbackUrl
+            )
+            let migration = SettingsMigration(preferences: preferences) { data.documents[$0] }
+            settings.update { migration.apply(to: &$0) }
+            guard migration.migrateAccountData(historySize: settings.settings.history.maxSize),
+                  let account = session.account else {
+                throw DesktopMigrationError.storageFailed
+            }
+            let queue = data.playback.flatMap { state in
+                services.audio.adoptPlaybackState(state) ? state : nil
+            }
+            try admit(account, explicitLogin: true)
+            return DesktopMigrationSummary(
+                username: account.username,
+                serverUrl: account.primaryUrl,
+                queuedSongs: queue.map { $0.contextSongs.count + $0.userQueue.count } ?? 0,
+                playedSongs: history.songs.count,
+                pinnedItems: pinned.items.count
+            )
+        } catch {
+            signOut()
+            removeAccountPreferences()
             throw error
         }
     }
@@ -360,6 +425,7 @@ public final class AppModel {
     private func activate() {
         guard !isActive else { return }
         isActive = true
+        desktopMigration.withdraw()
         smartDownloadsReady = false
         services.library.initialize(startAutomaticSync: false)
         if let account = session.account {
@@ -523,11 +589,15 @@ public final class AppModel {
         services.coordination.resetRegistration()
         try services.library.resetAccountData()
         _ = try services.audio.clearAudioFiles()
+        removeAccountPreferences()
+        artwork.purgeMemory()
+    }
+
+    private func removeAccountPreferences() {
         services.preferences.remove("pinned.v1")
         services.preferences.remove(HomeStore.cacheKey)
         services.preferences.remove("lyrics.selections.v1")
         history.clear()
-        artwork.purgeMemory()
     }
 
     private func resetAccountStores() {
@@ -603,6 +673,8 @@ public final class AppModel {
         if refreshFavorites {
             smartDownloadsNeedFavoritesReload = true
         }
+        // The desktop app may have the same songs.
+        guard !desktopMigration.isRunning else { return }
         smartDownloadsGeneration &+= 1
         let generation = smartDownloadsGeneration
         smartDownloadsTask?.cancel()

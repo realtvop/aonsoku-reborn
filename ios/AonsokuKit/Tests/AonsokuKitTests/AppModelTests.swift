@@ -695,7 +695,7 @@ final class AppModelTests: XCTestCase {
 }
 
 @MainActor
-private final class AppModelFixture {
+final class AppModelFixture {
     nonisolated static let aliceAccount = ServerAccount(
         primaryUrl: "https://old.test",
         activeUrl: "https://old.test",
@@ -716,6 +716,7 @@ private final class AppModelFixture {
     private let api: FakeSubsonicAPI
     private let client: SessionAuthenticationClient
     private let database: TemporaryDatabase
+    private let desktopApp: DesktopAppDataReader?
     private let powerEvents: any SystemPowerEventSource
     private let reconnectsOnNetworkPathChange: Bool
 
@@ -732,8 +733,11 @@ private final class AppModelFixture {
         pendingMarker: PendingAccountSwitchRecord? = nil,
         powerEvents: (any SystemPowerEventSource)? = nil,
         reconnectsOnNetworkPathChange: Bool? = nil,
-        lifecycle: AppLifecycleService? = nil
+        lifecycle: AppLifecycleService? = nil,
+        isolateStorage: Bool = false,
+        desktopApp: DesktopAppDataReader? = nil
     ) throws {
+        self.desktopApp = desktopApp
         self.powerEvents = powerEvents ?? PlatformPower.makeSource()
         self.reconnectsOnNetworkPathChange = reconnectsOnNetworkPathChange
             ?? PlatformPower.reconnectsOnNetworkPathChange
@@ -771,8 +775,10 @@ private final class AppModelFixture {
             tokenStore: EmptyCoordinationTokenStore(),
             credentials: { nil }
         )
+        let storage = isolateStorage ? StorageLayout.macOS(root: database.directory) : .current
+        if isolateStorage { preferences.setString("1", for: LegacyWebDataImporter.doneKey) }
         services = AppServices(
-            audio: AudioService(
+            audio: isolateStorage ? makeMigrationAudio(database: database) : AudioService(
                 databaseManager: database.manager,
                 scrobbleBuffer: makeIsolatedScrobbleBuffer(),
                 scrobbleSubmitter: makeIsolatedScrobbleSubmitter()
@@ -781,6 +787,7 @@ private final class AppModelFixture {
             // without reaching any server.
             library: LibraryService(
                 dbManager: database.manager,
+                storage: storage,
                 credentialsProvider: { nil }
             ),
             preferences: preferences,
@@ -829,6 +836,7 @@ private final class AppModelFixture {
             network: network,
             api: api,
             client: client,
+            desktopApp: desktopApp,
             powerEvents: self.powerEvents,
             reconnectsOnNetworkPathChange: self.reconnectsOnNetworkPathChange
         )
@@ -841,6 +849,7 @@ private final class AppModelFixture {
             network: network,
             api: api,
             client: client,
+            desktopApp: desktopApp,
             powerEvents: powerEvents,
             reconnectsOnNetworkPathChange: reconnectsOnNetworkPathChange
         )
@@ -867,6 +876,8 @@ private final class AppModelFixture {
         preferences.getJSON(AppModel.libraryOwnerStorageKey, as: LibraryAccountIdentity.self)
     }
 
+    var storedCredentials: ServerCredentials? { client.getCredentials() }
+
     var pendingMarker: PendingAccountSwitchRecord? {
         preferences.getJSON(
             AppModel.pendingAccountSwitchStorageKey,
@@ -885,6 +896,7 @@ private final class AppModelFixture {
         network: NetworkMonitor,
         api: FakeSubsonicAPI,
         client: SessionAuthenticationClient,
+        desktopApp: DesktopAppDataReader?,
         powerEvents: any SystemPowerEventSource,
         reconnectsOnNetworkPathChange: Bool
     ) -> AppModel {
@@ -894,6 +906,7 @@ private final class AppModelFixture {
             network: network,
             api: api,
             sessionAuthenticationClient: client,
+            desktopApp: desktopApp,
             powerEvents: powerEvents,
             reconnectsOnNetworkPathChange: reconnectsOnNetworkPathChange
         )
