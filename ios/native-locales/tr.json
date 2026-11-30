@@ -27,6 +27,9 @@
       "empty": "Sanatçı yok",
       "search": "Sanatçı ara…"
     },
+    "album": {
+      "moreFromArtist": "{{name}} sanatçısının diğer albümleri"
+    },
     "artist": {
       "latestRelease": "En Yeni Çıkış"
     },

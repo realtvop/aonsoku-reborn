@@ -27,6 +27,9 @@
       "empty": "Немає виконавців",
       "search": "Пошук виконавців…"
     },
+    "album": {
+      "moreFromArtist": "Інші роботи виконавця {{name}}"
+    },
     "artist": {
       "latestRelease": "Останній реліз"
     },

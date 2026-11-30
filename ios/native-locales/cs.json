@@ -27,6 +27,9 @@
       "empty": "Žádní umělci",
       "search": "Hledat umělce…"
     },
+    "album": {
+      "moreFromArtist": "Další od {{name}}"
+    },
     "artist": {
       "latestRelease": "Nejnovější vydání"
     },

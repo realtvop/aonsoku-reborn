@@ -27,6 +27,9 @@
       "empty": "Inga artister",
       "search": "Sök artister…"
     },
+    "album": {
+      "moreFromArtist": "Mer från {{name}}"
+    },
     "artist": {
       "latestRelease": "Senaste utgåvan"
     },

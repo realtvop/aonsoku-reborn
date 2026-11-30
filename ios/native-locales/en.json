@@ -34,6 +34,9 @@
       "empty": "No Artists",
       "search": "Search artists…"
     },
+    "album": {
+      "moreFromArtist": "More from {{name}}"
+    },
     "artist": {
       "latestRelease": "Latest Release"
     },

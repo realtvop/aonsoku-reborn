@@ -27,6 +27,9 @@
       "empty": "アーティストはいません",
       "search": "アーティストを検索…"
     },
+    "album": {
+      "moreFromArtist": "{{name}} のその他の作品"
+    },
     "artist": {
       "latestRelease": "最新リリース"
     },

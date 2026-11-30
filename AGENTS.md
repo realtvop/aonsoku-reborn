@@ -217,6 +217,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   theme-colored separators aligned with their titles and full-width lines at
   each song list's start and end; album headers,
   disc labels, loading states and recommendations hide their separators.
+  The album footer loads only other albums by the primary artist for its
+  recommendation shelf. Its localized title and adjacent chevron open the
+  artist detail page through the router, with the hit area limited to that label.
   On iOS 26+, iPhone uses SwiftUI `TabView` with a search-role tab, scroll-down
   minimization and the native bottom accessory. iPad uses
   `PadTabBarController` in UIKit `.tabSidebar` mode with

@@ -588,7 +588,11 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   hidden) and Downloaded as icon-tile rows, followed by the playlists with a
   linked section title and chevron to the full list and a New Playlist button.
 - **Detail screens**: album, artist, playlist, genre, album lists by filter,
-  artist discography and tracks, song info.
+  artist discography and tracks, song info. On iOS and native macOS, the album
+  footer shows only other albums by the primary artist. The localized
+  “More from {{name}}” title and its adjacent chevron are the only controls
+  that open the artist page from the shelf. Apply the same footer behavior
+  to Android, Web and Electron in a follow-up.
 - **Search**: browse genres when idle; while typing, artists, albums and
   songs under small uppercase captions. Captions linking to full results
   include an adjacent, vertically centered chevron at their intrinsic height.

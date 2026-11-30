@@ -27,6 +27,9 @@
       "empty": "아티스트 없음",
       "search": "아티스트 검색…"
     },
+    "album": {
+      "moreFromArtist": "{{name}}의 다른 작품"
+    },
     "artist": {
       "latestRelease": "최신 발매"
     },

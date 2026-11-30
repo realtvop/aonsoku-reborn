@@ -27,6 +27,9 @@
       "empty": "No hay artistas",
       "search": "Buscar artistas…"
     },
+    "album": {
+      "moreFromArtist": "Más de {{name}}"
+    },
     "artist": {
       "latestRelease": "Último lanzamiento"
     },

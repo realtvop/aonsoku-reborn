@@ -32,8 +32,12 @@ struct AlbumDetailView: View {
     private struct Extras {
         var notes: AttributedString?
         var lastFmUrl: URL?
-        var moreByArtist: [Album]
-        var moreInGenre: [Album]
+        var moreByArtist: ArtistShelf?
+    }
+
+    private struct ArtistShelf {
+        let artist: Artist
+        let albums: [Album]
     }
 
     private var album: Album? {
@@ -85,8 +89,10 @@ struct AlbumDetailView: View {
                             footer(album)
                                 .padding(.top, 20)
                         }
-                        shelves(album)
-                            .padding(.top, Layout.sectionSpacing)
+                        if let shelf = extras?.moreByArtist {
+                            artistShelf(shelf)
+                                .padding(.top, Layout.sectionSpacing)
+                        }
                     }
                     .padding(.bottom, 24)
                     .listRowInsets(EdgeInsets())
@@ -440,47 +446,27 @@ struct AlbumDetailView: View {
             .map { "℗ \(year)\($0)" }
     }
 
-    // MARK: - Shelves
+    // MARK: - Artist recommendations
 
-    /// More by the artist and more in the genre, like the preview lists at
-    /// the end of the web's album page.
-    @ViewBuilder
-    private func shelves(_ album: Album) -> some View {
-        if let extras, !extras.moreByArtist.isEmpty || !extras.moreInGenre.isEmpty {
-            VStack(alignment: .leading, spacing: Layout.sectionSpacing) {
-                if let artistId = album.artistId, !extras.moreByArtist.isEmpty {
-                    shelf(
-                        title: t("album.more.listTitle"),
-                        route: .albums(.discography(artistId: artistId)),
-                        moreTitle: t("album.more.discography"),
-                        albums: extras.moreByArtist,
-                        caption: .year
-                    )
-                }
-                if let genre = album.primaryGenre, !extras.moreInGenre.isEmpty {
-                    shelf(
-                        title: t("album.more.genreTitle", ["genre": genre]),
-                        route: .albums(.byGenre(genre)),
-                        albums: extras.moreInGenre,
-                        caption: .artist
-                    )
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private func shelf(
-        title: String,
-        route: AppRoute,
-        moreTitle: String? = nil,
-        albums: [Album],
-        caption: AlbumTile.Caption
-    ) -> some View {
+    private func artistShelf(_ shelf: ArtistShelf) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: title, route: route, moreTitle: moreTitle)
-                .pageMargins()
-            AlbumShelf(albums: albums, caption: caption)
+            Button {
+                router.navigate(to: .artist(id: shelf.artist.id, name: shelf.artist.name))
+            } label: {
+                TitleDisclosureLabel {
+                    Text(t("native.album.moreFromArtist", ["name": shelf.artist.name]))
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(1)
+                }
+                .displayFont(.section)
+                .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.touchFeedback)
+            .hoverEffect(.highlight)
+            .accessibilityAddTraits(.isHeader)
+            .pageMargins()
+
+            AlbumShelf(albums: shelf.albums, caption: .year)
         }
     }
 
@@ -538,41 +524,29 @@ struct AlbumDetailView: View {
         let repository = app.repository
         let id = album.id
         async let info = repository.albumInfo(id: id)
-        async let byArtist = Self.albums(byArtist: album.artistId, excluding: id, in: repository)
-        async let inGenre = Self.albums(inGenre: album.primaryGenre, excluding: id, in: repository)
-        let (loadedInfo, artistAlbums, genreAlbums) = await (info, byArtist, inGenre)
+        async let byArtist = Self.loadArtistShelf(artistId: album.artistId, excluding: id, in: repository)
+        let (loadedInfo, artistShelf) = await (info, byArtist)
         guard !Task.isCancelled else { return }
         let notes = loadedInfo?.notes.map { RichText.html($0) }
         extras = Extras(
             notes: notes.flatMap { $0.characters.isEmpty ? nil : $0 },
             lastFmUrl: loadedInfo?.lastFmUrl.flatMap { Self.webURL($0) },
-            moreByArtist: artistAlbums,
-            moreInGenre: genreAlbums
+            moreByArtist: artistShelf
         )
     }
 
     /// The artist's other albums, newest first.
-    private static func albums(
-        byArtist artistId: String?,
+    private static func loadArtistShelf(
+        artistId: String?,
         excluding id: String,
         in repository: LibraryRepository
-    ) async -> [Album] {
+    ) async -> ArtistShelf? {
         guard let artistId, !artistId.isEmpty,
               let artist = try? await repository.artist(id: artistId)
-        else { return [] }
-        return Array(artist.albums.filter { $0.id != id }.prefix(16))
-    }
-
-    /// Other albums in the genre.
-    private static func albums(
-        inGenre genre: String?,
-        excluding id: String,
-        in repository: LibraryRepository
-    ) async -> [Album] {
-        guard let genre,
-              let page = try? await repository.albums(.byGenre(genre), offset: 0, limit: 17)
-        else { return [] }
-        return Array(page.items.filter { $0.id != id }.prefix(16))
+        else { return nil }
+        let albums = Array(artist.albums.filter { $0.id != id }.prefix(16))
+        guard !albums.isEmpty else { return nil }
+        return ArtistShelf(artist: artist.artist, albums: albums)
     }
 
     static func webURL(_ string: String) -> URL? {
