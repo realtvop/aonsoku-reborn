@@ -99,34 +99,35 @@ struct SearchView: View {
                 // Artists first, as in Apple Music: a name usually means
                 // the artist.
                 if !results.artists.isEmpty {
-                    Section {
+                    resultsSection(t("sidebar.artists"), isFirst: true) {
                         ForEach(results.artists) { artist in
                             WithPerceptionTracking {
                                 ArtistRow(artist: artist)
                                     .themedRow(plain: true)
                             }
                         }
-                    } header: {
-                        resultsHeader(t("sidebar.artists"))
                     }
                 }
                 if !results.albums.isEmpty {
-                    Section {
+                    resultsSection(
+                        t("sidebar.albums"),
+                        route: .albums(AlbumListQuery(filter: .search(query))),
+                        isFirst: results.artists.isEmpty
+                    ) {
                         ForEach(results.albums) { album in
                             WithPerceptionTracking {
                                 AlbumRow(album: album, namesKind: true)
                                     .themedRow(plain: true)
                             }
                         }
-                    } header: {
-                        resultsHeader(
-                            t("sidebar.albums"),
-                            route: .albums(AlbumListQuery(filter: .search(query)))
-                        )
                     }
                 }
                 if !results.songs.isEmpty {
-                    Section {
+                    resultsSection(
+                        t("sidebar.songs"),
+                        route: .songs(SongListQuery(search: query)),
+                        isFirst: results.artists.isEmpty && results.albums.isEmpty
+                    ) {
                         ForEach(Array(results.songs.enumerated()), id: \.element.id) { index, song in
                             WithPerceptionTracking {
                                 let tag = SongRowTag(position: index)
@@ -140,13 +141,15 @@ struct SearchView: View {
                                     .tag(tag)
                             }
                         }
-                    } header: {
-                        resultsHeader(t("sidebar.songs"), route: .songs(SongListQuery(search: query)))
                     }
                 }
             }
         }
         .appSelectableListStyle()
+        #if os(macOS)
+        // Captions are rows here, only as tall as their text.
+        .environment(\.defaultMinListRowHeight, 0)
+        #endif
         .appSelectionMenu(forSelectionType: SongRowTag.self) { tags in
             SongSelectionMenuItems(songs: selectedSongs(tags)) { playSelection(tags) }
         } primaryAction: { tags in
@@ -160,10 +163,39 @@ struct SearchView: View {
         }
     }
 
+    /// One kind of result under its caption. A Mac list floats a section's
+    /// header as a group row, pinned under the field with a hairline below
+    /// it, so there the caption is a row of its own that scrolls with the
+    /// results, as the web's does.
+    @ViewBuilder
+    private func resultsSection<Rows: View>(
+        _ title: String,
+        route: AppRoute? = nil,
+        isFirst: Bool,
+        @ViewBuilder rows: () -> Rows
+    ) -> some View {
+        #if os(macOS)
+        resultsHeader(title, route: route)
+            .padding(.top, isFirst ? 0 : 24)
+            .padding(.bottom, 6)
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            .selectionDisabled()
+        rows()
+        #else
+        Section {
+            rows()
+        } header: {
+            resultsHeader(title, route: route)
+        }
+        #endif
+    }
+
     private func resultsHeader(_ title: String, route: AppRoute? = nil) -> some View {
         Group {
             if let route {
-                NavigationLink(value: route) {
+                AppNavigationLink(route: route) {
                     TitleDisclosureLabel {
                         Text(title)
                             .textCase(.uppercase)

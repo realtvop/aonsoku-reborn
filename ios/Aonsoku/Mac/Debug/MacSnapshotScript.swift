@@ -172,6 +172,19 @@ enum MacSnapshotScript {
             driver.note("search return, every 100 ms after: \(rows)")
             driver.router.searchText = ""
         },
+        // Results of every kind, scrolled in a small window: the captions
+        // move with their rows, and none stays pinned over the others.
+        .init(name: "search-scrolled", settle: .seconds(1)) { driver in
+            await driver.select(.search)
+            driver.resizeMainWindow(to: CGSize(width: 860, height: 560))
+            driver.router.searchText = "blue"
+            try? await Task.sleep(for: .seconds(2))
+            driver.scrollPage(to: 120)
+        },
+        .init(name: "search-scrolled-restore", captures: false) { driver in
+            driver.router.searchText = ""
+            driver.resizeMainWindow(to: driver.options.size)
+        },
         .init(name: "album") { driver in
             driver.router.searchText = ""
             await driver.select(.albums)
