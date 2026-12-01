@@ -613,21 +613,18 @@ struct AppList<Selection: Hashable, Content: View>: View {
         .ignoresSafeArea(.container, edges: .bottom)
         .environment(\.appRowsSelectable, selection != nil)
         #else
-        // Give List its own viewport beside the sidebar. Its backing scroll
-        // view can resolve horizontal safe areas into content margins, which
-        // leaves the native swipe actions and the shifted row far apart.
-        GeometryReader { proxy in
-            HStack(spacing: 0) {
-                Spacer(minLength: 0)
-                    .frame(width: proxy.safeAreaInsets.leading)
-                List {
-                    content
-                }
-                .frame(width: proxy.size.width)
-                Spacer(minLength: 0)
-                    .frame(width: proxy.safeAreaInsets.trailing)
+        let list = List { content }
+        if #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .pad {
+            GeometryReader { proxy in
+                // SwiftUI extends the backing collection view into a safe area
+                // its edge touches. Leave one point of clearance so a docked
+                // sidebar's inset can't shift the swiped row a second time.
+                list
+                    .padding(.leading, proxy.safeAreaInsets.leading > 0 ? 1 : 0)
+                    .padding(.trailing, proxy.safeAreaInsets.trailing > 0 ? 1 : 0)
             }
-            .ignoresSafeArea(.container, edges: .horizontal)
+        } else {
+            list
         }
         #endif
     }
