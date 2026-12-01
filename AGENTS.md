@@ -783,7 +783,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   DEBUG builds have a snapshot mode for looking at the app without a screen:
   `Aonsoku --snapshot-dir <dir> --snapshot-server <url>` (user/password `qa`
   unless `--snapshot-user`/`--snapshot-password`, `--snapshot-scenes a,b` to
-  pick scenes, `--snapshot-activate` to draw windows as key) signs in, walks
+  pick scenes, `--snapshot-activate` to draw windows as key,
+  `--snapshot-appearance dark` or `light` to draw them so) signs in, walks
   `Mac/Debug/MacSnapshotScript`, writes each window as the window server draws it
   (Liquid Glass included) to a PNG with an accessibility dump plus `menus.txt`
   and `report.txt`, signs out and quits. A relative `<dir>` lands in the sandbox

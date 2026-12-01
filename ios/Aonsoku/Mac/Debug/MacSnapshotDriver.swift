@@ -15,7 +15,8 @@ import SwiftUI
 ///
 ///     Aonsoku.app/Contents/MacOS/Aonsoku --snapshot-dir shots \
 ///       --snapshot-server http://127.0.0.1:47533 --snapshot-user qa \
-///       --snapshot-password qa [--snapshot-scenes home,album] [--snapshot-keep-session]
+///       --snapshot-password qa [--snapshot-scenes home,album] [--snapshot-keep-session] \
+///       [--snapshot-appearance dark]
 @MainActor
 final class MacSnapshotDriver {
     struct Options {
@@ -29,6 +30,9 @@ final class MacSnapshotDriver {
         /// buttons and selections lose their accent color in inactive
         /// windows. Off by default, since it takes focus from the user.
         var activates = false
+        /// `--snapshot-appearance dark|light` draws the app as the system
+        /// would in that appearance; otherwise it follows the system.
+        var appearance: NSAppearance.Name?
         var size = CGSize(width: 1280, height: 820)
     }
 
@@ -58,6 +62,11 @@ final class MacSnapshotDriver {
         options.scenes = value("--snapshot-scenes").map { Set($0.split(separator: ",").map(String.init)) }
         options.keepsSession = arguments.contains("--snapshot-keep-session")
         options.activates = arguments.contains("--snapshot-activate")
+        options.appearance = switch value("--snapshot-appearance") {
+        case "dark": .darkAqua
+        case "light": .aqua
+        default: nil
+        }
         return options
     }()
 
@@ -92,6 +101,9 @@ final class MacSnapshotDriver {
     // MARK: - Running
 
     private func run() async {
+        if let appearance = options.appearance {
+            NSApp.appearance = NSAppearance(named: appearance)
+        }
         try? FileManager.default.removeItem(at: options.directory)
         try? FileManager.default.createDirectory(at: options.directory, withIntermediateDirectories: true)
         note("dir \(options.directory.path)")
