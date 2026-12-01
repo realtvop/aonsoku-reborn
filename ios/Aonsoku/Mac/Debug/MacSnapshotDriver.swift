@@ -275,6 +275,20 @@ final class MacSnapshotDriver {
         }
     }
 
+    /// Moves the pointer to `point` on the screen, in AppKit's coordinates, as
+    /// a mouse would, so that views under it show their hover state.
+    func movePointer(to point: NSPoint) {
+        if let height = NSScreen.screens.first?.frame.height {
+            CGWarpMouseCursorPosition(CGPoint(x: point.x, y: height - point.y))
+        }
+        guard let window = mainWindow, let event = NSEvent.mouseEvent(
+            with: .mouseMoved, location: window.convertPoint(fromScreen: point), modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 0, clickCount: 0, pressure: 0
+        ) else { return }
+        NSApp.postEvent(event, atStart: false)
+    }
+
     /// The first text field the user can edit, the toolbar's included.
     func textField() -> NSTextField? {
         views(under: mainWindow?.contentView?.superview).lazy

@@ -43,6 +43,38 @@ enum MacSnapshotScript {
             // Space plays and pauses here, so no field may have the keyboard.
             driver.noteFirstResponder()
         },
+        // Pointing at a row shows its menu button, which other rows hide.
+        // The pointer goes back to where it was.
+        .init(name: "songs-hover", captures: false) { driver in
+            await driver.select(.songs)
+            try? await Task.sleep(for: .seconds(1))
+            guard let table = driver.pageTable(), table.numberOfRows > 3, let window = table.window else {
+                return driver.note("no songs")
+            }
+            let pointer = NSEvent.mouseLocation
+            func screenPoint(column: Int, fromEnd inset: CGFloat? = nil) -> NSPoint {
+                let cell = table.frameOfCell(atColumn: column, row: 2)
+                let point = NSPoint(x: inset.map { cell.maxX - $0 } ?? cell.midX, y: cell.midY)
+                return window.convertPoint(toScreen: table.convert(point, to: nil))
+            }
+            // The third song's album, then its menu button.
+            driver.movePointer(to: screenPoint(column: 4))
+            try? await Task.sleep(for: .seconds(1))
+            driver.capture("songs-hover")
+            driver.movePointer(to: screenPoint(column: 0, fromEnd: 10))
+            try? await Task.sleep(for: .seconds(1))
+            driver.capture("songs-hover-menu")
+            // Selected, the row draws it in the selection's foreground.
+            let responder = window.firstResponder
+            window.makeFirstResponder(table)
+            table.selectRowIndexes([2], byExtendingSelection: false)
+            try? await Task.sleep(for: .milliseconds(500))
+            driver.capture("songs-hover-selected")
+            table.deselectAll(nil)
+            window.makeFirstResponder(responder)
+            driver.movePointer(to: pointer)
+            try? await Task.sleep(for: .milliseconds(500))
+        },
         .init(name: "songs-filter", settle: .seconds(2)) { driver in
             guard let field = driver.textField() else { return driver.note("no filter field") }
             driver.mainWindow?.makeFirstResponder(field)

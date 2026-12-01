@@ -644,7 +644,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   editors have Cancel and Save below their forms.
   The library's songs, a genre's, an artist's and the favorite ones are a `Table`
   (`Mac/Library/MacSongTable`, the Mac's `SongCollectionView`): titles with the
-  song's menu, the download mark, duration, artist, album, genre, favorite and
+  song's menu on hover, the download mark, duration, artist, album, genre, favorite and
   plays. A header sorts by its column, as the toolbar's menu does. The whole list
   loads at once and rows go by position. A hairline above the table keeps it and
   its header below the toolbar and a page's pinned bar, the header of an empty
