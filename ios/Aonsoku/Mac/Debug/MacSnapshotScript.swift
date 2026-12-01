@@ -402,22 +402,32 @@ enum MacSnapshotScript {
             _ = await driver.waitUntil(timeout: .seconds(10)) { driver.app.player.isPlaying }
             driver.app.player.pause()
         },
-        // Go to Current Song opens the album once, however often it is
-        // chosen, and over Now Playing only closes the player.
+        // Go to Current Song opens the album of the song playing now once,
+        // however often it is chosen, and over Now Playing only closes the
+        // player. ⌘L does so before the View menu was opened since.
         .init(name: "current-song", settle: .seconds(2)) { driver in
+            let player = driver.app.player
+            player.setVolume(0)
+            await player.playAlbum(id: "al1")
+            _ = await driver.waitUntil(timeout: .seconds(10)) { player.currentSong?.albumId == "al1" }
             await driver.select(.albums)
-            let title = driver.app.localizer("native.mac.menu.goToCurrentSong")
-            for _ in 0..<2 {
-                driver.performMenuItem(titled: title)
-                try? await Task.sleep(for: .milliseconds(500))
-            }
+            driver.press("l", keyCode: 37, modifiers: .command)
+            try? await Task.sleep(for: .milliseconds(500))
+            driver.performMenuItem(titled: driver.app.localizer("native.mac.menu.goToCurrentSong"))
+            try? await Task.sleep(for: .milliseconds(500))
             driver.notePath()
             driver.router.presentNowPlaying()
             try? await Task.sleep(for: .seconds(1))
-            driver.performMenuItem(titled: title)
+            driver.press("l", keyCode: 37, modifiers: .command)
             try? await Task.sleep(for: .milliseconds(500))
             driver.note("now playing \(driver.router.isNowPlayingPresented)")
             driver.notePath()
+            await player.playAlbum(id: "al7")
+            _ = await driver.waitUntil(timeout: .seconds(10)) { player.currentSong?.albumId == "al7" }
+            driver.press("l", keyCode: 37, modifiers: .command)
+            try? await Task.sleep(for: .milliseconds(500))
+            driver.notePath()
+            player.pause()
         },
     ]
 }

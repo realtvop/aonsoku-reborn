@@ -168,20 +168,18 @@ struct MacCommands: Commands {
             .keyboardShortcut("u", modifiers: [.command, .option])
             .disabled(!now.hasMedia || now.isRadio)
         Button(t("native.mac.menu.goToCurrentSong")) {
-            if let albumId = now.albumId {
-                router.navigate(to: .album(id: albumId, preview: nil))
-            }
+            MacNavigationShortcut.currentSong.perform(router, player: app.player)
         }
-        .keyboardShortcut("l")
+        .keyboardShortcut(MacNavigationShortcut.currentSong.key)
         .disabled(now.albumId == nil)
         Divider()
         Button(t("navigation.back")) {
-            MacNavigationShortcut.back.perform(router)
+            MacNavigationShortcut.back.perform(router, player: app.player)
         }
         .keyboardShortcut(MacNavigationShortcut.back.key)
         .disabled(!now.canGoBack || now.isNowPlayingPresented)
         Button(t("native.mac.navigation.forward")) {
-            MacNavigationShortcut.forward.perform(router)
+            MacNavigationShortcut.forward.perform(router, player: app.player)
         }
         .keyboardShortcut(MacNavigationShortcut.forward.key)
         .disabled(!now.canGoForward || now.isNowPlayingPresented)
@@ -349,13 +347,15 @@ enum MacPlaybackShortcut: CaseIterable {
     }
 }
 
-/// The View menu's Back and Forward keys, which `MacKeyRouting` performs
-/// too: the menu's items keep the state it showed when it last opened.
+/// The View menu's Go to Current Song, Back and Forward keys, which
+/// `MacKeyRouting` performs too: the menu's items keep the state it showed
+/// when it last opened.
 enum MacNavigationShortcut: CaseIterable {
-    case back, forward
+    case currentSong, back, forward
 
     var key: KeyEquivalent {
         switch self {
+        case .currentSong: "l"
         case .back: "["
         case .forward: "]"
         }
@@ -368,17 +368,20 @@ enum MacNavigationShortcut: CaseIterable {
     }
 
     @MainActor
-    func canPerform(_ router: Router) -> Bool {
-        guard !router.isNowPlayingPresented else { return false }
+    func canPerform(_ router: Router, player: PlayerStore) -> Bool {
         switch self {
-        case .back: return router.canGoBack
-        case .forward: return router.canGoForward
+        case .currentSong: player.currentSong?.albumId != nil
+        case .back: !router.isNowPlayingPresented && router.canGoBack
+        case .forward: !router.isNowPlayingPresented && router.canGoForward
         }
     }
 
     @MainActor
-    func perform(_ router: Router) {
+    func perform(_ router: Router, player: PlayerStore) {
         switch self {
+        case .currentSong:
+            guard let albumId = player.currentSong?.albumId else { return }
+            router.navigate(to: .album(id: albumId, preview: nil))
         case .back: router.goBack()
         case .forward: router.goForward()
         }
@@ -391,8 +394,9 @@ enum MacNavigationShortcut: CaseIterable {
 /// keys they share with text editing (Space, and Command with an arrow for
 /// line, document and word moves) go to the text, past the menus' key
 /// equivalents. Otherwise the shortcut acts on the player at once. Sheets
-/// and panels keep Space for their own buttons. Esc closes Now Playing, and
-/// ⌘[ and ⌘] go back and forward in the main window.
+/// and panels keep Space for their own buttons. Esc closes Now Playing, ⌘L
+/// opens the playing song's album, and ⌘[ and ⌘] go back and forward in the
+/// main window.
 @MainActor
 enum MacKeyRouting {
     private static var monitor: Any?
@@ -403,7 +407,8 @@ enum MacKeyRouting {
             // Local monitors run on the main thread, which owns the event.
             nonisolated(unsafe) let keyEvent = event
             let consumed = MainActor.assumeIsolated {
-                closesNowPlaying(keyEvent, router: router) || navigates(keyEvent, router: router)
+                closesNowPlaying(keyEvent, router: router)
+                    || navigates(keyEvent, router: router, player: player)
                     || route(keyEvent, player: player)
             }
             return consumed ? nil : event
@@ -422,13 +427,14 @@ enum MacKeyRouting {
         return true
     }
 
-    /// Back and Forward in the main window, unless a sheet covers it. A key
-    /// that cannot act there goes no further either, past a stale menu item.
-    private static func navigates(_ event: NSEvent, router: Router) -> Bool {
+    /// Go to Current Song, Back and Forward in the main window, unless a
+    /// sheet covers it. A key that cannot act there goes no further either,
+    /// past a stale menu item.
+    private static func navigates(_ event: NSEvent, router: Router, player: PlayerStore) -> Bool {
         guard let shortcut = MacNavigationShortcut.matching(event), let window = event.window,
               window.identifier?.rawValue.hasPrefix(MacWindowID.main) == true, window.attachedSheet == nil
         else { return false }
-        if shortcut.canPerform(router) { shortcut.perform(router) }
+        if shortcut.canPerform(router, player: player) { shortcut.perform(router, player: player) }
         return true
     }
 

@@ -746,11 +746,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   read inside a menu, so `MacCommandState` mirrors what titles and enablement
   need under `withObservationTracking`. It also fills a submenu's items only
   when that menu opens, so the Playback shortcuts (`MacPlaybackShortcut`, shared
-  with their menu items) and Back and Forward (`MacNavigationShortcut`) are
-  matched and performed by `MacKeyRouting`, a local key monitor, rather than by
-  possibly stale menu items. While a text view is first responder the Playback
-  keys go straight to its window instead, so Space and Command-arrows edit the
-  text; sheets and panels keep Space for their buttons.
+  with their menu items) and Go to Current Song, Back and Forward
+  (`MacNavigationShortcut`) are matched and performed by `MacKeyRouting`, a local
+  key monitor, rather than by possibly stale menu items. While a text view is
+  first responder the Playback keys go straight to its window instead, so Space
+  and Command-arrows edit the text; sheets and panels keep Space for their
+  buttons.
   Settings (⌘,) is a `Settings` scene showing `Mac/Settings/MacSettingsView`: a
   toolbar-tabbed window (`TabView`) with native system-styled grouped `Form`
   panes (General, Appearance, Playback, Lyrics, and when signed in: Server,
