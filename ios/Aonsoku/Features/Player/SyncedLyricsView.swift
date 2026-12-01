@@ -246,10 +246,14 @@ struct LyricsTextMetrics: Equatable {
     let dotDiameter: CGFloat
     let dotsHeight: Double
 
-    init(size: CGSize, typeScale: CGFloat) {
+    init(size: CGSize, isCompact: Bool, typeScale: CGFloat) {
         let width = Double(size.width)
         let height = Double(size.height)
-        base = LyricsMetrics.baseSize(containerWidth: width, containerHeight: height) * Double(typeScale)
+        #if os(macOS)
+        base = LyricsMetrics.desktopBaseSize(containerWidth: width, containerHeight: height) * Double(typeScale)
+        #else
+        base = LyricsMetrics.baseSize(isCompact: isCompact) * Double(typeScale)
+        #endif
         main = LyricsMetrics.mainSize(base: base)
         sub = LyricsMetrics.subSize(base: base)
         horizontal = LyricsMetrics.horizontalPadding(width: width, base: base)
@@ -269,6 +273,7 @@ private struct LyricsViewport: Equatable {
 struct SyncedLyrics: View {
     let lyrics: SongLyrics
     let showsTranslation: Bool
+    let isCompact: Bool
     let isActive: Bool
     let onControlsHiddenChange: (Bool) -> Void
 
@@ -308,7 +313,7 @@ struct SyncedLyrics: View {
     }
 
     private func lyricsList(_ controller: LyricsMotionController, size: CGSize) -> some View {
-        let metrics = LyricsTextMetrics(size: size, typeScale: typeScale)
+        let metrics = LyricsTextMetrics(size: size, isCompact: isCompact, typeScale: typeScale)
         return ScrollView {
             ZStack(alignment: .topLeading) {
                 ForEach(lyrics.lines) { line in

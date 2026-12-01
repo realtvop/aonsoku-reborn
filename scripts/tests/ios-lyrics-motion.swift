@@ -96,8 +96,9 @@ enum LyricsMotionTests {
     // MARK: Metrics
 
     static func metrics() {
-        let base = LyricsMetrics.baseSize(containerWidth: 390, containerHeight: 844)
-        near(base, 31.2, 1e-9, "Phones use 8vw")
+        let base = LyricsMetrics.baseSize(isCompact: true)
+        near(base, 31.2, 1e-9, "Compact player uses a fixed 31.2pt base")
+        near(LyricsMetrics.baseSize(isCompact: false), 40, 1e-9, "Wide player uses a fixed 40pt base")
         near(LyricsMetrics.mainSize(base: base), 36.192, 1e-9, "Focused original is 1.16em")
         near(
             LyricsMetrics.mainSize(base: base) * LyricsMetrics.inactiveMainScale, base, 1e-3,
@@ -105,12 +106,10 @@ enum LyricsMotionTests {
         )
         near(LyricsMetrics.subSize(base: base), 15.6, 1e-9, "Translation and romanization are half an em")
         precondition(LyricsMetrics.subSize(base: 12) == 10, "Never below 10pt")
-        precondition(LyricsMetrics.baseSize(containerWidth: 100, containerHeight: 400) == 12, "Never below 12pt")
         precondition(LyricsMetrics.horizontalPadding(width: 390, base: base) == 20)
         near(LyricsMetrics.horizontalPadding(width: 600, base: 31), 31, 1e-9, "Wider lines pad by one em")
         near(LyricsMetrics.dotDiameter(base: base, containerHeight: 844), 15.6, 1e-9, "Dots are half an em at least")
         near(LyricsMetrics.dotsHeight(base: base, width: 390, containerHeight: 844), 35.1, 1e-9, "Dots slot height")
-        precondition(LyricsMetrics.baseSize(containerWidth: 1_024, containerHeight: 1_366) == 40, "Tablets are capped")
 
         near(LyricsMotionEngine.easeOutExpo(1), 1, 1e-12, "easeOutExpo end")
         near(LyricsMotionEngine.easeInOutBack(0), 0, 1e-9, "easeInOutBack start")

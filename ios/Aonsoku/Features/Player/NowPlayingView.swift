@@ -398,7 +398,7 @@ struct NowPlayingView: View {
     /// animating List layout, scroll resets or the shared artwork markers.
     private func panels(isCompact: Bool) -> some View {
         ZStack {
-            LyricsPanel(isActive: panel == .lyrics && router.isNowPlayingPresented) { hidden in
+            LyricsPanel(isCompact: isCompact, isActive: panel == .lyrics && router.isNowPlayingPresented) { hidden in
                 if isCompact { lyricsControlsHidden = hidden }
             }
             .padding(.top, isCompact ? (metadataHeight + 16) : 0)
