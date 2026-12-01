@@ -296,10 +296,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   that stands in for the edge effect behind the bar and a pinned field.
   Library lists have a `libraryToolbar` (`DesignSystem/LibraryToolbar.swift`): a
   menu with the page's layout (`CollectionLayoutPicker`) and orders
-  (`SortMenuItem`, which turns the current order round when it is chosen again)
-  and, at regular width, Play and Shuffle for everything listed. Play them with
-  `PlayerStore.playList` and `shuffleList`, which put at most 500 songs of a list
-  into the queue.
+  (`SortMenuItem`, which turns the current order round when it is chosen again),
+  a `LibraryLink` beside it where a page has one and, at regular width, Play and
+  Shuffle for everything listed. Play them with `PlayerStore.playList` and
+  `shuffleList`, which put at most 500 songs of a list into the queue.
   Lists by name are grouped by first letter on iOS alone
   (`AppMetrics.groupsByLetter`). They load in one page
   (`LibraryRepository.wholeList`); `LetteredRows` (`DesignSystem/LetterIndex.swift`)

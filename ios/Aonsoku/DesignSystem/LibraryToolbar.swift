@@ -5,19 +5,21 @@ import SwiftUI
 // MARK: - Toolbar
 
 extension View {
-    /// The bar of a library page: a menu with its layout and order and, in a
-    /// wide window, Play and Shuffle for everything it lists. A phone has
-    /// those above the list.
+    /// The bar of a library page: a menu with its layout and order, perhaps a
+    /// link beside it and, in a wide window, Play and Shuffle for everything
+    /// it lists. A phone has those above the list.
     func libraryToolbar<Items: View>(
         playback: LibraryPlayback? = nil,
+        link: LibraryLink? = nil,
         @ViewBuilder menu: @escaping () -> Items
     ) -> some View {
-        modifier(LibraryToolbar(playback: playback, menu: menu))
+        modifier(LibraryToolbar(playback: playback, link: link, menu: menu))
     }
 }
 
 private struct LibraryToolbar<Items: View>: ViewModifier {
     let playback: LibraryPlayback?
+    let link: LibraryLink?
     @ViewBuilder let menu: () -> Items
 
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -51,10 +53,35 @@ private struct LibraryToolbar<Items: View>: ViewModifier {
                         ToolbarSpacer(.fixed, placement: .appTrailing)
                     }
                 }
+                if let link {
+                    ToolbarItem(placement: .appTrailing) {
+                        LibraryLinkButton(link: link)
+                    }
+                }
                 ToolbarItem(placement: .appTrailing) {
                     LibraryMenu(items: menu)
                 }
             }
+        }
+    }
+}
+
+/// Another page about what a library page lists.
+struct LibraryLink {
+    let title: String
+    let systemImage: String
+    let route: AppRoute
+}
+
+private struct LibraryLinkButton: View {
+    let link: LibraryLink
+
+    var body: some View {
+        WithPerceptionTracking {
+            NavigationLink(value: link.route) {
+                Label(link.title, systemImage: link.systemImage)
+            }
+            .help(link.title)
         }
     }
 }
