@@ -1731,6 +1731,27 @@ Tailwind CSS uses CSS custom properties for layout dimensions
 etc.). Theme variables (HSL colors for dark/light) are in `src/themes.css`.
 Dark mode is class-based.
 
+### Web and Electron Favorites
+
+`src/service/favorites.ts` reads `getStarred2` into the account's Dexie library
+and synthesizes Favorite Songs with the shared reserved ID
+`__aonsoku_favorites__`. Its localized title comes from
+`favorites.playlistTitle` in `src/i18n/locales`. The fixed heart cover is drawn
+locally. `useDisplayedPlaylists` puts the playlist first in the sidebar, mobile
+Library, Playlists page, and playlist commands, including when it is empty.
+Playlist searches match its translated title. The shared Playlist detail
+supports playback, downloads and Home pins. Track order is most recently
+starred first. The real playlist service and editable playlist pickers keep
+server playlists separate. The old `/library/favorites` route redirects to
+the virtual playlist.
+
+Albums, Artists and Songs expose a Favorites switch in their Library
+toolbars. Search and ordering apply to the starred collection when the switch
+is on. The saved `starred` album order migrates to Recently Added with the
+switch enabled. Favorite Songs has a localized queue source name and a null
+source ID. Remote playback sends `play_at_index` with track IDs, and Handoff
+includes the actual context queue.
+
 ### Web fullscreen artwork
 
 Fullscreen ImmersiveArtwork renders optional leased silent video with mirrored content-region edges, feathering and root-level CSS atmosphere. Hosts may install `window.aonsokuDynamicCover` using src/native/artwork/types.ts. No native producer is included: absent/unsupported providers preserve static artwork and hide the opt-in setting. Demand and acquire are separate; release leases through their granting provider, including when disposed or superseded. Pause hidden/background/Reduced Motion content. Run the dynamic-cover unit tests, fullscreen Cypress components and `pnpm run build`. This does not embed Web UI into the native iOS app.
@@ -1842,7 +1863,15 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   lists (recently/most played) prefer the server when online. Search reads
   Room once the first sync has finished and asks the server before that (or
   when nothing local matches), and the search page searches again after a
-  sync.
+  sync. Favorite filters use the same Room queries with their own starred
+  constraint. `LibraryRepository` reconciles `getStarred2` into Room and
+  derives the virtual Favorite Songs playlist from the starred songs in
+  descending star time. `FAVORITES_PLAYLIST_ID` is
+  `__aonsoku_favorites__` across clients. Playlist playback and downloads read
+  the current local entries, Home pins resolve the same virtual playlist, and
+  the real playlist mutation APIs reject the reserved ID. Playback keeps the
+  localized source name and leaves the source ID null, so remote playback
+  uses `play_at_index` and Handoff carries the actual context queue.
   `NetworkMonitor` defines "online" as an authenticated ping to a configured
   URL succeeding (plus metered detection); `LibrarySyncCoordinator` runs the
   startup sync and the throttled foreground incremental sync.
@@ -1964,15 +1993,21 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   never `runCatching`: the latter swallows the cancellation of a superseded
   load, which then publishes its empty result over the fresh one.
   - `ui/home` (carousel, pinned items, album sections), `ui/library`
-    (library root with playlists, albums with filters, artists, songs,
-    radios), `ui/search`, and `ui/detail` (album, artist, playlist,
-    favorites).
+    (Library root, Playlists, Albums, Artists, Songs, Radios), `ui/search`, and
+    `ui/detail` (album, artist, playlist). Favorite Songs is the first playlist
+    in Library and Playlists. It uses the shared Playlist detail with fixed
+    heart artwork, the rose header tint, and the title from Web's
+    `favorites.playlistTitle`. The add-to-playlist sheet shows the user's real
+    playlists. `FavoritesRoute` redirects restored navigation stacks to the
+    virtual playlist. Albums, Artists and Songs expose independent Favorites
+    switches that work with their ordering and search. The saved `starred`
+    album order migrates to Recently Added with Favorites enabled.
   - Detail pages share `DetailPage` + `DetailHeader`/`DetailActions`
     (`ui/detail/`): the header is tinted with the artwork's average color
     (`DetailHeaderState.accent`), and the page bar (`SubPageTopBar`) turns
     solid and titled once the header title has scrolled under it.
   - Lazy list keys must be unique: lists that may repeat a song (album
-    tracks, playlists, favorites) key by index + id, and id-keyed lists are
+    tracks and playlists) key by index + id, and id-keyed lists are
     de-duplicated before they reach a lazy layout.
 - `ui/settings/`: `SettingsScreen` shows the grouped settings categories, or the
   page `SettingsRoute.page` names (`SettingsCategory`: general, appearance,
