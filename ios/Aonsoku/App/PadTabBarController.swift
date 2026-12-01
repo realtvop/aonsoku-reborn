@@ -89,6 +89,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private var sidebarTitleBand: ClosedRange<CGFloat>?
         private weak var observedNavigationBar: UINavigationBar?
         private var navigationBarObservations: [NSKeyValueObservation] = []
+        private weak var liftedLibraryBar: UINavigationBar?
+        private var libraryToolbarLift: CGFloat = 0
         private weak var controller: UITabBarController?
         private var sidebarToggleObserver: NSObjectProtocol?
 
@@ -166,6 +168,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             updateAccessory(in: controller)
             updateHomeChrome(in: controller)
             synchronizeSelection(in: controller, from: configuration.selectedTab)
+            updateLibraryToolbar(in: controller)
             publishSidebarStateAfterUpdate(in: controller)
         }
 
@@ -602,18 +605,67 @@ struct PadTabBarController: UIViewControllerRepresentable {
                             Task { @MainActor [weak self, weak controller] in
                                 guard let self, let controller else { return }
                                 self.updateSidebarTitleBand(in: controller)
+                                self.updateLibraryToolbar(in: controller)
                             }
                         },
                         bar.observe(\.center, options: [.new]) { [weak self, weak controller] _, _ in
                             Task { @MainActor [weak self, weak controller] in
                                 guard let self, let controller else { return }
                                 self.updateSidebarTitleBand(in: controller)
+                                self.updateLibraryToolbar(in: controller)
                             }
                         }
                     ]
                 } ?? []
             }
             updateSidebarTitleBand(in: controller)
+            updateLibraryToolbar(in: controller)
+        }
+
+        private func updateLibraryToolbar(in controller: UITabBarController) {
+            let page = (controller.selectedTab?.userInfo as? AppTab) ?? currentPageHost
+            var bar: UINavigationBar?
+            var lift: CGFloat = 0
+            if !isCompact(in: controller), controller.sidebar.isHidden,
+               let page, isLibraryList(in: page), let window = controller.view.window,
+               let candidate = navigationBar(in: hosts[page]?.content.viewIfLoaded),
+               !candidate.isHidden, candidate.bounds.height > 0,
+               let parent = candidate.superview, candidate.window === window {
+                let safeTop = window.safeAreaLayoutGuide.layoutFrame.minY
+                let tabBar = controller.tabBar
+                let tabFrame = tabBar.convert(tabBar.bounds, to: window)
+                let guideTop = controller.view.convert(controller.contentLayoutGuide.layoutFrame, to: window).minY
+                // The tab bar property can refer to the bottom bar while UIKit hosts
+                // its floating top tabs in the content guide's reserved top band.
+                let tabMidY = !tabBar.isHidden && tabFrame.height > 0 && (safeTop...safeTop + 60).contains(tabFrame.midY)
+                    ? tabFrame.midY
+                    : guideTop > safeTop + 20 ? (safeTop + guideTop) / 2 : safeTop + 28
+                lift = max(0, parent.convert(candidate.center, to: window).y - tabMidY)
+                if lift > 0 { bar = candidate }
+            }
+            if let previous = liftedLibraryBar, previous !== bar,
+               !transformedChromeViews.contains(where: { $0.view === previous }) {
+                previous.transform = .identity
+            }
+            if let bar {
+                let transform = CGAffineTransform(translationX: 0, y: -lift)
+                if bar.transform != transform { bar.transform = transform }
+            }
+            liftedLibraryBar = bar
+            guard libraryToolbarLift != lift else { return }
+            libraryToolbarLift = lift
+            Task { @MainActor [weak self] in
+                guard let self, libraryToolbarLift == lift else { return }
+                configuration.padChrome.libraryToolbarLift = lift
+            }
+        }
+
+        private func isLibraryList(in page: AppTab) -> Bool {
+            guard let route = router.path(for: page).last else { return LibraryCategory(page) != nil }
+            switch route {
+            case .albums, .songs, .artists, .playlists, .favorites, .genres, .radios, .downloads: return true
+            case .album, .artist, .playlist: return false
+            }
         }
 
         private func updateSidebarTitleBand(in controller: UITabBarController) {
@@ -658,6 +710,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             updateHomeChrome(in: controller, animated: animatedHomeChrome)
             synchronizeSelection(in: controller, from: selection)
             publishSidebarState(in: controller)
+            updateLibraryToolbar(in: controller)
             // MainTabView transfers the path when entering compact width.
             if !compact { publishSelection(from: selection, in: controller) }
         }

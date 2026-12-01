@@ -277,7 +277,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   container backgrounds so content fills the full viewport. At regular iPad
   width, root, Library list and detail pages hide the navigation bar
   background. Top-bar mode applies the system `.soft` top scroll edge effect
-  to root, list and detail pages. Sidebar mode suppresses that tall top scroll
+  to root, list and detail pages. On iPadOS 26+, Library lists align their
+  native navigation buttons with the tab bar, reclaim that vertical space
+  above the pinned bar, and extend the list's soft edge through the pinned bar.
+  Sidebar mode suppresses that tall top scroll
   edge effect and renders a native `.soft` `UIScrollEdgeEffect` status-bar-only
   blur (`PadSidebarStatusBarBlur`) inside `AppTabStack`'s content column,
   preserving the bottom effect for `PadPlayerBar` and leaving the sidebar and

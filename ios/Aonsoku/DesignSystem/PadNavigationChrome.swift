@@ -12,6 +12,7 @@ final class PadNavigationChromeState {
     var isSidebarShown: Bool = false
     var sidebarLayoutRevision = 0
     var sidebarTitleBand: ClosedRange<CGFloat>?
+    var libraryToolbarLift: CGFloat = 0
     var homeScrollOffset: CGFloat = 0
     private var pageTitles: [AppRoute: String] = [:]
 
