@@ -352,8 +352,8 @@ extension View {
         #endif
     }
 
-    /// A field that narrows what the page lists: the navigation bar's search
-    /// field, a full-width one that stays below the bar of a regular-width iPad
+    /// A field that narrows what the page lists: a navigation drawer that
+    /// collapses on scroll, a full-width field pinned in a regular-width iPad
     /// window, or one in a Mac window's toolbar, which steps aside with the
     /// page's actions. Call it before `appPageToolbar` to end up after them.
     @ViewBuilder
@@ -386,7 +386,11 @@ private struct FilterField: ViewModifier {
                         FullWidthSearchBar(text: $text, prompt: prompt)
                     }
             } else {
-                content.searchable(text: $text, prompt: Text(prompt))
+                content.searchable(
+                    text: $text,
+                    placement: .navigationBarDrawer(displayMode: .automatic),
+                    prompt: Text(prompt)
+                )
             }
         }
     }

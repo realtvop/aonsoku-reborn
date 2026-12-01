@@ -268,9 +268,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   lives in `Router.searchText` (Return counts `searchSubmissions`); `SearchView`
   owns the query and attaches the field through `appSearchField`, so no other
   page gains one. Typing debounces and submitting searches immediately. Pages
-  that filter their own list use `appFilterField`: the navigation bar's field on
-  a phone, the Search page's full-width `FullWidthSearchBar` in a regular-width
-  iPad window, where it stays below the bar while the list scrolls
+  that filter their own list use `appFilterField`: a navigation drawer that
+  collapses on scroll at compact iOS widths, the Search page's full-width
+  `FullWidthSearchBar` in a regular-width iPad window, where it stays below
+  the bar while the list scrolls
   (`appPinnedTopBar`), and a field in a Mac window's toolbar.
   `MainTabView` hosts `PadNavigationChromeState` outside the navigation stacks,
   and `PadTabBarController` ignores SwiftUI safe-area insets with clear
@@ -302,7 +303,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   menu with the page's layout (`CollectionLayoutPicker`) and orders
   (`SortMenuItem`, which turns the current order round when it is chosen again),
   a `LibraryLink` beside it where a page has one and, at regular width, Play and
-  Shuffle for everything listed. Play them with `PlayerStore.playList` and
+  Shuffle for everything listed. At compact iOS widths, song and album
+  collections put equal-width Play and Shuffle capsules above the items so
+  they scroll away with the content. Play them with `PlayerStore.playList` and
   `shuffleList`, which put at most 500 songs of a list into the queue.
   Lists by name are grouped by first letter on iOS alone
   (`AppMetrics.groupsByLetter`). They load in one page

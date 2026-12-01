@@ -42,7 +42,8 @@ struct AlbumCollectionView<Empty: View>: View {
         AppPageScroll {
             VStack(spacing: 0) {
                 if showsPlayButtons {
-                    playButtons
+                    LibraryPlaybackRow(playback: playback)
+                        .padding(.horizontal, Layout.margin(sizeClass))
                         .padding(.bottom, 16)
                 }
                 if rows.letters.isEmpty {
@@ -75,7 +76,7 @@ struct AlbumCollectionView<Empty: View>: View {
     private func list(_ rows: LetteredRows<Album>) -> some View {
         AppList {
             if showsPlayButtons {
-                playButtons
+                LibraryPlaybackRow(playback: playback)
                     .padding(.vertical, 8)
                     .listRowSeparator(.hidden)
                     .themedRow(plain: true)
@@ -111,13 +112,5 @@ struct AlbumCollectionView<Empty: View>: View {
 
     private var showsPlayButtons: Bool {
         !collection.isEmpty && sizeClass != .regular
-    }
-
-    private var playButtons: some View {
-        PlayShuffleButtons {
-            playback.play()
-        } shuffle: {
-            playback.shuffle()
-        }
     }
 }

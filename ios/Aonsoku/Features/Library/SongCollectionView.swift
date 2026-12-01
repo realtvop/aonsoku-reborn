@@ -30,14 +30,10 @@ struct SongCollectionView<Empty: View>: View {
             let rows = rowsCache.rows(of: collection, by: query.letterName)
             AppList {
                 if !collection.isEmpty, sizeClass != .regular {
-                    PlayShuffleButtons {
-                        playback.play()
-                    } shuffle: {
-                        playback.shuffle()
-                    }
-                    .padding(.vertical, 8)
-                    .listRowSeparator(.hidden)
-                    .themedRow(plain: true)
+                    LibraryPlaybackRow(playback: playback)
+                        .padding(.vertical, 8)
+                        .listRowSeparator(.hidden)
+                        .themedRow(plain: true)
                 }
                 ForEach(rows.rows) { row in
                     WithPerceptionTracking {

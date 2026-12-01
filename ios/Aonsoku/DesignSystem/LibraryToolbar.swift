@@ -199,6 +199,38 @@ struct LibraryPlayback {
     let shuffle: () -> Void
 }
 
+/// Equal-width playback actions that scroll with a compact library collection.
+struct LibraryPlaybackRow: View {
+    let playback: LibraryPlayback
+
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            HStack(spacing: 10) {
+                button(t("options.play"), systemImage: "play.fill", action: playback.play)
+                button(t("shortcuts.playback.shuffle"), systemImage: "shuffle", action: playback.shuffle)
+            }
+            .disabled(!playback.isEnabled)
+        }
+    }
+
+    private func button(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .labelStyle(.titleAndIcon)
+                .font(.subheadline.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .themeForeground(.primary)
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background { Capsule().themeFill(.primary, opacity: 0.14) }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 extension PlayerStore {
     /// The most songs of a list that go into the queue. A library can hold
     /// tens of thousands.
