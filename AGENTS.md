@@ -644,9 +644,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   song's menu, the download mark, duration, artist, album, genre, favorite and
   plays. A header sorts by its column, as the toolbar's menu does. The whole list
   loads at once and rows go by position. A hairline above the table keeps it and
-  its header below the toolbar and a page's pinned bar, blank rows that cannot be
-  selected are the player bar's room, and it has no system stripes, which would
-  cover the theme's page color.
+  its header below the toolbar and a page's pinned bar, the header of an empty
+  last section, in the page's color, is the player bar's room (rows there would
+  draw separators), and it has no system stripes, which would cover the theme's
+  page color.
   Other song lists are an `AppList` with a selection, which only a Mac uses, and rows
   tagged by `SongRowTag` position. Both use iPad-height song rows and inset
   their rounded selection highlights from the page edges. Unselected rows
