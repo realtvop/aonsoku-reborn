@@ -142,6 +142,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   is not part of the shared `src/` SPA, so web/Capacitor builds never bundle
   it. `tailwind.config.js` scans `electron/renderer/**` for its utility
   classes, and `tsconfig.electron-renderer.json` type-checks it.
+  Web and Electron persist the full-screen player's landscape side panel in
+  the player store. Portrait continues to use the router's player tab.
 - **Android (native)**: `android/` is a standalone Gradle project (Kotlin DSL,
   version catalog in `android/gradle/libs.versions.toml`, AGP 9 with built-in
   Kotlin) with two modules. It does not use Capacitor, a WebView, or the web
@@ -483,9 +485,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   current-track images to them.
   Full-screen layouts share one compact transport/slider layout
   (`TransportControls(scale: 0.85)` with
-  6pt vertical transport padding) across all pages. Regular-width landscape
-  windows at least 900pt wide use `WideNowPlayingLayout` to reserve both
-  columns across all pages. The playback column keeps the same cover slot,
+  6pt vertical transport padding) across all pages. On iOS and macOS,
+  `NowPlayingPresentation` stores the landscape panel in app preferences and
+  restores it if the first opening after launch is in landscape.
+  Regular-width landscape windows at least 900pt wide use `WideNowPlayingLayout`
+  to reserve both columns across all pages. The playback column keeps the same cover slot,
   song metadata, scrubber, transport and volume. It slides horizontally
   between centered and split positions. Its artwork slot reports its frame
   within the column, and the presentation host applies the same horizontal offset and
@@ -1972,8 +1976,10 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   playback is on screen; the volume keys then change the volume without the
   system's volume panel, as the web app has it. `FullscreenPlayerState`
   (remembered by `MainShell`) holds whether it is open and its `PlayerTab`;
-  add a tab there rather than opening a second surface. The sheet is tinted
-  with the artwork (`PlayerPalette.kt`: the backdrop mixes the cover's
+  landscape openings use the saved landscape tab, while portrait openings
+  start on Playing. Add a tab to `PlayerTab` to keep it in the same sheet.
+  The sheet is tinted with the artwork
+  (`PlayerPalette.kt`: the backdrop mixes the cover's
   average color into the theme background by the `songColorIntensity`
   setting, and `PlayerPalette` picks content colors that contrast with it;
   composables inside read `LocalPlayerPalette` instead of the theme's

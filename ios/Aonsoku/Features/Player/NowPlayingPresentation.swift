@@ -42,7 +42,7 @@ final class PlayerPresentationState {
     var accessory: PlayerAccessoryLayout?
 }
 
-enum PlayerPanel: Hashable {
+enum PlayerPanel: String, Hashable {
     case lyrics
     case queue
 }
@@ -124,6 +124,8 @@ private struct NowPlayingPresentation: ViewModifier {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let presentation: PlayerPresentationState
+    @AppStorage("player.landscapePanel") private var storedLandscapePanel = ""
+    @State private var hasOpened = false
     @State private var viewportCornerRadius: CGFloat = 0
     @State private var palette: ArtworkPalette?
     @State private var isExpanded = false
@@ -149,6 +151,9 @@ private struct NowPlayingPresentation: ViewModifier {
                                 let width = proxy.size.width + insets.leading + insets.trailing
                                 let height = proxy.size.height + insets.top + insets.bottom
                                 let full = CGRect(x: 0, y: 0, width: width, height: height)
+                                let isLandscape = proxy.size.width > proxy.size.height
+                                let landscapePanel = isLandscape && isExpanded && !player.isRadio
+                                    ? (presentation.panel?.rawValue ?? "") : nil
                                 let accessory = artworkTransition?.accessory ?? compactLayout(in: proxy)
                                 let usesBar = accessory.style == .bar
                                 // The iPad bar's slot reports the whole capsule; the
@@ -245,7 +250,16 @@ private struct NowPlayingPresentation: ViewModifier {
                                 }
                                 .offset(x: -insets.leading, y: -insets.top)
                                 .appOnChange(of: router.isNowPlayingPresented, initial: true) { _, expanded in
+                                    if expanded && !hasOpened {
+                                        hasOpened = true
+                                        if isLandscape && !player.isRadio && presentation.panel == nil {
+                                            presentation.panel = PlayerPanel(rawValue: storedLandscapePanel)
+                                        }
+                                    }
                                     transition(to: expanded, in: proxy)
+                                }
+                                .appOnChange(of: landscapePanel) { _, panel in
+                                    if let panel { storedLandscapePanel = panel }
                                 }
                             }
                         }
