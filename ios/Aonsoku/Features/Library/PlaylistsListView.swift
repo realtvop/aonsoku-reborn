@@ -2,64 +2,41 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
-/// The user's playlists and those shared with them, most recently changed
-/// first, with New Playlist at the top.
+/// The user's playlists and those shared with them as tiles or rows, with New
+/// Playlist first. Their layout and order are kept.
 struct PlaylistsListView: View {
     @State private var searchText = ""
+    /// Nil until the user picks one.
+    @AppStorage("library.playlists.layout.v1") private var savedLayout: CollectionLayout?
+    @AppStorage("library.playlists.sort.v1") private var sort = PlaylistSort.recentlyChanged
+    @AppStorage("library.playlists.reversed.v1") private var isReversed = false
 
     @Environment(Router.self) private var router
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(SessionStore.self) private var session
     @Environment(Localizer.self) private var t
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         WithPerceptionTracking {
-            AppList {
-                if !isSearching, !playlists.playlists.isEmpty {
-                    NewPlaylistRow {
-                        router.present(.createPlaylist(songs: []))
-                    }
-                    .themedRow(plain: true)
-                }
-                ForEach(filtered) { playlist in
-                    WithPerceptionTracking {
-                        PlaylistRow(playlist: playlist)
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                if playlist.isOwned(by: session.account?.username) {
-                                    // Not a destructive role: the row stays until the
-                                    // deletion is confirmed.
-                                    Button {
-                                        router.playlistPendingDeletion = playlist
-                                    } label: {
-                                        Label(t("options.playlist.delete"), systemImage: "trash")
-                                    }
-                                    .tint(.red)
-                                    Button {
-                                        router.present(.editPlaylist(playlist))
-                                    } label: {
-                                        Label(t("options.playlist.edit"), systemImage: "pencil")
-                                    }
-                                }
-                            }
-                            .themedRow(plain: true)
-                    }
+            let shown = shownPlaylists
+            Group {
+                switch layout.wrappedValue {
+                case .grid: grid(shown)
+                case .list: list(shown)
                 }
             }
-            .padSidebarPageHeading(t("sidebar.playlists"))
-            .listStyle(.plain)
             .loadStates(playlists.phase, isEmpty: playlists.playlists.isEmpty) {
                 Task { await playlists.reload() }
             } empty: {
                 EmptyStateView(title: t("sidebar.emptyPlaylist"), systemImage: "music.note.list") {
-                    Button(t("options.playlist.create")) {
-                        router.present(.createPlaylist(songs: []))
-                    }
-                    .appGlassButtonStyle(prominent: true)
+                    Button(t("options.playlist.create"), action: createPlaylist)
+                        .appGlassButtonStyle(prominent: true)
                 }
             }
             .overlay {
                 WithPerceptionTracking {
-                    if isSearching, filtered.isEmpty, !playlists.playlists.isEmpty {
+                    if isSearching, shown.isEmpty, !playlists.playlists.isEmpty {
                         EmptyStateView(title: t("options.playlist.notFound"), systemImage: "magnifyingglass")
                     }
                 }
@@ -68,10 +45,88 @@ struct PlaylistsListView: View {
             .themedBackground()
             .padListNavigationChrome(t("sidebar.playlists"))
             .appFilterField(text: $searchText, prompt: t("options.playlist.search"))
+            .libraryToolbar {
+                CollectionLayoutPicker(layout: layout)
+                PlaylistSortMenuItems(sort: $sort, isReversed: $isReversed)
+            }
             .refreshable { await playlists.reload() }
             .task { await playlists.loadIfNeeded() }
         }
     }
+
+    // MARK: Layout
+
+    private func grid(_ shown: [Playlist]) -> some View {
+        AppPageScroll {
+            TileGrid {
+                WithPerceptionTracking {
+                    if showsNewPlaylist {
+                        NewPlaylistTile(action: createPlaylist)
+                    }
+                    ForEach(shown) { playlist in
+                        WithPerceptionTracking {
+                            PlaylistTile(playlist: playlist)
+                        }
+                    }
+                }
+            }
+            .padding(.top, 8)
+            .padding(.bottom, 24)
+        }
+        .padSidebarPageHeading(t("sidebar.playlists"), keepsTitle: true)
+    }
+
+    private func list(_ shown: [Playlist]) -> some View {
+        AppList {
+            if showsNewPlaylist {
+                NewPlaylistRow(action: createPlaylist)
+                    .themedRow(plain: true)
+            }
+            ForEach(shown) { playlist in
+                WithPerceptionTracking {
+                    PlaylistRow(playlist: playlist)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            if playlist.isOwned(by: session.account?.username) {
+                                // Not a destructive role: the row stays until the
+                                // deletion is confirmed.
+                                Button {
+                                    router.playlistPendingDeletion = playlist
+                                } label: {
+                                    Label(t("options.playlist.delete"), systemImage: "trash")
+                                }
+                                .tint(.red)
+                                Button {
+                                    router.present(.editPlaylist(playlist))
+                                } label: {
+                                    Label(t("options.playlist.edit"), systemImage: "pencil")
+                                }
+                            }
+                        }
+                        .themedRow(plain: true)
+                }
+            }
+        }
+        .padSidebarPageHeading(t("sidebar.playlists"), keepsTitle: true)
+        .listStyle(.plain)
+    }
+
+    /// Tiles on a wide page and rows on a phone, until the user picks.
+    private var layout: Binding<CollectionLayout> {
+        Binding(
+            get: { savedLayout ?? (sizeClass == .regular ? .grid : .list) },
+            set: { savedLayout = $0 }
+        )
+    }
+
+    private var showsNewPlaylist: Bool {
+        !isSearching && !playlists.playlists.isEmpty
+    }
+
+    private func createPlaylist() {
+        router.present(.createPlaylist(songs: []))
+    }
+
+    // MARK: Playlists
 
     private var trimmedSearch: String {
         searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -81,9 +136,105 @@ struct PlaylistsListView: View {
         !trimmedSearch.isEmpty
     }
 
-    private var filtered: [Playlist] {
-        guard isSearching else { return playlists.playlists }
-        return playlists.playlists.filter { $0.name.localizedStandardContains(trimmedSearch) }
+    private var shownPlaylists: [Playlist] {
+        let search = trimmedSearch
+        let found = search.isEmpty
+            ? playlists.playlists
+            : playlists.playlists.filter { $0.name.localizedStandardContains(search) }
+        let ordered = sort.ordered(found)
+        return isReversed ? ordered.reversed() : ordered
+    }
+}
+
+/// The orders the page of playlists offers.
+private enum PlaylistSort: String, CaseIterable, Identifiable {
+    case name
+    case recentlyChanged
+
+    var id: String { rawValue }
+
+    var labelKey: String {
+        switch self {
+        case .name: "table.columns.name"
+        case .recentlyChanged: "native.sort.recentlyChanged"
+        }
+    }
+
+    func directionKey(isReversed: Bool) -> String {
+        switch self {
+        case .name: isReversed ? "native.sort.zToA" : "native.sort.aToZ"
+        case .recentlyChanged: isReversed ? "native.sort.oldestFirst" : "native.sort.newestFirst"
+        }
+    }
+
+    /// The store has the most recently changed first.
+    func ordered(_ playlists: [Playlist]) -> [Playlist] {
+        switch self {
+        case .name: playlists.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        case .recentlyChanged: playlists
+        }
+    }
+}
+
+/// The orders of the playlists, for their page's menu.
+private struct PlaylistSortMenuItems: View {
+    @Binding var sort: PlaylistSort
+    @Binding var isReversed: Bool
+
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            ForEach(PlaylistSort.allCases) { option in
+                WithPerceptionTracking {
+                    SortMenuItem(
+                        title: t(option.labelKey),
+                        isSelected: sort == option,
+                        direction: t(option.directionKey(isReversed: isReversed))
+                    ) {
+                        choose(option)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Changes the order, or turns the current one round.
+    private func choose(_ option: PlaylistSort) {
+        isReversed = sort == option ? !isReversed : false
+        sort = option
+    }
+}
+
+/// The New Playlist tile: a tinted plus where the cover would be.
+private struct NewPlaylistTile: View {
+    let action: () -> Void
+
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            Button(action: action) {
+                VStack(alignment: .leading, spacing: 8) {
+                    RoundedRectangle(cornerRadius: Layout.artworkRadius, style: .continuous)
+                        .themeFill(.border)
+                        .aspectRatio(1, contentMode: .fit)
+                        .overlay {
+                            WithPerceptionTracking {
+                                Image(systemName: "plus")
+                                    .font(.largeTitle.weight(.semibold))
+                                    .foregroundStyle(.tint)
+                            }
+                        }
+                    Text(t("options.playlist.create"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.tint)
+                        .lineLimit(1)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.pressable)
+        }
     }
 }
 

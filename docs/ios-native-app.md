@@ -607,6 +607,9 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   library's order, which is kept with its direction. Play and Shuffle start all the
   albums, one after the other or mixed.
 - **Artists**: round portraits in rows by name, under their first letters.
+- **Playlists**: New Playlist and then the playlists, as tiles or rows. Until the
+  toolbar's menu picks one, a wide page has tiles and a phone rows. The menu also
+  orders them by name or by when they changed, either way, and both are kept.
 - **Detail screens**: album, artist, playlist and song info. On iOS and native
   macOS, the album footer shows only other albums by the primary artist. The
   localized “More from {{name}}” title and its adjacent chevron are the only
