@@ -1034,9 +1034,7 @@ class PlayerController(
             "playlist" -> sendRemote(RemoteCommand.PlayPlaylist(source.id, request.index, request.shuffle))
             else -> {
                 val ids = request.songs.map { it.id }
-                sendRemote(RemoteCommand.ClearQueue)
-                sendRemote(RemoteCommand.AddToQueueLast(ids))
-                sendRemote(RemoteCommand.PlaySong(ids[request.index]))
+                sendRemote(RemoteCommand.PlayAtIndex(ids, request.index))
                 if (request.shuffle) sendRemote(RemoteCommand.SetShuffle(true))
             }
         }

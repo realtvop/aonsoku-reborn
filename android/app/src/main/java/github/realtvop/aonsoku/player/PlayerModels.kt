@@ -1,5 +1,6 @@
 package github.realtvop.aonsoku.player
 
+import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
 import github.realtvop.aonsoku.data.coordination.DeviceSnapshot
 import github.realtvop.aonsoku.data.model.Radio
 import github.realtvop.aonsoku.plugins.audio.QueueSong
@@ -38,7 +39,8 @@ data class QueueSource(val type: String, val id: String) {
     companion object {
         fun album(id: String) = QueueSource("album", id)
 
-        fun playlist(id: String) = QueueSource("playlist", id)
+        fun playlist(id: String): QueueSource? =
+            if (id == FAVORITES_PLAYLIST_ID) null else QueueSource("playlist", id)
     }
 }
 

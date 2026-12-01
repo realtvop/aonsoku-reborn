@@ -107,10 +107,10 @@ class SyncEngine(
         if (arr != null) for (i in 0 until arr.length()) parseSong(arr.optJSONObject(i))?.let { songs.add(it) }
         val previouslyStarred = songDao.getStarredSongIds()
         val starredIdsOnServer = songs.map { it.id }.toSet()
-        if (previouslyStarred.isNotEmpty() && starredIdsOnServer.isNotEmpty()) {
+        if (r.data.optJSONObject("starred2") != null && previouslyStarred.isNotEmpty()) {
             val toUnstar = previouslyStarred.filter { it !in starredIdsOnServer }
             if (toUnstar.isNotEmpty()) {
-                songDao.updateStarred(toUnstar, null, null)
+                toUnstar.chunked(500).forEach { songDao.updateStarred(it, null, null) }
             }
         }
         if (songs.isNotEmpty()) songDao.bulkUpsert(songs)

@@ -177,6 +177,18 @@ fun ArtistEntity.toModel(): Artist = Artist(
     sortName = sortName,
 )
 
+fun Artist.toEntity(): ArtistEntity = ArtistEntity(
+    id = id,
+    name = name,
+    albumCount = albumCount,
+    coverArt = coverArt,
+    artistImageUrl = artistImageUrl,
+    starred = starred,
+    starredAt = parseIsoTimestamp(starred),
+    musicBrainzId = musicBrainzId,
+    sortName = sortName,
+)
+
 fun PlaylistEntity.toModel(): Playlist = Playlist(
     id = id,
     name = name,

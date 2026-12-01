@@ -1,5 +1,8 @@
 package github.realtvop.aonsoku.data
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
 import github.realtvop.aonsoku.data.api.ApiException
 import github.realtvop.aonsoku.data.api.SubsonicApi
 import github.realtvop.aonsoku.data.model.Album
@@ -68,6 +71,7 @@ data class AlbumListRequest(
     val query: String? = null,
     /** Keeps the "random" order stable while paging. */
     val randomSeed: Long = 0,
+    val favoritesOnly: Boolean = false,
 )
 
 object AlbumFilters {
@@ -89,7 +93,6 @@ object AlbumFilters {
     /** Filters offered in the album filter sheet, in display order. */
     val selectable: List<Pair<String, String>> = listOf(
         BY_ARTIST to "album.list.filter.artist",
-        STARRED to "album.list.filter.favorites",
         MOST_PLAYED to "album.list.filter.mostPlayed",
         BY_NAME to "album.list.filter.name",
         RANDOM to "album.list.filter.random",
@@ -116,6 +119,7 @@ data class SongListRequest(
     val artistId: String? = null,
     val order: SongOrder = SongOrder.LastAdded,
     val ascending: Boolean = false,
+    val favoritesOnly: Boolean = false,
 )
 
 data class SongPage(val songs: List<Song>, val total: Int, val hasMore: Boolean)
@@ -139,9 +143,11 @@ class LibraryRepository(
     private val api: SubsonicApi,
     private val library: LibraryService,
     private val network: NetworkMonitor,
+    private val favoritePlaylistTitle: () -> String,
 ) {
     private val _changes = MutableSharedFlow<LibraryChange>(extraBufferCapacity = 16)
     private val _starredOverrides = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    private val favoritesMutex = Mutex()
     private val requestLimit = Semaphore(ALBUM_FETCH_CONCURRENCY)
 
     val changes: SharedFlow<LibraryChange> = _changes.asSharedFlow()
@@ -227,11 +233,15 @@ class LibraryRepository(
                             )
                         }
                     } else {
-                        val detail = library.getPlaylist(item.id)?.toModel()
-                        val local = detail ?: localPlaylists[item.id]?.toModel()
-                        val playlist = if (online && !localOnly && (refreshFromServer || local == null)) {
-                            remote { api.getPlaylist(item.id) } ?: local
-                        } else local
+                        val playlist = if (item.id == FAVORITES_PLAYLIST_ID) {
+                            if (refreshFromServer && !localOnly) refreshFavorites()
+                            localFavoritePlaylist()
+                        } else {
+                            val local = library.getPlaylist(item.id)?.toModel() ?: localPlaylists[item.id]?.toModel()
+                            if (online && !localOnly && (refreshFromServer || local == null)) {
+                                remote { api.getPlaylist(item.id) } ?: local
+                            } else local
+                        }
                         playlist?.let {
                             val lastPlayed = it.entry.orEmpty()
                                 .maxOfOrNull { song -> parseIsoTimestamp(song.played) ?: 0 }
@@ -258,14 +268,17 @@ class LibraryRepository(
 
     // region Lists
 
-    suspend fun artists(): List<Artist> {
-        val local = library.queryArtists(ArtistQuery()).items
-        if (local.isNotEmpty()) return local.map { it.toModel() }
-        if (!online) return emptyList()
+    suspend fun artists(favoritesOnly: Boolean = false): List<Artist> {
+        val local = library.queryArtists(ArtistQuery(starredOnly = favoritesOnly)).items
+        if (favoritesOnly || local.isNotEmpty() || !online) return local.map { it.toModel() }
         return remote { api.getArtists() }.orEmpty().distinctBy { it.id }
     }
 
     suspend fun albums(request: AlbumListRequest, offset: Int, limit: Int): AlbumPage {
+        if (request.filter == AlbumFilters.STARRED) {
+            return localAlbums(request.copy(filter = AlbumFilters.RECENTLY_ADDED, favoritesOnly = true), offset, limit)
+        }
+        if (request.favoritesOnly) return localAlbums(request, offset, limit)
         val hasLocal = library.countAlbums() > 0
         val serverOrdered = request.filter == AlbumFilters.RECENTLY_PLAYED ||
             request.filter == AlbumFilters.MOST_PLAYED
@@ -278,14 +291,21 @@ class LibraryRepository(
     private suspend fun localAlbums(request: AlbumListRequest, offset: Int, limit: Int): AlbumPage {
         if (request.artistId != null) {
             val page = library.queryAlbums(
-                AlbumQuery(sort = AlbumSort.YearNewest, artistId = request.artistId),
+                AlbumQuery(
+                    sort = AlbumSort.YearNewest,
+                    artistId = request.artistId,
+                    search = request.query,
+                    starredOnly = request.favoritesOnly,
+                ),
             )
             return AlbumPage(page.items.map { it.toModel() }, page.total)
         }
         if (request.filter == AlbumFilters.RANDOM) {
             // SQL cannot page a random order consistently; shuffle once with a
             // stable seed and page in memory.
-            val all = library.queryAlbums(AlbumQuery(sort = AlbumSort.Name)).items
+            val all = library.queryAlbums(
+                AlbumQuery(sort = AlbumSort.Name, search = request.query, starredOnly = request.favoritesOnly),
+            ).items
             val shuffled = all.shuffled(Random(request.randomSeed))
             return AlbumPage(
                 shuffled.drop(offset).take(limit).map { it.toModel() },
@@ -295,7 +315,6 @@ class LibraryRepository(
         val query = when (request.filter) {
             AlbumFilters.BY_ARTIST -> AlbumQuery(sort = AlbumSort.Artist)
             AlbumFilters.BY_GENRE -> AlbumQuery(sort = AlbumSort.Name, genre = request.genre.orEmpty())
-            AlbumFilters.STARRED -> AlbumQuery(sort = AlbumSort.Starred)
             AlbumFilters.MOST_PLAYED -> AlbumQuery(sort = AlbumSort.MostPlayed)
             AlbumFilters.BY_NAME -> AlbumQuery(sort = AlbumSort.Name)
             AlbumFilters.RECENTLY_PLAYED -> AlbumQuery(sort = AlbumSort.RecentlyPlayed)
@@ -309,7 +328,9 @@ class LibraryRepository(
             AlbumFilters.SEARCH -> AlbumQuery(sort = AlbumSort.Name, search = request.query)
             else -> AlbumQuery(sort = AlbumSort.RecentlyAdded)
         }
-        val page = library.queryAlbums(query.copy(limit = limit, offset = offset))
+        val page = library.queryAlbums(
+            query.copy(search = request.query, starredOnly = request.favoritesOnly, limit = limit, offset = offset),
+        )
         return AlbumPage(page.items.map { it.toModel() }, page.total)
     }
 
@@ -354,7 +375,7 @@ class LibraryRepository(
 
     suspend fun songs(request: SongListRequest, offset: Int, limit: Int): SongPage {
         val hasLocal = library.countSongs() > 0
-        if (!hasLocal && online) {
+        if (!request.favoritesOnly && !hasLocal && online) {
             remote { remoteSongs(request, offset, limit) }?.let { return it }
         }
         val sort = when (request.order) {
@@ -367,7 +388,8 @@ class LibraryRepository(
             SongQuery(
                 sort = sort,
                 ascending = request.ascending,
-                search = request.query.takeIf { it.isNotBlank() && request.artistId == null },
+                search = request.query.takeIf { it.isNotBlank() },
+                starredOnly = request.favoritesOnly,
                 artistId = request.artistId,
                 limit = if (request.artistId != null) null else limit,
                 offset = if (request.artistId != null) 0 else offset,
@@ -423,28 +445,33 @@ class LibraryRepository(
         }.awaitAll().flatten()
     }
 
+    private suspend fun localFavoritePlaylist(): Playlist =
+        Playlist.favorites(favoritePlaylistTitle(), library.favoriteSongs().map { it.toModel() })
+
     fun favoriteSongs(): Flow<Loadable<List<Song>>> = cachedThenFresh(
-        cached = {
-            library.querySongs(SongQuery(sort = SongSort.Starred))
-                .items.map { it.toModel() }
-                .takeIf { it.isNotEmpty() || library.countSongs() > 0 }
-        },
+        cached = { localFavoritePlaylist().entry.orEmpty() },
         fresh = {
-            val starred = api.getStarred().song
-            syncStarredSongs(starred)
-            starred
+            refreshFavorites()
+            localFavoritePlaylist().entry.orEmpty()
         },
         acceptEmptyOffline = true,
         empty = emptyList(),
     )
 
-    private suspend fun syncStarredSongs(starred: List<Song>) {
-        val ids = starred.map { it.id }.toSet()
-        val stale = library.querySongs(SongQuery(sort = SongSort.Starred)).items
-            .map { it.id }
-            .filterNot { it in ids }
-        if (stale.isNotEmpty()) library.setSongsStarred(stale, false)
-        library.upsertSongs(starred.map { it.toEntity() })
+    suspend fun refreshFavorites() {
+        if (!online) return
+        favoritesMutex.withLock {
+            val owner = api.activeCredentials() ?: return@withLock
+            remote {
+                val starred = api.getStarred()
+                library.replaceFavorites(
+                    songs = starred.song.map { it.toEntity() },
+                    albums = starred.album.map { it.toEntity() },
+                    artists = starred.artist.map { it.toEntity() },
+                    isCurrentAccount = { api.activeCredentials() == owner },
+                )
+            }
+        }
     }
 
     fun playlists(): Flow<Loadable<List<Playlist>>> = cachedThenFresh(
@@ -581,10 +608,23 @@ class LibraryRepository(
         }.orEmpty()
     }
 
-    fun playlist(id: String): Flow<Loadable<Playlist>> = cachedThenFresh(
-        cached = { library.getPlaylist(id)?.toModel() },
-        fresh = { fetchPlaylist(id) },
-    )
+    fun playlist(id: String): Flow<Loadable<Playlist>> {
+        if (id == FAVORITES_PLAYLIST_ID) {
+            return cachedThenFresh(
+                cached = { localFavoritePlaylist() },
+                fresh = {
+                    refreshFavorites()
+                    localFavoritePlaylist()
+                },
+                acceptEmptyOffline = true,
+                empty = Playlist.favorites(favoritePlaylistTitle()),
+            )
+        }
+        return cachedThenFresh(
+            cached = { library.getPlaylist(id)?.toModel() },
+            fresh = { fetchPlaylist(id) },
+        )
+    }
 
     private suspend fun fetchPlaylist(id: String): Playlist? {
         val playlist = api.getPlaylist(id)
@@ -597,6 +637,7 @@ class LibraryRepository(
     }
 
     suspend fun playlistSongs(id: String): List<Song> {
+        if (id == FAVORITES_PLAYLIST_ID) return localFavoritePlaylist().entry.orEmpty()
         if (online) {
             remote { fetchPlaylist(id)?.entry }?.let { return it }
         }
@@ -649,7 +690,7 @@ class LibraryRepository(
     // region Mutations
 
     /** Stars or unstars a song. Throws when the server cannot be reached. */
-    suspend fun setSongStarred(song: Song, starred: Boolean) {
+    suspend fun setSongStarred(song: Song, starred: Boolean) = favoritesMutex.withLock {
         if (library.getSong(song.id) == null) {
             library.upsertSong(song.toEntity())
         }
@@ -662,7 +703,7 @@ class LibraryRepository(
             _starredOverrides.update { it + (song.id to !starred) }
             throw error
         }
-        _changes.tryEmit(LibraryChange.Favorites)
+        notifyChanged(LibraryChange.Favorites)
     }
 
     suspend fun setAlbumStarred(id: String, starred: Boolean) {
@@ -674,7 +715,7 @@ class LibraryRepository(
     }
 
     /** Optimistic star change for albums and artists; undone when the server call fails. */
-    private suspend fun setStarred(id: String, starred: Boolean, persist: suspend () -> Unit) {
+    private suspend fun setStarred(id: String, starred: Boolean, persist: suspend () -> Unit) = favoritesMutex.withLock {
         val previous = _starredOverrides.value[id]
         _starredOverrides.update { it + (id to starred) }
         try {
@@ -684,7 +725,7 @@ class LibraryRepository(
             throw error
         }
         persist()
-        _changes.tryEmit(LibraryChange.Favorites)
+        notifyChanged(LibraryChange.Favorites)
     }
 
     suspend fun createPlaylist(

@@ -1,5 +1,6 @@
 package github.realtvop.aonsoku.plugins.data
 
+import androidx.room.withTransaction
 import android.content.Context
 import android.util.Base64
 import github.realtvop.aonsoku.plugins.bridge.AuthenticationService
@@ -358,6 +359,39 @@ class LibraryService private constructor(context: Context) {
         limit != null && offset + limit < total
 
     // endregion
+
+    suspend fun favoriteSongs(): List<SongEntity> =
+        querySongs(SongQuery(sort = SongSort.Starred)).items
+
+    /** Reconciles all three starred collections from one getStarred2 response. */
+    suspend fun replaceFavorites(
+        songs: List<SongEntity>,
+        albums: List<AlbumEntity>,
+        artists: List<ArtistEntity>,
+        isCurrentAccount: () -> Boolean,
+    ) {
+        database.withTransaction {
+            check(isCurrentAccount())
+            val songDao = database.songDao()
+            val albumDao = database.albumDao()
+            val artistDao = database.artistDao()
+            val songIds = songs.mapTo(hashSetOf()) { it.id }
+            val albumIds = albums.mapTo(hashSetOf()) { it.id }
+            val artistIds = artists.mapTo(hashSetOf()) { it.id }
+
+            songDao.getStarredSongIds().filterNot { it in songIds }
+                .chunked(SQL_VARIABLE_CHUNK).forEach { songDao.updateStarred(it, null, null) }
+            albumDao.query(LibrarySql.albums(AlbumQuery(starredOnly = true)))
+                .filterNot { it.id in albumIds }.forEach { albumDao.updateStarred(it.id, null, null) }
+            artistDao.query(LibrarySql.artists(ArtistQuery(starredOnly = true)))
+                .filterNot { it.id in artistIds }.forEach { artistDao.updateStarred(it.id, null, null) }
+
+            songDao.bulkUpsert(songs)
+            albumDao.bulkUpsert(albums)
+            artistDao.bulkUpsert(artists)
+            check(isCurrentAccount())
+        }
+    }
 
     // region Write-through from online browsing
 

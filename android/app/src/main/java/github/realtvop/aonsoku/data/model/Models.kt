@@ -1,5 +1,6 @@
 package github.realtvop.aonsoku.data.model
 
+import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -142,7 +143,21 @@ data class Playlist(
     val coverArt: String? = null,
     val starred: String? = null,
     val entry: List<Song>? = null,
-)
+) {
+    val isFavorites: Boolean get() = id == FAVORITES_PLAYLIST_ID
+
+    companion object {
+        fun favorites(name: String, songs: List<Song> = emptyList()) = Playlist(
+            id = FAVORITES_PLAYLIST_ID,
+            name = name,
+            songCount = songs.size,
+            duration = songs.sumOf { it.duration },
+            changed = songs.firstOrNull()?.starred,
+            coverArt = FAVORITES_PLAYLIST_ID,
+            entry = songs,
+        )
+    }
+}
 
 @Serializable
 data class Radio(

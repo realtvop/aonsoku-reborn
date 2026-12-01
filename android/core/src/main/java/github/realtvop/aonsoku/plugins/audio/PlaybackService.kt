@@ -1,5 +1,6 @@
 package github.realtvop.aonsoku.plugins.audio
 
+import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -52,15 +53,21 @@ import github.realtvop.aonsoku.plugins.data.db.AonsokuDatabase
 import github.realtvop.aonsoku.plugins.data.db.entity.SongEntity
 import github.realtvop.aonsoku.plugins.data.image.ImageCacheManager
 import github.realtvop.aonsoku.plugins.data.LibraryService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -220,6 +227,7 @@ class PlaybackService : MediaSessionService(), AudioService {
             queueEngine.isShuffleActive
         }
 
+    private val remoteCommandMutex = Mutex()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val preferencesService by lazy {
         PreferencesService.getInstance(applicationContext)
@@ -535,7 +543,7 @@ class PlaybackService : MediaSessionService(), AudioService {
 
         if (audioCommand != null) {
             serviceScope.launch {
-                when (val result = execute(audioCommand)) {
+                when (val result = remoteCommandMutex.withLock { execute(audioCommand) }) {
                     AudioCommandResult.Success -> Unit
                     is AudioCommandResult.Failure -> NativeLogger.warn(
                         "Remote audio command failed: ${result.code}: ${result.message}",
@@ -648,9 +656,12 @@ class PlaybackService : MediaSessionService(), AudioService {
             )
             val song = parseRemotePlaybackSong(response.data.optJSONObject("song"))
                 ?: return null
+            if (authenticationService.getCredentials() != credentials) return null
             libraryService.upsertSong(song)
             song
-        } catch (error: Throwable) {
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
             NativeLogger.warn(
                 "Failed to fetch remote playback song metadata: ${error.message}",
                 "playback-service",
@@ -1037,6 +1048,11 @@ class PlaybackService : MediaSessionService(), AudioService {
         index: Int,
         shuffle: Boolean,
     ): AudioCommandResult {
+        if (playlistId == FAVORITES_PLAYLIST_ID) {
+            val songs = libraryService.favoriteSongs().map { it.toQueueSong() }
+            if (songs.isEmpty()) return AudioCommandResult.Failure("not_found", "No favorite songs")
+            return playQueueSongsAtIndex(songs, index, shuffle, null, null)
+        }
         val detail = libraryService.getPlaylist(playlistId)
             ?: return AudioCommandResult.Failure("not_found", "Playlist not found: $playlistId")
         val ids = parsePlaylistEntrySongIds(detail.entriesJson)
@@ -1060,9 +1076,11 @@ class PlaybackService : MediaSessionService(), AudioService {
         ids: List<String>,
         index: Int,
     ): AudioCommandResult {
-        val songs = resolveQueueSongs(ids)
+        val songs = resolveQueueSongs(ids, fetchMissing = true)
         if (songs.isEmpty()) return AudioCommandResult.Failure("not_found", "Songs not found")
-        return playQueueSongsAtIndex(songs, index, false, null, null)
+        val requested = ids.getOrNull(index)
+        val resolvedIndex = songs.indexOfFirst { it.id == requested }.takeIf { it >= 0 } ?: index
+        return playQueueSongsAtIndex(songs, resolvedIndex, false, null, null)
     }
 
     private suspend fun addSongIdsToQueue(
@@ -1075,8 +1093,20 @@ class PlaybackService : MediaSessionService(), AudioService {
         return AudioCommandResult.Success
     }
 
-    private suspend fun resolveQueueSongs(ids: List<String>): List<QueueSong> {
-        val byId = libraryService.getSongsByIds(ids).associateBy { it.id }
+    private suspend fun resolveQueueSongs(
+        ids: List<String>,
+        fetchMissing: Boolean = false,
+    ): List<QueueSong> {
+        val byId = libraryService.getSongsByIds(ids).associateBy { it.id }.toMutableMap()
+        if (fetchMissing) {
+            val missing = ids.distinct().filterNot(byId::containsKey)
+            for (chunk in missing.chunked(8)) {
+                val fetched = coroutineScope {
+                    chunk.map { id -> async { fetchRemotePlaybackSong(id) } }.awaitAll()
+                }
+                for (song in fetched.filterNotNull()) byId[song.id] = song
+            }
+        }
         return ids.mapNotNull { byId[it]?.toQueueSong() }
     }
 

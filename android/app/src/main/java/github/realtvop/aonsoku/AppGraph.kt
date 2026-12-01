@@ -63,7 +63,9 @@ class AppGraph(
         onUnreachable = network::markServerUnreachable,
     )
     val artwork = ArtworkStore(services.library, network, scope)
-    val library = LibraryRepository(api, services.library, network)
+    val library = LibraryRepository(api, services.library, network) {
+        strings().t("favorites.playlistTitle")
+    }
     val homeCache = HomeCache(services.preferences)
     val lyrics = LyricsRepository(
         api = api,

@@ -1,5 +1,6 @@
 package github.realtvop.aonsoku.plugins.audio
 
+import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -100,7 +101,7 @@ class NativeQueueEngine {
         this.playedUserQueueHistory = emptyList()
         this.isShuffleActive = false
         this.shuffleHistory = emptyList()
-        this.sourceId = sourceId
+        this.sourceId = sourceId?.takeUnless { it.type == "playlist" && it.id == FAVORITES_PLAYLIST_ID }
         this.sourceName = sourceName
 
         currentSong?.let {
@@ -485,7 +486,7 @@ class NativeQueueEngine {
         loopState = LoopState.fromValue(persisted.loopState)
         isInUserQueue = persisted.isInUserQueue
         playedUserQueueHistory = persisted.playedUserQueueHistory
-        sourceId = persisted.sourceId
+        sourceId = persisted.sourceId?.takeUnless { it.type == "playlist" && it.id == FAVORITES_PLAYLIST_ID }
         sourceName = persisted.sourceName
         isRestored = true
     }
