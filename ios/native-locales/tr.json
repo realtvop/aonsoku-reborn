@@ -100,7 +100,8 @@
       },
       "sidebar": {
         "edit": "Düzenle",
-        "done": "Bitti"
+        "done": "Bitti",
+        "allPlaylists": "Tüm Çalma Listeleri"
       },
       "player": {
         "showNowPlaying": "Show Now Playing",

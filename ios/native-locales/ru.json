@@ -100,7 +100,8 @@
       },
       "sidebar": {
         "edit": "Изменить",
-        "done": "Готово"
+        "done": "Готово",
+        "allPlaylists": "Все плейлисты"
       },
       "player": {
         "showNowPlaying": "Show Now Playing",

@@ -57,8 +57,7 @@ enum MacSnapshotScript {
             driver.mainWindow?.makeFirstResponder(nil)
         },
         .init(name: "playlists") { driver in
-            await driver.select(.home)
-            driver.router.navigate(to: .playlists)
+            await driver.select(.playlists)
         },
         .init(name: "playlist") { driver in
             await driver.select(.playlist(id: "pl1"))

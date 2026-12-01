@@ -571,7 +571,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   files so that both follow.
   The app has one main `Window` scene (`MacWindowID.main`). `Router(style:
   .sidebar)` keeps one stack per `SidebarSection` (Home, Search, the library's
-  categories and the user's playlists) in `sectionPaths`. `navigate(to:)` pushes
+  categories, All Playlists and the user's playlists) in `sectionPaths`. `navigate(to:)` pushes
   on the selected section and closes Now Playing. `select(section:)` opens a
   section at its root, as the iPad's sidebar does. SwiftUI empties the new
   section's path a moment after a sidebar's selection changed, so a page pushed in
@@ -602,8 +602,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   Settings window instead of the account sheet.
   `MacSidebar` has the iPad's rows: Search and Home, the Library categories
   (`ContentSettings.libraryOrder` and `hiddenLibraryCategories`; they reorder by
-  dragging, and the header's Edit button also hides them), the playlists with
-  their covers, and Create Playlist. Playlists accept dropped `MacSongTransfer`
+  dragging, and the header's Edit button also hides them), All Playlists (the
+  page of every playlist, which the iPad's Library tab links to), the playlists
+  with their covers, and Create Playlist. Playlists accept dropped `MacSongTransfer`
   songs (UTI `github.realtvop.aonsoku.songs`, declared in the Mac `Info.plist`).
   A click on the selected row, which the list does not report, takes its
   section back to the root (`MacSidebarReclick`), as in Apple Music.

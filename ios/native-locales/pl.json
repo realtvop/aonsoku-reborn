@@ -100,7 +100,8 @@
       },
       "sidebar": {
         "edit": "Edytuj",
-        "done": "Gotowe"
+        "done": "Gotowe",
+        "allPlaylists": "Wszystkie playlisty"
       },
       "player": {
         "showNowPlaying": "Show Now Playing",

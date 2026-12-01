@@ -100,7 +100,8 @@
       },
       "sidebar": {
         "edit": "Upravit",
-        "done": "Hotovo"
+        "done": "Hotovo",
+        "allPlaylists": "Všechny playlisty"
       },
       "player": {
         "showNowPlaying": "Show Now Playing",

@@ -52,6 +52,8 @@ enum SidebarSection: Hashable {
     case genres
     case radios
     case downloads
+    /// The page of every playlist, first in the sidebar's playlist list.
+    case playlists
     /// One of the user's playlists, from the sidebar's playlist list.
     case playlist(id: String)
 
@@ -66,6 +68,7 @@ enum SidebarSection: Hashable {
         case .genres: "genres"
         case .radios: "radios"
         case .downloads: "downloads"
+        case .playlists: "playlists"
         case let .playlist(id): "playlist:\(id)"
         }
     }
@@ -82,6 +85,7 @@ enum SidebarSection: Hashable {
         case "genres": self = .genres
         case "radios": self = .radios
         case "downloads": self = .downloads
+        case "playlists": self = .playlists
         case "playlist" where parts.count == 2: self = .playlist(id: parts[1])
         default: return nil
         }

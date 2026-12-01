@@ -100,7 +100,8 @@
       },
       "sidebar": {
         "edit": "Редагувати",
-        "done": "Готово"
+        "done": "Готово",
+        "allPlaylists": "Усі списки відтворення"
       },
       "player": {
         "showNowPlaying": "Show Now Playing",

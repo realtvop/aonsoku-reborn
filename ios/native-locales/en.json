@@ -141,7 +141,8 @@
       },
       "sidebar": {
         "edit": "Edit",
-        "done": "Done"
+        "done": "Done",
+        "allPlaylists": "All Playlists"
       },
       "player": {
         "showNowPlaying": "Show Now Playing",

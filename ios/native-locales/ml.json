@@ -100,7 +100,8 @@
       },
       "sidebar": {
         "edit": "എഡിറ്റ് ചെയ്യുക",
-        "done": "പൂർത്തിയായി"
+        "done": "പൂർത്തിയായി",
+        "allPlaylists": "എല്ലാ പ്ലേലിസ്റ്റുകളും"
       },
       "player": {
         "showNowPlaying": "Show Now Playing",

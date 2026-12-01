@@ -100,7 +100,8 @@
       },
       "sidebar": {
         "edit": "Redigera",
-        "done": "Klar"
+        "done": "Klar",
+        "allPlaylists": "Alla spellistor"
       },
       "player": {
         "showNowPlaying": "Show Now Playing",

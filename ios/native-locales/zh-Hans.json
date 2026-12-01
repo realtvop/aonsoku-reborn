@@ -141,7 +141,8 @@
       },
       "sidebar": {
         "edit": "编辑",
-        "done": "完成"
+        "done": "完成",
+        "allPlaylists": "所有播放列表"
       },
       "player": {
         "showNowPlaying": "Show Now Playing",

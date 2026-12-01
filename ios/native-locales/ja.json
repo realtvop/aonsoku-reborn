@@ -100,7 +100,8 @@
       },
       "sidebar": {
         "edit": "編集",
-        "done": "完了"
+        "done": "完了",
+        "allPlaylists": "すべてのプレイリスト"
       },
       "player": {
         "showNowPlaying": "Show Now Playing",
