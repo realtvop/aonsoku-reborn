@@ -60,9 +60,7 @@ private struct DockedSongQueueSwipe: ViewModifier {
                     HStack(spacing: 10) {
                         EnqueueSwipeActions(songs: [song]) { settle(open: false) }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.large)
+                    .buttonStyle(SongQueueActionButtonStyle())
                     .fixedSize(horizontal: true, vertical: false)
                     .onGeometryChange(for: CGFloat.self, of: \.size.width) { actionsWidth = $0 }
                     .mask(alignment: .leading) { Rectangle().frame(width: distance) }
@@ -105,6 +103,20 @@ private struct DockedSongQueueSwipe: ViewModifier {
     private func reset() {
         if chrome.revealedSongQueueActions == rowID { chrome.revealedSongQueueActions = nil }
         dragDistance = nil
+    }
+}
+
+private struct SongQueueActionButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(.titleAndIcon)
+            .font(.footnote)
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(.tint, in: Capsule())
+            .contentShape(Capsule())
+            .opacity(configuration.isPressed ? 0.75 : 1)
     }
 }
 
