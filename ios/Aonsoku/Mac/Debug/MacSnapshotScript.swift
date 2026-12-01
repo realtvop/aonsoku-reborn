@@ -124,6 +124,19 @@ enum MacSnapshotScript {
             driver.note("search after escape '\(driver.router.searchText)'")
             driver.noteFirstResponder()
         },
+        // The field keeps the cursor when the results replace the genres.
+        .init(name: "search-typing", captures: false) { driver in
+            driver.router.focusSearch()
+            _ = await driver.waitUntil(timeout: .seconds(3)) { driver.mainWindow?.firstResponder is NSText }
+            driver.typeText("gla")
+            try? await Task.sleep(for: .seconds(2))
+            driver.typeText("ss")
+            try? await Task.sleep(for: .milliseconds(300))
+            driver.note("typed '\(driver.router.searchText)'")
+            driver.noteFirstResponder()
+            driver.router.searchText = ""
+            driver.mainWindow?.makeFirstResponder(nil)
+        },
         .init(name: "album") { driver in
             driver.router.searchText = ""
             await driver.select(.albums)

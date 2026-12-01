@@ -294,7 +294,7 @@ private struct SearchNavigationChrome: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if usesFullWidthSearchBar {
-            content
+            stable(content)
                 .appSafeAreaBar(edge: .top) {
                     FullWidthSearchBar(text: $text, prompt: prompt, takesFocusRequests: true, onSubmit: onSubmit)
                 }
@@ -302,5 +302,17 @@ private struct SearchNavigationChrome: ViewModifier {
         } else {
             content.padListNavigationChrome(title)
         }
+    }
+
+    /// On the Mac, a bar attached straight to the page is rebuilt whenever
+    /// the results replace the genres or the other way round, so typing
+    /// loses the cursor. A stack around the page keeps the field.
+    @ViewBuilder
+    private func stable(_ content: Content) -> some View {
+        #if os(macOS)
+        VStack(spacing: 0) { content }
+        #else
+        content
+        #endif
     }
 }

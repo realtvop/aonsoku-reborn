@@ -620,8 +620,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `windowToolbarLabelStyle(fixed: .iconOnly)`), which would move the headings or
   lose the buttons. `appFilterField` is a field
   at the toolbar's trailing end, cleared by Esc; Search has the iPad's full-width
-  field over its page, which ⌘F focuses (`Router.focusSearch`, taken once through
-  `takeSearchFocusRequest`). Pages add their actions with `appPageToolbar`, whose
+  field over its page, also cleared by Esc, which ⌘F focuses (`Router.focusSearch`,
+  taken once through `takeSearchFocusRequest`). Its page sits in a stack under the
+  bar, or swapping the genres for the results would rebuild the field and drop
+  the cursor. Pages add their actions with `appPageToolbar`, whose
   items step aside while Now Playing covers the page. Widths set with
   `navigationSplitViewColumnWidth` only apply after `toolbar(removing:)`. The
   toolbar never gets a color scheme of its own (`appToolbarColorScheme` does
