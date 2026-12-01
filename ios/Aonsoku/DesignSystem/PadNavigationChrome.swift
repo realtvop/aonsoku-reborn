@@ -10,6 +10,8 @@ final class PadNavigationChromeState {
 
     var isPadRegular: Bool = false
     var isSidebarShown: Bool = false
+    var hasDockedSidebar = false
+    var revealedSongQueueActions: UUID?
     var sidebarLayoutRevision = 0
     var sidebarTitleBand: ClosedRange<CGFloat>?
     var libraryToolbarLift: CGFloat = 0

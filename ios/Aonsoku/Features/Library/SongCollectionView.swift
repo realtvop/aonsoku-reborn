@@ -59,7 +59,7 @@ struct SongCollectionView<Empty: View>: View {
                 }
             }
             .padSidebarPageHeading(pageTitle, trailingItems: 3, keepsTitle: true)
-            .listStyle(.plain)
+            .appSelectableListStyle()
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
             .letterIndex(rows)
             .pagedStates(collection) { empty }

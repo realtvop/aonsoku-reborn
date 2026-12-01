@@ -595,6 +595,10 @@ struct PadTabBarController: UIViewControllerRepresentable {
             var insets = host.additionalSafeAreaInsets
             let left = column.map { $0.minX - native.minX } ?? 0
             let right = column.map { native.maxX - $0.maxX } ?? 0
+            let hasDockedSidebar = column != nil && !controller.sidebar.isHidden && !controller.padSidebarFloatsOverContent
+            if configuration.padChrome.hasDockedSidebar != hasDockedSidebar {
+                configuration.padChrome.hasDockedSidebar = hasDockedSidebar
+            }
             guard abs(insets.left - left) > 0.25 || abs(insets.right - right) > 0.25 else { return }
             insets.left = left
             insets.right = right
