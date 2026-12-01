@@ -234,6 +234,22 @@ final class MacSnapshotDriver {
         }
     }
 
+    /// Moves the pointer to `point` of the main window, measured from its top
+    /// leading corner, as a mouse-moved event. Hover in a scroll view follows
+    /// it while the window is key; a list's rows follow the cursor, which
+    /// stays where it is.
+    func hover(at point: CGPoint) {
+        guard let window = mainWindow else { return }
+        let location = NSPoint(x: point.x, y: window.frame.height - point.y)
+        if let event = NSEvent.mouseEvent(
+            with: .mouseMoved, location: location, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 0, clickCount: 0, pressure: 0
+        ) {
+            NSApp.postEvent(event, atStart: false)
+        }
+    }
+
     /// The first text field the user can edit, the toolbar's included.
     func textField() -> NSTextField? {
         views(under: mainWindow?.contentView?.superview).lazy

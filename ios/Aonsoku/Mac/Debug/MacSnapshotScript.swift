@@ -194,6 +194,15 @@ enum MacSnapshotScript {
             driver.router.navigate(to: .artist(id: "ar4", name: "Delta Static"))
             driver.notePath()
         },
+        // The pointer over the first popular song brings out its highlight,
+        // play button and menu button, which go again when it leaves.
+        .init(name: "artist-hover", captures: false) { driver in
+            driver.hover(at: CGPoint(x: 450, y: 545))
+            try? await Task.sleep(for: .seconds(1))
+            driver.capture("artist-hover")
+            driver.hover(at: CGPoint(x: 640, y: 4))
+            try? await Task.sleep(for: .milliseconds(500))
+        },
         .init(name: "back") { driver in
             driver.notePath()
             driver.router.goBack()

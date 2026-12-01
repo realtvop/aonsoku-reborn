@@ -661,7 +661,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   (`appDeleteCommand`), and rows drag onto sidebar playlists
   (`appDraggableSongs`). Inside such a list `SongRow` reads
   `appRowsSelectable`: it leaves clicks and its menu to the list and shows a
-  play button and its menu button on hover. Rows and buttons take
+  play button and its menu button on hover. Outside a list, as in an artist's
+  popular songs, a Mac row plays on a click and shows them over a hover
+  highlight. Rows and buttons take
   `AppMetrics` sizes (touch targets on iOS, denser Mac rows). On macOS,
   selectable song rows use 40pt artwork and 6pt insets on all sides, with
   thin dividers starting at the title. `MacPlaylistColumns` assigns the same

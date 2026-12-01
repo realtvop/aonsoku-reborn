@@ -561,11 +561,21 @@ struct SongRow: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(metadataStyle)
                         .frame(width: 28, height: 28)
+                        #if os(macOS)
+                        .contentShape(Circle())
+                        #endif
                 }
                 .appButtonMenu()
+                #if os(macOS)
+                // A borderless button draws the symbol in the accent color, which
+                // a selected row's highlight hides, and answers clicks on the
+                // symbol alone.
+                .buttonStyle(.plain)
+                #else
                 .buttonStyle(.borderless)
+                #endif
                 .menuIndicator(.hidden)
-                .opacity(rowsSelectable && !isHovered ? 0 : 1)
+                .opacity(showsMenuButton ? 1 : 0)
                 .contentShape([.interaction, .hoverEffect], Circle())
                 .hoverEffect(.highlight)
                 .frame(width: AppMetrics.iconButton, height: AppMetrics.iconButton)
@@ -645,6 +655,9 @@ struct SongRow: View {
                     .padding(.leading, 8)
                     .padding(.trailing, AppMetrics.iconButton + 4)
                     .frame(minHeight: AppMetrics.rowHeight)
+                    #if os(macOS)
+                    .background { hoverHighlight }
+                    #endif
                     .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .buttonStyle(.touchFeedback)
@@ -728,10 +741,37 @@ struct SongRow: View {
             .foregroundStyle(metadataStyle)
     }
 
-    /// The play button a pointer over a Mac list row shows.
+    /// The play button a pointer over a Mac song row shows.
     private var showsHoverPlay: Bool {
+        #if os(macOS)
+        isHovered && !isCurrent
+        #else
         rowsSelectable && isHovered && !isCurrent
+        #endif
     }
+
+    /// A Mac shows the menu button under the pointer only, as Apple Music
+    /// does; a right click opens the same menu.
+    private var showsMenuButton: Bool {
+        #if os(macOS)
+        isHovered
+        #else
+        !rowsSelectable || isHovered
+        #endif
+    }
+
+    #if os(macOS)
+    /// The web's row hover, around the cover and over the row's insets, for
+    /// rows outside a list, which draws its own selection.
+    @ViewBuilder
+    private var hoverHighlight: some View {
+        if isHovered {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .themeFill(.accent)
+                .padding(.vertical, -AppMetrics.macSongRowContentInset)
+        }
+    }
+    #endif
 
     private var hoverPlayButton: some View {
         Button(action: play) {
