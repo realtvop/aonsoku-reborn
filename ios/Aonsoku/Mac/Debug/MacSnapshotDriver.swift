@@ -220,18 +220,43 @@ final class MacSnapshotDriver {
     /// Clicks at `point` of the main window, measured from its top leading
     /// corner. Both events wait in the queue, as tables track the mouse in a
     /// loop of their own.
-    func click(at point: CGPoint) {
+    func click(at point: CGPoint, modifiers: NSEvent.ModifierFlags = []) {
         guard let window = mainWindow else { return }
         let location = NSPoint(x: point.x, y: window.frame.height - point.y)
-        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            if let event = NSEvent.mouseEvent(
-                with: type, location: location, modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0
-            ) {
-                NSApp.postEvent(event, atStart: false)
-            }
+        postMouse(.leftMouseDown, at: location, modifiers: modifiers)
+        postMouse(.leftMouseUp, at: location, modifiers: modifiers)
+    }
+
+    /// Clicks the middle of `row` of `table`.
+    func click(row: Int, of table: NSTableView, modifiers: NSEvent.ModifierFlags = []) {
+        guard let window = table.window, row >= 0 else { return note("no row \(row) to click") }
+        let rect = table.convert(table.rect(ofRow: row), to: nil)
+        click(at: CGPoint(x: rect.midX, y: window.frame.height - rect.midY), modifiers: modifiers)
+    }
+
+    /// Drags `row` of `table` `distance` points down and drops it there, at
+    /// the pace of a hand.
+    func drag(row: Int, of table: NSTableView, by distance: CGFloat) async {
+        guard row >= 0 else { return note("no row \(row) to drag") }
+        let rect = table.convert(table.rect(ofRow: row), to: nil)
+        let start = NSPoint(x: rect.midX, y: rect.midY)
+        postMouse(.leftMouseDown, at: start)
+        try? await Task.sleep(for: .milliseconds(100))
+        for step in 1...16 {
+            postMouse(.leftMouseDragged, at: NSPoint(x: start.x, y: start.y - distance * CGFloat(step) / 16))
+            try? await Task.sleep(for: .milliseconds(30))
         }
+        postMouse(.leftMouseUp, at: NSPoint(x: start.x, y: start.y - distance))
+    }
+
+    /// Queues a mouse event at `location`, in the main window's coordinates.
+    private func postMouse(_ type: NSEvent.EventType, at location: NSPoint, modifiers: NSEvent.ModifierFlags = []) {
+        guard let window = mainWindow, let event = NSEvent.mouseEvent(
+            with: type, location: location, modifierFlags: modifiers,
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1
+        ) else { return }
+        NSApp.postEvent(event, atStart: false)
     }
 
     /// Moves the pointer to `point` of the main window, measured from its top
@@ -300,6 +325,13 @@ final class MacSnapshotDriver {
             scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(-distance), wheel2: 0, wheel3: 0
         ).flatMap(NSEvent.init(cgEvent:)) else { return }
         scrollView.scrollWheel(with: event)
+    }
+
+    /// The sidebar's list: the visible table at the window's leading edge.
+    func sidebarTable() -> NSTableView? {
+        views(under: mainWindow?.contentView)
+            .compactMap { $0 as? NSTableView }
+            .first { !$0.isHiddenOrHasHiddenAncestor && $0.convert($0.bounds, to: nil).minX < 40 }
     }
 
     /// Scrolls the page `distance` points down from its top, or to its end.

@@ -605,6 +605,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   dragging, and the header's Edit button also hides them), the playlists with
   their covers, and Create Playlist. Playlists accept dropped `MacSongTransfer`
   songs (UTI `github.realtvop.aonsoku.songs`, declared in the Mac `Info.plist`).
+  A click on the selected row, which the list does not report, takes its
+  section back to the root (`MacSidebarReclick`), as in Apple Music.
   The bottom bar has the library sync's progress and `MacAccountBar`, the
   account, whose menu has the server ping, Sync Now, Settings and Sign Out.
   The unified window toolbar stands in for the iPad's navigation bar.

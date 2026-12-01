@@ -214,6 +214,30 @@ enum MacSnapshotScript {
             try? await Task.sleep(for: .milliseconds(300))
             driver.notePath()
         },
+        // Clicking the selected sidebar row returns its section to its root.
+        // Dragging it moves the category and stays on the page.
+        .init(name: "sidebar-reclick") { driver in
+            await driver.select(.albums)
+            driver.router.navigate(to: .album(id: "al7", preview: nil))
+            try? await Task.sleep(for: .seconds(1))
+            guard let sidebar = driver.sidebarTable() else { return driver.note("no sidebar") }
+            let settings = driver.app.settings
+            let order = settings.settings.content.libraryCategories
+            await driver.drag(row: sidebar.selectedRow, of: sidebar, by: 80)
+            try? await Task.sleep(for: .seconds(1))
+            let moved = settings.settings.content.libraryCategories
+            driver.note("drag: \(order.map(\.rawValue)) -> \(moved.map(\.rawValue))")
+            settings.update { $0.content.setLibraryOrder(order) }
+            try? await Task.sleep(for: .milliseconds(500))
+            driver.notePath()
+            // A Control-click is a right-click.
+            driver.click(row: sidebar.selectedRow, of: sidebar, modifiers: .control)
+            try? await Task.sleep(for: .seconds(1))
+            driver.notePath()
+            driver.click(row: sidebar.selectedRow, of: sidebar)
+            try? await Task.sleep(for: .seconds(1))
+            driver.notePath()
+        },
         .init(name: "toast-over-sheet", settle: .milliseconds(900)) { driver in
             driver.router.present(.songInfo(Song(id: "so1", title: "Sheet", album: "", artist: "")))
             try? await Task.sleep(for: .seconds(1))

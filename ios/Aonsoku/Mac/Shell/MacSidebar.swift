@@ -48,6 +48,7 @@ struct MacSidebar: View {
                 }
             }
             .listStyle(.sidebar)
+            .background { MacSidebarReclick { router.popToRoot() }.allowsHitTesting(false) }
             .appSafeAreaBar(edge: .bottom) {
                 VStack(spacing: 0) {
                     SidebarSyncFooter()
@@ -151,7 +152,8 @@ struct MacSidebar: View {
         return content.isHidden(category)
     }
 
-    /// Clicking a row selects its section.
+    /// Clicking a row selects its section; clicking the selected one again
+    /// returns it to its root (`MacSidebarReclick`).
     private var selection: Binding<SidebarSection?> {
         Binding(
             get: { router.section },
