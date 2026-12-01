@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 nonisolated enum MacPlaylistColumn: String, CaseIterable, Codable, Hashable, Identifiable, Sendable {
@@ -106,6 +107,22 @@ nonisolated struct MacPlaylistColumns: Equatable, Sendable {
         }
         return [max(0, space - widths.reduce(0, +))] + widths + [Self.statusWidth]
     }
+
+    fileprivate func resizeGrips(in bounds: CGRect) -> [ResizeGrip] {
+        let widths = trackWidths(in: bounds.width)
+        var x = bounds.minX + widths[0]
+        return zip(visible, widths.dropFirst()).map { column, width in
+            let rect = CGRect(x: x, y: bounds.minY, width: Self.spacing, height: bounds.height)
+            x += Self.spacing + width
+            return ResizeGrip(column: column, width: width, rect: rect)
+        }
+    }
+
+    nonisolated fileprivate struct ResizeGrip {
+        let column: MacPlaylistColumn
+        let width: CGFloat
+        let rect: CGRect
+    }
 }
 
 /// Uses the same width calculation and placements for headings and rows, regardless
@@ -157,11 +174,10 @@ struct MacPlaylistColumnHeading: View {
     let title: String
     let resizeLabel: String
     let alignment: Alignment
-    let updateWidth: (_ width: CGFloat?, _ commit: Bool) -> Void
+    let isResizing: Bool
+    let adjustWidth: (CGFloat) -> Void
 
     @State private var width: CGFloat = 0
-    @State private var dragStart: CGFloat?
-    @GestureState private var isDragging = false
 
     var body: some View {
         Text(title)
@@ -170,54 +186,191 @@ struct MacPlaylistColumnHeading: View {
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
             .overlay(alignment: .leading) {
                 Rectangle()
-                    .fill(isDragging ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary))
+                    .fill(isResizing ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary))
                     .frame(width: 1, height: 14)
                     .frame(width: 12, height: 24)
-                    .contentShape(.rect)
-                    .pointerStyle(.columnResize)
-                    .help(resizeLabel)
-                    .accessibilityLabel(resizeLabel)
-                    .accessibilityValue(Double(width).formatted(.number.precision(.fractionLength(0))))
-                    .accessibilityAdjustableAction { direction in
-                        switch direction {
-                        case .increment: updateWidth(width + 12, true)
-                        case .decrement: updateWidth(width - 12, true)
-                        @unknown default: break
-                        }
-                    }
-                    .gesture(drag)
                     .offset(x: -12)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
-            .onChange(of: isDragging) { _, active in
-                guard !active else { return }
-                Task { @MainActor in
-                    if !isDragging { cancelDrag() }
+            .accessibilityHint(resizeLabel)
+            .accessibilityValue(Double(width).formatted(.number.precision(.fractionLength(0))))
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: adjustWidth(width + 12)
+                case .decrement: adjustWidth(width - 12)
+                @unknown default: break
                 }
             }
-            .onDisappear { cancelDrag() }
+    }
+}
+
+/// Receives a resize press before the list can start a range selection.
+struct MacPlaylistHeaderMouseArea: NSViewRepresentable {
+    let columns: MacPlaylistColumns
+    let isActive: Bool
+    let titles: [MacPlaylistColumn: String]
+    let resetTitle: String
+    let resize: (MacPlaylistColumn, CGFloat?, Bool) -> Void
+    let setVisibility: (MacPlaylistColumn, Bool) -> Void
+    let reset: () -> Void
+
+    func makeNSView(context: Context) -> MouseArea {
+        MouseArea(frame: .zero)
     }
 
-    private var drag: some Gesture {
-        DragGesture(minimumDistance: 1, coordinateSpace: .global)
-            .updating($isDragging) { _, active, _ in active = true }
-            .onChanged { value in
-                let start = dragStart ?? width
-                dragStart = start
-                // The title takes the remaining space. A metadata track grows
-                // toward its leading edge, under the resize handle.
-                updateWidth(start - value.translation.width, false)
+    func updateNSView(_ view: MouseArea, context: Context) {
+        view.titles = titles
+        view.resetTitle = resetTitle
+        view.resize = resize
+        view.setVisibility = setVisibility
+        view.reset = reset
+        view.update(columns: columns, isActive: isActive)
+    }
+
+    static func dismantleNSView(_ view: MouseArea, coordinator: ()) {
+        view.detach()
+    }
+
+    final class MouseArea: NSView {
+        var titles: [MacPlaylistColumn: String] = [:]
+        var resetTitle = ""
+        var resize: ((MacPlaylistColumn, CGFloat?, Bool) -> Void)?
+        var setVisibility: ((MacPlaylistColumn, Bool) -> Void)?
+        var reset: (() -> Void)?
+
+        private struct Drag {
+            let grip: MacPlaylistColumns.ResizeGrip
+            let originX: CGFloat
+            var hasMoved = false
+        }
+
+        private var columns: MacPlaylistColumns?
+        private var isActive = false
+        private var monitor: Any?
+        private var drag: Drag?
+
+        private var grips: [MacPlaylistColumns.ResizeGrip] {
+            // Match the rows' reserved menu space at the trailing edge.
+            let trackWidth = max(0, bounds.width - AppMetrics.iconButton - 4)
+            let trackBounds = CGRect(x: bounds.minX, y: bounds.minY, width: trackWidth, height: bounds.height)
+            return columns?.resizeGrips(in: trackBounds) ?? []
+        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window == nil { detach() }
+            else { installMonitor() }
+        }
+
+        override func setFrameSize(_ newSize: NSSize) {
+            let changed = frame.size != newSize
+            super.setFrameSize(newSize)
+            if changed { window?.invalidateCursorRects(for: self) }
+        }
+
+        override func resetCursorRects() {
+            super.resetCursorRects()
+            guard isActive else { return }
+            for grip in grips {
+                let rect = grip.rect.intersection(visibleRect)
+                if !rect.isEmpty { addCursorRect(rect, cursor: .columnResize) }
             }
-            .onEnded { value in
-                if let start = dragStart {
-                    updateWidth(start - value.translation.width, true)
+        }
+
+        func update(columns: MacPlaylistColumns, isActive: Bool) {
+            guard columns != self.columns || isActive != self.isActive else { return }
+            self.columns = columns
+            self.isActive = isActive
+            if !isActive { cancelDrag() }
+            window?.invalidateCursorRects(for: self)
+        }
+
+        private func installMonitor() {
+            guard monitor == nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(
+                matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp, .rightMouseDown]
+            ) { [weak self] event in
+                // AppKit delivers local monitors on the main thread.
+                nonisolated(unsafe) let mouseEvent = event
+                let handled = MainActor.assumeIsolated { self?.handle(mouseEvent) == true }
+                return handled ? nil : event
+            }
+        }
+
+        func detach() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+            cancelDrag()
+        }
+
+        private func handle(_ event: NSEvent) -> Bool {
+            guard let window else { return false }
+            if let drag, event.type == .leftMouseDragged || event.type == .leftMouseUp {
+                let location = event.window === window
+                    ? event.locationInWindow : window.convertPoint(fromScreen: NSEvent.mouseLocation)
+                let finished = event.type == .leftMouseUp
+                if finished { self.drag = nil }
+                else { self.drag?.hasMoved = true }
+                if !finished || drag.hasMoved {
+                    // The metadata column grows toward its leading edge.
+                    resize?(drag.grip.column, drag.grip.width + drag.originX - location.x, finished)
                 }
-                dragStart = nil
+                return true
             }
-    }
+            if event.type == .leftMouseDown { cancelDrag() }
 
-    private func cancelDrag() {
-        guard dragStart != nil else { return }
-        dragStart = nil
-        updateWidth(nil, false)
+            let point = convert(event.locationInWindow, from: nil)
+            guard isActive, event.window === window, window.isKeyWindow, window.attachedSheet == nil,
+                  !isHiddenOrHasHiddenAncestor, window.contentLayoutRect.contains(event.locationInWindow),
+                  visibleRect.contains(point)
+            else { return false }
+
+            if event.type == .rightMouseDown ||
+                (event.type == .leftMouseDown && event.modifierFlags.contains(.control)) {
+                showMenu(for: event)
+                return true
+            }
+            guard event.type == .leftMouseDown,
+                  let grip = grips.first(where: { $0.rect.contains(point) })
+            else { return false }
+            drag = Drag(grip: grip, originX: event.locationInWindow.x)
+            return true
+        }
+
+        private func cancelDrag() {
+            guard let drag else { return }
+            self.drag = nil
+            if drag.hasMoved {
+                let column = drag.grip.column
+                Task { @MainActor [resize] in resize?(column, nil, false) }
+            }
+        }
+
+        private func showMenu(for event: NSEvent) {
+            let menu = NSMenu()
+            for column in MacPlaylistColumn.allCases {
+                guard let title = titles[column] else { continue }
+                let item = NSMenuItem(title: title, action: #selector(toggleColumn(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = column.rawValue
+                item.state = columns?.visible.contains(column) == true ? .on : .off
+                menu.addItem(item)
+            }
+            menu.addItem(.separator())
+            let resetItem = NSMenuItem(title: resetTitle, action: #selector(resetColumns), keyEquivalent: "")
+            resetItem.target = self
+            menu.addItem(resetItem)
+            NSMenu.popUpContextMenu(menu, with: event, for: self)
+        }
+
+        @objc private func toggleColumn(_ item: NSMenuItem) {
+            guard let key = item.representedObject as? String, let column = MacPlaylistColumn(rawValue: key) else { return }
+            setVisibility?(column, item.state != .on)
+        }
+
+        @objc private func resetColumns() { reset?() }
     }
 }

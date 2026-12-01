@@ -127,7 +127,6 @@
     },
     "mac": {
       "playlist": {
-        "columns": "Columns",
         "resizeColumn": "Resize {{column}}",
         "resetColumns": "Reset Columns"
       },

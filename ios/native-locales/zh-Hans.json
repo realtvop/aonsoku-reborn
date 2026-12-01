@@ -127,7 +127,6 @@
     },
     "mac": {
       "playlist": {
-        "columns": "显示列",
         "resizeColumn": "调整{{column}}列宽",
         "resetColumns": "重置列设置"
       },

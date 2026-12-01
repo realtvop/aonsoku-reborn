@@ -328,7 +328,7 @@ struct PlaylistDetailView: View {
 
     private func resizeSongColumn(_ column: MacPlaylistColumn, to width: CGFloat?, commit: Bool) {
         guard let width else {
-            resizingColumn = nil
+            if resizingColumn?.column == column { resizingColumn = nil }
             return
         }
         let adjustedWidth = songColumns.resizedWidth(width, for: column)
@@ -343,43 +343,42 @@ struct PlaylistDetailView: View {
     }
 
     private func songColumnHeader(_ columns: MacPlaylistColumns) -> some View {
-        ZStack(alignment: .trailing) {
-            MacPlaylistColumnsRow(columns: columns) {
-                Text(t("table.columns.title"))
-                    .lineLimit(1)
-                    .padding(.leading, AppMetrics.selectableSongArtwork + 12)
-            } cell: { column in
-                let title = t(column.labelKey)
-                MacPlaylistColumnHeading(
-                    title: title,
-                    resizeLabel: t("native.mac.playlist.resizeColumn", ["column": title]),
-                    alignment: column.alignment
-                ) { width, commit in
-                    resizeSongColumn(column, to: width, commit: commit)
-                }
-            } status: {
-                Color.clear
-                    .frame(height: 1)
-                    .accessibilityHidden(true)
+        MacPlaylistColumnsRow(columns: columns) {
+            Text(t("table.columns.title"))
+                .lineLimit(1)
+                .padding(.leading, AppMetrics.selectableSongArtwork + 12)
+        } cell: { column in
+            let title = t(column.labelKey)
+            MacPlaylistColumnHeading(
+                title: title,
+                resizeLabel: t("native.mac.playlist.resizeColumn", ["column": title]),
+                alignment: column.alignment,
+                isResizing: resizingColumn?.column == column
+            ) { width in
+                resizeSongColumn(column, to: width, commit: true)
             }
-            .padding(.trailing, AppMetrics.iconButton + 4)
-
-            Menu {
-                songColumnOptions
-            } label: {
-                Image(systemName: "rectangle.split.3x1")
-                    .frame(width: AppMetrics.iconButton, height: AppMetrics.iconButton)
-                    .contentShape(.rect)
-            }
-            .appButtonMenu()
-            .buttonStyle(.borderless)
-            .accessibilityLabel(t("native.mac.playlist.columns"))
-            .help(t("native.mac.playlist.columns"))
+        } status: {
+            Color.clear
+                .frame(height: 1)
+                .accessibilityHidden(true)
         }
+        .padding(.trailing, AppMetrics.iconButton + 4)
         .font(.caption.weight(.semibold))
         .foregroundStyle(.secondary)
         .padding(.vertical, AppMetrics.macSongRowContentInset)
-        .contextMenu { songColumnOptions }
+        .overlay {
+            MacPlaylistHeaderMouseArea(
+                columns: columns,
+                isActive: isSongColumnHeaderActive,
+                titles: Dictionary(uniqueKeysWithValues: MacPlaylistColumn.allCases.map { ($0, t($0.labelKey)) }),
+                resetTitle: t("native.mac.playlist.resetColumns"),
+                resize: resizeSongColumn,
+                setVisibility: setSongColumnVisibility,
+                reset: resetSongColumns
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityHidden(true)
+        }
         .listRowInsets(AppMetrics.macSongRowInsets)
         .listRowSeparator(.hidden)
         .listRowBackground(Color.clear)
@@ -387,23 +386,23 @@ struct PlaylistDetailView: View {
         .accessibilityAddTraits(.isHeader)
     }
 
-    @ViewBuilder
-    private var songColumnOptions: some View {
-        ForEach(MacPlaylistColumn.allCases) { column in
-            Toggle(t(column.labelKey), isOn: Binding(
-                get: { songColumns.visible.contains(column) },
-                set: { visible in
-                    var preferences = songColumnPreferences
-                    preferences.visibility[column] = visible
-                    saveSongColumnPreferences(preferences)
-                }
-            ))
+    private var isSongColumnHeaderActive: Bool {
+        guard router.topLayer == .root, router.sheet == nil else { return false }
+        if let route = router.sectionPaths[router.section]?.last {
+            return route == .playlist(id: playlistId)
         }
-        Divider()
-        Button(t("native.mac.playlist.resetColumns")) {
-            storedSongColumns = Data()
-            resizingColumn = nil
-        }
+        return router.section == .playlist(id: playlistId)
+    }
+
+    private func setSongColumnVisibility(_ column: MacPlaylistColumn, visible: Bool) {
+        var preferences = songColumnPreferences
+        preferences.visibility[column] = visible
+        saveSongColumnPreferences(preferences)
+    }
+
+    private func resetSongColumns() {
+        storedSongColumns = Data()
+        resizingColumn = nil
     }
     #endif
 

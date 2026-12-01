@@ -659,10 +659,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   tracks to playlist headings and rows. By default, duration stays visible,
   album and artist move from the subtitle into columns as the content widens,
   and extra-wide lists also show plays and audio quality. Dragging the leading
-  edge of a metadata column resizes it. The headings' Columns menu overrides
-  visibility or restores the defaults. Widths and visibility are shared across
-  playlists via `mac.playlist.columns.v1`. Album, playlist and artist detail
-  headers use 184pt covers, centered details, 40pt page insets and a cover
+  edge of a metadata column resizes it. The playlist header intercepts mouse
+  presses on dividers before the list starts range selection. Right-clicking
+  the header opens the column visibility and reset menu. Widths and visibility
+  are shared across playlists via `mac.playlist.columns.v1`. Album, playlist
+  and artist detail headers use 184pt covers, centered details, 40pt page
+  insets and a cover
   shadow contained inside the header. They keep the cover-tinted band shared
   with iOS. Other library, search and playlist picker
   rows use 34pt thumbnails. Album, playlist and artist tiles show a play
