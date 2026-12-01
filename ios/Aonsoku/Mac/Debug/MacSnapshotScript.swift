@@ -64,7 +64,7 @@ enum MacSnapshotScript {
             await driver.select(.playlist(id: "pl1"))
         },
         .init(name: "favorites") { driver in
-            await driver.select(.favorites)
+            await driver.select(.playlist(id: Playlist.favoritesID))
         },
         .init(name: "genres") { driver in
             await driver.select(.genres)

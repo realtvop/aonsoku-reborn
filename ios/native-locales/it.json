@@ -43,6 +43,7 @@
       "latestRelease": "Ultima uscita"
     },
     "favorites": {
+      "playlistTitle": "Brani preferiti",
       "noAlbums": "Ancora nessun album preferito",
       "noArtists": "Ancora nessun artista preferito"
     },

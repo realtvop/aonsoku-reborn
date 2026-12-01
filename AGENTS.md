@@ -300,11 +300,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   fade of the page color that stands in for the edge effect behind the bar and a
   pinned field or picker.
   Library lists have a `libraryToolbar` (`DesignSystem/LibraryToolbar.swift`): a
-  menu with the page's layout (`CollectionLayoutPicker`) and orders
+  menu with the page's layout (`CollectionLayoutPicker`), orders
   (`SortMenuItem`, which turns the current order round when it is chosen again),
-  a `LibraryLink` beside it where a page has one and, at regular width, Play and
-  Shuffle for everything listed. At compact iOS widths, song and album
-  collections put equal-width Play and Shuffle capsules above the items so
+  and favorites filter (`FavoritesFilterMenuItem`, highlighting the toolbar icon
+  when active), a `LibraryLink` beside it where a page has one and, at regular
+  width, Play and Shuffle for everything listed. At compact iOS widths, song and
+  album collections put equal-width Play and Shuffle capsules above the items so
   they scroll away with the content. Play them with `PlayerStore.playList` and
   `shuffleList`, which put at most 500 songs of a list into the queue.
   Lists by name are grouped by first letter on iOS alone
@@ -313,19 +314,27 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   cuts them where `LibraryIndex.letter` changes, as `LibraryRepository` orders them,
   and `letterIndex` puts the letters at the list's edge. Searches and other orders
   are not grouped.
-  The pages of the library's, a genre's, an artist's and the favorite songs show a
-  `SongCollectionView`: lettered `SongRow`s on iOS, with columns from 640 points,
-  and a table on a Mac. `Features/Library/SongListOrder.swift` has the orders they
-  share (`SongSortMenuItems`), the library's saved order (`SongListPreference`) and
+  The pages of the library's, a genre's and an artist's songs show a
+  `SongCollectionView` (with a favorites filter toggle in its toolbar): lettered
+  `SongRow`s on iOS, with columns from 640 points, and a table on a Mac.
+  `Features/Library/SongListOrder.swift` has the orders they share
+  (`SongSortMenuItems`), the library's saved order (`SongListPreference`) and
   `PlayerStore.playAll`, which also plays what a page has yet to load.
-  The pages of albums (`AppRoute.albums` with an `AlbumListQuery`, and the favorite
-  ones) show an `AlbumCollectionView`: tiles or rows, a choice they share
-  (`library.albums.layout.v1`), lettered on iOS when they go by name or artist.
+  The pages of albums (`AppRoute.albums` with an `AlbumListQuery`) show an
+  `AlbumCollectionView` (with an independent favorites filter toggle in its
+  toolbar): tiles or rows, a choice they share (`library.albums.layout.v1`),
+  lettered on iOS when they go by name or artist.
   `Features/Library/AlbumListOrder.swift` is to them what `SongListOrder.swift` is
   to songs. `AlbumListPreference` keeps which way the order runs beside the web's
-  keys. Artists are rows (`PagedArtistList`), lettered on iOS on the library's page.
+  keys. Artists are rows (`PagedArtistList`), lettered on iOS and filterable to
+  starred artists via `libraryToolbar`.
   Playlists are tiles or rows with an order of their own (`library.playlists.*.v1`),
-  never lettered.
+  never lettered. Favorite songs are surfaced as an auto-generated, pinned
+  client-side playlist (`Playlist.favoritesID = "__aonsoku_favorites__"`) with a
+  fixed localized title and heart artwork (`PlaylistArtwork`), appearing first in
+  `LibraryView`, `PlaylistsListView`, and iPad/Mac sidebars (excluded from
+  `AddToPlaylistView`, non-editable/non-deletable, and played with `source: nil`
+  for cross-device remote compatibility).
   At regular iPad width, Search shows a full-width search field with no page
   heading.
   Account access moves to

@@ -1,6 +1,8 @@
 {
   "native": {
-    "sync": { "waitingForConnection": "Waiting for server connection…" },
+    "sync": {
+      "waitingForConnection": "Waiting for server connection…"
+    },
     "serverConnection": {
       "unchecked": "Server not checked",
       "checking": "Checking server…",
@@ -50,6 +52,7 @@
       "latestRelease": "Latest Release"
     },
     "favorites": {
+      "playlistTitle": "Favorite Songs",
       "noAlbums": "No Favorite Albums Yet",
       "noArtists": "No Favorite Artists Yet"
     },

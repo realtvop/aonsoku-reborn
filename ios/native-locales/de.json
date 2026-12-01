@@ -43,6 +43,7 @@
       "latestRelease": "Neueste Veröffentlichung"
     },
     "favorites": {
+      "playlistTitle": "Lieblingssongs",
       "noAlbums": "Noch keine Lieblingsalben",
       "noArtists": "Noch keine Lieblingskünstler"
     },

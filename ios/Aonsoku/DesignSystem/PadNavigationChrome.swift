@@ -73,7 +73,6 @@ extension AppRoute {
         case let .songs(query): query.pageTitle(t)
         case .artists: t("sidebar.artists")
         case .playlists: t("sidebar.playlists")
-        case .favorites: t("favorites.headline")
         case .genres: t("table.columns.genres")
         case .radios: t("sidebar.radios")
         case .downloads: t("offline.badge.downloaded")

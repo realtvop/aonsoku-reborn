@@ -202,7 +202,6 @@ private struct MacSectionRoot: View {
         case .albums: AlbumsListView(query: AlbumListPreference.load(app.services.preferences))
         case .artists: ArtistsListView()
         case .songs: SongsListView(query: SongListPreference.load(app.services.preferences))
-        case .favorites: FavoritesView()
         case .genres: GenresView()
         case .radios: RadiosView()
         case .downloads: DownloadsView()

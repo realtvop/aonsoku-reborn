@@ -43,6 +43,7 @@
       "latestRelease": "Senaste utgåvan"
     },
     "favorites": {
+      "playlistTitle": "Favoritlåtar",
       "noAlbums": "Inga favoritalbum än",
       "noArtists": "Inga favoritartister än"
     },

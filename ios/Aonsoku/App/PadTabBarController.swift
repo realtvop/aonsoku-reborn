@@ -669,7 +669,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private func isLibraryList(in page: AppTab) -> Bool {
             guard let route = router.path(for: page).last else { return LibraryCategory(page) != nil }
             switch route {
-            case .albums, .songs, .artists, .playlists, .favorites, .genres, .radios, .downloads: return true
+            case .albums, .songs, .artists, .playlists, .genres, .radios, .downloads: return true
             case .album, .artist, .playlist: return false
             }
         }

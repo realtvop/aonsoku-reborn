@@ -43,6 +43,7 @@
       "latestRelease": "최신 발매"
     },
     "favorites": {
+      "playlistTitle": "즐겨찾는 곡",
       "noAlbums": "아직 즐겨찾는 앨범이 없습니다",
       "noArtists": "아직 즐겨찾는 아티스트가 없습니다"
     },

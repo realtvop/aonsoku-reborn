@@ -9,7 +9,6 @@ enum AppTab: Hashable {
     case artists
     case songs
     case albums
-    case favorites
     case genres
     case radios
     case downloads
@@ -25,7 +24,6 @@ enum AppTab: Hashable {
         case .artists: .artists
         case .songs: .songs(SongListPreference.load(preferences))
         case .albums: .albums(AlbumListPreference.load(preferences))
-        case .favorites: .favorites
         case .genres: .genres
         case .radios: .radios
         case .downloads: .downloads
@@ -51,7 +49,6 @@ enum SidebarSection: Hashable {
     case albums
     case artists
     case songs
-    case favorites
     case genres
     case radios
     case downloads
@@ -66,7 +63,6 @@ enum SidebarSection: Hashable {
         case .albums: "albums"
         case .artists: "artists"
         case .songs: "songs"
-        case .favorites: "favorites"
         case .genres: "genres"
         case .radios: "radios"
         case .downloads: "downloads"
@@ -82,7 +78,7 @@ enum SidebarSection: Hashable {
         case "albums": self = .albums
         case "artists": self = .artists
         case "songs": self = .songs
-        case "favorites": self = .favorites
+        case "favorites": self = .playlist(id: Playlist.favoritesID)
         case "genres": self = .genres
         case "radios": self = .radios
         case "downloads": self = .downloads
@@ -102,7 +98,6 @@ enum AppRoute: Hashable {
     case songs(SongListQuery)
     case artists
     case playlists
-    case favorites
     case genres
     case radios
     case downloads
@@ -117,7 +112,6 @@ enum AppRoute: Hashable {
     var sidebarDestination: AppTab? {
         switch self {
         case .artists: .artists
-        case .favorites: .favorites
         case .genres: .genres
         case .radios: .radios
         case .downloads: .downloads
@@ -522,8 +516,6 @@ struct RouteView: View {
                 ArtistsListView()
             case .playlists:
                 PlaylistsListView()
-            case .favorites:
-                FavoritesView()
             case .genres:
                 GenresView()
             case .radios:

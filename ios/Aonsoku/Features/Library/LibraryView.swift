@@ -132,7 +132,6 @@ extension LibraryCategory {
         case .artists: .artists
         case .songs: .songs
         case .albums: .albums
-        case .favorites: .favorites
         case .genres: .genres
         case .radios: .radios
         case .downloads: .downloads
@@ -144,7 +143,6 @@ extension LibraryCategory {
         case .artists: "sidebar.artists"
         case .songs: "sidebar.songs"
         case .albums: "sidebar.albums"
-        case .favorites: "sidebar.favorites"
         case .genres: "table.columns.genres"
         case .radios: "sidebar.radios"
         case .downloads: "offline.badge.downloaded"
@@ -156,7 +154,6 @@ extension LibraryCategory {
         case .artists: "music.mic"
         case .songs: "music.note"
         case .albums: "square.stack"
-        case .favorites: "heart"
         case .genres: "guitars"
         case .radios: "dot.radiowaves.left.and.right"
         case .downloads: "arrow.down.circle"

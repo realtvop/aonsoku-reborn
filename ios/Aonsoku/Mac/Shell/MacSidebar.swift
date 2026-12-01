@@ -166,7 +166,6 @@ private extension LibraryCategory {
         case .artists: .artists
         case .songs: .songs
         case .albums: .albums
-        case .favorites: .favorites
         case .genres: .genres
         case .radios: .radios
         case .downloads: .downloads

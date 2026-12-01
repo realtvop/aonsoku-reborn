@@ -1,6 +1,8 @@
 {
   "native": {
-    "sync": { "waitingForConnection": "正在等待服务器连接…" },
+    "sync": {
+      "waitingForConnection": "正在等待服务器连接…"
+    },
     "serverConnection": {
       "unchecked": "尚未检查服务器",
       "checking": "正在检查服务器…",
@@ -50,6 +52,7 @@
       "latestRelease": "最新发行"
     },
     "favorites": {
+      "playlistTitle": "收藏的歌曲",
       "noAlbums": "还没有收藏的专辑",
       "noArtists": "还没有收藏的艺术家"
     },
