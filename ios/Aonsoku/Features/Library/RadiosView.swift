@@ -54,7 +54,7 @@ struct RadiosView: View {
                     }
                 }
             }
-            .padSidebarPageHeading(t("sidebar.radios"))
+            .padSidebarPageHeading(t("sidebar.radios"), keepsTitle: true)
             .listStyle(.plain)
             .loadStates(radios.phase, isEmpty: radios.stations.isEmpty) {
                 Task { await radios.load() }

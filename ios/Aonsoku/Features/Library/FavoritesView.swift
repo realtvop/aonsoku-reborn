@@ -34,7 +34,7 @@ struct FavoritesView: View {
                 case .artists: FavoriteArtists()
                 }
             }
-            .appSafeAreaBar(edge: .top) {
+            .appPinnedTopBar {
                 Picker(t("favorites.headline"), selection: $kind) {
                     ForEach(Kind.allCases) { kind in
                         WithPerceptionTracking {

@@ -36,7 +36,7 @@ struct DownloadsView: View {
                 case .songs: DownloadedSongs()
                 }
             }
-            .appSafeAreaBar(edge: .top) {
+            .appPinnedTopBar {
                 VStack(spacing: 10) {
                     Picker(t("offline.badge.downloaded"), selection: $kind) {
                         ForEach(Kind.allCases) { kind in
@@ -118,7 +118,7 @@ private struct DownloadedAlbums: View {
                     .padding(.top, 8)
                     .padding(.bottom, 24)
                 }
-                .padSidebarPageHeading(t("offline.badge.downloaded"))
+                .padSidebarPageHeading(t("offline.badge.downloaded"), keepsTitle: true)
             }
         }
     }
@@ -146,7 +146,7 @@ private struct DownloadedPlaylists: View {
                     .padding(.top, 8)
                     .padding(.bottom, 24)
                 }
-                .padSidebarPageHeading(t("offline.badge.downloaded"))
+                .padSidebarPageHeading(t("offline.badge.downloaded"), keepsTitle: true)
             }
         }
     }
@@ -185,7 +185,7 @@ private struct DownloadedSongs: View {
                         }
                     }
                 }
-                .padSidebarPageHeading(title)
+                .padSidebarPageHeading(title, keepsTitle: true)
                 .listStyle(.plain)
                 .appSelectionMenu(forSelectionType: SongRowTag.self) { tags in
                     SongSelectionMenuItems(songs: Self.songs(songs, at: tags)) {

@@ -292,8 +292,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   heading aligns on first open). The heading follows the scroll offset
   out of view without changing the scroll layout when sidebar visibility changes.
   `padSidebarPageHeading` leaves room for `trailingItems` groups of buttons. With
-  `keepsTitle` a small centered title follows, over a fade of the page color
-  that stands in for the edge effect behind the bar and a pinned field.
+  `keepsTitle`, as on every library list, a small centered title follows, over a
+  fade of the page color that stands in for the edge effect behind the bar and a
+  pinned field or picker.
   Library lists have a `libraryToolbar` (`DesignSystem/LibraryToolbar.swift`): a
   menu with the page's layout (`CollectionLayoutPicker`) and orders
   (`SortMenuItem`, which turns the current order round when it is chosen again),

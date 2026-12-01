@@ -27,7 +27,7 @@ struct GenresView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             }
-            .padSidebarPageHeading(t("table.columns.genres"))
+            .padSidebarPageHeading(t("table.columns.genres"), keepsTitle: true)
             .loadStates(phase, isEmpty: genres.isEmpty) {
                 Task { await load() }
             } empty: {
