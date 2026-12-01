@@ -83,13 +83,9 @@ private struct PadPlayerBarInsetModifier: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if UIDevice.current.userInterfaceIdiom != .pad {
-            content
-        } else {
-            WithPerceptionTracking {
-                let height = padChrome?.isPadRegular == true
-                    ? PadPlayerBarLayout.reservedHeight(hasBottomInset: windowState?.hasBottomInset ?? true)
-                    : 0
+        WithPerceptionTracking {
+            if padChrome?.isPadRegular == true {
+                let height = PadPlayerBarLayout.reservedHeight(hasBottomInset: windowState?.hasBottomInset ?? true)
                 if #available(iOS 26, *) {
                     content.safeAreaBar(edge: .bottom, spacing: 0) {
                         spacer(height: height)
@@ -99,18 +95,17 @@ private struct PadPlayerBarInsetModifier: ViewModifier {
                         spacer(height: height)
                     }
                 }
+            } else {
+                content
             }
         }
     }
 
-    @ViewBuilder
     private func spacer(height: CGFloat) -> some View {
-        if height > 0 {
-            Color.clear
-                .frame(height: height)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
+        Color.clear
+            .frame(height: height)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
