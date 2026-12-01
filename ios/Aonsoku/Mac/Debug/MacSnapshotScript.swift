@@ -306,6 +306,11 @@ enum MacSnapshotScript {
             driver.notePlayer()
             driver.noteLayout()
         },
+        // A right-click on the bar's song opens the menu of its More button.
+        .init(name: "bar-menu", captures: false) { driver in
+            guard let bar = driver.presentation.accessory?.frame else { return driver.note("no bar") }
+            await driver.noteContextMenu("bar-song", at: CGPoint(x: bar.midX, y: bar.midY))
+        },
         .init(name: "player-page-end") { driver in
             driver.scrollPage(to: 100_000)
         },
@@ -512,6 +517,10 @@ enum MacSnapshotScript {
             driver.app.player.playRadio(driver.app.radios.stations, index: 0)
             _ = await driver.waitUntil(timeout: .seconds(10)) { driver.app.player.isRadio }
             driver.notePlayer()
+        },
+        .init(name: "radio-menu", captures: false) { driver in
+            guard let bar = driver.presentation.accessory?.frame else { return driver.note("no bar") }
+            await driver.noteContextMenu("bar-radio", at: CGPoint(x: bar.midX, y: bar.midY))
         },
         .init(name: "stop-radio", captures: false) { driver in
             driver.app.player.pause()

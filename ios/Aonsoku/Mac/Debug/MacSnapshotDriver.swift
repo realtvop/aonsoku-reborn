@@ -289,6 +289,53 @@ final class MacSnapshotDriver {
         NSApp.postEvent(event, atStart: false)
     }
 
+    /// Notes the menu a right-click at `point` of the main window, measured
+    /// from its top leading corner, opens, and shows it there a moment for
+    /// `menu-<name>.png`. Posted right-clicks open no SwiftUI context menu,
+    /// so this asks the views for it, as AppKit does.
+    func noteContextMenu(_ name: String, at point: CGPoint) async {
+        guard let window = mainWindow, let root = window.contentView?.superview else { return note("\(name): no window") }
+        let location = NSPoint(x: point.x, y: window.frame.height - point.y)
+        guard let event = NSEvent.mouseEvent(
+            with: .rightMouseDown, location: location, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+        ) else { return }
+        let views = sequence(first: root.hitTest(root.convert(location, from: nil)) ?? root, next: \.superview)
+        guard let (menu, view) = views.lazy.compactMap({ view in view.menu(for: event).map { ($0, view) } }).first else {
+            return note("\(name) menu: none")
+        }
+        note("\(name) menu: " + menu.items.map(Self.menuItemText).joined(separator: " | "))
+        // The menu tracks the mouse in a loop of its own until the timer
+        // closes it. Opened from this task, it would hold up the main queue.
+        let timer = Timer(timeInterval: 0.8, repeats: false) { _ in
+            MainActor.assumeIsolated { self.captureMenu(name) }
+            menu.cancelTracking()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        RunLoop.main.perform { NSMenu.popUpContextMenu(menu, with: event, for: view) }
+        try? await Task.sleep(for: .seconds(2))
+    }
+
+    private static func menuItemText(_ item: NSMenuItem) -> String {
+        if item.isSeparatorItem { return "—" }
+        var text = item.title.isEmpty ? (item.view == nil ? "(untitled)" : "(view)") : item.title
+        if item.submenu != nil { text += " ▸" }
+        return item.isEnabled ? text : text + " (disabled)"
+    }
+
+    /// Writes the app's open menu, a window the app does not list.
+    private func captureMenu(_ name: String) {
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        guard let number = windows.first(where: {
+            $0[kCGWindowOwnerPID as String] as? Int32 == pid && $0[kCGWindowLayer as String] as? Int ?? 0 > 0
+        })?[kCGWindowNumber as String] as? UInt32 else { return note("\(name): no menu window") }
+        if let data = compositedImage(number: number)?.representation(using: .png, properties: [:]) {
+            try? data.write(to: options.directory.appendingPathComponent("menu-\(name).png"))
+        }
+    }
+
     /// The first text field the user can edit, the toolbar's included.
     func textField() -> NSTextField? {
         views(under: mainWindow?.contentView?.superview).lazy
@@ -514,12 +561,16 @@ final class MacSnapshotDriver {
     /// own windows without screen recording access, but the SDK no longer
     /// declares the call.
     private func compositedImage(of window: NSWindow) -> NSBitmapImageRep? {
+        compositedImage(number: UInt32(window.windowNumber))
+    }
+
+    private func compositedImage(number: UInt32) -> NSBitmapImageRep? {
         typealias CreateImage = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
         let everywhere = UnsafeMutableRawPointer(bitPattern: -2)
         guard let symbol = dlsym(everywhere, "CGWindowListCreateImage") else { return nil }
         let create = unsafeBitCast(symbol, to: CreateImage.self)
         // This window alone (1 << 3), without its shadow (1 << 0) at 1x (1 << 4).
-        let image = create(.null, 1 << 3, UInt32(window.windowNumber), 1 << 0 | 1 << 4)?.takeRetainedValue()
+        let image = create(.null, 1 << 3, number, 1 << 0 | 1 << 4)?.takeRetainedValue()
         return image.map { NSBitmapImageRep(cgImage: $0) }
     }
 

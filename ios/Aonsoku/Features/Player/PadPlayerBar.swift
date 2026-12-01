@@ -182,10 +182,11 @@ struct PadPlayerBar: View {
         }
 
         return trackSwipe.attach(to: songArea)
+            // The More button's menu, which also serves radio.
             .contextMenu {
                 WithPerceptionTracking {
-                    if let song = player.currentSong {
-                        SongMenuItems(song: song)
+                    if player.hasMedia {
+                        NowPlayingMenuItems()
                     }
                 }
             }
