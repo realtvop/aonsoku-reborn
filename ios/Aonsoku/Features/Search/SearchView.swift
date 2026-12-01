@@ -64,6 +64,8 @@ struct SearchView: View {
             .task(id: query) {
                 await search()
             }
+            // Rows go by their position, so they are other songs now.
+            .appOnChange(of: query) { selection.removeAll() }
         }
     }
 

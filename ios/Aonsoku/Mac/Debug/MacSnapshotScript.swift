@@ -114,6 +114,21 @@ enum MacSnapshotScript {
             await driver.select(.search)
             driver.router.searchText = "glass"
         },
+        // Another search drops the selection: rows go by position, so the
+        // selected row would be another song.
+        .init(name: "search-new-query", settle: .seconds(1)) { driver in
+            guard let table = driver.pageTable(), table.numberOfRows > 5 else { return driver.note("no results") }
+            // The third song: the player bar's room and three songs follow it.
+            let row = table.numberOfRows - 5
+            table.selectRowIndexes([row], byExtendingSelection: false)
+            try? await Task.sleep(for: .milliseconds(500))
+            driver.note("selected row \(row) of \(table.numberOfRows)")
+            driver.capture("search-selected")
+            driver.router.searchText = "light"
+            try? await Task.sleep(for: .seconds(2))
+            let selected = driver.pageTable()?.selectedRowIndexes.count ?? -1
+            driver.note("search '\(driver.router.searchText)': \(selected) selected rows")
+        },
         // Esc empties the field, as it does the toolbar's filter fields.
         .init(name: "search-cleared") { driver in
             driver.router.focusSearch()

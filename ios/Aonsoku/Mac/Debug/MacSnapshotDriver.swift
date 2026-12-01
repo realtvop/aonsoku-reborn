@@ -260,6 +260,15 @@ final class MacSnapshotDriver {
             .max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
     }
 
+    /// The page's list or table, short ones included: the largest visible
+    /// table, which the sidebar is not.
+    func pageTable() -> NSTableView? {
+        views(under: mainWindow?.contentView)
+            .compactMap { $0 as? NSTableView }
+            .filter { !$0.isHiddenOrHasHiddenAncestor }
+            .max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
+    }
+
     /// Scrolls the page `distance` points down from its top, or to its end.
     func scrollPage(to distance: CGFloat) {
         guard let scrollView = pageScrollView() else { return note("no page to scroll") }
