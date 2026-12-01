@@ -19,7 +19,10 @@ struct SongCollectionView<Empty: View>: View {
     @State private var rowsCache = MacSongRows()
     @State private var selection = Set<SongRowTag>()
 
+    @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
+    @Environment(\.themeContext) private var theme
 
     var body: some View {
         WithPerceptionTracking {
@@ -72,14 +75,14 @@ struct SongCollectionView<Empty: View>: View {
     @TableColumnBuilder<MacSongRow, MacSongOrder>
     private var titleColumns: some TableColumnContent<MacSongRow, MacSongOrder> {
         TableColumn(t("table.columns.title"), sortUsing: MacSongOrder(.title)) { row in
-            MacSongTitleCell(song: row.song, isSelected: selection.contains(row.id)) {
+            cell(MacSongTitleCell(song: row.song, isSelected: selection.contains(row.id)) {
                 collection.loadMoreIfNeeded(currentItem: row.song)
-            }
+            })
         }
         .width(min: 180, ideal: 300)
 
         TableColumn("") { row in
-            MacSongBadgeCell(song: row.song)
+            cell(MacSongBadgeCell(song: row.song))
         }
         .width(18)
 
@@ -108,7 +111,7 @@ struct SongCollectionView<Empty: View>: View {
         .width(min: 60, ideal: 110)
 
         TableColumn(t("table.columns.favorite"), sortUsing: MacSongOrder(.favorite)) { row in
-            MacSongFavoriteCell(song: row.song, isSelected: selection.contains(row.id))
+            cell(MacSongFavoriteCell(song: row.song, isSelected: selection.contains(row.id)))
         }
         .width(min: 40, ideal: 66, max: 110)
         .alignment(.center)
@@ -118,6 +121,17 @@ struct SongCollectionView<Empty: View>: View {
         }
         .width(min: 40, ideal: 56, max: 110)
         .alignment(.trailing)
+    }
+
+    /// A cell that reads the app's stores, with the window's environment given
+    /// again. AppKit hosts the cells, and a table built in the update that signs
+    /// in (the page was the one open before signing out) gets cells without it,
+    /// where the first store they read stops the app.
+    private func cell(_ content: some View) -> some View {
+        content
+            .appEnvironment(app, router: router)
+            .environment(\.themeContext, theme)
+            .tint(theme.palette.primary)
     }
 
     /// The header of the column the list goes by. Clicking one asks the page
