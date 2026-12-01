@@ -72,7 +72,6 @@ enum AlbumSortOption: String, CaseIterable, Identifiable {
     case name
     case artist
     case releaseYear
-    case favorites
     case random
 
     var id: String { rawValue }
@@ -85,9 +84,8 @@ enum AlbumSortOption: String, CaseIterable, Identifiable {
         case .alphabeticalByName: self = .name
         case .alphabeticalByArtist: self = .artist
         case .byYear: self = .releaseYear
-        case .favorites: self = .favorites
         case .random: self = .random
-        case .byGenre, .discography, .search: return nil
+        case .favorites, .byGenre, .discography, .search: return nil
         }
     }
 
@@ -100,7 +98,6 @@ enum AlbumSortOption: String, CaseIterable, Identifiable {
         case "alphabeticalByName": self = .name
         case "alphabeticalByArtist": self = .artist
         case "byYear": self = .releaseYear
-        case "starred": self = .favorites
         case "random": self = .random
         default: return nil
         }
@@ -114,7 +111,6 @@ enum AlbumSortOption: String, CaseIterable, Identifiable {
         case .name: "alphabeticalByName"
         case .artist: "alphabeticalByArtist"
         case .releaseYear: "byYear"
-        case .favorites: "starred"
         case .random: "random"
         }
     }
@@ -127,7 +123,6 @@ enum AlbumSortOption: String, CaseIterable, Identifiable {
         case .name: .alphabeticalByName
         case .artist: .alphabeticalByArtist
         case .releaseYear: .byYear(newestFirst: newestFirst)
-        case .favorites: .favorites
         case .random: .random
         }
     }
@@ -140,7 +135,6 @@ enum AlbumSortOption: String, CaseIterable, Identifiable {
         case .name: "album.list.filter.name"
         case .artist: "album.list.filter.artist"
         case .releaseYear: "album.list.filter.releaseYear"
-        case .favorites: "album.list.filter.favorites"
         case .random: "album.list.filter.random"
         }
     }
@@ -159,7 +153,7 @@ struct AlbumSortMenuItems: View {
                 items([.name, .recentlyAdded, .artist, .releaseYear])
             }
             Section {
-                items([.recentlyPlayed, .mostPlayed, .favorites, .random])
+                items([.recentlyPlayed, .mostPlayed, .random])
             }
         }
     }
@@ -195,10 +189,13 @@ enum AlbumListPreference {
     /// The whole library in the saved order, or by name. Like the web mobile
     /// list, a saved genre or discography filter is not restored.
     static func load(_ preferences: PreferencesService) -> AlbumListQuery {
-        let option = preferences.getString(filterKey).flatMap { AlbumSortOption(webValue: $0) } ?? .name
+        let raw = preferences.getString(filterKey)
+        let favoritesOnly = raw == "starred"
+        let option = raw.flatMap { AlbumSortOption(webValue: $0) } ?? .name
         return AlbumListQuery(
             filter: option.filter(newestFirst: savedNewestFirst(preferences)),
-            isReversed: preferences.getString(reversedKey) == "true"
+            isReversed: preferences.getString(reversedKey) == "true",
+            favoritesOnly: favoritesOnly
         )
     }
 

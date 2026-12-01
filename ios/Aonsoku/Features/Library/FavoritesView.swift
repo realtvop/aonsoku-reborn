@@ -198,18 +198,3 @@ private struct FavoriteArtists: View {
         }
     }
 }
-
-extension View {
-    /// Reloads `collection` when `value` changes while it is still on its
-    /// first page, so a like or unlike shows without losing a deep scroll
-    /// position.
-    func reloadsOnChange<Value: Equatable, Item: Identifiable & Sendable>(
-        of value: Value,
-        _ collection: PagedCollection<Item>
-    ) -> some View {
-        appOnChange(of: value) {
-            guard collection.items.count <= collection.pageSize else { return }
-            collection.reload()
-        }
-    }
-}

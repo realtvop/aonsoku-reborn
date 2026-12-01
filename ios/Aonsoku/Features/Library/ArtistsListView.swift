@@ -2,44 +2,67 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
+private struct ArtistListQuery: Hashable, Sendable {
+    var search = ""
+    var favoritesOnly = false
+}
+
 /// Every artist by name, as round portraits in a list, like the web's
 /// mobile artist list. On iOS it is grouped by letter.
 struct ArtistsListView: View {
     @State private var searchText = ""
-    @State private var list = QueriedList<String, Artist>()
+    @State private var favoritesOnly = false
+    @State private var list = QueriedList<ArtistListQuery, Artist>()
 
+    @Environment(FavoritesStore.self) private var favorites
     @Environment(Localizer.self) private var t
 
     var body: some View {
         WithPerceptionTracking {
             QueriedCollection(
                 list: list,
-                query: trimmedSearch,
+                query: effectiveQuery,
                 // A list that is grouped has an index for all of it.
                 pageSize: letterName(trimmedSearch) == nil ? 100 : LibraryRepository.wholeList,
                 debounce: isSearching ? .milliseconds(300) : .zero
-            ) { repository, search, offset, limit in
-                try await repository.artists(search: search, offset: offset, limit: limit)
-            } content: { collection, shownSearch in
+            ) { repository, query, offset, limit in
+                try await repository.artists(
+                    search: query.search,
+                    starredOnly: query.favoritesOnly,
+                    offset: offset,
+                    limit: limit
+                )
+            } content: { collection, shownQuery in
                 WithPerceptionTracking {
                     PagedArtistList(
                         collection: collection,
-                        letterName: letterName(shownSearch),
+                        letterName: letterName(shownQuery.search),
                         pageTitle: t("sidebar.artists")
                     ) {
                         if isSearching {
                             EmptyStateView(title: t("command.noResults"), systemImage: "magnifyingglass")
+                        } else if favoritesOnly {
+                            EmptyStateView(title: t("native.favorites.noArtists"), systemImage: "heart")
                         } else {
                             EmptyStateView(title: t("native.artists.empty"), systemImage: "music.mic")
                         }
                     }
+                    .reloadsOnChange(of: favoritesOnly ? favorites.revision : 0, collection)
                 }
             }
             .offlineBanner()
             .themedBackground()
+            .appNavigationSubtitle(favoritesOnly ? t("album.list.filter.favorites") : "")
             .padListNavigationChrome(t("sidebar.artists"))
             .appFilterField(text: $searchText, prompt: t("native.artists.search"))
+            .libraryToolbar(isFiltered: favoritesOnly) {
+                FavoritesFilterMenuItem(isOn: $favoritesOnly)
+            }
         }
+    }
+
+    private var effectiveQuery: ArtistListQuery {
+        ArtistListQuery(search: trimmedSearch, favoritesOnly: favoritesOnly)
     }
 
     private var trimmedSearch: String {

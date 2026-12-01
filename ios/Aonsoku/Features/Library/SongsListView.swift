@@ -12,6 +12,7 @@ struct SongsListView: View {
     private let isLibrary: Bool
 
     @Environment(AppModel.self) private var app
+    @Environment(FavoritesStore.self) private var favorites
     @Environment(PlayerStore.self) private var player
     @Environment(ToastCenter.self) private var toasts
     @Environment(Localizer.self) private var t
@@ -47,22 +48,30 @@ struct SongsListView: View {
                     } empty: {
                         if isSearching {
                             EmptyStateView(title: t("command.noResults"), systemImage: "magnifyingglass")
+                        } else if query.favoritesOnly {
+                            EmptyStateView(title: t("favorites.noSongs"), systemImage: "heart")
                         } else {
                             EmptyStateView(title: t("native.songs.empty"), systemImage: "music.note")
                         }
                     }
                     .appNavigationSubtitle(collection.isEmpty ? "" : t("playlist.songCount", count: collection.total))
+                    .reloadsOnChange(of: query.favoritesOnly ? favorites.revision : 0, collection)
                 }
             }
             .offlineBanner()
             .themedBackground()
             .padListNavigationChrome(title)
             .appFilterField(text: $searchText, prompt: t("songs.list.search.placeholder"))
-            .libraryToolbar(playback: playback) {
+            .libraryToolbar(playback: playback, isFiltered: query.favoritesOnly) {
+                Section {
+                    FavoritesFilterMenuItem(isOn: $query.favoritesOnly)
+                }
                 SongSortMenuItems(query: $query)
                 if isFiltered {
-                    Button(t("songs.list.filter.clear"), systemImage: "line.3.horizontal.decrease.circle") {
-                        query.scope = .all
+                    Section {
+                        Button(t("songs.list.filter.clear"), systemImage: "line.3.horizontal.decrease.circle") {
+                            query.scope = .all
+                        }
                     }
                 }
             }

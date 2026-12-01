@@ -14,11 +14,21 @@ struct AlbumsListView: View {
 
     @Environment(AppModel.self) private var app
     @Environment(PlayerStore.self) private var player
+    @Environment(FavoritesStore.self) private var favorites
     @Environment(ToastCenter.self) private var toasts
     @Environment(Localizer.self) private var t
 
     init(query: AlbumListQuery) {
-        _query = State(initialValue: query)
+        if query.filter == .favorites {
+            _query = State(initialValue: AlbumListQuery(
+                filter: .alphabeticalByName,
+                search: query.search,
+                isReversed: query.isReversed,
+                favoritesOnly: true
+            ))
+        } else {
+            _query = State(initialValue: query)
+        }
     }
 
     var body: some View {
@@ -42,6 +52,8 @@ struct AlbumsListView: View {
                     ) {
                         if isSearching {
                             EmptyStateView(title: t("command.noResults"), systemImage: "magnifyingglass")
+                        } else if query.favoritesOnly {
+                            EmptyStateView(title: t("native.favorites.noAlbums"), systemImage: "heart")
                         } else {
                             EmptyStateView(
                                 title: t("album.list.empty.title"),
@@ -50,6 +62,7 @@ struct AlbumsListView: View {
                             )
                         }
                     }
+                    .reloadsOnChange(of: query.favoritesOnly ? favorites.revision : 0, collection)
                 }
             }
             .offlineBanner()
@@ -57,8 +70,11 @@ struct AlbumsListView: View {
             .appNavigationSubtitle(subtitle)
             .padListNavigationChrome(title)
             .appFilterField(isSortable, text: $searchText, prompt: t("album.list.search.placeholder"))
-            .libraryToolbar(playback: playback, link: songsLink) {
+            .libraryToolbar(playback: playback, link: songsLink, isFiltered: query.favoritesOnly) {
                 CollectionLayoutPicker(layout: $layout)
+                Section {
+                    FavoritesFilterMenuItem(isOn: $query.favoritesOnly)
+                }
                 if isSortable {
                     AlbumSortMenuItems(query: $query)
                 }
@@ -91,11 +107,14 @@ struct AlbumsListView: View {
     private var title: String { query.filter.pageTitle(t) }
 
     private var subtitle: String {
-        switch query.filter {
+        let base: String = switch query.filter {
         case .byGenre, .discography: ""
         case let .search(text): "“\(text)”"
         default: query.filter.title(t)
         }
+        guard query.favoritesOnly else { return base }
+        let favoritesLabel = t("album.list.filter.favorites")
+        return base.isEmpty ? favoritesLabel : "\(favoritesLabel) · \(base)"
     }
 
     /// A genre's songs.

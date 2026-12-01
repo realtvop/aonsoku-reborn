@@ -71,7 +71,7 @@ struct SongCollectionView<Empty: View>: View {
         SongRow(
             song: song,
             layout: layout,
-            marksFavorite: query.scope != .favorites,
+            marksFavorite: query.scope != .favorites && !query.favoritesOnly,
             isFirst: isFirst,
             isLast: isLast
         ) { play(position) }

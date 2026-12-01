@@ -11,15 +11,17 @@ extension View {
     func libraryToolbar<Items: View>(
         playback: LibraryPlayback? = nil,
         link: LibraryLink? = nil,
+        isFiltered: Bool = false,
         @ViewBuilder menu: @escaping () -> Items
     ) -> some View {
-        modifier(LibraryToolbar(playback: playback, link: link, menu: menu))
+        modifier(LibraryToolbar(playback: playback, link: link, isFiltered: isFiltered, menu: menu))
     }
 }
 
 private struct LibraryToolbar<Items: View>: ViewModifier {
     let playback: LibraryPlayback?
     let link: LibraryLink?
+    let isFiltered: Bool
     @ViewBuilder let menu: () -> Items
 
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -59,7 +61,7 @@ private struct LibraryToolbar<Items: View>: ViewModifier {
                     }
                 }
                 ToolbarItem(placement: .appTrailing) {
-                    LibraryMenu(items: menu)
+                    LibraryMenu(isFiltered: isFiltered, items: menu)
                 }
             }
         }
@@ -104,6 +106,7 @@ private struct LibraryBarButton: View {
 }
 
 private struct LibraryMenu<Items: View>: View {
+    let isFiltered: Bool
     @ViewBuilder let items: () -> Items
 
     @Environment(Localizer.self) private var t
@@ -115,7 +118,13 @@ private struct LibraryMenu<Items: View>: View {
                     items()
                 }
             } label: {
-                Label(t("native.sort.label"), systemImage: "line.3.horizontal.decrease")
+                Label(
+                    t("native.sort.label"),
+                    systemImage: isFiltered
+                        ? "line.3.horizontal.decrease.circle.fill"
+                        : "line.3.horizontal.decrease"
+                )
+                .foregroundStyle(isFiltered ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
             }
             .help(t("native.sort.label"))
         }
@@ -123,6 +132,21 @@ private struct LibraryMenu<Items: View>: View {
 }
 
 // MARK: - Menu
+
+/// Toggles whether a library list is filtered to starred items.
+struct FavoritesFilterMenuItem: View {
+    @Binding var isOn: Bool
+
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            Toggle(isOn: $isOn) {
+                Label(t("album.list.filter.favorites"), systemImage: isOn ? "heart.fill" : "heart")
+            }
+        }
+    }
+}
 
 /// An order in a library page's menu. The current one says which way it runs,
 /// and choosing it again turns it round.
