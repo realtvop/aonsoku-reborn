@@ -407,7 +407,7 @@ private struct SongColumns: View {
                 ) {
                     ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
                         WithPerceptionTracking {
-                            SongRow(song: song, subtitle: .album, showsDuration: false) {
+                            SongRow(song: song, subtitle: .album, showsDuration: false, isListRow: false) {
                                 play(index)
                             }
                             .frame(maxHeight: .infinity)
