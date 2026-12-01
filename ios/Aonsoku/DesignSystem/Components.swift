@@ -12,9 +12,15 @@ enum Layout {
     }
 
     /// The least width of a cover in a grid, which makes two columns on a
-    /// phone, as on the web.
+    /// phone, as on the web. A Mac window can be narrower than an iPad's
+    /// page, where 180 would leave two covers half again as wide; at 160 it
+    /// keeps three, and five as wide as before in the default window.
     static func tileWidth(_ sizeClass: UserInterfaceSizeClass?) -> CGFloat {
+        #if os(macOS)
+        160
+        #else
         sizeClass == .regular ? 180 : 150
+        #endif
     }
 
     static let shelfSpacing: CGFloat = 12
