@@ -203,7 +203,7 @@ nonisolated final class LyricsMotionEngine {
         case snap
     }
 
-    static let alignFraction = 0.35
+    static let alignFraction = 0.20
     static let staggerStep = 0.05
     static let interludeMinimum = 4.0
 
