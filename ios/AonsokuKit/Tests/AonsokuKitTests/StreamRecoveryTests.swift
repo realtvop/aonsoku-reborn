@@ -925,6 +925,67 @@ final class ConnectionChangeRecoveryTests: XCTestCase {
 final class ReloadWindowPositionTests: XCTestCase {
     private let stalledAt = 12.0
 
+    func testFirstPlayKeepsTheRestoredPositionUntilThePlayerFinishesSeeking() async throws {
+        let database = try TemporaryDatabase()
+        let engine = NativeQueueEngine()
+        engine.setContextQueue(
+            songs: [makeSong("tone", duration: 30)],
+            currentIndex: 0,
+            autoplay: false,
+            startTime: nil
+        )
+        let repository = PlaybackStateRepository(db: database.manager.dbPool)
+        try repository.save(PlaybackPersistState(from: engine, currentTime: stalledAt))
+
+        let player = RecoveryTestPlayer()
+        player.resetsPositionOnItemReplacement = true
+        player.holdNewItems = true
+        let audio = AudioService(
+            databaseManager: database.manager,
+            scrobbleBuffer: makeIsolatedScrobbleBuffer(),
+            scrobbleSubmitter: makeIsolatedScrobbleSubmitter(),
+            playerItemFactory: { RecoveryTestItem(url: $0) },
+            playerFactory: { item in
+                player.replaceCurrentItem(with: item)
+                return player
+            }
+        )
+        defer { audio.shutdown() }
+        audio.start()
+        XCTAssertEqual(audio.presentationClock()?.position(), stalledAt)
+
+        let loadingPosition = LockedTestBox<TimeInterval?>(nil)
+        let subscription = audio.subscribe { event in
+            if case .playbackStateChanged(.loading, _) = event {
+                let position = audio.presentationClock()?.position()
+                loadingPosition.update { $0 = position }
+            }
+        }
+        defer { audio.unsubscribe(subscription) }
+        var playError: AudioServiceError?
+        audio.play { result in
+            if case .failure(let error) = result { playError = error }
+        }
+        if let playError {
+            throw XCTSkip("The simulator cannot activate its audio session: \(playError)")
+        }
+
+        XCTAssertEqual(loadingPosition.read { $0 }, stalledAt)
+        XCTAssertEqual(player.currentTime().seconds, 0)
+        XCTAssertEqual(audio.playbackSnapshot().currentTime, stalledAt)
+
+        player.prepareHeldItem()
+        let sought = await waitForPlayerStoreTest { player.seekPositions == [self.stalledAt] }
+        XCTAssertTrue(sought)
+        XCTAssertEqual(audio.presentationClock()?.position(), stalledAt)
+        XCTAssertEqual(player.playCount, 0)
+
+        player.position = 12.5
+        player.finishSeek(success: true)
+        XCTAssertEqual(audio.playbackSnapshot().currentTime, 12.5)
+        XCTAssertEqual(player.playCount, 1)
+    }
+
     func testSleepingWhileAReloadWaitsSavesWhereTheSongWas() async throws {
         let fixture = try await makeReloadingFixture()
 

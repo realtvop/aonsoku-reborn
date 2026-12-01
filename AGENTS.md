@@ -1082,6 +1082,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   never-ready items remain bounded by the recovery attempt's progress deadline;
   late readiness cannot resume a canceled or expired attempt. Initial and
   queue loads with a saved start time use the same readiness gate.
+  Queue loads publish that position from the first loading update until the
+  seek completes, including when playback resumes after launch.
   Native player controls and artwork reflect playback intent: automatic loads
   and recovery keep the pause action and expanded artwork, while the playback
   clock stays stopped during buffering. Paused loads remain paused, and a pause

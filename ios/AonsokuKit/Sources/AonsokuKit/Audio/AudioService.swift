@@ -477,7 +477,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
             guard let self else { return }
             do {
                 try self.activateAudioSession()
-                if self.playbackSeek != nil {
+                if self.playbackSeek != nil || self.queueStartSeek != nil {
                     self.wantsPlayback = true
                     self.emitPlaybackState(.loading)
                     completion?(.success(()))
@@ -519,9 +519,10 @@ public final class AudioService: NSObject, @unchecked Sendable {
                    self.isQueueActive,
                    let song = self.queueEngine.currentSong {
                     let resume = self.savedRestoreTime
-                    self.savedRestoreTime = nil
                     self.queueEngine.clearRestoredFlag()
                     self.loadQueueSong(song, autoplay: true, startTime: resume)
+                    completion?(.success(()))
+                    return
                 } else if self.isAtEnd, !isResuming {
                     self.player?.seek(to: .zero) { [weak self] _ in
                         self?.dispatchMain {
@@ -623,7 +624,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
             }
             let time = self.makeTime(seconds)
             if let startSeek = self.queueStartSeek {
-                self.seekToQueueStartPosition(time, on: player) { [weak self] finished in
+                let seek = QueueStartSeek(time: time) { [weak self] finished in
                     startSeek.completion(finished)
                     if finished, let self {
                         if self.pausedResumePosition != nil {
@@ -633,6 +634,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
                     }
                     completion?()
                 }
+                self.queueStartSeek = seek
+                self.seekToQueueStartPosition(seek, on: player)
             } else {
                 self.startPlaybackSeek(to: time, on: player, completion: completion)
             }
@@ -1686,7 +1689,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
         kind: String?,
         songId: String?,
         queueSong: QueueSong?,
-        autoplay: Bool
+        autoplay: Bool,
+        startSeek: QueueStartSeek? = nil
     ) -> Bool {
         let resolvedKind = kind ?? "stream"
         let prepared = queueSong.flatMap { song -> PreparedQueueItem? in
@@ -1703,6 +1707,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
         let isSeamlessTransition = prepared != nil
 
         beginPlayerItemTransition()
+        queueStartSeek = startSeek
+        savedRestoreTime = nil
         wantsPlayback = autoplay
         currentSourceURL = url
         currentSourceKind = kind
@@ -1851,19 +1857,14 @@ public final class AudioService: NSObject, @unchecked Sendable {
         pendingItemSeek?()
     }
 
-    private func seekToQueueStartPosition(
-        _ time: CMTime,
-        on player: AVPlayer,
-        completion: @escaping @Sendable (Bool) -> Void
-    ) {
-        let seek = QueueStartSeek(time: time, completion: completion)
-        queueStartSeek = seek
+    private func seekToQueueStartPosition(_ seek: QueueStartSeek, on player: AVPlayer) {
+        guard queueStartSeek?.id == seek.id else { return }
         let id = seek.id
-        seekWhenReady(to: time, on: player, generation: playbackGeneration, isCurrent: { [weak self] in
+        seekWhenReady(to: seek.time, on: player, generation: playbackGeneration, isCurrent: { [weak self] in
             self?.queueStartSeek?.id == id
         }) { [weak self] finished in
             self?.queueStartSeek = nil
-            completion(finished)
+            seek.completion(finished)
         }
     }
 
@@ -1895,7 +1896,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
                     guard self.recoveryController.isMonitoringProgress else { return }
                     if self.finishExhaustedQueueTail(player: player, item: item) { return }
                     self.recoveryController.triggerRecovery(
-                        currentTime: player.currentTime(),
+                        currentTime: self.queueStartSeek?.time ?? player.currentTime(),
                         generation: generation,
                         sourceKind: self.recoverySourceKind(),
                         requiresReload: true
@@ -1999,7 +2000,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         ) { [weak self] _ in
             guard let self else { return }
             guard generation == self.playbackGeneration, item === self.playerItem else { return }
-            guard !self.isSeeking, !self.isRecoveryReload else { return }
+            guard !self.isSeeking, !self.isRecoveryReload, self.queueStartSeek == nil else { return }
             self.persistence.updateProgress(self.currentTime)
             let bufferEmpty = item.isPlaybackBufferEmpty
             if !bufferEmpty {
@@ -2273,7 +2274,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
         dispatchMain { [weak self] in
             guard let self else { return }
             let autoplay = autoplayPreference ?? self.wantsPlayback
-            self.savedRestoreTime = nil
             do {
                 try self.configureAudioSession()
                 if autoplay { try self.activateAudioSession() }
@@ -2300,29 +2300,17 @@ public final class AudioService: NSObject, @unchecked Sendable {
                     coverArtId: song.coverArtId
                 )
                 self.loadedDuration = song.duration
-                let usedPreloadedItem = self.installPlayer(
-                    url: resolved.url,
-                    kind: resolved.kind,
-                    songId: song.id,
-                    queueSong: song,
-                    autoplay: autoplay
-                )
-                self.applyReplayGain(song.replayGain)
-                // A paused load is watched once play() is called; without
-                // progress it would be "recovered" into playing by itself.
-                if autoplay {
-                    self.recoveryController.startProgressMonitoring(
-                        generation: self.playbackGeneration,
-                        sourceKind: self.recoverySourceKind(),
-                        currentTime: self.player?.currentTime() ?? .zero
-                    )
-                }
-                if !usedPreloadedItem || !autoplay {
-                    self.emitPlaybackState(autoplay ? .loading : .paused, force: true)
-                }
                 let begin = { [weak self] in
                     guard let self else { return }
-                    if autoplay, self.wantsPlayback {
+                    if self.wantsPlayback {
+                        self.pausedResumePosition = nil
+                        if !self.recoveryController.isMonitoringProgress {
+                            self.recoveryController.startProgressMonitoring(
+                                generation: self.playbackGeneration,
+                                sourceKind: self.recoverySourceKind(),
+                                currentTime: self.makeTime(self.currentTime)
+                            )
+                        }
                         self.player?.play()
                         self.scrobbleBuffer.startTracking(
                             songId: song.id,
@@ -2334,10 +2322,13 @@ public final class AudioService: NSObject, @unchecked Sendable {
                     self.isHandlingQueueEnd = false
                     self.scheduleNextItemPreload()
                 }
-                if let startTime, startTime > 0, let player = self.player {
-                    self.seekToQueueStartPosition(self.makeTime(startTime), on: player) { [weak self] finished in
+                let startSeek = startTime.flatMap { seconds -> QueueStartSeek? in
+                    guard seconds.isFinite, seconds > 0 else { return nil }
+                    return QueueStartSeek(time: self.makeTime(seconds)) { [weak self] finished in
                         if finished {
                             begin()
+                            self?.emitProgress()
+                            self?.updateNowPlayingPlaybackInfo()
                         } else {
                             self?.isHandlingQueueEnd = false
                             self?.emitPlaybackState(.failed, force: true)
@@ -2347,6 +2338,30 @@ public final class AudioService: NSObject, @unchecked Sendable {
                             )
                         }
                     }
+                }
+                let usedPreloadedItem = self.installPlayer(
+                    url: resolved.url,
+                    kind: resolved.kind,
+                    songId: song.id,
+                    queueSong: song,
+                    autoplay: autoplay,
+                    startSeek: startSeek
+                )
+                self.applyReplayGain(song.replayGain)
+                // A paused load is watched once play() is called; without
+                // progress it would be "recovered" into playing by itself.
+                if autoplay {
+                    self.recoveryController.startProgressMonitoring(
+                        generation: self.playbackGeneration,
+                        sourceKind: self.recoverySourceKind(),
+                        currentTime: self.makeTime(self.currentTime)
+                    )
+                }
+                if !usedPreloadedItem || !autoplay {
+                    self.emitPlaybackState(autoplay ? .loading : .paused, force: true)
+                }
+                if let startSeek, let player = self.player {
+                    self.seekToQueueStartPosition(startSeek, on: player)
                 } else {
                     begin()
                 }
@@ -3293,6 +3308,9 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     private var currentTime: Double {
+        // A freshly installed item reports zero while it seeks to the queue's
+        // start position. Publish that position from the first loading update.
+        if let seek = queueStartSeek { return seek.time.seconds }
         if let position = playbackSeek?.positionBeforeReload { return position }
         // A reload replaces the player's item, and a player reports the time
         // of the item it holds: zero until the saved position is sought. The
@@ -3324,7 +3342,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
             guard isQueueActive else { return nil }
             return PlaybackClock(position: currentTime, duration: duration, rate: 0)
         }
-        let rate = player.timeControlStatus == .playing && !isSeeking && !isRecoveryReload
+        let rate = player.timeControlStatus == .playing && queueStartSeek == nil && !isSeeking && !isRecoveryReload
             ? Double(player.rate) : 0
         let latency = rate > 0 ? audioSession.airPlayOutputLatency : 0
         let delay = latency.isFinite && latency > 0 ? latency * rate : 0
@@ -3611,7 +3629,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         // Multiple status/end callbacks for the rejected item must neither
         // consume another retry nor advance the logical queue.
         if rejectedCachedPlayerItem === item { return true }
-        let position = recoveryController.resumePosition ?? item.currentTime()
+        let position = queueStartSeek?.time ?? recoveryController.resumePosition ?? item.currentTime()
         player.pause()
         pendingItemSeek = nil
         isRecoveryReload = false
@@ -4159,7 +4177,7 @@ extension AudioService {
         precondition(Thread.isMainThread)
         let isPlaying = player?.timeControlStatus == .playing
         let isRemote = remoteProjection != nil
-        let currentTime = player == nil ? (savedRestoreTime ?? 0) : CMTimeGetSeconds(player?.currentTime() ?? .zero)
+        let currentTime = self.currentTime
         stateQueue.async {
             let engine = self.queueEngine
             let revision = self.queueRevision
