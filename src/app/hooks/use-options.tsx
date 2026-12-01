@@ -121,7 +121,7 @@ export function useOptions() {
     createNewPlaylist,
     removeSongFromPlaylist,
     openSongInfo,
-    isOnPlaylistPage,
+    isOnPlaylistPage: isOnPlaylistPage && playlistId !== FAVORITES_PLAYLIST_ID,
     playlistId,
   };
 }

@@ -9,7 +9,11 @@ import {
 } from "@/store/pinned-home.store";
 import { usePlayerStore } from "@/store/player.store";
 import { usePlaylists, useRemovePlaylist } from "@/store/playlists.store";
-import { Playlist, PlaylistWithEntries } from "@/types/responses/playlist";
+import {
+  FAVORITES_PLAYLIST_ID,
+  Playlist,
+  PlaylistWithEntries,
+} from "@/types/responses/playlist";
 import { ISong } from "@/types/responses/song";
 
 interface PlaylistOptionsProps {
@@ -39,7 +43,12 @@ export function PlaylistOptions({
     (state) => state.songlist.userQueue.songs.length === 0,
   );
   const isPinned = useIsPinnedHomeItem({ id: playlist.id, type: "playlist" });
-  const isAddLastDisabled = disableAddLast || isUserQueueEmpty;
+  const isFavorites = playlist.id === FAVORITES_PLAYLIST_ID;
+  const sourceId = isFavorites ? undefined : { playlistId: playlist.id };
+  const isAddLastDisabled =
+    disableAddLast ||
+    isUserQueueEmpty ||
+    (isFavorites && playlist.songCount === 0);
 
   function handleEdit() {
     setData({
@@ -57,7 +66,7 @@ export function PlaylistOptions({
     const playlistWithEntries = await subsonic.playlists.getOne(playlist.id);
     if (!playlistWithEntries) return;
 
-    callback(playlistWithEntries.entry, { playlistId: playlist.id });
+    callback(playlistWithEntries.entry, sourceId);
   }
 
   async function handlePlay() {
@@ -66,7 +75,7 @@ export function PlaylistOptions({
 
   async function handlePlayNext() {
     if ("entry" in playlist) {
-      playNext(playlist.entry, { playlistId: playlist.id });
+      playNext(playlist.entry, sourceId);
     } else {
       await getSongsToQueue(playNext);
     }
@@ -74,7 +83,7 @@ export function PlaylistOptions({
 
   async function handlePlayLast() {
     if ("entry" in playlist) {
-      playLast(playlist.entry, { playlistId: playlist.id });
+      playLast(playlist.entry, sourceId);
     } else {
       await getSongsToQueue(playLast);
     }
@@ -103,7 +112,7 @@ export function PlaylistOptions({
       )}
       <OptionsButtons.PlayNext
         variant={variant}
-        disabled={disablePlayNext}
+        disabled={disablePlayNext || (isFavorites && playlist.songCount === 0)}
         onClick={(e) => {
           e.stopPropagation();
           handlePlayNext();
@@ -142,24 +151,28 @@ export function PlaylistOptions({
           }}
         />
       )}
-      <DropdownMenuSeparator />
-      <OptionsButtons.EditPlaylist
-        variant={variant}
-        onClick={(e) => {
-          e.stopPropagation();
-          handleEdit();
-        }}
-        disabled={disableEdit}
-      />
-      <OptionsButtons.RemovePlaylist
-        variant={variant}
-        onClick={(e) => {
-          e.stopPropagation();
-          setPlaylistId(playlist.id);
-          setConfirmDialogState(true);
-        }}
-        disabled={disableDelete}
-      />
+      {!isFavorites && (
+        <>
+          <DropdownMenuSeparator />
+          <OptionsButtons.EditPlaylist
+            variant={variant}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleEdit();
+            }}
+            disabled={disableEdit}
+          />
+          <OptionsButtons.RemovePlaylist
+            variant={variant}
+            onClick={(e) => {
+              e.stopPropagation();
+              setPlaylistId(playlist.id);
+              setConfirmDialogState(true);
+            }}
+            disabled={disableDelete}
+          />
+        </>
+      )}
     </>
   );
 }

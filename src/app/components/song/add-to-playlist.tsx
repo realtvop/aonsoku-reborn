@@ -15,6 +15,8 @@ import { DropdownMenuItem } from "@/app/components/ui/dropdown-menu";
 import { ScrollArea } from "@/app/components/ui/scroll-area";
 import { offlineData, useOfflineQuery } from "@/lib/offlineQueryClient";
 import { subsonic } from "@/service/subsonic";
+import { useAppStore } from "@/store/app.store";
+import { FAVORITES_PLAYLIST_ID } from "@/types/responses/playlist";
 import { queryKeys } from "@/utils/queryKeys";
 
 interface AddToPlaylistSubMenuProps {
@@ -29,6 +31,7 @@ export function AddToPlaylistSubMenu({
   type = "dropdown",
 }: AddToPlaylistSubMenuProps) {
   const { t } = useTranslation();
+  const username = useAppStore((state) => state.data.username);
 
   const { data: playlists } = useOfflineQuery(
     [...queryKeys.playlist.all],
@@ -85,35 +88,41 @@ export function AddToPlaylistSubMenu({
             </CommandEmpty>
             <CommandGroup>
               {playlists &&
-                playlists.map((playlist) => (
-                  <CommandItem
-                    key={playlist.id}
-                    value={playlist.name}
-                    className="mr-1.5"
-                  >
-                    {type === "dropdown" ? (
-                      <DropdownMenuItem
-                        className="truncate h-10"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          addToPlaylistFn(playlist.id);
-                        }}
-                      >
-                        <span className="truncate pl-1">{playlist.name}</span>
-                      </DropdownMenuItem>
-                    ) : (
-                      <ContextMenuItem
-                        className="truncate h-10"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          addToPlaylistFn(playlist.id);
-                        }}
-                      >
-                        <span className="truncate pl-1">{playlist.name}</span>
-                      </ContextMenuItem>
-                    )}
-                  </CommandItem>
-                ))}
+                playlists
+                  .filter(
+                    (playlist) =>
+                      playlist.id !== FAVORITES_PLAYLIST_ID &&
+                      playlist.owner === username,
+                  )
+                  .map((playlist) => (
+                    <CommandItem
+                      key={playlist.id}
+                      value={playlist.name}
+                      className="mr-1.5"
+                    >
+                      {type === "dropdown" ? (
+                        <DropdownMenuItem
+                          className="truncate h-10"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            addToPlaylistFn(playlist.id);
+                          }}
+                        >
+                          <span className="truncate pl-1">{playlist.name}</span>
+                        </DropdownMenuItem>
+                      ) : (
+                        <ContextMenuItem
+                          className="truncate h-10"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            addToPlaylistFn(playlist.id);
+                          }}
+                        >
+                          <span className="truncate pl-1">{playlist.name}</span>
+                        </ContextMenuItem>
+                      )}
+                    </CommandItem>
+                  ))}
             </CommandGroup>
           </CommandList>
         </ScrollArea>

@@ -353,18 +353,27 @@ export async function getOfflineAlbumsList(params: {
   genre: string;
   artistId: string;
   query: string;
+  source?: Albums[];
 }): Promise<Albums[]> {
   const { currentFilter, yearFilter, genre, artistId, query } = params;
 
-  if (artistId) {
+  if (artistId && !params.source && !query) {
     const artist = await getOfflineArtistDetail(artistId);
     return artist.album ?? [];
   }
 
-  let albums = await offlineData.albums();
-  if (albums.length === 0) {
+  let albums = params.source ?? (await offlineData.albums());
+  if (!params.source && albums.length === 0) {
     const songs = await offlineData.songs();
     albums = buildAlbumsFromSongs(songs);
+  }
+
+  if (artistId) albums = albums.filter((album) => album.artistId === artistId);
+  if (query) {
+    const tokens = tokenizeQuery(query);
+    albums = albums.filter((album) =>
+      matchesAllTokens(tokens, [album.name, album.artist, album.genre]),
+    );
   }
 
   switch (currentFilter) {
@@ -420,14 +429,16 @@ export async function getOfflineSongsList(params: {
   artistId: string;
   orderBy: SongsOrderByOptions;
   sort: SortOptions;
+  source?: ISong[];
 }): Promise<ISong[]> {
   const { filter, query, artistId, orderBy, sort } = params;
-  const allSongs = await offlineData.songs();
+  const allSongs = params.source ?? (await offlineData.songs());
   let songs = allSongs;
 
   if (artistId) {
     songs = songs.filter((song) => song.artistId === artistId);
-  } else if (filter === AlbumsFilters.Search) {
+  }
+  if (query || filter === AlbumsFilters.Search) {
     const trimmed = query.trim().toLocaleLowerCase();
     songs = trimmed
       ? songs.filter((song) =>

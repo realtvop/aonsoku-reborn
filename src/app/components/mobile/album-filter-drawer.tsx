@@ -1,20 +1,21 @@
 import { CheckIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
+import { FavoritesDrawerItem } from "@/app/components/favorites/library-filter";
 import {
   Drawer,
   DrawerContent,
   DrawerHeader,
   DrawerTitle,
 } from "@/app/components/ui/drawer";
-import { AlbumListType } from "@/types/responses/album";
 import { setPreferenceValue } from "@/store/native-storage";
+import { AlbumListType } from "@/types/responses/album";
 import {
   AlbumsFilters,
   AlbumsSearchParams,
+  albumsFilterValues,
   PersistedAlbumListKeys,
   YearSortOptions,
-  albumsFilterValues,
 } from "@/utils/albumsFilter";
 import { SearchParamsHandler } from "@/utils/searchParamsHandler";
 
@@ -97,6 +98,7 @@ export function MobileAlbumFilterDrawer({
           <DrawerTitle>{t("album.list.filter.label")}</DrawerTitle>
         </DrawerHeader>
         <div className="px-4 pb-6 space-y-4">
+          <FavoritesDrawerItem />
           <div className="space-y-1">
             {visibleFilters.map(({ key, label }) => (
               <button

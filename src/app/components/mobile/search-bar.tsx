@@ -2,8 +2,8 @@ import { SearchIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useDebouncedCallback } from "use-debounce";
-import { Input } from "@/app/components/ui/input";
 import { Button } from "@/app/components/ui/button";
+import { Input } from "@/app/components/ui/input";
 import { AlbumsFilters, AlbumsSearchParams } from "@/utils/albumsFilter";
 import { SearchParamsHandler } from "@/utils/searchParamsHandler";
 
@@ -11,12 +11,14 @@ interface MobileSearchBarProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   placeholder: string;
+  keepFilters?: boolean;
 }
 
 export function MobileSearchBar({
   open,
   onOpenChange,
   placeholder,
+  keepFilters = false,
 }: MobileSearchBarProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { getSearchParam } = new SearchParamsHandler(searchParams);
@@ -38,7 +40,8 @@ export function MobileSearchBar({
       setSearchParams(
         (params) => {
           const next = new URLSearchParams(params);
-          next.set(AlbumsSearchParams.MainFilter, AlbumsFilters.Search);
+          if (!keepFilters)
+            next.set(AlbumsSearchParams.MainFilter, AlbumsFilters.Search);
           next.set(AlbumsSearchParams.Query, trimmed);
           return next;
         },
@@ -54,7 +57,8 @@ export function MobileSearchBar({
     setSearchParams(
       (params) => {
         const next = new URLSearchParams(params);
-        next.delete(AlbumsSearchParams.MainFilter);
+        if (!keepFilters || filter === AlbumsFilters.Search)
+          next.delete(AlbumsSearchParams.MainFilter);
         next.delete(AlbumsSearchParams.Query);
         return next;
       },
@@ -70,11 +74,11 @@ export function MobileSearchBar({
   }, [open]);
 
   useEffect(() => {
-    if (filter === AlbumsFilters.Search && query) {
+    if ((keepFilters || filter === AlbumsFilters.Search) && query) {
       setInputValue(query);
       onOpenChange(true);
     }
-  }, [filter, query, onOpenChange]);
+  }, [filter, keepFilters, query, onOpenChange]);
 
   return (
     <div

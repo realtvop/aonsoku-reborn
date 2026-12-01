@@ -13,9 +13,14 @@ import { Input } from "@/app/components/ui/input";
 import { AlbumsFilters, AlbumsSearchParams } from "@/utils/albumsFilter";
 import { SearchParamsHandler } from "@/utils/searchParamsHandler";
 
-type SearchInputProps = ComponentPropsWithoutRef<typeof Input>;
+type SearchInputProps = ComponentPropsWithoutRef<typeof Input> & {
+  keepFilters?: boolean;
+};
 
-export function ExpandableSearchInput({ ...props }: SearchInputProps) {
+export function ExpandableSearchInput({
+  keepFilters = false,
+  ...props
+}: SearchInputProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { getSearchParam } = new SearchParamsHandler(searchParams);
 
@@ -29,31 +34,41 @@ export function ExpandableSearchInput({ ...props }: SearchInputProps) {
 
   const setParams = useCallback(
     (value: string) => {
-      const params = new URLSearchParams();
-
       if (value) {
-        params.append(AlbumsSearchParams.MainFilter, AlbumsFilters.Search);
-        params.append(AlbumsSearchParams.Query, value);
-
-        setSearchParams(params);
+        setSearchParams((previous) => {
+          const params = keepFilters
+            ? new URLSearchParams(previous)
+            : new URLSearchParams();
+          if (!keepFilters)
+            params.set(AlbumsSearchParams.MainFilter, AlbumsFilters.Search);
+          params.set(AlbumsSearchParams.Query, value);
+          return params;
+        });
       } else {
         inputRef.current?.blur();
       }
     },
-    [setSearchParams],
+    [keepFilters, setSearchParams],
   );
 
   const close = useCallback(() => {
     setSearchActive(false);
     setSearchValue("");
-    if (filter !== "" || query !== "") {
-      setSearchParams(new URLSearchParams());
+    if ((keepFilters && query) || (!keepFilters && (filter || query))) {
+      setSearchParams((previous) => {
+        if (!keepFilters) return new URLSearchParams();
+        const params = new URLSearchParams(previous);
+        params.delete(AlbumsSearchParams.Query);
+        if (filter === AlbumsFilters.Search)
+          params.delete(AlbumsSearchParams.MainFilter);
+        return params;
+      });
     }
     if (inputRef.current) {
       inputRef.current.blur();
       inputRef.current.value = "";
     }
-  }, [filter, query, setSearchParams]);
+  }, [filter, keepFilters, query, setSearchParams]);
 
   const toggleSearchActive = useCallback(() => {
     if (!searchActive) {
@@ -72,8 +87,10 @@ export function ExpandableSearchInput({ ...props }: SearchInputProps) {
   );
 
   useEffect(() => {
-    setSearchActive(filter === AlbumsFilters.Search);
-  }, [filter]);
+    setSearchActive(
+      filter === AlbumsFilters.Search || (keepFilters && !!query),
+    );
+  }, [filter, keepFilters, query]);
 
   useEffect(() => {
     setSearchValue(query);
@@ -82,12 +99,12 @@ export function ExpandableSearchInput({ ...props }: SearchInputProps) {
   useEffect(() => {
     if (!inputRef.current) return;
 
-    if (filter === AlbumsFilters.Search && query !== "") {
+    if ((keepFilters || filter === AlbumsFilters.Search) && query !== "") {
       inputRef.current.focus();
     }
 
     inputRef.current.value = query;
-  }, [filter, query]);
+  }, [filter, keepFilters, query]);
 
   return (
     <form onSubmit={handleSubmit}>

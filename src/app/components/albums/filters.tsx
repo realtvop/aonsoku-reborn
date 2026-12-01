@@ -26,7 +26,10 @@ export function AlbumsFilter() {
 
       <AlbumsMainFilter />
 
-      <ExpandableSearchInput placeholder={t("album.list.search.placeholder")} />
+      <ExpandableSearchInput
+        keepFilters
+        placeholder={t("album.list.search.placeholder")}
+      />
     </div>
   );
 }

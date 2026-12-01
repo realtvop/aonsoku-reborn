@@ -1,6 +1,5 @@
 import {
   DiscAlbumIcon,
-  HeartIcon,
   ListMusicIcon,
   Mic2Icon,
   Music2Icon,
@@ -10,22 +9,28 @@ import { ElementType } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
 import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
-import { EmptyPlaylistsMessage } from "@/app/components/playlist/empty-message";
-import { offlineData, useOfflineQuery } from "@/lib/offlineQueryClient";
+import { FavoritesArtwork } from "@/app/components/playlist/favorites-artwork";
+import { useDisplayedPlaylists } from "@/app/hooks/use-displayed-playlists";
 import { cn } from "@/lib/utils";
 import { ROUTES } from "@/routes/routesList";
-import { subsonic } from "@/service/subsonic";
 import { useAppPages } from "@/store/app.store";
-import { queryKeys } from "@/utils/queryKeys";
+import { FAVORITES_PLAYLIST_ID } from "@/types/responses/playlist";
 
 interface LibraryRowProps {
   icon: ElementType;
   label: string;
   to: string;
   active?: boolean;
+  favorites?: boolean;
 }
 
-function LibraryRow({ icon: Icon, label, to, active }: LibraryRowProps) {
+function LibraryRow({
+  icon: Icon,
+  label,
+  to,
+  active,
+  favorites,
+}: LibraryRowProps) {
   return (
     <Link
       to={to}
@@ -35,7 +40,11 @@ function LibraryRow({ icon: Icon, label, to, active }: LibraryRowProps) {
       )}
     >
       <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-border">
-        <Icon className="size-5" />
+        {favorites ? (
+          <FavoritesArtwork className="rounded-lg" />
+        ) : (
+          <Icon className="size-5" />
+        )}
       </span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
     </Link>
@@ -47,11 +56,7 @@ export default function MobileLibrary() {
   const location = useLocation();
   const { hideRadiosSection } = useAppPages();
 
-  const { data: playlists } = useOfflineQuery(
-    [...queryKeys.playlist.all],
-    subsonic.playlists.getAll,
-    { offlineFn: offlineData.playlists },
-  );
+  const playlists = useDisplayedPlaylists();
 
   const libraryLinks = [
     {
@@ -68,11 +73,6 @@ export default function MobileLibrary() {
       icon: DiscAlbumIcon,
       label: t("sidebar.albums"),
       to: ROUTES.LIBRARY.ALBUMS,
-    },
-    {
-      icon: HeartIcon,
-      label: t("sidebar.favorites"),
-      to: ROUTES.LIBRARY.FAVORITES,
     },
     ...(hideRadiosSection
       ? []
@@ -109,23 +109,19 @@ export default function MobileLibrary() {
           <h2 className="text-lg font-semibold px-1">
             {t("sidebar.playlists")}
           </h2>
-          {playlists !== undefined && playlists.length > 0 ? (
-            <div className="flex flex-col gap-1">
-              {playlists.map((playlist) => (
-                <LibraryRow
-                  key={playlist.id}
-                  icon={ListMusicIcon}
-                  label={playlist.name}
-                  to={ROUTES.PLAYLIST.PAGE(playlist.id)}
-                  active={
-                    location.pathname === ROUTES.PLAYLIST.PAGE(playlist.id)
-                  }
-                />
-              ))}
-            </div>
-          ) : (
-            <EmptyPlaylistsMessage />
-          )}
+
+          <div className="flex flex-col gap-1">
+            {playlists.map((playlist) => (
+              <LibraryRow
+                key={playlist.id}
+                icon={ListMusicIcon}
+                favorites={playlist.id === FAVORITES_PLAYLIST_ID}
+                label={playlist.name}
+                to={ROUTES.PLAYLIST.PAGE(playlist.id)}
+                active={location.pathname === ROUTES.PLAYLIST.PAGE(playlist.id)}
+              />
+            ))}
+          </div>
         </div>
       </div>
     </div>

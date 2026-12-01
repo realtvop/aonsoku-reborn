@@ -3,13 +3,14 @@ import { ListMusicIcon } from "lucide-react";
 import { ElementType, Fragment, memo, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
+import { FavoritesArtwork } from "@/app/components/playlist/favorites-artwork";
 import { PlaylistOptions } from "@/app/components/playlist/options";
 import { ContextMenuProvider } from "@/app/components/table/context-menu";
 import { Button } from "@/app/components/ui/button";
 import { SidebarItems } from "@/app/layout/sidebar";
 import { ROUTES } from "@/routes/routesList";
 import { useAppStore } from "@/store/app.store";
-import { Playlist } from "@/types/responses/playlist";
+import { FAVORITES_PLAYLIST_ID, Playlist } from "@/types/responses/playlist";
 import { GridViewWrapperType, resetGridClickedItem } from "@/utils/gridTools";
 
 const ListMusic = memo(ListMusicIcon);
@@ -117,7 +118,11 @@ export function SidebarPlaylistGenerator({
                     "cursor-default hover-supported:bg-accent",
                 )}
               >
-                <ListMusic className="mr-2 min-h-4 min-w-4 h-4 w-4" />
+                {playlist.id === FAVORITES_PLAYLIST_ID ? (
+                  <FavoritesArtwork className="mr-2 size-4 shrink-0 rounded-sm" />
+                ) : (
+                  <ListMusic className="mr-2 size-4 shrink-0" />
+                )}
                 <span className="w-full truncate text-left">
                   {playlist.name}
                 </span>

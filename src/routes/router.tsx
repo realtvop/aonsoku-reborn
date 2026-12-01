@@ -1,6 +1,5 @@
 import { lazy, Suspense } from "react";
-import { createHashRouter } from "react-router-dom";
-
+import { createHashRouter, Navigate } from "react-router-dom";
 import {
   AlbumFallback,
   AlbumsFallback,
@@ -12,7 +11,6 @@ import {
 import { HomeFallback } from "@/app/components/fallbacks/home-fallbacks";
 import { PlaylistFallback } from "@/app/components/fallbacks/playlist-fallbacks";
 import {
-  FavoritesFallback,
   InfinitySongListFallback,
   MobileLibraryFallback,
   PlaylistsListFallback,
@@ -21,6 +19,7 @@ import {
 import { loginLoader } from "@/routes/loginLoader";
 import { protectedLoader } from "@/routes/protectedLoader";
 import { ROUTES } from "@/routes/routesList";
+import { FAVORITES_PLAYLIST_ID } from "@/types/responses/playlist";
 
 const BaseLayout = lazy(() => import("@/app/layout/base"));
 const Album = lazy(() => import("@/app/pages/albums/album"));
@@ -28,7 +27,6 @@ const AlbumsList = lazy(() => import("@/app/pages/albums/list"));
 const Artist = lazy(() => import("@/app/pages/artists/artist"));
 const ArtistsList = lazy(() => import("@/app/pages/artists/list"));
 const ErrorPage = lazy(() => import("@/app/pages/error-page"));
-const Favorites = lazy(() => import("@/app/pages/favorites/songlist"));
 const Login = lazy(() => import("@/app/pages/login"));
 const PlaylistsPage = lazy(() => import("@/app/pages/playlists/list"));
 const Playlist = lazy(() => import("@/app/pages/playlists/playlist"));
@@ -92,9 +90,7 @@ export const router = createHashRouter([
         path: ROUTES.LIBRARY.FAVORITES,
         errorElement: <ErrorPage />,
         element: (
-          <Suspense fallback={<FavoritesFallback />}>
-            <Favorites />
-          </Suspense>
+          <Navigate replace to={ROUTES.PLAYLIST.PAGE(FAVORITES_PLAYLIST_ID)} />
         ),
       },
       {
