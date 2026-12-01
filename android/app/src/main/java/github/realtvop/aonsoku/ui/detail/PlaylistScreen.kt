@@ -21,7 +21,9 @@ import github.realtvop.aonsoku.i18n.LocalStrings
 import github.realtvop.aonsoku.i18n.plural
 import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.player.QueueSource
+import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
 import github.realtvop.aonsoku.ui.components.CoverKind
+import github.realtvop.aonsoku.ui.components.FavoritePlaylistHeaderColor
 import github.realtvop.aonsoku.ui.components.ListMessage
 import github.realtvop.aonsoku.ui.components.LoadableSource
 import github.realtvop.aonsoku.ui.components.SongRow
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 class PlaylistViewModel(private val graph: AppGraph, playlistId: String) : ViewModel() {
+    private val isFavorites = playlistId == FAVORITES_PLAYLIST_ID
     private val source = LoadableSource(viewModelScope) { graph.library.playlist(playlistId) }
     private var deleted = false
 
@@ -45,14 +48,16 @@ class PlaylistViewModel(private val graph: AppGraph, playlistId: String) : ViewM
     init {
         viewModelScope.launch {
             graph.library.changes.collect { change ->
-                val affected = change == LibraryChange.Playlists || change == LibraryChange.Library
+                val affected = change == LibraryChange.Library ||
+                    (isFavorites && change == LibraryChange.Favorites) ||
+                    (!isFavorites && change == LibraryChange.Playlists)
                 if (affected && !deleted) source.reload()
             }
         }
         viewModelScope.launch {
             // Coming back online loads a playlist that was not available offline.
             graph.network.isOnline.drop(1).collect { online ->
-                if (online && source.value == null && !deleted) source.reload()
+                if (online && (source.value == null || isFavorites) && !deleted) source.reload()
             }
         }
     }
@@ -70,7 +75,11 @@ fun PlaylistScreen(route: PlaylistRoute) {
     val loadable by model.playlist.collectAsStateWithLifecycle()
 
     when (val current = loadable) {
-        is Loadable.Ready -> PlaylistContent(current.value, onDeleted = model::onDeleted)
+        is Loadable.Ready -> {
+            val playlist = current.value
+            val localized = if (playlist.isFavorites) playlist.copy(name = t("favorites.playlistTitle")) else playlist
+            PlaylistContent(localized, onDeleted = model::onDeleted)
+        }
         is Loadable.Failed -> DetailFailure(current)
         Loadable.Loading -> DetailLoading()
     }
@@ -83,19 +92,23 @@ private fun PlaylistContent(playlist: Playlist, onDeleted: () -> Unit) {
     val overlays = LocalOverlays.current
     val strings = LocalStrings.current
     val nowPlaying = rememberNowPlaying()
-    val header = remember(playlist.id) { DetailHeaderState() }
+    val header = remember(playlist.id) {
+        DetailHeaderState().apply {
+            if (playlist.isFavorites) accent = FavoritePlaylistHeaderColor
+        }
+    }
 
     val songs = playlist.entry.orEmpty()
     val hasSongs = playlist.songCount > 0 || songs.isNotEmpty()
     val badges = buildList {
-        if (hasSongs) {
+        if (hasSongs || playlist.isFavorites) {
             val count = if (songs.isNotEmpty()) songs.size else playlist.songCount
             add(HeaderBadge(plural("playlist.songCount", count)))
             val duration = strings.humanDuration(playlist.duration)
             add(HeaderBadge(t("playlist.duration", "duration" to duration)))
         }
     }
-    val emptyMessage = t("playlist.noSongList")
+    val emptyMessage = t(if (playlist.isFavorites) "favorites.noSongs" else "playlist.noSongList")
 
     DetailPage(title = playlist.name, header = header) {
         item(key = "header", contentType = "header") {
@@ -104,7 +117,7 @@ private fun PlaylistContent(playlist: Playlist, onDeleted: () -> Unit) {
                 type = t("playlist.headline"),
                 title = playlist.name,
                 // An empty playlist has no artwork of its own.
-                art = CoverArt(playlist.coverArt?.takeIf { hasSongs }),
+                art = CoverArt(playlist.coverArt?.takeIf { hasSongs || playlist.isFavorites }),
                 kind = CoverKind.Playlist,
                 subtitle = playlist.comment,
                 badges = badges,
@@ -153,7 +166,11 @@ private fun PlaylistContent(playlist: Playlist, onDeleted: () -> Unit) {
                 },
                 onMore = {
                     overlays.show(
-                        Overlay.SongMenu(song, playlistId = playlist.id, playlistIndex = index),
+                        Overlay.SongMenu(
+                            song,
+                            playlistId = playlist.id.takeUnless { playlist.isFavorites },
+                            playlistIndex = index.takeUnless { playlist.isFavorites },
+                        ),
                     )
                 },
             )

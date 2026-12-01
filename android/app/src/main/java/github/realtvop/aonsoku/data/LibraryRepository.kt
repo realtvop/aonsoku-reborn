@@ -448,16 +448,6 @@ class LibraryRepository(
     private suspend fun localFavoritePlaylist(): Playlist =
         Playlist.favorites(favoritePlaylistTitle(), library.favoriteSongs().map { it.toModel() })
 
-    fun favoriteSongs(): Flow<Loadable<List<Song>>> = cachedThenFresh(
-        cached = { localFavoritePlaylist().entry.orEmpty() },
-        fresh = {
-            refreshFavorites()
-            localFavoritePlaylist().entry.orEmpty()
-        },
-        acceptEmptyOffline = true,
-        empty = emptyList(),
-    )
-
     suspend fun refreshFavorites() {
         if (!online) return
         favoritesMutex.withLock {

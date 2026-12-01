@@ -325,7 +325,7 @@ fun PlaylistMenuSheet(overlay: Overlay.PlaylistMenu, controller: OverlayControll
             SheetHeader(
                 title = playlist.name,
                 subtitle = details.joinToString(" • "),
-                art = CoverArt(playlist.coverArt?.takeIf { hasSongs }),
+                art = CoverArt(playlist.coverArt?.takeIf { hasSongs || playlist.isFavorites }),
                 kind = CoverKind.Playlist,
             )
         },
@@ -362,18 +362,20 @@ fun PlaylistMenuSheet(overlay: Overlay.PlaylistMenu, controller: OverlayControll
             label = t(if (pinned) "options.unpin" else "options.pin"),
             onClick = { graph.actions.togglePin(pin) },
         )
-        ActionDivider()
-        ActionItem(
-            icon = Icons.Rounded.Edit,
-            label = t("options.playlist.edit"),
-            onClick = { controller.show(Overlay.PlaylistForm(playlist)) },
-        )
-        ActionItem(
-            icon = Icons.Rounded.Delete,
-            label = t("options.playlist.delete"),
-            destructive = true,
-            onClick = { controller.show(Overlay.DeletePlaylist(playlist, overlay.onDeleted)) },
-        )
+        if (!playlist.isFavorites) {
+            ActionDivider()
+            ActionItem(
+                icon = Icons.Rounded.Edit,
+                label = t("options.playlist.edit"),
+                onClick = { controller.show(Overlay.PlaylistForm(playlist)) },
+            )
+            ActionItem(
+                icon = Icons.Rounded.Delete,
+                label = t("options.playlist.delete"),
+                destructive = true,
+                onClick = { controller.show(Overlay.DeletePlaylist(playlist, overlay.onDeleted)) },
+            )
+        }
     }
 }
 

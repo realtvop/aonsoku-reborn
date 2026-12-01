@@ -36,8 +36,12 @@ data class AlbumsRoute(
     val yearFilter: String? = null,
 )
 
+/** Serialized route retained for back stacks saved before Favorite Songs moved. */
 @Serializable
 data object FavoritesRoute
+
+@Serializable
+data object PlaylistsRoute
 
 @Serializable
 data object RadiosRoute

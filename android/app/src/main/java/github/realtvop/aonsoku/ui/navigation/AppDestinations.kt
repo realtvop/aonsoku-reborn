@@ -5,19 +5,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
 import github.realtvop.aonsoku.ui.detail.AlbumScreen
 import github.realtvop.aonsoku.ui.detail.ArtistScreen
-import github.realtvop.aonsoku.ui.detail.FavoritesScreen
 import github.realtvop.aonsoku.ui.detail.PlaylistScreen
 import github.realtvop.aonsoku.ui.home.HomeScreen
 import github.realtvop.aonsoku.ui.library.AlbumsScreen
 import github.realtvop.aonsoku.ui.library.ArtistsScreen
 import github.realtvop.aonsoku.ui.library.LibraryScreen
+import github.realtvop.aonsoku.ui.library.PlaylistsScreen
 import github.realtvop.aonsoku.ui.library.RadiosScreen
 import github.realtvop.aonsoku.ui.library.SongsScreen
 import github.realtvop.aonsoku.ui.search.SearchScreen
@@ -32,7 +34,15 @@ fun NavGraphBuilder.appDestinations() {
     page<ArtistsRoute> { ArtistsScreen() }
     page<SongsRoute> { SongsScreen(it.toRoute()) }
     page<AlbumsRoute> { AlbumsScreen(it.toRoute()) }
-    page<FavoritesRoute> { FavoritesScreen() }
+    page<FavoritesRoute> { entry ->
+        val navigator = LocalNavigator.current
+        LaunchedEffect(entry) {
+            navigator.controller.navigate(PlaylistRoute(FAVORITES_PLAYLIST_ID)) {
+                popUpTo(entry.destination.id) { inclusive = true }
+            }
+        }
+    }
+    page<PlaylistsRoute> { PlaylistsScreen() }
     page<RadiosRoute> { RadiosScreen() }
 
     page<AlbumRoute> { AlbumScreen(it.toRoute()) }

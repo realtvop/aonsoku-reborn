@@ -39,7 +39,9 @@ fun AddToPlaylistSheet(overlay: Overlay.AddToPlaylist, controller: OverlayContro
     val queryField = rememberTextFieldState()
     val query = queryField.text.toString()
     val playlists by produceState<List<Playlist>?>(initialValue = null) {
+        val username = graph.session.credentials?.username
         value = runSuspendCatching { graph.library.playlistsNow() }.getOrDefault(emptyList())
+            .filter { !it.isFavorites && username != null && it.owner == username }
     }
     val filtered = remember(playlists, query) {
         val needle = query.trim()

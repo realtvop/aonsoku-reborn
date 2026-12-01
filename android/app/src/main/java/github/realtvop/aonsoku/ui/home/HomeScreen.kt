@@ -347,7 +347,9 @@ private fun PinnedSection(
                         modifier = Modifier.width(PreviewCardWidth),
                     )
                     is PinnedEntry.PinnedPlaylist -> {
-                        val playlist = entry.playlist
+                        val playlist = if (entry.playlist.isFavorites) {
+                            entry.playlist.copy(name = t("favorites.playlistTitle"))
+                        } else entry.playlist
                         val details = buildList {
                             add(t("playlist.headline"))
                             if (playlist.songCount > 0) {
@@ -363,7 +365,7 @@ private fun PinnedSection(
                             }
                         }
                         MediaCard(
-                            art = CoverArt(playlist.coverArt?.takeIf { playlist.songCount > 0 }),
+                            art = CoverArt(playlist.coverArt?.takeIf { playlist.songCount > 0 || playlist.isFavorites }),
                             title = playlist.name,
                             subtitle = details.joinToString(" / "),
                             onClick = { onOpen(entry) },
