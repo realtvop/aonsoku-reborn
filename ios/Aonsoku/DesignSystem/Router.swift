@@ -118,6 +118,15 @@ enum AppRoute: Hashable {
         default: nil
         }
     }
+
+    /// Whether both routes show the same page, whatever preview they carry.
+    func showsSamePage(as other: AppRoute) -> Bool {
+        switch (self, other) {
+        case let (.album(id, _), .album(otherId, _)): id == otherId
+        case let (.artist(id, _), .artist(otherId, _)): id == otherId
+        default: self == other
+        }
+    }
 }
 
 /// Sheets any screen can present. They appear over whatever is on top,
@@ -264,7 +273,11 @@ final class Router {
             if openSidebarDestination(sidebarDestination ?? route.sidebarDestination, from: selectedTab) { return }
             paths[selectedTab, default: []].append(route)
         case .sidebar:
-            setSectionPath((sectionPaths[section] ?? []) + [route], for: section)
+            let path = sectionPaths[section] ?? []
+            // The page on top is only uncovered: pushed again, Back would
+            // show it twice.
+            if let top = path.last, top.showsSamePage(as: route) { return }
+            setSectionPath(path + [route], for: section)
         }
     }
 

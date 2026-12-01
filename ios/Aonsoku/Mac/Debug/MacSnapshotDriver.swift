@@ -334,11 +334,17 @@ final class MacSnapshotDriver {
             }
             return nil
         }
-        guard let main = NSApp.mainMenu, let (menu, index) = find(in: main) else {
+        guard let main = NSApp.mainMenu, let (menu, _) = find(in: main) else {
             note("no menu item \(title)")
             return false
         }
+        // As when the menu opens: SwiftUI fills its items then.
+        menu.delegate?.menuNeedsUpdate?(menu)
         menu.update()
+        guard let index = menu.items.firstIndex(where: { $0.title == title }) else {
+            note("no menu item \(title)")
+            return false
+        }
         menu.performActionForItem(at: index)
         return true
     }

@@ -402,6 +402,23 @@ enum MacSnapshotScript {
             _ = await driver.waitUntil(timeout: .seconds(10)) { driver.app.player.isPlaying }
             driver.app.player.pause()
         },
+        // Go to Current Song opens the album once, however often it is
+        // chosen, and over Now Playing only closes the player.
+        .init(name: "current-song", settle: .seconds(2)) { driver in
+            await driver.select(.albums)
+            let title = driver.app.localizer("native.mac.menu.goToCurrentSong")
+            for _ in 0..<2 {
+                driver.performMenuItem(titled: title)
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            driver.notePath()
+            driver.router.presentNowPlaying()
+            try? await Task.sleep(for: .seconds(1))
+            driver.performMenuItem(titled: title)
+            try? await Task.sleep(for: .milliseconds(500))
+            driver.note("now playing \(driver.router.isNowPlayingPresented)")
+            driver.notePath()
+        },
     ]
 }
 
