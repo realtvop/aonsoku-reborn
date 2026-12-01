@@ -77,7 +77,7 @@ class NativeQueueEngine {
     val hasPrev: Boolean
         get() {
             if (playedUserQueueHistory.isNotEmpty()) return true
-            if (isInUserQueue) return true
+            if (isInUserQueue) return currentIndex in contextSongs.indices
             if (currentIndex > 0) return true
             return false
         }
@@ -246,7 +246,7 @@ class NativeQueueEngine {
     }
 
     fun skipToPrevious(currentTime: Double) {
-        if (currentTime > prevSeekThreshold) {
+        if (currentTime > prevSeekThreshold || !hasPrev) {
             currentSong?.let {
                 delegate?.queueEngineSeekToStart(this, it)
             }

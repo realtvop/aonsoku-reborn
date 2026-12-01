@@ -45,7 +45,7 @@ export function usePlaybackControls() {
     ? remoteProjection.hasNext
     : hasNext;
   const canUsePreviousControl = remoteProjection.active
-    ? remoteProjection.hasPrev
+    ? Boolean(remoteProjection.snapshot?.songId)
     : Boolean(currentSong);
 
   const cannotSkipNext =

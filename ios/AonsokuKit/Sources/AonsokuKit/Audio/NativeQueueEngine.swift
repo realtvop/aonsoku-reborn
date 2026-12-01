@@ -170,7 +170,7 @@ class NativeQueueEngine {
 
     var hasPrev: Bool {
         if !playedUserQueueHistory.isEmpty { return true }
-        if isInUserQueue { return true }
+        if isInUserQueue { return contextSongs.indices.contains(currentIndex) }
         if currentIndex > 0 { return true }
         return false
     }
@@ -423,7 +423,7 @@ class NativeQueueEngine {
     }
 
     func skipToPrevious(currentTime: Double) {
-        if currentTime > prevSeekThreshold {
+        if currentTime > prevSeekThreshold || !hasPrev {
             if let song = currentSong {
                 delegate?.queueEngine(self, seekToStart: song)
             }
