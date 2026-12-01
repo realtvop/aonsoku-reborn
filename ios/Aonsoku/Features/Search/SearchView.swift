@@ -165,6 +165,10 @@ struct SearchView: View {
             }
         }
         .textCase(nil)
+        #if os(macOS)
+        // In line with the search field and the rows' covers.
+        .pageMargins()
+        #endif
     }
 
     private func selectedSongs(_ tags: Set<SongRowTag>) -> [Song] {

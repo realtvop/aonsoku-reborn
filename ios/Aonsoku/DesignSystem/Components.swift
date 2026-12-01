@@ -408,6 +408,7 @@ struct Shelf<Item: Identifiable, Tile: View>: View {
     @ViewBuilder let tile: (Item) -> Tile
 
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.appListHorizontalInset) private var listInset
 
     var body: some View {
         WithPerceptionTracking {
@@ -431,7 +432,7 @@ struct Shelf<Item: Identifiable, Tile: View>: View {
             .appShelfSnapping()
             .scrollIndicators(.hidden)
             .appScrollClipDisabled()
-            .appHorizontalScrollMargins(Layout.margin(sizeClass))
+            .appHorizontalScrollMargins(Layout.margin(sizeClass) - listInset)
             .appShelfPaging()
         }
     }

@@ -118,6 +118,8 @@ struct MacArtworkDetailHeader<Cover: View, Details: View, Actions: View>: View {
 
     var body: some View {
         let artworkInset: CGFloat = 40
+        // An inset list already starts its first row lower.
+        let topInset = listInset > 0 ? artworkInset - AppMetrics.macInsetListTopMargin : artworkInset
         HStack(alignment: .center, spacing: 28) {
             cover
                 .frame(width: 184, height: 184)
@@ -129,7 +131,8 @@ struct MacArtworkDetailHeader<Cover: View, Details: View, Actions: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, artworkInset - listInset)
-        .padding(.vertical, artworkInset)
+        .padding(.top, topInset)
+        .padding(.bottom, artworkInset)
     }
 }
 #endif

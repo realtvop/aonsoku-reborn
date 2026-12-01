@@ -641,9 +641,11 @@ extension View {
     /// Brings the Mac's rounded selection in to the page's row margins.
     func appSelectableListStyle() -> some View {
         #if os(macOS)
+        // The inset style adds its own margin, so the rows start
+        // `macSongListInset` in from the page.
         listStyle(.inset)
             .environment(\.appListHorizontalInset, AppMetrics.macSongListInset)
-            .padding(.horizontal, AppMetrics.macSongListInset)
+            .padding(.horizontal, AppMetrics.macSongListInset - AppMetrics.macInsetListSideMargin)
         #else
         listStyle(.plain)
         #endif
@@ -691,6 +693,10 @@ enum AppMetrics {
     static let songRowVerticalInset: CGFloat = 4
     #if os(macOS)
     static let macSongListInset: CGFloat = 24
+    /// Where AppKit's inset table style puts the rows of an `.inset` list:
+    /// this far in from its sides, and the first one 10 points below its top.
+    static let macInsetListSideMargin: CGFloat = 16
+    static let macInsetListTopMargin: CGFloat = 10
     static let macSongRowContentInset: CGFloat = 6
     static var macSongRowInsets: EdgeInsets {
         EdgeInsets(top: 0, leading: macSongRowContentInset, bottom: 0, trailing: macSongRowContentInset)
