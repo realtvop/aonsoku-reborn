@@ -186,7 +186,7 @@ private struct DownloadedSongs: View {
                     }
                 }
                 .padSidebarPageHeading(title, keepsTitle: true)
-                .listStyle(.plain)
+                .appSelectableListStyle()
                 .appSelectionMenu(forSelectionType: SongRowTag.self) { tags in
                     SongSelectionMenuItems(songs: Self.songs(songs, at: tags)) {
                         if let first = tags.map(\.position).min() {

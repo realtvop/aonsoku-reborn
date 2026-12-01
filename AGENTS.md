@@ -641,8 +641,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   selected are the player bar's room, and it has no system stripes, which would
   cover the theme's page color.
   Other song lists are an `AppList` with a selection, which only a Mac uses, and rows
-  tagged by `SongRowTag` position. In both, a click selects, a double-click or
-  Return plays from the first selected row and the
+  tagged by `SongRowTag` position. Both use the Mac's inset style for rounded
+  selection highlights over transparent unselected rows. A click selects,
+  a double-click or Return plays from the first selected row and the
   right-click menu is `SongSelectionMenuItems` (Play, then the song's own
   menu for one song, or Play Next, Add to Queue, Add to Playlist, Like and
   Download for several), all through `appSelectionMenu`. Delete removes the

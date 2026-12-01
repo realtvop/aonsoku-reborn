@@ -627,6 +627,15 @@ extension AppList where Selection == Never {
 }
 
 extension View {
+    /// Insets the system's rounded row selection on a Mac.
+    func appSelectableListStyle() -> some View {
+        #if os(macOS)
+        listStyle(.inset)
+        #else
+        listStyle(.plain)
+        #endif
+    }
+
     /// The menu for the selected rows, or the right-clicked one, and what a
     /// double-click or Return does with them (macOS).
     func appSelectionMenu<Selection: Hashable, Menu: View>(

@@ -100,7 +100,7 @@ struct AlbumDetailView: View {
                     .listRowBackground(Color.clear)
                 }
             }
-            .listStyle(.plain)
+            .appSelectableListStyle()
             .environment(\.defaultMinListRowHeight, 0)
             .appSelectionMenu(forSelectionType: SongRowTag.self) { tags in
                 SongSelectionMenuItems(songs: selectedSongs(tags), context: .album) { playFirst(of: tags) }

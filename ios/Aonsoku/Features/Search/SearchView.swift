@@ -128,7 +128,7 @@ struct SearchView: View {
                 }
             }
         }
-        .listStyle(.plain)
+        .appSelectableListStyle()
         .appSelectionMenu(forSelectionType: SongRowTag.self) { tags in
             SongSelectionMenuItems(songs: selectedSongs(tags)) { playSelection(tags) }
         } primaryAction: { tags in

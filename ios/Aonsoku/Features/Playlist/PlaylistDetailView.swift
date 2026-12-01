@@ -105,7 +105,7 @@ struct PlaylistDetailView: View {
                     footer
                 }
             }
-            .listStyle(.plain)
+            .appSelectableListStyle()
             .appSelectionMenu(forSelectionType: SongRowTag.self) { tags in
                 SongSelectionMenuItems(
                     songs: selectedSongs(tags),
