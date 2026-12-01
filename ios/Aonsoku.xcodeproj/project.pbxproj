@@ -66,6 +66,7 @@
 				Assets.xcassets,
 				CarPlaySceneDelegate.swift,
 				Info.plist,
+				MediaSuggestions.intentdefinition,
 			);
 			target = 4E5A00000000000000001501 /* AonsokuMac */;
 		};

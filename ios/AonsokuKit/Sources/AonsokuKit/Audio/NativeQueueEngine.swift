@@ -42,6 +42,26 @@ public struct QueueSong: Codable, Equatable, Sendable {
         self.replayGain = replayGain
     }
 
+    init(song: Song, useAlbumCover: Bool) {
+        self.init(
+            id: song.id,
+            title: song.title,
+            artist: song.artistLine,
+            artistId: song.artistId,
+            album: song.album,
+            albumId: song.albumId,
+            duration: Double(song.duration),
+            coverArtId: useAlbumCover ? (song.albumId ?? song.coverArt) : song.coverArt,
+            streamUrl: LibraryMediaReference(songID: song.id).urlString,
+            replayGain: song.replayGain.map {
+                AudioReplayGain(
+                    trackGain: $0.trackGain, trackPeak: $0.trackPeak,
+                    albumGain: $0.albumGain, albumPeak: $0.albumPeak
+                )
+            }
+        )
+    }
+
     init(from dict: [String: Any]) {
         self.init(
             id: dict["id"] as? String ?? "",

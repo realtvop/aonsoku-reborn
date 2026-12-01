@@ -75,6 +75,9 @@ public final class AudioService: NSObject, @unchecked Sendable {
     private var playerItem: AVPlayerItem?
     private var preparedQueueItem: PreparedQueueItem?
     private var currentQueueSong: QueueSong?
+    #if os(iOS)
+    private var lastSuggestedAlbum: String?
+    #endif
     private var preloadRevision = 0
     private var transitionStateSuppressionGeneration: Int?
     private var transitionLoadingWorkItem: DispatchWorkItem?
@@ -963,6 +966,9 @@ public final class AudioService: NSObject, @unchecked Sendable {
             self.currentSourceKind = nil
             self.currentQueueSong = nil
             self.remoteProjection = nil
+            #if os(iOS)
+            self.lastSuggestedAlbum = nil
+            #endif
             self.metadata = AudioMetadata()
             self.loadedDuration = nil
             self.playbackState = .idle
@@ -1923,6 +1929,9 @@ public final class AudioService: NSObject, @unchecked Sendable {
                     self.cancelTransitionStateSuppression()
                     self.endOfStreamTracker.reset()
                     self.scrobbleBuffer.resumeTracking()
+                    #if os(iOS)
+                    self.donatePlayingAlbum()
+                    #endif
                     self.emit(.bufferingChanged(false, requestId: self.currentRequestId))
                     self.emitPlaybackState(.playing)
                 case .paused:
@@ -2607,6 +2616,42 @@ public final class AudioService: NSObject, @unchecked Sendable {
         }
     }
 
+    #if os(iOS)
+    @MainActor
+    public func playSuggestedAlbum(identifier: String?, shuffle: Bool) async -> Bool {
+        guard let identifier, let credentials = KeychainManager.retrieve(),
+              let id = SiriAlbumSuggestions.albumID(for: identifier, credentials: credentials),
+              remoteProjection == nil else { return false }
+
+        let selection = await Task.detached { [databaseManager] () -> (String, [QueueSong])? in
+            let preferences = PreferencesManager(db: databaseManager.dbPool)
+            let settings = preferences.getString(SettingsStore.storageKey)?.data(using: .utf8)
+                .flatMap { try? JSONDecoder().decode(AppSettings.self, from: $0) }
+            let useAlbumCover = settings?.playback.useAlbumCoverForSongs ?? false
+            if let cached = try? AlbumRepository(db: databaseManager.dbPool).getWithSongs(id),
+               !cached.songs.isEmpty {
+                return (cached.album.name, cached.songs.map { $0.toQueueSong(useAlbumCoverForSongs: useAlbumCover) })
+            }
+            guard SiriAlbumSuggestions.matchesCurrentAccount(credentials),
+                  let detail = try? await LiveSubsonicAPI().album(id: id) else { return nil }
+            let songs = detail.songs.filter { !$0.id.isEmpty }.map {
+                QueueSong(song: $0, useAlbumCover: useAlbumCover)
+            }
+            return (detail.album.name, songs)
+        }.value
+        guard let (name, songs) = selection, !songs.isEmpty,
+              SiriAlbumSuggestions.matchesCurrentAccount(credentials),
+              remoteProjection == nil else { return false }
+
+        setContextQueue(
+            songs: shuffle ? songs.shuffled() : songs, currentIndex: 0,
+            sourceId: AudioQueueSource(type: "album", id: id), sourceName: name
+        )
+        if shuffle { markAsShuffled(originalSongs: songs) }
+        return true
+    }
+    #endif
+
     private func playPlaylist(id: String, index: Int, shuffle: Bool) {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self,
@@ -3251,6 +3296,24 @@ public final class AudioService: NSObject, @unchecked Sendable {
         publishStateUpdate()
         NotificationCenter.default.post(name: .aonsokuAudioStateDidChange, object: self)
     }
+
+    #if os(iOS)
+    private func donatePlayingAlbum() {
+        guard remoteProjection == nil else { return }
+        guard let song = currentQueueSong, let albumID = song.albumId, !albumID.isEmpty else {
+            lastSuggestedAlbum = nil
+            return
+        }
+        guard lastSuggestedAlbum != albumID, let credentials = KeychainManager.retrieve() else { return }
+        lastSuggestedAlbum = albumID
+        let startedAt = Date()
+        Task.detached(priority: .utility) { [databaseManager, storage] in
+            await SiriAlbumSuggestions.donate(
+                song: song, startedAt: startedAt, credentials: credentials, db: databaseManager, storage: storage
+            )
+        }
+    }
+    #endif
 
     private func emitProgress() {
         emit(.progress(

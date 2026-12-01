@@ -1036,28 +1036,8 @@ public final class PlayerStore {
     private func queueSong(from song: Song) -> QueueSong? {
         guard !song.id.isEmpty else { return nil }
         songCache[song.id] = song
-        let tags = song.replayGain.map {
-            AudioReplayGain(
-                trackGain: $0.trackGain,
-                trackPeak: $0.trackPeak,
-                albumGain: $0.albumGain,
-                albumPeak: $0.albumPeak
-            )
-        }
-        let coverArt = settings.settings.playback.useAlbumCoverForSongs
-            ? (song.albumId ?? song.coverArt)
-            : song.coverArt
         return QueueSong(
-            id: song.id,
-            title: song.title,
-            artist: song.artistLine,
-            artistId: song.artistId,
-            album: song.album,
-            albumId: song.albumId,
-            duration: Double(song.duration),
-            coverArtId: coverArt,
-            streamUrl: LibraryMediaReference(songID: song.id).urlString,
-            replayGain: tags
+            song: song, useAlbumCover: settings.settings.playback.useAlbumCoverForSongs
         )
     }
 

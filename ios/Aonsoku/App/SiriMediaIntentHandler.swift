@@ -25,6 +25,10 @@ final class SiriMediaIntentHandler: NSObject,
         for intent: INPlayMediaIntent,
         with completion: @escaping ([INPlayMediaMediaItemResolutionResult]) -> Void
     ) {
+        if let album = suggestedAlbum(in: intent) {
+            completion([.success(with: album)])
+            return
+        }
         if let existing = intent.mediaItems, !existing.isEmpty {
             completion(INPlayMediaMediaItemResolutionResult.successes(with: existing))
             return
@@ -83,6 +87,19 @@ final class SiriMediaIntentHandler: NSObject,
         ensureServicesReady { [weak self] in
             guard let self else {
                 completion(INPlayMediaIntentResponse(code: .failure, userActivity: nil))
+                return
+            }
+
+            if let album = self.suggestedAlbum(in: intent) {
+                Task { @MainActor in
+                    let played = await self.services.audio.playSuggestedAlbum(
+                        identifier: album.identifier,
+                        shuffle: intent.playShuffled ?? false
+                    )
+                    completion(INPlayMediaIntentResponse(
+                        code: played ? .success : .failure, userActivity: nil
+                    ))
+                }
                 return
             }
 
@@ -199,6 +216,14 @@ final class SiriMediaIntentHandler: NSObject,
     }
 
     // MARK: - Helpers
+
+    private func suggestedAlbum(in intent: INPlayMediaIntent) -> INMediaItem? {
+        // The system can deliver the album as the container or as a media item.
+        if let container = intent.mediaContainer, container.type == .album {
+            return container
+        }
+        return intent.mediaItems?.first { $0.type == .album && $0.identifier != nil }
+    }
 
     /// Starts `AudioService` on the main thread so `restorePlaybackState()`
     /// completes before reading `fullState()`, and ensures SQLite is ready.

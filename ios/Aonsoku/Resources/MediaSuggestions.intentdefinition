@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>INIntentDefinitionModelVersion</key>
+	<string>1.1</string>
+	<key>INIntentDefinitionNamespace</key>
+	<string>Aonsoku</string>
+	<key>INIntents</key>
+	<array>
+		<dict>
+			<key>INIntentName</key>
+			<string>PlayMedia</string>
+			<key>INIntentClassName</key>
+			<string>INPlayMediaIntent</string>
+			<key>INIntentType</key>
+			<string>System</string>
+			<key>INIntentParameterCombinations</key>
+			<dict>
+				<key>mediaContainer</key>
+				<dict>
+					<key>INIntentParameterCombinationSupportsBackgroundExecution</key>
+					<true/>
+					<key>INIntentParameterCombinationTitle</key>
+					<string>Play ${mediaContainer}</string>
+				</dict>
+			</dict>
+			<key>INIntentCategory</key>
+			<string>system</string>
+			<key>INIntentDomain</key>
+			<string>Media</string>
+			<key>INIntentTitle</key>
+			<string>Play Media</string>
+			<key>INIntentClassPrefix</key>
+			<string>IN</string>
+			<key>INIntentLastParameterTag</key>
+			<integer>17</integer>
+			<key>INIntentParameters</key>
+			<array>
+				<dict>
+					<key>INIntentParameterDisplayName</key>
+					<string>Container</string>
+					<key>INIntentParameterDisplayNameID</key>
+					<string>xdnqvn</string>
+					<key>INIntentParameterDisplayPriority</key>
+					<integer>2</integer>
+					<key>INIntentParameterName</key>
+					<string>mediaContainer</string>
+					<key>INIntentParameterObjectType</key>
+					<string>MediaItem</string>
+					<key>INIntentParameterObjectTypeNamespace</key>
+					<string>System</string>
+					<key>INIntentParameterTag</key>
+					<integer>2</integer>
+					<key>INIntentParameterType</key>
+					<string>Object</string>
+				</dict>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
