@@ -16,6 +16,9 @@ struct PlaylistDetailView: View {
     @State private var isDescriptionExpanded = false
     @State private var headerHeight: CGFloat = 360
     @State private var selection = Set<SongRowTag>()
+    #if os(macOS)
+    @State private var songColumns = MacPlaylistColumns(width: 0)
+    #endif
 
     @Environment(AppModel.self) private var app
     @Environment(FavoritesStore.self) private var favorites
@@ -106,6 +109,11 @@ struct PlaylistDetailView: View {
                 }
             }
             .appSelectableListStyle()
+            #if os(macOS)
+            .onGeometryChange(for: MacPlaylistColumns.self) { geometry in
+                MacPlaylistColumns(width: geometry.size.width - 2 * AppMetrics.macSongListInset)
+            } action: { songColumns = $0 }
+            #endif
             .appSelectionMenu(forSelectionType: SongRowTag.self) { tags in
                 SongSelectionMenuItems(
                     songs: selectedSongs(tags),
@@ -297,16 +305,57 @@ struct PlaylistDetailView: View {
 
     // MARK: - Songs
 
+    #if os(macOS)
+    private var songColumnHeader: some View {
+        MacPlaylistColumnsRow(
+            columns: songColumns,
+            artist: t("table.columns.artist"),
+            album: t("table.columns.album"),
+            plays: t("table.columns.plays"),
+            quality: t("table.columns.quality"),
+            metadataStyle: AnyShapeStyle(.secondary)
+        ) {
+            Text(t("table.columns.title"))
+                .lineLimit(1)
+        } status: {
+            Color.clear
+                .frame(height: 1)
+                .accessibilityHidden(true)
+        } duration: {
+            Text(t("table.columns.duration"))
+                .lineLimit(1)
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(.secondary)
+        .padding(.vertical, AppMetrics.macSongRowContentInset)
+        .padding(.trailing, AppMetrics.iconButton + 4)
+        .listRowInsets(AppMetrics.macSongRowInsets)
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
+        .selectionDisabled()
+        .accessibilityAddTraits(.isHeader)
+    }
+    #endif
+
     @ViewBuilder
     private func songRows(_ playlist: Playlist) -> some View {
         if !songs.isEmpty {
+            #if os(macOS)
+            songColumnHeader
+            let layout = SongRowLayout.macPlaylist(songColumns)
+            let showsDuration = true
+            #else
+            let layout = SongRowLayout.stacked
+            let showsDuration = sizeClass == .regular
+            #endif
             // By position: a playlist can hold the same song twice.
             ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
                 WithPerceptionTracking {
                     let tag = SongRowTag(position: index)
                     SongRow(
                         song: song,
-                        showsDuration: sizeClass == .regular,
+                        layout: layout,
+                        showsDuration: showsDuration,
                         context: isEditable ? .playlist(id: playlist.id, index: index) : .standard,
                         isFirst: index == 0,
                         isLast: index == songs.count - 1,

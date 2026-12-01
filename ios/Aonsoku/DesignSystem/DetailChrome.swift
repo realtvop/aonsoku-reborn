@@ -120,7 +120,7 @@ struct MacArtworkDetailHeader<Cover: View, Details: View, Actions: View>: View {
         let artworkInset: CGFloat = 40
         HStack(alignment: .center, spacing: 28) {
             cover
-                .frame(width: 220, height: 220)
+                .frame(width: 184, height: 184)
                 .shadow(color: .black.opacity(0.28), radius: 12, y: 5)
             VStack(alignment: .leading, spacing: 20) {
                 details

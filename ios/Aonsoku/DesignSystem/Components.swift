@@ -504,6 +504,9 @@ enum SongRowLayout: Equatable {
     /// Beside the title, in a column as wide as given, with the album in
     /// another. For lists wide enough.
     case columns(artistWidth: CGFloat)
+    #if os(macOS)
+    case macPlaylist(MacPlaylistColumns)
+    #endif
 }
 
 /// A song in a list, like the web's mobile song rows: cover or number,
@@ -532,9 +535,8 @@ struct SongRow: View {
     @Environment(\.themeContext) private var theme
     #if os(macOS)
     @Environment(\.backgroundProminence) private var backgroundProminence
-    #else
-    @Environment(\.displayScale) private var displayScale
     #endif
+    @Environment(\.displayScale) private var displayScale
     @Environment(\.appRowsSelectable) private var rowsSelectable
     @State private var isHovered = false
 
@@ -565,19 +567,26 @@ struct SongRow: View {
             }
             #if os(macOS)
             .listRowSeparator(.hidden)
+            .padding(.vertical, AppMetrics.macSongRowContentInset)
+            .overlay(alignment: .bottom) {
+                if rowsSelectable, !isLast, !usesSelectedForeground {
+                    rowSeparator
+                        .padding(.leading, separatorLeadingInset)
+                }
+            }
             .listRowInsets(AppMetrics.macSongRowInsets)
             #else
             .overlay(alignment: .top) {
                 WithPerceptionTracking {
                     if isFirst {
-                        boundarySeparator.offset(y: -4)
+                        rowSeparator.offset(y: -4)
                     }
                 }
             }
             .overlay(alignment: .bottom) {
                 WithPerceptionTracking {
                     if isLast {
-                        boundarySeparator.offset(y: 4)
+                        rowSeparator.offset(y: 4)
                     }
                 }
             }
@@ -621,7 +630,7 @@ struct SongRow: View {
         if rowsSelectable {
             rowContent
                 .padding(.trailing, AppMetrics.iconButton + 4)
-                .frame(minHeight: AppMetrics.touchRowHeight)
+                .frame(minHeight: AppMetrics.selectableSongArtwork)
                 .contentShape(.rect)
         } else {
             Button(action: play) {
@@ -666,6 +675,27 @@ struct SongRow: View {
                     duration.frame(minWidth: 36, alignment: .trailing)
                 }
             }
+        #if os(macOS)
+        case let .macPlaylist(columns):
+            MacPlaylistColumnsRow(
+                columns: columns,
+                artist: song.artistLine,
+                album: song.album,
+                plays: song.playCount?.formatted() ?? "–",
+                quality: Formatters.quality(of: song) ?? "–",
+                metadataStyle: metadataStyle
+            ) {
+                HStack(spacing: 12) {
+                    markedLeadingView
+                    titles
+                }
+            } status: {
+                SongCacheBadge(songId: song.id)
+            } duration: {
+                duration
+            }
+            .font(.footnote)
+        #endif
         }
     }
 
@@ -700,13 +730,21 @@ struct SongRow: View {
         .accessibilityLabel(t("options.play"))
     }
 
-    #if !os(macOS)
-    private var boundarySeparator: some View {
+    private var rowSeparator: some View {
         Rectangle()
             .fill(theme.palette.border)
             .frame(height: 1 / displayScale)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+    }
+
+    #if os(macOS)
+    private var separatorLeadingInset: CGFloat {
+        switch leading {
+        case .artwork: AppMetrics.selectableSongArtwork + 12
+        case .number: 26 + 12
+        case .none: 0
+        }
     }
     #endif
 
@@ -736,6 +774,11 @@ struct SongRow: View {
     }
 
     private var subtitleText: String? {
+        #if os(macOS)
+        if case let .macPlaylist(columns) = layout {
+            return columns.subtitle(album: song.album, artist: song.artistLine)
+        }
+        #endif
         guard layout == .stacked else { return nil }
         switch subtitle {
         case .artist:
@@ -764,7 +807,7 @@ struct SongRow: View {
     private var leadingView: some View {
         switch leading {
         case .artwork:
-            let size = rowsSelectable ? AppMetrics.touchRowHeight : AppMetrics.rowArtwork()
+            let size = rowsSelectable ? AppMetrics.selectableSongArtwork : AppMetrics.rowArtwork()
             SongArtwork(song: song, cornerRadius: Layout.rowArtworkRadius)
                 .frame(width: size, height: size)
                 .overlay {

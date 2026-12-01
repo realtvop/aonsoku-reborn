@@ -681,11 +681,19 @@ enum AppMetrics {
     static let songRowVerticalInset: CGFloat = 4
     #if os(macOS)
     static let macSongListInset: CGFloat = 24
+    static let macSongRowContentInset: CGFloat = 6
     static var macSongRowInsets: EdgeInsets {
-        let inset = songRowVerticalInset
-        return EdgeInsets(top: inset, leading: inset, bottom: inset, trailing: inset)
+        EdgeInsets(top: 0, leading: macSongRowContentInset, bottom: 0, trailing: macSongRowContentInset)
     }
     #endif
+
+    static var selectableSongArtwork: CGFloat {
+        #if os(macOS)
+        40
+        #else
+        touchRowHeight
+        #endif
+    }
 
     static var rowHeight: CGFloat {
         #if os(macOS)

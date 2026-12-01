@@ -653,10 +653,13 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   (`appDraggableSongs`). Inside such a list `SongRow` reads
   `appRowsSelectable`: it leaves clicks and its menu to the list and shows a
   play button and its menu button on hover. Rows and buttons take
-  `AppMetrics` sizes (touch targets on iOS, denser Mac rows). On macOS, song
-  rows omit separators and boundary lines. Selectable song rows use 44pt
-  artwork and 4pt insets on all sides. Album, playlist and artist detail
-  headers use a centered cover and details, 40pt page insets and a cover
+  `AppMetrics` sizes (touch targets on iOS, denser Mac rows). On macOS,
+  selectable song rows use 40pt artwork and 6pt insets on all sides, with
+  thin dividers starting at the title. Playlist headings and rows share the
+  same column layout. Duration stays visible, album and artist move between
+  the subtitle and their own columns as the content widens, and extra-wide
+  lists show plays and audio quality. Album, playlist and artist detail
+  headers use 184pt covers, centered details, 40pt page insets and a cover
   shadow contained inside the header. They keep the cover-tinted band shared
   with iOS. Other library, search and playlist picker
   rows use 34pt thumbnails. Album, playlist and artist tiles show a play
