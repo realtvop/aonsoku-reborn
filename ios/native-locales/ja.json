@@ -95,6 +95,9 @@
       "account": {
         "menu": "Account"
       },
+      "login": {
+        "passwordPlaceholder": "パスワードを入力"
+      },
       "sidebar": {
         "edit": "編集",
         "done": "完了"

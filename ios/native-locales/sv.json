@@ -95,6 +95,9 @@
       "account": {
         "menu": "Account"
       },
+      "login": {
+        "passwordPlaceholder": "Ditt lösenord"
+      },
       "sidebar": {
         "edit": "Redigera",
         "done": "Klar"

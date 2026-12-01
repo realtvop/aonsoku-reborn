@@ -113,7 +113,7 @@ struct LoginView: View {
                                     .onSubmit { focus = .password }
                                 }
                                 LabeledContent(t("login.form.password")) {
-                                    SecureField(t("login.form.password"), text: $password)
+                                    SecureField(t("login.form.password"), text: $password, prompt: passwordPrompt)
                                         .textContentType(.password)
                                         .submitLabel(.go)
                                         .focused($focus, equals: .password)
@@ -171,6 +171,16 @@ struct LoginView: View {
         .frame(maxWidth: .infinity)
         .padding(.top, 12)
         .padding(.bottom, 8)
+    }
+
+    /// iOS shows the field's title as its placeholder. A Mac row hides that
+    /// title beside its own label, which would leave the field blank.
+    private var passwordPrompt: Text? {
+        #if os(macOS)
+        Text(t("native.mac.login.passwordPlaceholder"))
+        #else
+        nil
+        #endif
     }
 
     private var connectButton: some View {

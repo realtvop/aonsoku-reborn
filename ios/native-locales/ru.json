@@ -95,6 +95,9 @@
       "account": {
         "menu": "Account"
       },
+      "login": {
+        "passwordPlaceholder": "Ваш пароль"
+      },
       "sidebar": {
         "edit": "Изменить",
         "done": "Готово"

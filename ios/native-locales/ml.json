@@ -95,6 +95,9 @@
       "account": {
         "menu": "Account"
       },
+      "login": {
+        "passwordPlaceholder": "നിങ്ങളുടെ പാസ്‌വേഡ്"
+      },
       "sidebar": {
         "edit": "എഡിറ്റ് ചെയ്യുക",
         "done": "പൂർത്തിയായി"

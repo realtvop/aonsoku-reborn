@@ -95,6 +95,9 @@
       "account": {
         "menu": "Account"
       },
+      "login": {
+        "passwordPlaceholder": "Şifreniz"
+      },
       "sidebar": {
         "edit": "Düzenle",
         "done": "Bitti"

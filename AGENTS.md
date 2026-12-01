@@ -837,7 +837,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `appSearchableDrawer`, `appSearchField`, `appFilterField`, `appPageToolbar`,
   `appResizableSheet`, `appShelfSnapping`, `AppCarousel`, `appSafeAreaBar`,
   `appStackPage`, `appGroupedFormStyle` (`ThemedForm` draws grouped,
-  and a field in a labeled row hides its own title, on a Mac),
+  and a field in a labeled row hides its own title and ends at the row's
+  trailing edge, on a Mac),
   `appFormFieldLabelHidden` (a field under a header that names it),
   `appPageTabViewStyle`, `appAlwaysEditing`, `Image(platformImage:)` and
   `AppDevice` (device name and platform, whether it is an iPad).

@@ -136,6 +136,9 @@
       "account": {
         "menu": "Account"
       },
+      "login": {
+        "passwordPlaceholder": "Your password"
+      },
       "sidebar": {
         "edit": "Edit",
         "done": "Done"

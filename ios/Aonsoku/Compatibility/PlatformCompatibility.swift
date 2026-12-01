@@ -516,7 +516,8 @@ extension View {
 
     /// Grouped rows like the iOS default, which a Mac form draws as System
     /// Settings does. A Mac text field shows its own title beside it, so a
-    /// field inside a labeled row hides it there.
+    /// field inside a labeled row hides it there, and its text ends at the
+    /// row's trailing edge like every other value.
     func appGroupedFormStyle() -> some View {
         #if os(macOS)
         formStyle(.grouped)
@@ -545,6 +546,7 @@ private struct AppFormRowStyle: LabeledContentStyle {
             Spacer(minLength: 12)
             configuration.content
                 .labelsHidden()
+                .multilineTextAlignment(.trailing)
         }
     }
 }

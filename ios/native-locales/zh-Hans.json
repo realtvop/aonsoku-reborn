@@ -136,6 +136,9 @@
       "account": {
         "menu": "Account"
       },
+      "login": {
+        "passwordPlaceholder": "你的密码"
+      },
       "sidebar": {
         "edit": "编辑",
         "done": "完成"

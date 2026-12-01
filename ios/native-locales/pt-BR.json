@@ -95,6 +95,9 @@
       "account": {
         "menu": "Account"
       },
+      "login": {
+        "passwordPlaceholder": "Sua senha"
+      },
       "sidebar": {
         "edit": "Editar",
         "done": "Concluído"
