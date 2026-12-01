@@ -447,9 +447,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   and explicitly into the native bottom accessory. The system accessory's
   separate hosting tree must not rely on environment injection from inside
   the presentation modifier.
-  The presentation host captures the expanded artwork frame, clipping
-  viewport and compact accessory layout before animating its rendered state.
-  Layout and scroll probes keep reporting live geometry for the settled state.
+  The presentation host captures the compact accessory layout before animating.
+  Opening and settled artwork both use the live expanded frame and clipping
+  viewport, so late layout measurements can retarget the animation.
   Interrupted transitions invalidate older completion callbacks.
   A queue cover that is already offscreen stays hidden throughout collapse
   and reappears only in its settled mini slot.

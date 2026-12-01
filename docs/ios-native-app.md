@@ -469,10 +469,9 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   moves down and becomes transparent in the pill. Cover and container use
   the same zero-bounce settling animation. The last valid native accessory
   frame survives host recycling to keep the compact destination stable.
-  Expansion/collapse captures the expanded artwork frame, clipping viewport
-  and compact accessory layout before animating the host's rendered state.
-  Layout probes and the native List continue reporting geometry for the
-  settled state. Completion tokens discard interrupted
+  Expansion and collapse capture the compact accessory layout. The opening
+  artwork animates to the live expanded frame and clipping viewport, which
+  also drive the settled layout. Completion tokens discard interrupted
   transitions. An offscreen queue cover remains hidden during collapse and
   returns only at the settled mini slot.
   Tapping the handle or the accessibility escape action also collapses it.
