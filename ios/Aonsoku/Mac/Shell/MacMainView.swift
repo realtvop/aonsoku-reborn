@@ -102,25 +102,47 @@ private struct MacSidebarCollapseLock: NSViewRepresentable {
     }
 
     final class SplitViewReader: NSView {
+        private weak var lockedItem: NSSplitViewItem?
+        private var observations: [NSKeyValueObservation] = []
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             keepSidebarOpen()
+            // A new window's split view is set up after this view arrives.
+            DispatchQueue.main.async { [weak self] in self?.keepSidebarOpen() }
         }
 
         func keepSidebarOpen() {
-            guard window != nil else { return }
+            guard window != nil, let sidebar = sidebarItem() else { return }
+            Self.lock(sidebar)
+            guard sidebar !== lockedItem else { return }
+            lockedItem = sidebar
+            // SwiftUI sets the item up again later, as in a window that was
+            // closed and reopened, which allows collapsing once more.
+            let relock: (NSSplitViewItem) -> Void = { item in MainActor.assumeIsolated { Self.lock(item) } }
+            observations = [
+                sidebar.observe(\.canCollapse) { item, _ in relock(item) },
+                sidebar.observe(\.canCollapseFromWindowResize) { item, _ in relock(item) },
+            ]
+        }
+
+        private func sidebarItem() -> NSSplitViewItem? {
             var ancestor = superview
             while let view = ancestor {
                 if let splitView = view as? NSSplitView,
                    let controller = splitView.delegate as? NSSplitViewController,
                    let sidebar = controller.splitViewItems.first(where: { $0.behavior == .sidebar }) {
-                    sidebar.canCollapse = false
-                    sidebar.canCollapseFromWindowResize = false
-                    if sidebar.isCollapsed { sidebar.isCollapsed = false }
-                    return
+                    return sidebar
                 }
                 ancestor = view.superview
             }
+            return nil
+        }
+
+        private static func lock(_ sidebar: NSSplitViewItem) {
+            if sidebar.canCollapse { sidebar.canCollapse = false }
+            if sidebar.canCollapseFromWindowResize { sidebar.canCollapseFromWindowResize = false }
+            if sidebar.isCollapsed { sidebar.isCollapsed = false }
         }
     }
 }
