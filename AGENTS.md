@@ -655,10 +655,13 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   play button and its menu button on hover. Rows and buttons take
   `AppMetrics` sizes (touch targets on iOS, denser Mac rows). On macOS,
   selectable song rows use 40pt artwork and 6pt insets on all sides, with
-  thin dividers starting at the title. Playlist headings and rows share the
-  same column layout. Duration stays visible, album and artist move between
-  the subtitle and their own columns as the content widens, and extra-wide
-  lists show plays and audio quality. Album, playlist and artist detail
+  thin dividers starting at the title. `MacPlaylistColumns` assigns the same
+  tracks to playlist headings and rows. By default, duration stays visible,
+  album and artist move from the subtitle into columns as the content widens,
+  and extra-wide lists also show plays and audio quality. Dragging the leading
+  edge of a metadata column resizes it. The headings' Columns menu overrides
+  visibility or restores the defaults. Widths and visibility are shared across
+  playlists via `mac.playlist.columns.v1`. Album, playlist and artist detail
   headers use 184pt covers, centered details, 40pt page insets and a cover
   shadow contained inside the header. They keep the cover-tinted band shared
   with iOS. Other library, search and playlist picker

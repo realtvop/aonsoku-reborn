@@ -677,27 +677,35 @@ struct SongRow: View {
             }
         #if os(macOS)
         case let .macPlaylist(columns):
-            MacPlaylistColumnsRow(
-                columns: columns,
-                artist: song.artistLine,
-                album: song.album,
-                plays: song.playCount?.formatted() ?? "–",
-                quality: Formatters.quality(of: song) ?? "–",
-                metadataStyle: metadataStyle
-            ) {
+            MacPlaylistColumnsRow(columns: columns) {
                 HStack(spacing: 12) {
                     markedLeadingView
                     titles
                 }
+            } cell: { column in
+                Text(playlistColumnText(column))
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(metadataStyle)
+                    .lineLimit(1)
             } status: {
                 SongCacheBadge(songId: song.id)
-            } duration: {
-                duration
             }
-            .font(.footnote)
         #endif
         }
     }
+
+    #if os(macOS)
+    private func playlistColumnText(_ column: MacPlaylistColumn) -> String {
+        switch column {
+        case .artist: song.artistLine
+        case .album: song.album
+        case .plays: song.playCount?.formatted() ?? "–"
+        case .quality: Formatters.quality(of: song) ?? "–"
+        case .duration: Formatters.clock(TimeInterval(song.duration))
+        }
+    }
+    #endif
 
     private func column(_ text: String) -> some View {
         Text(text)

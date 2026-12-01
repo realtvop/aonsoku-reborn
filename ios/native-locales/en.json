@@ -126,6 +126,11 @@
       "downloadsDescription": "Tailscale downloads require Aonsoku to keep running. If iOS suspends the app, reopen it to continue downloading."
     },
     "mac": {
+      "playlist": {
+        "columns": "Columns",
+        "resizeColumn": "Resize {{column}}",
+        "resetColumns": "Reset Columns"
+      },
       "navigation": {
         "forward": "Forward"
       },
