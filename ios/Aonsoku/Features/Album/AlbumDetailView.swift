@@ -255,7 +255,7 @@ struct AlbumDetailView: View {
         HStack(spacing: 5) {
             if let genre = album.primaryGenre {
                 Button {
-                    router.navigate(to: .albums(.byGenre(genre)))
+                    router.navigate(to: .albums(AlbumListQuery(filter: .byGenre(genre))))
                 } label: {
                     Text(genre.uppercased(with: locale))
                         .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 6, style: .continuous))

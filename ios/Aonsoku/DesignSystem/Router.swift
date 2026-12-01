@@ -98,7 +98,7 @@ enum AppRoute: Hashable {
     case album(id: String, preview: Album?)
     case artist(id: String, name: String)
     case playlist(id: String)
-    case albums(AlbumListFilter)
+    case albums(AlbumListQuery)
     case songs(SongListQuery)
     case artists
     case playlists
@@ -514,8 +514,8 @@ struct RouteView: View {
                 ArtistDetailView(artistId: id, name: name)
             case let .playlist(id):
                 PlaylistDetailView(playlistId: id)
-            case let .albums(filter):
-                AlbumsListView(filter: filter)
+            case let .albums(query):
+                AlbumsListView(query: query)
             case let .songs(query):
                 SongsListView(query: query)
             case .artists:

@@ -198,7 +198,7 @@ private struct MacSectionRoot: View {
         switch section {
         case .home: HomeView()
         case .search: SearchView()
-        case .albums: AlbumsListView(filter: AlbumListPreference.load(app.services.preferences))
+        case .albums: AlbumsListView(query: AlbumListPreference.load(app.services.preferences))
         case .artists: ArtistsListView()
         case .songs: SongsListView(query: SongListPreference.load(app.services.preferences))
         case .favorites: FavoritesView()

@@ -119,7 +119,7 @@ struct SongInfoView: View {
         ForEach(genres, id: \.self) { genre in
             WithPerceptionTracking {
                 link(t("table.columns.genres"), genre) {
-                    router.navigate(to: .albums(.byGenre(genre)))
+                    router.navigate(to: .albums(AlbumListQuery(filter: .byGenre(genre))))
                 }
             }
         }

@@ -63,7 +63,7 @@ struct ArtistDetailView: View {
     }
 
     private var discographyRoute: AppRoute {
-        .albums(.discography(artistId: artistId))
+        .albums(AlbumListQuery(filter: .discography(artistId: artistId)))
     }
 
     var body: some View {

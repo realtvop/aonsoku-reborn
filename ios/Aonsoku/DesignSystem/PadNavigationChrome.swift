@@ -65,7 +65,7 @@ extension AppRoute {
         case let .album(_, preview): preview?.name ?? t("album.headline")
         case let .artist(_, name): name.isEmpty ? t("artist.headline") : name
         case let .playlist(id): playlists.first { $0.id == id }?.name ?? t("playlist.headline")
-        case let .albums(filter): filter.pageTitle(t)
+        case let .albums(query): query.filter.pageTitle(t)
         case let .songs(query): query.pageTitle(t)
         case .artists: t("sidebar.artists")
         case .playlists: t("sidebar.playlists")

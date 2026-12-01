@@ -103,7 +103,10 @@ struct SearchView: View {
                             }
                         }
                     } header: {
-                        resultsHeader(t("sidebar.albums"), route: .albums(.search(query)))
+                        resultsHeader(
+                            t("sidebar.albums"),
+                            route: .albums(AlbumListQuery(filter: .search(query)))
+                        )
                     }
                 }
                 if !results.songs.isEmpty {

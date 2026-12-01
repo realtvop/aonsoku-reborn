@@ -50,8 +50,11 @@ struct HomeView: View {
                                     HomeSkeleton(showCarousel: false, shelfCount: 1)
                                 } else if !albums.isEmpty {
                                     VStack(alignment: .leading, spacing: 12) {
-                                        SectionHeader(title: t(section.titleKey), route: .albums(section.listFilter))
-                                            .pageMargins()
+                                        SectionHeader(
+                                            title: t(section.titleKey),
+                                            route: .albums(AlbumListQuery(filter: section.listFilter))
+                                        )
+                                        .pageMargins()
                                         HomeShelf(items: albums) { album in
                                             WithPerceptionTracking {
                                                 AlbumTile(album: album)
