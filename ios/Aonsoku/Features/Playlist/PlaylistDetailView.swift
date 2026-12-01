@@ -110,9 +110,10 @@ struct PlaylistDetailView: View {
             }
             .appSelectableListStyle()
             #if os(macOS)
-            .onGeometryChange(for: MacPlaylistColumns.self) { geometry in
-                MacPlaylistColumns(width: geometry.size.width - 2 * AppMetrics.macSongListInset)
-            } action: { songColumns = $0 }
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
+                let columns = MacPlaylistColumns(width: width - 2 * AppMetrics.macSongListInset)
+                if songColumns != columns { songColumns = columns }
+            }
             #endif
             .appSelectionMenu(forSelectionType: SongRowTag.self) { tags in
                 SongSelectionMenuItems(

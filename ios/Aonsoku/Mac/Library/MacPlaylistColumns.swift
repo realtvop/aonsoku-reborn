@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Measures the playlist's content column, independently of the sidebar.
-struct MacPlaylistColumns: Equatable, Sendable {
+struct MacPlaylistColumns: Equatable {
     let artistWidth: CGFloat?
     let albumWidth: CGFloat?
     let showsPlaybackDetails: Bool
