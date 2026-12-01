@@ -5,6 +5,7 @@ import SwiftUI
 nonisolated struct MiniPlayerLayout {
     let compactProgress: CGFloat
 
+    static let contentHeight: CGFloat = 36
     static let artworkCornerRadius: CGFloat = 4.5
 
     var artworkSide: CGFloat { 30 - 6 * compactProgress }

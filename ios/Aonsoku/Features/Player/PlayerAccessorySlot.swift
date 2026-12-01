@@ -26,7 +26,7 @@ struct PlayerAccessorySlot: View {
     private func slot(isInline: Bool?) -> some View {
         WithPerceptionTracking {
             Color.clear
-                .frame(height: 36)
+                .frame(height: MiniPlayerLayout.contentHeight)
                 .background {
                     WithPerceptionTracking {
                         PlayerAccessoryLayoutReader(
@@ -104,7 +104,7 @@ final class PlayerAccessoryMarkerView: UIView {
     private var startProgress: CGFloat = 0
 
     override var intrinsicContentSize: CGSize {
-        CGSize(width: UIView.noIntrinsicMetric, height: 36)
+        CGSize(width: UIView.noIntrinsicMetric, height: MiniPlayerLayout.contentHeight)
     }
 
     init(
@@ -200,6 +200,9 @@ final class PlayerAccessoryMarkerView: UIView {
             let fraction = min(max((frame.width - startWidth) / distance, 0), 1)
             progress = startProgress + (targetProgress - startProgress) * fraction
         }
+        // UIKit can give its direct accessory content view the entire host height.
+        let contentHeight = min(frame.height, MiniPlayerLayout.contentHeight)
+        frame = frame.insetBy(dx: 0, dy: (frame.height - contentHeight) / 2)
         let layout = PlayerAccessoryLayout(frame: frame, compactProgress: progress)
         guard needsReport || layout != lastLayout else { return }
         needsReport = false

@@ -113,7 +113,10 @@ private struct PadNavigationChromeHost: ViewModifier {
         content
             .environment(chrome)
             .appOnChange(of: sizeClass, initial: true) { _, sizeClass in
-                let isPadRegular = UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular
+                guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+                // The UIKit tab controller publishes its own layout on iOS 26.
+                if #available(iOS 26, *) { return }
+                let isPadRegular = sizeClass == .regular
                 chrome.isPadRegular = isPadRegular
                 if !isPadRegular {
                     if chrome.isSidebarShown { chrome.isSidebarShown = false }

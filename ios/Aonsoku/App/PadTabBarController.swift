@@ -541,8 +541,10 @@ struct PadTabBarController: UIViewControllerRepresentable {
 
         private func publishSidebarStateAfterUpdate(in controller: UITabBarController) {
             let selection = configuration.selectedTab
-            let needsSelection = !isCompact(in: controller) && visibleSelection(selection, in: controller) != selection
-            guard needsSelection || configuration.padChrome.isSidebarShown != isSidebarShown(in: controller) else {
+            let regular = !isCompact(in: controller)
+            let needsSelection = regular && visibleSelection(selection, in: controller) != selection
+            guard needsSelection || configuration.padChrome.isPadRegular != regular
+                || configuration.padChrome.isSidebarShown != isSidebarShown(in: controller) else {
                 return
             }
             // UIKit is already synchronized. Publish to SwiftUI after its update pass.
@@ -556,10 +558,14 @@ struct PadTabBarController: UIViewControllerRepresentable {
         }
 
         private func publishSidebarState(in controller: UITabBarController) {
+            let regular = !isCompact(in: controller)
+            if configuration.padChrome.isPadRegular != regular { configuration.padChrome.isPadRegular = regular }
             let shown = isSidebarShown(in: controller)
             if configuration.padChrome.isSidebarShown != shown { configuration.padChrome.isSidebarShown = shown }
             if router.isSidebarShown != shown { router.isSidebarShown = shown }
-            if shown, configuration.padChrome.homeScrollOffset != 0 { configuration.padChrome.homeScrollOffset = 0 }
+            if shown || !regular, configuration.padChrome.homeScrollOffset != 0 {
+                configuration.padChrome.homeScrollOffset = 0
+            }
         }
 
         private func publishSelection(from selection: AppTab, in controller: UITabBarController) {

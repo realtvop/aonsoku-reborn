@@ -373,7 +373,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   and removes the accessory in regular width, without adding non-tab child
   `UIHostingController`s to `UITabBarController`; horizontal size-class and
   sidebar-visibility transitions defer synchronization to a main-actor task.
-  The UIKit marker reads its placement from UIKit view traits.
+  The UIKit controller also publishes its current width layout through
+  `PadNavigationChromeState`, so page clearance follows the accessory switch.
+  The UIKit marker reads its placement from UIKit view traits and centers at
+  most 36pt of mini-player content inside the measured accessory frame.
   `PadPlayerBarLayout`
   is the bar's only geometry source: the bar and the presentation host's
   compact artwork frame both read it, never a measured view.
