@@ -98,7 +98,7 @@ struct SearchView: View {
                     Section {
                         ForEach(results.albums) { album in
                             WithPerceptionTracking {
-                                AlbumResultRow(album: album)
+                                AlbumRow(album: album, namesKind: true)
                                     .themedRow(plain: true)
                             }
                         }
@@ -250,48 +250,6 @@ private struct BrowseGenres: View {
                     }
                     .prefix(12)
                 )
-            }
-        }
-    }
-}
-
-/// An album in the results: cover, title, and "Album · Artist".
-private struct AlbumResultRow: View {
-    let album: Album
-
-    @Environment(Localizer.self) private var t
-
-    var body: some View {
-        WithPerceptionTracking {
-            let artworkSize = AppMetrics.rowArtwork()
-            NavigationLink(value: AppRoute.album(album)) {
-                HStack(spacing: 12) {
-                    ArtworkImage(id: album.coverArt, size: .small, cornerRadius: Layout.rowArtworkRadius)
-                        .detailZoomSource(.album(album.id), cornerRadius: Layout.rowArtworkRadius)
-                        .frame(width: artworkSize, height: artworkSize)
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 4) {
-                            Text(album.name)
-                                .font(.callout.weight(.medium))
-                                .lineLimit(1)
-                            if album.explicitStatus == .explicit {
-                                ExplicitBadge()
-                            }
-                        }
-                        HStack(spacing: 4) {
-                            Text("\(t("album.headline")) · \(album.artistLine)")
-                                .lineLimit(1)
-                            AlbumCacheBadge(albumId: album.id)
-                        }
-                        .font(.footnote)
-                        .themeForeground(.mutedForeground)
-                    }
-                }
-            }
-            .listRowSeparator(.hidden)
-            .compactRowInsets(vertical: 4)
-            .contextMenu {
-                AlbumMenuItems(album: album)
             }
         }
     }

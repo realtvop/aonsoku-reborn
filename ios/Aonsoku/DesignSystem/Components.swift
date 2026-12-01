@@ -224,11 +224,70 @@ struct AlbumTile: View {
         }
     }
 
-    private var captionText: String {
-        switch caption {
+    private var captionText: String { caption.text(for: album) }
+}
+
+extension AlbumTile.Caption {
+    func text(for album: Album) -> String {
+        switch self {
         case .artist: album.artistLine
         case .year: album.year.map(String.init) ?? album.artistLine
         }
+    }
+}
+
+/// An album in a list: cover, title, and its artist or year.
+struct AlbumRow: View {
+    let album: Album
+    var caption: AlbumTile.Caption = .artist
+    /// Says that it is an album, among results of every kind.
+    var namesKind = false
+
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            let artworkSize = AppMetrics.rowArtwork()
+            AlbumNavigationLink(album: album) {
+                HStack(spacing: 12) {
+                    ArtworkImage(id: album.coverArt, size: .small, cornerRadius: Layout.rowArtworkRadius)
+                        .detailZoomSource(.album(album.id), cornerRadius: Layout.rowArtworkRadius)
+                        .frame(width: artworkSize, height: artworkSize)
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 4) {
+                            Text(album.name)
+                                .font(.callout.weight(.medium))
+                                .lineLimit(1)
+                            if album.explicitStatus == .explicit {
+                                ExplicitBadge()
+                            }
+                        }
+                        HStack(spacing: 4) {
+                            Text(captionText)
+                                .lineLimit(1)
+                            AlbumCacheBadge(albumId: album.id)
+                        }
+                        .font(.footnote)
+                        .themeForeground(.mutedForeground)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+            }
+            #if os(macOS)
+            .buttonStyle(.plain)
+            #endif
+            .listRowSeparator(.hidden)
+            .compactRowInsets(vertical: 4)
+            .contextMenu {
+                AlbumMenuItems(album: album)
+            }
+        }
+    }
+
+    private var captionText: String {
+        let text = caption.text(for: album)
+        return namesKind ? "\(t("album.headline")) · \(text)" : text
     }
 }
 
