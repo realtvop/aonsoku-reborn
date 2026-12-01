@@ -585,7 +585,7 @@ struct SongRow: View {
             .modifier(RowContextMenu(isEnabled: !rowsSelectable) {
                 SongMenuItems(song: song, context: context)
             })
-            .swipeActions(edge: .leading) {
+            .swipeActions(edge: .leading, allowsFullSwipe: false) {
                 EnqueueSwipeActions(songs: [song])
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
