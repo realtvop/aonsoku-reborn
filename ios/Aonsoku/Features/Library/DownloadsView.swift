@@ -177,16 +177,22 @@ private struct DownloadedSongs: View {
                     }
                     ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
                         WithPerceptionTracking {
-                            SongRow(song: song, isFirst: index == 0, isLast: index == songs.count - 1) {
+                            let tag = SongRowTag(position: index)
+                            SongRow(
+                                song: song,
+                                isFirst: index == 0,
+                                isLast: index == songs.count - 1,
+                                isSelected: selection.contains(tag)
+                            ) {
                                 player.play(songs, startingAt: index, sourceName: title)
                             }
                             .themedRow(plain: true)
-                            .tag(SongRowTag(position: index))
+                            .tag(tag)
                         }
                     }
                 }
-                .padSidebarPageHeading(title, keepsTitle: true)
                 .appSelectableListStyle()
+                .padSidebarPageHeading(title, keepsTitle: true)
                 .appSelectionMenu(forSelectionType: SongRowTag.self) { tags in
                     SongSelectionMenuItems(songs: Self.songs(songs, at: tags)) {
                         if let first = tags.map(\.position).min() {

@@ -46,11 +46,12 @@ private struct CompactRowInsetsModifier: ViewModifier {
     let trailingInset: CGFloat
 
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.appListHorizontalInset) private var listInset
     @Environment(\.letterIndexInset) private var letterIndexInset
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            let margin = Layout.margin(sizeClass)
+            let margin = Layout.margin(sizeClass) - listInset
             let trailing = margin - trailingInset + letterIndexInset
             content.listRowInsets(EdgeInsets(top: vertical, leading: margin, bottom: vertical, trailing: trailing))
         }
@@ -59,10 +60,11 @@ private struct CompactRowInsetsModifier: ViewModifier {
 
 private struct PageMarginsModifier: ViewModifier {
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.appListHorizontalInset) private var listInset
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            content.padding(.horizontal, Layout.margin(sizeClass))
+            content.padding(.horizontal, Layout.margin(sizeClass) - listInset)
         }
     }
 }
@@ -520,6 +522,7 @@ struct SongRow: View {
     var context: SongMenuContext = .standard
     var isFirst = false
     var isLast = false
+    var isSelected = false
     let play: () -> Void
 
     @Environment(PlayerStore.self) private var player
@@ -550,6 +553,7 @@ struct SongRow: View {
                         .foregroundStyle(metadataStyle)
                         .frame(width: 28, height: 28)
                 }
+                .appButtonMenu()
                 .buttonStyle(.borderless)
                 .menuIndicator(.hidden)
                 .opacity(rowsSelectable && !isHovered ? 0 : 1)
@@ -581,7 +585,7 @@ struct SongRow: View {
             .listRowSeparatorTint(theme.palette.border)
             .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
             #endif
-            .compactRowInsets(vertical: 4, trailingInset: 8)
+            .compactRowInsets(vertical: AppMetrics.songRowVerticalInset, trailingInset: 8)
             .modifier(RowContextMenu(isEnabled: !rowsSelectable) {
                 SongMenuItems(song: song, context: context)
             })
@@ -616,7 +620,7 @@ struct SongRow: View {
         if rowsSelectable {
             rowContent
                 .padding(.trailing, AppMetrics.iconButton + 4)
-                .frame(minHeight: AppMetrics.rowHeight)
+                .frame(minHeight: AppMetrics.touchRowHeight)
                 .contentShape(.rect)
         } else {
             Button(action: play) {
@@ -709,24 +713,24 @@ struct SongRow: View {
         player.currentSong?.id == song.id
     }
 
-    private var hasProminentSelection: Bool {
+    private var usesSelectedForeground: Bool {
         #if os(macOS)
-        backgroundProminence == .increased
+        isSelected || backgroundProminence == .increased
         #else
         false
         #endif
     }
 
     private var metadataStyle: AnyShapeStyle {
-        hasProminentSelection ? AnyShapeStyle(.primary) : AnyShapeStyle(theme.palette.mutedForeground)
+        usesSelectedForeground ? AnyShapeStyle(Color.primary) : AnyShapeStyle(theme.palette.mutedForeground)
     }
 
     private var playbackStyle: AnyShapeStyle {
-        hasProminentSelection ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint)
+        usesSelectedForeground ? AnyShapeStyle(Color.primary) : AnyShapeStyle(.tint)
     }
 
     private var titleStyle: AnyShapeStyle {
-        if hasProminentSelection { return AnyShapeStyle(.primary) }
+        if usesSelectedForeground { return AnyShapeStyle(Color.primary) }
         return isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary)
     }
 
@@ -759,7 +763,7 @@ struct SongRow: View {
     private var leadingView: some View {
         switch leading {
         case .artwork:
-            let size = AppMetrics.rowArtwork()
+            let size = rowsSelectable ? AppMetrics.touchRowHeight : AppMetrics.rowArtwork()
             SongArtwork(song: song, cornerRadius: Layout.rowArtworkRadius)
                 .frame(width: size, height: size)
                 .overlay {

@@ -303,17 +303,19 @@ struct PlaylistDetailView: View {
             // By position: a playlist can hold the same song twice.
             ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
                 WithPerceptionTracking {
+                    let tag = SongRowTag(position: index)
                     SongRow(
                         song: song,
                         showsDuration: sizeClass == .regular,
                         context: isEditable ? .playlist(id: playlist.id, index: index) : .standard,
                         isFirst: index == 0,
-                        isLast: index == songs.count - 1
+                        isLast: index == songs.count - 1,
+                        isSelected: selection.contains(tag)
                     ) {
                         play(playlist, startingAt: index, shuffle: false)
                     }
                     .listRowBackground(Color.clear)
-                    .tag(SongRowTag(position: index))
+                    .tag(tag)
                 }
             }
         } else {
@@ -364,7 +366,7 @@ struct PlaylistDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 8)
                 .padding(.bottom, 24)
-                .listRowInsets(EdgeInsets(top: 0, leading: margin, bottom: 0, trailing: margin))
+                .compactRowInsets(vertical: 0)
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
         }

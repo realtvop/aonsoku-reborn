@@ -641,10 +641,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   selected are the player bar's room, and it has no system stripes, which would
   cover the theme's page color.
   Other song lists are an `AppList` with a selection, which only a Mac uses, and rows
-  tagged by `SongRowTag` position. Both use the Mac's inset style for rounded
-  selection highlights over transparent unselected rows. A click selects,
-  a double-click or Return plays from the first selected row and the
-  right-click menu is `SongSelectionMenuItems` (Play, then the song's own
+  tagged by `SongRowTag` position. Both use iPad-height song rows and inset
+  their rounded selection highlights from the page edges. Unselected rows
+  are transparent, and selected songs use the system foreground for text and
+  controls. A click selects. A double-click or Return plays from the first
+  selected row. The right-click menu is `SongSelectionMenuItems` (Play, then the song's own
   menu for one song, or Play Next, Add to Queue, Add to Playlist, Like and
   Download for several), all through `appSelectionMenu`. Delete removes the
   selection from the user's own playlist, after the usual confirmation, or
@@ -653,11 +654,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `appRowsSelectable`: it leaves clicks and its menu to the list and shows a
   play button and its menu button on hover. Rows and buttons take
   `AppMetrics` sizes (touch targets on iOS, denser Mac rows). On macOS, song
-  rows omit separators and boundary lines. Library, search and playlist picker
-  rows use 34pt thumbnails and 4pt vertical insets with transparent unselected
-  rows. Song and queue text uses system foreground styling on emphasized
-  selections. Album, playlist and artist tiles show a play button on hover
-  (`appHoverPlayButton`), and
+  rows omit separators and boundary lines. Selectable song rows use 44pt
+  artwork and 4pt vertical insets. Other library, search and playlist picker
+  rows use 34pt thumbnails. Album, playlist and artist tiles show a play
+  button on hover (`appHoverPlayButton`), and
   horizontal shelves get hover paging buttons (`appShelfPaging`), since a mouse
   wheel scrolls only vertically. Shelves do not snap on a Mac (`appShelfSnapping`):
   in macOS 27 one inside a `List` that snaps and was paged by code crashes when its

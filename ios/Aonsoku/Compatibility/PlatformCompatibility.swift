@@ -580,6 +580,7 @@ extension EnvironmentValues {
     /// True inside a list whose rows a Mac user selects. Its rows then leave
     /// clicks, menus and the primary action to the list.
     @Entry var appRowsSelectable = false
+    @Entry var appListHorizontalInset: CGFloat = 0
 }
 
 /// The `List` of a page in the main window, with the player bar's room at its
@@ -627,10 +628,12 @@ extension AppList where Selection == Never {
 }
 
 extension View {
-    /// Insets the system's rounded row selection on a Mac.
+    /// Brings the Mac's rounded selection in to the page's row margins.
     func appSelectableListStyle() -> some View {
         #if os(macOS)
         listStyle(.inset)
+            .environment(\.appListHorizontalInset, AppMetrics.macSongListInset)
+            .padding(.horizontal, AppMetrics.macSongListInset)
         #else
         listStyle(.plain)
         #endif
@@ -674,15 +677,21 @@ extension View {
 /// Sizes that follow the pointing device: touch targets on iOS, the denser
 /// rows and buttons of a Mac list.
 enum AppMetrics {
+    static let touchRowHeight: CGFloat = 44
+    static let songRowVerticalInset: CGFloat = 4
+    #if os(macOS)
+    static let macSongListInset: CGFloat = 24
+    #endif
+
     static var rowHeight: CGFloat {
         #if os(macOS)
         32
         #else
-        44
+        touchRowHeight
         #endif
     }
 
-    static func rowArtwork(mobileSize: CGFloat = 44) -> CGFloat {
+    static func rowArtwork(mobileSize: CGFloat = touchRowHeight) -> CGFloat {
         #if os(macOS)
         34
         #else

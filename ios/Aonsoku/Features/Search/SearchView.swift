@@ -113,13 +113,15 @@ struct SearchView: View {
                     Section {
                         ForEach(Array(results.songs.enumerated()), id: \.element.id) { index, song in
                             WithPerceptionTracking {
+                                let tag = SongRowTag(position: index)
                                 SongResultRow(
                                     song: song,
                                     isFirst: index == 0,
-                                    isLast: index == results.songs.count - 1
+                                    isLast: index == results.songs.count - 1,
+                                    isSelected: selection.contains(tag)
                                 )
                                     .themedRow(plain: true)
-                                    .tag(SongRowTag(position: index))
+                                    .tag(tag)
                             }
                         }
                     } header: {
@@ -263,12 +265,13 @@ private struct SongResultRow: View {
     let song: Song
     var isFirst = false
     var isLast = false
+    var isSelected = false
 
     @Environment(PlayerStore.self) private var player
 
     var body: some View {
         WithPerceptionTracking {
-            SongRow(song: song, isFirst: isFirst, isLast: isLast) {
+            SongRow(song: song, isFirst: isFirst, isLast: isLast, isSelected: isSelected) {
                 player.play(song: song)
             }
         }

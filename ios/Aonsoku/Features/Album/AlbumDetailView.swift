@@ -174,7 +174,7 @@ struct AlbumDetailView: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 220, alignment: .bottomLeading)
             }
-            .padding(.horizontal, 32)
+            .pageMargins()
             .padding(.top, 12)
         } else {
             VStack(spacing: 0) {
@@ -330,18 +330,20 @@ struct AlbumDetailView: View {
                     }
                     ForEach(disc.tracks) { track in
                         WithPerceptionTracking {
+                            let tag = SongRowTag(position: track.index)
                             SongRow(
                                 song: track.song,
                                 leading: .number(numbersTracks ? track.song.track : track.index + 1),
                                 subtitle: track.song.artistLine == album.artistLine ? .none : .artist,
                                 context: .album,
                                 isFirst: track.index == 0,
-                                isLast: track.index == songs.count - 1
+                                isLast: track.index == songs.count - 1,
+                                isSelected: selection.contains(tag)
                             ) {
                                 play(album, startingAt: track.index, shuffle: false)
                             }
                             .listRowBackground(Color.clear)
-                            .tag(SongRowTag(position: track.index))
+                            .tag(tag)
                         }
                     }
                 }

@@ -64,6 +64,7 @@ struct SongCollectionView<Empty: View>: View {
         } primaryAction: { tags in
             playFirst(of: tags)
         }
+        .padding(.horizontal, AppMetrics.macSongListInset)
     }
 
     // MARK: Columns
@@ -71,7 +72,7 @@ struct SongCollectionView<Empty: View>: View {
     @TableColumnBuilder<MacSongRow, MacSongOrder>
     private var titleColumns: some TableColumnContent<MacSongRow, MacSongOrder> {
         TableColumn(t("table.columns.title"), sortUsing: MacSongOrder(.title)) { row in
-            MacSongTitleCell(song: row.song) {
+            MacSongTitleCell(song: row.song, isSelected: selection.contains(row.id)) {
                 collection.loadMoreIfNeeded(currentItem: row.song)
             }
         }
@@ -107,7 +108,7 @@ struct SongCollectionView<Empty: View>: View {
         .width(min: 60, ideal: 110)
 
         TableColumn(t("table.columns.favorite"), sortUsing: MacSongOrder(.favorite)) { row in
-            MacSongFavoriteCell(song: row.song)
+            MacSongFavoriteCell(song: row.song, isSelected: selection.contains(row.id))
         }
         .width(min: 40, ideal: 66, max: 110)
         .alignment(.center)
@@ -207,6 +208,7 @@ private struct MacSongOrder: SortComparator {
 /// The title, with the song's menu at the column's end.
 private struct MacSongTitleCell: View {
     let song: Song?
+    let isSelected: Bool
     let loadMore: () -> Void
 
     @Environment(PlayerStore.self) private var player
@@ -231,6 +233,7 @@ private struct MacSongTitleCell: View {
                     Spacer(minLength: 4)
                     menu(for: song)
                 }
+                .frame(minHeight: AppMetrics.touchRowHeight + 2 * AppMetrics.songRowVerticalInset)
                 .onAppear { loadMore() }
             }
         }
@@ -257,7 +260,7 @@ private struct MacSongTitleCell: View {
 
     /// The accent color would not show on a selected row.
     private var accentStyle: AnyShapeStyle {
-        backgroundProminence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint)
+        isSelected || backgroundProminence == .increased ? AnyShapeStyle(Color.primary) : AnyShapeStyle(.tint)
     }
 }
 
@@ -299,6 +302,7 @@ private struct MacSongNumberCell: View {
 /// A favorite's heart. Pointing at the cell shows one to click for other songs.
 private struct MacSongFavoriteCell: View {
     let song: Song?
+    let isSelected: Bool
 
     @Environment(FavoritesStore.self) private var favorites
     @Environment(Localizer.self) private var t
@@ -328,7 +332,8 @@ private struct MacSongFavoriteCell: View {
     }
 
     private func style(isFavorite: Bool) -> AnyShapeStyle {
+        if isSelected || backgroundProminence == .increased { return AnyShapeStyle(Color.primary) }
         guard isFavorite else { return AnyShapeStyle(.secondary) }
-        return backgroundProminence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint)
+        return AnyShapeStyle(.tint)
     }
 }
