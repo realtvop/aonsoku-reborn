@@ -78,6 +78,16 @@ enum MacSnapshotScript {
             await driver.select(.search)
             driver.router.searchText = "glass"
         },
+        // Esc empties the field, as it does the toolbar's filter fields.
+        .init(name: "search-cleared") { driver in
+            driver.router.focusSearch()
+            _ = await driver.waitUntil(timeout: .seconds(3)) { driver.mainWindow?.firstResponder is NSText }
+            driver.note("search '\(driver.router.searchText)'")
+            driver.press("\u{1B}", keyCode: 53)
+            try? await Task.sleep(for: .milliseconds(800))
+            driver.note("search after escape '\(driver.router.searchText)'")
+            driver.noteFirstResponder()
+        },
         .init(name: "album") { driver in
             driver.router.searchText = ""
             await driver.select(.albums)

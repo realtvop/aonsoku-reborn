@@ -29,6 +29,10 @@ struct FullWidthSearchBar: View {
                     .submitLabel(.search)
                     .onSubmit(onSubmit)
                     .accessibilityLabel(prompt)
+                    #if os(macOS)
+                    // As in the toolbar's filter fields, Esc clears the text.
+                    .onExitCommand { text = "" }
+                    #endif
                 if !text.isEmpty {
                     Button {
                         text = ""
