@@ -565,6 +565,7 @@ struct SongRow: View {
             }
             #if os(macOS)
             .listRowSeparator(.hidden)
+            .listRowInsets(AppMetrics.macSongRowInsets)
             #else
             .overlay(alignment: .top) {
                 WithPerceptionTracking {
@@ -584,8 +585,8 @@ struct SongRow: View {
             .listRowSeparator(isFirst ? .hidden : .automatic, edges: .top)
             .listRowSeparatorTint(theme.palette.border)
             .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
-            #endif
             .compactRowInsets(vertical: AppMetrics.songRowVerticalInset, trailingInset: 8)
+            #endif
             .modifier(RowContextMenu(isEnabled: !rowsSelectable) {
                 SongMenuItems(song: song, context: context)
             })

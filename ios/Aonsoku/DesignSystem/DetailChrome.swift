@@ -27,6 +27,15 @@ struct DetailHeader<Cover: View, Subtitle: View, Actions: View>: View {
         WithPerceptionTracking {
             let isDark = theme.palette.isDark
             Group {
+                #if os(macOS)
+                MacArtworkDetailHeader {
+                    cover
+                } details: {
+                    texts(alignment: .leading, isDark: isDark)
+                } actions: {
+                    actions
+                }
+                #else
                 if sizeClass == .regular {
                     HStack(alignment: .bottom, spacing: 28) {
                         framedCover(side: 220)
@@ -45,9 +54,12 @@ struct DetailHeader<Cover: View, Subtitle: View, Actions: View>: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
                 }
+                #endif
             }
+            #if !os(macOS)
             .pageMargins()
             .padding(.bottom, sizeClass == .regular ? 16 : 8)
+            #endif
             .foregroundStyle(isDark ? Color.white : Color.black)
             .environment(\.colorScheme, isDark ? .dark : .light)
             .background {
@@ -94,6 +106,33 @@ struct DetailHeader<Cover: View, Subtitle: View, Actions: View>: View {
         }
     }
 }
+
+#if os(macOS)
+/// Reserves the cover's shadow inside the header's scroll content.
+struct MacArtworkDetailHeader<Cover: View, Details: View, Actions: View>: View {
+    @ViewBuilder let cover: Cover
+    @ViewBuilder let details: Details
+    @ViewBuilder let actions: Actions
+
+    @Environment(\.appListHorizontalInset) private var listInset
+
+    var body: some View {
+        let artworkInset: CGFloat = 40
+        HStack(alignment: .center, spacing: 28) {
+            cover
+                .frame(width: 220, height: 220)
+                .shadow(color: .black.opacity(0.28), radius: 12, y: 5)
+            VStack(alignment: .leading, spacing: 20) {
+                details
+                actions
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, artworkInset - listInset)
+        .padding(.vertical, artworkInset)
+    }
+}
+#endif
 
 extension DetailHeader where Actions == EmptyView {
     init(

@@ -655,7 +655,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   play button and its menu button on hover. Rows and buttons take
   `AppMetrics` sizes (touch targets on iOS, denser Mac rows). On macOS, song
   rows omit separators and boundary lines. Selectable song rows use 44pt
-  artwork and 4pt vertical insets. Other library, search and playlist picker
+  artwork and 4pt insets on all sides. Album, playlist and artist detail
+  headers use a centered cover and details, 40pt page insets and a cover
+  shadow contained inside the header. They keep the cover-tinted band shared
+  with iOS. Other library, search and playlist picker
   rows use 34pt thumbnails. Album, playlist and artist tiles show a play
   button on hover (`appHoverPlayButton`), and
   horizontal shelves get hover paging buttons (`appShelfPaging`), since a mouse

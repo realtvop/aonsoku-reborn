@@ -74,10 +74,16 @@ struct AlbumDetailView: View {
                                 } ?? []
                             )
                             .pageMargins()
+                            #if !os(macOS)
                             .padding(.top, 24)
+                            #endif
                         }
                     }
+                    #if os(macOS)
+                    .padding(.bottom, extras?.notes == nil ? 0 : 20)
+                    #else
                     .padding(.bottom, 20)
+                    #endif
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
@@ -162,6 +168,17 @@ struct AlbumDetailView: View {
 
     @ViewBuilder
     private func header(_ album: Album) -> some View {
+        #if os(macOS)
+        MacArtworkDetailHeader {
+            cover(album)
+        } details: {
+            VStack(alignment: .leading, spacing: 4) {
+                titles(album, font: .title.bold())
+            }
+        } actions: {
+            playButtons(album)
+        }
+        #else
         if sizeClass == .regular {
             HStack(alignment: .bottom, spacing: 28) {
                 cover(album)
@@ -191,12 +208,15 @@ struct AlbumDetailView: View {
             .padding(.horizontal, 20)
             .padding(.top, 8)
         }
+        #endif
     }
 
     private func cover(_ album: Album) -> some View {
         ArtworkImage(id: album.coverArt, size: .large, cornerRadius: 10)
             .detailZoomDestination(.album(albumId), cornerRadius: 10)
+            #if !os(macOS)
             .shadow(color: .black.opacity(0.22), radius: 20, y: 10)
+            #endif
     }
 
     @ViewBuilder
