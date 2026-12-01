@@ -241,6 +241,14 @@ final class MacSnapshotDriver {
             .first { $0.isEditable && !$0.isHiddenOrHasHiddenAncestor }
     }
 
+    /// The button with this title in a sheet, such as an alert's.
+    func sheetButton(titled title: String) -> NSButton? {
+        let sheet = NSApp.windows.first { $0.isVisible && $0.sheetParent != nil }
+        return views(under: sheet?.contentView?.superview).lazy
+            .compactMap { $0 as? NSButton }
+            .first { $0.title == title }
+    }
+
     /// The scroll view of the page: the largest one that scrolls vertically.
     func pageScrollView() -> NSScrollView? {
         views(under: mainWindow?.contentView)

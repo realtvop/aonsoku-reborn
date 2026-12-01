@@ -66,6 +66,42 @@ enum MacSnapshotScript {
         .init(name: "favorites") { driver in
             await driver.select(.playlist(id: Playlist.favoritesID))
         },
+        // Delete asks before it unlikes the selected favorites.
+        .init(name: "favorites-delete") { driver in
+            guard let table = driver.pageScrollView()?.documentView as? NSTableView else {
+                return driver.note("no favorites list")
+            }
+            driver.mainWindow?.makeFirstResponder(table)
+            table.selectAll(nil)
+            try? await Task.sleep(for: .milliseconds(500))
+            let favorites = driver.app.favorites
+            let count = favorites.songIds.count
+            driver.press("\u{7F}", keyCode: 51)
+            try? await Task.sleep(for: .seconds(1))
+            driver.note("delete: favorites \(count) -> \(favorites.songIds.count)")
+            driver.noteWindowOrder()
+        },
+        // Cancel keeps them; Unlike unlikes them. The server may be shared,
+        // so they are liked again afterwards.
+        .init(name: "favorites-unlike", captures: false) { driver in
+            let favorites = driver.app.favorites
+            let liked = favorites.songIds
+            driver.sheetButton(titled: driver.app.localizer("generic.cancel"))?.performClick(nil)
+            try? await Task.sleep(for: .seconds(1))
+            driver.note("cancel: favorites \(favorites.songIds.count)")
+            driver.press("\u{7F}", keyCode: 51)
+            try? await Task.sleep(for: .seconds(1))
+            guard let unlike = driver.sheetButton(titled: driver.app.localizer("options.unlike")) else {
+                return driver.note("no unlike button")
+            }
+            unlike.performClick(nil)
+            _ = await driver.waitUntil(timeout: .seconds(3)) { favorites.songIds.count < liked.count }
+            driver.note("unlike: favorites \(liked.count) -> \(favorites.songIds.count)")
+            try? await Task.sleep(for: .seconds(2))
+            driver.capture("favorites-unliked")
+            await favorites.setFavorite(songIds: Array(liked), isFavorite: true)
+            driver.note("liked again: favorites \(favorites.songIds.count)")
+        },
         .init(name: "genres") { driver in
             await driver.select(.genres)
         },

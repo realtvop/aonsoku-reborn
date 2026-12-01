@@ -649,8 +649,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   selected row. The right-click menu is `SongSelectionMenuItems` (Play, then the song's own
   menu for one song, or Play Next, Add to Queue, Add to Playlist, Like and
   Download for several), all through `appSelectionMenu`. Delete removes the
-  selection from the user's own playlist, after the usual confirmation, or
-  from Downloads (`appDeleteCommand`), and rows drag onto sidebar playlists
+  selection from the user's own playlist, after the usual confirmation, unlikes
+  it in Favorite Songs, after asking too, or removes it from Downloads
+  (`appDeleteCommand`), and rows drag onto sidebar playlists
   (`appDraggableSongs`). Inside such a list `SongRow` reads
   `appRowsSelectable`: it leaves clicks and its menu to the list and shows a
   play button and its menu button on hover. Rows and buttons take
