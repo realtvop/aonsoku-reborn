@@ -51,6 +51,7 @@ struct SearchView: View {
             .appOnChange(of: router.searchSubmissions) {
                 query = trimmedText
             }
+            .onAppear(perform: resumeSearch)
             .task(id: trimmedText) {
                 // Waits for typing to pause; clearing the field is immediate.
                 guard !trimmedText.isEmpty else {
@@ -71,6 +72,19 @@ struct SearchView: View {
 
     private var trimmedText: String {
         router.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// The page is built anew when it opens again, as a Mac section is, but
+    /// the field's text stays in the router: its search starts at once,
+    /// showing the last results meanwhile, rather than the genres for a
+    /// typing pause.
+    private func resumeSearch() {
+        guard query.isEmpty, Self.isSearchable(trimmedText) else { return }
+        query = trimmedText
+        if let last = router.lastSearch, last.query == query {
+            results = last.results
+            phase = .loaded
+        }
     }
 
     /// Searches start at three bytes, as on the web, so a single CJK
@@ -202,6 +216,7 @@ struct SearchView: View {
             guard !Task.isCancelled else { return }
             results = found
             phase = .loaded
+            router.lastSearch = (query, found)
         } catch {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
             results = nil

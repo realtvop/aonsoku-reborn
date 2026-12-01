@@ -201,6 +201,8 @@ final class Router {
     var sheet: GlobalSheet?
     /// The search field's text.
     var searchText = ""
+    /// The last search's results, which Search shows again when it opens.
+    @PerceptionIgnored var lastSearch: (query: String, results: SearchResults)?
     /// Counts searches submitted with Return, which skip the typing pause.
     private(set) var searchSubmissions = 0
     /// Counts requests to put the cursor in the search field (Find).
@@ -496,6 +498,7 @@ final class Router {
         selectedTab = .home
         lastLibraryTab = .albums
         searchText = ""
+        lastSearch = nil
         sectionPaths.removeAll()
         sectionForwardPaths.removeAll()
         section = .home

@@ -623,7 +623,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   field over its page, also cleared by Esc, which ⌘F focuses (`Router.focusSearch`,
   taken once through `takeSearchFocusRequest`). Its page sits in a stack under the
   bar, or swapping the genres for the results would rebuild the field and drop
-  the cursor. Pages add their actions with `appPageToolbar`, whose
+  the cursor. Selected again, the page is built anew but searches the field's
+  text at once, showing the last results (`Router.lastSearch`) meanwhile.
+  Pages add their actions with `appPageToolbar`, whose
   items step aside while Now Playing covers the page. Widths set with
   `navigationSplitViewColumnWidth` only apply after `toolbar(removing:)`. The
   toolbar never gets a color scheme of its own (`appToolbarColorScheme` does

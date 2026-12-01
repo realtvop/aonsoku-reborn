@@ -152,6 +152,26 @@ enum MacSnapshotScript {
             driver.router.searchText = ""
             driver.mainWindow?.makeFirstResponder(nil)
         },
+        // Selected again, Search shows the results for the field's text at
+        // once, not the genres and then a spinner. Captured 150 ms in.
+        .init(name: "search-return", settle: .zero) { driver in
+            await driver.select(.search)
+            driver.router.searchText = "glass"
+            try? await Task.sleep(for: .seconds(2))
+            await driver.select(.home)
+            driver.router.select(section: .search)
+            try? await Task.sleep(for: .milliseconds(150))
+            driver.note("search return after 150 ms: \(driver.searchResultRows())")
+        },
+        .init(name: "search-returned", captures: false) { driver in
+            var rows: [String] = []
+            for _ in 0..<8 {
+                try? await Task.sleep(for: .milliseconds(100))
+                rows.append(driver.searchResultRows())
+            }
+            driver.note("search return, every 100 ms after: \(rows)")
+            driver.router.searchText = ""
+        },
         .init(name: "album") { driver in
             driver.router.searchText = ""
             await driver.select(.albums)
@@ -383,5 +403,14 @@ enum MacSnapshotScript {
             driver.app.player.pause()
         },
     ]
+}
+
+private extension MacSnapshotDriver {
+    /// What the Search page shows: "genres" without a results list (the
+    /// sidebar's is narrow), "spinner" for an empty one, or its row count.
+    func searchResultRows() -> String {
+        guard let table = pageTable(), table.frame.width > 400 else { return "genres" }
+        return table.numberOfRows == 0 ? "spinner" : "\(table.numberOfRows) rows"
+    }
 }
 #endif
