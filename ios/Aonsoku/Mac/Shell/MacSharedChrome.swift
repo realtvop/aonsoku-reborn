@@ -230,11 +230,22 @@ private struct MacPageHeading: ViewModifier {
                 let frame = geometry.frame(in: .global)
                 let height = Self.toolbarHeight
                 ZStack(alignment: .topLeading) {
-                    if scrollDistance > 0, !Self.fadesUnderToolbar {
+                    // The system's edge effect leaves a kept title on bare
+                    // artwork, so it gets the fade on macOS 26 too.
+                    if scrollDistance > 0, keepsTitle || !Self.fadesUnderToolbar {
                         let page = ThemeColor.page.color(in: theme.palette)
-                        LinearGradient(colors: [page.opacity(0.85), page.opacity(0)], startPoint: .top, endPoint: .bottom)
-                            .frame(height: height)
-                            .accessibilityHidden(true)
+                        LinearGradient(
+                            stops: [
+                                Gradient.Stop(color: page.opacity(0.95), location: 0),
+                                Gradient.Stop(color: page.opacity(0.85), location: 0.6),
+                                Gradient.Stop(color: page.opacity(0), location: 1),
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: height)
+                        .opacity(min(1, scrollDistance / height))
+                        .accessibilityHidden(true)
                     }
                     let leadingPadding = leading(columnLeading: frame.minX) - frame.minX
                     let trailingPadding = Self.filterFieldWidth + CGFloat(trailingItems) * Self.trailingItemWidth
