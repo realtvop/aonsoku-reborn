@@ -636,7 +636,6 @@ extension View {
             .padding(.horizontal, AppMetrics.macSongListInset)
         #else
         listStyle(.plain)
-            .environment(\.supportsSongQueueSwipe, true)
         #endif
     }
 

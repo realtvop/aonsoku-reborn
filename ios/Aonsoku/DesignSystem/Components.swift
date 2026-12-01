@@ -599,13 +599,9 @@ struct SongRow: View {
             .modifier(RowContextMenu(isEnabled: !rowsSelectable) {
                 SongMenuItems(song: song, context: context)
             })
-            #if os(iOS)
-            .modifier(SongQueueSwipe(song: song))
-            #else
-            .swipeActions(edge: .leading) {
+            .swipeActions(edge: .leading, allowsFullSwipe: false) {
                 EnqueueSwipeActions(songs: [song])
             }
-            #endif
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if case let .playlist(id, index) = context {
                     // The row stays until the removal is confirmed.
@@ -1019,7 +1015,6 @@ struct ExplicitBadge: View {
 /// Play Next and Play Last, for a row's leading swipe.
 struct EnqueueSwipeActions: View {
     let songs: [Song]
-    var onEnqueue: () -> Void = {}
 
     @Environment(PlayerStore.self) private var player
     @Environment(ToastCenter.self) private var toasts
@@ -1029,14 +1024,12 @@ struct EnqueueSwipeActions: View {
         WithPerceptionTracking {
             Button {
                 player.enqueue(songs, position: .next, announcingWith: toasts)
-                onEnqueue()
             } label: {
                 Label(t("options.playNext"), systemImage: QueueSymbol.playNext)
             }
             .tint(.indigo)
             Button {
                 player.enqueue(songs, position: .last, announcingWith: toasts)
-                onEnqueue()
             } label: {
                 Label(t("options.addLast"), systemImage: QueueSymbol.playLast)
             }
