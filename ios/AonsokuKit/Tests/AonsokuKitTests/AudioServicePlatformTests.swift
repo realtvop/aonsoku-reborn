@@ -246,6 +246,72 @@ final class AudioServicePlatformTests: XCTestCase {
         XCTAssertEqual(fixture.routeReasons, [])
     }
 
+    func testReturningFromAirPlayRestoresThePositionAndAllowsSeekingBackWhilePaused() async throws {
+        let session = FakePlaybackAudioSession(pausesWhenOutputDisappears: false)
+        let fixture = try AudioPlatformFixture(self, session: session, usesQueuePlayer: true)
+        fixture.service.start()
+        try await fixture.load(gain: nil)
+        await fixture.seek(to: 1.75)
+        let airPlayItem = try fixture.currentItem()
+
+        session.sendRouteChange(.override)
+        XCTAssertTrue(try fixture.currentItem() === airPlayItem)
+        session.sendRouteChange(.override, leftAirPlay: true)
+
+        XCTAssertFalse(try fixture.currentItem() === airPlayItem)
+        XCTAssertEqual(fixture.service.playbackSnapshot().currentTime, 1.75, accuracy: 0.05)
+        let restored = await waitForPlayerStoreTest(timeout: .seconds(5)) {
+            (try? fixture.currentItem().currentTime().seconds).map { abs($0 - 1.75) < 0.05 } == true
+        }
+        XCTAssertTrue(restored)
+        await fixture.seek(to: 0.25)
+        XCTAssertEqual(fixture.service.playbackSnapshot().currentTime, 0.25, accuracy: 0.05)
+        XCTAssertEqual(fixture.service.presentationClock()?.rate, 0)
+        XCTAssertEqual(fixture.service.playbackSnapshot().state, .paused)
+    }
+
+    func testSeekDuringAirPlayReturnReplacesTheSavedPosition() async throws {
+        let session = FakePlaybackAudioSession(pausesWhenOutputDisappears: false)
+        let fixture = try AudioPlatformFixture(self, session: session, usesQueuePlayer: true)
+        fixture.service.start()
+        try await fixture.load(gain: nil)
+        await fixture.seek(to: 1.75)
+
+        session.sendRouteChange(.override, leftAirPlay: true)
+        await fixture.seek(to: 0.25)
+
+        XCTAssertEqual(fixture.service.playbackSnapshot().currentTime, 0.25, accuracy: 0.05)
+        XCTAssertEqual(fixture.service.playbackSnapshot().state, .paused)
+    }
+
+    func testPresentationClockUsesAirPlayLatencyAndResamplesOnLocalPlayback() async throws {
+        let session = FakePlaybackAudioSession(pausesWhenOutputDisappears: false)
+        let fixture = try AudioPlatformFixture(self, session: session, usesQueuePlayer: true)
+        fixture.service.start()
+        try await fixture.load(gain: nil)
+        await fixture.seek(to: 1.25)
+        session.airPlayOutputLatency = 1
+        fixture.service.play()
+        let playing = await waitForPlayerStoreTest(timeout: .seconds(5)) {
+            fixture.service.presentationClock()?.rate == 1
+        }
+        XCTAssertTrue(playing)
+
+        let clock = try XCTUnwrap(fixture.service.presentationClock())
+        XCTAssertEqual(fixture.service.playbackSnapshot().currentTime - clock.position, 1, accuracy: 0.05)
+
+        let positionBeforeReturn = fixture.service.playbackSnapshot().currentTime
+        session.airPlayOutputLatency = 0
+        session.sendRouteChange(.override, leftAirPlay: true)
+        let resumed = await waitForPlayerStoreTest(timeout: .seconds(5)) {
+            fixture.service.presentationClock()?.rate == 1
+        }
+        XCTAssertTrue(resumed)
+        let localClock = try XCTUnwrap(fixture.service.presentationClock())
+        XCTAssertGreaterThanOrEqual(localClock.position, positionBeforeReturn - 0.05)
+        XCTAssertEqual(fixture.service.playbackSnapshot().currentTime, localClock.position, accuracy: 0.05)
+    }
+
     // MARK: Interruptions
 
     func testAnInterruptionPausesPlaybackAndIsPublished() async throws {
@@ -298,7 +364,8 @@ private final class AudioPlatformFixture {
         session: FakePlaybackAudioSession = FakePlaybackAudioSession(
             pausesWhenOutputDisappears: true
         ),
-        volume: OutputVolumeControlling = FakeVolumeControl(volume: 1, playerGain: 1)
+        volume: OutputVolumeControlling = FakeVolumeControl(volume: 1, playerGain: 1),
+        usesQueuePlayer: Bool = false
     ) throws {
         let database = try TemporaryDatabase()
         let songURL = database.directory.appendingPathComponent("tone.wav")
@@ -309,7 +376,7 @@ private final class AudioPlatformFixture {
             scrobbleBuffer: makeIsolatedScrobbleBuffer(),
             scrobbleSubmitter: makeIsolatedScrobbleSubmitter(),
             playerFactory: { item in
-                let player = AVPlayer(playerItem: item)
+                let player = usesQueuePlayer ? AVQueuePlayer(items: [item]) : AVPlayer(playerItem: item)
                 players.update { $0.append(player) }
                 return player
             },
@@ -350,6 +417,16 @@ private final class AudioPlatformFixture {
 
     func playerVolume() throws -> Float {
         try XCTUnwrap(players.read { $0.last }).volume
+    }
+
+    func currentItem() throws -> AVPlayerItem {
+        try XCTUnwrap(players.read { $0.last }?.currentItem)
+    }
+
+    func seek(to seconds: Double) async {
+        await withCheckedContinuation { continuation in
+            service.seek(to: seconds) { continuation.resume() }
+        }
     }
 
     func setSystemVolume(_ value: Double) async -> Result<Float, AudioServiceError> {
@@ -412,14 +489,19 @@ private final class FakePlaybackAudioSession: PlaybackAudioSession, @unchecked S
         get { lock.withLock { storedActivationError } }
         set { lock.withLock { storedActivationError = newValue } }
     }
+    var airPlayOutputLatency: TimeInterval {
+        get { lock.withLock { storedAirPlayOutputLatency } }
+        set { lock.withLock { storedAirPlayOutputLatency = newValue } }
+    }
 
     private let lock = NSLock()
     private var storedActivationError: Error?
+    private var storedAirPlayOutputLatency: TimeInterval = 0
     private var configures = 0
     private var activations = 0
     private var deactivations = 0
     private var interruptionHandler: (@Sendable (AudioInterruptionEvent) -> Void)?
-    private var routeHandler: (@Sendable (AudioRouteChangeReason) -> Void)?
+    private var routeHandler: (@Sendable (AudioRouteChange) -> Void)?
 
     init(pausesWhenOutputDisappears: Bool) {
         self.pausesWhenOutputDisappears = pausesWhenOutputDisappears
@@ -451,7 +533,7 @@ private final class FakePlaybackAudioSession: PlaybackAudioSession, @unchecked S
     }
 
     func observeRouteChanges(
-        _ handler: @escaping @Sendable (AudioRouteChangeReason) -> Void
+        _ handler: @escaping @Sendable (AudioRouteChange) -> Void
     ) -> ObservationToken {
         lock.withLock { routeHandler = handler }
         return ObservationToken { [weak self] in
@@ -464,9 +546,9 @@ private final class FakePlaybackAudioSession: PlaybackAudioSession, @unchecked S
         handler?(event)
     }
 
-    func sendRouteChange(_ reason: AudioRouteChangeReason) {
+    func sendRouteChange(_ reason: AudioRouteChangeReason, leftAirPlay: Bool = false) {
         let handler = lock.withLock { routeHandler }
-        handler?(reason)
+        handler?(AudioRouteChange(reason: reason, leftAirPlay: leftAirPlay))
     }
 }
 

@@ -1052,6 +1052,14 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   the queue, downloads, scrobbling, playback persistence, system media
   controls, direct-stream background caching, and staged
   `PlaybackRecoveryController` seek/reload fallback.
+  When iOS leaves AirPlay, `AudioService` reopens the current song on the
+  local route so the seekable range can include its beginning again. It
+  holds the media position during the reload, seeks when the item is ready,
+  and respects the latest seek and play/pause intent. The app's progress
+  and lyrics share a presentation clock sampled from `AVPlayer` and corrected
+  for the audio session's current AirPlay latency while playing. Seeks, route
+  changes and playback state changes refresh that clock immediately. Playback
+  persistence and handoff use the media timeline.
   Library queue entries use account-scoped `LibraryMediaReference` identities
   encoded as `aonsoku-media://stream?id=...`, with optional transcoding/stream
   parameters. `QueueSong` normalizes old authenticated Subsonic stream URLs at

@@ -601,7 +601,7 @@ private final class QuietAudioSession: PlaybackAudioSession, @unchecked Sendable
     }
 
     func observeRouteChanges(
-        _ handler: @escaping @Sendable (AudioRouteChangeReason) -> Void
+        _ handler: @escaping @Sendable (AudioRouteChange) -> Void
     ) -> ObservationToken {
         ObservationToken {}
     }
