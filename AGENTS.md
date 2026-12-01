@@ -316,7 +316,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   (`library.albums.layout.v1`), lettered on iOS when they go by name or artist.
   `Features/Library/AlbumListOrder.swift` is to them what `SongListOrder.swift` is
   to songs. `AlbumListPreference` keeps which way the order runs beside the web's
-  keys.
+  keys. Artists are rows (`PagedArtistList`), lettered on iOS on the library's page.
   At regular iPad width, Search shows a full-width search field with no page
   heading.
   Account access moves to

@@ -3,7 +3,7 @@ import Perception
 import SwiftUI
 
 /// Every artist by name, as round portraits in a list, like the web's
-/// mobile artist list.
+/// mobile artist list. On iOS it is grouped by letter.
 struct ArtistsListView: View {
     @State private var searchText = ""
     @State private var list = QueriedList<String, Artist>()
@@ -15,12 +15,18 @@ struct ArtistsListView: View {
             QueriedCollection(
                 list: list,
                 query: trimmedSearch,
+                // A list that is grouped has an index for all of it.
+                pageSize: letterName(trimmedSearch) == nil ? 100 : LibraryRepository.wholeList,
                 debounce: isSearching ? .milliseconds(300) : .zero
             ) { repository, search, offset, limit in
                 try await repository.artists(search: search, offset: offset, limit: limit)
-            } content: { collection, _ in
+            } content: { collection, shownSearch in
                 WithPerceptionTracking {
-                    PagedArtistList(collection: collection, pageTitle: t("sidebar.artists")) {
+                    PagedArtistList(
+                        collection: collection,
+                        letterName: letterName(shownSearch),
+                        pageTitle: t("sidebar.artists")
+                    ) {
                         if isSearching {
                             EmptyStateView(title: t("command.noResults"), systemImage: "magnifyingglass")
                         } else {
@@ -43,23 +49,37 @@ struct ArtistsListView: View {
     private var isSearching: Bool {
         !trimmedSearch.isEmpty
     }
+
+    /// The names whose letters group the artists found with `search`; nil for
+    /// the few that an actual search finds.
+    private func letterName(_ search: String) -> KeyPath<Artist, String>? {
+        AppMetrics.groupsByLetter && search.isEmpty ? \.name : nil
+    }
 }
 
 /// A plain list of artists that loads the next page as the end comes into
 /// view. Shared by Artists and Favorites.
 struct PagedArtistList<Empty: View>: View {
     let collection: PagedCollection<Artist>
+    /// The names whose letters group the list; nil for a list not by name.
+    var letterName: KeyPath<Artist, String>?
     let pageTitle: String
     @ViewBuilder let empty: Empty
 
+    @State private var rowsCache = LetteredRowsCache<Artist>()
+
     var body: some View {
         WithPerceptionTracking {
+            let rows = rowsCache.rows(of: collection, by: letterName)
             AppList {
-                ForEach(collection.items) { artist in
+                ForEach(rows.rows) { row in
                     WithPerceptionTracking {
-                        ArtistRow(artist: artist)
-                            .onAppear { collection.loadMoreIfNeeded(currentItem: artist) }
-                            .themedRow(plain: true)
+                        switch row {
+                        case let .letter(letter):
+                            LetterHeadingRow(letter: letter)
+                        case let .items(artists, _, _):
+                            artistRow(artists[artists.startIndex])
+                        }
                     }
                 }
                 if collection.phase == .loadingMore {
@@ -69,11 +89,18 @@ struct PagedArtistList<Empty: View>: View {
                         .themedRow(plain: true)
                 }
             }
-            .padSidebarPageHeading(pageTitle)
+            .padSidebarPageHeading(pageTitle, keepsTitle: true)
             .listStyle(.plain)
+            .letterIndex(rows)
             .pagedStates(collection) { empty }
             .refreshable { await collection.refresh() }
         }
+    }
+
+    private func artistRow(_ artist: Artist) -> some View {
+        ArtistRow(artist: artist)
+            .onAppear { collection.loadMoreIfNeeded(currentItem: artist) }
+            .themedRow(plain: true)
     }
 }
 
