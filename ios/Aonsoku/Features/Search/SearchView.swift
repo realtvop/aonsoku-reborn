@@ -347,6 +347,11 @@ private struct SearchNavigationChrome: ViewModifier {
                 .appSafeAreaBar(edge: .top) {
                     FullWidthSearchBar(text: $text, prompt: prompt, takesFocusRequests: true, onSubmit: onSubmit)
                 }
+                #if os(macOS)
+                // The toolbar shows no titles, so the heading goes in its
+                // band as on the other sidebar pages. The iPad's bar shows it.
+                .padSidebarPageHeading(title, trailingItems: 0, keepsTitle: true)
+                #endif
                 .padListNavigationChrome(title, displayMode: .inline)
         } else {
             content.padListNavigationChrome(title)
