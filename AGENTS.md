@@ -311,8 +311,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   and a table on a Mac. `Features/Library/SongListOrder.swift` has the orders they
   share (`SongSortMenuItems`), the library's saved order (`SongListPreference`) and
   `PlayerStore.playAll`, which also plays what a page has yet to load.
-  The pages of albums (`AppRoute.albums` with an `AlbumListQuery`) show an
-  `AlbumCollectionView`: tiles or rows, a choice they share
+  The pages of albums (`AppRoute.albums` with an `AlbumListQuery`, and the favorite
+  ones) show an `AlbumCollectionView`: tiles or rows, a choice they share
   (`library.albums.layout.v1`), lettered on iOS when they go by name or artist.
   `Features/Library/AlbumListOrder.swift` is to them what `SongListOrder.swift` is
   to songs. `AlbumListPreference` keeps which way the order runs beside the web's

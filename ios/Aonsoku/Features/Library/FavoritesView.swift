@@ -118,30 +118,59 @@ private struct FavoriteSongs: View {
 }
 
 private struct FavoriteAlbums: View {
-    @State private var list = QueriedList<AlbumListFilter, Album>()
+    @State private var list = QueriedList<AlbumListQuery, Album>()
+    @AppStorage(AlbumListPreference.layoutKey) private var layout = CollectionLayout.grid
 
+    @Environment(AppModel.self) private var app
+    @Environment(PlayerStore.self) private var player
     @Environment(FavoritesStore.self) private var favorites
+    @Environment(ToastCenter.self) private var toasts
     @Environment(Localizer.self) private var t
 
     var body: some View {
         WithPerceptionTracking {
-            QueriedCollection(list: list, query: .favorites) { repository, filter, offset, limit in
-                try await repository.albums(filter, offset: offset, limit: limit)
-            } content: { collection, _ in
+            QueriedCollection(
+                list: list,
+                query: AlbumListQuery(filter: .favorites)
+            ) { repository, query, offset, limit in
+                try await repository.albums(query, offset: offset, limit: limit)
+            } content: { collection, shownQuery in
                 WithPerceptionTracking {
-                    AppPageScroll {
-                        AlbumGrid(collection: collection)
-                            .padding(.top, 8)
-                            .padding(.bottom, 24)
-                    }
-                    .padSidebarPageHeading(t("favorites.headline"))
-                    .pagedStates(collection) {
+                    AlbumCollectionView(
+                        collection: collection,
+                        query: shownQuery,
+                        layout: layout,
+                        pageTitle: t("favorites.headline"),
+                        playback: playback
+                    ) {
                         EmptyStateView(title: t("native.favorites.noAlbums"), systemImage: "heart")
                     }
-                    .refreshable { await collection.refresh() }
                     .appNavigationSubtitle(collection.isEmpty ? "" : t("artist.info.albumsCount", count: collection.total))
                     .reloadsOnChange(of: favorites.revision, collection)
                 }
+            }
+            .libraryToolbar(playback: playback) {
+                CollectionLayoutPicker(layout: $layout)
+            }
+        }
+    }
+
+    private var playback: LibraryPlayback {
+        LibraryPlayback(isEnabled: list.collection?.isEmpty == false) {
+            playAll(shuffled: false)
+        } shuffle: {
+            playAll(shuffled: true)
+        }
+    }
+
+    private func playAll(shuffled: Bool) {
+        let repository = app.repository
+        let name = t("favorites.headline")
+        Task {
+            do {
+                try await player.playAll(of: list, shuffled: shuffled, repository: repository, sourceName: name)
+            } catch {
+                toasts.show(error: error)
             }
         }
     }

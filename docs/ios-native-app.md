@@ -601,11 +601,11 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   again turns it round; the library's is kept. Play and Shuffle for the whole list
   are in the toolbar of a wide page and above the rows on a phone. A wide page has
   the artist and the album in columns and marks favorites in the margin.
-- **Albums** (the library's, a genre's, an artist's and search results): tiles or
-  rows, as the toolbar's menu says for all of them, under their first letters when
-  the order is by name or artist. The menu also picks the library's order, which is
-  kept with its direction. Play and Shuffle start all the albums, one after the
-  other or mixed.
+- **Albums** (the library's, a genre's, an artist's, the favorite ones and search
+  results): tiles or rows, as the toolbar's menu says for all of them, under their
+  first letters when the order is by name or artist. The menu also picks the
+  library's order, which is kept with its direction. Play and Shuffle start all the
+  albums, one after the other or mixed.
 - **Detail screens**: album, artist, playlist and song info. On iOS and native
   macOS, the album footer shows only other albums by the primary artist. The
   localized “More from {{name}}” title and its adjacent chevron are the only
