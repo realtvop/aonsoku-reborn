@@ -407,7 +407,7 @@ struct PlaylistMenuItems: View {
                 PinButton(itemId: playlist.id, kind: .playlist)
                 collectionDownloadButton
             }
-            if playlist.isOwned(by: session.account?.username) {
+            if playlist.isEditable(by: session.account?.username) {
                 Section {
                     Button {
                         router.present(.editPlaylist(playlist))

@@ -9,6 +9,7 @@ struct MacSidebar: View {
     static let widths: ClosedRange<CGFloat> = 200...320
 
     @Environment(Router.self) private var router
+    @Environment(FavoritesStore.self) private var favorites
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(SettingsStore.self) private var settings
     @Environment(Localizer.self) private var t
@@ -30,7 +31,7 @@ struct MacSidebar: View {
                 }
                 .collapsible(false)
                 Section(t("sidebar.playlists")) {
-                    ForEach(playlists.playlists) { playlist in
+                    ForEach([Playlist.favoritesSummary(favorites: favorites, t: t)] + playlists.playlists) { playlist in
                         WithPerceptionTracking {
                             SidebarPlaylistRow(playlist: playlist)
                         }
@@ -177,18 +178,28 @@ private extension LibraryCategory {
 private struct SidebarPlaylistRow: View {
     let playlist: Playlist
 
+    @Environment(FavoritesStore.self) private var favorites
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(SessionStore.self) private var session
     @Environment(ToastCenter.self) private var toasts
+    @Environment(Localizer.self) private var t
     @State private var isTargeted = false
 
     var body: some View {
         WithPerceptionTracking {
             Label {
-                Text(playlist.name)
+                Text(playlist.displayName(t))
                     .lineLimit(1)
             } icon: {
-                if let cover = playlist.coverArt {
+                if playlist.isFavorites {
+                    PlaylistArtwork(
+                        playlistId: playlist.id,
+                        coverArt: nil,
+                        size: .small,
+                        cornerRadius: Layout.rowArtworkRadius
+                    )
+                    .frame(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
+                } else if let cover = playlist.coverArt {
                     ArtworkImage(
                         id: cover, size: .small,
                         cornerRadius: Layout.rowArtworkRadius, placeholder: "music.note.list"
@@ -202,9 +213,13 @@ private struct SidebarPlaylistRow: View {
             .tag(SidebarSection.playlist(id: playlist.id))
             .contextMenu { PlaylistMenuItems(playlist: playlist) }
             .dropDestination(for: MacSongTransfer.self) { items, _ in
-                guard playlist.isOwned(by: session.account?.username) else { return false }
                 let ids = items.flatMap(\.songIds)
                 guard !ids.isEmpty else { return false }
+                if playlist.isFavorites {
+                    Task { await favorites.setFavorite(songIds: ids, isFavorite: true) }
+                    return true
+                }
+                guard playlist.isOwned(by: session.account?.username) else { return false }
                 Task { await add(ids) }
                 return true
             } isTargeted: { isTargeted = $0 }

@@ -205,7 +205,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             let playlists = configuration.playlists.map { playlist in
                 tab(
                     .playlist(id: playlist.id), identifier: "playlist:\(playlist.id)",
-                    title: playlist.name, symbol: "music.note.list"
+                    title: playlist.name, symbol: playlist.isFavorites ? "heart.fill" : "music.note.list"
                 )
             }
             if libraryGroup.title.isEmpty || languageChanged {
@@ -824,7 +824,10 @@ struct PadTabBarController: UIViewControllerRepresentable {
             let size = CGSize(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
             content.imageProperties.reservedLayoutSize = size
             content.imageProperties.maximumSize = size
-            if let id = playlist.coverArt {
+            if playlist.isFavorites {
+                content.image = PlaylistArtwork.favoritesSidebarImage
+                content.imageProperties.cornerRadius = Layout.rowArtworkRadius
+            } else if let id = playlist.coverArt {
                 let artwork = configuration.app.artwork
                 if let image = artwork.cachedImage(for: id, size: .small) {
                     content.image = image.withRenderingMode(.alwaysOriginal)
@@ -889,7 +892,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 }
             ]
             var sections = [UIMenu(options: .displayInline, children: playback)]
-            if playlist.isOwned(by: app.session.account?.username) {
+            if playlist.isEditable(by: app.session.account?.username) {
                 let edit = UIAction(title: t("options.playlist.edit"), image: UIImage(systemName: "pencil")) {
                     [weak self] _ in self?.router.present(.editPlaylist(playlist))
                 }
@@ -906,7 +909,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             trailingSwipeActionsConfigurationFor tab: UITab
         ) -> UISwipeActionsConfiguration? {
             guard let playlist = playlist(for: tab),
-                  playlist.isOwned(by: configuration.app.session.account?.username) else { return nil }
+                  playlist.isEditable(by: configuration.app.session.account?.username) else { return nil }
             let delete = UIContextualAction(style: .destructive, title: t("options.playlist.delete")) {
                 [weak self] _, _, complete in
                 self?.router.playlistPendingDeletion = playlist

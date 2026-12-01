@@ -309,13 +309,17 @@ struct PlaylistTile: View {
         WithPerceptionTracking {
             AppNavigationLink(route: .playlist(id: playlist.id)) {
                 VStack(alignment: .leading, spacing: 8) {
-                    ArtworkImage(id: playlist.coverArt, cornerRadius: Layout.artworkRadius, placeholder: "music.note.list")
+                    PlaylistArtwork(
+                        playlistId: playlist.id,
+                        coverArt: playlist.coverArt,
+                        cornerRadius: Layout.artworkRadius
+                    )
                         .detailZoomSource(.playlist(playlist.id), cornerRadius: Layout.artworkRadius)
                         .appHoverPlayButton(label: t("options.play")) {
                             Task { await player.playPlaylist(id: playlist.id) }
                         }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(playlist.name)
+                        Text(playlist.displayName(t))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Color.primary)
                             .lineLimit(1)

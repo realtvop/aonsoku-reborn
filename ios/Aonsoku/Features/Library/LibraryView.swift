@@ -7,6 +7,7 @@ import SwiftUI
 struct LibraryView: View {
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
+    @Environment(FavoritesStore.self) private var favorites
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(SettingsStore.self) private var settings
     @Environment(NetworkMonitor.self) private var network
@@ -81,41 +82,34 @@ struct LibraryView: View {
                 .accessibilityLabel(t("options.playlist.create"))
             }
             .pageMargins()
-            if playlists.playlists.isEmpty {
-                if playlists.phase == .loaded {
-                    Text(t("sidebar.emptyPlaylist"))
-                        .font(.subheadline)
-                        .themeForeground(.mutedForeground)
-                        .pageMargins()
-                }
-            } else {
-                VStack(spacing: 2) {
-                    ForEach(playlists.playlists.prefix(Self.playlistLimit)) { playlist in
-                        WithPerceptionTracking {
-                            NavigationLink(value: AppRoute.playlist(id: playlist.id)) {
-                                LibraryRow(
-                                    title: playlist.name,
-                                    subtitle: t("playlist.songCount", count: playlist.songCount)
-                                ) {
-                                    ArtworkImage(
-                                        id: playlist.coverArt,
-                                        size: .small,
-                                        cornerRadius: Layout.rowArtworkRadius,
-                                        placeholder: "music.note.list"
-                                    )
-                                    .detailZoomSource(.playlist(playlist.id), cornerRadius: Layout.rowArtworkRadius)
-                                    .frame(width: 44, height: 44)
-                                }
+            let displayedPlaylists = [Playlist.favoritesSummary(favorites: favorites, t: t)]
+                + playlists.playlists.prefix(max(0, Self.playlistLimit - 1))
+            VStack(spacing: 2) {
+                ForEach(displayedPlaylists) { playlist in
+                    WithPerceptionTracking {
+                        NavigationLink(value: AppRoute.playlist(id: playlist.id)) {
+                            LibraryRow(
+                                title: playlist.displayName(t),
+                                subtitle: t("playlist.songCount", count: playlist.songCount)
+                            ) {
+                                PlaylistArtwork(
+                                    playlistId: playlist.id,
+                                    coverArt: playlist.coverArt,
+                                    size: .small,
+                                    cornerRadius: Layout.rowArtworkRadius
+                                )
+                                .detailZoomSource(.playlist(playlist.id), cornerRadius: Layout.rowArtworkRadius)
+                                .frame(width: 44, height: 44)
                             }
-                            .buttonStyle(RowHighlightStyle())
-                            .contextMenu {
-                                PlaylistMenuItems(playlist: playlist)
-                            }
+                        }
+                        .buttonStyle(RowHighlightStyle())
+                        .contextMenu {
+                            PlaylistMenuItems(playlist: playlist)
                         }
                     }
                 }
-                .padding(.horizontal, rowInset)
             }
+            .padding(.horizontal, rowInset)
         }
     }
 

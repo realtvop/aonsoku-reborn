@@ -12,6 +12,7 @@ struct PlaylistsListView: View {
     @AppStorage("library.playlists.reversed.v1") private var isReversed = false
 
     @Environment(Router.self) private var router
+    @Environment(FavoritesStore.self) private var favorites
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(SessionStore.self) private var session
     @Environment(Localizer.self) private var t
@@ -26,7 +27,7 @@ struct PlaylistsListView: View {
                 case .list: list(shown)
                 }
             }
-            .loadStates(playlists.phase, isEmpty: playlists.playlists.isEmpty) {
+            .loadStates(playlists.phase, isEmpty: false) {
                 Task { await playlists.reload() }
             } empty: {
                 EmptyStateView(title: t("sidebar.emptyPlaylist"), systemImage: "music.note.list") {
@@ -36,7 +37,7 @@ struct PlaylistsListView: View {
             }
             .overlay {
                 WithPerceptionTracking {
-                    if isSearching, shown.isEmpty, !playlists.playlists.isEmpty {
+                    if isSearching, shown.isEmpty {
                         EmptyStateView(title: t("options.playlist.notFound"), systemImage: "magnifyingglass")
                     }
                 }
@@ -86,7 +87,7 @@ struct PlaylistsListView: View {
                 WithPerceptionTracking {
                     PlaylistRow(playlist: playlist)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            if playlist.isOwned(by: session.account?.username) {
+                            if playlist.isEditable(by: session.account?.username) {
                                 // Not a destructive role: the row stays until the
                                 // deletion is confirmed.
                                 Button {
@@ -119,7 +120,7 @@ struct PlaylistsListView: View {
     }
 
     private var showsNewPlaylist: Bool {
-        !isSearching && !playlists.playlists.isEmpty
+        !isSearching
     }
 
     private func createPlaylist() {
@@ -138,11 +139,14 @@ struct PlaylistsListView: View {
 
     private var shownPlaylists: [Playlist] {
         let search = trimmedSearch
+        let favoritesPlaylist = Playlist.favoritesSummary(favorites: favorites, t: t)
         let found = search.isEmpty
             ? playlists.playlists
             : playlists.playlists.filter { $0.name.localizedStandardContains(search) }
-        let ordered = sort.ordered(found)
-        return isReversed ? ordered.reversed() : ordered
+        let sorted = sort.ordered(found)
+        let ordered = isReversed ? Array(sorted.reversed()) : sorted
+        let includesFavorites = search.isEmpty || favoritesPlaylist.name.localizedStandardContains(search)
+        return includesFavorites ? [favoritesPlaylist] + ordered : ordered
     }
 }
 
@@ -286,16 +290,16 @@ struct PlaylistRow: View {
             let artworkSize = AppMetrics.rowArtwork(mobileSize: 48)
             NavigationLink(value: AppRoute.playlist(id: playlist.id)) {
                 HStack(spacing: 12) {
-                    ArtworkImage(
-                        id: playlist.coverArt,
+                    PlaylistArtwork(
+                        playlistId: playlist.id,
+                        coverArt: playlist.coverArt,
                         size: .small,
-                        cornerRadius: Layout.rowArtworkRadius,
-                        placeholder: "music.note.list"
+                        cornerRadius: Layout.rowArtworkRadius
                     )
                     .detailZoomSource(.playlist(playlist.id), cornerRadius: Layout.rowArtworkRadius)
                     .frame(width: artworkSize, height: artworkSize)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(playlist.name)
+                        Text(playlist.displayName(t))
                             .font(.callout.weight(.medium))
                             .lineLimit(1)
                         HStack(spacing: 4) {

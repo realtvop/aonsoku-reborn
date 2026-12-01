@@ -18,6 +18,7 @@ struct PlaylistDetailView: View {
     @State private var selection = Set<SongRowTag>()
 
     @Environment(AppModel.self) private var app
+    @Environment(FavoritesStore.self) private var favorites
     @Environment(LibrarySyncStore.self) private var sync
     @Environment(NetworkMonitor.self) private var network
     @Environment(PlayerStore.self) private var player
@@ -33,15 +34,30 @@ struct PlaylistDetailView: View {
     private struct ReloadKey: Equatable {
         var library: Int
         var playlists: Int
+        var favorites: Int
+    }
+
+    private var isFavorites: Bool {
+        playlistId == Playlist.favoritesID
     }
 
     private var reloadKey: ReloadKey {
-        ReloadKey(library: sync.revision, playlists: playlists.revision)
+        ReloadKey(
+            library: sync.revision,
+            playlists: playlists.revision,
+            favorites: isFavorites ? favorites.revision : 0
+        )
     }
 
     /// The loaded playlist, or the one in the playlist list while it loads.
     private var playlist: Playlist? {
-        detail?.playlist ?? playlists.playlists.first { $0.id == playlistId }
+        if let detail { return detail.playlist }
+        if isFavorites { return Playlist.favoritesSummary(favorites: favorites, t: t) }
+        return playlists.playlists.first { $0.id == playlistId }
+    }
+
+    private var displayTitle: String {
+        playlist?.displayName(t) ?? ""
     }
 
     private var songs: [Song] {
@@ -50,6 +66,10 @@ struct PlaylistDetailView: View {
 
     private var isOwned: Bool {
         playlist?.isOwned(by: session.account?.username) ?? false
+    }
+
+    private var isEditable: Bool {
+        !isFavorites && isOwned
     }
 
     /// Empty playlists show the placeholder, as on the web.
@@ -95,9 +115,7 @@ struct PlaylistDetailView: View {
             } primaryAction: { tags in
                 playFirst(of: tags)
             }
-            .appDeleteCommand(perform: isOwned && !selection.isEmpty ? {
-                router.playlistSongRemoval = removal(selection)
-            } : nil)
+            .appDeleteCommand(perform: deleteSelectionAction)
             .overlay {
                 WithPerceptionTracking {
                     if playlist == nil {
@@ -111,12 +129,12 @@ struct PlaylistDetailView: View {
                     }
                 }
             }
-            .artworkPalette(coverArt, into: $palette)
-            .detailBand(palette, headerHeight: headerHeight)
+            .artworkPalette(isFavorites ? nil : coverArt, into: $palette)
+            .detailBand(effectivePalette, headerHeight: headerHeight)
             .themedBackground()
-            .padPageTitle(playlist?.name)
+            .padPageTitle(playlist.map { $0.displayName(t) })
             .scrollRevealedTitle(
-                playlist?.name ?? "",
+                displayTitle,
                 threshold: sizeClass == .regular ? 200 : 290,
                 headerIsDark: theme.palette.isDark
             )
@@ -129,7 +147,7 @@ struct PlaylistDetailView: View {
                             }
                         } label: {
                             Label(
-                                t("playlist.buttons.options", ["name": playlist?.name ?? ""]),
+                                t("playlist.buttons.options", ["name": displayTitle]),
                                 systemImage: "ellipsis"
                             )
                         }
@@ -142,9 +160,31 @@ struct PlaylistDetailView: View {
                 await refreshIfNeeded()
             }
             .refreshable {
+                if isFavorites {
+                    await favorites.load()
+                }
                 await load()
             }
         }
+    }
+
+    private var effectivePalette: ArtworkPalette? {
+        isFavorites ? PlaylistArtwork.favoritesPalette : palette
+    }
+
+    private var deleteSelectionAction: (() -> Void)? {
+        guard !selection.isEmpty else { return nil }
+        if isEditable {
+            return { router.playlistSongRemoval = removal(selection) }
+        }
+        if isFavorites {
+            return {
+                let ids = selectedSongs(selection).map(\.id)
+                selection.removeAll()
+                Task { await favorites.setFavorite(songIds: ids, isFavorite: false) }
+            }
+        }
+        return nil
     }
 
     // MARK: - Header
@@ -152,13 +192,18 @@ struct PlaylistDetailView: View {
     private func header(_ playlist: Playlist) -> some View {
         DetailHeader(
             kind: t("playlist.headline"),
-            title: playlist.name,
+            title: playlist.displayName(t),
             metadata: metadata(playlist),
-            palette: palette,
+            palette: effectivePalette,
             drawsBand: false
         ) {
-            ArtworkImage(id: coverArt, size: .large, cornerRadius: Layout.artworkRadius, placeholder: "music.note.list")
-                .detailZoomDestination(.playlist(playlistId), cornerRadius: Layout.artworkRadius)
+            PlaylistArtwork(
+                playlistId: playlistId,
+                coverArt: coverArt,
+                size: .large,
+                cornerRadius: Layout.artworkRadius
+            )
+            .detailZoomDestination(.playlist(playlistId), cornerRadius: Layout.artworkRadius)
         } subtitle: {
             description(playlist)
         } actions: {
@@ -224,13 +269,13 @@ struct PlaylistDetailView: View {
     }
 
     private func singleContext(_ tags: Set<SongRowTag>) -> SongMenuContext {
-        guard isOwned, tags.count == 1, let index = tags.first?.position else { return .standard }
+        guard isEditable, tags.count == 1, let index = tags.first?.position else { return .standard }
         return .playlist(id: playlistId, index: index)
     }
 
     /// The selected positions to remove, in the user's own playlist.
     private func removal(_ tags: Set<SongRowTag>) -> PlaylistSongRemoval? {
-        guard isOwned, !tags.isEmpty else { return nil }
+        guard isEditable, !tags.isEmpty else { return nil }
         return PlaylistSongRemoval(playlistId: playlistId, indexes: tags.map(\.position).sorted())
     }
 
@@ -245,8 +290,8 @@ struct PlaylistDetailView: View {
             songs,
             startingAt: index,
             shuffle: shuffle,
-            source: .playlist(playlist.id),
-            sourceName: playlist.name
+            source: isFavorites ? nil : .playlist(playlist.id),
+            sourceName: playlist.displayName(t)
         )
     }
 
@@ -261,7 +306,7 @@ struct PlaylistDetailView: View {
                     SongRow(
                         song: song,
                         showsDuration: sizeClass == .regular,
-                        context: isOwned ? .playlist(id: playlist.id, index: index) : .standard,
+                        context: isEditable ? .playlist(id: playlist.id, index: index) : .standard,
                         isFirst: index == 0,
                         isLast: index == songs.count - 1
                     ) {
@@ -283,11 +328,16 @@ struct PlaylistDetailView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 40)
                     }
-                } else if playlist.songCount > 0, !network.isOnline {
+                } else if !isFavorites, playlist.songCount > 0, !network.isOnline {
                     EmptyStateView(
                         title: t("album.detail.songsUnavailableTitle"),
                         systemImage: "icloud.slash",
                         description: t("album.detail.songsUnavailable")
+                    )
+                } else if isFavorites {
+                    EmptyStateView(
+                        title: t("favorites.noSongs"),
+                        systemImage: "heart"
                     )
                 } else {
                     EmptyStateView(

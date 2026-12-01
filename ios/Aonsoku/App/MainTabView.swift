@@ -13,6 +13,7 @@ struct MainTabView: View {
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
     @Environment(PlayerStore.self) private var player
+    @Environment(FavoritesStore.self) private var favorites
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(SettingsStore.self) private var settings
     @Environment(Localizer.self) private var t
@@ -30,7 +31,7 @@ struct MainTabView: View {
                             isCompact: sizeClass == .compact,
                             homeScrollOffset: padChrome.homeScrollOffset,
                             usesPadBar: usesPadBar, windowState: windowState,
-                            libraryLayout: settings.settings.content, playlists: playlists.playlists,
+                            libraryLayout: settings.settings.content, playlists: sidebarPlaylists,
                             language: t.language
                         )
                         .ignoresSafeArea()
@@ -133,9 +134,13 @@ struct MainTabView: View {
         return Set(settings.settings.content.visibleLibraryCategories.map(\.tab))
     }
 
+    private var sidebarPlaylists: [Playlist] {
+        [Playlist.favoritesSummary(favorites: favorites, t: t)] + playlists.playlists
+    }
+
     private var currentPageTitle: String? {
         guard usesPadBar, let route = router.currentPath.last else { return nil }
-        return padChrome.pageTitle(for: route) ?? route.padPageTitle(t, playlists: playlists.playlists)
+        return padChrome.pageTitle(for: route) ?? route.padPageTitle(t, playlists: sidebarPlaylists)
     }
 
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
@@ -155,6 +160,7 @@ struct MainTabView: View {
 /// categories and hides them, like the UIKit sidebar on iOS 26.
 private struct LegacyPadSidebar: View {
     @Environment(Router.self) private var router
+    @Environment(FavoritesStore.self) private var favorites
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(SettingsStore.self) private var settings
     @Environment(Localizer.self) private var t
@@ -178,13 +184,15 @@ private struct LegacyPadSidebar: View {
                     }
                 }
                 Section {
-                    ForEach(playlists.playlists) { playlist in
+                    ForEach([Playlist.favoritesSummary(favorites: favorites, t: t)] + playlists.playlists) { playlist in
                         Label {
-                            Text(playlist.name)
+                            Text(playlist.displayName(t))
                         } icon: {
-                            ArtworkImage(
-                                id: playlist.coverArt, size: .small,
-                                cornerRadius: Layout.rowArtworkRadius, placeholder: "music.note.list"
+                            PlaylistArtwork(
+                                playlistId: playlist.id,
+                                coverArt: playlist.coverArt,
+                                size: .small,
+                                cornerRadius: Layout.rowArtworkRadius
                             )
                             .frame(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
                         }
