@@ -550,12 +550,12 @@ private extension LibraryRepository {
                 limit: Int.max,
                 filter: LibraryAlbumFilter(artistId: id)
             ).items.map(\.id))
-            let songs = try library.songs(limit: Int.max).items
-                .map(\.mediaValue)
+            let songs = try library.songs(limit: Int.max).items.map(\.mediaValue)
+            let filtered = songs
                 .filter { $0.artistId == id || $0.albumId.map(albumIds.contains) == true }
                 .filter { !query.favoritesOnly || $0.starred != nil }
                 .filter { query.search.matchesEveryWord(in: [$0.title, $0.artist, $0.album]) }
-            return LibraryOrder.songs(songs, by: query.sort, ascending: query.ascending)
+            return LibraryOrder.songs(filtered, by: query.sort, ascending: query.ascending)
                 .page(offset: offset, limit: limit)
         }
 

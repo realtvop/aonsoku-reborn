@@ -2,7 +2,7 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
-private struct ArtistListQuery: Hashable, Sendable {
+nonisolated private struct ArtistListQuery: Hashable, Sendable {
     var search = ""
     var favoritesOnly = false
 }
