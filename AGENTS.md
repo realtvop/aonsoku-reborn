@@ -284,17 +284,16 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   (`appPinnedTopBar`), and a field in a Mac window's toolbar.
   `MainTabView` hosts `PadNavigationChromeState` outside the navigation stacks,
   and `PadTabBarController` ignores SwiftUI safe-area insets with clear
-  container backgrounds so content fills the full viewport. At regular iPad
-  width, root, Library list and detail pages hide the navigation bar
-  background. Top-bar mode applies the system `.soft` top scroll edge effect
-  to root, list and detail pages. On iPadOS 26+, Library lists align their
-  native navigation buttons with the tab bar, reclaim that vertical space
-  above the pinned bar, and extend the list's soft edge through the pinned bar.
-  Sidebar mode suppresses that tall top scroll edge effect. On iPadOS 26+,
-  `PadSidebarStatusBarBlur` renders an untinted native `.soft` `UIScrollEdgeEffect`
-  inside `AppTabStack`'s content column only when the window has a top safe area.
-  It preserves the bottom effect for `PadPlayerBar` and leaves the sidebar and
-  navigation bar band unobstructed.
+  container backgrounds so content fills the full viewport. On iPhone and in
+  every iPad layout, `AppTabStack` and Login use `appStatusBarBlur`. It hides
+  the native top scroll edge and draws a fading blur inside the window's top
+  safe area when that inset is positive. It uses a native `.soft`
+  `UIScrollEdgeEffect` on iOS 26+ and system ultra-thin material on earlier
+  releases. The navigation controls have a transparent bar background. On
+  iPadOS 26+, top-bar Library lists align their native navigation buttons with
+  the tab bar and reclaim that vertical space above the pinned bar. The pinned
+  bar reserves space without extending the blur. The player retains its bottom
+  scroll edge effect.
   `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
   underneath the sidebar. Top-bar mode hides root and list
@@ -306,8 +305,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   out of view without changing the scroll layout when sidebar visibility changes.
   `padSidebarPageHeading` leaves room for `trailingItems` groups of buttons. With
   `keepsTitle`, as on every library list, a small centered title follows, over a
-  fade of the page color that stands in for the edge effect behind the bar and a
-  pinned field or picker.
+  fade of the page color behind the title and its pinned field or picker.
   Library lists have a `libraryToolbar` (`DesignSystem/LibraryToolbar.swift`): a
   menu with the page's layout (`CollectionLayoutPicker`), orders
   (`SortMenuItem`, which turns the current order round when it is chosen again),

@@ -81,6 +81,11 @@ extension AppRoute {
 }
 
 extension View {
+    func appStatusBarBlur() -> some View {
+        appHideScrollEdgeEffects(for: .top)
+            .overlay(alignment: .top) { StatusBarBlur() }
+    }
+
     func padNavigationChromeHost(_ chrome: PadNavigationChromeState) -> some View {
         modifier(PadNavigationChromeHost(chrome: chrome))
     }
@@ -230,8 +235,7 @@ private struct PadSidebarPageHeading: ViewModifier {
         }
     }
 
-    /// Stands in for the top edge effect, which is off beside the sidebar,
-    /// behind the small title and the bar below it.
+    /// Keeps the small title and the bar below it legible over scrolling rows.
     private var fade: some View {
         let page = ThemeColor.page.color(in: theme.palette)
         return LinearGradient(
@@ -254,120 +258,68 @@ private struct PadTransparentNavigationChrome: ViewModifier {
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             let isPadRegular = chrome?.isPadRegular == true
-            let isSidebarMode = isPadRegular && chrome?.isSidebarShown == true
             content
-                .appSoftScrollEdgeEffect(for: .top, isEnabled: isPadRegular && !isSidebarMode)
-                .appHideScrollEdgeEffects(for: .top, isHidden: isSidebarMode)
-                .appHideNavigationBarBackground(isPadRegular)
+                .appHideNavigationBarBackground()
                 .appHideNavigationTitle(isPadRegular && suppressesTitle)
         }
     }
 }
 
-struct PadSidebarStatusBarBlur: View {
-    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
-
+private struct StatusBarBlur: View {
     var body: some View {
-        WithPerceptionTracking {
-            if #available(iOS 26, *), chrome?.isPadRegular == true, chrome?.isSidebarShown == true {
-                GeometryReader { geometry in
-                    let frame = geometry.frame(in: .global)
-                    let leading = max(0, geometry.safeAreaInsets.leading - frame.minX)
-                    PadStatusBarScrollEdgeOverlay(leadingInset: leading)
-                        .frame(
-                            width: geometry.size.width,
-                            height: max(geometry.safeAreaInsets.top, 44) + 48,
-                            alignment: .top
-                        )
-                        .offset(y: -frame.minY)
-                }
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            }
+        GeometryReader { geometry in
+            let frame = geometry.frame(in: .global)
+            let leading = max(0, geometry.safeAreaInsets.leading - frame.minX)
+            StatusBarBlurOverlay(leadingInset: leading)
+                .frame(width: geometry.size.width, height: geometry.safeAreaInsets.top + 48)
+                .offset(y: -frame.minY)
         }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
-@available(iOS 26, *)
-private struct PadStatusBarScrollEdgeOverlay: UIViewRepresentable {
+private struct StatusBarBlurOverlay: UIViewRepresentable {
     let leadingInset: CGFloat
 
-    func makeUIView(context: Context) -> PadStatusBarEdgeEffectView {
-        PadStatusBarEdgeEffectView()
+    func makeUIView(context: Context) -> StatusBarBlurView {
+        StatusBarBlurView()
     }
 
-    func updateUIView(_ view: PadStatusBarEdgeEffectView, context: Context) {
-        view.update(leadingInset: leadingInset)
+    func updateUIView(_ view: StatusBarBlurView, context: Context) {
+        view.leadingInset = leadingInset
+        view.setNeedsLayout()
     }
 }
 
-@available(iOS 26, *)
-private final class PadStatusBarEdgeEffectView: UIView {
-    private let effectContainer = UIView()
-    private let scrollView = UIScrollView()
-    private let edgeContainer = UIView()
-    private let edgeAnchorLabel = UILabel()
-    private let edgeInteraction = UIScrollEdgeElementContainerInteraction()
-    private let maskLayer = CAGradientLayer()
+private final class StatusBarBlurView: UIView {
+    private let effectView: UIView
+    private let fadeMask = UIView()
+    private let gradient = CAGradientLayer()
+    var leadingInset: CGFloat = 0
 
-    private var leadingInset: CGFloat = 0
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
+    init() {
+        if #available(iOS 26, *) {
+            effectView = StatusBarScrollEdgeEffectView()
+        } else {
+            effectView = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterial))
+        }
+        super.init(frame: .zero)
         isUserInteractionEnabled = false
-        backgroundColor = .clear
-        clipsToBounds = false
+        effectView.isHidden = true
+        effectView.clipsToBounds = true
+        addSubview(effectView)
 
-        effectContainer.isUserInteractionEnabled = false
-        effectContainer.backgroundColor = .clear
-        effectContainer.clipsToBounds = true
-        addSubview(effectContainer)
-
-        scrollView.isUserInteractionEnabled = false
-        scrollView.backgroundColor = .clear
-        scrollView.showsVerticalScrollIndicator = false
-        scrollView.showsHorizontalScrollIndicator = false
-        scrollView.contentInsetAdjustmentBehavior = .never
-        scrollView.topEdgeEffect.style = .soft
-        scrollView.topEdgeEffect.isHidden = false
-        scrollView.bottomEdgeEffect.isHidden = true
-        scrollView.leftEdgeEffect.isHidden = true
-        scrollView.rightEdgeEffect.isHidden = true
-        effectContainer.addSubview(scrollView)
-
-        edgeContainer.isUserInteractionEnabled = false
-        edgeContainer.backgroundColor = .clear
-        edgeAnchorLabel.text = " "
-        edgeAnchorLabel.font = .systemFont(ofSize: 12)
-        edgeAnchorLabel.textColor = UIColor.label.withAlphaComponent(0.01)
-        edgeAnchorLabel.isAccessibilityElement = false
-        edgeContainer.addSubview(edgeAnchorLabel)
-
-        edgeInteraction.edge = .top
-        edgeInteraction.scrollView = scrollView
-        edgeContainer.addInteraction(edgeInteraction)
-        effectContainer.addSubview(edgeContainer)
-
-        maskLayer.startPoint = CGPoint(x: 0.5, y: 0)
-        maskLayer.endPoint = CGPoint(x: 0.5, y: 1)
-        maskLayer.colors = [
-            UIColor.black.cgColor,
-            UIColor.black.cgColor,
-            UIColor.clear.cgColor
-        ]
-        maskLayer.locations = [0, 0.55, 1]
-        effectContainer.layer.mask = maskLayer
+        gradient.startPoint = CGPoint(x: 0.5, y: 0)
+        gradient.endPoint = CGPoint(x: 0.5, y: 1)
+        gradient.colors = [UIColor.black.cgColor, UIColor.black.cgColor, UIColor.clear.cgColor]
+        gradient.locations = [0, 0.55, 1]
+        fadeMask.layer.addSublayer(gradient)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
-    }
-
-    func update(leadingInset: CGFloat) {
-        guard abs(self.leadingInset - leadingInset) > 0.25 else { return }
-        self.leadingInset = leadingInset
-        setNeedsLayout()
     }
 
     override func didMoveToWindow() {
@@ -382,22 +334,78 @@ private final class PadStatusBarEdgeEffectView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let statusBarHeight = resolvedStatusBarHeight()
         let x = min(max(0, leadingInset), bounds.width)
-        let width = max(0, bounds.width - x)
-        let hasEffect = statusBarHeight > 0 && width > 0
-
-        effectContainer.isHidden = !hasEffect
-        guard hasEffect else { return }
-
-        let containerFrame = CGRect(x: x, y: 0, width: width, height: statusBarHeight)
-        if effectContainer.frame != containerFrame {
-            effectContainer.frame = containerFrame
+        // The window defines the blur band. A navigation bar can add its own inset.
+        guard let window, window.safeAreaInsets.top > 0, x < bounds.width else {
+            effectView.isHidden = true
+            return
         }
 
-        // Size the internal scroll view taller than the status bar so UIKit activates
-        // its soft top edge effect, while effectContainer + maskLayer strictly confine
-        // rendering to 0...statusBarHeight with a smooth bottom fade.
+        let windowTop = window.convert(window.bounds.origin, to: self).y
+        let frame = CGRect(x: x, y: windowTop, width: bounds.width - x, height: window.safeAreaInsets.top)
+        if effectView.frame != frame { effectView.frame = frame }
+        if fadeMask.frame != effectView.bounds {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            fadeMask.frame = effectView.bounds
+            gradient.frame = fadeMask.bounds
+            // UIVisualEffectView copies its mask, so reapply it after a resize.
+            effectView.mask = nil
+            effectView.mask = fadeMask
+            CATransaction.commit()
+        }
+        effectView.isHidden = false
+    }
+}
+
+@available(iOS 26, *)
+private final class StatusBarScrollEdgeEffectView: UIView {
+    private let scrollView = UIScrollView()
+    private let edgeContainer = UIView()
+    private let edgeAnchorLabel = UILabel()
+    private let edgeInteraction = UIScrollEdgeElementContainerInteraction()
+
+    init() {
+        super.init(frame: .zero)
+
+        scrollView.isUserInteractionEnabled = false
+        scrollView.backgroundColor = .clear
+        scrollView.showsVerticalScrollIndicator = false
+        scrollView.showsHorizontalScrollIndicator = false
+        scrollView.contentInsetAdjustmentBehavior = .never
+        scrollView.topEdgeEffect.style = .soft
+        scrollView.topEdgeEffect.isHidden = false
+        scrollView.bottomEdgeEffect.isHidden = true
+        scrollView.leftEdgeEffect.isHidden = true
+        scrollView.rightEdgeEffect.isHidden = true
+        addSubview(scrollView)
+
+        edgeContainer.isUserInteractionEnabled = false
+        edgeContainer.backgroundColor = .clear
+        edgeAnchorLabel.text = " "
+        edgeAnchorLabel.font = .systemFont(ofSize: 12)
+        edgeAnchorLabel.textColor = UIColor.label.withAlphaComponent(0.01)
+        edgeAnchorLabel.isAccessibilityElement = false
+        edgeContainer.addSubview(edgeAnchorLabel)
+
+        edgeInteraction.edge = .top
+        edgeInteraction.scrollView = scrollView
+        edgeContainer.addInteraction(edgeInteraction)
+        addSubview(edgeContainer)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let statusBarHeight = bounds.height
+        let width = bounds.width
+
+        // UIKit activates the edge effect on a taller, already-scrolled view.
+        // The blur view clips it to the status bar.
         let scrollHeight = statusBarHeight + 44
         let scrollFrame = CGRect(x: 0, y: 0, width: width, height: scrollHeight)
         if scrollView.frame != scrollFrame {
@@ -424,18 +432,5 @@ private final class PadStatusBarEdgeEffectView: UIView {
         if edgeAnchorLabel.frame != labelFrame {
             edgeAnchorLabel.frame = labelFrame
         }
-
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        maskLayer.frame = effectContainer.bounds
-        CATransaction.commit()
-    }
-
-    private func resolvedStatusBarHeight() -> CGFloat {
-        // A window without a top safe area can still have a navigation bar
-        // inset in the hosting view. Only the window defines this blur band.
-        guard let window, window.safeAreaInsets.top > 0 else { return 0 }
-        let safeTop = window.convert(window.safeAreaLayoutGuide.layoutFrame, to: self).minY
-        return max(0, safeTop)
     }
 }

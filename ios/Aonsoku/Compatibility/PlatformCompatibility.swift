@@ -434,53 +434,17 @@ private struct PinnedTopBar<Bar: View>: ViewModifier {
 private struct PadPinnedTopBar<Bar: View>: ViewModifier {
     let bar: () -> Bar
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
-    @State private var edge = UIScrollEdgeElementContainerInteraction()
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             let isTopBar = chrome?.isTopBarMode == true
             let lift = isTopBar ? chrome?.libraryToolbarLift ?? 0 : 0
             content
-                .background {
-                    if isTopBar {
-                        LegacyScrollObserver(configure: { edge.scrollView = $0 })
-                    }
-                }
-                .appSafeAreaBar(edge: .top) {
-                    bar().background(alignment: .bottom) {
-                        if isTopBar {
-                            PadPinnedBarEdgeAnchor(interaction: edge)
-                                .frame(height: 4)
-                                .allowsHitTesting(false)
-                                .accessibilityHidden(true)
-                        }
-                    }
-                }
+                .appSafeAreaBar(edge: .top, content: bar)
                 // The native navigation bar has moved into the tab bar's band.
                 .safeAreaPadding(.top, -lift)
         }
     }
-}
-
-@available(iOS 26, *)
-private struct PadPinnedBarEdgeAnchor: UIViewRepresentable {
-    let interaction: UIScrollEdgeElementContainerInteraction
-
-    func makeUIView(context: Context) -> UIView {
-        let container = UIView()
-        let label = UILabel()
-        label.text = " "
-        label.textColor = UIColor.label.withAlphaComponent(0.01)
-        label.frame = container.bounds
-        label.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        container.addSubview(label)
-        // UIKit includes the lower edge of this pinned bar in the list's soft effect.
-        interaction.edge = .top
-        container.addInteraction(interaction)
-        return container
-    }
-
-    func updateUIView(_ view: UIView, context: Context) {}
 }
 #endif
 
