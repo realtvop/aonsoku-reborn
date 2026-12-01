@@ -234,6 +234,10 @@ private struct MacSongTitleCell: View {
     @Environment(Localizer.self) private var t
     @Environment(\.backgroundProminence) private var backgroundProminence
 
+    /// A row as high as a selectable list's song row. The inset table pads
+    /// each row by 4 points above and below its cells.
+    private static let height = AppMetrics.selectableSongArtwork + 2 * AppMetrics.macSongRowContentInset - 2 * 4
+
     var body: some View {
         WithPerceptionTracking {
             if let song {
@@ -252,7 +256,7 @@ private struct MacSongTitleCell: View {
                     Spacer(minLength: 4)
                     menu(for: song)
                 }
-                .frame(minHeight: AppMetrics.touchRowHeight + 2 * AppMetrics.songRowVerticalInset)
+                .frame(minHeight: Self.height)
                 .onAppear { loadMore() }
             }
         }
