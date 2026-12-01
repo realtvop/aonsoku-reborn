@@ -579,10 +579,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   section only, since SwiftUI also empties the path of a stack it takes down.
   `Mac/Shell/MacMainView` is a `NavigationSplitView` of
   `MacSidebar` and the selected section's `NavigationStack` (system Back hidden
-  by `appStackPage`, Back in the toolbar while the section has a previous page),
-  under the shared `nowPlayingPresentation`. The sidebar stays open and users
-  can resize it from 200 to 320 points. The toolbar and View menu omit the
-  sidebar toggle, and AppKit disallows collapse by divider or window resize.
+  by `appStackPage`, Back in the toolbar while the section has a previous page,
+  and Forward beside it while the section has pages Back left, which the router
+  keeps until another page opens), under the shared `nowPlayingPresentation`.
+  The sidebar stays open and users can resize it from 200 to 320 points. The
+  toolbar and View menu omit the sidebar toggle, and AppKit disallows collapse
+  by divider or window resize.
   Featured album cards, album rows and the shared tiles push through
   `Router.navigate(to:)` on macOS so the toolbar sees their navigation history
   (`AppNavigationLink`).
@@ -740,10 +742,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   read inside a menu, so `MacCommandState` mirrors what titles and enablement
   need under `withObservationTracking`. It also fills a submenu's items only
   when that menu opens, so the Playback shortcuts (`MacPlaybackShortcut`, shared
-  with their menu items) are matched and performed by `MacKeyRouting`, a local
-  key monitor, rather than by possibly stale menu items. While a text view is
-  first responder those keys go straight to its window instead, so Space and
-  Command-arrows edit the text; sheets and panels keep Space for their buttons.
+  with their menu items) and Back and Forward (`MacNavigationShortcut`) are
+  matched and performed by `MacKeyRouting`, a local key monitor, rather than by
+  possibly stale menu items. While a text view is first responder the Playback
+  keys go straight to its window instead, so Space and Command-arrows edit the
+  text; sheets and panels keep Space for their buttons.
   Settings (⌘,) is a `Settings` scene showing `Mac/Settings/MacSettingsView`: a
   toolbar-tabbed window (`TabView`) with native system-styled grouped `Form`
   panes (General, Appearance, Playback, Lyrics, and when signed in: Server,

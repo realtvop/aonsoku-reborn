@@ -138,6 +138,12 @@ enum MacSnapshotScript {
             driver.router.goBack()
             driver.notePath()
         },
+        .init(name: "forward") { driver in
+            // ⌘], as a key press.
+            driver.press("]", keyCode: 30, modifiers: .command)
+            try? await Task.sleep(for: .milliseconds(300))
+            driver.notePath()
+        },
         .init(name: "toast-over-sheet", settle: .milliseconds(900)) { driver in
             driver.router.present(.songInfo(Song(id: "so1", title: "Sheet", album: "", artist: "")))
             try? await Task.sleep(for: .seconds(1))

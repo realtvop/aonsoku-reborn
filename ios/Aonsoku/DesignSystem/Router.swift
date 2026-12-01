@@ -210,6 +210,8 @@ final class Router {
     // Sidebar navigation (`style == .sidebar`).
     var section: SidebarSection = .home
     private(set) var sectionPaths: [SidebarSection: [AppRoute]] = [:]
+    /// The pages Back left in each section, the next one last, for Forward.
+    private(set) var sectionForwardPaths: [SidebarSection: [AppRoute]] = [:]
     #if os(macOS)
     @PerceptionIgnored weak var sidebarPushObserver: (any MacSidebarPushObserver)?
     #endif
@@ -315,14 +317,27 @@ final class Router {
         }
         #endif
         sectionPaths[section] = path
+        // Opening another page, or a pop the stack made itself, starts a new
+        // history, as in a browser.
+        if sectionForwardPaths[section] != nil { sectionForwardPaths[section] = nil }
     }
 
     var canGoBack: Bool { !(sectionPaths[section] ?? []).isEmpty }
 
     func goBack() {
-        guard var path = sectionPaths[section], !path.isEmpty else { return }
-        path.removeLast()
+        guard var path = sectionPaths[section], let route = path.popLast() else { return }
+        let forward = sectionForwardPaths[section] ?? []
         sectionPaths[section] = path
+        sectionForwardPaths[section] = forward + [route]
+    }
+
+    var canGoForward: Bool { !(sectionForwardPaths[section] ?? []).isEmpty }
+
+    /// Opens the page Back left, again.
+    func goForward() {
+        guard var forward = sectionForwardPaths[section], let route = forward.popLast() else { return }
+        setSectionPath((sectionPaths[section] ?? []) + [route], for: section)
+        sectionForwardPaths[section] = forward
     }
 
     /// Selects `section` at its root, as the iPad's sidebar does: the pages
@@ -334,6 +349,8 @@ final class Router {
         guard section != self.section else { return popToRoot() }
         sectionPaths[self.section] = nil
         sectionPaths[section] = nil
+        sectionForwardPaths[self.section] = nil
+        sectionForwardPaths[section] = nil
         self.section = section
     }
 
@@ -341,6 +358,7 @@ final class Router {
     func popToRoot() {
         guard canGoBack else { return }
         sectionPaths[section] = []
+        sectionForwardPaths[section] = nil
     }
 
     // MARK: Search
@@ -425,6 +443,13 @@ final class Router {
         for (key, path) in sectionPaths {
             if let index = path.firstIndex(where: isRemoved) {
                 sectionPaths[key] = Array(path[..<index])
+                sectionForwardPaths[key] = nil
+            }
+        }
+        // Forward stops before a removed page; the next page is last.
+        for (key, forward) in sectionForwardPaths {
+            if let index = forward.lastIndex(where: isRemoved) {
+                sectionForwardPaths[key] = Array(forward[(index + 1)...])
             }
         }
     }
@@ -472,6 +497,7 @@ final class Router {
         lastLibraryTab = .albums
         searchText = ""
         sectionPaths.removeAll()
+        sectionForwardPaths.removeAll()
         section = .home
     }
 }
