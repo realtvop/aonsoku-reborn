@@ -562,8 +562,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   under the shared `nowPlayingPresentation`. The sidebar stays open and users
   can resize it from 200 to 320 points. The toolbar and View menu omit the
   sidebar toggle, and AppKit disallows collapse by divider or window resize.
-  Featured album cards and shared album tiles push through
-  `Router.navigate(to:)` on macOS so the toolbar sees their navigation history.
+  Featured album cards, album rows and the shared tiles push through
+  `Router.navigate(to:)` on macOS so the toolbar sees their navigation history
+  (`AppNavigationLink`).
   `MacBackSwipe` recognizes the detail column's phased trackpad scroll events,
   accumulating motion across the initial samples to lock the gesture direction.
   Horizontal scroll views keep their gestures away from the column's leading

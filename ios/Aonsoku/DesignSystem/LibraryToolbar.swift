@@ -78,7 +78,7 @@ private struct LibraryLinkButton: View {
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationLink(value: link.route) {
+            AppNavigationLink(route: link.route) {
                 Label(link.title, systemImage: link.systemImage)
             }
             .help(link.title)

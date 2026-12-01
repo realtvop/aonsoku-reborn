@@ -156,9 +156,10 @@ struct SectionHeader: View {
 
 // MARK: - Tiles
 
-/// Album cards push through the Mac router so the toolbar sees their history.
-struct AlbumNavigationLink<Label: View>: View {
-    let album: Album
+/// A link to a page. On a Mac it pushes through the router, so the toolbar
+/// sees its history.
+struct AppNavigationLink<Label: View>: View {
+    let route: AppRoute
     @ViewBuilder let label: () -> Label
 
     #if os(macOS)
@@ -167,9 +168,9 @@ struct AlbumNavigationLink<Label: View>: View {
 
     var body: some View {
         #if os(macOS)
-        Button(action: { router.navigate(to: .album(album)) }, label: label)
+        Button(action: { router.navigate(to: route) }, label: label)
         #else
-        NavigationLink(value: AppRoute.album(album), label: label)
+        NavigationLink(value: route, label: label)
         #endif
     }
 }
@@ -189,7 +190,7 @@ struct AlbumTile: View {
 
     var body: some View {
         WithPerceptionTracking {
-            AlbumNavigationLink(album: album) {
+            AppNavigationLink(route: .album(album)) {
                 VStack(alignment: .leading, spacing: 8) {
                     ArtworkImage(id: album.coverArt, cornerRadius: Layout.artworkRadius)
                         .detailZoomSource(.album(album.id), cornerRadius: Layout.artworkRadius)
@@ -248,7 +249,7 @@ struct AlbumRow: View {
     var body: some View {
         WithPerceptionTracking {
             let artworkSize = AppMetrics.rowArtwork()
-            AlbumNavigationLink(album: album) {
+            AppNavigationLink(route: .album(album)) {
                 HStack(spacing: 12) {
                     ArtworkImage(id: album.coverArt, size: .small, cornerRadius: Layout.rowArtworkRadius)
                         .detailZoomSource(.album(album.id), cornerRadius: Layout.rowArtworkRadius)
@@ -300,7 +301,7 @@ struct PlaylistTile: View {
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationLink(value: AppRoute.playlist(id: playlist.id)) {
+            AppNavigationLink(route: .playlist(id: playlist.id)) {
                 VStack(alignment: .leading, spacing: 8) {
                     ArtworkImage(id: playlist.coverArt, cornerRadius: Layout.artworkRadius, placeholder: "music.note.list")
                         .detailZoomSource(.playlist(playlist.id), cornerRadius: Layout.artworkRadius)
@@ -340,7 +341,7 @@ struct ArtistTile: View {
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationLink(value: AppRoute.artist(id: artist.id, name: artist.name)) {
+            AppNavigationLink(route: .artist(id: artist.id, name: artist.name)) {
                 VStack(spacing: 8) {
                     ArtworkImage(id: artist.coverArt, isCircular: true, placeholder: "music.mic")
                         .appHoverPlayButton(label: t("options.play")) {
