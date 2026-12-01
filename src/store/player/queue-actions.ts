@@ -81,7 +81,6 @@ function sendSongListRemote(
     | { albumId: string }
     | { playlistId: string }
     | null,
-  sourceName?: string,
 ) {
   if (songlist.length === 0) return;
   const normalized = normalizeSourceId(sourceId);
@@ -120,21 +119,12 @@ function sendSongListRemote(
       }
     }
   } else {
-    remoteSend(LanControlMessageType.CLEAR_QUEUE);
-    remoteSend(LanControlMessageType.ADD_TO_QUEUE, {
+    remoteSend(LanControlMessageType.PLAY_AT_INDEX, {
       songIds: songlist.map((song) => song.id),
+      index,
     });
-    const targetSong = songlist[index];
-    if (targetSong) {
-      remoteSend(LanControlMessageType.PLAY_SONG, {
-        songId: targetSong.id,
-      });
-    }
-    if (shuffle) {
-      remoteSend(LanControlMessageType.SET_SHUFFLE, {
-        enabled: true,
-      });
-    }
+    if (shuffle)
+      remoteSend(LanControlMessageType.SET_SHUFFLE, { enabled: true });
   }
 }
 
@@ -258,7 +248,6 @@ export function createQueueActions(shared: SharedDeps) {
           targetIndex,
           shuffle,
           sourceId,
-          sourceName,
         );
         set((state) => {
           state.playerState.isPlaying = true;

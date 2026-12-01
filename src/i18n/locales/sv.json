@@ -112,6 +112,9 @@
     "notFound": "Hittades inte"
   },
   "favorites": {
+    "playlistTitle": "Favoritlåtar",
+    "noAlbums": "Inga favoritalbum än",
+    "noArtists": "Inga favoritartister än",
     "buttons": {
       "play": "Spela {{name}}",
       "shuffle": "Spela {{name}} i blandad ordning"

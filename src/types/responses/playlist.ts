@@ -1,6 +1,8 @@
 import { ISong } from "./song";
 import { SubsonicResponse } from "./subsonicResponse";
 
+export const FAVORITES_PLAYLIST_ID = "__aonsoku_favorites__";
+
 export interface Playlist {
   id: string;
   name: string;

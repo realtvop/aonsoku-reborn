@@ -114,6 +114,9 @@
     "notFound": "Não encontrado"
   },
   "favorites": {
+    "playlistTitle": "Músicas favoritas",
+    "noAlbums": "Nenhum álbum favorito ainda",
+    "noArtists": "Nenhum artista favorito ainda",
     "buttons": {
       "play": "Reproduzir {{name}}",
       "shuffle": "Reproduzir {{name}} em ordem aleatória"

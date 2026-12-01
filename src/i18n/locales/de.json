@@ -112,6 +112,9 @@
     "notFound": "Not found"
   },
   "favorites": {
+    "playlistTitle": "Lieblingssongs",
+    "noAlbums": "Noch keine Lieblingsalben",
+    "noArtists": "Noch keine Lieblingskünstler",
     "buttons": {
       "play": "{{name}} abspielen",
       "shuffle": "{{name}} zufällig abspielen"

@@ -113,6 +113,9 @@
     "notFound": "Introuvable"
   },
   "favorites": {
+    "playlistTitle": "Titres favoris",
+    "noAlbums": "Aucun album favori pour l’instant",
+    "noArtists": "Aucun artiste favori pour l’instant",
     "buttons": {
       "play": "Lire {{name}}",
       "shuffle": "Lire {{name}} en aléatoire"

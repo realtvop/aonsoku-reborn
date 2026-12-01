@@ -117,6 +117,9 @@
     "notFound": "未找到"
   },
   "favorites": {
+    "playlistTitle": "收藏的歌曲",
+    "noAlbums": "还没有收藏的专辑",
+    "noArtists": "还没有收藏的艺术家",
     "buttons": {
       "play": "播放{{name}}",
       "shuffle": "随机播放{{name}}"

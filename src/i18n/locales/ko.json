@@ -112,6 +112,9 @@
     "notFound": "찾을 수 없음"
   },
   "favorites": {
+    "playlistTitle": "즐겨찾는 곡",
+    "noAlbums": "아직 즐겨찾는 앨범이 없습니다",
+    "noArtists": "아직 즐겨찾는 아티스트가 없습니다",
     "buttons": {
       "play": "{{name}} 재생",
       "shuffle": "{{name}} 임의 재생"

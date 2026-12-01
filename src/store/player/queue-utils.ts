@@ -7,6 +7,7 @@ import type {
   QueueSourceId,
 } from "@/types/playerContext";
 import { LoopState } from "@/types/playerContext";
+import { FAVORITES_PLAYLIST_ID } from "@/types/responses/playlist";
 import type { ISong } from "@/types/responses/song";
 import {
   getMaxShuffleStartHistory,
@@ -410,6 +411,8 @@ export function normalizeSourceId(
 ): QueueSourceId {
   if (!sourceId) return null;
   if ("type" in sourceId) {
+    if (sourceId.type === "playlist" && sourceId.id === FAVORITES_PLAYLIST_ID)
+      return null;
     if (
       sourceId.type === "album" ||
       sourceId.type === "playlist" ||
@@ -422,7 +425,7 @@ export function normalizeSourceId(
     return null;
   }
   if ("albumId" in sourceId) return { type: "album", id: sourceId.albumId };
-  if ("playlistId" in sourceId)
+  if ("playlistId" in sourceId && sourceId.playlistId !== FAVORITES_PLAYLIST_ID)
     return { type: "playlist", id: sourceId.playlistId };
   return null;
 }

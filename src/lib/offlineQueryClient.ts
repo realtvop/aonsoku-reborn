@@ -4,11 +4,13 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { AonsokuNativeData, isNativeDataAvailable } from "@/native/data/facade";
+import { favoriteSongsPlaylist, getCachedFavorites } from "@/service/favorites";
 import { useIsOnline } from "@/store/cache.store";
 import { libraryDb } from "@/store/library-db";
 import type { Albums, SingleAlbum } from "@/types/responses/album";
 import type { IArtist } from "@/types/responses/artist";
 import type { PlaylistWithEntries } from "@/types/responses/playlist";
+import { FAVORITES_PLAYLIST_ID } from "@/types/responses/playlist";
 import type { Search } from "@/types/responses/search";
 import type { ISong } from "@/types/responses/song";
 import {
@@ -330,6 +332,9 @@ export async function getOfflineArtistDetail(
 export async function getOfflinePlaylistDetail(
   playlistId: string,
 ): Promise<PlaylistWithEntries> {
+  if (playlistId === FAVORITES_PLAYLIST_ID) {
+    return favoriteSongsPlaylist((await getCachedFavorites()).song);
+  }
   const playlist = await libraryDb.playlistDetails.get(playlistId);
 
   if (!playlist) {

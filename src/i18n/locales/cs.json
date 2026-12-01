@@ -114,6 +114,9 @@
     "notFound": "Nenalezeno"
   },
   "favorites": {
+    "playlistTitle": "Oblíbené skladby",
+    "noAlbums": "Zatím žádná oblíbená alba",
+    "noArtists": "Zatím žádní oblíbení umělci",
     "buttons": {
       "play": "Přehrát {{name}}",
       "shuffle": "Přehrát {{name}} náhodně"

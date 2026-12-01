@@ -447,6 +447,8 @@ export function CoordinationObserver() {
     if (nativeCoordinationAvailable) return;
     if (!isConnected) return;
     const original = manager.callbacks.onRemoteCommand;
+    let pendingQueue = Promise.resolve();
+    let active = true;
     manager.callbacks.onRemoteCommand = (
       command: RemoteCommand,
       _sourceDeviceId: string,
@@ -479,14 +481,18 @@ export function CoordinationObserver() {
           playerActions.setVolume(command.volume * 100);
           break;
         case "set_shuffle": {
-          const nativeController = getNativeQueueController();
-          if (nativeController) {
-            nativeController.setShuffleState(command.enabled);
-            break;
-          }
-          if (command.enabled !== shuffleEnabled) {
-            playerActions.toggleShuffle();
-          }
+          const enabled = command.enabled;
+          pendingQueue = pendingQueue.then(() => {
+            if (!active) return;
+            const nativeController = getNativeQueueController();
+            if (nativeController) {
+              nativeController.setShuffleState(enabled);
+            } else if (
+              enabled !== usePlayerStore.getState().songlist.isShuffleActive
+            ) {
+              playerActions.toggleShuffle();
+            }
+          });
           break;
         }
         case "set_repeat": {
@@ -527,36 +533,41 @@ export function CoordinationObserver() {
           });
           break;
         case "play_at_index":
-          import("@/service/subsonic").then(({ subsonic }) => {
-            Promise.all(
-              command.song_ids.map((id) => subsonic.songs.getSong(id)),
-            )
-              .then((songs) => {
-                const valid = songs.filter(
-                  (s): s is NonNullable<typeof s> => !!s,
-                );
-                if (valid.length > 0) {
-                  const index = Math.max(
-                    0,
-                    Math.min(command.index, valid.length - 1),
-                  );
-                  playerActions.setSongList(
-                    valid,
-                    index,
-                    false,
-                    undefined,
-                    undefined,
-                    { bypassQueueConfirmation: true },
-                  );
-                }
-              })
-              .catch((err) =>
-                logger.error(
-                  "[CoordinationObserver] play_at_index failed:",
-                  err,
+          pendingQueue = pendingQueue
+            .then(async () => {
+              const { subsonic } = await import("@/service/subsonic");
+              const songs = await Promise.all(
+                command.song_ids.map((id) =>
+                  subsonic.songs.getSong(id).catch(() => undefined),
                 ),
               );
-          });
+              if (!active) return;
+              const requested = Math.max(
+                0,
+                Math.min(command.index, songs.length - 1),
+              );
+              const valid = songs.filter(
+                (song): song is NonNullable<typeof song> => !!song,
+              );
+              if (valid.length === 0) return;
+              const index = Math.min(
+                valid.length - 1,
+                songs.slice(0, requested).filter(Boolean).length,
+              );
+              playerActions.setSongList(
+                valid,
+                index,
+                false,
+                undefined,
+                undefined,
+                {
+                  bypassQueueConfirmation: true,
+                },
+              );
+            })
+            .catch((err) =>
+              logger.error("[CoordinationObserver] play_at_index failed:", err),
+            );
           break;
         case "play_album":
           import("@/service/subsonic").then(({ subsonic }) => {
@@ -669,15 +680,10 @@ export function CoordinationObserver() {
       }
     };
     return () => {
+      active = false;
       manager.callbacks.onRemoteCommand = original;
     };
-  }, [
-    isConnected,
-    manager,
-    nativeCoordinationAvailable,
-    playerActions,
-    shuffleEnabled,
-  ]);
+  }, [isConnected, manager, nativeCoordinationAvailable, playerActions]);
 
   // Handle prepare_relinquish: pause the local player (design §11.1 step 4-5).
   useEffect(() => {

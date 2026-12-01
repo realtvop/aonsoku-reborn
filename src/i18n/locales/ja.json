@@ -76,6 +76,9 @@
     "huacat-pink": "Huacat Pink"
   },
   "favorites": {
+    "playlistTitle": "お気に入りの曲",
+    "noAlbums": "お気に入りのアルバムはまだありません",
+    "noArtists": "お気に入りのアーティストはまだいません",
     "headline": "お気に入り",
     "songCount_one": "{{count}} 曲",
     "songCount_other": "{{count}} 曲",

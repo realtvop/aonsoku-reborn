@@ -1,7 +1,14 @@
 import { httpClient } from "@/api/httpClient";
+import {
+  favoriteSongsPlaylist,
+  getCachedFavorites,
+  getFavorites,
+} from "@/service/favorites";
+import { useCacheStore } from "@/store/cache.store";
 import { libraryDb, withStarredAt } from "@/store/library-db";
 import {
   CreateParams,
+  FAVORITES_PLAYLIST_ID,
   Playlist,
   PlaylistsResponse,
   PlaylistWithEntries,
@@ -84,6 +91,12 @@ async function getAll() {
 }
 
 async function getOne(id: string): Promise<PlaylistWithEntries | null> {
+  if (id === FAVORITES_PLAYLIST_ID) {
+    const favorites = await (useCacheStore.getState().status.isOnline
+      ? getFavorites()
+      : getCachedFavorites());
+    return favoriteSongsPlaylist(favorites.song);
+  }
   const response = await httpClient<PlaylistWithEntriesResponse>(
     "/getPlaylist",
     {
@@ -113,6 +126,8 @@ async function getOne(id: string): Promise<PlaylistWithEntries | null> {
 }
 
 async function remove(id: string) {
+  if (id === FAVORITES_PLAYLIST_ID)
+    throw new Error("Favorite Songs is read-only");
   await httpClient<SubsonicResponse>("/deletePlaylist", {
     method: "DELETE",
     query: {
@@ -167,6 +182,8 @@ async function update({
   songIndexToRemove,
   isPublic,
 }: UpdateParams) {
+  if (playlistId === FAVORITES_PLAYLIST_ID)
+    throw new Error("Favorite Songs is read-only");
   const query = new URLSearchParams({
     playlistId,
   });

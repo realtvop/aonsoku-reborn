@@ -112,6 +112,9 @@
     "notFound": "Bulunamadı"
   },
   "favorites": {
+    "playlistTitle": "Favori Şarkılar",
+    "noAlbums": "Henüz favori albüm yok",
+    "noArtists": "Henüz favori sanatçı yok",
     "buttons": {
       "play": "{{name}} Çal",
       "shuffle": "{{name}} Karışık çal"

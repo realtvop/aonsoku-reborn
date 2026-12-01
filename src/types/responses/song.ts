@@ -1,3 +1,5 @@
+import type { Albums } from "./album";
+import type { ISimilarArtist } from "./artist";
 import { IFeaturedArtist } from "./artist";
 import { SubsonicResponse } from "./subsonicResponse";
 
@@ -85,7 +87,9 @@ export interface TopSongsResponse
   extends SubsonicResponse<{ topSongs: SongList }> {}
 
 export interface FavoritesResponse
-  extends SubsonicResponse<{ starred2: SongList }> {}
+  extends SubsonicResponse<{
+    starred2: SongList & { album?: Albums[]; artist?: ISimilarArtist[] };
+  }> {}
 
 export interface LyricsResponse extends SubsonicResponse<{ lyrics: ILyric }> {}
 

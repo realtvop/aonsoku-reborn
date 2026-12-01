@@ -7,6 +7,7 @@ import { usePlaylistRemoveSong } from "@/store/playlists.store";
 import { useSongInfo } from "@/store/ui.store";
 import type { QueueSourceId } from "@/types/playerContext";
 import {
+  FAVORITES_PLAYLIST_ID,
   Playlist,
   PlaylistWithEntries,
   UpdateParams,
@@ -53,7 +54,13 @@ export function useOptions() {
     const songs = await resolvePlaylistSongs(playlist);
     if (!songs) return;
 
-    play(songs, { playlistId: playlist.id }, playlist.name);
+    play(
+      songs,
+      playlist.id === FAVORITES_PLAYLIST_ID
+        ? undefined
+        : { playlistId: playlist.id },
+      playlist.name,
+    );
   }
 
   const updateMutation = useMutation({

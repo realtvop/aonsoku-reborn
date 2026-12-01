@@ -24,6 +24,7 @@ function convertFileSrc(uri: string): string {
   return `${serverUrl}/_capacitor_file_${filePath}`;
 }
 
+import i18n from "@/i18n";
 import { asyncPool } from "@/service/cache/concurrency";
 import { subsonic } from "@/service/subsonic";
 import { useCacheStore } from "@/store/cache.store";
@@ -38,6 +39,7 @@ import {
 import { libraryDb } from "@/store/library-db";
 import { usePlayerStore } from "@/store/player.store";
 import { CachedItemMeta, CacheMetaSource, Priority } from "@/types/cache";
+import { FAVORITES_PLAYLIST_ID } from "@/types/responses/playlist";
 import { getSongCoverArtId } from "@/utils/coverArt";
 import { audioCacheService } from "./audio-cache-worker-adapter";
 import { resolveCachedAudioSource } from "./audio-source";
@@ -1284,9 +1286,10 @@ class CacheManager {
           subtitle = album.artist || undefined;
         }
       } else if (meta.type === "playlist") {
-        const playlist = await libraryDb.playlists.get(meta.id);
-        if (playlist?.name) {
-          name = playlist.name;
+        if (meta.id === FAVORITES_PLAYLIST_ID) {
+          name = i18n.t("favorites.playlistTitle");
+        } else {
+          name = (await libraryDb.playlists.get(meta.id))?.name || meta.id;
         }
       } else {
         const album = await libraryDb.albums.get(meta.id);
