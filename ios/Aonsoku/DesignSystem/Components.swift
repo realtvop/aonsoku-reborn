@@ -11,6 +11,12 @@ enum Layout {
         sizeClass == .regular ? 32 : 16
     }
 
+    /// The least width of a cover in a grid, which makes two columns on a
+    /// phone, as on the web.
+    static func tileWidth(_ sizeClass: UserInterfaceSizeClass?) -> CGFloat {
+        sizeClass == .regular ? 180 : 150
+    }
+
     static let shelfSpacing: CGFloat = 12
     static let sectionSpacing: CGFloat = 28
     /// Covers in tiles and grids, close to the web's small radius.
@@ -423,11 +429,10 @@ struct Shelf<Item: Identifiable, Tile: View>: View {
 struct AlbumGrid: View {
     let collection: PagedCollection<Album>
     var caption: AlbumTile.Caption = .artist
-    var minimumWidth: CGFloat = 150
 
     var body: some View {
         WithPerceptionTracking {
-            TileGrid(minimumWidth: minimumWidth) {
+            TileGrid {
                 WithPerceptionTracking {
                     ForEach(collection.items) { album in
                         WithPerceptionTracking {
@@ -446,16 +451,19 @@ struct AlbumGrid: View {
     }
 }
 
-/// An adaptive grid with the page margins, for tiles: two columns on a
-/// phone, as on the web.
+/// An adaptive grid with the page margins, for tiles.
 struct TileGrid<Content: View>: View {
-    var minimumWidth: CGFloat = 150
+    /// The least width of a tile; nil for that of covers.
+    var minimumWidth: CGFloat?
     @ViewBuilder let content: Content
+
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         WithPerceptionTracking {
+            let width = minimumWidth ?? Layout.tileWidth(sizeClass)
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: minimumWidth), spacing: 16, alignment: .top)],
+                columns: [GridItem(.adaptive(minimum: width), spacing: 16, alignment: .top)],
                 alignment: .leading,
                 spacing: 24
             ) {

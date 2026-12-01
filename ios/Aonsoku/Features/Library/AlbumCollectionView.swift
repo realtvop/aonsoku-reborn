@@ -46,7 +46,7 @@ struct AlbumCollectionView<Empty: View>: View {
                         .padding(.bottom, 16)
                 }
                 if rows.letters.isEmpty {
-                    AlbumGrid(collection: collection, caption: query.caption, minimumWidth: tileWidth)
+                    AlbumGrid(collection: collection, caption: query.caption)
                 } else if columns > 0 {
                     LetteredTileGrid(rows: rows, columns: columns) { album in
                         AlbumTile(album: album, caption: query.caption)
@@ -61,18 +61,13 @@ struct AlbumCollectionView<Empty: View>: View {
         .padSidebarPageHeading(pageTitle, trailingItems: trailingItems, keepsTitle: true)
     }
 
-    /// The least width of a tile.
-    private var tileWidth: CGFloat {
-        sizeClass == .regular ? 180 : 150
-    }
-
     /// How many tiles fit beside the index; none until the width is known.
     private var gridColumns: Int {
         guard width > 0 else { return 0 }
         let margin = Layout.margin(sizeClass)
         let spacing = LetteredTileGrid<Album, AlbumTile>.spacing
         let room = width - margin - max(margin, LetterIndexBar.width)
-        return max(2, Int((room + spacing) / (tileWidth + spacing)))
+        return max(2, Int((room + spacing) / (Layout.tileWidth(sizeClass) + spacing)))
     }
 
     // MARK: List
