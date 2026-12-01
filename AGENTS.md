@@ -726,8 +726,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   buttons in `QueuePieces.swift`.
   `MacQueuePanel` is one selectable `List` with the listening history, the user's
   queue (both with Clear) and the rest of the album or playlist, opening at what
-  plays next; in a narrow window the playing song and the mode buttons stay above
-  it.
+  plays next and going back there when the song changes, except while the user
+  has scrolled it or selected rows (they keep their place; playing a row of it
+  still goes there); in a narrow window the playing song and the mode buttons
+  stay above it.
   There a double-click or Return plays (a history song plays next, a queue row
   is jumped to), Delete removes from the queue or the history, rows drag to a new
   place in their section, and the right-click menu is the song's own menu for one

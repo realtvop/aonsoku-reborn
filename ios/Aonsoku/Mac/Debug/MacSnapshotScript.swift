@@ -289,6 +289,46 @@ enum MacSnapshotScript {
             _ = await driver.waitUntil(timeout: .seconds(5)) { !driver.app.history.songs.isEmpty }
             driver.note("history \(driver.app.history.songs.map(\.title))")
         },
+        // A queue the user scrolled keeps its place and its selected rows
+        // when the song changes.
+        .init(name: "queue-browsing") { driver in
+            if let songs = try? await driver.app.repository.songs(ids: queueBrowsingSongs) {
+                driver.app.player.enqueue(songs, position: .last)
+            }
+            try? await Task.sleep(for: .seconds(1))
+            guard let table = driver.queueTable(), let scroll = table.enclosingScrollView else {
+                return driver.note("no queue list")
+            }
+            noteQueue(table, driver, "opened")
+            driver.scrollWheel(scroll, by: 400)
+            try? await Task.sleep(for: .milliseconds(500))
+            let visible = table.rows(in: table.visibleRect)
+            let last = visible.location + visible.length - 1
+            table.selectRowIndexes([last - 3, last - 2], byExtendingSelection: false)
+            try? await Task.sleep(for: .milliseconds(500))
+            noteQueue(table, driver, "before next")
+            driver.capture("queue-browsed")
+            driver.app.player.next()
+            try? await Task.sleep(for: .seconds(1))
+            noteQueue(table, driver, "after next")
+        },
+        // Playing one of its rows puts it back at what plays next.
+        .init(name: "queue-jump", captures: false) { driver in
+            guard let table = driver.queueTable() else { return driver.note("no queue list") }
+            let responder = driver.mainWindow?.firstResponder
+            driver.mainWindow?.makeFirstResponder(table)
+            let visible = table.rows(in: table.visibleRect)
+            table.selectRowIndexes([visible.location + visible.length - 5], byExtendingSelection: false)
+            try? await Task.sleep(for: .milliseconds(500))
+            noteQueue(table, driver, "before return")
+            driver.press("\r", keyCode: 36)
+            try? await Task.sleep(for: .seconds(1))
+            noteQueue(table, driver, "after return")
+            driver.capture("queue-jump")
+            let player = driver.app.player
+            player.remove(entries: player.queue.userQueue.filter { queueBrowsingSongs.contains($0.song.id) })
+            driver.mainWindow?.makeFirstResponder(responder)
+        },
         .init(name: "now-playing-closed", settle: .seconds(2)) { driver in
             driver.router.isNowPlayingPresented = false
         },
@@ -430,6 +470,19 @@ enum MacSnapshotScript {
             player.pause()
         },
     ]
+
+    /// Songs queued to make the queue longer than its window.
+    private static let queueBrowsingSongs = (40..<48).map { "so\($0)" }
+
+    private static func noteQueue(_ table: NSTableView, _ driver: MacSnapshotDriver, _ label: String) {
+        let offset = Int(table.enclosingScrollView?.contentView.bounds.minY ?? -1)
+        let visible = table.rows(in: table.visibleRect)
+        driver.note(
+            "queue \(label): offset \(offset) selected \(Array(table.selectedRowIndexes)) "
+                + "rows \(visible.location)..<\(visible.location + visible.length) of \(table.numberOfRows) "
+                + "song \(driver.app.player.currentSong?.title ?? "-")"
+        )
+    }
 }
 
 private extension MacSnapshotDriver {

@@ -269,6 +269,23 @@ final class MacSnapshotDriver {
             .max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
     }
 
+    /// The queue in Now Playing: the table furthest to the trailing side.
+    func queueTable() -> NSTableView? {
+        views(under: mainWindow?.contentView)
+            .compactMap { $0 as? NSTableView }
+            .filter { !$0.isHiddenOrHasHiddenAncestor }
+            .max { $0.convert($0.visibleRect, to: nil).minX < $1.convert($1.visibleRect, to: nil).minX }
+    }
+
+    /// Scrolls `scrollView` `distance` points down as the user would, with a
+    /// scroll wheel event.
+    func scrollWheel(_ scrollView: NSScrollView, by distance: CGFloat) {
+        guard let event = CGEvent(
+            scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(-distance), wheel2: 0, wheel3: 0
+        ).flatMap(NSEvent.init(cgEvent:)) else { return }
+        scrollView.scrollWheel(with: event)
+    }
+
     /// Scrolls the page `distance` points down from its top, or to its end.
     func scrollPage(to distance: CGFloat) {
         guard let scrollView = pageScrollView() else { return note("no page to scroll") }

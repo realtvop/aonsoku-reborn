@@ -1,4 +1,5 @@
 import AonsokuKit
+import AppKit
 import Perception
 import SwiftUI
 
@@ -7,7 +8,8 @@ import SwiftUI
 /// and Repeat buttons in a narrow one. The rows are a Mac list: a click
 /// selects, a double-click or Return plays, Delete removes, rows drag to a new
 /// place in their section and a right-click opens the song's menu. The list
-/// opens at what plays next, with the listening history above it.
+/// opens at what plays next, with the listening history above it, and goes
+/// back there as songs change until the user scrolls it or selects rows.
 struct QueuePanel<CurrentMetadata: View>: View {
     var isActive = true
     var showsCurrentTrack = true
@@ -103,6 +105,7 @@ private struct MacQueueList: View {
     @State private var selection: Set<MacQueueRowID> = []
     @State private var viewportHeight: CGFloat = 0
     @State private var isPositioned = false
+    @State private var place = MacQueueListPlace()
 
     private let openingAnchor = "mac-queue-opening"
 
@@ -144,6 +147,7 @@ private struct MacQueueList: View {
                         remove(selection)
                     }
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { viewportHeight = $0 }
+                    .background(LegacyScrollObserver(configure: { place.attach($0) }))
                     .task(id: queue.current?.id) {
                         // Once the table has laid out its rows, which it has
                         // not when the list appears: scrolling or changing the
@@ -151,9 +155,11 @@ private struct MacQueueList: View {
                         // operation, and scrolling earlier does nothing.
                         try? await Task.sleep(for: .milliseconds(150))
                         guard !Task.isCancelled else { return }
-                        selection = []
+                        let selected = keepSelectedEntries()
+                        guard !isPositioned || place.followsPlayback(hasSelection: !selected.isEmpty) else { return }
                         proxy.scrollTo(openingAnchor, anchor: .top)
                         isPositioned = true
+                        place.notePositioned()
                     }
                 }
             }
@@ -301,12 +307,29 @@ private struct MacQueueList: View {
     /// plays next.
     private func play(_ ids: Set<MacQueueRowID>) {
         guard let first = resolve(ids).first else { return }
-        switch first {
+        play(first)
+    }
+
+    private func play(_ row: Resolved) {
+        // What plays next is now somewhere else, so the list goes there
+        // even when it was scrolled.
+        place.isJumping = true
+        switch row {
         case let .history(_, song):
             player.playFromHistory(song)
         case let .entry(entry):
             player.play(entry: entry)
         }
+    }
+
+    /// A new song moves the history's indexes and takes its own row out of
+    /// the queue: only the queue rows still there stay selected.
+    private func keepSelectedEntries() -> Set<MacQueueRowID> {
+        let queue = player.queue
+        let entries = Set((queue.userQueue + queue.upNext).map { MacQueueRowID.entry($0.id) })
+        let kept = selection.intersection(entries)
+        if kept != selection { selection = kept }
+        return kept
     }
 
     /// Removes queued rows from the queue and history rows from the history.
@@ -333,13 +356,13 @@ private struct MacQueueList: View {
         if rows.count == 1, let row = rows.first {
             switch row {
             case let .history(index, song):
-                Button(t("options.play")) { player.playFromHistory(song) }
+                Button(t("options.play")) { play(row) }
                 Button(t("native.mac.queue.removeFromHistory"), role: .destructive) {
                     history.remove(at: index)
                 }
                 SongMenuItems(song: song)
             case let .entry(entry):
-                Button(t("options.play")) { player.play(entry: entry) }
+                Button(t("options.play")) { play(row) }
                 SongMenuItems(song: entry.song, context: .queue(entry))
             }
         } else if !rows.isEmpty {
@@ -354,6 +377,40 @@ private struct MacQueueList: View {
                 Button(t("native.mac.queue.removeFromHistory"), role: .destructive) { remove(ids) }
             }
         }
+    }
+}
+
+/// Whether the queue list goes back to what plays next when the song changes:
+/// not once the user has scrolled it or selected rows, which keep their place
+/// as they do in other Mac lists, unless a row of it was played.
+@MainActor
+private final class MacQueueListPlace: NSObject {
+    /// A row of the list was played.
+    var isJumping = false
+    private weak var scrollView: NSScrollView?
+    private var isScrolled = false
+
+    func attach(_ view: NSScrollView) {
+        guard view !== scrollView else { return }
+        let notifications = NotificationCenter.default
+        let name = NSScrollView.didLiveScrollNotification
+        notifications.removeObserver(self, name: name, object: nil)
+        scrollView = view
+        // Posted for the user's scrolling only, not for the list's own.
+        notifications.addObserver(self, selector: #selector(userScrolled(_:)), name: name, object: view)
+    }
+
+    @objc private func userScrolled(_ notification: Notification) {
+        isScrolled = true
+    }
+
+    func followsPlayback(hasSelection: Bool) -> Bool {
+        isJumping || !(isScrolled || hasSelection)
+    }
+
+    func notePositioned() {
+        isScrolled = false
+        isJumping = false
     }
 }
 
