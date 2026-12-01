@@ -364,7 +364,7 @@ public final class PlayerStore {
                 detail.songs,
                 startingAt: index,
                 shuffle: shuffle,
-                source: .playlist(id),
+                source: id == Playlist.favoritesID ? nil : .playlist(id),
                 sourceName: detail.playlist.name
             )
         } catch {

@@ -50,6 +50,7 @@ public final class AppModel {
     @PerceptionIgnored private var smartDownloadsTask: Task<Void, Never>?
     @PerceptionIgnored private var smartDownloadsGeneration: UInt64 = 0
     @PerceptionIgnored private var smartDownloadsNeedFavoritesReload = false
+    @PerceptionIgnored private let favoritesTitleBox = FavoritesTitleBox("Favorite Songs")
 
     static let libraryOwnerStorageKey = "session.library-owner.v1"
     static let pendingAccountSwitchStorageKey = "session.pending-account-switch.v1"
@@ -93,6 +94,7 @@ public final class AppModel {
         self.reconnectsOnNetworkPathChange = reconnectsOnNetworkPathChange
         toasts = ToastCenter()
         localizer = Localizer(bundle: bundle)
+        favoritesTitleBox.value = localizer("native.favorites.playlistTitle")
         settings = SettingsStore(preferences: services.preferences)
         self.api = api
         repository = LibraryRepository(
@@ -101,6 +103,9 @@ public final class AppModel {
             connectivity: network.connectivity,
             serverType: { [authentication = services.authentication] in
                 authentication.getCredentials()?.serverType
+            },
+            favoritesPlaylistName: { [favoritesTitleBox] in
+                favoritesTitleBox.value
             }
         )
         artwork = ArtworkProvider(library: services.library)
@@ -193,6 +198,7 @@ public final class AppModel {
         settings.load()
         let current = settings.settings
         localizer.setLanguage(code: current.languageCode)
+        favoritesTitleBox.value = localizer("native.favorites.playlistTitle")
         history.maxSize = current.history.maxSize
         applyReplayGain(current.replayGain)
         network.start()
@@ -640,6 +646,7 @@ public final class AppModel {
     private func settingsChanged(from old: AppSettings, to new: AppSettings) {
         if old.languageCode != new.languageCode {
             localizer.setLanguage(code: new.languageCode)
+            favoritesTitleBox.value = localizer("native.favorites.playlistTitle")
         }
         if old.replayGain != new.replayGain {
             applyReplayGain(new.replayGain)
@@ -658,6 +665,29 @@ public final class AppModel {
             Task { await lyrics.reload() }
         }
     }
+}
+
+private final class FavoritesTitleBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: String
+
+    init(_ initial: String) {
+        stored = initial
+    }
+
+    var value: String {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return stored
+        }
+        set {
+            lock.lock()
+            stored = newValue
+            lock.unlock()
+        }
+    }
+}
 
     private func librarySyncCompleted() {
         downloads.reloadAfterLibrarySync()

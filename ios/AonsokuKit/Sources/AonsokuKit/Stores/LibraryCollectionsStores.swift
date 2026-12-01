@@ -324,6 +324,7 @@ public final class FavoritesStore {
         }
         do {
             try library.setStarred(songIds: changedIds, starred: isFavorite)
+            revision += 1
         } catch {
             toasts?.show(error: error)
         }
@@ -349,6 +350,7 @@ public final class FavoritesStore {
                         artistIds: key.kind == .artist ? [key.id] : [],
                         starred: wanted
                     )
+                    revision += 1
                 } catch {
                     toasts?.show(error: error)
                 }
@@ -551,6 +553,7 @@ public final class PlaylistsStore {
         comment: String?,
         isPublic: Bool
     ) async throws {
+        guard playlistId != Playlist.favoritesID else { throw SubsonicAPIError.unsupported }
         try await api.updatePlaylist(
             id: playlistId,
             changes: PlaylistChanges(name: name, comment: comment, isPublic: isPublic)
@@ -561,6 +564,7 @@ public final class PlaylistsStore {
     }
 
     public func delete(_ playlistId: String) async throws {
+        guard playlistId != Playlist.favoritesID else { throw SubsonicAPIError.unsupported }
         try await api.deletePlaylist(id: playlistId)
         try repository.library.removePlaylist(id: playlistId)
         playlists.removeAll { $0.id == playlistId }
@@ -571,6 +575,7 @@ public final class PlaylistsStore {
     /// were skipped.
     @discardableResult
     public func add(songIds: [String], to playlistId: String) async throws -> [String] {
+        guard playlistId != Playlist.favoritesID else { throw SubsonicAPIError.unsupported }
         let detail = try await repository.playlist(id: playlistId)
         var seen = Set(detail.songs.map(\.id))
         var newIds: [String] = []
@@ -594,6 +599,7 @@ public final class PlaylistsStore {
 
     /// Removes the entries at `indexes` (positions in the playlist).
     public func remove(indexes: [Int], from playlistId: String) async throws {
+        guard playlistId != Playlist.favoritesID else { throw SubsonicAPIError.unsupported }
         let values = Array(Set(indexes)).sorted()
         guard !values.isEmpty else { return }
         try await api.updatePlaylist(

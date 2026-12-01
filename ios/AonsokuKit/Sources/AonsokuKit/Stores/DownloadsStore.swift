@@ -844,6 +844,9 @@ public final class DownloadsStore {
             let album = try? library.album(id: row.id)?.album.mediaValue
             return (album?.name ?? row.id, album?.artist)
         case .playlist:
+            if row.id == Playlist.favoritesID {
+                return (repository.favoritesPlaylistName(), nil)
+            }
             let playlist = try? library.playlist(id: row.id)?.mediaValue.playlist
             return (playlist?.name ?? row.id, nil)
         case .cover:

@@ -491,6 +491,30 @@ public struct Playlist: Identifiable, Hashable, Sendable {
     }
 }
 
+public extension Playlist {
+    /// Reserved client-side identifier for the auto-generated Favorite Songs
+    /// playlist. Kept out of Subsonic API calls and remote `play_playlist`
+    /// commands.
+    static let favoritesID = "__aonsoku_favorites__"
+
+    var isFavorites: Bool { id == Self.favoritesID }
+
+    static func favorites(
+        name: String,
+        songCount: Int = 0,
+        duration: Int = 0,
+        changed: Date? = nil
+    ) -> Playlist {
+        Playlist(
+            id: favoritesID,
+            name: name,
+            songCount: songCount,
+            duration: duration,
+            changed: changed
+        )
+    }
+}
+
 public struct PlaylistDetail: Hashable, Sendable {
     public var playlist: Playlist
     /// Entries in playlist order. The same song may appear more than once.
@@ -674,11 +698,19 @@ public struct AlbumListQuery: Hashable, Sendable {
     /// Lists the albums the other way round than the filter does: from Z to
     /// A, or the oldest first.
     public var isReversed: Bool
+    /// Limits the list to starred albums while keeping the chosen sort order.
+    public var favoritesOnly: Bool
 
-    public init(filter: AlbumListFilter, search: String = "", isReversed: Bool = false) {
+    public init(
+        filter: AlbumListFilter,
+        search: String = "",
+        isReversed: Bool = false,
+        favoritesOnly: Bool = false
+    ) {
         self.filter = filter
         self.search = search
         self.isReversed = isReversed
+        self.favoritesOnly = favoritesOnly
     }
 }
 
@@ -739,16 +771,20 @@ public struct SongListQuery: Hashable, Sendable {
     public var search: String
     public var sort: SongSort
     public var ascending: Bool
+    /// Limits the list to starred songs while keeping the scope and sort order.
+    public var favoritesOnly: Bool
 
     public init(
         scope: Scope = .all,
         search: String = "",
         sort: SongSort = .title,
-        ascending: Bool = true
+        ascending: Bool = true,
+        favoritesOnly: Bool = false
     ) {
         self.scope = scope
         self.search = search
         self.sort = sort
         self.ascending = ascending
+        self.favoritesOnly = favoritesOnly
     }
 }
