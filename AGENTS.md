@@ -213,7 +213,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   Keep new screens on the `ThemeColor`, `displayFont` and `ThemedForm`
   tokens rather than system grays and fonts.
   Album and playlist tracks use native plain `List` rows so `SongRow`'s
-  leading swipe actions can queue a song next or last. Shared song rows show
+  leading swipe actions can queue a song next or last. On iOS, `AppList`
+  insets its `List` out of horizontal container safe areas so system
+  `.swipeActions` rows start beside a docked iPadOS sidebar without a blank
+  safe-area gap while outer page backgrounds remain full-bleed under the
+  translucent sidebar. Shared song rows show
   theme-colored separators aligned with their titles and full-width lines at
   each song list's start and end, which a list grouped by letter leaves out;
   album headers, disc labels, loading states and recommendations hide their

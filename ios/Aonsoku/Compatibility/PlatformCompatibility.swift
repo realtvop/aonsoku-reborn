@@ -613,8 +613,18 @@ struct AppList<Selection: Hashable, Content: View>: View {
         .ignoresSafeArea(.container, edges: .bottom)
         .environment(\.appRowsSelectable, selection != nil)
         #else
-        List {
-            content
+        // Keep the backing UICollectionView inside the horizontal safe area so
+        // system `.swipeActions` cells start beside a docked iPadOS sidebar
+        // instead of offsetting swiped rows by the sidebar's safe-area width.
+        // Outer backgrounds (`detailBand`, `themedBackground`) still extend
+        // full-bleed beneath the translucent sidebar.
+        GeometryReader { proxy in
+            List {
+                content
+            }
+            .padding(.leading, proxy.safeAreaInsets.leading)
+            .padding(.trailing, proxy.safeAreaInsets.trailing)
+            .ignoresSafeArea(.container, edges: .horizontal)
         }
         #endif
     }
