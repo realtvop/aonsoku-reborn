@@ -266,42 +266,20 @@ private struct PadTransparentNavigationChrome: ViewModifier {
 
 struct PadSidebarStatusBarBlur: View {
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
-    @Environment(\.themeContext) private var theme
 
     var body: some View {
         WithPerceptionTracking {
-            if chrome?.isPadRegular == true, chrome?.isSidebarShown == true {
+            if #available(iOS 26, *), chrome?.isPadRegular == true, chrome?.isSidebarShown == true {
                 GeometryReader { geometry in
-                    let leading = max(0, geometry.safeAreaInsets.leading - geometry.frame(in: .global).minX)
-                    let topOrigin = geometry.frame(in: .global).minY
-                    let fallbackTop = geometry.safeAreaInsets.top
-                    let pageColor = ThemeColor.page.color(in: theme.palette)
-                    Group {
-                        if #available(iOS 26, *) {
-                            PadStatusBarScrollEdgeOverlay(
-                                leadingInset: leading,
-                                fallbackStatusBarHeight: fallbackTop,
-                                pageColor: UIColor(pageColor)
-                            )
-                        } else if fallbackTop > 0 {
-                            Rectangle()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [pageColor.opacity(0.85), pageColor.opacity(0)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
-                                .frame(height: fallbackTop)
-                                .padding(.leading, leading)
-                        }
-                    }
-                    .frame(
-                        width: geometry.size.width,
-                        height: max(fallbackTop, 44) + 48,
-                        alignment: .top
-                    )
-                    .offset(y: -topOrigin)
+                    let frame = geometry.frame(in: .global)
+                    let leading = max(0, geometry.safeAreaInsets.leading - frame.minX)
+                    PadStatusBarScrollEdgeOverlay(leadingInset: leading)
+                        .frame(
+                            width: geometry.size.width,
+                            height: max(geometry.safeAreaInsets.top, 44) + 48,
+                            alignment: .top
+                        )
+                        .offset(y: -frame.minY)
                 }
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -313,19 +291,13 @@ struct PadSidebarStatusBarBlur: View {
 @available(iOS 26, *)
 private struct PadStatusBarScrollEdgeOverlay: UIViewRepresentable {
     let leadingInset: CGFloat
-    let fallbackStatusBarHeight: CGFloat
-    let pageColor: UIColor
 
     func makeUIView(context: Context) -> PadStatusBarEdgeEffectView {
         PadStatusBarEdgeEffectView()
     }
 
     func updateUIView(_ view: PadStatusBarEdgeEffectView, context: Context) {
-        view.update(
-            leadingInset: leadingInset,
-            fallbackStatusBarHeight: fallbackStatusBarHeight,
-            pageColor: pageColor
-        )
+        view.update(leadingInset: leadingInset)
     }
 }
 
@@ -336,12 +308,9 @@ private final class PadStatusBarEdgeEffectView: UIView {
     private let edgeContainer = UIView()
     private let edgeAnchorLabel = UILabel()
     private let edgeInteraction = UIScrollEdgeElementContainerInteraction()
-    private let tintLayer = CAGradientLayer()
     private let maskLayer = CAGradientLayer()
 
     private var leadingInset: CGFloat = 0
-    private var fallbackStatusBarHeight: CGFloat = 0
-    private var pageColor: UIColor = .clear
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -379,11 +348,6 @@ private final class PadStatusBarEdgeEffectView: UIView {
         edgeContainer.addInteraction(edgeInteraction)
         effectContainer.addSubview(edgeContainer)
 
-        tintLayer.startPoint = CGPoint(x: 0.5, y: 0)
-        tintLayer.endPoint = CGPoint(x: 0.5, y: 1)
-        tintLayer.locations = [0, 0.55, 1]
-        effectContainer.layer.addSublayer(tintLayer)
-
         maskLayer.startPoint = CGPoint(x: 0.5, y: 0)
         maskLayer.endPoint = CGPoint(x: 0.5, y: 1)
         maskLayer.colors = [
@@ -393,10 +357,6 @@ private final class PadStatusBarEdgeEffectView: UIView {
         ]
         maskLayer.locations = [0, 0.55, 1]
         effectContainer.layer.mask = maskLayer
-
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: PadStatusBarEdgeEffectView, _) in
-            view.updateTintColors()
-        }
     }
 
     @available(*, unavailable)
@@ -404,15 +364,10 @@ private final class PadStatusBarEdgeEffectView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func update(leadingInset: CGFloat, fallbackStatusBarHeight: CGFloat, pageColor: UIColor) {
-        let layoutChanged = abs(self.leadingInset - leadingInset) > 0.25
-            || abs(self.fallbackStatusBarHeight - fallbackStatusBarHeight) > 0.25
-        let colorChanged = !self.pageColor.isEqual(pageColor)
+    func update(leadingInset: CGFloat) {
+        guard abs(self.leadingInset - leadingInset) > 0.25 else { return }
         self.leadingInset = leadingInset
-        self.fallbackStatusBarHeight = fallbackStatusBarHeight
-        self.pageColor = pageColor
-        if colorChanged { updateTintColors() }
-        if layoutChanged { setNeedsLayout() }
+        setNeedsLayout()
     }
 
     override func didMoveToWindow() {
@@ -472,26 +427,15 @@ private final class PadStatusBarEdgeEffectView: UIView {
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        tintLayer.frame = effectContainer.bounds
         maskLayer.frame = effectContainer.bounds
         CATransaction.commit()
     }
 
     private func resolvedStatusBarHeight() -> CGFloat {
-        guard let window else { return max(0, fallbackStatusBarHeight) }
+        // A window without a top safe area can still have a navigation bar
+        // inset in the hosting view. Only the window defines this blur band.
+        guard let window, window.safeAreaInsets.top > 0 else { return 0 }
         let safeTop = window.convert(window.safeAreaLayoutGuide.layoutFrame, to: self).minY
         return max(0, safeTop)
-    }
-
-    private func updateTintColors() {
-        let resolved = pageColor.resolvedColor(with: traitCollection)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        tintLayer.colors = [
-            resolved.withAlphaComponent(0.4).cgColor,
-            resolved.withAlphaComponent(0.15).cgColor,
-            resolved.withAlphaComponent(0).cgColor
-        ]
-        CATransaction.commit()
     }
 }

@@ -290,10 +290,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   to root, list and detail pages. On iPadOS 26+, Library lists align their
   native navigation buttons with the tab bar, reclaim that vertical space
   above the pinned bar, and extend the list's soft edge through the pinned bar.
-  Sidebar mode suppresses that tall top scroll
-  edge effect and renders a native `.soft` `UIScrollEdgeEffect` status-bar-only
-  blur (`PadSidebarStatusBarBlur`) inside `AppTabStack`'s content column,
-  preserving the bottom effect for `PadPlayerBar` and leaving the sidebar and
+  Sidebar mode suppresses that tall top scroll edge effect. On iPadOS 26+,
+  `PadSidebarStatusBarBlur` renders an untinted native `.soft` `UIScrollEdgeEffect`
+  inside `AppTabStack`'s content column only when the window has a top safe area.
+  It preserves the bottom effect for `PadPlayerBar` and leaves the sidebar and
   navigation bar band unobstructed.
   `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
