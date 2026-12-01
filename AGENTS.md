@@ -301,7 +301,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   sidebar draws a leading Poppins heading over the existing navigation band
   for Home and Library lists (`PadTabBarController` observes the active
   `UINavigationBar` frame and normalizes transient top-bar offsets so the
-  heading aligns on first open). The heading follows the scroll offset
+  heading aligns on first open). The Home heading aligns visually with the
+  sidebar's top buttons. The heading follows the scroll offset
   out of view without changing the scroll layout when sidebar visibility changes.
   `padSidebarPageHeading` leaves room for `trailingItems` groups of buttons. With
   `keepsTitle`, as on every library list, a small centered title follows, over a
@@ -343,7 +344,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `AddToPlaylistView`, non-editable/non-deletable, and played with `source: nil`
   for cross-device remote compatibility).
   At regular iPad width, Search shows a full-width search field with no page
-  heading.
+  heading. On iPadOS 26+ with the sidebar open, the field occupies the top
+  navigation band by hiding the empty navigation bar on the Search root.
   Account access moves to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
   iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses

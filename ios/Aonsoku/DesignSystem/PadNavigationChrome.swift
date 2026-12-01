@@ -95,16 +95,25 @@ extension View {
     }
 
     func padListNavigationChrome(
-        _ title: String, displayMode: AppTitleDisplayMode = .large
+        _ title: String, displayMode: AppTitleDisplayMode = .large,
+        navigationBarVisibility: Visibility = .visible
     ) -> some View {
-        modifier(PadListNavigationChrome(title: title, displayMode: displayMode))
+        modifier(PadListNavigationChrome(
+            title: title, displayMode: displayMode, navigationBarVisibility: navigationBarVisibility
+        ))
     }
 
     /// The page's large title, beside `trailingItems` groups of buttons. It
     /// scrolls away with the page. `keepsTitle` then leaves a small one in the
     /// middle of the bar, where the rows below fade out.
-    func padSidebarPageHeading(_ title: String, trailingItems: Int = 1, keepsTitle: Bool = false) -> some View {
-        modifier(PadSidebarPageHeading(title: title, trailingItems: trailingItems, keepsTitle: keepsTitle))
+    func padSidebarPageHeading(
+        _ title: String, trailingItems: Int = 1, keepsTitle: Bool = false,
+        alignsWithSidebarButtons: Bool = false
+    ) -> some View {
+        modifier(PadSidebarPageHeading(
+            title: title, trailingItems: trailingItems, keepsTitle: keepsTitle,
+            alignsWithSidebarButtons: alignsWithSidebarButtons
+        ))
     }
 
     func padPageTitle(_ title: String?) -> some View {
@@ -136,6 +145,7 @@ private struct PadNavigationChromeHost: ViewModifier {
 private struct PadListNavigationChrome: ViewModifier {
     let title: String
     let displayMode: AppTitleDisplayMode
+    let navigationBarVisibility: Visibility
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
 
     func body(content: Content) -> some View {
@@ -144,7 +154,7 @@ private struct PadListNavigationChrome: ViewModifier {
             content
                 .navigationTitle(title)
                 .appTitleDisplayMode(isPadRegular ? .inline : displayMode)
-                .toolbar(.visible, for: .navigationBar)
+                .toolbar(navigationBarVisibility, for: .navigationBar)
                 .padTransparentNavigationChrome(suppressesTitle: isPadRegular)
         }
     }
@@ -154,6 +164,7 @@ private struct PadSidebarPageHeading: ViewModifier {
     let title: String
     let trailingItems: Int
     let keepsTitle: Bool
+    let alignsWithSidebarButtons: Bool
     @Environment(\.pinnedTopBarHeight) private var pinnedBarHeight
     @Environment(\.themeContext) private var theme
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
@@ -192,6 +203,8 @@ private struct PadSidebarPageHeading: ViewModifier {
                 let frame = geometry.frame(in: .global)
                 let height = band.map { $0.upperBound - $0.lowerBound } ?? 54
                 let top = band.map { $0.lowerBound - frame.minY } ?? -height - pinnedBarHeight
+                // Poppins' visible capitals sit low beside the native sidebar buttons.
+                let titleOffset: CGFloat = alignsWithSidebarButtons && band != nil ? -6 : 0
                 let leadingInset = max(0, geometry.safeAreaInsets.leading - frame.minX)
                 let trailingPadding = 72 + CGFloat(trailingItems - 1) * 56
                 ZStack(alignment: .topLeading) {
@@ -216,7 +229,7 @@ private struct PadSidebarPageHeading: ViewModifier {
                             .offset(y: -scrollDistance)
                             .frame(height: height, alignment: .topLeading)
                             .clipped()
-                            .offset(y: top)
+                            .offset(y: top + titleOffset)
                             .accessibilityAddTraits(.isHeader)
                     } else if keepsTitle {
                         Text(title)

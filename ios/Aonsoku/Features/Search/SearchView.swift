@@ -278,8 +278,7 @@ private struct SongResultRow: View {
     }
 }
 
-/// Gives regular-width iPad and a Mac window a full-width field below the
-/// navigation bar or toolbar.
+/// Gives regular-width iPad and a Mac window a full-width search field.
 private struct SearchNavigationChrome: ViewModifier {
     let usesFullWidthSearchBar: Bool
     @Binding var text: String
@@ -287,14 +286,34 @@ private struct SearchNavigationChrome: ViewModifier {
     let prompt: String
     let onSubmit: () -> Void
 
+    #if os(iOS)
+    @Environment(PadNavigationChromeState.self) private var padChrome: PadNavigationChromeState?
+    @Environment(Router.self) private var router
+
+    private var usesSidebarHeader: Bool {
+        if #available(iOS 26, *) {
+            return padChrome?.isSidebarShown == true && router.path(for: .search).isEmpty
+        }
+        return false
+    }
+    #endif
+
     @ViewBuilder
     func body(content: Content) -> some View {
         if usesFullWidthSearchBar {
-            content
-                .appSafeAreaBar(edge: .top) {
-                    FullWidthSearchBar(text: $text, prompt: prompt, takesFocusRequests: true, onSubmit: onSubmit)
-                }
-                .padListNavigationChrome(title, displayMode: .inline)
+            let page = content.appSafeAreaBar(edge: .top) {
+                FullWidthSearchBar(text: $text, prompt: prompt, takesFocusRequests: true, onSubmit: onSubmit)
+            }
+            #if os(iOS)
+            WithPerceptionTracking {
+                page.padListNavigationChrome(
+                    title, displayMode: .inline,
+                    navigationBarVisibility: usesSidebarHeader ? .hidden : .visible
+                )
+            }
+            #else
+            page.padListNavigationChrome(title, displayMode: .inline)
+            #endif
         } else {
             content.padListNavigationChrome(title)
         }
