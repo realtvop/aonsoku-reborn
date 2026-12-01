@@ -79,7 +79,7 @@ struct SongCollectionView<Empty: View>: View {
                 collection.loadMoreIfNeeded(currentItem: row.song)
             })
         }
-        .width(min: 180, ideal: 300)
+        .width(min: 100, ideal: 260)
 
         TableColumn("") { row in
             cell(MacSongBadgeCell(song: row.song))
@@ -89,7 +89,7 @@ struct SongCollectionView<Empty: View>: View {
         TableColumn(t("table.columns.duration"), sortUsing: MacSongOrder(.duration)) { row in
             MacSongNumberCell(text: row.song.map { Formatters.clock(TimeInterval($0.duration)) })
         }
-        .width(min: 48, ideal: 64, max: 120)
+        .width(min: 52, ideal: 56, max: 100)
         .alignment(.trailing)
     }
 
@@ -98,28 +98,33 @@ struct SongCollectionView<Empty: View>: View {
         TableColumn(t("table.columns.artist"), sortUsing: MacSongOrder(.artist)) { row in
             MacSongTextCell(text: row.song?.artistLine)
         }
-        .width(min: 100, ideal: 190)
+        .width(min: 70, ideal: 150)
 
         TableColumn(t("table.columns.album"), sortUsing: MacSongOrder(.album)) { row in
             MacSongTextCell(text: row.song?.album)
         }
-        .width(min: 100, ideal: 210)
+        .width(min: 70, ideal: 170)
 
         TableColumn(t("table.columns.genres"), sortUsing: MacSongOrder(.genre)) { row in
             MacSongTextCell(text: row.song?.genre)
         }
-        .width(min: 60, ideal: 110)
+        .width(min: 46, ideal: 90)
 
-        TableColumn(t("table.columns.favorite"), sortUsing: MacSongOrder(.favorite)) { row in
+        // A heart for a header, as Apple Music has, keeps the column as narrow
+        // as its hearts.
+        TableColumn(
+            Text(Image(systemName: "heart")).accessibilityLabel(t("table.columns.favorite")),
+            sortUsing: MacSongOrder(.favorite)
+        ) { row in
             cell(MacSongFavoriteCell(song: row.song, isSelected: selection.contains(row.id)))
         }
-        .width(min: 40, ideal: 66, max: 110)
+        .width(min: 28, ideal: 32, max: 60)
         .alignment(.center)
 
         TableColumn(t("table.columns.plays"), sortUsing: MacSongOrder(.playCount)) { row in
             MacSongNumberCell(text: row.song?.playCount.map(String.init))
         }
-        .width(min: 40, ideal: 56, max: 110)
+        .width(min: 40, ideal: 48, max: 100)
         .alignment(.trailing)
     }
 
