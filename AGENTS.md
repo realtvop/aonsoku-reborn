@@ -346,6 +346,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   At regular iPad width, Search shows a full-width search field with no page
   heading. On iPadOS 26+ with the sidebar open, the field occupies the top
   navigation band by hiding the empty navigation bar on the Search root.
+  The field is centered vertically in the same row as the sidebar buttons.
   Account access moves to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
   iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses

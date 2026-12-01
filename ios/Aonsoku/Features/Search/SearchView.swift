@@ -280,6 +280,8 @@ private struct SongResultRow: View {
 
 /// Gives regular-width iPad and a Mac window a full-width search field.
 private struct SearchNavigationChrome: ViewModifier {
+    private static let sidebarToolbarRowHeight: CGFloat = 56
+
     let usesFullWidthSearchBar: Bool
     @Binding var text: String
     let title: String
@@ -296,24 +298,31 @@ private struct SearchNavigationChrome: ViewModifier {
         }
         return false
     }
+    #else
+    private let usesSidebarHeader = false
     #endif
 
     @ViewBuilder
     func body(content: Content) -> some View {
         if usesFullWidthSearchBar {
-            let page = content.appSafeAreaBar(edge: .top) {
-                FullWidthSearchBar(text: $text, prompt: prompt, takesFocusRequests: true, onSubmit: onSubmit)
-            }
-            #if os(iOS)
             WithPerceptionTracking {
+                let usesSidebarHeader = self.usesSidebarHeader
+                let page = content.appSafeAreaBar(edge: .top) {
+                    FullWidthSearchBar(
+                        text: $text, prompt: prompt, takesFocusRequests: true,
+                        toolbarRowHeight: usesSidebarHeader ? Self.sidebarToolbarRowHeight : nil,
+                        onSubmit: onSubmit
+                    )
+                }
+                #if os(iOS)
                 page.padListNavigationChrome(
                     title, displayMode: .inline,
                     navigationBarVisibility: usesSidebarHeader ? .hidden : .visible
                 )
+                #else
+                page.padListNavigationChrome(title, displayMode: .inline)
+                #endif
             }
-            #else
-            page.padListNavigationChrome(title, displayMode: .inline)
-            #endif
         } else {
             content.padListNavigationChrome(title)
         }
