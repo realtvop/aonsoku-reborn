@@ -838,6 +838,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `appResizableSheet`, `appShelfSnapping`, `AppCarousel`, `appSafeAreaBar`,
   `appStackPage`, `appGroupedFormStyle` (`ThemedForm` draws grouped,
   and a field in a labeled row hides its own title, on a Mac),
+  `appFormFieldLabelHidden` (a field under a header that names it),
   `appPageTabViewStyle`, `appAlwaysEditing`, `Image(platformImage:)` and
   `AppDevice` (device name and platform, whether it is an iPad).
   `appGlassButtonStyle(prominent:)` draws its own tinted capsule on a Mac, since

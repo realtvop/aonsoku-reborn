@@ -525,6 +525,16 @@ extension View {
         self
         #endif
     }
+
+    /// A form field whose section header already names it. A Mac form would
+    /// repeat that title beside the field; iOS shows only the prompt.
+    func appFormFieldLabelHidden() -> some View {
+        #if os(macOS)
+        labelsHidden()
+        #else
+        self
+        #endif
+    }
 }
 
 #if os(macOS)

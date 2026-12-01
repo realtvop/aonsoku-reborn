@@ -39,7 +39,8 @@ struct RadioEditorView: View {
                     ThemedForm {
                         WithPerceptionTracking {
                             Section {
-                                TextField(t("radios.table.name"), text: $name)
+                                TextField(t("radios.table.name"), text: $name, prompt: Text(t("radios.table.name")))
+                                    .appFormFieldLabelHidden()
                                     .appAutocapitalization(.words)
                                     .focused($focusedField, equals: .name)
                                     .submitLabel(.next)
@@ -105,6 +106,7 @@ struct RadioEditorView: View {
 
     private func urlField(_ title: String, field: Field, text: Binding<String>) -> some View {
         TextField(title, text: text, prompt: Text(verbatim: "https://"))
+            .appFormFieldLabelHidden()
             .appURLField()
             .autocorrectionDisabled()
             .focused($focusedField, equals: field)

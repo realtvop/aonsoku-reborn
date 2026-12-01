@@ -51,10 +51,15 @@ struct PlaylistEditorView: View {
                     ThemedForm {
                         WithPerceptionTracking {
                             Section {
-                                TextField(t("playlist.form.labels.name"), text: $name)
-                                    .focused($focusedField, equals: .name)
-                                    .submitLabel(.next)
-                                    .onSubmit { focusedField = .comment }
+                                TextField(
+                                    t("playlist.form.labels.name"),
+                                    text: $name,
+                                    prompt: Text(t("playlist.form.labels.name"))
+                                )
+                                .appFormFieldLabelHidden()
+                                .focused($focusedField, equals: .name)
+                                .submitLabel(.next)
+                                .onSubmit { focusedField = .comment }
                             } header: {
                                 Text(t("playlist.form.labels.name"))
                             } footer: {
@@ -64,9 +69,15 @@ struct PlaylistEditorView: View {
                                 }
                             }
                             Section {
-                                TextField(t("playlist.form.labels.comment"), text: $comment, axis: .vertical)
-                                    .lineLimit(3 ... 8)
-                                    .focused($focusedField, equals: .comment)
+                                TextField(
+                                    t("playlist.form.labels.comment"),
+                                    text: $comment,
+                                    prompt: Text(t("playlist.form.labels.comment")),
+                                    axis: .vertical
+                                )
+                                .appFormFieldLabelHidden()
+                                .lineLimit(3 ... 8)
+                                .focused($focusedField, equals: .comment)
                             } header: {
                                 Text(t("playlist.form.labels.comment"))
                             } footer: {
