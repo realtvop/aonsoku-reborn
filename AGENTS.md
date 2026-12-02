@@ -646,7 +646,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   The library's songs, a genre's, an artist's and the favorite ones are a `Table`
   (`Mac/Library/MacSongTable`, the Mac's `SongCollectionView`): titles with the
   song's menu on hover, the download mark, duration, artist, album, genre, favorite and
-  plays. A header sorts by its column, as the toolbar's menu does. The whole list
+  plays. A header sorts by its column, as the toolbar's menu does; right-clicking
+  the header hides or shows columns (all but Title), and the columns' visibility,
+  widths and order are kept in `mac.songs.columns`. The whole list
   loads at once and rows go by position. A hairline above the table keeps it and
   its header below the toolbar and a page's pinned bar, the header of an empty
   last section, in the page's color, is the player bar's room (rows there would

@@ -116,6 +116,14 @@ enum MacSnapshotScript {
             driver.movePointer(to: pointer)
             try? await Task.sleep(for: .milliseconds(500))
         },
+        // The header's menu chooses the table's columns.
+        .init(name: "songs-columns", captures: false) { driver in
+            guard let header = driver.pageTable()?.headerView, let window = header.window else {
+                return driver.note("no table header")
+            }
+            let frame = header.convert(header.bounds, to: nil)
+            await driver.noteContextMenu("songs-header", at: CGPoint(x: frame.midX, y: window.frame.height - frame.midY))
+        },
         .init(name: "songs-filter", settle: .seconds(2)) { driver in
             guard let field = driver.textField() else { return driver.note("no filter field") }
             driver.mainWindow?.makeFirstResponder(field)

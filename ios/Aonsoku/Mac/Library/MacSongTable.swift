@@ -129,9 +129,10 @@ struct SongCollectionView<Empty: View>: View {
         .customizationID("genres")
 
         // A heart for a header, as Apple Music has, keeps the column as narrow
-        // as its hearts.
+        // as its hearts. A text heart, since the header's menu of columns shows
+        // a symbol image as a blank item.
         TableColumn(
-            Text(Image(systemName: "heart")).accessibilityLabel(t("table.columns.favorite")),
+            Text(verbatim: "♡").accessibilityLabel(t("table.columns.favorite")),
             sortUsing: MacSongOrder(.favorite)
         ) { row in
             cell(MacSongFavoriteCell(song: row.song, isSelected: selection.contains(row.id)))
