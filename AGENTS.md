@@ -721,7 +721,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `PadPlayerBarSlot`, `Mac/Player/MacPlayerBarPlacement` publishes the bar's
   `PlayerAccessoryLayout` from the window's frame and the detail column's leading
   edge: centered in the column, 16 points above the window's bottom edge, in
-  two-thirds of `PadPlayerBarLayout`'s docked-sidebar width and height. The
+  85% of `PadPlayerBarLayout`'s docked-sidebar width and height. The
   controls and artwork scale with the glass. A window that opens reports
   the sidebar's width twice over for a moment, so no edge past
   two narrow sidebars counts. The edge is reported while the split view lays out

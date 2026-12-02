@@ -23,7 +23,7 @@ nonisolated struct PadPlayerBarLayout: Equatable {
     static let horizontalPadding: CGFloat = 16
     static let clusterSpacing: CGFloat = 14
     #if os(macOS)
-    static let scale: CGFloat = 2.0 / 3.0
+    static let scale: CGFloat = 0.85
     static let artworkSide: CGFloat = 40
     #else
     static let scale: CGFloat = 1
