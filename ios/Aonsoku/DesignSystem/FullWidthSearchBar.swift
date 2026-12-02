@@ -55,6 +55,14 @@ struct FullWidthSearchBar: View {
                 isFocused = true
             }
             .appInteractiveGlass(in: .capsule)
+            #if os(macOS)
+            // The plain field draws no focus ring of its own.
+            .overlay {
+                if isFocused {
+                    Capsule().strokeBorder(Color.accentColor.opacity(0.55), lineWidth: 2.5)
+                }
+            }
+            #endif
             .pageMargins()
             .padding(.top, 8)
             .padding(.bottom, 12)
