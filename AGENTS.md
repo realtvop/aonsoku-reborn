@@ -377,8 +377,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   The bar's controls sit above a separate glass backdrop that
   stays in place while More or the song context menu is open. On iPadOS, the
   presentation host dims the compact artwork and shows a Now Playing expansion
-  icon on mouse or trackpad hover. The hover region accepts indirect pointer
-  input. Each navigation stack overlays a layout-only `PadPlayerBarSlot` for
+  icon on mouse, trackpad or Apple Pencil hover. Each navigation stack
+  overlays a layout-only `PadPlayerBarSlot` for
   window-frame measurement only, while each page inside `NavigationStack` (tab root and pushed
   destinations) applies `padPlayerBarInset()` (`safeAreaBar` on iOS 26+,
   `safeAreaInset` earlier) so scroll views and lists keep full-bleed

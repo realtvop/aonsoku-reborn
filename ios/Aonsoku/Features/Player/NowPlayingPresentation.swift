@@ -584,7 +584,7 @@ nonisolated private struct PlayerArtworkPlacement: ViewModifier, Animatable {
 }
 
 #if os(iOS)
-/// The shared artwork does not receive hits. Observe only indirect pointer
+/// The shared artwork does not receive hits. Observe pointer and Pencil
 /// hover in its window and use the artwork's own bounds as the region.
 private struct PlayerArtworkPointerRegion: UIViewRepresentable {
     let isEnabled: Bool
@@ -608,7 +608,10 @@ private struct PlayerArtworkPointerRegion: UIViewRepresentable {
         var isHovered = false
         lazy var hover: UIHoverGestureRecognizer = {
             let gesture = UIHoverGestureRecognizer(target: self, action: #selector(pointerMoved(_:)))
-            gesture.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
+            gesture.allowedTouchTypes = [
+                NSNumber(value: UITouch.TouchType.indirectPointer.rawValue),
+                NSNumber(value: UITouch.TouchType.pencil.rawValue)
+            ]
             gesture.cancelsTouchesInView = false
             gesture.delegate = self
             return gesture
