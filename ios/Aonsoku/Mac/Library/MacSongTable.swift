@@ -19,6 +19,8 @@ struct SongCollectionView<Empty: View>: View {
     @State private var rowsCache = MacSongRows()
     @State private var selection = Set<SongRowTag>()
     @State private var hover = MacSongRowHover()
+    /// The widths and visibility of the columns, kept across pages and launches.
+    @AppStorage("mac.songs.columns") private var columns = MacSongColumns()
 
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
@@ -45,7 +47,7 @@ struct SongCollectionView<Empty: View>: View {
 
     private var table: some View {
         let rows = rowsCache.rows(of: collection)
-        return Table(of: MacSongRow.self, selection: $selection, sortOrder: sortOrder) {
+        return Table(of: MacSongRow.self, selection: $selection, sortOrder: sortOrder, columnCustomization: $columns.customization) {
             titleColumns
             detailColumns
         } rows: {
@@ -84,12 +86,15 @@ struct SongCollectionView<Empty: View>: View {
             .macSongRowHover(row.id, hover)
         }
         .width(min: 100, ideal: 260)
+        .customizationID("title")
+        .disabledCustomizationBehavior(.visibility)
 
         TableColumn("") { row in
             cell(MacSongBadgeCell(song: row.song))
                 .macSongRowHover(row.id, hover, alignment: .center)
         }
         .width(18)
+        .customizationID("badge")
 
         TableColumn(t("table.columns.duration"), sortUsing: MacSongOrder(.duration)) { row in
             MacSongNumberCell(text: Formatters.clock(TimeInterval(row.song.duration)))
@@ -97,6 +102,7 @@ struct SongCollectionView<Empty: View>: View {
         }
         .width(min: 52, ideal: 56, max: 100)
         .alignment(.trailing)
+        .customizationID("duration")
     }
 
     @TableColumnBuilder<MacSongRow, MacSongOrder>
@@ -106,18 +112,21 @@ struct SongCollectionView<Empty: View>: View {
                 .macSongRowHover(row.id, hover)
         }
         .width(min: 70, ideal: 150)
+        .customizationID("artist")
 
         TableColumn(t("table.columns.album"), sortUsing: MacSongOrder(.album)) { row in
             MacSongTextCell(text: row.song.album)
                 .macSongRowHover(row.id, hover)
         }
         .width(min: 70, ideal: 170)
+        .customizationID("album")
 
         TableColumn(t("table.columns.genres"), sortUsing: MacSongOrder(.genre)) { row in
             MacSongTextCell(text: row.song.genre)
                 .macSongRowHover(row.id, hover)
         }
         .width(min: 46, ideal: 90)
+        .customizationID("genres")
 
         // A heart for a header, as Apple Music has, keeps the column as narrow
         // as its hearts.
@@ -130,6 +139,7 @@ struct SongCollectionView<Empty: View>: View {
         }
         .width(min: 28, ideal: 32, max: 60)
         .alignment(.center)
+        .customizationID("favorite")
 
         TableColumn(t("table.columns.plays"), sortUsing: MacSongOrder(.playCount)) { row in
             MacSongNumberCell(text: row.song.playCount.map(String.init))
@@ -137,6 +147,7 @@ struct SongCollectionView<Empty: View>: View {
         }
         .width(min: 40, ideal: 48, max: 100)
         .alignment(.trailing)
+        .customizationID("plays")
     }
 
     /// A cell that reads the app's stores, with the window's environment given
@@ -177,6 +188,24 @@ struct SongCollectionView<Empty: View>: View {
 }
 
 // MARK: - Rows
+
+/// The column settings as text, for @AppStorage.
+private struct MacSongColumns: RawRepresentable {
+    var customization = TableColumnCustomization<MacSongRow>()
+
+    init() {}
+
+    init?(rawValue: String) {
+        guard let data = rawValue.data(using: .utf8),
+              let value = try? JSONDecoder().decode(TableColumnCustomization<MacSongRow>.self, from: data) else { return nil }
+        customization = value
+    }
+
+    var rawValue: String {
+        guard let data = try? JSONEncoder().encode(customization) else { return "" }
+        return String(decoding: data, as: UTF8.self)
+    }
+}
 
 /// A song in the table at its position.
 private struct MacSongRow: Identifiable {
