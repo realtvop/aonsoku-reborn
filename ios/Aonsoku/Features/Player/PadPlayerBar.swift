@@ -23,8 +23,10 @@ nonisolated struct PadPlayerBarLayout: Equatable {
     static let horizontalPadding: CGFloat = 16
     static let clusterSpacing: CGFloat = 14
     #if os(macOS)
+    static let scale: CGFloat = 2.0 / 3.0
     static let artworkSide: CGFloat = 40
     #else
+    static let scale: CGFloat = 1
     static let artworkSide: CGFloat = 48
     #endif
     static let artworkCornerRadius: CGFloat = 10
@@ -69,12 +71,15 @@ nonisolated struct PadPlayerBarLayout: Equatable {
     }
 
     /// The thumbnail inside a bar placed at `bar`.
-    func artworkFrame(in bar: CGRect) -> CGRect {
-        CGRect(
-            x: bar.minX + Self.horizontalPadding + transportWidth + Self.clusterSpacing,
-            y: bar.midY - Self.artworkSide / 2,
-            width: Self.artworkSide,
-            height: Self.artworkSide
+    static func artworkFrame(in bar: CGRect) -> CGRect {
+        let layout = Self(width: bar.width / scale)
+        let leading = (horizontalPadding + layout.transportWidth + clusterSpacing) * scale
+        let side = artworkSide * scale
+        return CGRect(
+            x: bar.minX + leading,
+            y: bar.midY - side / 2,
+            width: side,
+            height: side
         )
     }
 }

@@ -2,17 +2,19 @@ import SwiftUI
 
 /// Where the floating player bar sits in the Mac window: centered in the
 /// content column a little above the window's bottom edge, with the iPad's
-/// widths. The presentation host draws the bar, its glass and cover.
+/// widths scaled to the Mac's compact size. The presentation host draws the
+/// bar, its glass and cover.
 ///
 /// The split view reports the column's leading edge as the sidebar resizes.
 /// The column's own width can lag behind, and its trailing edge is the window's.
 @MainActor
 final class MacPlayerBarPlacement {
     private static let bottomMargin: CGFloat = 16
+    private static let height = PadPlayerBarLayout.height * PadPlayerBarLayout.scale
 
     /// What a page keeps free under its content: the bar, the margin below it
     /// and the iPad's gap above it.
-    static var pageRoom: CGFloat { PadPlayerBarLayout.reservedHeight(bottomPadding: bottomMargin) }
+    static var pageRoom: CGFloat { height + PadPlayerBarLayout.topPadding + bottomMargin }
 
     private var window: CGRect?
     private var columnLeading: CGFloat?
@@ -42,12 +44,12 @@ final class MacPlayerBarPlacement {
         guard let window, let columnLeading, window.width > 0, window.height > 0 else { return }
         let leading = min(max(columnLeading, window.minX), window.maxX)
         let column = window.maxX - leading
-        let width = PadPlayerBarLayout.width(inColumn: column, isSidebarDocked: true)
+        let width = PadPlayerBarLayout.width(inColumn: column, isSidebarDocked: true) * PadPlayerBarLayout.scale
         let layout = PlayerAccessoryLayout(
             frame: CGRect(
                 x: leading + (column - width) / 2,
-                y: window.maxY - Self.bottomMargin - PadPlayerBarLayout.height,
-                width: width, height: PadPlayerBarLayout.height
+                y: window.maxY - Self.bottomMargin - Self.height,
+                width: width, height: Self.height
             ),
             compactProgress: 0,
             style: .bar

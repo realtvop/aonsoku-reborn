@@ -285,14 +285,18 @@ private struct NowPlayingPresentation: ViewModifier {
         let backdrop = Color.clear.frame(width: surfaceSize.width, height: surfaceSize.height)
         let controls = Group {
             if usesBar {
-                let layout = PadPlayerBarLayout(width: accessorySize.width)
-                #if os(macOS)
-                PadPlayerBar(layout: layout, allowsHover: allowsBarHover(accessory), hover: $barHover)
-                    .frame(width: accessorySize.width, height: accessorySize.height)
-                #else
-                PadPlayerBar(layout: layout)
-                    .frame(width: accessorySize.width, height: accessorySize.height)
-                #endif
+                let scale = PadPlayerBarLayout.scale
+                let layout = PadPlayerBarLayout(width: accessorySize.width / scale)
+                Group {
+                    #if os(macOS)
+                    PadPlayerBar(layout: layout, allowsHover: allowsBarHover(accessory), hover: $barHover)
+                    #else
+                    PadPlayerBar(layout: layout)
+                    #endif
+                }
+                .frame(width: layout.width, height: PadPlayerBarLayout.height)
+                .scaleEffect(scale)
+                .frame(width: accessorySize.width, height: accessorySize.height)
             } else {
                 MiniPlayer(compactProgress: accessory.compactProgress)
                     .frame(width: accessorySize.width, height: accessorySize.height)
@@ -501,8 +505,8 @@ private struct NowPlayingPresentation: ViewModifier {
     private func compactArtworkFrame(in accessory: PlayerAccessoryLayout) -> PlayerArtworkFrame {
         if accessory.style == .bar {
             return PlayerArtworkFrame(
-                rect: PadPlayerBarLayout(width: accessory.frame.width).artworkFrame(in: accessory.frame),
-                cornerRadius: PadPlayerBarLayout.artworkCornerRadius,
+                rect: PadPlayerBarLayout.artworkFrame(in: accessory.frame),
+                cornerRadius: PadPlayerBarLayout.artworkCornerRadius * PadPlayerBarLayout.scale,
                 shadowRadius: 0
             )
         }
