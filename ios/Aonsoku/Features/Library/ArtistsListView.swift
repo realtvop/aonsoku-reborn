@@ -114,6 +114,10 @@ struct PagedArtistList<Empty: View>: View {
             }
             .padSidebarPageHeading(pageTitle, keepsTitle: true)
             .listStyle(.plain)
+            #if os(macOS)
+            // A plain Mac list adds about 8pt of cell inset of its own.
+            .environment(\.appListHorizontalInset, 8)
+            #endif
             .letterIndex(rows)
             .pagedStates(collection) { empty }
             .refreshable { await collection.refresh() }
