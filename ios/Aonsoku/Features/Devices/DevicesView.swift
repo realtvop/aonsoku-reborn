@@ -97,6 +97,7 @@ struct DevicesView: View {
                 Button(t("settings.crossDevice.connect")) {
                     router.openSettings(.crossDevice)
                 }
+                .trailingFormAction()
             }
         } else if !coordination.state.isConnected {
             Section {
@@ -120,6 +121,7 @@ struct DevicesView: View {
                     }
                 }
                 .disabled(isRetrying || isConnecting)
+                .trailingFormAction()
             }
         } else {
             let groups = coordination.groups
@@ -427,5 +429,18 @@ struct HandoffStatusText {
         default:
             t("settings.crossDevice.handoffError.fallback", ["reason": code])
         }
+    }
+}
+
+private extension View {
+    /// A Mac form row keeps its button at its own size on the trailing
+    /// edge, as the Settings window does; an iOS list row keeps it leading.
+    func trailingFormAction() -> some View {
+        #if os(macOS)
+        fixedSize()
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        #else
+        self
+        #endif
     }
 }
