@@ -209,6 +209,26 @@ struct AppNavigationLink<Label: View>: View {
     }
 }
 
+/// Tile text sizes. iOS text styles render about 2pt smaller on macOS, so the
+/// Mac uses one step up for titles and captions.
+extension Font {
+    static var tileTitle: Font {
+        #if os(macOS)
+            .body.weight(.semibold)
+        #else
+            .subheadline.weight(.semibold)
+        #endif
+    }
+
+    static var tileCaption: Font {
+        #if os(macOS)
+            .callout
+        #else
+            .caption
+        #endif
+    }
+}
+
 /// An album cover with its title and artist, linking to the album.
 struct AlbumTile: View {
     enum Caption {
@@ -242,14 +262,14 @@ struct AlbumTile: View {
                                 ExplicitBadge()
                             }
                         }
-                        .font(.subheadline.weight(.semibold))
+                        .font(.tileTitle)
                         .foregroundStyle(Color.primary)
                         HStack(spacing: 4) {
                             Text(captionText)
                                 .lineLimit(1)
                             AlbumCacheBadge(albumId: album.id)
                         }
-                        .font(.caption)
+                        .font(.tileCaption)
                         .themeForeground(.mutedForeground)
                     }
                 }
@@ -356,7 +376,7 @@ struct PlaylistTile: View {
                         }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(playlist.displayName(t))
-                            .font(.subheadline.weight(.semibold))
+                            .font(.tileTitle)
                             .foregroundStyle(Color.primary)
                             .lineLimit(1)
                         #if os(macOS)
@@ -367,7 +387,7 @@ struct PlaylistTile: View {
                                 .lineLimit(1)
                             PlaylistCacheBadge(playlistId: playlist.id)
                         }
-                        .font(.caption)
+                        .font(.tileCaption)
                         .themeForeground(.mutedForeground)
                     }
                 }
@@ -397,7 +417,7 @@ struct ArtistTile: View {
                             Task { await player.playArtist(id: artist.id, name: artist.name) }
                         }
                     Text(artist.name)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.tileTitle)
                         .foregroundStyle(Color.primary)
                         .lineLimit(1)
                 }

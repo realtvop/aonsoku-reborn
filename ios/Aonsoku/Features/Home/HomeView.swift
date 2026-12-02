@@ -488,15 +488,27 @@ private struct FeaturedCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Spacer(minLength: 0)
                         Text(album.name)
-                            .displayFont(.card)
+                            #if os(macOS)
+                                .displayFont(.title)
+                            #else
+                                .displayFont(.card)
+                            #endif
                             .lineLimit(2)
                         Text(album.artistLine)
-                            .font(.subheadline.weight(.semibold))
+                            #if os(macOS)
+                                .font(.callout.weight(.semibold))
+                            #else
+                                .font(.subheadline.weight(.semibold))
+                            #endif
                             .opacity(0.7)
                             .lineLimit(1)
                         if let details {
                             Text(details)
-                                .font(.caption.weight(.medium))
+                                #if os(macOS)
+                                    .font(.callout.weight(.medium))
+                                #else
+                                    .font(.caption.weight(.medium))
+                                #endif
                                 .opacity(0.6)
                                 .lineLimit(1)
                                 .padding(.top, 2)
