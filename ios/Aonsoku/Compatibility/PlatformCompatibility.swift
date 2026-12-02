@@ -154,7 +154,8 @@ struct AppEditorStack<Content: View>: View {
     }
 }
 
-/// Where the bar of a sheet has its close button.
+/// Where the bar of a sheet has its close button. A Mac sheet always has it at
+/// the trailing end of its bar, as the web app does.
 enum AppSheetClosePlacement {
     case cancellation
     case leading
@@ -188,7 +189,7 @@ extension View {
         _ title: String, close placement: AppSheetClosePlacement, action: @escaping () -> Void
     ) -> some View {
         #if os(macOS)
-        modifier(MacSheetBar(title: title, close: placement, action: action) { EmptyView() })
+        modifier(MacSheetBar(title: title, action: action) { EmptyView() })
         #else
         navigationTitle(title)
             .appTitleDisplayMode(.inline)
@@ -206,7 +207,7 @@ extension View {
         @ViewBuilder actions: @escaping () -> Actions
     ) -> some View {
         #if os(macOS)
-        modifier(MacSheetBar(title: title, close: placement, action: action, actions: actions))
+        modifier(MacSheetBar(title: title, action: action, actions: actions))
         #else
         navigationTitle(title)
             .appTitleDisplayMode(.inline)

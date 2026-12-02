@@ -80,7 +80,6 @@ private struct MacSheetBackground: NSViewRepresentable {
 /// A sheet's title between its buttons.
 struct MacSheetBar<Actions: View>: ViewModifier {
     let title: String
-    let close: AppSheetClosePlacement
     let action: () -> Void
     @ViewBuilder let actions: () -> Actions
 
