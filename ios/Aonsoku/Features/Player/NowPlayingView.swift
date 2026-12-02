@@ -202,6 +202,7 @@ struct NowPlayingView: View {
         }
         .buttonStyle(.touchFeedback)
         .accessibilityLabel(t("fullscreen.switchButton"))
+        .help(t("fullscreen.switchButton"))
     }
 
     /// Remote control and the sleep timer, when they apply.

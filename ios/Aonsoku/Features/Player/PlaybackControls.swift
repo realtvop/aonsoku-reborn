@@ -160,6 +160,7 @@ private struct TransportButton: View {
             .buttonStyle(TransportButtonStyle())
             .hoverEffect(.highlight)
             .accessibilityLabel(label)
+            .help(label)
         }
     }
 }
