@@ -586,18 +586,6 @@ class LibraryRepository(
     suspend fun topSongs(artistName: String): List<Song> =
         if (online) remote { api.getTopSongs(artistName) }.orEmpty() else emptyList()
 
-    /** Other albums of the same genre, for the "More from genre" row. */
-    suspend fun genreAlbums(genre: String, limit: Int = HOME_SECTION_SIZE): List<Album> {
-        val local = library.queryAlbums(
-            AlbumQuery(sort = AlbumSort.Random, genre = genre, limit = limit),
-        ).items
-        if (local.isNotEmpty()) return local.map { it.toModel() }
-        if (!online) return emptyList()
-        return remote {
-            api.getAlbumList(AlbumFilters.BY_GENRE, size = limit, genre = genre).albums
-        }.orEmpty()
-    }
-
     fun playlist(id: String): Flow<Loadable<Playlist>> {
         if (id == FAVORITES_PLAYLIST_ID) {
             return cachedThenFresh(

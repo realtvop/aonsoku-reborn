@@ -8,7 +8,6 @@ const album = {
   single: ["albums", "single"] as const,
   info: ["albums", "info"] as const,
   moreAlbums: ["albums", "artist-albums"] as const,
-  genreAlbums: ["albums", "genre"] as const,
   recentlyAdded: ["albums", "recently-added"] as const,
   mostPlayed: ["albums", "most-played"] as const,
   recentlyPlayed: ["albums", "recently-played"] as const,

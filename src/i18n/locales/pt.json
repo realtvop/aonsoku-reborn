@@ -59,7 +59,6 @@
     },
     "more": {
       "discography": "Discografia do artista",
-      "genreTitle": "Mais de {{genre}}",
       "listTitle": "Mais deste artista"
     },
     "table": {

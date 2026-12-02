@@ -179,8 +179,7 @@
     },
     "more": {
       "listTitle": "このアーティストのその他の作品",
-      "discography": "アーティストのディスコグラフィー",
-      "genreTitle": "{{genre}} のその他の作品"
+      "discography": "アーティストのディスコグラフィー"
     },
     "list": {
       "header": {

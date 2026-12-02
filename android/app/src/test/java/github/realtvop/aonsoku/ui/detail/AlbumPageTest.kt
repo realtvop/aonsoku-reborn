@@ -14,7 +14,6 @@ class AlbumPageTest {
         val related = AlbumViewModel.relatedAlbums(
             listOf(album("a"), album("b"), album("c")),
             currentId = "b",
-            newestFirst = false,
         )
 
         assertEquals(listOf("a", "c"), related.map { it.id })
@@ -25,7 +24,6 @@ class AlbumPageTest {
         val related = AlbumViewModel.relatedAlbums(
             listOf(album("old", 1990), album("undated"), album("new", 2020), album("mid", 2005)),
             currentId = "none",
-            newestFirst = true,
         )
 
         assertEquals(listOf("new", "mid", "old", "undated"), related.map { it.id })
@@ -35,10 +33,10 @@ class AlbumPageTest {
     fun relatedAlbumsAreCapped() {
         val many = (1..40).map { album("album-$it", 2000 + it) }
 
-        val related = AlbumViewModel.relatedAlbums(many, currentId = "album-1", newestFirst = false)
+        val related = AlbumViewModel.relatedAlbums(many, currentId = "album-40")
 
         assertEquals(AlbumViewModel.RELATED_ALBUMS, related.size)
-        assertEquals("album-2", related.first().id)
+        assertEquals("album-39", related.first().id)
     }
 
     @Test

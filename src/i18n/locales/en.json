@@ -183,8 +183,7 @@
     },
     "more": {
       "listTitle": "More from this artist",
-      "discography": "Artist Discography",
-      "genreTitle": "More from {{genre}}"
+      "discography": "Artist Discography"
     },
     "list": {
       "header": {
