@@ -630,12 +630,13 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   section back to the root (`MacSidebarReclick`), as in Apple Music.
   The bottom bar has the library sync's progress and `MacAccountBar`, the
   account, whose menu has the server ping, Sync Now, Settings and Sign Out.
-  The main window uses a compact unified toolbar in windowed and native full
-  screen modes. Its background separates the toolbar from both content columns.
-  `padSidebarPageHeading` (`MacPageHeading` in `Mac/Shell/MacSharedChrome`) reserves
-  space below the toolbar for the page's large title. It scrolls away or becomes
-  a small title on a page with `keepsTitle`. The toolbar's own title is removed.
-  A `Spacer` item of each
+  The main window uses the standard unified toolbar in windowed mode. macOS
+  reveals the compact unified toolbar when the pointer reaches the top in native
+  full screen. `padSidebarPageHeading` (`MacPageHeading` in
+  `Mac/Shell/MacSharedChrome`) draws the page title in the windowed toolbar's
+  52-point band, or in the content area in native full screen. The title scrolls
+  away or becomes a small title on a page with `keepsTitle`. The toolbar's own
+  title is removed. A `Spacer` item of each
   page (`appStackPage`; one in the split view's toolbar is an empty button once the
   window reopens) keeps its items at the trailing end, and the toolbar can be
   neither hidden nor labeled (no `ToolbarCommands`,
@@ -651,7 +652,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   items step aside while Now Playing covers the page. Widths set with
   `navigationSplitViewColumnWidth` only apply after `toolbar(removing:)`. The
   toolbar follows the window's color scheme (`appToolbarColorScheme` does
-  nothing on a Mac).
+  nothing on a Mac). In a macOS 26+ window, the toolbar's background is hidden
+  so content can scroll beneath its items.
   Lists in sheets use `appResizableSheet`: an iPad sheet's 540×620 on a Mac, where
   a sheet is otherwise as high as its content asks for, closed by Esc. Such a page
   is an `AppSheetStack` with an `appSheetBar`, its title, close button and actions,
@@ -732,8 +734,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   only keeps what a page centers above the bar. `MacCloseNowPlayingButton`
   places the close chevron above the content safe area, beside the window's
   traffic lights or at the top-left of the player in native full screen.
-  The title bar stays visible in native full screen and uses the same compact
-  style when Now Playing opens or closes. The covered page gives up the keyboard
+  The native window mode controls the toolbar style throughout the Now Playing
+  transition. The covered page gives up the keyboard
   until it shows again. Esc and ⌃⌘I also close Now Playing. The grabber is iOS-only.
   For songs with a known duration, `MacMiniPlayerProgress` shows a thin
   progress line under the artwork, metadata and song actions, using the

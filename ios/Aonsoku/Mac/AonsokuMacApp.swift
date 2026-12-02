@@ -46,7 +46,8 @@ struct AonsokuMacApp: App {
             MacAppRoot(app: app, router: router, presentation: presentation)
         }
         .defaultSize(width: 1200, height: 780)
-        .windowToolbarStyle(.unifiedCompact)
+        .windowToolbarStyle(.unified)
+        // Labels would make the toolbar, where pages draw their headings, taller.
         .windowToolbarLabelStyle(fixed: .iconOnly)
         .commands {
             MacCommands(app: app, router: router, presentation: presentation, state: commandState)
@@ -98,12 +99,13 @@ private struct MacAppRoot: View {
     let presentation: PlayerPresentationState
 
     @Environment(\.openWindow) private var openWindow
+    @State private var isWindowFullScreen = false
 
     var body: some View {
         WithPerceptionTracking {
             RootView { MacMainView() }
                 .frame(minWidth: 860, minHeight: 560)
-                .windowToolbarFullScreenVisibility(.visible)
+                .windowToolbarFullScreenVisibility(.onHover)
                 .macDesktopMigration()
                 .themeRoot()
                 .toastHost(app)
@@ -114,7 +116,18 @@ private struct MacAppRoot: View {
                         if window.frameAutosaveName.isEmpty {
                             window.setFrameAutosaveName("AonsokuMainWindow")
                         }
+                        if window.styleMask.contains(.fullScreen) || isWindowFullScreen {
+                            Task { @MainActor in updateWindowChrome(window) }
+                        }
                     }
+                }
+                .onReceive(
+                    NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)
+                        .merge(with: NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification))
+                ) { notification in
+                    guard let window = notification.object as? NSWindow,
+                          window.identifier?.rawValue.hasPrefix(MacWindowID.main) == true else { return }
+                    updateWindowChrome(window)
                 }
                 .onAppear {
                     // The Dock brings the window back after it was closed.
@@ -122,9 +135,21 @@ private struct MacAppRoot: View {
                     router.aboutWindowOpener = { openWindow(id: MacWindowID.about) }
                 }
                 .environment(presentation)
+                .environment(\.macWindowIsFullScreen, isWindowFullScreen)
                 .appEnvironment(app, router: router)
         }
     }
+
+    private func updateWindowChrome(_ window: NSWindow) {
+        let fullScreen = window.styleMask.contains(.fullScreen)
+        let style: NSWindow.ToolbarStyle = fullScreen ? .unifiedCompact : .unified
+        if window.toolbarStyle != style { window.toolbarStyle = style }
+        if isWindowFullScreen != fullScreen { isWindowFullScreen = fullScreen }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var macWindowIsFullScreen = false
 }
 
 /// The content of the Debug window, in the same environment and theme as

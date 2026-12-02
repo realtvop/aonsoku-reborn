@@ -13,6 +13,7 @@ struct MacMainView: View {
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(PinnedHomeStore.self) private var pinned
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.macWindowIsFullScreen) private var isWindowFullScreen
 
     @AppStorage("mac.sidebar.section") private var storedSection = SidebarSection.home.storageKey
     @State private var chrome = PadNavigationChromeState()
@@ -57,7 +58,6 @@ struct MacMainView: View {
             let canGoBack = router.canGoBack
             NavigationSplitView(columnVisibility: .constant(.all)) {
                 MacSidebar()
-                    .clipped()
                     // The column only takes the width when it is set last.
                     .toolbar(removing: .sidebarToggle)
                     .navigationSplitViewColumnWidth(
@@ -72,7 +72,6 @@ struct MacMainView: View {
                                 .allowsHitTesting(false)
                                 .accessibilityHidden(true)
                         }
-                        .clipped()
                         .id(router.section)
                 }
                 .background { MacSidebarCollapseLock().allowsHitTesting(false) }
@@ -86,8 +85,14 @@ struct MacMainView: View {
                 }
             }
             .toolbar(removing: .title)
-            .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
+            .toolbarBackgroundVisibility(toolbarBackground(isCovered: isCovered), for: .windowToolbar)
         }
+    }
+
+    private func toolbarBackground(isCovered: Bool) -> Visibility {
+        if isWindowFullScreen { return .visible }
+        if #available(macOS 26, *) { return .hidden }
+        return isCovered ? .hidden : .automatic
     }
 }
 
