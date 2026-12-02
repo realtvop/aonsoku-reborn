@@ -72,8 +72,13 @@ struct MacDebugView: View {
                 LabeledContent(t("native.mac.debug.mode")) {
                     let repeatTitle = t("shortcuts.playback.repeat")
                     let shuffleTitle = t("shortcuts.playback.shuffle")
-                    let shuffle = snapshot?.shuffleEnabled == true ? "on" : "off"
-                    Text("\(repeatTitle) \(snapshot?.repeatMode ?? "off") · \(shuffleTitle) \(shuffle)")
+                    let repeatLabel = switch snapshot?.repeatMode {
+                    case "all": t("native.mac.menu.repeatAll")
+                    case "one": t("native.mac.menu.repeatOne")
+                    default: t("native.mac.menu.repeatOff")
+                    }
+                    let shuffle = snapshot?.shuffleEnabled == true ? "✓" : "–"
+                    Text("\(repeatTitle) \(repeatLabel) · \(shuffleTitle) \(shuffle)")
                 }
                 HStack {
                     Button(t("player.tooltips.previous"), systemImage: "backward.fill") {
