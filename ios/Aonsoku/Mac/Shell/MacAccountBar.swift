@@ -24,8 +24,8 @@ struct MacAccountBar: View {
             Menu {
                 WithPerceptionTracking { items }
             } label: {
-                HStack(spacing: 12) {
-                    AvatarImage(username: username, size: 32)
+                HStack(spacing: 6) {
+                    AvatarImage(username: username, size: Layout.sidebarArtworkSize)
                     Text(username)
                         .font(.body)
                         .foregroundStyle(Color.primary)
