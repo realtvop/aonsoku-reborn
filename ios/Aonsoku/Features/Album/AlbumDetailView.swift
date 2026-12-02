@@ -33,10 +33,16 @@ struct AlbumDetailView: View {
         var notes: AttributedString?
         var lastFmUrl: URL?
         var moreByArtist: ArtistShelf?
+        var moreInGenre: GenreShelf?
     }
 
     private struct ArtistShelf {
         let artist: Artist
+        let albums: [Album]
+    }
+
+    private struct GenreShelf {
+        let genre: String
         let albums: [Album]
     }
 
@@ -97,6 +103,10 @@ struct AlbumDetailView: View {
                         }
                         if let shelf = extras?.moreByArtist {
                             artistShelf(shelf)
+                                .padding(.top, Layout.sectionSpacing)
+                        }
+                        if let shelf = extras?.moreInGenre {
+                            genreShelf(shelf)
                                 .padding(.top, Layout.sectionSpacing)
                         }
                     }
@@ -492,6 +502,28 @@ struct AlbumDetailView: View {
         }
     }
 
+    private func genreShelf(_ shelf: GenreShelf) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button {
+                router.navigate(to: .albums(AlbumListQuery(filter: .byGenre(shelf.genre))))
+            } label: {
+                TitleDisclosureLabel {
+                    Text(t("album.more.genreTitle", ["genre": shelf.genre]))
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(1)
+                }
+                .displayFont(.section)
+                .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.touchFeedback)
+            .hoverEffect(.highlight)
+            .accessibilityAddTraits(.isHeader)
+            .pageMargins()
+
+            AlbumShelf(albums: shelf.albums, caption: .year)
+        }
+    }
+
     // MARK: - Loading
 
     /// Loads once per library revision, so returning to the page does not
@@ -547,13 +579,15 @@ struct AlbumDetailView: View {
         let id = album.id
         async let info = repository.albumInfo(id: id)
         async let byArtist = Self.loadArtistShelf(artistId: album.artistId, excluding: id, in: repository)
-        let (loadedInfo, artistShelf) = await (info, byArtist)
+        async let byGenre = Self.loadGenreShelf(genre: album.primaryGenre, excluding: id, in: repository)
+        let (loadedInfo, artistShelf, genreShelf) = await (info, byArtist, byGenre)
         guard !Task.isCancelled else { return }
         let notes = loadedInfo?.notes.map { RichText.html($0) }
         extras = Extras(
             notes: notes.flatMap { $0.characters.isEmpty ? nil : $0 },
             lastFmUrl: loadedInfo?.lastFmUrl.flatMap { Self.webURL($0) },
-            moreByArtist: artistShelf
+            moreByArtist: artistShelf,
+            moreInGenre: genreShelf
         )
     }
 
@@ -569,6 +603,20 @@ struct AlbumDetailView: View {
         let albums = Array(artist.albums.filter { $0.id != id }.prefix(16))
         guard !albums.isEmpty else { return nil }
         return ArtistShelf(artist: artist.artist, albums: albums)
+    }
+
+    /// Other albums of the album's first genre, in the library's name order.
+    private static func loadGenreShelf(
+        genre: String?,
+        excluding id: String,
+        in repository: LibraryRepository
+    ) async -> GenreShelf? {
+        guard let genre, !genre.isEmpty,
+              let page = try? await repository.albums(AlbumListQuery(filter: .byGenre(genre)), offset: 0, limit: 17)
+        else { return nil }
+        let albums = Array(page.items.filter { $0.id != id }.prefix(16))
+        guard !albums.isEmpty else { return nil }
+        return GenreShelf(genre: genre, albums: albums)
     }
 
     static func webURL(_ string: String) -> URL? {

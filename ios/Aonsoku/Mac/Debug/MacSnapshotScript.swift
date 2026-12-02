@@ -277,6 +277,13 @@ enum MacSnapshotScript {
             await driver.select(.albums)
             driver.router.navigate(to: .album(id: "al7", preview: nil))
         },
+        .init(name: "album-end") { driver in
+            // The shelves load after the tracks, so wait before scrolling to the end.
+            try? await Task.sleep(for: .seconds(1))
+            driver.scrollPage(to: 100_000)
+            try? await Task.sleep(for: .seconds(1))
+            driver.scrollPage(to: 100_000)
+        },
         .init(name: "artist") { driver in
             driver.router.navigate(to: .artist(id: "ar4", name: "Delta Static"))
             driver.notePath()
