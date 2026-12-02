@@ -1810,6 +1810,8 @@ SyncedLyricsView.swift and the pure Swift LyricsMotion.swift implement native AM
 On iOS, the Now Playing layout sets the synced lyrics' base font size: 31.2pt
 in the stacked layout and 40pt in the wide two-column layout, before Dynamic
 Type scaling. The lyrics viewport width is used for wrapping and spacing.
+Synced lyrics also pause their frame updates while the iOS scene is inactive
+and snap to the current playback position when the scene becomes active.
 
 ### Styling
 

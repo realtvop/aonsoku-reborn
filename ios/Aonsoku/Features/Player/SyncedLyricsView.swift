@@ -94,9 +94,14 @@ final class LyricsMotionController {
         lastTick = 0
         lastTime = nil
         lastManualScroll = -.infinity
-        if let offset = engine.snapLayout(time: position()) { pendingOffset = offset }
-        publish(all: true)
-        applyPendingOffset()
+        seekRequested = false
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            if let offset = engine.snapLayout(time: position()) { pendingOffset = offset }
+            publish(all: true)
+            applyPendingOffset()
+        }
     }
 
     func setReducedMotion(_ value: Bool) {
@@ -280,6 +285,9 @@ struct SyncedLyrics: View {
     @Environment(PlayerStore.self) private var player
     @Environment(LyricsStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if os(iOS)
+    @Environment(\.scenePhase) private var scenePhase
+    #endif
     @ScaledMetric(relativeTo: .title) private var typeScale: CGFloat = 1
 
     @State private var controller: LyricsMotionController?
@@ -298,9 +306,19 @@ struct SyncedLyrics: View {
             .haptic(.selection, trigger: seekFeedback)
             .onAppear { if controller == nil { makeController() } }
             .appOnChange(of: lyrics) { makeController() }
-            .appOnChange(of: isActive) { controller?.setActive(isActive) }
+            .appOnChange(of: followsPlayback) { _, followsPlayback in
+                controller?.setActive(followsPlayback)
+            }
             .appOnChange(of: reduceMotion) { controller?.setReducedMotion(reduceMotion) }
         }
+    }
+
+    private var followsPlayback: Bool {
+        #if os(iOS)
+        return isActive && scenePhase == .active
+        #else
+        return isActive
+        #endif
     }
 
     private func makeController() {
@@ -309,7 +327,7 @@ struct SyncedLyrics: View {
         }
         next.setReducedMotion(reduceMotion)
         controller = next
-        next.setActive(isActive)
+        next.setActive(followsPlayback)
     }
 
     private func lyricsList(_ controller: LyricsMotionController, size: CGSize) -> some View {
