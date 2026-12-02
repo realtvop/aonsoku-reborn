@@ -17,6 +17,8 @@ struct MacMiniPlayerProgress: View {
         let clock = player.clock
         let duration = clock.duration
         let paused = clock.rate == 0 || dragProgress != nil || router.isNowPlayingPresented
+        let spaceBelowArtwork = (PadPlayerBarLayout.height - PadPlayerBarLayout.artworkSide) / 2
+        let trackAreaHeight = isExpanded ? 24 : spaceBelowArtwork
         TimelineView(.animation(minimumInterval: 0.1, paused: paused)) { _ in
             let position = dragProgress.map { $0 * duration } ?? pendingSeek?.position ?? clock.position()
             let progress = duration > 0 ? min(max(position / duration, 0), 1) : 0
@@ -43,12 +45,11 @@ struct MacMiniPlayerProgress: View {
                         }
                         .clipShape(.capsule)
                         .frame(height: isExpanded ? 8 : 2)
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                        .padding(.bottom, isExpanded ? 8 : 5)
+                        .frame(maxHeight: .infinity)
                         .contentShape(.rect)
                         .gesture(scrubGesture(width: width, duration: duration))
                 }
-                .frame(height: 21)
+                .frame(height: trackAreaHeight)
                 .allowsHitTesting(isExpanded)
             }
             .accessibilityElement(children: .ignore)
