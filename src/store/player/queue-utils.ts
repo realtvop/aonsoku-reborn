@@ -193,9 +193,10 @@ export function hasNextEffectiveSong(
 }
 
 export function hasPrevEffectiveSong(songlist: ISongList): boolean {
-  if (songlist.playedUserQueueHistory.length > 0) return true;
-  if (songlist.isInUserQueue) return true;
-  return songlist.contextQueue.currentIndex > 0;
+  const { playedUserQueueHistory, isInUserQueue, contextQueue } = songlist;
+  if (playedUserQueueHistory.length > 0) return true;
+  if (isInUserQueue) return Boolean(contextQueue.songs[contextQueue.currentIndex]);
+  return contextQueue.currentIndex > 0;
 }
 
 export function isPlayingOneSong(songlist: ISongList): boolean {

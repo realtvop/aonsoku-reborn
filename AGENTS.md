@@ -142,6 +142,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   is not part of the shared `src/` SPA, so web/Capacitor builds never bundle
   it. `tailwind.config.js` scans `electron/renderer/**` for its utility
   classes, and `tsconfig.electron-renderer.json` type-checks it.
+  Web and Electron persist the full-screen player's landscape side panel in
+  the player store. Portrait continues to use the router's player tab.
 - **Android (native)**: `android/` is a standalone Gradle project (Kotlin DSL,
   version catalog in `android/gradle/libs.versions.toml`, AGP 9 with built-in
   Kotlin) with two modules. It does not use Capacitor, a WebView, or the web
@@ -213,7 +215,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   Keep new screens on the `ThemeColor`, `displayFont` and `ThemedForm`
   tokens rather than system grays and fonts.
   Album and playlist tracks use native plain `List` rows so `SongRow`'s
-  leading swipe actions can queue a song next or last. Shared song rows show
+  leading swipe actions can queue a song next or last. On iPadOS 26+,
+  `AppList` leaves one point of clearance at each horizontal safe-area edge
+  with an inset. This keeps SwiftUI's backing collection view inside the
+  content column beside a docked sidebar, so native `.swipeActions` reveal
+  the buttons next to the shifted row. Page backgrounds extend beneath the
+  translucent sidebar. Shared song rows show
   theme-colored separators aligned with their titles and full-width lines at
   each song list's start and end, which a list grouped by letter leaves out;
   album headers, disc labels, loading states and recommendations hide their
@@ -232,6 +239,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   transition. The selected SwiftUI host uses that frame for its horizontal safe
   area on both open and close. A portrait window keeps the full content width
   while the sidebar floats over it.
+  Before scene deactivation, the tab controller captures the selected page's
+  vertical scroll position. It corrects UIKit's inset-driven offset changes
+  synchronously through reactivation so the app switcher snapshot and the live
+  page show the same content position.
   Home, Library and Search
   stay in the top bar and in compact windows. In top-bar
   mode, the active sidebar category or playlist appears immediately before
@@ -275,17 +286,16 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   (`appPinnedTopBar`), and a field in a Mac window's toolbar.
   `MainTabView` hosts `PadNavigationChromeState` outside the navigation stacks,
   and `PadTabBarController` ignores SwiftUI safe-area insets with clear
-  container backgrounds so content fills the full viewport. At regular iPad
-  width, root, Library list and detail pages hide the navigation bar
-  background. Top-bar mode applies the system `.soft` top scroll edge effect
-  to root, list and detail pages. On iPadOS 26+, Library lists align their
-  native navigation buttons with the tab bar, reclaim that vertical space
-  above the pinned bar, and extend the list's soft edge through the pinned bar.
-  Sidebar mode suppresses that tall top scroll
-  edge effect and renders a native `.soft` `UIScrollEdgeEffect` status-bar-only
-  blur (`PadSidebarStatusBarBlur`) inside `AppTabStack`'s content column,
-  preserving the bottom effect for `PadPlayerBar` and leaving the sidebar and
-  navigation bar band unobstructed.
+  container backgrounds so content fills the full viewport. On iPhone and in
+  every iPad layout, `AppTabStack` and Login use `appStatusBarBlur`. It hides
+  the native top scroll edge and draws a fading blur inside the window's top
+  safe area when that inset is positive. It uses a native `.soft`
+  `UIScrollEdgeEffect` on iOS 26+ and system ultra-thin material on earlier
+  releases. The navigation controls have a transparent bar background. On
+  iPadOS 26+, top-bar Library lists align their native navigation buttons with
+  the tab bar and reclaim that vertical space above the pinned bar. The pinned
+  bar reserves space without extending the blur. The player retains its bottom
+  scroll edge effect.
   `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
   underneath the sidebar. Top-bar mode hides root and list
@@ -293,12 +303,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   sidebar draws a leading Poppins heading over the existing navigation band
   for Home and Library lists (`PadTabBarController` observes the active
   `UINavigationBar` frame and normalizes transient top-bar offsets so the
-  heading aligns on first open). The heading follows the scroll offset
+  heading aligns on first open). The Home heading aligns visually with the
+  sidebar's top buttons. The heading follows the scroll offset
   out of view without changing the scroll layout when sidebar visibility changes.
   `padSidebarPageHeading` leaves room for `trailingItems` groups of buttons. With
   `keepsTitle`, as on every library list, a small centered title follows, over a
-  fade of the page color that stands in for the edge effect behind the bar and a
-  pinned field or picker.
+  fade of the page color behind the title and its pinned field or picker.
   Library lists have a `libraryToolbar` (`DesignSystem/LibraryToolbar.swift`): a
   menu with the page's layout (`CollectionLayoutPicker`), orders
   (`SortMenuItem`, which turns the current order round when it is chosen again),
@@ -336,7 +346,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `AddToPlaylistView`, non-editable/non-deletable, and played with `source: nil`
   for cross-device remote compatibility).
   At regular iPad width, Search shows a full-width search field with no page
-  heading.
+  heading. On iPadOS 26+ with the sidebar open, the field occupies the top
+  navigation band by hiding the empty navigation bar on the Search root.
+  The field is centered vertically in the same row as the sidebar buttons.
   Account access moves to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
   iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses
@@ -437,9 +449,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   and explicitly into the native bottom accessory. The system accessory's
   separate hosting tree must not rely on environment injection from inside
   the presentation modifier.
-  The presentation host captures the expanded artwork frame, clipping
-  viewport and compact accessory layout before animating its rendered state.
-  Layout and scroll probes keep reporting live geometry for the settled state.
+  The presentation host captures the compact accessory layout before animating.
+  Opening and settled artwork both use the live expanded frame and clipping
+  viewport, so late layout measurements can retarget the animation.
   Interrupted transitions invalidate older completion callbacks.
   A queue cover that is already offscreen stays hidden throughout collapse
   and reappears only in its settled mini slot.
@@ -473,9 +485,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   current-track images to them.
   Full-screen layouts share one compact transport/slider layout
   (`TransportControls(scale: 0.85)` with
-  6pt vertical transport padding) across all pages. Regular-width landscape
-  windows at least 900pt wide use `WideNowPlayingLayout` to reserve both
-  columns across all pages. The playback column keeps the same cover slot,
+  6pt vertical transport padding) across all pages. On iOS and macOS,
+  `NowPlayingPresentation` stores the landscape panel in app preferences and
+  restores it if the first opening after launch is in landscape.
+  Regular-width landscape windows at least 900pt wide use `WideNowPlayingLayout`
+  to reserve both columns across all pages. The playback column keeps the same cover slot,
   song metadata, scrubber, transport and volume. It slides horizontally
   between centered and split positions. Its artwork slot reports its frame
   within the column, and the presentation host applies the same horizontal offset and
@@ -1064,6 +1078,14 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   the queue, downloads, scrobbling, playback persistence, system media
   controls, direct-stream background caching, and staged
   `PlaybackRecoveryController` seek/reload fallback.
+  When iOS leaves AirPlay, `AudioService` reopens the current song on the
+  local route so the seekable range can include its beginning again. It
+  holds the media position during the reload, seeks when the item is ready,
+  and respects the latest seek and play/pause intent. The app's progress
+  and lyrics share a presentation clock sampled from `AVPlayer` and corrected
+  for the audio session's current AirPlay latency while playing. Seeks, route
+  changes and playback state changes refresh that clock immediately. Playback
+  persistence and handoff use the media timeline.
   Library queue entries use account-scoped `LibraryMediaReference` identities
   encoded as `aonsoku-media://stream?id=...`, with optional transcoding/stream
   parameters. `QueueSong` normalizes old authenticated Subsonic stream URLs at
@@ -1988,8 +2010,10 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   playback is on screen; the volume keys then change the volume without the
   system's volume panel, as the web app has it. `FullscreenPlayerState`
   (remembered by `MainShell`) holds whether it is open and its `PlayerTab`;
-  add a tab there rather than opening a second surface. The sheet is tinted
-  with the artwork (`PlayerPalette.kt`: the backdrop mixes the cover's
+  landscape openings use the saved landscape tab, while portrait openings
+  start on Playing. Add a tab to `PlayerTab` to keep it in the same sheet.
+  The sheet is tinted with the artwork
+  (`PlayerPalette.kt`: the backdrop mixes the cover's
   average color into the theme background by the `songColorIntensity`
   setting, and `PlayerPalette` picks content colors that contrast with it;
   composables inside read `LocalPlayerPalette` instead of the theme's

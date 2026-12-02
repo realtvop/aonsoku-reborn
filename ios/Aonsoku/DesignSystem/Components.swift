@@ -584,6 +584,7 @@ struct SongRow: View {
     var isFirst = false
     var isLast = false
     var isSelected = false
+    var isListRow = true
     let play: () -> Void
 
     @Environment(PlayerStore.self) private var player
@@ -647,14 +648,14 @@ struct SongRow: View {
             .overlay(alignment: .top) {
                 WithPerceptionTracking {
                     if isFirst {
-                        rowSeparator.offset(y: -4)
+                        rowSeparator
                     }
                 }
             }
             .overlay(alignment: .bottom) {
                 WithPerceptionTracking {
                     if isLast {
-                        rowSeparator.offset(y: 4)
+                        rowSeparator
                     }
                 }
             }
@@ -662,7 +663,7 @@ struct SongRow: View {
             .listRowSeparator(isFirst ? .hidden : .automatic, edges: .top)
             .listRowSeparatorTint(theme.palette.border)
             .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
-            .compactRowInsets(vertical: AppMetrics.songRowVerticalInset, trailingInset: 8)
+            .compactRowInsets(vertical: 0, trailingInset: 8)
             #endif
             .modifier(RowContextMenu(isEnabled: !rowsSelectable) {
                 SongMenuItems(song: song, context: context)
@@ -701,19 +702,32 @@ struct SongRow: View {
                 .frame(minHeight: AppMetrics.selectableSongArtwork)
                 .contentShape(.rect)
         } else {
+            #if os(macOS)
+            let leadingInset: CGFloat = 8
+            let verticalInset: CGFloat = 0
+            #else
+            let listInset: CGFloat = 4
+            let leadingInset = isListRow ? listInset : 8
+            let verticalInset = isListRow ? listInset : 0
+            #endif
             Button(action: play) {
+                let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
                 rowContent
-                    .padding(.leading, 8)
+                    .padding(.leading, leadingInset)
                     .padding(.trailing, AppMetrics.iconButton + 4)
                     .frame(minHeight: AppMetrics.rowHeight)
                     #if os(macOS)
                     .background { hoverHighlight }
                     #endif
-                    .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .contentShape(.interaction, shape)
+                    // Keep the vertical row padding inside the hover shape so
+                    // the highlight reaches the separators on both edges.
+                    .padding(.vertical, verticalInset)
+                    .contentShape(.hoverEffect, shape)
             }
             .buttonStyle(.touchFeedback)
             .hoverEffect(.highlight)
-            .padding(.leading, -8)
+            .padding(.leading, -leadingInset)
         }
     }
 

@@ -177,7 +177,10 @@ extension View {
             .padTransparentNavigationChrome(suppressesTitle: true)
     }
 
-    func padSidebarPageHeading(_ title: String, trailingItems: Int = 1, keepsTitle: Bool = false) -> some View {
+    func padSidebarPageHeading(
+        _ title: String, trailingItems: Int = 1, keepsTitle: Bool = false,
+        alignsWithSidebarButtons: Bool = false
+    ) -> some View {
         modifier(MacPageHeading(title: title, trailingItems: trailingItems, keepsTitle: keepsTitle))
     }
 

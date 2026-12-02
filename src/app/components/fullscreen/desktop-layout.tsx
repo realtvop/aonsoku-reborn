@@ -8,7 +8,10 @@ import { useFullscreenContrast } from "@/app/hooks/use-fullscreen-contrast";
 import { useHasLyrics } from "@/app/hooks/use-has-lyrics";
 import { useIsTouchPrimary } from "@/app/hooks/use-input-mode";
 import { cn } from "@/lib/utils";
-import { closeFullscreenPlayerWithHistory } from "@/routes/fullscreenRouter";
+import {
+  closeFullscreenPlayerWithHistory,
+  setDesktopFullscreenPanelWithHistory,
+} from "@/routes/fullscreenRouter";
 import { useFullscreenPlayerState } from "@/store/player.store";
 import { ArtworkWithInfo } from "./artwork-with-info";
 import { FullscreenControlPanel } from "./control-panel";
@@ -20,10 +23,8 @@ import { FullscreenSettings } from "./settings";
 const MemoLyricsTab = memo(LyricsTab);
 
 export const DesktopLayout = memo(function DesktopLayout() {
-  const {
-    desktopFullscreenPanelView: rightPanelView,
-    setDesktopFullscreenPanelView: setRightPanelView,
-  } = useFullscreenPlayerState();
+  const { desktopFullscreenPanelView: rightPanelView } =
+    useFullscreenPlayerState();
   const { t } = useTranslation();
   const { hasLyrics } = useHasLyrics();
   const isTouchPrimary = useIsTouchPrimary();
@@ -32,16 +33,20 @@ export const DesktopLayout = memo(function DesktopLayout() {
   const lyricsDisabled = hasLyrics === false;
 
   function handleQueueClick() {
-    setRightPanelView(rightPanelView === "queue" ? null : "queue");
+    setDesktopFullscreenPanelWithHistory(
+      rightPanelView === "queue" ? null : "queue",
+    );
   }
 
   function handleLyricsClick() {
     if (lyricsDisabled) return;
-    setRightPanelView(rightPanelView === "lyrics" ? null : "lyrics");
+    setDesktopFullscreenPanelWithHistory(
+      rightPanelView === "lyrics" ? null : "lyrics",
+    );
   }
 
   function handleSelectLyricsClick() {
-    setRightPanelView(
+    setDesktopFullscreenPanelWithHistory(
       rightPanelView === "customLyrics" ? null : "customLyrics",
     );
   }
@@ -206,7 +211,7 @@ export const DesktopLayout = memo(function DesktopLayout() {
                 className="h-full"
               >
                 <CustomLyricsSelect
-                  onBack={() => setRightPanelView("lyrics")}
+                  onBack={() => setDesktopFullscreenPanelWithHistory("lyrics")}
                 />
               </motion.div>
             )}

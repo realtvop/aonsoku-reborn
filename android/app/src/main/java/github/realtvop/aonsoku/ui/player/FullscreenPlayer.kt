@@ -1,5 +1,7 @@
 package github.realtvop.aonsoku.ui.player
 
+import android.content.Context
+import android.content.res.Configuration
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -67,6 +69,8 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -90,14 +94,18 @@ enum class PlayerTab { Playing, Lyrics, LyricsSettings, Queue }
 
 /** Whether the full-screen player is open, and on which tab. */
 @Stable
-class FullscreenPlayerState(isOpen: Boolean = false, tab: PlayerTab = PlayerTab.Playing) {
+class FullscreenPlayerState(
+    isOpen: Boolean = false,
+    tab: PlayerTab = PlayerTab.Playing,
+    private val defaultTab: () -> PlayerTab = { PlayerTab.Playing },
+) {
     var isOpen by mutableStateOf(isOpen)
         private set
 
     var tab by mutableStateOf(tab)
         private set
 
-    fun open(tab: PlayerTab = PlayerTab.Playing) {
+    fun open(tab: PlayerTab = defaultTab()) {
         this.tab = tab
         isOpen = true
     }
@@ -114,24 +122,44 @@ class FullscreenPlayerState(isOpen: Boolean = false, tab: PlayerTab = PlayerTab.
     fun toggle(target: PlayerTab) {
         tab = if (tab == target) PlayerTab.Playing else target
     }
-
-    companion object {
-        val Saver: Saver<FullscreenPlayerState, Any> = listSaver(
-            save = { listOf(it.isOpen, it.tab.name) },
-            restore = { saved ->
-                FullscreenPlayerState(
-                    isOpen = saved[0] as Boolean,
-                    tab = PlayerTab.entries.firstOrNull { it.name == saved[1] }
-                        ?: PlayerTab.Playing,
-                )
-            },
-        )
-    }
 }
 
+private const val LANDSCAPE_TAB_KEY = "landscape_tab"
+
 @Composable
-fun rememberFullscreenPlayerState(): FullscreenPlayerState =
-    rememberSaveable(saver = FullscreenPlayerState.Saver) { FullscreenPlayerState() }
+fun rememberFullscreenPlayerState(): FullscreenPlayerState {
+    val context = LocalContext.current
+    val preferences = remember(context) {
+        context.getSharedPreferences("fullscreen_player", Context.MODE_PRIVATE)
+    }
+    val defaultTab = {
+        if (context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            val saved = preferences.getString(LANDSCAPE_TAB_KEY, null)
+            PlayerTab.entries.firstOrNull { it.name == saved } ?: PlayerTab.Playing
+        } else {
+            PlayerTab.Playing
+        }
+    }
+    val saver: Saver<FullscreenPlayerState, Any> = listSaver(
+        save = { listOf(it.isOpen) },
+        restore = { saved ->
+            FullscreenPlayerState(
+                isOpen = saved[0] as Boolean,
+                tab = defaultTab(),
+                defaultTab = defaultTab,
+            )
+        },
+    )
+    val state = rememberSaveable(saver = saver) { FullscreenPlayerState(defaultTab = defaultTab) }
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val tab = state.tab
+    if (state.isOpen && isLandscape) {
+        LaunchedEffect(tab) {
+            preferences.edit().putString(LANDSCAPE_TAB_KEY, tab.name).apply()
+        }
+    }
+    return state
+}
 
 private val ContentMaxWidth = 560.dp
 private val MovingShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)

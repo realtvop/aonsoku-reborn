@@ -19,6 +19,11 @@ enum AudioInterruptionEvent: Equatable, Sendable {
     case ended(shouldResume: Bool)
 }
 
+struct AudioRouteChange: Sendable {
+    let reason: AudioRouteChangeReason
+    var leftAirPlay = false
+}
+
 /// The notifications an audio session posts. Handlers run on the main queue
 /// until the returned token is cancelled or released.
 protocol AudioSessionEventSource: AnyObject {
@@ -27,7 +32,7 @@ protocol AudioSessionEventSource: AnyObject {
     ) -> ObservationToken
 
     func observeRouteChanges(
-        _ handler: @escaping @Sendable (AudioRouteChangeReason) -> Void
+        _ handler: @escaping @Sendable (AudioRouteChange) -> Void
     ) -> ObservationToken
 }
 
@@ -44,6 +49,11 @@ protocol PlaybackAudioSession: AudioSessionEventSource {
     /// Whether playback must pause itself when the output device it was using
     /// goes away. iOS pauses `AVPlayer` on its own; macOS does not.
     var pausesWhenOutputDisappears: Bool { get }
+    var airPlayOutputLatency: TimeInterval { get }
+}
+
+extension PlaybackAudioSession {
+    var airPlayOutputLatency: TimeInterval { 0 }
 }
 
 enum PlatformAudio {
@@ -70,6 +80,10 @@ final class SystemAudioSession: PlaybackAudioSession {
     }
 
     var pausesWhenOutputDisappears: Bool { false }
+
+    var airPlayOutputLatency: TimeInterval {
+        Self.usesAirPlay(session.currentRoute) ? session.outputLatency : 0
+    }
 
     func configure() throws {
         try session.setCategory(.playback, mode: .default)
@@ -99,17 +113,28 @@ final class SystemAudioSession: PlaybackAudioSession {
     }
 
     func observeRouteChanges(
-        _ handler: @escaping @Sendable (AudioRouteChangeReason) -> Void
+        _ handler: @escaping @Sendable (AudioRouteChange) -> Void
     ) -> ObservationToken {
         let center = NotificationCenter.default
         let observer = center.addObserver(
             forName: AVAudioSession.routeChangeNotification,
             object: session,
             queue: .main
-        ) { notification in
-            handler(Self.routeChangeReason(from: notification))
+        ) { [weak self] notification in
+            guard let self else { return }
+            let previous = notification.userInfo?[AVAudioSessionRouteChangePreviousRouteKey]
+                as? AVAudioSessionRouteDescription
+            handler(AudioRouteChange(
+                reason: Self.routeChangeReason(from: notification),
+                leftAirPlay: previous.map(Self.usesAirPlay) == true
+                    && !Self.usesAirPlay(self.session.currentRoute)
+            ))
         }
         return ObservationToken { center.removeObserver(observer) }
+    }
+
+    private static func usesAirPlay(_ route: AVAudioSessionRouteDescription) -> Bool {
+        route.outputs.contains { $0.portType == .airPlay }
     }
 
     static func interruption(from notification: Notification) -> AudioInterruptionEvent? {
@@ -178,9 +203,9 @@ final class SystemAudioSession: PlaybackAudioSession {
     }
 
     func observeRouteChanges(
-        _ handler: @escaping @Sendable (AudioRouteChangeReason) -> Void
+        _ handler: @escaping @Sendable (AudioRouteChange) -> Void
     ) -> ObservationToken {
-        AudioRouteMonitor(source: outputSource).start(handler)
+        AudioRouteMonitor(source: outputSource).start { handler(AudioRouteChange(reason: $0)) }
     }
 }
 

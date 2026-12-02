@@ -42,7 +42,7 @@ final class PlayerPresentationState {
     var accessory: PlayerAccessoryLayout?
 }
 
-enum PlayerPanel: Hashable {
+enum PlayerPanel: String, Hashable {
     case lyrics
     case queue
 }
@@ -124,6 +124,8 @@ private struct NowPlayingPresentation: ViewModifier {
     @Environment(SettingsStore.self) private var settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let presentation: PlayerPresentationState
+    @AppStorage("player.landscapePanel") private var storedLandscapePanel = ""
+    @State private var hasOpened = false
     @State private var viewportCornerRadius: CGFloat = 0
     @State private var palette: ArtworkPalette?
     @State private var isExpanded = false
@@ -132,11 +134,7 @@ private struct NowPlayingPresentation: ViewModifier {
 
     private struct ArtworkTransition {
         let id = UUID()
-        let location: PlayerArtworkLocation
-        let frame: PlayerArtworkFrame?
         let accessory: PlayerAccessoryLayout
-        let viewport: CGRect
-        let dragOffset: CGFloat
         let hidesArtwork: Bool
     }
 
@@ -153,6 +151,9 @@ private struct NowPlayingPresentation: ViewModifier {
                                 let width = proxy.size.width + insets.leading + insets.trailing
                                 let height = proxy.size.height + insets.top + insets.bottom
                                 let full = CGRect(x: 0, y: 0, width: width, height: height)
+                                let isLandscape = proxy.size.width > proxy.size.height
+                                let landscapePanel = isLandscape && isExpanded && !player.isRadio
+                                    ? (presentation.panel?.rawValue ?? "") : nil
                                 let accessory = artworkTransition?.accessory ?? compactLayout(in: proxy)
                                 let usesBar = accessory.style == .bar
                                 // The iPad bar's slot reports the whole capsule; the
@@ -249,12 +250,16 @@ private struct NowPlayingPresentation: ViewModifier {
                                 }
                                 .offset(x: -insets.leading, y: -insets.top)
                                 .appOnChange(of: router.isNowPlayingPresented, initial: true) { _, expanded in
+                                    if expanded && !hasOpened {
+                                        hasOpened = true
+                                        if isLandscape && !player.isRadio && presentation.panel == nil {
+                                            presentation.panel = PlayerPanel(rawValue: storedLandscapePanel)
+                                        }
+                                    }
                                     transition(to: expanded, in: proxy)
                                 }
-                                .appOnChange(of: presentation.artworkLocation) {
-                                    if artworkTransition != nil {
-                                        transition(to: router.isNowPlayingPresented, in: proxy, force: true)
-                                    }
+                                .appOnChange(of: landscapePanel) { _, panel in
+                                    if let panel { storedLandscapePanel = panel }
                                 }
                             }
                         }
@@ -304,19 +309,18 @@ private struct NowPlayingPresentation: ViewModifier {
         }
     }
 
-    private func transition(to expanded: Bool, in proxy: GeometryProxy, force: Bool = false) {
-        guard force || expanded != isExpanded else { return }
+    private func transition(to expanded: Bool, in proxy: GeometryProxy) {
+        guard expanded != isExpanded else { return }
         if expanded, presentation.panel == .queue {
             presentation.prepareQueueForPresentation?()
         }
-        let frame = expandedArtworkFrame(in: proxy)
-        let viewport = expandedArtworkViewport(in: proxy)
+        let hidesArtwork = !expanded && presentation.artworkLocation == .queue
+            && (!presentation.isQueueHeaderVisible
+                || expandedArtworkFrame(in: proxy).map {
+                    !$0.rect.intersects(expandedArtworkViewport(in: proxy))
+                } == true)
         let snapshot = ArtworkTransition(
-            location: presentation.artworkLocation, frame: frame, accessory: compactLayout(in: proxy),
-            viewport: viewport, dragOffset: presentation.dragOffset,
-            hidesArtwork: !expanded && presentation.artworkLocation == .queue
-                && (!presentation.isQueueHeaderVisible
-                    || frame.map { !$0.rect.intersects(viewport) } == true)
+            accessory: compactLayout(in: proxy), hidesArtwork: hidesArtwork
         )
         let changes = {
             artworkTransition = snapshot
@@ -335,7 +339,7 @@ private struct NowPlayingPresentation: ViewModifier {
     }
 
     private func finishTransition(_ revision: UUID) {
-        // An interrupted opening/closing owns a newer pair of endpoints.
+        // An interrupted opening/closing owns a newer accessory snapshot.
         guard artworkTransition?.id == revision else { return }
         var transaction = Transaction()
         transaction.disablesAnimations = true
@@ -382,10 +386,12 @@ private struct NowPlayingPresentation: ViewModifier {
 
     private func sharedArtwork(in proxy: GeometryProxy, accessory: PlayerAccessoryLayout) -> some View {
         let compact = compactArtworkFrame(in: accessory)
-        let expanded = isExpanded ? expandedArtworkDestination(in: proxy) : nil
+        // Keep the measured destination live as the player opens and after it settles.
+        let expanded = isExpanded ? expandedArtworkFrame(in: proxy) : nil
         let geometry = expanded ?? compact
-        let location = artworkTransition?.location ?? presentation.artworkLocation
+        let location = presentation.artworkLocation
         let visible = isArtworkVisible
+        let isOpeningQueue = isExpanded && artworkTransition != nil && location == .queue
         return PlayerArtwork(cornerRadius: 0, size: .large)
             .opacity(visible ? 1 : 0)
             .animation(nil, value: visible)
@@ -404,6 +410,10 @@ private struct NowPlayingPresentation: ViewModifier {
             .animation(presentationAnimation, value: presentation.artworkFrames[.cover])
             .animation(presentationAnimation, value: presentation.artworkFrames[.wideCover])
             .animation(presentationAnimation, value: presentation.artworkFrames[.header])
+            // Opening directly to the queue can reset its native List after the
+            // transition starts. Once settled, the artwork follows scrolling directly.
+            .animation(presentationAnimation, value: isOpeningQueue ? presentation.queueHeaderFrame : nil)
+            .animation(presentationAnimation, value: isOpeningQueue ? presentation.queueViewportFrame : nil)
     }
 
     private func widePlaybackOffset(in proxy: GeometryProxy) -> CGFloat {
@@ -417,11 +427,6 @@ private struct NowPlayingPresentation: ViewModifier {
     }
 
     private func artworkViewport(in proxy: GeometryProxy) -> CGRect {
-        if isExpanded, let artworkTransition {
-            return artworkTransition.viewport.offsetBy(
-                dx: 0, dy: presentation.dragOffset - artworkTransition.dragOffset
-            )
-        }
         return isExpanded ? expandedArtworkViewport(in: proxy) : fullArtworkViewport(in: proxy)
     }
 
@@ -447,16 +452,6 @@ private struct NowPlayingPresentation: ViewModifier {
             width: proxy.size.width + insets.leading + insets.trailing,
             height: proxy.size.height + insets.top + insets.bottom
         )
-    }
-
-    private func expandedArtworkDestination(in proxy: GeometryProxy) -> PlayerArtworkFrame? {
-        if let artworkTransition, var frame = artworkTransition.frame {
-            frame.rect = frame.rect.offsetBy(
-                dx: 0, dy: presentation.dragOffset - artworkTransition.dragOffset
-            )
-            return frame
-        }
-        return expandedArtworkFrame(in: proxy)
     }
 
     private func compactArtworkFrame(in accessory: PlayerAccessoryLayout) -> PlayerArtworkFrame {

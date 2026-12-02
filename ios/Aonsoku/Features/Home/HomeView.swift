@@ -69,7 +69,7 @@ struct HomeView: View {
                 .padding(.top, 8)
                 .padding(.bottom, 24)
             }
-            .padSidebarPageHeading(t("sidebar.home"))
+            .padSidebarPageHeading(t("sidebar.home"), alignsWithSidebarButtons: true)
             .modifier(HomeChromeScroll())
             .overlay { states }
             .offlineBanner()

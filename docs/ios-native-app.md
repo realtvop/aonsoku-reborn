@@ -408,16 +408,15 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   transfers the selected sidebar destination and its pushed pages into Library.
   At regular iPad width, manual tab selection resets both the previous and
   newly selected tab paths to root.
-- **iPad navigation chrome.** `MainTabView` owns `PadNavigationChromeState`,
+- **Navigation chrome.** `MainTabView` owns `PadNavigationChromeState`,
   and `PadTabBarController` ignores SwiftUI safe-area insets with clear
-  container backgrounds so content fills the screen edge to edge. At regular
-  width, root, Library list and detail pages hide the navigation bar background.
-  Top-bar mode applies the `.soft` top scroll edge effect to root, list and
-  detail pages. Sidebar mode suppresses that tall top scroll edge effect and
-  renders a native `.soft` `UIScrollEdgeEffect` status-bar-only blur
-  (`PadSidebarStatusBarBlur`) inside `AppTabStack`'s content column, retaining
-  the bottom effect for `PadPlayerBar` and leaving the sidebar and navigation
-  bar band unobstructed. `DetailHeader` applies
+  container backgrounds so content fills the screen edge to edge. On iPhone and
+  in every iPad layout, `AppTabStack` and Login use `appStatusBarBlur` to confine
+  the blur to the window's top safe area. A zero inset hides it. The effect uses
+  native `.soft` `UIScrollEdgeEffect` on iOS 26+ and system ultra-thin material
+  on earlier releases. Navigation bars have transparent backgrounds, and iPad
+  pinned search and filter fields reserve space below them. `PadPlayerBar`
+  retains its bottom edge effect. `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
   underneath the sidebar. Top-bar mode hides root and list titles
   and subtitles while keeping `AccountButton` on root pages. Sidebar mode
@@ -470,10 +469,9 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   moves down and becomes transparent in the pill. Cover and container use
   the same zero-bounce settling animation. The last valid native accessory
   frame survives host recycling to keep the compact destination stable.
-  Expansion/collapse captures the expanded artwork frame, clipping viewport
-  and compact accessory layout before animating the host's rendered state.
-  Layout probes and the native List continue reporting geometry for the
-  settled state. Completion tokens discard interrupted
+  Expansion and collapse capture the compact accessory layout. The opening
+  artwork animates to the live expanded frame and clipping viewport, which
+  also drive the settled layout. Completion tokens discard interrupted
   transitions. An offscreen queue cover remains hidden during collapse and
   returns only at the settled mini slot.
   Tapping the handle or the accessibility escape action also collapses it.

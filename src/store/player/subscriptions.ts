@@ -2,7 +2,7 @@ import { shallow } from "zustand/shallow";
 import type { IPlayerContext } from "@/types/playerContext";
 import { hasElectronBridge } from "@/utils/desktop";
 import { discordRpc } from "@/utils/discordRpc";
-import { hasAnySongs } from "./queue-utils";
+import { getCurrentSong, hasAnySongs } from "./queue-utils";
 
 interface PlayerStoreApi {
   getState: () => IPlayerContext;
@@ -93,8 +93,9 @@ export function registerPlayerStoreSubscriptions(store: PlayerStoreApi) {
   store.subscribe(
     (state) => [
       state.playerState.isPlaying,
-      state.playerState.hasPrev,
       state.playerState.hasNext,
+      state.playerState.mediaType,
+      state.songlist.currentSong,
       state.songlist.contextQueue.songs,
       state.songlist.userQueue.songs,
     ],
@@ -130,8 +131,9 @@ function registerDesktopStateListener(store: PlayerStoreApi) {
 function updateDesktopState(store: PlayerStoreApi) {
   if (!hasElectronBridge()) return;
 
-  const { isPlaying, hasPrev, hasNext } = store.getState().playerState;
-  const { radioList, contextQueue, userQueue } = store.getState().songlist;
+  const { playerState, songlist } = store.getState();
+  const { isPlaying, hasNext, mediaType } = playerState;
+  const { radioList, contextQueue, userQueue } = songlist;
 
   const hasSongs =
     contextQueue.songs.length >= 1 || userQueue.songs.length >= 1;
@@ -139,7 +141,7 @@ function updateDesktopState(store: PlayerStoreApi) {
 
   window.api.updatePlayerState({
     isPlaying,
-    hasPrevious: hasPrev,
+    hasPrevious: mediaType !== "radio" && Boolean(getCurrentSong(songlist)),
     hasNext,
     hasSonglist: hasSongs || hasRadios,
   });

@@ -63,9 +63,7 @@
 		4E5A00000000000000001313 /* Exceptions for "Resources" folder in "AonsokuMac" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				App.entitlements,
 				Assets.xcassets,
-				CarPlay.entitlements,
 				CarPlaySceneDelegate.swift,
 				Info.plist,
 			);
@@ -470,6 +468,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Aonsoku/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Aonsoku;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_ITSEncryptionExportComplianceCode = "";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
@@ -512,6 +511,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Aonsoku/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Aonsoku;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_ITSEncryptionExportComplianceCode = "";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;

@@ -91,7 +91,7 @@ export class DesktopQueueEngine {
 
   get hasPrevious(): boolean {
     if (this.playedUserQueueHistory.length > 0) return true;
-    if (this.isInUserQueue) return true;
+    if (this.isInUserQueue) return Boolean(this.contextSongs[this.currentIndex]);
     return this.currentIndex > 0;
   }
 
@@ -299,7 +299,7 @@ export class DesktopQueueEngine {
   }
 
   async skipToPrevious(currentTime = 0): Promise<void> {
-    if (currentTime > PREVIOUS_SEEK_THRESHOLD_SECONDS) {
+    if (currentTime > PREVIOUS_SEEK_THRESHOLD_SECONDS || !this.hasPrevious) {
       const song = this.currentSong;
       if (song) {
         await this.delegate?.queueEngineSeekToStart(this, song);

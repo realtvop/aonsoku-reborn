@@ -503,7 +503,15 @@ extension View {
         edge: VerticalEdge, @ViewBuilder content: @escaping () -> Bar
     ) -> some View {
         if #available(iOS 26, macOS 26, *) {
+            #if os(iOS)
+            if edge == .top {
+                safeAreaInset(edge: .top, spacing: 0) { WithPerceptionTracking { content() } }
+            } else {
+                safeAreaBar(edge: edge) { WithPerceptionTracking { content() } }
+            }
+            #else
             safeAreaBar(edge: edge) { WithPerceptionTracking { content() } }
+            #endif
         } else {
             safeAreaInset(edge: edge, spacing: 0) {
                 WithPerceptionTracking { content().background { LegacySafeAreaBarBackground(edge: edge) } }

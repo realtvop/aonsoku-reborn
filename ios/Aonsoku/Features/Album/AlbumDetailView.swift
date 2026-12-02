@@ -145,6 +145,9 @@ struct AlbumDetailView: View {
                 threshold: sizeClass == .regular ? 220 : 330,
                 headerIsDark: theme.palette.isDark
             )
+            #if os(iOS)
+            .modifier(AlbumBackButton(openedFromArtwork: preview != nil))
+            #endif
             .appPageToolbar {
                 ToolbarItem(placement: .appTrailing) {
                     WithPerceptionTracking {
@@ -627,6 +630,42 @@ struct AlbumDetailView: View {
         return url
     }
 }
+
+#if os(iOS)
+private struct AlbumBackButton: ViewModifier {
+    /// Artwork links supply a preview. Menu routes use the standard back gesture.
+    let openedFromArtwork: Bool
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(Localizer.self) private var t
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *), openedFromArtwork {
+            content
+                .navigationBarBackButtonHidden()
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            dismiss()
+                        } label: {
+                            Image(systemName: "chevron.backward")
+                                .font(.system(size: 17, weight: .semibold))
+                                .frame(width: 44, height: 44)
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .appGlass(in: Circle(), interactive: true)
+                        .accessibilityLabel(t("navigation.back"))
+                    }
+                    // Keep the glass out of the navigation bar's item-matching animation.
+                    .sharedBackgroundVisibility(.hidden)
+                }
+        } else {
+            content
+        }
+    }
+}
+#endif
 
 /// The tracks on one disc.
 private struct Disc: Identifiable {

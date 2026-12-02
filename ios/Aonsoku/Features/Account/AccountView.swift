@@ -279,6 +279,7 @@ private struct RootPageHeader: ViewModifier {
                                 .displayFont(.largeTitle)
                                 .lineLimit(1)
                                 .fixedSize()
+                                .frame(width: headingSlotWidth, alignment: .leading)
                                 .accessibilityAddTraits(.isHeader)
                         }
                         .appHideSharedBackground()
@@ -293,11 +294,15 @@ private struct RootPageHeader: ViewModifier {
                     }
                 }
                 .toolbar(.visible, for: .navigationBar)
-                .appSoftScrollEdgeEffect(for: .top, isEnabled: isPadRegular && !isSidebarMode)
-                .appHideScrollEdgeEffects(for: .top, isHidden: isSidebarMode)
-                .appHideNavigationBarBackground(isPadRegular)
+                .appHideNavigationBarBackground()
                 .appHideNavigationTitle(true)
         }
+    }
+
+    private var headingSlotWidth: CGFloat? {
+        // Keep the leading item's center still when the navigation bar transitions from Back.
+        if #available(iOS 26, *) { return 44 }
+        return nil
     }
 }
 #endif

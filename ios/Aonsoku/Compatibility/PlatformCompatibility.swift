@@ -449,53 +449,17 @@ private struct PinnedTopBar<Bar: View>: ViewModifier {
 private struct PadPinnedTopBar<Bar: View>: ViewModifier {
     let bar: () -> Bar
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
-    @State private var edge = UIScrollEdgeElementContainerInteraction()
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             let isTopBar = chrome?.isTopBarMode == true
             let lift = isTopBar ? chrome?.libraryToolbarLift ?? 0 : 0
             content
-                .background {
-                    if isTopBar {
-                        LegacyScrollObserver(configure: { edge.scrollView = $0 })
-                    }
-                }
-                .appSafeAreaBar(edge: .top) {
-                    bar().background(alignment: .bottom) {
-                        if isTopBar {
-                            PadPinnedBarEdgeAnchor(interaction: edge)
-                                .frame(height: 4)
-                                .allowsHitTesting(false)
-                                .accessibilityHidden(true)
-                        }
-                    }
-                }
+                .appSafeAreaBar(edge: .top, content: bar)
                 // The native navigation bar has moved into the tab bar's band.
                 .safeAreaPadding(.top, -lift)
         }
     }
-}
-
-@available(iOS 26, *)
-private struct PadPinnedBarEdgeAnchor: UIViewRepresentable {
-    let interaction: UIScrollEdgeElementContainerInteraction
-
-    func makeUIView(context: Context) -> UIView {
-        let container = UIView()
-        let label = UILabel()
-        label.text = " "
-        label.textColor = UIColor.label.withAlphaComponent(0.01)
-        label.frame = container.bounds
-        label.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        container.addSubview(label)
-        // UIKit includes the lower edge of this pinned bar in the list's soft effect.
-        interaction.edge = .top
-        container.addInteraction(interaction)
-        return container
-    }
-
-    func updateUIView(_ view: UIView, context: Context) {}
 }
 #endif
 
@@ -640,8 +604,18 @@ struct AppList<Selection: Hashable, Content: View>: View {
         .ignoresSafeArea(.container, edges: .bottom)
         .environment(\.appRowsSelectable, selection != nil)
         #else
-        List {
-            content
+        let list = List { content }
+        if #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .pad {
+            GeometryReader { proxy in
+                // SwiftUI extends the backing collection view into a safe area
+                // its edge touches. Leave one point of clearance so a docked
+                // sidebar's inset can't shift the swiped row a second time.
+                list
+                    .padding(.leading, proxy.safeAreaInsets.leading > 0 ? 1 : 0)
+                    .padding(.trailing, proxy.safeAreaInsets.trailing > 0 ? 1 : 0)
+            }
+        } else {
+            list
         }
         #endif
     }

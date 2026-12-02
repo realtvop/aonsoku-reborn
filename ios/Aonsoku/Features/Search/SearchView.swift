@@ -357,9 +357,10 @@ private struct SongResultRow: View {
     }
 }
 
-/// Gives regular-width iPad and a Mac window a full-width field below the
-/// navigation bar or toolbar.
+/// Gives regular-width iPad and a Mac window a full-width search field.
 private struct SearchNavigationChrome: ViewModifier {
+    private static let sidebarToolbarRowHeight: CGFloat = 56
+
     let usesFullWidthSearchBar: Bool
     @Binding var text: String
     let title: String
@@ -367,22 +368,45 @@ private struct SearchNavigationChrome: ViewModifier {
     var onMoveDown: (() -> Void)?
     let onSubmit: () -> Void
 
+    #if os(iOS)
+    @Environment(PadNavigationChromeState.self) private var padChrome: PadNavigationChromeState?
+    @Environment(Router.self) private var router
+
+    private var usesSidebarHeader: Bool {
+        if #available(iOS 26, *) {
+            return padChrome?.isSidebarShown == true && router.path(for: .search).isEmpty
+        }
+        return false
+    }
+    #else
+    private let usesSidebarHeader = false
+    #endif
+
     @ViewBuilder
     func body(content: Content) -> some View {
         if usesFullWidthSearchBar {
-            stable(content)
-                .appSafeAreaBar(edge: .top) {
-                    FullWidthSearchBar(
-                        text: $text, prompt: prompt, takesFocusRequests: true,
-                        onSubmit: onSubmit, onMoveDown: onMoveDown
-                    )
-                }
-                #if os(macOS)
+            WithPerceptionTracking {
+                let usesSidebarHeader = self.usesSidebarHeader
+                let page = stable(content)
+                    .appSafeAreaBar(edge: .top) {
+                        FullWidthSearchBar(
+                            text: $text, prompt: prompt, takesFocusRequests: true,
+                            toolbarRowHeight: usesSidebarHeader ? Self.sidebarToolbarRowHeight : nil,
+                            onSubmit: onSubmit, onMoveDown: onMoveDown
+                        )
+                    }
+                #if os(iOS)
+                page.padListNavigationChrome(
+                    title, displayMode: .inline,
+                    navigationBarVisibility: usesSidebarHeader ? .hidden : .visible
+                )
+                #else
                 // The toolbar shows no titles, so the heading goes in its
                 // band as on the other sidebar pages. The iPad's bar shows it.
-                .padSidebarPageHeading(title, trailingItems: 0, keepsTitle: true)
+                page.padSidebarPageHeading(title, trailingItems: 0, keepsTitle: true)
+                    .padListNavigationChrome(title, displayMode: .inline)
                 #endif
-                .padListNavigationChrome(title, displayMode: .inline)
+            }
         } else {
             content.padListNavigationChrome(title)
         }

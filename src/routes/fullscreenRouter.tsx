@@ -6,10 +6,13 @@ import {
   useSearchParams,
 } from "react-router-dom";
 
-import { useIsMobile } from "@/app/hooks/use-mobile";
+import { getIsPortraitViewport, useIsMobile } from "@/app/hooks/use-mobile";
 import { PLAYER_SEARCH_PARAM } from "@/routes/routesList";
 import { usePlayerStore } from "@/store/player.store";
-import type { FullscreenPlayerTab } from "@/types/playerContext";
+import type {
+  DesktopFullscreenPanelView,
+  FullscreenPlayerTab,
+} from "@/types/playerContext";
 
 const VALID_TABS: ReadonlySet<string> = new Set([
   "playing",
@@ -152,6 +155,10 @@ export function openFullscreenPlayerWithHistory(tab: FullscreenPlayerTab) {
 
   const playerStore = usePlayerStore.getState();
   const { fullscreenPlayerOpen } = playerStore.playerState;
+  if (tab !== "playing" && !getIsPortraitViewport()) {
+    playerStore.actions.setDesktopFullscreenPanelView(tab);
+    tab = "playing";
+  }
 
   if (fullscreenPlayerOpen) {
     setFullscreenTabWithHistory(tab);
@@ -240,6 +247,25 @@ export function setFullscreenTabWithHistory(tab: FullscreenPlayerTab) {
       "detail",
     ),
   });
+}
+
+export function setDesktopFullscreenPanelWithHistory(
+  view: DesktopFullscreenPanelView,
+) {
+  const { actions, playerState } = usePlayerStore.getState();
+  actions.setDesktopFullscreenPanelView(view);
+
+  // A detail URL from opening the player would override the saved panel on reload.
+  if (
+    playerState.fullscreenPlayerOpen &&
+    playerState.fullscreenPlayerTab !== "playing"
+  ) {
+    actions.setFullscreenPlayerTab("playing");
+    navigateWithSearch("playing", {
+      replace: true,
+      historyState: getFullscreenHistoryState(getCurrentHistoryState()),
+    });
+  }
 }
 
 export function closeFullscreenPlayerWithHistory(options?: {

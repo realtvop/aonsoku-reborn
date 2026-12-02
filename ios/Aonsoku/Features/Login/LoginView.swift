@@ -171,8 +171,12 @@ struct LoginView: View {
                     } message: {
                         Text(t("server.incompatible.description"))
                     }
+                    .appHideNavigationBarBackground()
                 }
             }
+            #if os(iOS)
+            .appStatusBarBlur()
+            #endif
         }
     }
 

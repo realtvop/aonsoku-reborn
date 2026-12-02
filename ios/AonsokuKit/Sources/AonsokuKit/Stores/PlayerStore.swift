@@ -556,11 +556,6 @@ public final class PlayerStore {
         if target.isRemote {
             sendRemote(.seek(seconds: value))
         } else if !isRadio {
-            localClock = PlaybackClock(
-                position: value,
-                duration: localClock.duration,
-                rate: localPlaybackState == .playing && !isBuffering ? 1 : 0
-            )
             audio.seek(to: value)
         }
     }
@@ -789,11 +784,7 @@ public final class PlayerStore {
             localPlaybackState = state
             localIsPlaying = state == .playing || state == .loading
             isBuffering = state == .loading
-            localClock = PlaybackClock(
-                position: localClock.position(),
-                duration: localClock.duration,
-                rate: localPlaybackState == .playing && !isBuffering ? 1 : 0
-            )
+            updateLocalClock(force: true)
             // Initial queue loads have no separate queue-content event.
             // Adopt both automatic and paused loads so the displayed song
             // follows the authoritative queue before any later queue edit.
@@ -801,32 +792,13 @@ public final class PlayerStore {
                 refreshFromAudio(enrich: true)
             }
             if state == .playing { errorMessage = nil }
-        case .progress(let currentTime, let duration, _, _):
-            let now = ProcessInfo.processInfo.systemUptime
-            let projected = localClock.position(at: now)
-            guard now - lastProgressSample >= 2 || abs(projected - currentTime) >= 2 else {
-                return
-            }
-            lastProgressSample = now
-            localClock = PlaybackClock(
-                position: currentTime,
-                duration: duration,
-                rate: localPlaybackState == .playing && !isBuffering ? 1 : 0,
-                sampledAt: now
-            )
-        case .durationChanged(let duration, _):
-            localClock = PlaybackClock(
-                position: localClock.position(),
-                duration: duration,
-                rate: localPlaybackState == .playing && !isBuffering ? 1 : 0
-            )
+        case .progress:
+            updateLocalClock()
+        case .playbackClockChanged, .durationChanged, .routeChanged:
+            updateLocalClock(force: true)
         case .bufferingChanged(let buffering, _):
             isBuffering = buffering
-            localClock = PlaybackClock(
-                position: localClock.position(),
-                duration: localClock.duration,
-                rate: localPlaybackState == .playing && !buffering ? 1 : 0
-            )
+            updateLocalClock(force: true)
         case .ended:
             localPlaybackState = .ended
             localIsPlaying = false
@@ -849,11 +821,21 @@ public final class PlayerStore {
             if command.lowercased().contains("like") {
                 Task { @MainActor [weak self] in await self?.toggleFavoriteCurrent() }
             }
-        case .interruptionChanged, .routeChanged, .downloadProgress,
+        case .interruptionChanged, .downloadProgress,
             .downloadCompleted, .downloadFailed, .streamCacheCompleted,
             .bufferComplete, .recoveryAttempt:
             break
         }
+    }
+
+    private func updateLocalClock(force: Bool = false) {
+        guard let clock = audio.presentationClock() else { return }
+        let now = clock.sampledAt
+        guard force || localClock.rate != clock.rate || localClock.duration != clock.duration
+            || now - lastProgressSample >= 2
+            || abs(localClock.position(at: now) - clock.position(at: now)) >= 0.25 else { return }
+        lastProgressSample = now
+        localClock = clock
     }
 
     private func refreshFromAudio(enrich: Bool) {
@@ -873,7 +855,7 @@ public final class PlayerStore {
         localPlaybackState = playback.state
         localIsPlaying = playback.state == .playing || playback.state == .loading
         isBuffering = playback.state == .loading
-        localClock = PlaybackClock(
+        localClock = audio.presentationClock() ?? PlaybackClock(
             position: playback.currentTime,
             duration: playback.duration,
             rate: localPlaybackState == .playing && !isBuffering ? 1 : 0
