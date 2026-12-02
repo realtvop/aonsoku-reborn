@@ -55,6 +55,8 @@ struct SongsListView: View {
                         }
                     }
                     .appNavigationSubtitle(collection.isEmpty ? "" : t("playlist.songCount", count: collection.total))
+                    // The Mac has no navigation subtitle; its page heading shows the count.
+                    .environment(\.pageSubtitle, collection.isEmpty ? "" : t("playlist.songCount", count: collection.total))
                     .reloadsOnChange(of: query.favoritesOnly ? favorites.revision : 0, collection)
                 }
             }

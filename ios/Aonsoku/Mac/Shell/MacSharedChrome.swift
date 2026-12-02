@@ -195,6 +195,7 @@ private struct MacPageHeading: ViewModifier {
     @Environment(Router.self) private var router
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.themeContext) private var theme
+    @Environment(\.pageSubtitle) private var pageSubtitle
     @State private var scrollDistance: CGFloat = 0
 
     /// The height of the window's unified toolbar.
@@ -252,19 +253,28 @@ private struct MacPageHeading: ViewModifier {
                     let leadingPadding = leading(columnLeading: frame.minX) - frame.minX
                     let trailingPadding = Self.filterFieldWidth + CGFloat(trailingItems) * Self.trailingItemWidth
                     if scrollDistance < height {
-                        Text(title)
-                            .displayFont(.largeTitle)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.5)
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .frame(height: height, alignment: .leading)
-                            .padding(.leading, leadingPadding)
-                            .padding(.trailing, trailingPadding)
-                            .offset(y: -scrollDistance)
-                            .frame(height: height, alignment: .topLeading)
-                            .clipped()
-                            .accessibilityAddTraits(.isHeader)
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(title)
+                                .displayFont(.largeTitle)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.5)
+                                .multilineTextAlignment(.leading)
+                            if !pageSubtitle.isEmpty {
+                                Text(pageSubtitle)
+                                    .font(.title3)
+                                    .themeForeground(.mutedForeground)
+                                    .lineLimit(1)
+                                    .fixedSize()
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(height: height, alignment: .leading)
+                        .padding(.leading, leadingPadding)
+                        .padding(.trailing, trailingPadding)
+                        .offset(y: -scrollDistance)
+                        .frame(height: height, alignment: .topLeading)
+                        .clipped()
+                        .accessibilityAddTraits(.isHeader)
                     } else if keepsTitle {
                         Text(title)
                             .displayFont(.inline)
