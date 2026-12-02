@@ -211,6 +211,22 @@ enum MacSnapshotScript {
             driver.router.searchText = ""
             driver.mainWindow?.makeFirstResponder(nil)
         },
+        // Down Arrow in the field selects the first song and moves the keyboard into the results.
+        .init(name: "search-down", settle: .seconds(1)) { driver in
+            await driver.select(.search)
+            driver.router.focusSearch()
+            _ = await driver.waitUntil(timeout: .seconds(3)) { driver.mainWindow?.firstResponder is NSText }
+            driver.typeText("glass")
+            try? await Task.sleep(for: .seconds(2))
+            driver.press("\u{F701}", keyCode: 125)
+            try? await Task.sleep(for: .milliseconds(500))
+            driver.note("down: \(driver.pageTable()?.selectedRowIndexes.count ?? -1) selected rows")
+            driver.noteFirstResponder()
+            driver.press("\r", keyCode: 36)
+            try? await Task.sleep(for: .seconds(2))
+            driver.note("return: first responder after play")
+            driver.noteFirstResponder()
+        },
         // Selected again, Search shows the results for the field's text at
         // once, not the genres and then a spinner. Captured 150 ms in.
         .init(name: "search-return", settle: .zero) { driver in

@@ -11,6 +11,7 @@ struct SearchView: View {
     @State private var results: SearchResults?
     @State private var phase = LoadPhase.idle
     @State private var selection = Set<SongRowTag>()
+    @FocusState private var resultsFocused: Bool
 
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
@@ -39,7 +40,8 @@ struct SearchView: View {
                 usesFullWidthSearchBar: usesFullWidthSearchBar,
                 text: $router.searchText,
                 title: t("sidebar.miniSearch"),
-                prompt: t("command.inputPlaceholder")
+                prompt: t("command.inputPlaceholder"),
+                onMoveDown: moveIntoResults
             ) {
                 router.submitSearch()
             })
@@ -72,6 +74,13 @@ struct SearchView: View {
 
     private var trimmedText: String {
         router.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Down Arrow in the field selects the first song and moves the keyboard to the list.
+    private func moveIntoResults() {
+        guard let results, !results.songs.isEmpty else { return }
+        selection = [SongRowTag(position: 0)]
+        resultsFocused = true
     }
 
     /// The page is built anew when it opens again, as a Mac section is, but
@@ -149,6 +158,7 @@ struct SearchView: View {
         #if os(macOS)
         // Captions are rows here, only as tall as their text.
         .environment(\.defaultMinListRowHeight, 0)
+        .focused($resultsFocused)
         #endif
         .appSelectionMenu(forSelectionType: SongRowTag.self) { tags in
             SongSelectionMenuItems(songs: selectedSongs(tags)) { playSelection(tags) }
@@ -354,6 +364,7 @@ private struct SearchNavigationChrome: ViewModifier {
     @Binding var text: String
     let title: String
     let prompt: String
+    var onMoveDown: (() -> Void)?
     let onSubmit: () -> Void
 
     @ViewBuilder
@@ -361,7 +372,10 @@ private struct SearchNavigationChrome: ViewModifier {
         if usesFullWidthSearchBar {
             stable(content)
                 .appSafeAreaBar(edge: .top) {
-                    FullWidthSearchBar(text: $text, prompt: prompt, takesFocusRequests: true, onSubmit: onSubmit)
+                    FullWidthSearchBar(
+                        text: $text, prompt: prompt, takesFocusRequests: true,
+                        onSubmit: onSubmit, onMoveDown: onMoveDown
+                    )
                 }
                 #if os(macOS)
                 // The toolbar shows no titles, so the heading goes in its

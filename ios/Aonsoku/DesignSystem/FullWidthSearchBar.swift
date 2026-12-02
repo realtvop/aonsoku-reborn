@@ -10,6 +10,8 @@ struct FullWidthSearchBar: View {
     /// The Search page's field, which a search command focuses.
     var takesFocusRequests = false
     var onSubmit: () -> Void = {}
+    /// Down Arrow on the Mac moves the keyboard into the results.
+    var onMoveDown: (() -> Void)?
 
     @FocusState private var isFocused: Bool
     @Environment(Router.self) private var router
@@ -32,6 +34,11 @@ struct FullWidthSearchBar: View {
                     #if os(macOS)
                     // As in the toolbar's filter fields, Esc clears the text.
                     .onExitCommand { text = "" }
+                    .onKeyPress(.downArrow) {
+                        guard let onMoveDown else { return .ignored }
+                        onMoveDown()
+                        return .handled
+                    }
                     #endif
                 if !text.isEmpty {
                     Button {
