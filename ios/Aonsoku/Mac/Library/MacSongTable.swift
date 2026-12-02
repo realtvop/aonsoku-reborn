@@ -319,10 +319,6 @@ private struct MacSongTitleCell: View {
         WithPerceptionTracking {
             let isCurrent = player.currentSong?.id == song.id
             HStack(spacing: 6) {
-                if isCurrent {
-                    NowPlayingIndicator(isPlaying: player.isPlaying, size: 13)
-                        .foregroundStyle(accentStyle)
-                }
                 Text(song.title)
                     .foregroundStyle(isCurrent ? accentStyle : AnyShapeStyle(.primary))
                     .lineLimit(1)
@@ -330,6 +326,11 @@ private struct MacSongTitleCell: View {
                     ExplicitBadge()
                 }
                 Spacer(minLength: 4)
+                // At the column's end, so the title keeps its place in every row.
+                if isCurrent {
+                    NowPlayingIndicator(isPlaying: player.isPlaying, size: 13)
+                        .foregroundStyle(accentStyle)
+                }
                 menu(for: song)
                     .opacity(hover.row == tag ? 1 : 0)
             }

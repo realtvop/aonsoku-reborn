@@ -71,6 +71,19 @@ enum MacSnapshotScript {
             // Space plays and pauses here, so no field may have the keyboard.
             driver.noteFirstResponder()
         },
+        // A song playing from the album shows the indicator in the Songs table.
+        .init(name: "songs-playing", settle: .seconds(2)) { driver in
+            driver.app.player.setVolume(0)
+            await driver.app.player.playAlbum(id: "al1")
+            _ = await driver.waitUntil(timeout: .seconds(10)) { driver.app.player.isPlaying }
+            await driver.select(.songs)
+            try? await Task.sleep(for: .seconds(1))
+            // Filtering brings the playing song (First Light) to the top.
+            guard let field = driver.textField() else { return driver.note("no filter field") }
+            driver.mainWindow?.makeFirstResponder(field)
+            driver.typeText("First Light")
+            driver.noteFirstResponder()
+        },
         // Pointing at a row shows its menu button, which other rows hide.
         // The pointer goes back to where it was.
         .init(name: "songs-hover", captures: false) { driver in
