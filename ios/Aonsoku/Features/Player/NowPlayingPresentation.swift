@@ -414,7 +414,7 @@ private struct NowPlayingPresentation: ViewModifier {
                     Rectangle()
                         .fill(.black.opacity(0.3))
                         .overlay {
-                            Image(systemName: "arrow.up.right.and.arrow.down.left")
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
                                 .font(.system(size: proxy.size.width * 0.45, weight: .semibold))
                                 .foregroundStyle(.white)
                         }
