@@ -227,6 +227,9 @@ private struct MacQueueList: View {
     ) -> some View {
         QueueSectionHeader(title: title, subtitle: subtitle, actions: actions)
             .textCase(nil)
+            // Line up with the rows: artwork starts 10pt in, and the handles end 22pt in.
+            .padding(.leading, 10)
+            .padding(.trailing, 22)
             .padding(.vertical, 8)
     }
 
