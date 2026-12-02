@@ -152,11 +152,15 @@ struct NowPlayingView: View {
         .overlay(alignment: .bottom) {
             playbackControlsPresentation {
                 HStack(spacing: 8) {
-                    audioRouteButton
-                    DevicesButton()
                     Spacer(minLength: 0)
                     lyricsButton
                     queueButton
+                }
+                .overlay(alignment: .leading) {
+                    HStack(spacing: 8) {
+                        audioRouteButton
+                        DevicesButton()
+                    }
                 }
                 .padding(.horizontal, 30)
                 .frame(height: Self.wideFooterHeight)
