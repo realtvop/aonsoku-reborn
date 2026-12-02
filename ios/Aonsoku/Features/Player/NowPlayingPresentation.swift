@@ -224,6 +224,12 @@ private struct NowPlayingPresentation: ViewModifier {
                                             .accessibilityHidden(router.isNowPlayingPresented || isBarCovered)
                                     }
                                 }
+                                #if os(iOS)
+                                .modifier(PlayerSurfaceMenu(
+                                    frame: surface, viewportSize: full.size, cornerRadius: radius,
+                                    menu: surfaceMenu(for: accessory)
+                                ))
+                                #endif
                                 .modifier(LegacyPlayerTransitionCompletion(
                                     progress: transitionProgress, revision: artworkTransition?.id,
                                     completion: finishTransition
@@ -275,6 +281,15 @@ private struct NowPlayingPresentation: ViewModifier {
         }
     }
 
+    #if os(iOS)
+    private func surfaceMenu(for accessory: PlayerAccessoryLayout) -> PlayerSurfaceMenu.Items? {
+        guard presentation.accessory != nil, !router.isNowPlayingPresented,
+              !isExpanded, artworkTransition == nil, !accessory.isCovered else { return nil }
+        if accessory.style == .bar { return player.hasMedia ? .nowPlaying : nil }
+        return player.currentSong.map { .song($0) }
+    }
+    #endif
+
     @ViewBuilder
     private func accessoryGlass(
         surfaceSize: CGSize, accessory: PlayerAccessoryLayout, cornerRadius: CGFloat
@@ -309,8 +324,7 @@ private struct NowPlayingPresentation: ViewModifier {
         .opacity(isExpanded ? 0 : 1)
 
         if usesBar {
-            // Keep the glass out of the control hierarchy so showing a menu
-            // only lifts its source, leaving the capsule in place.
+            // The More button has its own menu and keeps the capsule in place.
             backdrop
                 .appGlass(in: shape)
                 .allowsHitTesting(false)
@@ -585,6 +599,48 @@ nonisolated private struct PlayerArtworkPlacement: ViewModifier, Animatable {
 }
 
 #if os(iOS)
+/// Give UIKit a capsule-sized menu source containing the glass, controls, and
+/// shared artwork. Keep their viewport coordinates and restore the layout
+/// outside the menu so the full-screen player can use the same view tree.
+nonisolated private struct PlayerSurfaceMenu: ViewModifier, Animatable {
+    enum Items {
+        case song(Song)
+        case nowPlaying
+    }
+
+    var frame: CGRect
+    let viewportSize: CGSize
+    var cornerRadius: CGFloat
+    let menu: Items?
+
+    var animatableData: AnimatablePair<CGRect.AnimatableData, CGFloat> {
+        get { AnimatablePair(frame.animatableData, cornerRadius) }
+        set {
+            frame.animatableData = newValue.first
+            cornerRadius = newValue.second
+        }
+    }
+
+    func body(content: Content) -> some View {
+        let radius = frame.minY <= 0 ? 0 : max(cornerRadius, 0)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content
+            .offset(x: -frame.minX, y: -frame.minY)
+            .frame(width: max(frame.width, 0), height: max(frame.height, 0), alignment: .topLeading)
+            .contentShape([.interaction, .contextMenuPreview], shape)
+            .contextMenu {
+                if let menu {
+                    switch menu {
+                    case .song(let song): SongMenuItems(song: song)
+                    case .nowPlaying: NowPlayingMenuItems()
+                    }
+                }
+            }
+            .offset(x: frame.minX, y: frame.minY)
+            .frame(width: viewportSize.width, height: viewportSize.height, alignment: .topLeading)
+    }
+}
+
 /// The shared artwork does not receive hits. Observe pointer and Pencil
 /// hover in its window and use the artwork's own bounds as the region.
 private struct PlayerArtworkPointerRegion: UIViewRepresentable {

@@ -58,11 +58,6 @@ struct MiniPlayer: View {
             }
 
             trackSwipe.attach(to: pill)
-                .contextMenu {
-                    if let song = player.currentSong {
-                        SongMenuItems(song: song)
-                    }
-                }
                 .accessibilityElement(children: .contain)
                 .accessibilityAction(named: t("fullscreen.switchButton")) {
                     open()

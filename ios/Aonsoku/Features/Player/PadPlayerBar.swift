@@ -284,7 +284,7 @@ struct PadPlayerBar: View {
         }
 
         return trackSwipe.attach(to: songArea)
-            // The More button's menu, which also serves radio.
+        #if os(macOS)
             .contextMenu {
                 WithPerceptionTracking {
                     if player.hasMedia {
@@ -292,6 +292,7 @@ struct PadPlayerBar: View {
                     }
                 }
             }
+        #endif
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction {

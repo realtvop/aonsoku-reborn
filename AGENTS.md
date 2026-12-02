@@ -374,8 +374,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   on that page. `PlayerTrackSwipe` drives horizontal song paging for the
   mini player and for the artwork and metadata area of the iPad bar. Drag
   left for the next queued song or right for the previous song in history.
-  The bar's controls sit above a separate glass backdrop that
-  stays in place while More or the song context menu is open. On iPadOS, the
+  The iOS song context menu uses the whole collapsed capsule as its source,
+  including the glass, shared artwork, and playback controls. The iPad bar's
+  glass stays in place when opening the More button's menu. On iPadOS, the
   presentation host dims the compact artwork and shows a Now Playing expansion
   icon on mouse, trackpad or Apple Pencil hover. Each navigation stack
   overlays a layout-only `PadPlayerBarSlot` for
