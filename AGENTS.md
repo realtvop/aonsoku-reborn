@@ -731,12 +731,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   (plain SwiftUI ones on iOS), which on a Mac end with
   `MacPlayerBarPlacement.pageRoom` of their own: AppKit takes a bottom inset for a
   bar and passes no clicks on to the content there. The Mac `padPlayerBarInset()`
-  only keeps what a page centers above the bar. While Now Playing is open in a
-  regular window, the transparent toolbar shows a light close chevron. In native
-  full screen, macOS reveals the title bar when the pointer reaches the menu bar.
-  Now Playing uses the compact title bar with no app toolbar items in this mode.
-  The covered page gives up the keyboard until it shows again. Esc, ⌃⌘I and the
-  grabber close Now Playing.
+  only keeps what a page centers above the bar. `MacCloseNowPlayingButton`
+  places the close chevron above the content safe area, beside the window's
+  traffic lights or at the top-left of the player in native full screen.
+  macOS reveals the title bar when the pointer reaches the menu bar, and Now
+  Playing keeps that title bar compact. The covered page gives up the keyboard
+  until it shows again. Esc and ⌃⌘I also close Now Playing. The grabber is iOS-only.
   For songs with a known duration, `MacMiniPlayerProgress` shows a thin
   progress line under the artwork, metadata and song actions, using the
   selected device's clock. Hovering that line animates the center of the bar

@@ -17,7 +17,6 @@ struct MacMainView: View {
     @AppStorage("mac.sidebar.section") private var storedSection = SidebarSection.home.storageKey
     @State private var chrome = PadNavigationChromeState()
     @State private var placement = MacPlayerBarPlacement()
-    @State private var isWindowFullScreen = false
 
     var body: some View {
         WithPerceptionTracking {
@@ -27,6 +26,12 @@ struct MacMainView: View {
                     placement.windowChanged(to: frame, in: presentation)
                 }
                 .nowPlayingPresentation(presentation)
+                .overlay {
+                    if isCovered {
+                        MacCloseNowPlayingButton()
+                            .ignoresSafeArea(.container, edges: [.top, .leading])
+                    }
+                }
                 .windowToolbarFullScreenVisibility(.onHover)
                 .background {
                     HostWindowReader { window in
@@ -92,12 +97,7 @@ struct MacMainView: View {
                 }
             }
             .toolbar {
-                if isCovered {
-                    if !isWindowFullScreen {
-                        ToolbarItem(placement: .navigation) { MacCloseNowPlayingButton() }
-                            .appHideSharedBackground()
-                    }
-                } else if canGoBack {
+                if !isCovered, canGoBack {
                     ToolbarItem(placement: .navigation) { MacBackButton() }
                 }
             }
@@ -108,7 +108,6 @@ struct MacMainView: View {
 
     private func updateWindowChrome(_ window: NSWindow, isCovered: Bool) {
         let isFullScreen = window.styleMask.contains(.fullScreen)
-        if isWindowFullScreen != isFullScreen { isWindowFullScreen = isFullScreen }
         // Keep the native title bar available for the system's hover reveal.
         let style: NSWindow.ToolbarStyle = isFullScreen && isCovered ? .unifiedCompact : .unified
         if window.toolbarStyle != style { window.toolbarStyle = style }
@@ -281,26 +280,6 @@ private struct MacSectionRoot: View {
         case .downloads: DownloadsView()
         case .playlists: PlaylistsListView()
         case let .playlist(id): PlaylistDetailView(playlistId: id)
-        }
-    }
-}
-
-/// Returns from the full-window player, whose grabber sits below the toolbar.
-/// It is drawn as the controls of that player, which is dark in every theme.
-private struct MacCloseNowPlayingButton: View {
-    @Environment(Router.self) private var router
-    @Environment(Localizer.self) private var t
-
-    var body: some View {
-        WithPerceptionTracking {
-            let label = t("native.mac.player.hideNowPlaying")
-            Button {
-                router.isNowPlayingPresented = false
-            } label: {
-                Label(label, systemImage: "chevron.down")
-            }
-            .help(label)
-            .environment(\.colorScheme, .dark)
         }
     }
 }

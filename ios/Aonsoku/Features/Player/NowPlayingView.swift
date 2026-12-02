@@ -21,7 +21,7 @@ struct NowPlayingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var panel: PlayerPanel? { presentation.panel }
-    private static let grabberHeight: CGFloat = 44
+    private static let headerHeight: CGFloat = 44
     private static let wideFooterHeight: CGFloat = 56
 
     var body: some View {
@@ -85,7 +85,9 @@ struct NowPlayingView: View {
 
     private var compactLayout: some View {
         VStack(spacing: 0) {
+            #if os(iOS)
             grabber
+            #endif
             statusCapsules
             GeometryReader { proxy in
                 WithPerceptionTracking {
@@ -115,11 +117,14 @@ struct NowPlayingView: View {
             }
             bottomControls
         }
+        #if os(macOS)
+        .padding(.top, Self.headerHeight)
+        #endif
     }
 
     private func wideLayout(in size: CGSize) -> some View {
         let layout = WideNowPlayingLayout(width: size.width)
-        let panelHeight = max(0, size.height - Self.grabberHeight - Self.wideFooterHeight)
+        let panelHeight = max(0, size.height - Self.headerHeight - Self.wideFooterHeight)
         return ZStack {
             VStack(spacing: 0) {
                 statusCapsules
@@ -134,7 +139,7 @@ struct NowPlayingView: View {
                 }
             }
             .frame(width: layout.playbackWidth)
-            .padding(.top, Self.grabberHeight)
+            .padding(.top, Self.headerHeight)
             .padding(.bottom, Self.wideFooterHeight)
             .frame(height: size.height)
             // Publish the slot in column coordinates. The host applies the same
@@ -145,10 +150,12 @@ struct NowPlayingView: View {
 
             panels(isCompact: false)
                 .frame(width: layout.panelWidth, height: panelHeight)
-                .position(x: layout.panelCenterX, y: Self.grabberHeight + panelHeight / 2)
+                .position(x: layout.panelCenterX, y: Self.headerHeight + panelHeight / 2)
         }
         .frame(width: size.width, height: size.height)
+        #if os(iOS)
         .overlay(alignment: .top) { grabber }
+        #endif
         .overlay(alignment: .bottom) {
             playbackControlsPresentation {
                 HStack(spacing: 8) {
@@ -185,6 +192,7 @@ struct NowPlayingView: View {
         )
     }
 
+    #if os(iOS)
     private var grabber: some View {
         Button {
             router.isNowPlayingPresented = false
@@ -197,13 +205,14 @@ struct NowPlayingView: View {
                 .contentShape(.hoverEffect, Capsule())
                 .hoverEffect(.highlight)
                 .frame(maxWidth: .infinity)
-                .frame(height: Self.grabberHeight)
+                .frame(height: Self.headerHeight)
                 .contentShape(.rect)
         }
         .buttonStyle(.touchFeedback)
         .accessibilityLabel(t("fullscreen.switchButton"))
         .help(t("fullscreen.switchButton"))
     }
+    #endif
 
     /// Remote control and the sleep timer, when they apply.
     @ViewBuilder
