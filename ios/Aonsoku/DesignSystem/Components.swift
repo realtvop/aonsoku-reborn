@@ -45,6 +45,26 @@ extension View {
     func compactRowInsets(vertical: CGFloat = AppMetrics.rowVerticalInset, trailingInset: CGFloat = 0) -> some View {
         modifier(CompactRowInsetsModifier(vertical: vertical, trailingInset: trailingInset))
     }
+
+    /// Compact insets, except in a selectable Mac list, where the row takes the
+    /// song rows' leading edge so covers and titles line up with the songs.
+    @ViewBuilder
+    func albumListRowInsets(vertical: CGFloat, selectable: Bool) -> some View {
+        #if os(macOS)
+        if selectable {
+            listRowInsets(EdgeInsets(
+                top: vertical,
+                leading: AppMetrics.macSongRowContentInset,
+                bottom: vertical,
+                trailing: AppMetrics.macSongRowContentInset
+            ))
+        } else {
+            compactRowInsets(vertical: vertical)
+        }
+        #else
+        compactRowInsets(vertical: vertical)
+        #endif
+    }
 }
 
 private struct CompactRowInsetsModifier: ViewModifier {
@@ -259,6 +279,7 @@ struct AlbumRow: View {
     var namesKind = false
 
     @Environment(Localizer.self) private var t
+    @Environment(\.appRowsSelectable) private var rowsSelectable
 
     var body: some View {
         WithPerceptionTracking {
@@ -268,6 +289,7 @@ struct AlbumRow: View {
                     ArtworkImage(id: album.coverArt, size: .small, cornerRadius: Layout.rowArtworkRadius)
                         .detailZoomSource(.album(album.id), cornerRadius: Layout.rowArtworkRadius)
                         .frame(width: artworkSize, height: artworkSize)
+                        .frame(width: rowsSelectable ? AppMetrics.selectableSongArtwork : artworkSize, alignment: .leading)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 4) {
                             Text(album.name)
@@ -293,7 +315,7 @@ struct AlbumRow: View {
             .buttonStyle(.plain)
             #endif
             .listRowSeparator(.hidden)
-            .compactRowInsets(vertical: 4)
+            .albumListRowInsets(vertical: 4, selectable: rowsSelectable)
             .contextMenu {
                 AlbumMenuItems(album: album)
             }
