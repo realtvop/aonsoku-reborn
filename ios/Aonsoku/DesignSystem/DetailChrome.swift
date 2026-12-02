@@ -311,7 +311,8 @@ private struct ScrollRevealedTitle: ViewModifier {
                         isRevealed = revealed
                     }
                 }
-                .toolbar {
+                // As a page's own item, it steps aside while Now Playing covers the page.
+                .appPageToolbar {
                     if showsToolbarTitle {
                         ToolbarItem(placement: .principal) {
                             WithPerceptionTracking {

@@ -164,8 +164,8 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Fades the page out under the toolbar's items. The window's toolbar never
-    /// shows titles.
+    /// Fades the page out under the toolbar's items. The window's toolbar has no
+    /// title of its own; a detail page shows its name there once it scrolls.
     func padTransparentNavigationChrome(suppressesTitle: Bool = false) -> some View {
         appSoftScrollEdgeEffect(for: .top)
     }
