@@ -235,6 +235,9 @@ struct AlbumTile: View {
                         HStack(spacing: 4) {
                             Text(album.name)
                                 .lineLimit(1)
+                            #if os(macOS)
+                                .help(album.name)
+                            #endif
                             if album.explicitStatus == .explicit {
                                 ExplicitBadge()
                             }
@@ -356,6 +359,9 @@ struct PlaylistTile: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Color.primary)
                             .lineLimit(1)
+                        #if os(macOS)
+                            .help(playlist.displayName(t))
+                        #endif
                         HStack(spacing: 4) {
                             Text(t("playlist.songCount", count: playlist.songCount))
                                 .lineLimit(1)
