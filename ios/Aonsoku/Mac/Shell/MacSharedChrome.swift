@@ -31,7 +31,7 @@ struct MacStackPage: ViewModifier {
     func body(content: Content) -> some View {
         content
             .navigationBarBackButtonHidden(true)
-            .appPageToolbar {
+            .toolbar {
                 ToolbarItem(placement: .navigation) { Spacer() }
             }
     }
@@ -75,12 +75,12 @@ struct MacFilterField: ViewModifier {
 private struct MacFilterFieldContent: View {
     @Binding var text: String
     let prompt: String
-    @Environment(\.macWindowIsFullScreen) private var isWindowFullScreen
 
     var body: some View {
         if #available(macOS 26, *) {
+            // The toolbar draws the glass behind an item this tall.
             MacSearchField(text: $text, prompt: prompt)
-                .frame(width: 200, height: isWindowFullScreen ? 28 : 36)
+                .frame(width: 200, height: 36)
         } else {
             MacSearchField(text: $text, prompt: prompt)
                 .frame(width: 200, height: 28)
@@ -195,7 +195,7 @@ private struct MacPageHeading: ViewModifier {
     let trailingItems: Int
     let keepsTitle: Bool
 
-    @Environment(\.macWindowIsFullScreen) private var isWindowFullScreen
+    @Environment(Router.self) private var router
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.themeContext) private var theme
     @Environment(\.pageSubtitle) private var pageSubtitle
@@ -218,18 +218,12 @@ private struct MacPageHeading: ViewModifier {
                 } action: { _, distance in
                     scrollDistance = distance
                 }
-            if isWindowFullScreen {
-                // The detached toolbar is revealed over the window by macOS.
-                page.safeAreaInset(edge: .top, spacing: 0) {
-                    heading
-                        .frame(height: Self.toolbarHeight)
-                        .background(ThemeColor.page.color(in: theme.palette))
-                }
-            } else if #available(macOS 26, *) {
-                page.overlay(alignment: .topLeading) { heading }
+                .overlay(alignment: .topLeading) { heading }
+            if #available(macOS 26, *) {
+                page
             } else {
-                page.overlay(alignment: .topLeading) { heading }
-                    .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+                // The older toolbar's background would cover the heading.
+                page.toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
             }
         }
     }
@@ -242,7 +236,7 @@ private struct MacPageHeading: ViewModifier {
                 ZStack(alignment: .topLeading) {
                     // The system's edge effect leaves a kept title on bare
                     // artwork, so it gets the fade on macOS 26 too.
-                    if !isWindowFullScreen, scrollDistance > 0, keepsTitle || !Self.fadesUnderToolbar {
+                    if scrollDistance > 0, keepsTitle || !Self.fadesUnderToolbar {
                         let page = ThemeColor.page.color(in: theme.palette)
                         LinearGradient(
                             stops: [
@@ -257,10 +251,8 @@ private struct MacPageHeading: ViewModifier {
                         .opacity(min(1, scrollDistance / height))
                         .accessibilityHidden(true)
                     }
-                    let margin = Layout.margin(sizeClass)
-                    let leadingPadding = isWindowFullScreen ? margin : leading(columnLeading: frame.minX) - frame.minX
-                    let toolbarItemsWidth = Self.filterFieldWidth + CGFloat(trailingItems) * Self.trailingItemWidth
-                    let trailingPadding = isWindowFullScreen ? margin : toolbarItemsWidth
+                    let leadingPadding = leading(columnLeading: frame.minX) - frame.minX
+                    let trailingPadding = Self.filterFieldWidth + CGFloat(trailingItems) * Self.trailingItemWidth
                     if scrollDistance < height {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Text(title)
@@ -295,7 +287,7 @@ private struct MacPageHeading: ViewModifier {
                             .accessibilityAddTraits(.isHeader)
                     }
                 }
-                .offset(y: isWindowFullScreen ? 0 : -frame.minY)
+                .offset(y: -frame.minY)
             }
         }
         .allowsHitTesting(false)
@@ -303,7 +295,10 @@ private struct MacPageHeading: ViewModifier {
 
     /// On the page's margin, past the toolbar's leading items.
     private func leading(columnLeading: CGFloat) -> CGFloat {
-        let itemsEnd = max(columnLeading, Self.windowControlsEnd) + 7 + Self.backButtonWidth
+        var itemsEnd = max(columnLeading, Self.windowControlsEnd)
+        if router.canGoBack {
+            itemsEnd += 7 + Self.backButtonWidth
+        }
         return max(columnLeading + Layout.margin(sizeClass), itemsEnd + 12)
     }
 

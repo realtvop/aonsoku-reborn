@@ -13,7 +13,6 @@ struct MacMainView: View {
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(PinnedHomeStore.self) private var pinned
     @Environment(\.openSettings) private var openSettings
-    @Environment(\.macWindowIsFullScreen) private var isWindowFullScreen
 
     @AppStorage("mac.sidebar.section") private var storedSection = SidebarSection.home.storageKey
     @State private var chrome = PadNavigationChromeState()
@@ -21,18 +20,11 @@ struct MacMainView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            let isCovered = router.isNowPlayingPresented
-            splitView(isCovered: isCovered)
+            splitView
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                     placement.windowChanged(to: frame, in: presentation)
                 }
                 .nowPlayingPresentation(presentation)
-                .overlay {
-                    if isCovered {
-                        MacCloseNowPlayingButton()
-                            .ignoresSafeArea(.container, edges: [.top, .leading])
-                    }
-                }
                 .modifier(MacShellObservers(storedSection: $storedSection))
                 .globalPresentations(.root)
                 .onAppear {
@@ -53,8 +45,10 @@ struct MacMainView: View {
         }
     }
 
-    private func splitView(isCovered: Bool) -> some View {
+    private var splitView: some View {
         WithPerceptionTracking {
+            // The window's toolbar stays above the full-window player.
+            let isCovered = router.isNowPlayingPresented
             let canGoBack = router.canGoBack
             NavigationSplitView(columnVisibility: .constant(.all)) {
                 MacSidebar()
@@ -80,19 +74,22 @@ struct MacMainView: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .navigation) {
-                    MacBackButton().disabled(isCovered || !canGoBack)
+                if isCovered {
+                    ToolbarItem(placement: .navigation) { MacCloseNowPlayingButton() }
+                        .appHideSharedBackground()
+                } else if canGoBack {
+                    ToolbarItem(placement: .navigation) { MacBackButton() }
                 }
             }
             .toolbar(removing: .title)
-            .toolbarBackgroundVisibility(toolbarBackground(isCovered: isCovered), for: .windowToolbar)
+            .toolbarBackgroundVisibility(Self.toolbarBackground(isCovered: isCovered), for: .windowToolbar)
         }
     }
 
-    private func toolbarBackground(isCovered: Bool) -> Visibility {
-        if isWindowFullScreen { return .visible }
-        if #available(macOS 26, *) { return .hidden }
-        return isCovered ? .hidden : .automatic
+    /// Pages scroll under the toolbar's items, as they do on the iPad. Without
+    /// its sidebar the window would draw a bar of its own over them.
+    private static func toolbarBackground(isCovered: Bool) -> Visibility {
+        if #available(macOS 26, *) { .hidden } else { isCovered ? .hidden : .automatic }
     }
 }
 
@@ -256,6 +253,26 @@ private struct MacSectionRoot: View {
         case .downloads: DownloadsView()
         case .playlists: PlaylistsListView()
         case let .playlist(id): PlaylistDetailView(playlistId: id)
+        }
+    }
+}
+
+/// Returns from the full-window player, whose grabber sits below the toolbar.
+/// It is drawn as the controls of that player, which is dark in every theme.
+private struct MacCloseNowPlayingButton: View {
+    @Environment(Router.self) private var router
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            let label = t("native.mac.player.hideNowPlaying")
+            Button {
+                router.isNowPlayingPresented = false
+            } label: {
+                Label(label, systemImage: "chevron.down")
+            }
+            .help(label)
+            .environment(\.colorScheme, .dark)
         }
     }
 }
