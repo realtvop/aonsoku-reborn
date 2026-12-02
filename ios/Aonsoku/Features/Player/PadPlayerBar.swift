@@ -364,8 +364,9 @@ struct PadPlayerBar: View {
 
     private var moreMenu: some View {
         let buttonHeight: CGFloat = 44
+        let menuClearance: CGFloat = 12
         let topInset = AppMetrics.menusGrowFromSource
-            ? (PadPlayerBarLayout.height - buttonHeight) / 2 + 8 : 0
+            ? PadPlayerBarLayout.height + 2 * menuClearance : 0
         let optionsLabel = t("playlist.buttons.options", ["name": NowPlayingText.title(player, t)])
         return Menu {
             NowPlayingMenuItems()
@@ -373,7 +374,7 @@ struct PadPlayerBar: View {
             Image(systemName: "ellipsis")
                 .font(.system(size: 17, weight: .semibold))
                 .frame(width: PadPlayerBarLayout.actionWidth, height: buttonHeight)
-                // Give the system menu a source above the bar without moving the icon.
+                // Put the menu source's center above the bar while the icon stays centered in it.
                 .padding(.top, topInset)
                 .contentShape(.contextMenuPreview, Rectangle())
         }
@@ -385,6 +386,7 @@ struct PadPlayerBar: View {
         .accessibilityLabel(optionsLabel)
         .help(optionsLabel)
         .frame(height: buttonHeight, alignment: .bottom)
+        .contentShape(.interaction, Rectangle())
     }
 
     private var devicesButton: some View {
