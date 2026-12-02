@@ -119,6 +119,18 @@ enum MacSnapshotScript {
         .init(name: "playlists") { driver in
             await driver.select(.playlists)
         },
+        // The pointer over a playlist's cover brings out its play button, but
+        // not over Empty Crate's, which has nothing to play.
+        .init(name: "playlists-hover", captures: false) { driver in
+            driver.hover(at: CGPoint(x: 955, y: 150))
+            try? await Task.sleep(for: .seconds(1))
+            driver.capture("playlists-hover-empty")
+            driver.hover(at: CGPoint(x: 755, y: 150))
+            try? await Task.sleep(for: .seconds(1))
+            driver.capture("playlists-hover")
+            driver.hover(at: CGPoint(x: 640, y: 4))
+            try? await Task.sleep(for: .milliseconds(500))
+        },
         .init(name: "playlist") { driver in
             await driver.select(.playlist(id: "pl1"))
         },

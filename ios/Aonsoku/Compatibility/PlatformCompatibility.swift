@@ -792,10 +792,15 @@ enum AppMetrics {
 // MARK: - Pointer
 
 extension View {
-    /// A play button over a cover while the pointer rests on it (macOS).
-    func appHoverPlayButton(label: String, action: @escaping () -> Void) -> some View {
+    /// A play button over a cover while the pointer rests on it (macOS),
+    /// unless there is nothing to play.
+    func appHoverPlayButton(
+        label: String,
+        isEnabled: Bool = true,
+        action: @escaping () -> Void
+    ) -> some View {
         #if os(macOS)
-        modifier(HoverPlayButton(label: label, action: action))
+        modifier(HoverPlayButton(label: label, isEnabled: isEnabled, action: action))
         #else
         self
         #endif
@@ -816,6 +821,7 @@ extension View {
 #if os(macOS)
 private struct HoverPlayButton: ViewModifier {
     let label: String
+    let isEnabled: Bool
     let action: () -> Void
 
     @State private var isHovered = false
@@ -823,7 +829,7 @@ private struct HoverPlayButton: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .bottomLeading) {
-                if isHovered {
+                if isHovered && isEnabled {
                     Button(action: action) {
                         Image(systemName: "play.fill")
                             .font(.system(size: 13, weight: .bold))

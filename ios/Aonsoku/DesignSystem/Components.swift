@@ -345,7 +345,10 @@ struct PlaylistTile: View {
                         cornerRadius: Layout.artworkRadius
                     )
                         .detailZoomSource(.playlist(playlist.id), cornerRadius: Layout.artworkRadius)
-                        .appHoverPlayButton(label: t("options.play")) {
+                        .appHoverPlayButton(
+                            label: t("options.play"),
+                            isEnabled: playlist.songCount > 0
+                        ) {
                             Task { await player.playPlaylist(id: playlist.id) }
                         }
                     VStack(alignment: .leading, spacing: 2) {
