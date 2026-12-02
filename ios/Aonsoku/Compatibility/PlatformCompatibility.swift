@@ -765,16 +765,6 @@ enum AppMetrics {
         false
         #endif
     }
-
-    /// Whether a menu grows out of its source, as on iOS. A Mac menu opens
-    /// beside it.
-    static var menusGrowFromSource: Bool {
-        #if os(macOS)
-        false
-        #else
-        true
-        #endif
-    }
 }
 
 // MARK: - Pointer
