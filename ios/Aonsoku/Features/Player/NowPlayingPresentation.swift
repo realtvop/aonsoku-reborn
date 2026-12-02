@@ -416,6 +416,7 @@ private struct NowPlayingPresentation: ViewModifier {
                         .overlay {
                             Image(systemName: "arrow.up.left.and.arrow.down.right")
                                 .font(.system(size: proxy.size.width * 0.45, weight: .semibold))
+                                .rotationEffect(.degrees(90))
                                 .foregroundStyle(.white)
                         }
                 }
