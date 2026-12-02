@@ -43,6 +43,8 @@ struct AddToPlaylistView: View {
                     .listStyle(.plain)
                     #if os(macOS)
                     .alternatingRowBackgrounds(.disabled)
+                    // The sheet is 540pt wide, but the row margins are the regular size class's.
+                    .environment(\.appListHorizontalInset, 24)
                     #endif
                     .scrollDismissesKeyboard(.interactively)
                     .disabled(addingTo != nil)
