@@ -299,7 +299,6 @@ private struct ScrollRevealedTitle: ViewModifier {
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            let isPadRegular = chrome?.isPadRegular == true
             content
                 .navigationTitle(title)
                 .appTitleDisplayMode(.inline)
@@ -313,7 +312,7 @@ private struct ScrollRevealedTitle: ViewModifier {
                     }
                 }
                 .toolbar {
-                    if !isPadRegular {
+                    if showsToolbarTitle {
                         ToolbarItem(placement: .principal) {
                             WithPerceptionTracking {
                                 Text(title)
@@ -328,6 +327,15 @@ private struct ScrollRevealedTitle: ViewModifier {
                 }
                 .padTransparentNavigationChrome(suppressesTitle: true)
         }
+    }
+
+    /// The iPad's toolbar leaves titles to its page headings; the Mac has none.
+    private var showsToolbarTitle: Bool {
+        #if os(macOS)
+        true
+        #else
+        chrome?.isPadRegular != true
+        #endif
     }
 
     private var barColorScheme: ColorScheme? {
