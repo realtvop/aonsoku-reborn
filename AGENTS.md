@@ -668,16 +668,15 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   plays. A header sorts by its column, as the toolbar's menu does; right-clicking
   the header hides or shows columns (all but Title), and the columns' visibility,
   widths and order are kept in `mac.songs.columns`. The whole list
-  loads at once and rows go by position. A hairline above the table keeps it and
-  its header below the toolbar and a page's pinned bar, the header of an empty
-  last section, in the page's color, is the player bar's room (rows there would
-  draw separators), and it has no system stripes, which would cover the theme's
-  page color.
+  loads at once and rows go by position. The table uses compact rows with
+  native alternating backgrounds. A hairline above the table keeps it and its
+  header below the toolbar and a page's pinned bar. The header of an empty last
+  section, in the page's color, is the player bar's room.
   Other song lists are an `AppList` with a selection, which only a Mac uses, and rows
-  tagged by `SongRowTag` position. Both use iPad-height song rows and inset
-  their rounded selection highlights from the page edges. Unselected rows
-  are transparent, and selected songs use the system foreground for text and
-  controls. A click selects. A double-click or Return plays from the first
+  tagged by `SongRowTag` position. The `AppList` uses iPad-height song rows and
+  transparent unselected rows. Both inset their rounded selection highlights
+  from the page edges and use the system foreground for text and controls on
+  selected songs. A click selects. A double-click or Return plays from the first
   selected row. The right-click menu is `SongSelectionMenuItems` (Play, then the song's own
   menu for one song, or Play Next, Add to Queue, Add to Playlist, Like and
   Download for several), all through `appSelectionMenu`. Delete removes the

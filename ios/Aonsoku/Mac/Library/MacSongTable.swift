@@ -63,8 +63,7 @@ struct SongCollectionView<Empty: View>: View {
             }
         }
         .tableStyle(.inset)
-        // The system's stripes would replace the theme's page color.
-        .alternatingRowBackgrounds(.disabled)
+        .alternatingRowBackgrounds(.enabled)
         .scrollContentBackground(.hidden)
         .ignoresSafeArea(.container, edges: .bottom)
         .appSelectionMenu(forSelectionType: SongRowTag.self) { tags in
@@ -341,10 +340,6 @@ private struct MacSongTitleCell: View {
     @Environment(\.themeContext) private var theme
     @Environment(\.backgroundProminence) private var backgroundProminence
 
-    /// A row as high as a selectable list's song row. The inset table pads
-    /// each row by 4 points above and below its cells.
-    private static let height = AppMetrics.selectableSongArtwork + 2 * AppMetrics.macSongRowContentInset - 2 * 4
-
     var body: some View {
         WithPerceptionTracking {
             let isCurrent = player.currentSong?.id == song.id
@@ -364,7 +359,6 @@ private struct MacSongTitleCell: View {
                 menu(for: song)
                     .opacity(hover.row == tag ? 1 : 0)
             }
-            .frame(minHeight: Self.height)
             .onAppear { loadMore() }
         }
     }
