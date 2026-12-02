@@ -17,14 +17,34 @@ struct MacMainView: View {
     @AppStorage("mac.sidebar.section") private var storedSection = SidebarSection.home.storageKey
     @State private var chrome = PadNavigationChromeState()
     @State private var placement = MacPlayerBarPlacement()
+    @State private var isWindowFullScreen = false
 
     var body: some View {
         WithPerceptionTracking {
-            splitView
+            let isCovered = router.isNowPlayingPresented
+            splitView(isCovered: isCovered)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                     placement.windowChanged(to: frame, in: presentation)
                 }
                 .nowPlayingPresentation(presentation)
+                .windowToolbarFullScreenVisibility(.onHover)
+                .background {
+                    HostWindowReader { window in
+                        // The reader can be called during a SwiftUI update.
+                        Task { @MainActor in
+                            guard router.isNowPlayingPresented == isCovered else { return }
+                            updateWindowChrome(window, isCovered: isCovered)
+                        }
+                    }
+                }
+                .onReceive(
+                    NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)
+                        .merge(with: NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification))
+                ) { notification in
+                    guard let window = notification.object as? NSWindow,
+                          window.identifier?.rawValue.hasPrefix(MacWindowID.main) == true else { return }
+                    updateWindowChrome(window, isCovered: isCovered)
+                }
                 .modifier(MacShellObservers(storedSection: $storedSection))
                 .globalPresentations(.root)
                 .onAppear {
@@ -45,10 +65,8 @@ struct MacMainView: View {
         }
     }
 
-    private var splitView: some View {
+    private func splitView(isCovered: Bool) -> some View {
         WithPerceptionTracking {
-            // The window's toolbar stays above the full-window player.
-            let isCovered = router.isNowPlayingPresented
             let canGoBack = router.canGoBack
             NavigationSplitView(columnVisibility: .constant(.all)) {
                 MacSidebar()
@@ -75,8 +93,10 @@ struct MacMainView: View {
             }
             .toolbar {
                 if isCovered {
-                    ToolbarItem(placement: .navigation) { MacCloseNowPlayingButton() }
-                        .appHideSharedBackground()
+                    if !isWindowFullScreen {
+                        ToolbarItem(placement: .navigation) { MacCloseNowPlayingButton() }
+                            .appHideSharedBackground()
+                    }
                 } else if canGoBack {
                     ToolbarItem(placement: .navigation) { MacBackButton() }
                 }
@@ -84,6 +104,14 @@ struct MacMainView: View {
             .toolbar(removing: .title)
             .toolbarBackgroundVisibility(Self.toolbarBackground(isCovered: isCovered), for: .windowToolbar)
         }
+    }
+
+    private func updateWindowChrome(_ window: NSWindow, isCovered: Bool) {
+        let isFullScreen = window.styleMask.contains(.fullScreen)
+        if isWindowFullScreen != isFullScreen { isWindowFullScreen = isFullScreen }
+        // Keep the native title bar available for the system's hover reveal.
+        let style: NSWindow.ToolbarStyle = isFullScreen && isCovered ? .unifiedCompact : .unified
+        if window.toolbarStyle != style { window.toolbarStyle = style }
     }
 
     /// Pages scroll under the toolbar's items, as they do on the iPad. Without

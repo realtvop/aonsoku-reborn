@@ -31,7 +31,7 @@ struct MacStackPage: ViewModifier {
     func body(content: Content) -> some View {
         content
             .navigationBarBackButtonHidden(true)
-            .toolbar {
+            .appPageToolbar {
                 ToolbarItem(placement: .navigation) { Spacer() }
             }
     }
