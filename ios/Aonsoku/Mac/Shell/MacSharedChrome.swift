@@ -206,8 +206,6 @@ private struct MacPageHeading: ViewModifier {
     /// Leading clearance while the split view lays out the detail column.
     private static let windowControlsEnd: CGFloat = 132
     private static let backButtonWidth: CGFloat = 38
-    /// What Forward adds beside Back.
-    private static let forwardButtonWidth: CGFloat = 36
     /// A page's filter field, and each button beside it.
     private static let filterFieldWidth: CGFloat = 220
     private static let trailingItemWidth: CGFloat = 48
@@ -298,11 +296,8 @@ private struct MacPageHeading: ViewModifier {
     /// On the page's margin, past the toolbar's leading items.
     private func leading(columnLeading: CGFloat) -> CGFloat {
         var itemsEnd = max(columnLeading, Self.windowControlsEnd)
-        if router.canGoBack || router.canGoForward {
+        if router.canGoBack {
             itemsEnd += 7 + Self.backButtonWidth
-        }
-        if router.canGoForward {
-            itemsEnd += Self.forwardButtonWidth
         }
         return max(columnLeading + Layout.margin(sizeClass), itemsEnd + 12)
     }

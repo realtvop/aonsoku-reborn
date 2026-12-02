@@ -50,7 +50,6 @@ struct MacMainView: View {
             // The window's toolbar stays above the full-window player.
             let isCovered = router.isNowPlayingPresented
             let canGoBack = router.canGoBack
-            let canGoForward = router.canGoForward
             NavigationSplitView(columnVisibility: .constant(.all)) {
                 MacSidebar()
                     // The column only takes the width when it is set last.
@@ -78,13 +77,8 @@ struct MacMainView: View {
                 if isCovered {
                     ToolbarItem(placement: .navigation) { MacCloseNowPlayingButton() }
                         .appHideSharedBackground()
-                } else if canGoBack || canGoForward {
-                    // Forward shows only while Back left a page, beside Back.
-                    ToolbarItemGroup(placement: .navigation) {
-                        MacBackButton()
-                            .disabled(!canGoBack)
-                        if canGoForward { MacForwardButton() }
-                    }
+                } else if canGoBack {
+                    ToolbarItem(placement: .navigation) { MacBackButton() }
                 }
             }
             .toolbar(removing: .title)
@@ -295,24 +289,6 @@ private struct MacBackButton: View {
                 router.goBack()
             } label: {
                 Label(label, systemImage: "chevron.backward")
-            }
-            .help(label)
-        }
-    }
-}
-
-/// Opens again the page Back left in the selected section.
-private struct MacForwardButton: View {
-    @Environment(Router.self) private var router
-    @Environment(Localizer.self) private var t
-
-    var body: some View {
-        WithPerceptionTracking {
-            let label = t("native.mac.navigation.forward")
-            Button {
-                router.goForward()
-            } label: {
-                Label(label, systemImage: "chevron.forward")
             }
             .help(label)
         }

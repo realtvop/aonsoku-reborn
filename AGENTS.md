@@ -598,9 +598,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   section only, since SwiftUI also empties the path of a stack it takes down.
   `Mac/Shell/MacMainView` is a `NavigationSplitView` of
   `MacSidebar` and the selected section's `NavigationStack` (system Back hidden
-  by `appStackPage`, Back in the toolbar while the section has a previous page,
-  and Forward beside it while the section has pages Back left, which the router
-  keeps until another page opens), under the shared `nowPlayingPresentation`.
+  by `appStackPage`), under the shared `nowPlayingPresentation`. The toolbar
+  shows Back while the section has a previous page. Forward is available in
+  the View menu and via ⌘] while the section has pages Back left.
   The sidebar stays open and users can resize it from 200 to 320 points. The
   toolbar and View menu omit the sidebar toggle, and AppKit disallows collapse
   by divider or window resize.
