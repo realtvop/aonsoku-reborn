@@ -194,6 +194,20 @@ enum MacSnapshotScript {
             await favorites.setFavorite(songIds: Array(liked), isFavorite: true)
             driver.note("liked again: favorites \(favorites.songIds.count)")
         },
+        // The list layouts start their rows at the page's margin, as the
+        // Artists list does.
+        .init(name: "albums-list") { driver in
+            UserDefaults.standard.set(CollectionLayout.list.rawValue, forKey: AlbumListPreference.layoutKey)
+            await driver.select(.albums)
+        },
+        .init(name: "playlists-list") { driver in
+            UserDefaults.standard.set(CollectionLayout.list.rawValue, forKey: "library.playlists.layout.v1")
+            await driver.select(.playlists)
+        },
+        .init(name: "list-layouts-reset", captures: false) { _ in
+            UserDefaults.standard.removeObject(forKey: AlbumListPreference.layoutKey)
+            UserDefaults.standard.removeObject(forKey: "library.playlists.layout.v1")
+        },
         .init(name: "genres") { driver in
             await driver.select(.genres)
         },

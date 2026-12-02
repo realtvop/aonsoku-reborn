@@ -108,7 +108,7 @@ struct PlaylistsListView: View {
             }
         }
         .padSidebarPageHeading(t("sidebar.playlists"), keepsTitle: true)
-        .listStyle(.plain)
+        .appPlainListStyle()
     }
 
     /// Tiles on a wide page and rows on a phone, until the user picks.

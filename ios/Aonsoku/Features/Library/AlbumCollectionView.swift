@@ -99,7 +99,7 @@ struct AlbumCollectionView<Empty: View>: View {
             }
         }
         .padSidebarPageHeading(pageTitle, trailingItems: trailingItems, keepsTitle: true)
-        .listStyle(.plain)
+        .appPlainListStyle()
     }
 
     private func albumRow(_ album: Album) -> some View {

@@ -655,6 +655,17 @@ extension AppList where Selection == Never {
 }
 
 extension View {
+    /// A plain list whose rows start at the page's margins: on a Mac they
+    /// leave out the side margin AppKit's plain list adds.
+    func appPlainListStyle() -> some View {
+        #if os(macOS)
+        listStyle(.plain)
+            .environment(\.appListHorizontalInset, AppMetrics.macPlainListSideMargin)
+        #else
+        listStyle(.plain)
+        #endif
+    }
+
     /// Brings the Mac's rounded selection in to the page's row margins.
     func appSelectableListStyle() -> some View {
         #if os(macOS)
@@ -714,6 +725,8 @@ enum AppMetrics {
     /// this far in from its sides, and the first one 10 points below its top.
     static let macInsetListSideMargin: CGFloat = 16
     static let macInsetListTopMargin: CGFloat = 10
+    /// What AppKit's plain list style adds on each side of its rows.
+    static let macPlainListSideMargin: CGFloat = 8
     static let macSongRowContentInset: CGFloat = 6
     static var macSongRowInsets: EdgeInsets {
         EdgeInsets(top: 0, leading: macSongRowContentInset, bottom: 0, trailing: macSongRowContentInset)
