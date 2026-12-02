@@ -683,8 +683,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   with iOS. Other library, search and playlist picker
   rows use 34pt thumbnails. Album, playlist and artist tiles show a play
   button on hover (`appHoverPlayButton`), and
-  horizontal shelves get hover paging buttons (`appShelfPaging`), since a mouse
-  wheel scrolls only vertically. Shelves do not snap on a Mac (`appShelfSnapping`):
+  horizontal shelves and Home's featured carousel get hover paging buttons
+  (`appShelfPaging`, `AppCarousel`), since a mouse wheel scrolls only vertically;
+  the carousel does not advance by itself while the pointer is over it. Shelves do not snap on a Mac (`appShelfSnapping`):
   in macOS 27 one inside a `List` that snaps and was paged by code crashes when its
   page goes away.
   Home's featured carousel does snap (`AppCarousel`), but on a Mac its scroll view

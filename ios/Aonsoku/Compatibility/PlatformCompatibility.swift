@@ -303,6 +303,7 @@ struct AppCarousel<Card: View>: View {
         pages(spacing: 0, cardPadding: margin / 2)
             .appHorizontalScrollMargins(hairline)
             .padding(.horizontal, margin / 2 - hairline)
+            .modifier(CarouselPaging(pageCount: pageCount, selection: $selection))
         #else
         pages(spacing: margin, cardPadding: 0)
             .appHorizontalScrollMargins(margin)
@@ -871,13 +872,58 @@ private struct ShelfPaging: ViewModifier {
     }
 
     private func pageButton(_ direction: CGFloat, systemImage: String, label: String) -> some View {
-        Button {
+        PageButton(systemImage: systemImage, label: label) {
             let maximum = max(metrics.content - metrics.viewport, 0)
             let target = min(max(metrics.offset + direction * metrics.viewport * 0.85, 0), maximum)
             withAnimation(.smooth(duration: 0.4)) {
                 position.scrollTo(x: target)
             }
-        } label: {
+        }
+        .padding(.horizontal, 6)
+    }
+}
+
+/// The shelves' paging buttons, where theirs are, for a carousel: they step
+/// it a card at a time.
+private struct CarouselPaging: ViewModifier {
+    let pageCount: Int
+    @Binding var selection: Int?
+
+    @State private var isHovered = false
+
+    @Environment(Localizer.self) private var t
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .leading) {
+                if isHovered, let selection, selection > 0 {
+                    PageButton(systemImage: "chevron.backward", label: t("navigation.back")) { step(-1) }
+                        .padding(.horizontal, 6)
+                }
+            }
+            .overlay(alignment: .trailing) {
+                if isHovered, let selection, selection < pageCount - 1 {
+                    PageButton(systemImage: "chevron.forward", label: t("native.mac.navigation.forward")) { step(1) }
+                        .padding(.horizontal, 6)
+                }
+            }
+            .onHover { isHovered = $0 }
+    }
+
+    private func step(_ direction: Int) {
+        withAnimation(.smooth(duration: 0.6)) {
+            selection = min(max((selection ?? 0) + direction, 0), pageCount - 1)
+        }
+    }
+}
+
+private struct PageButton: View {
+    let systemImage: String
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: 14, weight: .bold))
                 .frame(width: 30, height: 30)
@@ -886,7 +932,6 @@ private struct ShelfPaging: ViewModifier {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 6)
         .help(label)
         .accessibilityLabel(label)
     }

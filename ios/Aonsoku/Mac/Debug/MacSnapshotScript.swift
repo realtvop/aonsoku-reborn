@@ -31,6 +31,34 @@ enum MacSnapshotScript {
         .init(name: "home-scrolled-away") { driver in
             driver.scrollPage(to: 300)
         },
+        // The pointer over the featured card brings out its paging buttons.
+        // Next shows the second album; back twice crosses the seam to the
+        // last, and forward twice crosses it again to the second. The pointer
+        // goes back to where it was.
+        .init(name: "home-paging", captures: false) { driver in
+            driver.scrollPage(to: 0)
+            try? await Task.sleep(for: .seconds(1))
+            guard let window = driver.mainWindow else { return driver.note("no window") }
+            let pointer = NSEvent.mouseLocation
+            func point(_ x: CGFloat, _ y: CGFloat) -> NSPoint {
+                window.convertPoint(toScreen: NSPoint(x: x, y: window.frame.height - y))
+            }
+            driver.movePointer(to: point(700, 180))
+            try? await Task.sleep(for: .seconds(1))
+            driver.capture("home-paging")
+            let previous = CGPoint(x: 252, y: 185), next = CGPoint(x: 1259, y: 185)
+            for (label, steps) in [("next", [next]), ("wrap", [previous, previous]), ("seam", [next, next])] {
+                for step in steps {
+                    driver.movePointer(to: point(step.x, step.y))
+                    driver.click(at: step)
+                    try? await Task.sleep(for: .seconds(1.5))
+                }
+                driver.notePath()
+                driver.capture("home-paging-\(label)")
+            }
+            driver.movePointer(to: pointer)
+            try? await Task.sleep(for: .milliseconds(500))
+        },
         .init(name: "albums") { driver in
             await driver.select(.albums)
         },
