@@ -635,9 +635,49 @@ nonisolated private struct PlayerSurfaceMenu: ViewModifier, Animatable {
                     case .nowPlaying: NowPlayingMenuItems()
                     }
                 }
+            } preview: {
+                if menu != nil { PlayerMenuPreview() }
             }
             .offset(x: frame.minX, y: frame.minY)
             .frame(width: viewportSize.width, height: viewportSize.height, alignment: .topLeading)
+    }
+}
+
+private struct PlayerMenuPreview: View {
+    @Environment(PlayerStore.self) private var player
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            HStack(spacing: 12) {
+                PlayerArtwork(cornerRadius: 8, size: .large)
+                    .frame(width: 72, height: 72)
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(NowPlayingText.title(player, t))
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(2)
+                    if let subtitle = NowPlayingText.subtitle(player, t) {
+                        metadata(subtitle)
+                    }
+                    if let album = player.currentSong?.album, !album.isEmpty {
+                        metadata(album)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(12)
+            .frame(width: 272)
+            .background(Color(uiColor: .secondarySystemBackground))
+        }
+    }
+
+    private func metadata(_ value: String) -> some View {
+        Text(value)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
     }
 }
 
