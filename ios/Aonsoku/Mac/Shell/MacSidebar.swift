@@ -204,14 +204,13 @@ private struct SidebarPlaylistRow: View {
                         cornerRadius: Layout.rowArtworkRadius
                     )
                     .frame(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
-                } else if let cover = playlist.coverArt {
+                } else {
+                    // A nil cover draws the same placeholder tile as the other rows.
                     ArtworkImage(
-                        id: cover, size: .small,
+                        id: playlist.coverArt, size: .small,
                         cornerRadius: Layout.rowArtworkRadius, placeholder: "music.note.list"
                     )
                     .frame(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
-                } else {
-                    Image(systemName: "music.note.list")
                 }
             }
             .listItemTint(.monochrome)
