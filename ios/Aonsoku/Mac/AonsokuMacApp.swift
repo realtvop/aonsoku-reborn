@@ -58,7 +58,9 @@ struct AonsokuMacApp: App {
                 MacSettingsView()
             }
         }
-        .windowResizability(.contentMinSize)
+        // Bounded by the panes' width range, so a wider saved frame cannot
+        // leave the capped panes centered between empty margins.
+        .windowResizability(.contentSize)
 
         Window(app.localizer("native.mac.menu.about"), id: MacWindowID.about) {
             MacSettingsSceneRoot(app: app, router: router) {
