@@ -43,15 +43,19 @@ struct MacSidebar: View {
                     Button {
                         router.present(.createPlaylist(songs: []))
                     } label: {
-                        Label(t("options.playlist.create"), systemImage: "plus")
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(.rect)
+                        Label {
+                            Text(t("options.playlist.create"))
+                        } icon: {
+                            Image(systemName: "plus").themeForeground(.primary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
-                    .listItemTint(.monochrome)
                 }
             }
             .listStyle(.sidebar)
+            .tint(nil)
             .background { MacSidebarReclick { router.popToRoot() }.allowsHitTesting(false) }
             .appSafeAreaBar(edge: .bottom) {
                 VStack(spacing: 0) {
@@ -68,9 +72,16 @@ struct MacSidebar: View {
     }
 
     private func row(_ section: SidebarSection, _ title: String, systemImage: String) -> some View {
-        Label(title, systemImage: systemImage)
-            .listItemTint(.monochrome)
-            .tag(section)
+        Label {
+            Text(title)
+        } icon: {
+            if router.section == section {
+                Image(systemName: systemImage)
+            } else {
+                Image(systemName: systemImage).themeForeground(.primary)
+            }
+        }
+        .tag(section)
     }
 
     // MARK: Library
@@ -118,7 +129,7 @@ struct MacSidebar: View {
                     } label: {
                         Group {
                             if isShown {
-                                Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint)
+                                Image(systemName: "checkmark.circle.fill").themeForeground(.primary)
                             } else {
                                 Image(systemName: "circle").themeForeground(.mutedForeground)
                             }
@@ -129,14 +140,17 @@ struct MacSidebar: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(t(category.titleKey))
                     .accessibilityAddTraits(isShown ? .isSelected : [])
-                    Label(t(category.titleKey), systemImage: category.symbol)
-                        .accessibilityHidden(true)
+                    Label {
+                        Text(t(category.titleKey))
+                    } icon: {
+                        Image(systemName: category.symbol).themeForeground(.primary)
+                    }
+                    .accessibilityHidden(true)
                     Spacer(minLength: 0)
                     Image(systemName: "line.3.horizontal")
                         .themeForeground(.mutedForeground)
                         .accessibilityHidden(true)
                 }
-                .listItemTint(.monochrome)
             }
         }
         .onMove { source, destination in
@@ -213,7 +227,6 @@ private struct SidebarPlaylistRow: View {
                     .frame(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
                 }
             }
-            .listItemTint(.monochrome)
             .tag(SidebarSection.playlist(id: playlist.id))
             .contextMenu { PlaylistMenuItems(playlist: playlist) }
             .dropDestination(for: MacSongTransfer.self) { items, _ in
