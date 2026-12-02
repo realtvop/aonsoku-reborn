@@ -164,8 +164,8 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Fades the page out under the toolbar's items. The window's toolbar never
-    /// shows titles.
+    /// Fades the page out under the toolbar's items. The window's toolbar has no
+    /// title of its own; a detail page shows its name there once it scrolls.
     func padTransparentNavigationChrome(suppressesTitle: Bool = false) -> some View {
         appSoftScrollEdgeEffect(for: .top)
     }
@@ -198,6 +198,7 @@ private struct MacPageHeading: ViewModifier {
     @Environment(Router.self) private var router
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.themeContext) private var theme
+    @Environment(\.pageSubtitle) private var pageSubtitle
     @State private var scrollDistance: CGFloat = 0
 
     /// The height of the window's unified toolbar.
@@ -205,6 +206,8 @@ private struct MacPageHeading: ViewModifier {
     /// Leading clearance while the split view lays out the detail column.
     private static let windowControlsEnd: CGFloat = 132
     private static let backButtonWidth: CGFloat = 38
+    /// What Forward adds beside Back.
+    private static let forwardButtonWidth: CGFloat = 36
     /// A page's filter field, and each button beside it.
     private static let filterFieldWidth: CGFloat = 220
     private static let trailingItemWidth: CGFloat = 48
@@ -233,28 +236,48 @@ private struct MacPageHeading: ViewModifier {
                 let frame = geometry.frame(in: .global)
                 let height = Self.toolbarHeight
                 ZStack(alignment: .topLeading) {
-                    if scrollDistance > 0, !Self.fadesUnderToolbar {
+                    // The system's edge effect leaves a kept title on bare
+                    // artwork, so it gets the fade on macOS 26 too.
+                    if scrollDistance > 0, keepsTitle || !Self.fadesUnderToolbar {
                         let page = ThemeColor.page.color(in: theme.palette)
-                        LinearGradient(colors: [page.opacity(0.85), page.opacity(0)], startPoint: .top, endPoint: .bottom)
-                            .frame(height: height)
-                            .accessibilityHidden(true)
+                        LinearGradient(
+                            stops: [
+                                Gradient.Stop(color: page.opacity(0.95), location: 0),
+                                Gradient.Stop(color: page.opacity(0.85), location: 0.6),
+                                Gradient.Stop(color: page.opacity(0), location: 1),
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: height)
+                        .opacity(min(1, scrollDistance / height))
+                        .accessibilityHidden(true)
                     }
                     let leadingPadding = leading(columnLeading: frame.minX) - frame.minX
                     let trailingPadding = Self.filterFieldWidth + CGFloat(trailingItems) * Self.trailingItemWidth
                     if scrollDistance < height {
-                        Text(title)
-                            .displayFont(.largeTitle)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.5)
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .frame(height: height, alignment: .leading)
-                            .padding(.leading, leadingPadding)
-                            .padding(.trailing, trailingPadding)
-                            .offset(y: -scrollDistance)
-                            .frame(height: height, alignment: .topLeading)
-                            .clipped()
-                            .accessibilityAddTraits(.isHeader)
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(title)
+                                .displayFont(.largeTitle)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.5)
+                                .multilineTextAlignment(.leading)
+                            if !pageSubtitle.isEmpty {
+                                Text(pageSubtitle)
+                                    .font(.title3)
+                                    .themeForeground(.mutedForeground)
+                                    .lineLimit(1)
+                                    .fixedSize()
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(height: height, alignment: .leading)
+                        .padding(.leading, leadingPadding)
+                        .padding(.trailing, trailingPadding)
+                        .offset(y: -scrollDistance)
+                        .frame(height: height, alignment: .topLeading)
+                        .clipped()
+                        .accessibilityAddTraits(.isHeader)
                     } else if keepsTitle {
                         Text(title)
                             .displayFont(.inline)
@@ -275,8 +298,11 @@ private struct MacPageHeading: ViewModifier {
     /// On the page's margin, past the toolbar's leading items.
     private func leading(columnLeading: CGFloat) -> CGFloat {
         var itemsEnd = max(columnLeading, Self.windowControlsEnd)
-        if router.canGoBack {
+        if router.canGoBack || router.canGoForward {
             itemsEnd += 7 + Self.backButtonWidth
+        }
+        if router.canGoForward {
+            itemsEnd += Self.forwardButtonWidth
         }
         return max(columnLeading + Layout.margin(sizeClass), itemsEnd + 12)
     }

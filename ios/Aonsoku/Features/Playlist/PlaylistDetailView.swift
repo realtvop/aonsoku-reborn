@@ -16,6 +16,8 @@ struct PlaylistDetailView: View {
     @State private var isDescriptionExpanded = false
     @State private var headerHeight: CGFloat = 360
     @State private var selection = Set<SongRowTag>()
+    /// Favorite songs Delete is about to unlike, until the user confirms.
+    @State private var pendingUnlike: [String]?
     #if os(macOS)
     @AppStorage("mac.playlist.columns.v1") private var storedSongColumns = Data()
     @State private var songListWidth: CGFloat = 0
@@ -126,6 +128,18 @@ struct PlaylistDetailView: View {
                 playFirst(of: tags)
             }
             .appDeleteCommand(perform: deleteSelectionAction)
+            .alert(
+                t("playlist.form.removeSong.title", count: pendingUnlike?.count ?? 1),
+                isPresented: isConfirmingUnlike,
+                presenting: pendingUnlike
+            ) { ids in
+                Button(t("options.unlike"), role: .destructive) {
+                    pendingUnlike = nil
+                    selection.removeAll()
+                    Task { await favorites.setFavorite(songIds: ids, isFavorite: false) }
+                }
+                Button(t("generic.cancel"), role: .cancel) {}
+            }
             .overlay {
                 WithPerceptionTracking {
                     if playlist == nil {
@@ -187,14 +201,18 @@ struct PlaylistDetailView: View {
         if isEditable {
             return { router.playlistSongRemoval = removal(selection) }
         }
+        // Asks first, as removing songs from a playlist does.
         if isFavorites {
-            return {
-                let ids = selectedSongs(selection).map(\.id)
-                selection.removeAll()
-                Task { await favorites.setFavorite(songIds: ids, isFavorite: false) }
-            }
+            return { pendingUnlike = selectedSongs(selection).map(\.id) }
         }
         return nil
+    }
+
+    private var isConfirmingUnlike: Binding<Bool> {
+        Binding(
+            get: { pendingUnlike != nil },
+            set: { if !$0 { pendingUnlike = nil } }
+        )
     }
 
     // MARK: - Header

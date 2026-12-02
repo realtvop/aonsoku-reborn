@@ -113,7 +113,7 @@ struct PagedArtistList<Empty: View>: View {
                 }
             }
             .padSidebarPageHeading(pageTitle, keepsTitle: true)
-            .listStyle(.plain)
+            .appPlainListStyle()
             .letterIndex(rows)
             .pagedStates(collection) { empty }
             .refreshable { await collection.refresh() }
@@ -136,7 +136,7 @@ struct ArtistRow: View {
     var body: some View {
         WithPerceptionTracking {
             let artworkSize = AppMetrics.rowArtwork()
-            NavigationLink(value: AppRoute.artist(id: artist.id, name: artist.name)) {
+            AppNavigationLink(route: .artist(id: artist.id, name: artist.name)) {
                 HStack(spacing: 12) {
                     ArtworkImage(id: artist.coverArt, size: .small, isCircular: true, placeholder: "music.mic")
                         .frame(width: artworkSize, height: artworkSize)
@@ -153,6 +153,9 @@ struct ArtistRow: View {
                     }
                 }
             }
+            #if os(macOS)
+            .buttonStyle(.plain)
+            #endif
             .listRowSeparator(.hidden)
             .compactRowInsets()
             .contextMenu {

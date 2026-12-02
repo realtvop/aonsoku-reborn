@@ -11,6 +11,7 @@ struct SearchView: View {
     @State private var results: SearchResults?
     @State private var phase = LoadPhase.idle
     @State private var selection = Set<SongRowTag>()
+    @FocusState private var resultsFocused: Bool
 
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
@@ -39,7 +40,8 @@ struct SearchView: View {
                 usesFullWidthSearchBar: usesFullWidthSearchBar,
                 text: $router.searchText,
                 title: t("sidebar.miniSearch"),
-                prompt: t("command.inputPlaceholder")
+                prompt: t("command.inputPlaceholder"),
+                onMoveDown: moveIntoResults
             ) {
                 router.submitSearch()
             })
@@ -51,6 +53,7 @@ struct SearchView: View {
             .appOnChange(of: router.searchSubmissions) {
                 query = trimmedText
             }
+            .onAppear(perform: resumeSearch)
             .task(id: trimmedText) {
                 // Waits for typing to pause; clearing the field is immediate.
                 guard !trimmedText.isEmpty else {
@@ -64,11 +67,33 @@ struct SearchView: View {
             .task(id: query) {
                 await search()
             }
+            // Rows go by their position, so they are other songs now.
+            .appOnChange(of: query) { selection.removeAll() }
         }
     }
 
     private var trimmedText: String {
         router.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Down Arrow in the field selects the first song and moves the keyboard to the list.
+    private func moveIntoResults() {
+        guard let results, !results.songs.isEmpty else { return }
+        selection = [SongRowTag(position: 0)]
+        resultsFocused = true
+    }
+
+    /// The page is built anew when it opens again, as a Mac section is, but
+    /// the field's text stays in the router: its search starts at once,
+    /// showing the last results meanwhile, rather than the genres for a
+    /// typing pause.
+    private func resumeSearch() {
+        guard query.isEmpty, Self.isSearchable(trimmedText) else { return }
+        query = trimmedText
+        if let last = router.lastSearch, last.query == query {
+            results = last.results
+            phase = .loaded
+        }
     }
 
     /// Searches start at three bytes, as on the web, so a single CJK
@@ -83,34 +108,35 @@ struct SearchView: View {
                 // Artists first, as in Apple Music: a name usually means
                 // the artist.
                 if !results.artists.isEmpty {
-                    Section {
+                    resultsSection(t("sidebar.artists"), isFirst: true) {
                         ForEach(results.artists) { artist in
                             WithPerceptionTracking {
                                 ArtistRow(artist: artist)
                                     .themedRow(plain: true)
                             }
                         }
-                    } header: {
-                        resultsHeader(t("sidebar.artists"))
                     }
                 }
                 if !results.albums.isEmpty {
-                    Section {
+                    resultsSection(
+                        t("sidebar.albums"),
+                        route: .albums(AlbumListQuery(filter: .search(query))),
+                        isFirst: results.artists.isEmpty
+                    ) {
                         ForEach(results.albums) { album in
                             WithPerceptionTracking {
                                 AlbumRow(album: album, namesKind: true)
                                     .themedRow(plain: true)
                             }
                         }
-                    } header: {
-                        resultsHeader(
-                            t("sidebar.albums"),
-                            route: .albums(AlbumListQuery(filter: .search(query)))
-                        )
                     }
                 }
                 if !results.songs.isEmpty {
-                    Section {
+                    resultsSection(
+                        t("sidebar.songs"),
+                        route: .songs(SongListQuery(search: query)),
+                        isFirst: results.artists.isEmpty && results.albums.isEmpty
+                    ) {
                         ForEach(Array(results.songs.enumerated()), id: \.element.id) { index, song in
                             WithPerceptionTracking {
                                 let tag = SongRowTag(position: index)
@@ -124,13 +150,16 @@ struct SearchView: View {
                                     .tag(tag)
                             }
                         }
-                    } header: {
-                        resultsHeader(t("sidebar.songs"), route: .songs(SongListQuery(search: query)))
                     }
                 }
             }
         }
         .appSelectableListStyle()
+        #if os(macOS)
+        // Captions are rows here, only as tall as their text.
+        .environment(\.defaultMinListRowHeight, 0)
+        .focused($resultsFocused)
+        #endif
         .appSelectionMenu(forSelectionType: SongRowTag.self) { tags in
             SongSelectionMenuItems(songs: selectedSongs(tags)) { playSelection(tags) }
         } primaryAction: { tags in
@@ -144,10 +173,39 @@ struct SearchView: View {
         }
     }
 
+    /// One kind of result under its caption. A Mac list floats a section's
+    /// header as a group row, pinned under the field with a hairline below
+    /// it, so there the caption is a row of its own that scrolls with the
+    /// results, as the web's does.
+    @ViewBuilder
+    private func resultsSection<Rows: View>(
+        _ title: String,
+        route: AppRoute? = nil,
+        isFirst: Bool,
+        @ViewBuilder rows: () -> Rows
+    ) -> some View {
+        #if os(macOS)
+        resultsHeader(title, route: route)
+            .padding(.top, isFirst ? 0 : 24)
+            .padding(.bottom, 6)
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            .selectionDisabled()
+        rows()
+        #else
+        Section {
+            rows()
+        } header: {
+            resultsHeader(title, route: route)
+        }
+        #endif
+    }
+
     private func resultsHeader(_ title: String, route: AppRoute? = nil) -> some View {
         Group {
             if let route {
-                NavigationLink(value: route) {
+                AppNavigationLink(route: route) {
                     TitleDisclosureLabel {
                         Text(title)
                             .textCase(.uppercase)
@@ -165,6 +223,10 @@ struct SearchView: View {
             }
         }
         .textCase(nil)
+        #if os(macOS)
+        // In line with the search field and the rows' covers.
+        .pageMargins()
+        #endif
     }
 
     private func selectedSongs(_ tags: Set<SongRowTag>) -> [Song] {
@@ -196,6 +258,7 @@ struct SearchView: View {
             guard !Task.isCancelled else { return }
             results = found
             phase = .loaded
+            router.lastSearch = (query, found)
         } catch {
             guard !Task.isCancelled, !(error is CancellationError) else { return }
             results = nil
@@ -268,13 +331,29 @@ private struct SongResultRow: View {
     var isSelected = false
 
     @Environment(PlayerStore.self) private var player
+    #if os(macOS)
+    @State private var width: CGFloat = 0
+    #endif
 
     var body: some View {
         WithPerceptionTracking {
-            SongRow(song: song, isFirst: isFirst, isLast: isLast, isSelected: isSelected) {
+            SongRow(song: song, layout: layout, isFirst: isFirst, isLast: isLast, isSelected: isSelected) {
                 player.play(song: song)
             }
+            #if os(macOS)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+            #endif
         }
+    }
+
+    /// On a wide Mac window the album shows beside the title, as in the Songs list.
+    private var layout: SongRowLayout {
+        #if os(macOS)
+        guard width >= 640 else { return .stacked }
+        return .columns(artistWidth: (width * 0.22).rounded())
+        #else
+        return .stacked
+        #endif
     }
 }
 
@@ -286,6 +365,7 @@ private struct SearchNavigationChrome: ViewModifier {
     @Binding var text: String
     let title: String
     let prompt: String
+    var onMoveDown: (() -> Void)?
     let onSubmit: () -> Void
 
     #if os(iOS)
@@ -307,24 +387,40 @@ private struct SearchNavigationChrome: ViewModifier {
         if usesFullWidthSearchBar {
             WithPerceptionTracking {
                 let usesSidebarHeader = self.usesSidebarHeader
-                let page = content.appSafeAreaBar(edge: .top) {
-                    FullWidthSearchBar(
-                        text: $text, prompt: prompt, takesFocusRequests: true,
-                        toolbarRowHeight: usesSidebarHeader ? Self.sidebarToolbarRowHeight : nil,
-                        onSubmit: onSubmit
-                    )
-                }
+                let page = stable(content)
+                    .appSafeAreaBar(edge: .top) {
+                        FullWidthSearchBar(
+                            text: $text, prompt: prompt, takesFocusRequests: true,
+                            toolbarRowHeight: usesSidebarHeader ? Self.sidebarToolbarRowHeight : nil,
+                            onSubmit: onSubmit, onMoveDown: onMoveDown
+                        )
+                    }
                 #if os(iOS)
                 page.padListNavigationChrome(
                     title, displayMode: .inline,
                     navigationBarVisibility: usesSidebarHeader ? .hidden : .visible
                 )
                 #else
-                page.padListNavigationChrome(title, displayMode: .inline)
+                // The toolbar shows no titles, so the heading goes in its
+                // band as on the other sidebar pages. The iPad's bar shows it.
+                page.padSidebarPageHeading(title, trailingItems: 0, keepsTitle: true)
+                    .padListNavigationChrome(title, displayMode: .inline)
                 #endif
             }
         } else {
             content.padListNavigationChrome(title)
         }
+    }
+
+    /// On the Mac, a bar attached straight to the page is rebuilt whenever
+    /// the results replace the genres or the other way round, so typing
+    /// loses the cursor. A stack around the page keeps the field.
+    @ViewBuilder
+    private func stable(_ content: Content) -> some View {
+        #if os(macOS)
+        VStack(spacing: 0) { content }
+        #else
+        content
+        #endif
     }
 }

@@ -43,6 +43,12 @@ struct AddToPlaylistView: View {
                     .listStyle(.plain)
                     #if os(macOS)
                     .alternatingRowBackgrounds(.disabled)
+                    // The rows take the compact margin, the sheet's edge where its
+                    // search field is, though the sheet's size class is regular.
+                    .environment(
+                        \.appListHorizontalInset,
+                        Layout.margin(.regular) - Layout.margin(.compact) + AppMetrics.macPlainListSideMargin
+                    )
                     #endif
                     .scrollDismissesKeyboard(.interactively)
                     .disabled(addingTo != nil)

@@ -3,8 +3,9 @@ import Perception
 import SwiftUI
 
 /// The Mac window's sidebar, laid out as the iPad's: Search and Home, the
-/// Library categories in the user's order, the playlists, and at the bottom
-/// the account, with the library sync's progress above it while it runs.
+/// Library categories in the user's order, All Playlists and the playlists,
+/// and at the bottom the account, with the library sync's progress above it
+/// while it runs.
 struct MacSidebar: View {
     static let widths: ClosedRange<CGFloat> = 200...320
 
@@ -31,6 +32,9 @@ struct MacSidebar: View {
                 }
                 .collapsible(false)
                 Section(t("sidebar.playlists")) {
+                    // Every playlist as tiles, with their search and order, as
+                    // Apple Music's All Playlists.
+                    row(.playlists, t("native.mac.sidebar.allPlaylists"), systemImage: "square.grid.2x2")
                     ForEach([Playlist.favoritesSummary(favorites: favorites, t: t)] + playlists.playlists) { playlist in
                         WithPerceptionTracking {
                             SidebarPlaylistRow(playlist: playlist)
@@ -48,6 +52,7 @@ struct MacSidebar: View {
                 }
             }
             .listStyle(.sidebar)
+            .background { MacSidebarReclick { router.popToRoot() }.allowsHitTesting(false) }
             .appSafeAreaBar(edge: .bottom) {
                 VStack(spacing: 0) {
                     SidebarSyncFooter()
@@ -151,7 +156,8 @@ struct MacSidebar: View {
         return content.isHidden(category)
     }
 
-    /// Clicking a row selects its section.
+    /// Clicking a row selects its section; clicking the selected one again
+    /// returns it to its root (`MacSidebarReclick`).
     private var selection: Binding<SidebarSection?> {
         Binding(
             get: { router.section },
@@ -198,14 +204,13 @@ private struct SidebarPlaylistRow: View {
                         cornerRadius: Layout.rowArtworkRadius
                     )
                     .frame(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
-                } else if let cover = playlist.coverArt {
+                } else {
+                    // A nil cover draws the same placeholder tile as the other rows.
                     ArtworkImage(
-                        id: cover, size: .small,
+                        id: playlist.coverArt, size: .small,
                         cornerRadius: Layout.rowArtworkRadius, placeholder: "music.note.list"
                     )
                     .frame(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
-                } else {
-                    Image(systemName: "music.note.list")
                 }
             }
             .listItemTint(.monochrome)

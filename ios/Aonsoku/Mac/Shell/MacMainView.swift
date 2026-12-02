@@ -50,6 +50,7 @@ struct MacMainView: View {
             // The window's toolbar stays above the full-window player.
             let isCovered = router.isNowPlayingPresented
             let canGoBack = router.canGoBack
+            let canGoForward = router.canGoForward
             NavigationSplitView(columnVisibility: .constant(.all)) {
                 MacSidebar()
                     // The column only takes the width when it is set last.
@@ -77,8 +78,13 @@ struct MacMainView: View {
                 if isCovered {
                     ToolbarItem(placement: .navigation) { MacCloseNowPlayingButton() }
                         .appHideSharedBackground()
-                } else if canGoBack {
-                    ToolbarItem(placement: .navigation) { MacBackButton() }
+                } else if canGoBack || canGoForward {
+                    // Forward shows only while Back left a page, beside Back.
+                    ToolbarItemGroup(placement: .navigation) {
+                        MacBackButton()
+                            .disabled(!canGoBack)
+                        if canGoForward { MacForwardButton() }
+                    }
                 }
             }
             .toolbar(removing: .title)
@@ -102,25 +108,47 @@ private struct MacSidebarCollapseLock: NSViewRepresentable {
     }
 
     final class SplitViewReader: NSView {
+        private weak var lockedItem: NSSplitViewItem?
+        private var observations: [NSKeyValueObservation] = []
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             keepSidebarOpen()
+            // A new window's split view is set up after this view arrives.
+            DispatchQueue.main.async { [weak self] in self?.keepSidebarOpen() }
         }
 
         func keepSidebarOpen() {
-            guard window != nil else { return }
+            guard window != nil, let sidebar = sidebarItem() else { return }
+            Self.lock(sidebar)
+            guard sidebar !== lockedItem else { return }
+            lockedItem = sidebar
+            // SwiftUI sets the item up again later, as in a window that was
+            // closed and reopened, which allows collapsing once more.
+            let relock: (NSSplitViewItem) -> Void = { item in MainActor.assumeIsolated { Self.lock(item) } }
+            observations = [
+                sidebar.observe(\.canCollapse) { item, _ in relock(item) },
+                sidebar.observe(\.canCollapseFromWindowResize) { item, _ in relock(item) },
+            ]
+        }
+
+        private func sidebarItem() -> NSSplitViewItem? {
             var ancestor = superview
             while let view = ancestor {
                 if let splitView = view as? NSSplitView,
                    let controller = splitView.delegate as? NSSplitViewController,
                    let sidebar = controller.splitViewItems.first(where: { $0.behavior == .sidebar }) {
-                    sidebar.canCollapse = false
-                    sidebar.canCollapseFromWindowResize = false
-                    if sidebar.isCollapsed { sidebar.isCollapsed = false }
-                    return
+                    return sidebar
                 }
                 ancestor = view.superview
             }
+            return nil
+        }
+
+        private static func lock(_ sidebar: NSSplitViewItem) {
+            if sidebar.canCollapse { sidebar.canCollapse = false }
+            if sidebar.canCollapseFromWindowResize { sidebar.canCollapseFromWindowResize = false }
+            if sidebar.isCollapsed { sidebar.isCollapsed = false }
         }
     }
 }
@@ -134,6 +162,8 @@ private struct MacShellObservers: ViewModifier {
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(SettingsStore.self) private var settings
     @Environment(PlayerStore.self) private var player
+
+    @State private var coveredFocus = CoveredFocus()
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
@@ -154,12 +184,34 @@ private struct MacShellObservers: ViewModifier {
                     }
                 }
                 .appOnChange(of: router.isNowPlayingPresented) { _, isPresented in
-                    // The covered page's fields and lists give up the keyboard.
-                    guard isPresented else { return }
-                    NSApp.windows
-                        .first { $0.identifier?.rawValue.hasPrefix(MacWindowID.main) == true }?
-                        .makeFirstResponder(nil)
+                    // The covered page's fields and lists give up the keyboard,
+                    // and the one that had it takes it back when the page shows.
+                    guard let window = NSApp.windows.first(where: {
+                        $0.identifier?.rawValue.hasPrefix(MacWindowID.main) == true
+                    }) else { return }
+                    if isPresented {
+                        coveredFocus.view = CoveredFocus.view(holding: window)
+                        window.makeFirstResponder(nil)
+                    } else if let view = coveredFocus.view, view.window === window,
+                              !view.isHiddenOrHasHiddenAncestor {
+                        window.makeFirstResponder(view)
+                    }
                 }
+        }
+    }
+
+    /// The page view that had the keyboard when Now Playing covered it.
+    private final class CoveredFocus {
+        weak var view: NSView?
+
+        /// The view holding `window`'s keyboard: a text field rather than the
+        /// window's shared field editor that edits it.
+        static func view(holding window: NSWindow) -> NSView? {
+            let responder = window.firstResponder
+            if let editor = responder as? NSText, editor.isFieldEditor {
+                return editor.delegate as? NSView
+            }
+            return (responder as? NSView).flatMap { $0.window === window ? $0 : nil }
         }
     }
 }
@@ -205,6 +257,7 @@ private struct MacSectionRoot: View {
         case .genres: GenresView()
         case .radios: RadiosView()
         case .downloads: DownloadsView()
+        case .playlists: PlaylistsListView()
         case let .playlist(id): PlaylistDetailView(playlistId: id)
         }
     }
@@ -242,6 +295,24 @@ private struct MacBackButton: View {
                 router.goBack()
             } label: {
                 Label(label, systemImage: "chevron.backward")
+            }
+            .help(label)
+        }
+    }
+}
+
+/// Opens again the page Back left in the selected section.
+private struct MacForwardButton: View {
+    @Environment(Router.self) private var router
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            let label = t("native.mac.navigation.forward")
+            Button {
+                router.goForward()
+            } label: {
+                Label(label, systemImage: "chevron.forward")
             }
             .help(label)
         }

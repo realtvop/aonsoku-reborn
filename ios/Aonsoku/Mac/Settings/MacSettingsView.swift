@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The tabs of the macOS Settings window (⌘,). Account-scoped tabs are shown
 /// only while the user is signed in.
-enum MacSettingsTab: Hashable, CaseIterable {
+enum MacSettingsTab: String, Hashable, CaseIterable {
     case general
     case appearance
     case playback
@@ -30,7 +30,8 @@ struct MacSettingsView: View {
     @Environment(SessionStore.self) private var session
     @Environment(Localizer.self) private var t
 
-    @State private var selectedTab: MacSettingsTab = .general
+    /// The last pane the user chose, kept across launches like System Settings.
+    @AppStorage("mac.settings.tab") private var selectedTab: MacSettingsTab = .general
     @State private var isShowingCacheManager = false
 
     var body: some View {
@@ -64,7 +65,7 @@ struct MacSettingsView: View {
             .appOnChange(of: router.settingsNavigationID, initial: true) { _, _ in
                 applyRequestedPage()
             }
-            .appOnChange(of: session.isSignedIn) { _, isSignedIn in
+            .appOnChange(of: session.isSignedIn, initial: true) { _, isSignedIn in
                 if !isSignedIn, selectedTab.requiresAccount {
                     selectedTab = .general
                     isShowingCacheManager = false

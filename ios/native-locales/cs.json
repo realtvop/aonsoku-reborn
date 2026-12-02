@@ -90,31 +90,46 @@
     },
     "mac": {
       "navigation": {
-        "forward": "Forward"
+        "forward": "Vpřed"
       },
       "account": {
-        "menu": "Account"
+        "menu": "Account",
+        "refreshStatus": "Obnovit stav",
+        "signOut": "Odhlásit…"
+      },
+      "login": {
+        "passwordPlaceholder": "Tvé heslo"
       },
       "sidebar": {
         "edit": "Upravit",
-        "done": "Hotovo"
+        "done": "Hotovo",
+        "allPlaylists": "Všechny playlisty"
       },
       "player": {
-        "showNowPlaying": "Show Now Playing",
-        "hideNowPlaying": "Hide Now Playing",
+        "showNowPlaying": "Zobrazit Právě hraje",
+        "hideNowPlaying": "Skrýt Právě hraje",
         "airPlay": "AirPlay and Outputs"
       },
       "queue": {
         "removeFromHistory": "Remove from History"
       },
       "menu": {
-        "seekForward": "Forward 10 Seconds",
-        "seekBackward": "Back 10 Seconds",
-        "repeatOff": "Off",
-        "repeatAll": "All",
-        "repeatOne": "One",
-        "goToCurrentSong": "Go to Current Song",
-        "website": "Aonsoku on GitHub",
+        "about": "O aplikaci Aonsoku",
+        "newPlaylist": "Nový playlist",
+        "seekForward": "Vpřed o 10 sekund",
+        "seekBackward": "Zpět o 10 sekund",
+        "increaseVolume": "Zvýšit hlasitost",
+        "decreaseVolume": "Snížit hlasitost",
+        "repeatOff": "Vypnuto",
+        "repeatAll": "Vše",
+        "repeatOne": "Jednu",
+        "goToCurrentSong": "Přejít na aktuální skladbu",
+        "sleepTimer": "Časovač vypnutí",
+        "sleepTimerMinutes": "{{count}} minut",
+        "sleepTimerEndOfSong": "Po aktuální skladbě",
+        "sleepTimerCancel": "Zrušit časovač",
+        "settings": "Nastavení…",
+        "website": "Aonsoku na GitHubu",
         "debug": "Native Player Debug…"
       },
       "debug": {

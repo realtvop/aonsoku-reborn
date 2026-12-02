@@ -141,7 +141,21 @@ struct AppSheetStack<Content: View>: View {
     }
 }
 
-/// Where the bar of a sheet has its close button.
+/// An editor's form, with its title above it and Cancel and Save below it.
+struct AppEditorStack<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        #if os(macOS)
+        MacEditorStack(content: content)
+        #else
+        NavigationStack(root: content)
+        #endif
+    }
+}
+
+/// Where the bar of a sheet has its close button. A Mac sheet always has it at
+/// the trailing end of its bar, as the web app does.
 enum AppSheetClosePlacement {
     case cancellation
     case leading
@@ -175,7 +189,7 @@ extension View {
         _ title: String, close placement: AppSheetClosePlacement, action: @escaping () -> Void
     ) -> some View {
         #if os(macOS)
-        modifier(MacSheetBar(title: title, close: placement, action: action) { EmptyView() })
+        modifier(MacSheetBar(title: title, action: action) { EmptyView() })
         #else
         navigationTitle(title)
             .appTitleDisplayMode(.inline)
@@ -193,7 +207,7 @@ extension View {
         @ViewBuilder actions: @escaping () -> Actions
     ) -> some View {
         #if os(macOS)
-        modifier(MacSheetBar(title: title, close: placement, action: action, actions: actions))
+        modifier(MacSheetBar(title: title, action: action, actions: actions))
         #else
         navigationTitle(title)
             .appTitleDisplayMode(.inline)
@@ -303,6 +317,7 @@ struct AppCarousel<Card: View>: View {
         pages(spacing: 0, cardPadding: margin / 2)
             .appHorizontalScrollMargins(hairline)
             .padding(.horizontal, margin / 2 - hairline)
+            .modifier(CarouselPaging(pageCount: pageCount, selection: $selection))
         #else
         pages(spacing: margin, cardPadding: 0)
             .appHorizontalScrollMargins(margin)
@@ -480,11 +495,22 @@ extension View {
 
     /// Grouped rows like the iOS default, which a Mac form draws as System
     /// Settings does. A Mac text field shows its own title beside it, so a
-    /// field inside a labeled row hides it there.
+    /// field inside a labeled row hides it there, and its text ends at the
+    /// row's trailing edge like every other value.
     func appGroupedFormStyle() -> some View {
         #if os(macOS)
         formStyle(.grouped)
             .labeledContentStyle(AppFormRowStyle())
+        #else
+        self
+        #endif
+    }
+
+    /// A form field whose section header already names it. A Mac form would
+    /// repeat that title beside the field; iOS shows only the prompt.
+    func appFormFieldLabelHidden() -> some View {
+        #if os(macOS)
+        labelsHidden()
         #else
         self
         #endif
@@ -499,6 +525,7 @@ private struct AppFormRowStyle: LabeledContentStyle {
             Spacer(minLength: 12)
             configuration.content
                 .labelsHidden()
+                .multilineTextAlignment(.trailing)
         }
     }
 }
@@ -602,12 +629,25 @@ extension AppList where Selection == Never {
 }
 
 extension View {
+    /// A plain list whose rows start at the page's margins: on a Mac they
+    /// leave out the side margin AppKit's plain list adds.
+    func appPlainListStyle() -> some View {
+        #if os(macOS)
+        listStyle(.plain)
+            .environment(\.appListHorizontalInset, AppMetrics.macPlainListSideMargin)
+        #else
+        listStyle(.plain)
+        #endif
+    }
+
     /// Brings the Mac's rounded selection in to the page's row margins.
     func appSelectableListStyle() -> some View {
         #if os(macOS)
+        // The inset style adds its own margin, so the rows start
+        // `macSongListInset` in from the page.
         listStyle(.inset)
             .environment(\.appListHorizontalInset, AppMetrics.macSongListInset)
-            .padding(.horizontal, AppMetrics.macSongListInset)
+            .padding(.horizontal, AppMetrics.macSongListInset - AppMetrics.macInsetListSideMargin)
         #else
         listStyle(.plain)
         #endif
@@ -655,6 +695,12 @@ enum AppMetrics {
     static let songRowVerticalInset: CGFloat = 4
     #if os(macOS)
     static let macSongListInset: CGFloat = 24
+    /// Where AppKit's inset table style puts the rows of an `.inset` list:
+    /// this far in from its sides, and the first one 10 points below its top.
+    static let macInsetListSideMargin: CGFloat = 16
+    static let macInsetListTopMargin: CGFloat = 10
+    /// What AppKit's plain list style adds on each side of its rows.
+    static let macPlainListSideMargin: CGFloat = 8
     static let macSongRowContentInset: CGFloat = 6
     static var macSongRowInsets: EdgeInsets {
         EdgeInsets(top: 0, leading: macSongRowContentInset, bottom: 0, trailing: macSongRowContentInset)
@@ -734,10 +780,15 @@ enum AppMetrics {
 // MARK: - Pointer
 
 extension View {
-    /// A play button over a cover while the pointer rests on it (macOS).
-    func appHoverPlayButton(label: String, action: @escaping () -> Void) -> some View {
+    /// A play button over a cover while the pointer rests on it (macOS),
+    /// unless there is nothing to play.
+    func appHoverPlayButton(
+        label: String,
+        isEnabled: Bool = true,
+        action: @escaping () -> Void
+    ) -> some View {
         #if os(macOS)
-        modifier(HoverPlayButton(label: label, action: action))
+        modifier(HoverPlayButton(label: label, isEnabled: isEnabled, action: action))
         #else
         self
         #endif
@@ -758,6 +809,7 @@ extension View {
 #if os(macOS)
 private struct HoverPlayButton: ViewModifier {
     let label: String
+    let isEnabled: Bool
     let action: () -> Void
 
     @State private var isHovered = false
@@ -765,7 +817,7 @@ private struct HoverPlayButton: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .bottomLeading) {
-                if isHovered {
+                if isHovered && isEnabled {
                     Button(action: action) {
                         Image(systemName: "play.fill")
                             .font(.system(size: 13, weight: .bold))
@@ -827,13 +879,58 @@ private struct ShelfPaging: ViewModifier {
     }
 
     private func pageButton(_ direction: CGFloat, systemImage: String, label: String) -> some View {
-        Button {
+        PageButton(systemImage: systemImage, label: label) {
             let maximum = max(metrics.content - metrics.viewport, 0)
             let target = min(max(metrics.offset + direction * metrics.viewport * 0.85, 0), maximum)
             withAnimation(.smooth(duration: 0.4)) {
                 position.scrollTo(x: target)
             }
-        } label: {
+        }
+        .padding(.horizontal, 6)
+    }
+}
+
+/// The shelves' paging buttons, where theirs are, for a carousel: they step
+/// it a card at a time.
+private struct CarouselPaging: ViewModifier {
+    let pageCount: Int
+    @Binding var selection: Int?
+
+    @State private var isHovered = false
+
+    @Environment(Localizer.self) private var t
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .leading) {
+                if isHovered, let selection, selection > 0 {
+                    PageButton(systemImage: "chevron.backward", label: t("navigation.back")) { step(-1) }
+                        .padding(.horizontal, 6)
+                }
+            }
+            .overlay(alignment: .trailing) {
+                if isHovered, let selection, selection < pageCount - 1 {
+                    PageButton(systemImage: "chevron.forward", label: t("native.mac.navigation.forward")) { step(1) }
+                        .padding(.horizontal, 6)
+                }
+            }
+            .onHover { isHovered = $0 }
+    }
+
+    private func step(_ direction: Int) {
+        withAnimation(.smooth(duration: 0.6)) {
+            selection = min(max((selection ?? 0) + direction, 0), pageCount - 1)
+        }
+    }
+}
+
+private struct PageButton: View {
+    let systemImage: String
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: 14, weight: .bold))
                 .frame(width: 30, height: 30)
@@ -842,7 +939,6 @@ private struct ShelfPaging: ViewModifier {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .padding(.horizontal, 6)
         .help(label)
         .accessibilityLabel(label)
     }

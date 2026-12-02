@@ -18,8 +18,14 @@ struct SongCollectionView<Empty: View>: View {
 
     @State private var rowsCache = MacSongRows()
     @State private var selection = Set<SongRowTag>()
+    @State private var hover = MacSongRowHover()
+    /// The widths and visibility of the columns, kept across pages and launches.
+    @AppStorage("mac.songs.columns") private var columns = MacSongColumns()
 
+    @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
+    @Environment(\.themeContext) private var theme
 
     var body: some View {
         WithPerceptionTracking {
@@ -41,17 +47,19 @@ struct SongCollectionView<Empty: View>: View {
 
     private var table: some View {
         let rows = rowsCache.rows(of: collection)
-        return Table(of: MacSongRow.self, selection: $selection, sortOrder: sortOrder) {
+        return Table(of: MacSongRow.self, selection: $selection, sortOrder: sortOrder, columnCustomization: $columns.customization) {
             titleColumns
             detailColumns
         } rows: {
-            ForEach(rows.songs) { row in
+            ForEach(rows) { row in
                 TableRow(row)
-                    .draggable(MacSongTransfer(songs: row.songs))
+                    .draggable(MacSongTransfer(songs: [row.song]))
             }
-            ForEach(rows.blanks) { row in
-                TableRow(row)
-                    .selectionDisabled()
+            // The player bar's room: a section with no rows, only a header.
+            Section {
+                ForEach([MacSongRow](), content: TableRow.init)
+            } header: {
+                MacPlayerBarRoom(color: theme.palette.page)
             }
         }
         .tableStyle(.inset)
@@ -72,52 +80,86 @@ struct SongCollectionView<Empty: View>: View {
     @TableColumnBuilder<MacSongRow, MacSongOrder>
     private var titleColumns: some TableColumnContent<MacSongRow, MacSongOrder> {
         TableColumn(t("table.columns.title"), sortUsing: MacSongOrder(.title)) { row in
-            MacSongTitleCell(song: row.song, isSelected: selection.contains(row.id)) {
+            cell(MacSongTitleCell(song: row.song, tag: row.id, hover: hover, isSelected: selection.contains(row.id)) {
                 collection.loadMoreIfNeeded(currentItem: row.song)
-            }
+            })
+            .macSongRowHover(row.id, hover)
         }
-        .width(min: 180, ideal: 300)
+        .width(min: 100, ideal: 260)
+        .customizationID("title")
+        .disabledCustomizationBehavior(.visibility)
 
         TableColumn("") { row in
-            MacSongBadgeCell(song: row.song)
+            cell(MacSongBadgeCell(song: row.song))
+                .macSongRowHover(row.id, hover, alignment: .center)
         }
         .width(18)
+        .customizationID("badge")
 
         TableColumn(t("table.columns.duration"), sortUsing: MacSongOrder(.duration)) { row in
-            MacSongNumberCell(text: row.song.map { Formatters.clock(TimeInterval($0.duration)) })
+            MacSongNumberCell(text: Formatters.clock(TimeInterval(row.song.duration)))
+                .macSongRowHover(row.id, hover, alignment: .trailing)
         }
-        .width(min: 48, ideal: 64, max: 120)
+        .width(min: 52, ideal: 56, max: 100)
         .alignment(.trailing)
+        .customizationID("duration")
     }
 
     @TableColumnBuilder<MacSongRow, MacSongOrder>
     private var detailColumns: some TableColumnContent<MacSongRow, MacSongOrder> {
         TableColumn(t("table.columns.artist"), sortUsing: MacSongOrder(.artist)) { row in
-            MacSongTextCell(text: row.song?.artistLine)
+            MacSongTextCell(text: row.song.artistLine)
+                .macSongRowHover(row.id, hover)
         }
-        .width(min: 100, ideal: 190)
+        .width(min: 70, ideal: 150)
+        .customizationID("artist")
 
         TableColumn(t("table.columns.album"), sortUsing: MacSongOrder(.album)) { row in
-            MacSongTextCell(text: row.song?.album)
+            MacSongTextCell(text: row.song.album)
+                .macSongRowHover(row.id, hover)
         }
-        .width(min: 100, ideal: 210)
+        .width(min: 70, ideal: 170)
+        .customizationID("album")
 
         TableColumn(t("table.columns.genres"), sortUsing: MacSongOrder(.genre)) { row in
-            MacSongTextCell(text: row.song?.genre)
+            MacSongTextCell(text: row.song.genre)
+                .macSongRowHover(row.id, hover)
         }
-        .width(min: 60, ideal: 110)
+        .width(min: 46, ideal: 90)
+        .customizationID("genres")
 
-        TableColumn(t("table.columns.favorite"), sortUsing: MacSongOrder(.favorite)) { row in
-            MacSongFavoriteCell(song: row.song, isSelected: selection.contains(row.id))
+        // A heart for a header, as Apple Music has, keeps the column as narrow
+        // as its hearts. A text heart, since the header's menu of columns shows
+        // a symbol image as a blank item.
+        TableColumn(
+            Text(verbatim: "♡").accessibilityLabel(t("table.columns.favorite")),
+            sortUsing: MacSongOrder(.favorite)
+        ) { row in
+            cell(MacSongFavoriteCell(song: row.song, isSelected: selection.contains(row.id)))
+                .macSongRowHover(row.id, hover, alignment: .center)
         }
-        .width(min: 40, ideal: 66, max: 110)
+        .width(min: 28, ideal: 32, max: 60)
         .alignment(.center)
+        .customizationID("favorite")
 
         TableColumn(t("table.columns.plays"), sortUsing: MacSongOrder(.playCount)) { row in
-            MacSongNumberCell(text: row.song?.playCount.map(String.init))
+            MacSongNumberCell(text: row.song.playCount.map(String.init))
+                .macSongRowHover(row.id, hover, alignment: .trailing)
         }
-        .width(min: 40, ideal: 56, max: 110)
+        .width(min: 40, ideal: 48, max: 100)
         .alignment(.trailing)
+        .customizationID("plays")
+    }
+
+    /// A cell that reads the app's stores, with the window's environment given
+    /// again. AppKit hosts the cells, and a table built in the update that signs
+    /// in (the page was the one open before signing out) gets cells without it,
+    /// where the first store they read stops the app.
+    private func cell(_ content: some View) -> some View {
+        content
+            .appEnvironment(app, router: router)
+            .environment(\.themeContext, theme)
+            .tint(theme.palette.primary)
     }
 
     /// The header of the column the list goes by. Clicking one asks the page
@@ -148,41 +190,121 @@ struct SongCollectionView<Empty: View>: View {
 
 // MARK: - Rows
 
-/// A song in the table at its position, or a blank row.
-private struct MacSongRow: Identifiable {
-    let position: Int
-    let song: Song?
+/// The column settings as text, for @AppStorage.
+private struct MacSongColumns: RawRepresentable {
+    var customization = TableColumnCustomization<MacSongRow>()
 
-    var id: SongRowTag { SongRowTag(position: position) }
-    var songs: [Song] { song.map { [$0] } ?? [] }
+    init() {}
+
+    init?(rawValue: String) {
+        guard let data = rawValue.data(using: .utf8),
+              let value = try? JSONDecoder().decode(TableColumnCustomization<MacSongRow>.self, from: data) else { return nil }
+        customization = value
+    }
+
+    var rawValue: String {
+        guard let data = try? JSONEncoder().encode(customization) else { return "" }
+        return String(decoding: data, as: UTF8.self)
+    }
 }
 
-/// Keeps the rows of a page's list until the list changes. They end with
-/// blank ones, the player bar's room.
+/// A song in the table at its position.
+private struct MacSongRow: Identifiable {
+    let position: Int
+    let song: Song
+
+    var id: SongRowTag { SongRowTag(position: position) }
+}
+
+/// Keeps the rows of a page's list until the list changes.
 @MainActor
 private final class MacSongRows {
     private weak var collection: PagedCollection<Song>?
     private var revision = -1
-    private var value: (songs: [MacSongRow], blanks: [MacSongRow]) = ([], [])
-
-    /// What an inset table's row is high at least.
-    private static let rowHeight: CGFloat = 24
+    private var value: [MacSongRow] = []
 
     init() {}
 
-    func rows(of collection: PagedCollection<Song>) -> (songs: [MacSongRow], blanks: [MacSongRow]) {
+    func rows(of collection: PagedCollection<Song>) -> [MacSongRow] {
         let revision = collection.revision
         if collection !== self.collection || revision != self.revision {
             self.collection = collection
             self.revision = revision
-            let items = collection.items
-            let blankCount = Int((MacPlayerBarPlacement.pageRoom / Self.rowHeight).rounded(.up))
-            value = (
-                songs: items.enumerated().map { MacSongRow(position: $0.offset, song: $0.element) },
-                blanks: (items.count..<items.count + blankCount).map { MacSongRow(position: $0, song: nil) }
-            )
+            value = collection.items.enumerated().map { MacSongRow(position: $0.offset, song: $0.element) }
         }
         return value
+    }
+}
+
+/// The row under the pointer, which shows its menu button. Every cell of a row
+/// reports the pointer, so this counts the row's cells under it, and a row
+/// the pointer left keeps it a moment, as the pointer crosses the gaps
+/// between the cells.
+@MainActor
+@Perceptible
+private final class MacSongRowHover {
+    private(set) var row: SongRowTag?
+
+    @PerceptionIgnored private var cells = 0
+    @PerceptionIgnored private var leaving: Task<Void, Never>?
+
+    init() {}
+
+    func pointer(isInside: Bool, cellOf tag: SongRowTag) {
+        if isInside {
+            leaving?.cancel()
+            if row == tag {
+                cells += 1
+            } else {
+                row = tag
+                cells = 1
+            }
+        } else if row == tag {
+            cells -= 1
+            guard cells <= 0 else { return }
+            leaving = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(100))
+                guard !Task.isCancelled else { return }
+                self?.row = nil
+            }
+        }
+    }
+}
+
+private extension View {
+    /// Fills the cell's column and reports the pointer over it, so that
+    /// pointing anywhere on a row shows the row's menu button.
+    func macSongRowHover(_ tag: SongRowTag, _ hover: MacSongRowHover, alignment: Alignment = .leading) -> some View {
+        ZStack(alignment: alignment) {
+            Color.clear
+            self
+        }
+        .contentShape(.rect)
+        .onHover { hover.pointer(isInside: $0, cellOf: tag) }
+    }
+}
+
+/// The player bar's room at the table's end. AppKit passes no clicks on to
+/// content in a bottom inset, so the room is part of the table: a section's
+/// header, which keeps its height as the list changes where a row of its own
+/// would lend it to another row. Its page color hides the separator that the
+/// table draws under every row.
+private struct MacPlayerBarRoom: View {
+    let color: Color
+
+    /// What the inset table adds around the header: the gap above a section,
+    /// the header's padding and the margin at the table's end.
+    private static let tableSpacing: CGFloat = 20 + 2 * 4 + 10
+
+    var body: some View {
+        Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: MacPlayerBarPlacement.pageRoom - Self.tableSpacing)
+            .background {
+                // Past the header's padding, over its separator.
+                color.padding([.horizontal, .bottom], -20)
+            }
+            .accessibilityHidden(true)
     }
 }
 
@@ -205,37 +327,45 @@ private struct MacSongOrder: SortComparator {
 
 // MARK: - Cells
 
-/// The title, with the song's menu at the column's end.
+/// The title, with the song's menu at the column's end while the pointer is
+/// on the row, as other lists show it.
 private struct MacSongTitleCell: View {
-    let song: Song?
+    let song: Song
+    let tag: SongRowTag
+    let hover: MacSongRowHover
     let isSelected: Bool
     let loadMore: () -> Void
 
     @Environment(PlayerStore.self) private var player
     @Environment(Localizer.self) private var t
+    @Environment(\.themeContext) private var theme
     @Environment(\.backgroundProminence) private var backgroundProminence
+
+    /// A row as high as a selectable list's song row. The inset table pads
+    /// each row by 4 points above and below its cells.
+    private static let height = AppMetrics.selectableSongArtwork + 2 * AppMetrics.macSongRowContentInset - 2 * 4
 
     var body: some View {
         WithPerceptionTracking {
-            if let song {
-                let isCurrent = player.currentSong?.id == song.id
-                HStack(spacing: 6) {
-                    if isCurrent {
-                        NowPlayingIndicator(isPlaying: player.isPlaying, size: 13)
-                            .foregroundStyle(accentStyle)
-                    }
-                    Text(song.title)
-                        .foregroundStyle(isCurrent ? accentStyle : AnyShapeStyle(.primary))
-                        .lineLimit(1)
-                    if song.explicitStatus == .explicit {
-                        ExplicitBadge()
-                    }
-                    Spacer(minLength: 4)
-                    menu(for: song)
+            let isCurrent = player.currentSong?.id == song.id
+            HStack(spacing: 6) {
+                Text(song.title)
+                    .foregroundStyle(isCurrent ? accentStyle : AnyShapeStyle(.primary))
+                    .lineLimit(1)
+                if song.explicitStatus == .explicit {
+                    ExplicitBadge()
                 }
-                .frame(minHeight: AppMetrics.touchRowHeight + 2 * AppMetrics.songRowVerticalInset)
-                .onAppear { loadMore() }
+                Spacer(minLength: 4)
+                // At the column's end, so the title keeps its place in every row.
+                if isCurrent {
+                    NowPlayingIndicator(isPlaying: player.isPlaying, size: 13)
+                        .foregroundStyle(accentStyle)
+                }
+                menu(for: song)
+                    .opacity(hover.row == tag ? 1 : 0)
             }
+            .frame(minHeight: Self.height)
+            .onAppear { loadMore() }
         }
     }
 
@@ -246,33 +376,40 @@ private struct MacSongTitleCell: View {
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(accentStyle)
+                .foregroundStyle(menuStyle)
                 .frame(width: 20, height: 18)
                 .contentShape(.rect)
         }
         .menuStyle(.button)
-        .buttonStyle(.borderless)
+        // A borderless button would tint the dots, on a selected row too.
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
         .accessibilityLabel(label)
         .help(label)
     }
 
+    private var usesSelectedForeground: Bool {
+        isSelected || backgroundProminence == .increased
+    }
+
     /// The accent color would not show on a selected row.
     private var accentStyle: AnyShapeStyle {
-        isSelected || backgroundProminence == .increased ? AnyShapeStyle(Color.primary) : AnyShapeStyle(.tint)
+        usesSelectedForeground ? AnyShapeStyle(Color.primary) : AnyShapeStyle(.tint)
+    }
+
+    private var menuStyle: AnyShapeStyle {
+        usesSelectedForeground ? AnyShapeStyle(Color.primary) : AnyShapeStyle(theme.palette.mutedForeground)
     }
 }
 
 /// Whether the song is on this Mac.
 private struct MacSongBadgeCell: View {
-    let song: Song?
+    let song: Song
 
     var body: some View {
-        if let song {
-            SongCacheBadge(songId: song.id)
-                .frame(maxWidth: .infinity)
-        }
+        SongCacheBadge(songId: song.id)
+            .frame(maxWidth: .infinity)
     }
 }
 
@@ -301,7 +438,7 @@ private struct MacSongNumberCell: View {
 
 /// A favorite's heart. Pointing at the cell shows one to click for other songs.
 private struct MacSongFavoriteCell: View {
-    let song: Song?
+    let song: Song
     let isSelected: Bool
 
     @Environment(FavoritesStore.self) private var favorites
@@ -311,29 +448,28 @@ private struct MacSongFavoriteCell: View {
 
     var body: some View {
         WithPerceptionTracking {
-            if let song {
-                let isFavorite = favorites.isFavorite(.song, id: song.id)
-                let label = t(isFavorite ? "options.unlike" : "options.like")
-                Button {
-                    Task { await favorites.toggle(.song, id: song.id) }
-                } label: {
-                    Image(systemName: isFavorite ? "heart.fill" : "heart")
-                        .foregroundStyle(style(isFavorite: isFavorite))
-                        .opacity(isFavorite || isHovered ? 1 : 0)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .onHover { isHovered = $0 }
-                .accessibilityLabel(label)
-                .help(label)
+            let isFavorite = favorites.isFavorite(.song, id: song.id)
+            let label = t(isFavorite ? "options.unlike" : "options.like")
+            Button {
+                Task { await favorites.toggle(.song, id: song.id) }
+            } label: {
+                Image(systemName: isFavorite ? "heart.fill" : "heart")
+                    .foregroundStyle(style(isFavorite: isFavorite))
+                    .opacity(isFavorite || isHovered ? 1 : 0)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(.rect)
             }
+            .buttonStyle(.plain)
+            .onHover { isHovered = $0 }
+            .accessibilityLabel(label)
+            .help(label)
         }
     }
 
     private func style(isFavorite: Bool) -> AnyShapeStyle {
         if isSelected || backgroundProminence == .increased { return AnyShapeStyle(Color.primary) }
         guard isFavorite else { return AnyShapeStyle(.secondary) }
-        return AnyShapeStyle(.tint)
+        // Red, as the player's and the detail headers' hearts and the web.
+        return AnyShapeStyle(Color.red)
     }
 }

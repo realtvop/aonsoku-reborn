@@ -90,31 +90,46 @@
     },
     "mac": {
       "navigation": {
-        "forward": "Forward"
+        "forward": "進む"
       },
       "account": {
-        "menu": "Account"
+        "menu": "Account",
+        "refreshStatus": "状態を更新",
+        "signOut": "ログアウト…"
+      },
+      "login": {
+        "passwordPlaceholder": "パスワードを入力"
       },
       "sidebar": {
         "edit": "編集",
-        "done": "完了"
+        "done": "完了",
+        "allPlaylists": "すべてのプレイリスト"
       },
       "player": {
-        "showNowPlaying": "Show Now Playing",
-        "hideNowPlaying": "Hide Now Playing",
+        "showNowPlaying": "再生中を表示",
+        "hideNowPlaying": "再生中を隠す",
         "airPlay": "AirPlay and Outputs"
       },
       "queue": {
         "removeFromHistory": "Remove from History"
       },
       "menu": {
-        "seekForward": "Forward 10 Seconds",
-        "seekBackward": "Back 10 Seconds",
-        "repeatOff": "Off",
-        "repeatAll": "All",
-        "repeatOne": "One",
-        "goToCurrentSong": "Go to Current Song",
-        "website": "Aonsoku on GitHub",
+        "about": "Aonsokuについて",
+        "newPlaylist": "新規プレイリスト",
+        "seekForward": "10秒進む",
+        "seekBackward": "10秒戻る",
+        "increaseVolume": "音量を上げる",
+        "decreaseVolume": "音量を下げる",
+        "repeatOff": "オフ",
+        "repeatAll": "すべて",
+        "repeatOne": "1曲",
+        "goToCurrentSong": "再生中の曲へ移動",
+        "sleepTimer": "スリープタイマー",
+        "sleepTimerMinutes": "{{count}}分",
+        "sleepTimerEndOfSong": "現在の曲の終了時",
+        "sleepTimerCancel": "タイマーをキャンセル",
+        "settings": "設定…",
+        "website": "GitHubのAonsoku",
         "debug": "Native Player Debug…"
       },
       "debug": {

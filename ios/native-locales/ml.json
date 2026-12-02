@@ -90,31 +90,46 @@
     },
     "mac": {
       "navigation": {
-        "forward": "Forward"
+        "forward": "മുന്നോട്ട്"
       },
       "account": {
-        "menu": "Account"
+        "menu": "Account",
+        "refreshStatus": "സ്റ്റാറ്റസ് പുതുക്കുക",
+        "signOut": "ലോഗ് ഔട്ട്…"
+      },
+      "login": {
+        "passwordPlaceholder": "നിങ്ങളുടെ പാസ്‌വേഡ്"
       },
       "sidebar": {
         "edit": "എഡിറ്റ് ചെയ്യുക",
-        "done": "പൂർത്തിയായി"
+        "done": "പൂർത്തിയായി",
+        "allPlaylists": "എല്ലാ പ്ലേലിസ്റ്റുകളും"
       },
       "player": {
-        "showNowPlaying": "Show Now Playing",
-        "hideNowPlaying": "Hide Now Playing",
+        "showNowPlaying": "ഇപ്പോൾ പ്ലേ ചെയ്യുന്നത് കാണിക്കുക",
+        "hideNowPlaying": "ഇപ്പോൾ പ്ലേ ചെയ്യുന്നത് മറയ്ക്കുക",
         "airPlay": "AirPlay and Outputs"
       },
       "queue": {
         "removeFromHistory": "Remove from History"
       },
       "menu": {
-        "seekForward": "Forward 10 Seconds",
-        "seekBackward": "Back 10 Seconds",
-        "repeatOff": "Off",
-        "repeatAll": "All",
-        "repeatOne": "One",
-        "goToCurrentSong": "Go to Current Song",
-        "website": "Aonsoku on GitHub",
+        "about": "Aonsoku-നെക്കുറിച്ച്",
+        "newPlaylist": "പുതിയ പ്ലേലിസ്റ്റ്",
+        "seekForward": "10 സെക്കൻഡ് മുന്നോട്ട്",
+        "seekBackward": "10 സെക്കൻഡ് പിന്നോട്ട്",
+        "increaseVolume": "ശബ്ദം കൂട്ടുക",
+        "decreaseVolume": "ശബ്ദം കുറയ്ക്കുക",
+        "repeatOff": "ഓഫ്",
+        "repeatAll": "എല്ലാം",
+        "repeatOne": "ഒന്ന്",
+        "goToCurrentSong": "ഇപ്പോഴത്തെ പാട്ടിലേക്ക് പോകുക",
+        "sleepTimer": "സ്ലീപ്പ് ടൈമർ",
+        "sleepTimerMinutes": "{{count}} മിനിറ്റ്",
+        "sleepTimerEndOfSong": "ഇപ്പോഴത്തെ പാട്ട് തീരുമ്പോൾ",
+        "sleepTimerCancel": "ടൈമർ റദ്ദാക്കുക",
+        "settings": "ക്രമീകരണങ്ങൾ…",
+        "website": "GitHub-ലെ Aonsoku",
         "debug": "Native Player Debug…"
       },
       "debug": {

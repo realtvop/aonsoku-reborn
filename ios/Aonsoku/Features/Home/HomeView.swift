@@ -353,13 +353,14 @@ private struct OtherDevicesSection: View {
 // MARK: - Featured
 
 /// Featured albums one at a time, like the web's Home header. It advances
-/// every ten seconds and wraps around, unless the user is scrolling it or
-/// prefers less motion.
+/// every ten seconds and wraps around, unless the user is scrolling it,
+/// pointing at it (macOS) or prefers less motion.
 private struct FeaturedCarousel: View {
     let albums: [Album]
 
     @State private var selection: Int? = 1
     @State private var isScrolling = false
+    @State private var isHovered = false
 
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -406,6 +407,10 @@ private struct FeaturedCarousel: View {
                     }
                 }
             }
+            #if os(macOS)
+            // Its paging buttons show then, and a tick must not add to a click.
+            .onHover { isHovered = $0 }
+            #endif
             .appOnChange(of: albums.map(\.id), initial: true) { _, _ in
                 setSelectionWithoutAnimation(albums.count > 1 ? 1 : 0)
             }
@@ -431,7 +436,7 @@ private struct FeaturedCarousel: View {
     }
 
     private var canAutoAdvance: Bool {
-        albums.count > 1 && activeScenePhase == .active && !reduceMotion && !voiceOver && !isScrolling
+        albums.count > 1 && activeScenePhase == .active && !reduceMotion && !voiceOver && !isScrolling && !isHovered
     }
 
     private func albumIndex(for page: Int) -> Int {
@@ -483,15 +488,27 @@ private struct FeaturedCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Spacer(minLength: 0)
                         Text(album.name)
-                            .displayFont(.card)
+                            #if os(macOS)
+                                .displayFont(.title)
+                            #else
+                                .displayFont(.card)
+                            #endif
                             .lineLimit(2)
                         Text(album.artistLine)
-                            .font(.subheadline.weight(.semibold))
+                            #if os(macOS)
+                                .font(.callout.weight(.semibold))
+                            #else
+                                .font(.subheadline.weight(.semibold))
+                            #endif
                             .opacity(0.7)
                             .lineLimit(1)
                         if let details {
                             Text(details)
-                                .font(.caption.weight(.medium))
+                                #if os(macOS)
+                                    .font(.callout.weight(.medium))
+                                #else
+                                    .font(.caption.weight(.medium))
+                                #endif
                                 .opacity(0.6)
                                 .lineLimit(1)
                                 .padding(.top, 2)

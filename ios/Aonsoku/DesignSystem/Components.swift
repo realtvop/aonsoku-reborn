@@ -12,9 +12,15 @@ enum Layout {
     }
 
     /// The least width of a cover in a grid, which makes two columns on a
-    /// phone, as on the web.
+    /// phone, as on the web. A Mac window can be narrower than an iPad's
+    /// page, where 180 would leave two covers half again as wide; at 160 it
+    /// keeps three, and five as wide as before in the default window.
     static func tileWidth(_ sizeClass: UserInterfaceSizeClass?) -> CGFloat {
+        #if os(macOS)
+        160
+        #else
         sizeClass == .regular ? 180 : 150
+        #endif
     }
 
     static let shelfSpacing: CGFloat = 12
@@ -38,6 +44,26 @@ extension View {
     /// row insets make rows half again as tall.
     func compactRowInsets(vertical: CGFloat = AppMetrics.rowVerticalInset, trailingInset: CGFloat = 0) -> some View {
         modifier(CompactRowInsetsModifier(vertical: vertical, trailingInset: trailingInset))
+    }
+
+    /// Compact insets, except in a selectable Mac list, where the row takes the
+    /// song rows' leading edge so covers and titles line up with the songs.
+    @ViewBuilder
+    func albumListRowInsets(vertical: CGFloat, selectable: Bool) -> some View {
+        #if os(macOS)
+        if selectable {
+            listRowInsets(EdgeInsets(
+                top: vertical,
+                leading: AppMetrics.macSongRowContentInset,
+                bottom: vertical,
+                trailing: AppMetrics.macSongRowContentInset
+            ))
+        } else {
+            compactRowInsets(vertical: vertical)
+        }
+        #else
+        compactRowInsets(vertical: vertical)
+        #endif
     }
 }
 
@@ -183,6 +209,26 @@ struct AppNavigationLink<Label: View>: View {
     }
 }
 
+/// Tile text sizes. iOS text styles render about 2pt smaller on macOS, so the
+/// Mac uses one step up for titles and captions.
+extension Font {
+    static var tileTitle: Font {
+        #if os(macOS)
+            .body.weight(.semibold)
+        #else
+            .subheadline.weight(.semibold)
+        #endif
+    }
+
+    static var tileCaption: Font {
+        #if os(macOS)
+            .callout
+        #else
+            .caption
+        #endif
+    }
+}
+
 /// An album cover with its title and artist, linking to the album.
 struct AlbumTile: View {
     enum Caption {
@@ -209,18 +255,21 @@ struct AlbumTile: View {
                         HStack(spacing: 4) {
                             Text(album.name)
                                 .lineLimit(1)
+                            #if os(macOS)
+                                .help(album.name)
+                            #endif
                             if album.explicitStatus == .explicit {
                                 ExplicitBadge()
                             }
                         }
-                        .font(.subheadline.weight(.semibold))
+                        .font(.tileTitle)
                         .foregroundStyle(Color.primary)
                         HStack(spacing: 4) {
                             Text(captionText)
                                 .lineLimit(1)
                             AlbumCacheBadge(albumId: album.id)
                         }
-                        .font(.caption)
+                        .font(.tileCaption)
                         .themeForeground(.mutedForeground)
                     }
                 }
@@ -253,6 +302,7 @@ struct AlbumRow: View {
     var namesKind = false
 
     @Environment(Localizer.self) private var t
+    @Environment(\.appRowsSelectable) private var rowsSelectable
 
     var body: some View {
         WithPerceptionTracking {
@@ -262,6 +312,7 @@ struct AlbumRow: View {
                     ArtworkImage(id: album.coverArt, size: .small, cornerRadius: Layout.rowArtworkRadius)
                         .detailZoomSource(.album(album.id), cornerRadius: Layout.rowArtworkRadius)
                         .frame(width: artworkSize, height: artworkSize)
+                        .frame(width: rowsSelectable ? AppMetrics.selectableSongArtwork : artworkSize, alignment: .leading)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 4) {
                             Text(album.name)
@@ -287,7 +338,7 @@ struct AlbumRow: View {
             .buttonStyle(.plain)
             #endif
             .listRowSeparator(.hidden)
-            .compactRowInsets(vertical: 4)
+            .albumListRowInsets(vertical: 4, selectable: rowsSelectable)
             .contextMenu {
                 AlbumMenuItems(album: album)
             }
@@ -317,20 +368,26 @@ struct PlaylistTile: View {
                         cornerRadius: Layout.artworkRadius
                     )
                         .detailZoomSource(.playlist(playlist.id), cornerRadius: Layout.artworkRadius)
-                        .appHoverPlayButton(label: t("options.play")) {
+                        .appHoverPlayButton(
+                            label: t("options.play"),
+                            isEnabled: playlist.songCount > 0
+                        ) {
                             Task { await player.playPlaylist(id: playlist.id) }
                         }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(playlist.displayName(t))
-                            .font(.subheadline.weight(.semibold))
+                            .font(.tileTitle)
                             .foregroundStyle(Color.primary)
                             .lineLimit(1)
+                        #if os(macOS)
+                            .help(playlist.displayName(t))
+                        #endif
                         HStack(spacing: 4) {
                             Text(t("playlist.songCount", count: playlist.songCount))
                                 .lineLimit(1)
                             PlaylistCacheBadge(playlistId: playlist.id)
                         }
-                        .font(.caption)
+                        .font(.tileCaption)
                         .themeForeground(.mutedForeground)
                     }
                 }
@@ -360,7 +417,7 @@ struct ArtistTile: View {
                             Task { await player.playArtist(id: artist.id, name: artist.name) }
                         }
                     Text(artist.name)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.tileTitle)
                         .foregroundStyle(Color.primary)
                         .lineLimit(1)
                 }
@@ -402,6 +459,7 @@ struct Shelf<Item: Identifiable, Tile: View>: View {
     @ViewBuilder let tile: (Item) -> Tile
 
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.appListHorizontalInset) private var listInset
 
     var body: some View {
         WithPerceptionTracking {
@@ -425,7 +483,7 @@ struct Shelf<Item: Identifiable, Tile: View>: View {
             .appShelfSnapping()
             .scrollIndicators(.hidden)
             .appScrollClipDisabled()
-            .appHorizontalScrollMargins(Layout.margin(sizeClass))
+            .appHorizontalScrollMargins(Layout.margin(sizeClass) - listInset)
             .appShelfPaging()
         }
     }
@@ -555,11 +613,21 @@ struct SongRow: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(metadataStyle)
                         .frame(width: 28, height: 28)
+                        #if os(macOS)
+                        .contentShape(Circle())
+                        #endif
                 }
                 .appButtonMenu()
+                #if os(macOS)
+                // A borderless button draws the symbol in the accent color, which
+                // a selected row's highlight hides, and answers clicks on the
+                // symbol alone.
+                .buttonStyle(.plain)
+                #else
                 .buttonStyle(.borderless)
+                #endif
                 .menuIndicator(.hidden)
-                .opacity(rowsSelectable && !isHovered ? 0 : 1)
+                .opacity(showsMenuButton ? 1 : 0)
                 .contentShape([.interaction, .hoverEffect], Circle())
                 .hoverEffect(.highlight)
                 .frame(width: AppMetrics.iconButton, height: AppMetrics.iconButton)
@@ -648,6 +716,9 @@ struct SongRow: View {
                     .padding(.leading, leadingInset)
                     .padding(.trailing, AppMetrics.iconButton + 4)
                     .frame(minHeight: AppMetrics.rowHeight)
+                    #if os(macOS)
+                    .background { hoverHighlight }
+                    #endif
                     .contentShape(.interaction, shape)
                     // Keep the vertical row padding inside the hover shape so
                     // the highlight reaches the separators on both edges.
@@ -698,7 +769,7 @@ struct SongRow: View {
                 }
             } cell: { column in
                 Text(playlistColumnText(column))
-                    .font(.footnote)
+                    .font(.callout)
                     .monospacedDigit()
                     .foregroundStyle(metadataStyle)
                     .lineLimit(1)
@@ -735,10 +806,37 @@ struct SongRow: View {
             .foregroundStyle(metadataStyle)
     }
 
-    /// The play button a pointer over a Mac list row shows.
+    /// The play button a pointer over a Mac song row shows.
     private var showsHoverPlay: Bool {
+        #if os(macOS)
+        isHovered && !isCurrent
+        #else
         rowsSelectable && isHovered && !isCurrent
+        #endif
     }
+
+    /// A Mac shows the menu button under the pointer only, as Apple Music
+    /// does; a right click opens the same menu.
+    private var showsMenuButton: Bool {
+        #if os(macOS)
+        isHovered
+        #else
+        !rowsSelectable || isHovered
+        #endif
+    }
+
+    #if os(macOS)
+    /// The web's row hover, around the cover and over the row's insets, for
+    /// rows outside a list, which draws its own selection.
+    @ViewBuilder
+    private var hoverHighlight: some View {
+        if isHovered {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .themeFill(.accent)
+                .padding(.vertical, -AppMetrics.macSongRowContentInset)
+        }
+    }
+    #endif
 
     private var hoverPlayButton: some View {
         Button(action: play) {
@@ -891,7 +989,7 @@ struct SongRow: View {
     }
 }
 
-/// A small heart on a favorite song.
+/// A small red heart on a favorite song, as the player's.
 private struct FavoriteMark: View {
     let songId: String
 
@@ -903,7 +1001,7 @@ private struct FavoriteMark: View {
             if favorites.isFavorite(.song, id: songId) {
                 Image(systemName: "heart.fill")
                     .font(.system(size: 8))
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(.red)
                     .accessibilityLabel(t("table.columns.favorite"))
             }
         }

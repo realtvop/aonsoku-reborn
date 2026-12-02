@@ -118,16 +118,31 @@ private struct LibraryMenu<Items: View>: View {
                     items()
                 }
             } label: {
-                Label(
-                    t("native.sort.label"),
-                    systemImage: isFiltered
-                        ? "line.3.horizontal.decrease.circle.fill"
-                        : "line.3.horizontal.decrease"
-                )
-                .foregroundStyle(isFiltered ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                label
             }
             .help(t("native.sort.label"))
         }
+    }
+
+    @ViewBuilder
+    private var label: some View {
+        let label = Label(
+            t("native.sort.label"),
+            systemImage: isFiltered
+                ? "line.3.horizontal.decrease.circle.fill"
+                : "line.3.horizontal.decrease"
+        )
+        #if os(macOS)
+        // An explicit .primary would keep the glyph dark when the window is
+        // inactive, unlike the other toolbar items, so only the filter tints it.
+        if isFiltered {
+            label.foregroundStyle(.tint)
+        } else {
+            label
+        }
+        #else
+        label.foregroundStyle(isFiltered ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+        #endif
     }
 }
 

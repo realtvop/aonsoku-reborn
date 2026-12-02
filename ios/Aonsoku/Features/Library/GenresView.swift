@@ -140,7 +140,6 @@ struct GenreTile: View {
                             if genre.albumCount > 0 {
                                 Text(t("artist.info.albumsCount", count: genre.albumCount))
                                     .font(.caption)
-                                    .opacity(0.8)
                                     .lineLimit(1)
                             }
                         }

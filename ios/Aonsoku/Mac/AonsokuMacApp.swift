@@ -58,7 +58,9 @@ struct AonsokuMacApp: App {
                 MacSettingsView()
             }
         }
-        .windowResizability(.contentMinSize)
+        // Bounded by the panes' width range, so a wider saved frame cannot
+        // leave the capped panes centered between empty margins.
+        .windowResizability(.contentSize)
 
         Window(app.localizer("native.mac.menu.about"), id: MacWindowID.about) {
             MacSettingsSceneRoot(app: app, router: router) {
@@ -67,6 +69,8 @@ struct AonsokuMacApp: App {
         }
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
+        // Opened from the Aonsoku and Help menus, not listed in Window.
+        .commandsRemoved()
 
         Window(app.localizer("native.mac.debug.title"), id: MacWindowID.debug) {
             MacSceneRoot(app: app, router: router) {
@@ -74,6 +78,7 @@ struct AonsokuMacApp: App {
             }
         }
         .defaultSize(width: 760, height: 560)
+        .commandsRemoved()
     }
 }
 

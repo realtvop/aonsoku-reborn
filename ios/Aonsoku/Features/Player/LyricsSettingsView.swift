@@ -40,7 +40,12 @@ struct LyricsSettingsView: View {
                                         Text(t("lyrics.customSelect.serverDisabled"))
                                     }
                                 }
-                            } else {
+                            }
+                        }
+                    }
+                    .overlay {
+                        WithPerceptionTracking {
+                            if player.currentSong == nil {
                                 EmptyStateView(title: t("lyrics.customSelect.noSong"), systemImage: "quote.bubble")
                             }
                         }

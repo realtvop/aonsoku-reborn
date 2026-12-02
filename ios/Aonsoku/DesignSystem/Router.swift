@@ -52,6 +52,8 @@ enum SidebarSection: Hashable {
     case genres
     case radios
     case downloads
+    /// The page of every playlist, first in the sidebar's playlist list.
+    case playlists
     /// One of the user's playlists, from the sidebar's playlist list.
     case playlist(id: String)
 
@@ -66,6 +68,7 @@ enum SidebarSection: Hashable {
         case .genres: "genres"
         case .radios: "radios"
         case .downloads: "downloads"
+        case .playlists: "playlists"
         case let .playlist(id): "playlist:\(id)"
         }
     }
@@ -82,6 +85,7 @@ enum SidebarSection: Hashable {
         case "genres": self = .genres
         case "radios": self = .radios
         case "downloads": self = .downloads
+        case "playlists": self = .playlists
         case "playlist" where parts.count == 2: self = .playlist(id: parts[1])
         default: return nil
         }
@@ -116,6 +120,15 @@ enum AppRoute: Hashable {
         case .radios: .radios
         case .downloads: .downloads
         default: nil
+        }
+    }
+
+    /// Whether both routes show the same page, whatever preview they carry.
+    func showsSamePage(as other: AppRoute) -> Bool {
+        switch (self, other) {
+        case let (.album(id, _), .album(otherId, _)): id == otherId
+        case let (.artist(id, _), .artist(otherId, _)): id == otherId
+        default: self == other
         }
     }
 }
@@ -201,6 +214,8 @@ final class Router {
     var sheet: GlobalSheet?
     /// The search field's text.
     var searchText = ""
+    /// The last search's results, which Search shows again when it opens.
+    @PerceptionIgnored var lastSearch: (query: String, results: SearchResults)?
     /// Counts searches submitted with Return, which skip the typing pause.
     private(set) var searchSubmissions = 0
     /// Counts requests to put the cursor in the search field (Find).
@@ -210,6 +225,8 @@ final class Router {
     // Sidebar navigation (`style == .sidebar`).
     var section: SidebarSection = .home
     private(set) var sectionPaths: [SidebarSection: [AppRoute]] = [:]
+    /// The pages Back left in each section, the next one last, for Forward.
+    private(set) var sectionForwardPaths: [SidebarSection: [AppRoute]] = [:]
     #if os(macOS)
     @PerceptionIgnored weak var sidebarPushObserver: (any MacSidebarPushObserver)?
     #endif
@@ -260,7 +277,11 @@ final class Router {
             if openSidebarDestination(sidebarDestination ?? route.sidebarDestination, from: selectedTab) { return }
             paths[selectedTab, default: []].append(route)
         case .sidebar:
-            setSectionPath((sectionPaths[section] ?? []) + [route], for: section)
+            let path = sectionPaths[section] ?? []
+            // The page on top is only uncovered: pushed again, Back would
+            // show it twice.
+            if let top = path.last, top.showsSamePage(as: route) { return }
+            setSectionPath(path + [route], for: section)
         }
     }
 
@@ -315,14 +336,27 @@ final class Router {
         }
         #endif
         sectionPaths[section] = path
+        // Opening another page, or a pop the stack made itself, starts a new
+        // history, as in a browser.
+        if sectionForwardPaths[section] != nil { sectionForwardPaths[section] = nil }
     }
 
     var canGoBack: Bool { !(sectionPaths[section] ?? []).isEmpty }
 
     func goBack() {
-        guard var path = sectionPaths[section], !path.isEmpty else { return }
-        path.removeLast()
+        guard var path = sectionPaths[section], let route = path.popLast() else { return }
+        let forward = sectionForwardPaths[section] ?? []
         sectionPaths[section] = path
+        sectionForwardPaths[section] = forward + [route]
+    }
+
+    var canGoForward: Bool { !(sectionForwardPaths[section] ?? []).isEmpty }
+
+    /// Opens the page Back left, again.
+    func goForward() {
+        guard var forward = sectionForwardPaths[section], let route = forward.popLast() else { return }
+        setSectionPath((sectionPaths[section] ?? []) + [route], for: section)
+        sectionForwardPaths[section] = forward
     }
 
     /// Selects `section` at its root, as the iPad's sidebar does: the pages
@@ -334,6 +368,8 @@ final class Router {
         guard section != self.section else { return popToRoot() }
         sectionPaths[self.section] = nil
         sectionPaths[section] = nil
+        sectionForwardPaths[self.section] = nil
+        sectionForwardPaths[section] = nil
         self.section = section
     }
 
@@ -341,6 +377,7 @@ final class Router {
     func popToRoot() {
         guard canGoBack else { return }
         sectionPaths[section] = []
+        sectionForwardPaths[section] = nil
     }
 
     // MARK: Search
@@ -425,6 +462,13 @@ final class Router {
         for (key, path) in sectionPaths {
             if let index = path.firstIndex(where: isRemoved) {
                 sectionPaths[key] = Array(path[..<index])
+                sectionForwardPaths[key] = nil
+            }
+        }
+        // Forward stops before a removed page; the next page is last.
+        for (key, forward) in sectionForwardPaths {
+            if let index = forward.lastIndex(where: isRemoved) {
+                sectionForwardPaths[key] = Array(forward[(index + 1)...])
             }
         }
     }
@@ -471,7 +515,9 @@ final class Router {
         selectedTab = .home
         lastLibraryTab = .albums
         searchText = ""
+        lastSearch = nil
         sectionPaths.removeAll()
+        sectionForwardPaths.removeAll()
         section = .home
     }
 }

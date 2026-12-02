@@ -20,6 +20,9 @@ struct LoginView: View {
     @State private var isConnecting = false
     @State private var isAskingToForce = false
     @FocusState private var focus: Field?
+    #if os(macOS)
+    @State private var formMargin: CGFloat = 20
+    #endif
 
     private enum Field: Hashable {
         case url
@@ -34,11 +37,7 @@ struct LoginView: View {
                 WithPerceptionTracking {
                     ThemedForm {
                         WithPerceptionTracking {
-                            Section {
-                                header
-                            }
-                            .listRowBackground(Color.clear)
-                            .listRowInsets(EdgeInsets())
+                            headerSection
 
                             if desktopMigration.isAvailable {
                                 Section {
@@ -113,26 +112,50 @@ struct LoginView: View {
                                     .onSubmit { focus = .password }
                                 }
                                 LabeledContent(t("login.form.password")) {
-                                    SecureField(t("login.form.password"), text: $password)
+                                    SecureField(t("login.form.password"), text: $password, prompt: passwordPrompt)
                                         .textContentType(.password)
                                         .submitLabel(.go)
                                         .focused($focus, equals: .password)
                                         .onSubmit { connect() }
                                 }
                             } footer: {
+                                #if os(macOS)
+                                // A Mac window is far taller than the form, so
+                                // Connect follows the fields instead of the
+                                // window's bottom edge.
+                                VStack(alignment: .leading, spacing: 16) {
+                                    if showsErrors, let credentialsError {
+                                        ValidationMessage(text: credentialsError)
+                                    }
+                                    // The footer insets its content like a
+                                    // row's text; the button spans the group.
+                                    connectButton
+                                        .padding(.horizontal, -10)
+                                }
+                                .padding(.top, 4)
+                                #else
                                 if showsErrors, let credentialsError {
                                     ValidationMessage(text: credentialsError)
                                 }
+                                #endif
                             }
                             .themedRow()
                         }
                     }
+                    #if os(macOS)
+                    .contentMargins(.horizontal, formMargin, for: .scrollContent)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
+                        formMargin = max(20, (width - 480) / 2)
+                    }
+                    #endif
                     .multilineTextAlignment(.trailing)
                     .disabled(isConnecting)
                     .scrollDismissesKeyboard(.interactively)
+                    #if !os(macOS)
                     .safeAreaInset(edge: .bottom) {
                         connectButton
                     }
+                    #endif
                     .toolbar {
                         ToolbarItem(placement: .appTrailing) {
                             WithPerceptionTracking {
@@ -157,6 +180,22 @@ struct LoginView: View {
         }
     }
 
+    /// A Mac grouped form draws every section as a box and ignores a clear
+    /// row background, so there the header is the section's header instead.
+    @ViewBuilder private var headerSection: some View {
+        #if os(macOS)
+        Section {} header: {
+            header
+        }
+        #else
+        Section {
+            header
+        }
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets())
+        #endif
+    }
+
     private var header: some View {
         VStack(spacing: 14) {
             AonsokuMark()
@@ -177,6 +216,16 @@ struct LoginView: View {
         .padding(.bottom, 8)
     }
 
+    /// iOS shows the field's title as its placeholder. A Mac row hides that
+    /// title beside its own label, which would leave the field blank.
+    private var passwordPrompt: Text? {
+        #if os(macOS)
+        Text(t("native.mac.login.passwordPlaceholder"))
+        #else
+        nil
+        #endif
+    }
+
     private var connectButton: some View {
         Button {
             connect()
@@ -194,9 +243,13 @@ struct LoginView: View {
         .appGlassButtonStyle(prominent: true)
         .controlSize(.large)
         .disabled(isConnecting)
+        #if os(macOS)
+        .keyboardShortcut(.defaultAction)
+        #else
         .padding(.horizontal, 20)
         .padding(.bottom, 8)
         .frame(maxWidth: 560)
+        #endif
     }
 
     // MARK: Validation

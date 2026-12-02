@@ -24,8 +24,8 @@ struct MacAccountBar: View {
             Menu {
                 WithPerceptionTracking { items }
             } label: {
-                HStack(spacing: 12) {
-                    AvatarImage(username: username, size: 32)
+                HStack(spacing: 6) {
+                    AvatarImage(username: username, size: Layout.sidebarArtworkSize)
                     Text(username)
                         .font(.body)
                         .foregroundStyle(Color.primary)
@@ -77,16 +77,16 @@ struct MacAccountBar: View {
                     sync.cancel()
                 }
             }
-            Button(t("server.buttons.refresh")) {
+            Button(t("native.mac.account.refreshStatus")) {
                 checkRevision += 1
             }
             .disabled(!network.isOnline)
         }
         Section {
-            Button(t("settings.label")) {
+            Button(t("native.mac.menu.settings")) {
                 router.openSettings()
             }
-            Button(t("menu.serverLogout"), role: .destructive) {
+            Button(t("native.mac.account.signOut"), role: .destructive) {
                 isConfirmingSignOut = true
             }
         }

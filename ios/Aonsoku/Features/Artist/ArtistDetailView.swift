@@ -79,7 +79,11 @@ struct ArtistDetailView: View {
                     }
                     if detail != nil {
                         sections
+                            #if os(macOS)
+                            .padding(.bottom, 24)
+                            #else
                             .padding(.vertical, 24)
+                            #endif
                     } else {
                         placeholder
                     }

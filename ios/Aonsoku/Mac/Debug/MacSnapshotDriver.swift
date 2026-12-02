@@ -15,7 +15,8 @@ import SwiftUI
 ///
 ///     Aonsoku.app/Contents/MacOS/Aonsoku --snapshot-dir shots \
 ///       --snapshot-server http://127.0.0.1:47533 --snapshot-user qa \
-///       --snapshot-password qa [--snapshot-scenes home,album] [--snapshot-keep-session]
+///       --snapshot-password qa [--snapshot-scenes home,album] [--snapshot-keep-session] \
+///       [--snapshot-appearance dark]
 @MainActor
 final class MacSnapshotDriver {
     struct Options {
@@ -29,6 +30,9 @@ final class MacSnapshotDriver {
         /// buttons and selections lose their accent color in inactive
         /// windows. Off by default, since it takes focus from the user.
         var activates = false
+        /// `--snapshot-appearance dark|light` draws the app as the system
+        /// would in that appearance; otherwise it follows the system.
+        var appearance: NSAppearance.Name?
         var size = CGSize(width: 1280, height: 820)
     }
 
@@ -58,6 +62,11 @@ final class MacSnapshotDriver {
         options.scenes = value("--snapshot-scenes").map { Set($0.split(separator: ",").map(String.init)) }
         options.keepsSession = arguments.contains("--snapshot-keep-session")
         options.activates = arguments.contains("--snapshot-activate")
+        options.appearance = switch value("--snapshot-appearance") {
+        case "dark": .darkAqua
+        case "light": .aqua
+        default: nil
+        }
         return options
     }()
 
@@ -92,6 +101,9 @@ final class MacSnapshotDriver {
     // MARK: - Running
 
     private func run() async {
+        if let appearance = options.appearance {
+            NSApp.appearance = NSAppearance(named: appearance)
+        }
         try? FileManager.default.removeItem(at: options.directory)
         try? FileManager.default.createDirectory(at: options.directory, withIntermediateDirectories: true)
         note("dir \(options.directory.path)")
@@ -208,17 +220,119 @@ final class MacSnapshotDriver {
     /// Clicks at `point` of the main window, measured from its top leading
     /// corner. Both events wait in the queue, as tables track the mouse in a
     /// loop of their own.
-    func click(at point: CGPoint) {
+    func click(at point: CGPoint, modifiers: NSEvent.ModifierFlags = []) {
         guard let window = mainWindow else { return }
         let location = NSPoint(x: point.x, y: window.frame.height - point.y)
-        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            if let event = NSEvent.mouseEvent(
-                with: type, location: location, modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0
-            ) {
-                NSApp.postEvent(event, atStart: false)
-            }
+        postMouse(.leftMouseDown, at: location, modifiers: modifiers)
+        postMouse(.leftMouseUp, at: location, modifiers: modifiers)
+    }
+
+    /// Clicks the middle of `row` of `table`.
+    func click(row: Int, of table: NSTableView, modifiers: NSEvent.ModifierFlags = []) {
+        guard let window = table.window, row >= 0 else { return note("no row \(row) to click") }
+        let rect = table.convert(table.rect(ofRow: row), to: nil)
+        click(at: CGPoint(x: rect.midX, y: window.frame.height - rect.midY), modifiers: modifiers)
+    }
+
+    /// Drags `row` of `table` `distance` points down and drops it there, at
+    /// the pace of a hand.
+    func drag(row: Int, of table: NSTableView, by distance: CGFloat) async {
+        guard row >= 0 else { return note("no row \(row) to drag") }
+        let rect = table.convert(table.rect(ofRow: row), to: nil)
+        let start = NSPoint(x: rect.midX, y: rect.midY)
+        postMouse(.leftMouseDown, at: start)
+        try? await Task.sleep(for: .milliseconds(100))
+        for step in 1...16 {
+            postMouse(.leftMouseDragged, at: NSPoint(x: start.x, y: start.y - distance * CGFloat(step) / 16))
+            try? await Task.sleep(for: .milliseconds(30))
+        }
+        postMouse(.leftMouseUp, at: NSPoint(x: start.x, y: start.y - distance))
+    }
+
+    /// Queues a mouse event at `location`, in the main window's coordinates.
+    private func postMouse(_ type: NSEvent.EventType, at location: NSPoint, modifiers: NSEvent.ModifierFlags = []) {
+        guard let window = mainWindow, let event = NSEvent.mouseEvent(
+            with: type, location: location, modifierFlags: modifiers,
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1
+        ) else { return }
+        NSApp.postEvent(event, atStart: false)
+    }
+
+    /// Moves the pointer to `point` of the main window, measured from its top
+    /// leading corner, as a mouse-moved event. Hover in a scroll view follows
+    /// it while the window is key; a list's rows follow the cursor, which
+    /// stays where it is.
+    func hover(at point: CGPoint) {
+        guard let window = mainWindow else { return }
+        let location = NSPoint(x: point.x, y: window.frame.height - point.y)
+        if let event = NSEvent.mouseEvent(
+            with: .mouseMoved, location: location, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 0, clickCount: 0, pressure: 0
+        ) {
+            NSApp.postEvent(event, atStart: false)
+        }
+    }
+
+    /// Moves the pointer to `point` on the screen, in AppKit's coordinates, as
+    /// a mouse would, so that views under it show their hover state.
+    func movePointer(to point: NSPoint) {
+        if let height = NSScreen.screens.first?.frame.height {
+            CGWarpMouseCursorPosition(CGPoint(x: point.x, y: height - point.y))
+        }
+        guard let window = mainWindow, let event = NSEvent.mouseEvent(
+            with: .mouseMoved, location: window.convertPoint(fromScreen: point), modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 0, clickCount: 0, pressure: 0
+        ) else { return }
+        NSApp.postEvent(event, atStart: false)
+    }
+
+    /// Notes the menu a right-click at `point` of the main window, measured
+    /// from its top leading corner, opens, and shows it there a moment for
+    /// `menu-<name>.png`. Posted right-clicks open no SwiftUI context menu,
+    /// so this asks the views for it, as AppKit does.
+    func noteContextMenu(_ name: String, at point: CGPoint) async {
+        guard let window = mainWindow, let root = window.contentView?.superview else { return note("\(name): no window") }
+        let location = NSPoint(x: point.x, y: window.frame.height - point.y)
+        guard let event = NSEvent.mouseEvent(
+            with: .rightMouseDown, location: location, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+        ) else { return }
+        let views = sequence(first: root.hitTest(root.convert(location, from: nil)) ?? root, next: \.superview)
+        guard let (menu, view) = views.lazy.compactMap({ view in view.menu(for: event).map { ($0, view) } }).first else {
+            return note("\(name) menu: none")
+        }
+        note("\(name) menu: " + menu.items.map(Self.menuItemText).joined(separator: " | "))
+        // The menu tracks the mouse in a loop of its own until the timer
+        // closes it. Opened from this task, it would hold up the main queue.
+        let timer = Timer(timeInterval: 0.8, repeats: false) { _ in
+            MainActor.assumeIsolated { self.captureMenu(name) }
+            menu.cancelTracking()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        RunLoop.main.perform { NSMenu.popUpContextMenu(menu, with: event, for: view) }
+        try? await Task.sleep(for: .seconds(2))
+    }
+
+    private static func menuItemText(_ item: NSMenuItem) -> String {
+        if item.isSeparatorItem { return "—" }
+        var text = item.title.isEmpty ? (item.view == nil ? "(untitled)" : "(view)") : item.title
+        if item.submenu != nil { text += " ▸" }
+        return item.isEnabled ? text : text + " (disabled)"
+    }
+
+    /// Writes the app's open menu, a window the app does not list.
+    private func captureMenu(_ name: String) {
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        guard let number = windows.first(where: {
+            $0[kCGWindowOwnerPID as String] as? Int32 == pid && $0[kCGWindowLayer as String] as? Int ?? 0 > 0
+        })?[kCGWindowNumber as String] as? UInt32 else { return note("\(name): no menu window") }
+        if let data = compositedImage(number: number)?.representation(using: .png, properties: [:]) {
+            try? data.write(to: options.directory.appendingPathComponent("menu-\(name).png"))
         }
     }
 
@@ -227,6 +341,14 @@ final class MacSnapshotDriver {
         views(under: mainWindow?.contentView?.superview).lazy
             .compactMap { $0 as? NSTextField }
             .first { $0.isEditable && !$0.isHiddenOrHasHiddenAncestor }
+    }
+
+    /// The button with this title in a sheet, such as an alert's.
+    func sheetButton(titled title: String) -> NSButton? {
+        let sheet = NSApp.windows.first { $0.isVisible && $0.sheetParent != nil }
+        return views(under: sheet?.contentView?.superview).lazy
+            .compactMap { $0 as? NSButton }
+            .first { $0.title == title }
     }
 
     /// The scroll view of the page: the largest one that scrolls vertically.
@@ -238,6 +360,39 @@ final class MacSnapshotDriver {
                 return document.frame.height > scrollView.contentView.bounds.height
             }
             .max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
+    }
+
+    /// The page's list or table, short ones included: the largest visible
+    /// table, which the sidebar is not.
+    func pageTable() -> NSTableView? {
+        views(under: mainWindow?.contentView)
+            .compactMap { $0 as? NSTableView }
+            .filter { !$0.isHiddenOrHasHiddenAncestor }
+            .max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
+    }
+
+    /// The queue in Now Playing: the table furthest to the trailing side.
+    func queueTable() -> NSTableView? {
+        views(under: mainWindow?.contentView)
+            .compactMap { $0 as? NSTableView }
+            .filter { !$0.isHiddenOrHasHiddenAncestor }
+            .max { $0.convert($0.visibleRect, to: nil).minX < $1.convert($1.visibleRect, to: nil).minX }
+    }
+
+    /// Scrolls `scrollView` `distance` points down as the user would, with a
+    /// scroll wheel event.
+    func scrollWheel(_ scrollView: NSScrollView, by distance: CGFloat) {
+        guard let event = CGEvent(
+            scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(-distance), wheel2: 0, wheel3: 0
+        ).flatMap(NSEvent.init(cgEvent:)) else { return }
+        scrollView.scrollWheel(with: event)
+    }
+
+    /// The sidebar's list: the visible table at the window's leading edge.
+    func sidebarTable() -> NSTableView? {
+        views(under: mainWindow?.contentView)
+            .compactMap { $0 as? NSTableView }
+            .first { !$0.isHiddenOrHasHiddenAncestor && $0.convert($0.bounds, to: nil).minX < 40 }
     }
 
     /// Scrolls the page `distance` points down from its top, or to its end.
@@ -305,11 +460,17 @@ final class MacSnapshotDriver {
             }
             return nil
         }
-        guard let main = NSApp.mainMenu, let (menu, index) = find(in: main) else {
+        guard let main = NSApp.mainMenu, let (menu, _) = find(in: main) else {
             note("no menu item \(title)")
             return false
         }
+        // As when the menu opens: SwiftUI fills its items then.
+        menu.delegate?.menuNeedsUpdate?(menu)
         menu.update()
+        guard let index = menu.items.firstIndex(where: { $0.title == title }) else {
+            note("no menu item \(title)")
+            return false
+        }
         menu.performActionForItem(at: index)
         return true
     }
@@ -320,10 +481,10 @@ final class MacSnapshotDriver {
         note("\(label): \(windows)")
     }
 
-    /// Notes the selected section's pages and whether Back is available.
+    /// Notes the selected section's pages and whether Back and Forward are available.
     func notePath() {
         let path = router.sectionPath.wrappedValue.map { "\($0)".prefix(40) }
-        note("section \(router.section.storageKey) path \(path) back=\(router.canGoBack)")
+        note("section \(router.section.storageKey) path \(path) back=\(router.canGoBack) forward=\(router.canGoForward)")
     }
 
     /// Notes what the player shows.
@@ -400,12 +561,16 @@ final class MacSnapshotDriver {
     /// own windows without screen recording access, but the SDK no longer
     /// declares the call.
     private func compositedImage(of window: NSWindow) -> NSBitmapImageRep? {
+        compositedImage(number: UInt32(window.windowNumber))
+    }
+
+    private func compositedImage(number: UInt32) -> NSBitmapImageRep? {
         typealias CreateImage = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
         let everywhere = UnsafeMutableRawPointer(bitPattern: -2)
         guard let symbol = dlsym(everywhere, "CGWindowListCreateImage") else { return nil }
         let create = unsafeBitCast(symbol, to: CreateImage.self)
         // This window alone (1 << 3), without its shadow (1 << 0) at 1x (1 << 4).
-        let image = create(.null, 1 << 3, UInt32(window.windowNumber), 1 << 0 | 1 << 4)?.takeRetainedValue()
+        let image = create(.null, 1 << 3, number, 1 << 0 | 1 << 4)?.takeRetainedValue()
         return image.map { NSBitmapImageRep(cgImage: $0) }
     }
 

@@ -99,7 +99,7 @@ struct PlayerTrackSwipe: DynamicProperty {
             entry: entry,
             metadata: PlayerTrackMetadata(
                 title: entry.song.title,
-                subtitle: .text(entry.song.artistLine)
+                subtitle: .text(NowPlayingText.subtitle(of: entry.song))
             )
         )
     }

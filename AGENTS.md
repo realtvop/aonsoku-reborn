@@ -585,7 +585,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   files so that both follow.
   The app has one main `Window` scene (`MacWindowID.main`). `Router(style:
   .sidebar)` keeps one stack per `SidebarSection` (Home, Search, the library's
-  categories and the user's playlists) in `sectionPaths`. `navigate(to:)` pushes
+  categories, All Playlists and the user's playlists) in `sectionPaths`. `navigate(to:)` pushes
   on the selected section and closes Now Playing. `select(section:)` opens a
   section at its root, as the iPad's sidebar does. SwiftUI empties the new
   section's path a moment after a sidebar's selection changed, so a page pushed in
@@ -593,11 +593,13 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   section only, since SwiftUI also empties the path of a stack it takes down.
   `Mac/Shell/MacMainView` is a `NavigationSplitView` of
   `MacSidebar` and the selected section's `NavigationStack` (system Back hidden
-  by `appStackPage`, Back in the toolbar while the section has a previous page),
-  under the shared `nowPlayingPresentation`. The sidebar stays open and users
-  can resize it from 200 to 320 points. The toolbar and View menu omit the
-  sidebar toggle, and AppKit disallows collapse by divider or window resize.
-  Featured album cards, album rows and the shared tiles push through
+  by `appStackPage`, Back in the toolbar while the section has a previous page,
+  and Forward beside it while the section has pages Back left, which the router
+  keeps until another page opens), under the shared `nowPlayingPresentation`.
+  The sidebar stays open and users can resize it from 200 to 320 points. The
+  toolbar and View menu omit the sidebar toggle, and AppKit disallows collapse
+  by divider or window resize.
+  Featured album cards, album and artist rows and the shared tiles push through
   `Router.navigate(to:)` on macOS so the toolbar sees their navigation history
   (`AppNavigationLink`).
   `MacBackSwipe` recognizes the detail column's phased trackpad scroll events,
@@ -614,16 +616,20 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   Settings window instead of the account sheet.
   `MacSidebar` has the iPad's rows: Search and Home, the Library categories
   (`ContentSettings.libraryOrder` and `hiddenLibraryCategories`; they reorder by
-  dragging, and the header's Edit button also hides them), the playlists with
-  their covers, and Create Playlist. Playlists accept dropped `MacSongTransfer`
+  dragging, and the header's Edit button also hides them), All Playlists (the
+  page of every playlist, which the iPad's Library tab links to), the playlists
+  with their covers, and Create Playlist. Playlists accept dropped `MacSongTransfer`
   songs (UTI `github.realtvop.aonsoku.songs`, declared in the Mac `Info.plist`).
+  A click on the selected row, which the list does not report, takes its
+  section back to the root (`MacSidebarReclick`), as in Apple Music.
   The bottom bar has the library sync's progress and `MacAccountBar`, the
   account, whose menu has the server ping, Sync Now, Settings and Sign Out.
   The unified window toolbar stands in for the iPad's navigation bar.
   `padSidebarPageHeading` (`MacPageHeading` in `Mac/Shell/MacSharedChrome`) draws
   a page's large title in the toolbar's 52-point band, after its leading items,
-  and lets it scroll away, or makes it a small title on a page with `keepsTitle`.
-  SwiftUI content there gets no clicks and stays under
+  and lets it scroll away, or makes it a small title on a page with `keepsTitle`,
+  over a fade of the page color, which the system's edge effect does not give
+  it. SwiftUI content there gets no clicks and stays under
   the toolbar's items. The toolbar's own title is removed, a `Spacer` item of each
   page (`appStackPage`; one in the split view's toolbar is an empty button once the
   window reopens) keeps its items at the trailing end, and the toolbar can be
@@ -631,8 +637,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `windowToolbarLabelStyle(fixed: .iconOnly)`), which would move the headings or
   lose the buttons. `appFilterField` is a field
   at the toolbar's trailing end, cleared by Esc; Search has the iPad's full-width
-  field over its page, which ⌘F focuses (`Router.focusSearch`, taken once through
-  `takeSearchFocusRequest`). Pages add their actions with `appPageToolbar`, whose
+  field over its page, also cleared by Esc, which ⌘F focuses (`Router.focusSearch`,
+  taken once through `takeSearchFocusRequest`). Its page sits in a stack under the
+  bar, or swapping the genres for the results would rebuild the field and drop
+  the cursor. Selected again, the page is built anew but searches the field's
+  text at once, showing the last results (`Router.lastSearch`) meanwhile.
+  Pages add their actions with `appPageToolbar`, whose
   items step aside while Now Playing covers the page. Widths set with
   `navigationSplitViewColumnWidth` only apply after `toolbar(removing:)`. The
   toolbar never gets a color scheme of its own (`appToolbarColorScheme` does
@@ -645,15 +655,19 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   and perhaps an `appSearchableDrawer` below it. On iOS that is the navigation bar.
   A Mac sheet leaves out the buttons of a navigation stack's bar or puts them below
   the page, so `Mac/Shell/MacSheetChrome` draws the bar over the page; only the
-  editors have Cancel and Save below their forms.
+  editors, an `AppEditorStack`, have Cancel and Save below their forms, on the
+  theme's bar color rather than the sheet's material.
   The library's songs, a genre's, an artist's and the favorite ones are a `Table`
   (`Mac/Library/MacSongTable`, the Mac's `SongCollectionView`): titles with the
-  song's menu, the download mark, duration, artist, album, genre, favorite and
-  plays. A header sorts by its column, as the toolbar's menu does. The whole list
+  song's menu on hover, the download mark, duration, artist, album, genre, favorite and
+  plays. A header sorts by its column, as the toolbar's menu does; right-clicking
+  the header hides or shows columns (all but Title), and the columns' visibility,
+  widths and order are kept in `mac.songs.columns`. The whole list
   loads at once and rows go by position. A hairline above the table keeps it and
-  its header below the toolbar and a page's pinned bar, blank rows that cannot be
-  selected are the player bar's room, and it has no system stripes, which would
-  cover the theme's page color.
+  its header below the toolbar and a page's pinned bar, the header of an empty
+  last section, in the page's color, is the player bar's room (rows there would
+  draw separators), and it has no system stripes, which would cover the theme's
+  page color.
   Other song lists are an `AppList` with a selection, which only a Mac uses, and rows
   tagged by `SongRowTag` position. Both use iPad-height song rows and inset
   their rounded selection highlights from the page edges. Unselected rows
@@ -662,11 +676,14 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   selected row. The right-click menu is `SongSelectionMenuItems` (Play, then the song's own
   menu for one song, or Play Next, Add to Queue, Add to Playlist, Like and
   Download for several), all through `appSelectionMenu`. Delete removes the
-  selection from the user's own playlist, after the usual confirmation, or
-  from Downloads (`appDeleteCommand`), and rows drag onto sidebar playlists
+  selection from the user's own playlist, after the usual confirmation, unlikes
+  it in Favorite Songs, after asking too, or removes it from Downloads
+  (`appDeleteCommand`), and rows drag onto sidebar playlists
   (`appDraggableSongs`). Inside such a list `SongRow` reads
   `appRowsSelectable`: it leaves clicks and its menu to the list and shows a
-  play button and its menu button on hover. Rows and buttons take
+  play button and its menu button on hover. Outside a list, as in an artist's
+  popular songs, a Mac row plays on a click and shows them over a hover
+  highlight. Rows and buttons take
   `AppMetrics` sizes (touch targets on iOS, denser Mac rows). On macOS,
   selectable song rows use 40pt artwork and 6pt insets on all sides, with
   thin dividers starting at the title. `MacPlaylistColumns` assigns the same
@@ -683,8 +700,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   with iOS. Other library, search and playlist picker
   rows use 34pt thumbnails. Album, playlist and artist tiles show a play
   button on hover (`appHoverPlayButton`), and
-  horizontal shelves get hover paging buttons (`appShelfPaging`), since a mouse
-  wheel scrolls only vertically. Shelves do not snap on a Mac (`appShelfSnapping`):
+  horizontal shelves and Home's featured carousel get hover paging buttons
+  (`appShelfPaging`, `AppCarousel`), since a mouse wheel scrolls only vertically;
+  the carousel does not advance by itself while the pointer is over it. Shelves do not snap on a Mac (`appShelfSnapping`):
   in macOS 27 one inside a `List` that snaps and was paged by code crashes when its
   page goes away.
   Home's featured carousel does snap (`AppCarousel`), but on a Mac its scroll view
@@ -710,8 +728,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   bar and passes no clicks on to the content there. The Mac `padPlayerBarInset()`
   only keeps what a page centers above the bar. The window's toolbar stays above
   the full player: it then has no background and shows only a light chevron that
-  closes it, and the covered page gives up the keyboard. Esc, ⌃⌘I and the grabber
-  close it too; a Mac has no pull gesture.
+  closes it, and the covered page gives up the keyboard until it shows again.
+  Esc, ⌃⌘I and the grabber close it too; a Mac has no pull gesture.
   On macOS, `MacMarqueeLayer` renders overflowing player metadata into a reusable
   image and translates it with Core Animation inside a fixed edge fade. Only
   visible player metadata in an onscreen window animates.
@@ -731,8 +749,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   buttons in `QueuePieces.swift`.
   `MacQueuePanel` is one selectable `List` with the listening history, the user's
   queue (both with Clear) and the rest of the album or playlist, opening at what
-  plays next; in a narrow window the playing song and the mode buttons stay above
-  it.
+  plays next and going back there when the song changes, except while the user
+  has scrolled it or selected rows (they keep their place; playing a row of it
+  still goes there); in a narrow window the playing song and the mode buttons
+  stay above it.
   There a double-click or Return plays (a history song plays next, a queue row
   is jumped to), Delete removes from the queue or the history, rows drag to a new
   place in their section, and the right-click menu is the song's own menu for one
@@ -746,16 +766,19 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   Forward ⌘], beside the system sidebar item), Playback (Play/Pause Space, Next
   ⌘→, Previous ⌘←, ten seconds on or back ⌥⌘→/⌥⌘←, volume ⌘↑/⌘↓, Shuffle, Repeat
   off/all/one through `PlayerStore.setRepeatMode`, Like, the sleep timer), Library
-  (Sync Now ⌘R, Cancel) and Help (the repository, Native Player Debug…), titled
+  (Sync Now ⌘R, Cancel), Window (only the main window among the windows to
+  open) and Help (the repository, Native Player Debug…), titled
   through the Localizer. SwiftUI
   rebuilds `Commands` for an observed object but not for a Perceptible store
   read inside a menu, so `MacCommandState` mirrors what titles and enablement
   need under `withObservationTracking`. It also fills a submenu's items only
   when that menu opens, so the Playback shortcuts (`MacPlaybackShortcut`, shared
-  with their menu items) are matched and performed by `MacKeyRouting`, a local
+  with their menu items) and Go to Current Song, Back and Forward
+  (`MacNavigationShortcut`) are matched and performed by `MacKeyRouting`, a local
   key monitor, rather than by possibly stale menu items. While a text view is
-  first responder those keys go straight to its window instead, so Space and
-  Command-arrows edit the text; sheets and panels keep Space for their buttons.
+  first responder the Playback keys go straight to its window instead, so Space
+  and Command-arrows edit the text; sheets and panels keep Space for their
+  buttons.
   Settings (⌘,) is a `Settings` scene showing `Mac/Settings/MacSettingsView`: a
   toolbar-tabbed window (`TabView`) with native system-styled grouped `Form`
   panes (General, Appearance, Playback, Lyrics, and when signed in: Server,
@@ -797,7 +820,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   DEBUG builds have a snapshot mode for looking at the app without a screen:
   `Aonsoku --snapshot-dir <dir> --snapshot-server <url>` (user/password `qa`
   unless `--snapshot-user`/`--snapshot-password`, `--snapshot-scenes a,b` to
-  pick scenes, `--snapshot-activate` to draw windows as key) signs in, walks
+  pick scenes, `--snapshot-activate` to draw windows as key,
+  `--snapshot-appearance dark` or `light` to draw them so) signs in, walks
   `Mac/Debug/MacSnapshotScript`, writes each window as the window server draws it
   (Liquid Glass included) to a PNG with an accessibility dump plus `menus.txt`
   and `report.txt`, signs out and quits. A relative `<dir>` lands in the sandbox
@@ -849,7 +873,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `appSearchableDrawer`, `appSearchField`, `appFilterField`, `appPageToolbar`,
   `appResizableSheet`, `appShelfSnapping`, `AppCarousel`, `appSafeAreaBar`,
   `appStackPage`, `appGroupedFormStyle` (`ThemedForm` draws grouped,
-  and a field in a labeled row hides its own title, on a Mac),
+  and a field in a labeled row hides its own title and ends at the row's
+  trailing edge, on a Mac),
+  `appFormFieldLabelHidden` (a field under a header that names it),
   `appPageTabViewStyle`, `appAlwaysEditing`, `Image(platformImage:)` and
   `AppDevice` (device name and platform, whether it is an iPad).
   `appGlassButtonStyle(prominent:)` draws its own tinted capsule on a Mac, since

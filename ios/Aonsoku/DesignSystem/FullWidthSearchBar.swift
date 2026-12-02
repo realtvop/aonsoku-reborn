@@ -12,6 +12,8 @@ struct FullWidthSearchBar: View {
     /// Centers the field in a dedicated toolbar row when one is available.
     var toolbarRowHeight: CGFloat? = nil
     var onSubmit: () -> Void = {}
+    /// Down Arrow on the Mac moves the keyboard into the results.
+    var onMoveDown: (() -> Void)?
 
     @FocusState private var isFocused: Bool
     @Environment(Router.self) private var router
@@ -31,6 +33,15 @@ struct FullWidthSearchBar: View {
                     .submitLabel(.search)
                     .onSubmit(onSubmit)
                     .accessibilityLabel(prompt)
+                    #if os(macOS)
+                    // As in the toolbar's filter fields, Esc clears the text.
+                    .onExitCommand { text = "" }
+                    .onKeyPress(.downArrow) {
+                        guard let onMoveDown else { return .ignored }
+                        onMoveDown()
+                        return .handled
+                    }
+                    #endif
                 if !text.isEmpty {
                     Button {
                         text = ""
@@ -53,6 +64,14 @@ struct FullWidthSearchBar: View {
                 isFocused = true
             }
             .appInteractiveGlass(in: .capsule)
+            #if os(macOS)
+            // The plain field draws no focus ring of its own.
+            .overlay {
+                if isFocused {
+                    Capsule().strokeBorder(Color.accentColor.opacity(0.55), lineWidth: 2.5)
+                }
+            }
+            #endif
             .pageMargins()
             .padding(.top, toolbarRowHeight == nil ? 8 : 0)
             .padding(.bottom, toolbarRowHeight == nil ? 12 : 0)

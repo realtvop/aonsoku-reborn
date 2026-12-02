@@ -118,6 +118,8 @@ struct MacArtworkDetailHeader<Cover: View, Details: View, Actions: View>: View {
 
     var body: some View {
         let artworkInset: CGFloat = 40
+        // An inset list already starts its first row lower.
+        let topInset = listInset > 0 ? artworkInset - AppMetrics.macInsetListTopMargin : artworkInset
         HStack(alignment: .center, spacing: 28) {
             cover
                 .frame(width: 184, height: 184)
@@ -129,7 +131,8 @@ struct MacArtworkDetailHeader<Cover: View, Details: View, Actions: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, artworkInset - listInset)
-        .padding(.vertical, artworkInset)
+        .padding(.top, topInset)
+        .padding(.bottom, artworkInset)
     }
 }
 #endif
@@ -296,7 +299,6 @@ private struct ScrollRevealedTitle: ViewModifier {
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            let isPadRegular = chrome?.isPadRegular == true
             content
                 .navigationTitle(title)
                 .appTitleDisplayMode(.inline)
@@ -309,8 +311,9 @@ private struct ScrollRevealedTitle: ViewModifier {
                         isRevealed = revealed
                     }
                 }
-                .toolbar {
-                    if !isPadRegular {
+                // As a page's own item, it steps aside while Now Playing covers the page.
+                .appPageToolbar {
+                    if showsToolbarTitle {
                         ToolbarItem(placement: .principal) {
                             WithPerceptionTracking {
                                 Text(title)
@@ -327,6 +330,15 @@ private struct ScrollRevealedTitle: ViewModifier {
         }
     }
 
+    /// The iPad's toolbar leaves titles to its page headings; the Mac has none.
+    private var showsToolbarTitle: Bool {
+        #if os(macOS)
+        true
+        #else
+        chrome?.isPadRegular != true
+        #endif
+    }
+
     private var barColorScheme: ColorScheme? {
         guard !isRevealed, let headerIsDark else { return nil }
         return headerIsDark ? .dark : .light
@@ -335,7 +347,7 @@ private struct ScrollRevealedTitle: ViewModifier {
 
 // MARK: - Actions
 
-/// The heart in a toolbar, filled while the item is a favorite.
+/// The heart in a toolbar, filled and red while the item is a favorite.
 struct FavoriteToolbarButton: View {
     let kind: FavoriteKind
     let id: String
@@ -350,6 +362,7 @@ struct FavoriteToolbarButton: View {
                 Task { await favorites.toggle(kind, id: id) }
             } label: {
                 Image(systemName: isFavorite ? "heart.fill" : "heart")
+                    .foregroundStyle(isFavorite ? AnyShapeStyle(Color.red) : AnyShapeStyle(.tint))
                     .appSymbolTransition()
                     .appSymbolBounce(value: isFavorite)
             }
