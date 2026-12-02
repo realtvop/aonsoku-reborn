@@ -122,6 +122,9 @@ struct PlayerArtworkSlot: View {
 /// One persistent container owns the mini player, full player, background,
 /// and artwork. Only the committed release morphs it back into the pill.
 private struct NowPlayingPresentation: ViewModifier {
+    #if os(iOS)
+    @Environment(AppModel.self) private var app
+    #endif
     @Environment(Router.self) private var router
     @Environment(PlayerStore.self) private var player
     @Environment(SettingsStore.self) private var settings
@@ -227,7 +230,7 @@ private struct NowPlayingPresentation: ViewModifier {
                                 #if os(iOS)
                                 .modifier(PlayerSurfaceMenu(
                                     frame: surface, viewportSize: full.size, cornerRadius: radius,
-                                    menu: surfaceMenu(for: accessory)
+                                    menu: surfaceMenu(for: accessory), app: app, router: router
                                 ))
                                 #endif
                                 .modifier(LegacyPlayerTransitionCompletion(
@@ -612,6 +615,8 @@ nonisolated private struct PlayerSurfaceMenu: ViewModifier, Animatable {
     let viewportSize: CGSize
     var cornerRadius: CGFloat
     let menu: Items?
+    let app: AppModel
+    let router: Router
 
     var animatableData: AnimatablePair<CGRect.AnimatableData, CGFloat> {
         get { AnimatablePair(frame.animatableData, cornerRadius) }
@@ -636,7 +641,10 @@ nonisolated private struct PlayerSurfaceMenu: ViewModifier, Animatable {
                     }
                 }
             } preview: {
-                if menu != nil { PlayerMenuPreview() }
+                if menu != nil {
+                    // UIKit hosts the custom preview outside the player view tree.
+                    PlayerMenuPreview().appEnvironment(app, router: router)
+                }
             }
             .offset(x: frame.minX, y: frame.minY)
             .frame(width: viewportSize.width, height: viewportSize.height, alignment: .topLeading)

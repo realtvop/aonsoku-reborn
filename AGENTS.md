@@ -376,8 +376,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   left for the next queued song or right for the previous song in history.
   The iOS song context menu uses the whole collapsed capsule as its source,
   including the glass, shared artwork, and playback controls. Its preview is a
-  compact artwork and metadata card. The iPad bar's glass stays in place when
-  opening the More button's menu. On iPadOS, the
+  compact artwork and metadata card. The separately hosted card receives the
+  app environment explicitly so it can read playback data and cached artwork.
+  The iPad bar's glass stays in place when opening the More button's menu. On iPadOS, the
   presentation host dims the compact artwork and shows a Now Playing expansion
   icon on mouse, trackpad or Apple Pencil hover. Each navigation stack
   overlays a layout-only `PadPlayerBarSlot` for
