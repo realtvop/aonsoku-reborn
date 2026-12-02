@@ -2,6 +2,99 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
+/// The thin progress line and its expanded, interactive scrubber.
+struct MacMiniPlayerProgress: View {
+    let isExpanded: Bool
+    @Binding var isScrubbing: Bool
+
+    @Environment(PlayerStore.self) private var player
+    @Environment(Router.self) private var router
+    @Environment(Localizer.self) private var t
+    @GestureState private var dragProgress: Double?
+    @State private var pendingSeek: (position: TimeInterval, at: Date)?
+
+    var body: some View {
+        let clock = player.clock
+        let duration = clock.duration
+        let paused = clock.rate == 0 || dragProgress != nil || router.isNowPlayingPresented
+        TimelineView(.animation(minimumInterval: 0.1, paused: paused)) { _ in
+            let position = dragProgress.map { $0 * duration } ?? pendingSeek?.position ?? clock.position()
+            let progress = duration > 0 ? min(max(position / duration, 0), 1) : 0
+            VStack(spacing: 0) {
+                HStack {
+                    Text(Formatters.clock(position))
+                    Spacer(minLength: 4)
+                    Text("−\(Formatters.clock(max(duration - position, 0)))")
+                }
+                .font(.caption.weight(.medium))
+                .monospacedDigit()
+                .lineLimit(1)
+                .opacity(isExpanded ? 1 : 0)
+                .allowsHitTesting(false)
+
+                GeometryReader { proxy in
+                    let width = proxy.size.width
+                    Capsule()
+                        .fill(.primary.opacity(isExpanded ? 0.22 : 0.16))
+                        .overlay(alignment: .leading) {
+                            Rectangle()
+                                .fill(.primary.opacity(isExpanded ? 0.9 : 0.65))
+                                .frame(width: width * progress)
+                        }
+                        .clipShape(.capsule)
+                        .frame(height: isExpanded ? 8 : 2)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .padding(.bottom, isExpanded ? 8 : 5)
+                        .contentShape(.rect)
+                        .gesture(scrubGesture(width: width, duration: duration))
+                }
+                .frame(height: 21)
+                .allowsHitTesting(isExpanded)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(t("player.tooltips.progress"))
+            .accessibilityValue("\(Formatters.clock(position)) / \(Formatters.clock(duration))")
+            .accessibilityAdjustableAction { direction in
+                guard duration > 0 else { return }
+                let step: TimeInterval = direction == .increment ? 10 : -10
+                seek(to: min(max(position + step, 0), duration))
+            }
+        }
+        .onChange(of: dragProgress != nil) { _, isActive in isScrubbing = isActive }
+        .onChange(of: clock) {
+            if let pendingSeek, abs(clock.position() - pendingSeek.position) < 1 {
+                self.pendingSeek = nil
+            }
+        }
+        .task(id: pendingSeek?.at) {
+            guard pendingSeek != nil else { return }
+            do {
+                try await Task.sleep(for: .seconds(1.5))
+                try Task.checkCancellation()
+                pendingSeek = nil
+            } catch {}
+        }
+        .onDisappear { isScrubbing = false }
+    }
+
+    private func scrubGesture(width: CGFloat, duration: TimeInterval) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .updating($dragProgress) { gesture, progress, _ in
+                progress = min(max(gesture.location.x / max(width, 1), 0), 1)
+            }
+            .onEnded { gesture in
+                guard duration > 0 else { return }
+                let progress = min(max(gesture.location.x / max(width, 1), 0), 1)
+                seek(to: progress * duration)
+            }
+    }
+
+    private func seek(to position: TimeInterval) {
+        pendingSeek = (position, .now)
+        player.seek(to: position)
+    }
+}
+
 // The full player's bars on a Mac, with the look and the rules of the iPad's
 // `PlaybackSliders.swift`: they widen under the pointer instead of under a
 // finger.

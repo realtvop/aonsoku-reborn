@@ -2,6 +2,16 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
+enum PlayerBarHover {
+    case none
+    case artwork
+    case scrubber
+
+    static func animation(reduceMotion: Bool) -> Animation {
+        .easeInOut(duration: reduceMotion ? 0.12 : 0.2)
+    }
+}
+
 // MARK: - Layout
 
 /// Geometry of the iPad's floating player bar. The bar and the presentation
@@ -12,7 +22,7 @@ nonisolated struct PadPlayerBarLayout: Equatable {
     static let topPadding: CGFloat = 16
     static let horizontalPadding: CGFloat = 16
     static let clusterSpacing: CGFloat = 14
-    static let artworkSide: CGFloat = 48
+    static let artworkSide: CGFloat = 40
     static let artworkCornerRadius: CGFloat = 10
     static let actionWidth: CGFloat = 40
     static let actionSpacing: CGFloat = 2
@@ -74,6 +84,13 @@ nonisolated struct PadPlayerBarLayout: Equatable {
 /// Tapping the song opens Now Playing; Lyrics and Queue open it on that page.
 struct PadPlayerBar: View {
     let layout: PadPlayerBarLayout
+    #if os(macOS)
+    let allowsHover: Bool
+    @Binding var hover: PlayerBarHover
+    @State private var pointerLocation: CGPoint?
+    @State private var isScrubbing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #endif
 
     @ScaledMetric(relativeTo: .body) private var titleSize: CGFloat = 16
     @ScaledMetric(relativeTo: .subheadline) private var subtitleSize: CGFloat = 14
@@ -87,11 +104,22 @@ struct PadPlayerBar: View {
 
     var body: some View {
         WithPerceptionTracking {
-            HStack(spacing: PadPlayerBarLayout.clusterSpacing) {
+            HStack(spacing: 0) {
                 transport
                     .frame(width: layout.transportWidth)
+                    .padding(.trailing, PadPlayerBarLayout.clusterSpacing)
+                #if os(macOS)
+                macTrackControls
+                    .padding(.trailing, PadPlayerBarLayout.actionSpacing)
+                panelActions
+                #else
                 track
-                actions
+                    .padding(.trailing, PadPlayerBarLayout.clusterSpacing)
+                HStack(spacing: PadPlayerBarLayout.actionSpacing) {
+                    trackActions
+                    panelActions
+                }
+                #endif
             }
             .padding(.horizontal, PadPlayerBarLayout.horizontalPadding)
             .frame(height: PadPlayerBarLayout.height)
@@ -99,6 +127,71 @@ struct PadPlayerBar: View {
             .accessibilityElement(children: .contain)
         }
     }
+
+    #if os(macOS)
+    private var canScrub: Bool {
+        player.currentSong != nil && !player.isRadio && player.clock.duration > 0
+    }
+
+    private var macTrackControls: some View {
+        let showsScrubber = allowsHover && canScrub && hover == .scrubber
+        return HStack(spacing: PadPlayerBarLayout.clusterSpacing) {
+            track
+            trackActions
+        }
+        .blur(radius: showsScrubber && !reduceMotion ? 3 : 0)
+        .opacity(showsScrubber ? 0 : 1)
+        .allowsHitTesting(!showsScrubber)
+        .accessibilityHidden(showsScrubber)
+        .overlay(alignment: .bottom) {
+            if canScrub {
+                MacMiniPlayerProgress(isExpanded: showsScrubber, isScrubbing: $isScrubbing)
+                    .id(player.currentSong?.id)
+                    .id(player.target)
+            }
+        }
+        .contentShape(.rect)
+        .onContinuousHover { phase in
+            switch phase {
+            case .active(let location): pointerLocation = location
+            case .ended: pointerLocation = nil
+            }
+            updateHover()
+        }
+        .onChange(of: isScrubbing) { updateHover() }
+        .onChange(of: canScrub) { updateHover() }
+        .onChange(of: allowsHover) {
+            if !allowsHover { pointerLocation = nil }
+            updateHover()
+        }
+        .animation(PlayerBarHover.animation(reduceMotion: reduceMotion), value: showsScrubber)
+    }
+
+    private func updateHover() {
+        guard allowsHover else {
+            hover = .none
+            return
+        }
+        if isScrubbing && canScrub { return }
+        guard let pointerLocation else {
+            hover = .none
+            return
+        }
+        let height = PadPlayerBarLayout.height
+        let artworkSide = PadPlayerBarLayout.artworkSide
+        let artwork = CGRect(x: 0, y: (height - artworkSide) / 2, width: artworkSide, height: artworkSide)
+        if canScrub && hover == .scrubber {
+            return
+        }
+        if player.hasMedia && artwork.contains(pointerLocation) {
+            hover = .artwork
+        } else if canScrub && pointerLocation.y >= height - 13 {
+            hover = .scrubber
+        } else {
+            hover = .none
+        }
+    }
+    #endif
 
     // MARK: Transport
 
@@ -234,12 +327,17 @@ struct PadPlayerBar: View {
 
     // MARK: Actions
 
-    private var actions: some View {
+    private var trackActions: some View {
         HStack(spacing: PadPlayerBarLayout.actionSpacing) {
             if layout.showsSecondaryActions, let song = player.currentSong {
                 PadFavoriteButton(songId: song.id)
             }
             moreMenu
+        }
+    }
+
+    private var panelActions: some View {
+        HStack(spacing: PadPlayerBarLayout.actionSpacing) {
             PadBarButton(symbol: "quote.bubble", label: t("fullscreen.lyrics")) {
                 open(.lyrics)
             }

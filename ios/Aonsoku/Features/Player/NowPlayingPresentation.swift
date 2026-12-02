@@ -1,6 +1,9 @@
 import AonsokuKit
 import Perception
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 /// Presentation state shared by the full-width player and its drag handle.
 @MainActor
@@ -131,6 +134,7 @@ private struct NowPlayingPresentation: ViewModifier {
     @State private var isExpanded = false
     @State private var artworkTransition: ArtworkTransition?
     @State private var transitionProgress: CGFloat = 0
+    @State private var barHover: PlayerBarHover = .none
 
     private struct ArtworkTransition {
         let id = UUID()
@@ -281,8 +285,14 @@ private struct NowPlayingPresentation: ViewModifier {
         let backdrop = Color.clear.frame(width: surfaceSize.width, height: surfaceSize.height)
         let controls = Group {
             if usesBar {
-                PadPlayerBar(layout: PadPlayerBarLayout(width: accessorySize.width))
+                let layout = PadPlayerBarLayout(width: accessorySize.width)
+                #if os(macOS)
+                PadPlayerBar(layout: layout, allowsHover: allowsBarHover(accessory), hover: $barHover)
                     .frame(width: accessorySize.width, height: accessorySize.height)
+                #else
+                PadPlayerBar(layout: layout)
+                    .frame(width: accessorySize.width, height: accessorySize.height)
+                #endif
             } else {
                 MiniPlayer(compactProgress: accessory.compactProgress)
                     .frame(width: accessorySize.width, height: accessorySize.height)
@@ -392,7 +402,33 @@ private struct NowPlayingPresentation: ViewModifier {
         let location = presentation.artworkLocation
         let visible = isArtworkVisible
         let isOpeningQueue = isExpanded && artworkTransition != nil && location == .queue
+        let allowsHover = allowsBarHover(accessory)
+        let hidesForScrubber = allowsHover && barHover == .scrubber
         return PlayerArtwork(cornerRadius: 0, size: .large)
+            .overlay {
+                GeometryReader { proxy in
+                    Rectangle()
+                        .fill(.black.opacity(0.3))
+                        .overlay {
+                            Image(systemName: "arrow.up.right.and.arrow.down.left")
+                                .font(.system(size: proxy.size.width * 0.45, weight: .semibold))
+                                .foregroundStyle(.white)
+                        }
+                }
+                .opacity(allowsHover && barHover == .artwork ? 1 : 0)
+            }
+            #if os(iOS)
+            .background {
+                if UIDevice.current.userInterfaceIdiom == .pad {
+                    PlayerArtworkPointerRegion(isEnabled: allowsHover) { isHovered in
+                        barHover = isHovered ? .artwork : .none
+                    }
+                }
+            }
+            #endif
+            .blur(radius: hidesForScrubber && !reduceMotion ? 3 : 0)
+            .opacity(hidesForScrubber ? 0 : 1)
+            .animation(PlayerBarHover.animation(reduceMotion: reduceMotion), value: barHover)
             .opacity(visible ? 1 : 0)
             .animation(nil, value: visible)
             .modifier(PlayerArtworkPlacement(
@@ -406,6 +442,9 @@ private struct NowPlayingPresentation: ViewModifier {
             .clipShape(PlayerSurfaceShape(frame: artworkViewport(in: proxy), cornerRadius: 0))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+            .appOnChange(of: allowsHover) {
+                if !allowsHover { barHover = .none }
+            }
             .animation(presentationAnimation, value: presentation.artworkLocation)
             .animation(presentationAnimation, value: presentation.artworkFrames[.cover])
             .animation(presentationAnimation, value: presentation.artworkFrames[.wideCover])
@@ -414,6 +453,11 @@ private struct NowPlayingPresentation: ViewModifier {
             // transition starts. Once settled, the artwork follows scrolling directly.
             .animation(presentationAnimation, value: isOpeningQueue ? presentation.queueHeaderFrame : nil)
             .animation(presentationAnimation, value: isOpeningQueue ? presentation.queueViewportFrame : nil)
+    }
+
+    private func allowsBarHover(_ accessory: PlayerAccessoryLayout) -> Bool {
+        player.hasMedia && presentation.accessory != nil && !accessory.isCovered
+            && !router.isNowPlayingPresented && !isExpanded && artworkTransition == nil
     }
 
     private func widePlaybackOffset(in proxy: GeometryProxy) -> CGFloat {
@@ -534,6 +578,68 @@ nonisolated private struct PlayerArtworkPlacement: ViewModifier, Animatable {
             .transaction { $0.animation = nil }
     }
 }
+
+#if os(iOS)
+/// The shared artwork does not receive hits. Observe only indirect pointer
+/// hover in its window and use the artwork's own bounds as the region.
+private struct PlayerArtworkPointerRegion: UIViewRepresentable {
+    let isEnabled: Bool
+    let onChange: (Bool) -> Void
+
+    func makeUIView(context: Context) -> RegionView { RegionView() }
+
+    func updateUIView(_ view: RegionView, context: Context) {
+        view.onChange = isEnabled ? onChange : nil
+        if !isEnabled { view.isHovered = false }
+        view.hover.isEnabled = isEnabled
+    }
+
+    static func dismantleUIView(_ view: RegionView, coordinator: ()) {
+        view.onChange = nil
+        view.hover.view?.removeGestureRecognizer(view.hover)
+    }
+
+    final class RegionView: UIView, UIGestureRecognizerDelegate {
+        var onChange: ((Bool) -> Void)?
+        var isHovered = false
+        lazy var hover: UIHoverGestureRecognizer = {
+            let gesture = UIHoverGestureRecognizer(target: self, action: #selector(pointerMoved(_:)))
+            gesture.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
+            gesture.cancelsTouchesInView = false
+            gesture.delegate = self
+            return gesture
+        }()
+
+        init() {
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard hover.view !== window else { return }
+            hover.view?.removeGestureRecognizer(hover)
+            window?.addGestureRecognizer(hover)
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool { true }
+
+        @objc private func pointerMoved(_ gesture: UIHoverGestureRecognizer) {
+            guard let onChange else { return }
+            let isActive = gesture.state == .began || gesture.state == .changed
+            let isInside = isActive && bounds.contains(gesture.location(in: self))
+            guard isInside != isHovered else { return }
+            isHovered = isInside
+            onChange(isInside)
+        }
+    }
+}
+#endif
 
 /// Moves the fullscreen content in lockstep with `PlayerSurfaceShape` without
 /// re-animating `NowPlayingView`'s internal layout probes or `List`.

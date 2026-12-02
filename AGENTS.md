@@ -375,9 +375,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   mini player and for the artwork and metadata area of the iPad bar. Drag
   left for the next queued song or right for the previous song in history.
   The bar's controls sit above a separate glass backdrop that
-  stays in place while More or the song context menu is open. Each navigation
-  stack overlays a layout-only `PadPlayerBarSlot` for window-frame measurement
-  only, while each page inside `NavigationStack` (tab root and pushed
+  stays in place while More or the song context menu is open. On iPadOS, the
+  presentation host dims the compact artwork and shows a Now Playing expansion
+  icon on mouse or trackpad hover. The hover region accepts indirect pointer
+  input. Each navigation stack overlays a layout-only `PadPlayerBarSlot` for
+  window-frame measurement only, while each page inside `NavigationStack` (tab root and pushed
   destinations) applies `padPlayerBarInset()` (`safeAreaBar` on iOS 26+,
   `safeAreaInset` earlier) so scroll views and lists keep full-bleed
   scrolling, the `.soft` bottom scroll edge effect on iOS 26+, and bottom
@@ -730,6 +732,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   the full player: it then has no background and shows only a light chevron that
   closes it, and the covered page gives up the keyboard until it shows again.
   Esc, ⌃⌘I and the grabber close it too; a Mac has no pull gesture.
+  For songs with a known duration, `MacMiniPlayerProgress` shows a thin
+  progress line under the artwork, metadata and song actions, using the
+  selected device's clock. Hovering that line animates the center of the bar
+  into a scrubber with elapsed and remaining times. Clicking or dragging it
+  seeks on release. Hovering the artwork shows the same expansion icon
+  as on iPadOS.
   On macOS, `MacMarqueeLayer` renders overflowing player metadata into a reusable
   image and translates it with Core Animation inside a fixed edge fade. Only
   visible player metadata in an onscreen window animates.
