@@ -46,8 +46,7 @@ struct AonsokuMacApp: App {
             MacAppRoot(app: app, router: router, presentation: presentation)
         }
         .defaultSize(width: 1200, height: 780)
-        .windowToolbarStyle(.unified)
-        // Labels would make the toolbar, where pages draw their headings, taller.
+        .windowToolbarStyle(.unifiedCompact)
         .windowToolbarLabelStyle(fixed: .iconOnly)
         .commands {
             MacCommands(app: app, router: router, presentation: presentation, state: commandState)
@@ -104,6 +103,7 @@ private struct MacAppRoot: View {
         WithPerceptionTracking {
             RootView { MacMainView() }
                 .frame(minWidth: 860, minHeight: 560)
+                .windowToolbarFullScreenVisibility(.visible)
                 .macDesktopMigration()
                 .themeRoot()
                 .toastHost(app)

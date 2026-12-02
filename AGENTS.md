@@ -598,8 +598,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   section only, since SwiftUI also empties the path of a stack it takes down.
   `Mac/Shell/MacMainView` is a `NavigationSplitView` of
   `MacSidebar` and the selected section's `NavigationStack` (system Back hidden
-  by `appStackPage`), under the shared `nowPlayingPresentation`. The toolbar
-  shows Back while the section has a previous page. Forward is available in
+  by `appStackPage`), under the shared `nowPlayingPresentation`. Back stays in
+  the toolbar and is enabled when the section has a previous page and Now
+  Playing is closed. Forward is available in
   the View menu and via ⌘] while the section has pages Back left.
   The sidebar stays open and users can resize it from 200 to 320 points. The
   toolbar and View menu omit the sidebar toggle, and AppKit disallows collapse
@@ -629,13 +630,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   section back to the root (`MacSidebarReclick`), as in Apple Music.
   The bottom bar has the library sync's progress and `MacAccountBar`, the
   account, whose menu has the server ping, Sync Now, Settings and Sign Out.
-  The unified window toolbar stands in for the iPad's navigation bar.
-  `padSidebarPageHeading` (`MacPageHeading` in `Mac/Shell/MacSharedChrome`) draws
-  a page's large title in the toolbar's 52-point band, after its leading items,
-  and lets it scroll away, or makes it a small title on a page with `keepsTitle`,
-  over a fade of the page color, which the system's edge effect does not give
-  it. SwiftUI content there gets no clicks and stays under
-  the toolbar's items. The toolbar's own title is removed, a `Spacer` item of each
+  The main window uses a compact unified toolbar in windowed and native full
+  screen modes. Its background separates the toolbar from both content columns.
+  `padSidebarPageHeading` (`MacPageHeading` in `Mac/Shell/MacSharedChrome`) reserves
+  space below the toolbar for the page's large title. It scrolls away or becomes
+  a small title on a page with `keepsTitle`. The toolbar's own title is removed.
+  A `Spacer` item of each
   page (`appStackPage`; one in the split view's toolbar is an empty button once the
   window reopens) keeps its items at the trailing end, and the toolbar can be
   neither hidden nor labeled (no `ToolbarCommands`,
@@ -650,10 +650,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   Pages add their actions with `appPageToolbar`, whose
   items step aside while Now Playing covers the page. Widths set with
   `navigationSplitViewColumnWidth` only apply after `toolbar(removing:)`. The
-  toolbar never gets a color scheme of its own (`appToolbarColorScheme` does
-  nothing on a Mac): it would paint an opaque background over the pages' tinted
-  headers. Its own background is hidden on macOS 26+, so pages scroll under
-  its items.
+  toolbar follows the window's color scheme (`appToolbarColorScheme` does
+  nothing on a Mac).
   Lists in sheets use `appResizableSheet`: an iPad sheet's 540×620 on a Mac, where
   a sheet is otherwise as high as its content asks for, closed by Esc. Such a page
   is an `AppSheetStack` with an `appSheetBar`, its title, close button and actions,
@@ -734,8 +732,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   only keeps what a page centers above the bar. `MacCloseNowPlayingButton`
   places the close chevron above the content safe area, beside the window's
   traffic lights or at the top-left of the player in native full screen.
-  macOS reveals the title bar when the pointer reaches the menu bar, and Now
-  Playing keeps that title bar compact. The covered page gives up the keyboard
+  The title bar stays visible in native full screen and uses the same compact
+  style when Now Playing opens or closes. The covered page gives up the keyboard
   until it shows again. Esc and ⌃⌘I also close Now Playing. The grabber is iOS-only.
   For songs with a known duration, `MacMiniPlayerProgress` shows a thin
   progress line under the artwork, metadata and song actions, using the

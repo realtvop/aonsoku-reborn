@@ -32,24 +32,6 @@ struct MacMainView: View {
                             .ignoresSafeArea(.container, edges: [.top, .leading])
                     }
                 }
-                .windowToolbarFullScreenVisibility(.onHover)
-                .background {
-                    HostWindowReader { window in
-                        // The reader can be called during a SwiftUI update.
-                        Task { @MainActor in
-                            guard router.isNowPlayingPresented == isCovered else { return }
-                            updateWindowChrome(window, isCovered: isCovered)
-                        }
-                    }
-                }
-                .onReceive(
-                    NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)
-                        .merge(with: NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification))
-                ) { notification in
-                    guard let window = notification.object as? NSWindow,
-                          window.identifier?.rawValue.hasPrefix(MacWindowID.main) == true else { return }
-                    updateWindowChrome(window, isCovered: isCovered)
-                }
                 .modifier(MacShellObservers(storedSection: $storedSection))
                 .globalPresentations(.root)
                 .onAppear {
@@ -75,6 +57,7 @@ struct MacMainView: View {
             let canGoBack = router.canGoBack
             NavigationSplitView(columnVisibility: .constant(.all)) {
                 MacSidebar()
+                    .clipped()
                     // The column only takes the width when it is set last.
                     .toolbar(removing: .sidebarToggle)
                     .navigationSplitViewColumnWidth(
@@ -89,6 +72,7 @@ struct MacMainView: View {
                                 .allowsHitTesting(false)
                                 .accessibilityHidden(true)
                         }
+                        .clipped()
                         .id(router.section)
                 }
                 .background { MacSidebarCollapseLock().allowsHitTesting(false) }
@@ -97,26 +81,13 @@ struct MacMainView: View {
                 }
             }
             .toolbar {
-                if !isCovered, canGoBack {
-                    ToolbarItem(placement: .navigation) { MacBackButton() }
+                ToolbarItem(placement: .navigation) {
+                    MacBackButton().disabled(isCovered || !canGoBack)
                 }
             }
             .toolbar(removing: .title)
-            .toolbarBackgroundVisibility(Self.toolbarBackground(isCovered: isCovered), for: .windowToolbar)
+            .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
         }
-    }
-
-    private func updateWindowChrome(_ window: NSWindow, isCovered: Bool) {
-        let isFullScreen = window.styleMask.contains(.fullScreen)
-        // Keep the native title bar available for the system's hover reveal.
-        let style: NSWindow.ToolbarStyle = isFullScreen && isCovered ? .unifiedCompact : .unified
-        if window.toolbarStyle != style { window.toolbarStyle = style }
-    }
-
-    /// Pages scroll under the toolbar's items, as they do on the iPad. Without
-    /// its sidebar the window would draw a bar of its own over them.
-    private static func toolbarBackground(isCovered: Bool) -> Visibility {
-        if #available(macOS 26, *) { .hidden } else { isCovered ? .hidden : .automatic }
     }
 }
 
