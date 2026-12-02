@@ -321,13 +321,29 @@ private struct SongResultRow: View {
     var isSelected = false
 
     @Environment(PlayerStore.self) private var player
+    #if os(macOS)
+    @State private var width: CGFloat = 0
+    #endif
 
     var body: some View {
         WithPerceptionTracking {
-            SongRow(song: song, isFirst: isFirst, isLast: isLast, isSelected: isSelected) {
+            SongRow(song: song, layout: layout, isFirst: isFirst, isLast: isLast, isSelected: isSelected) {
                 player.play(song: song)
             }
+            #if os(macOS)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+            #endif
         }
+    }
+
+    /// On a wide Mac window the album shows beside the title, as in the Songs list.
+    private var layout: SongRowLayout {
+        #if os(macOS)
+        guard width >= 640 else { return .stacked }
+        return .columns(artistWidth: (width * 0.22).rounded())
+        #else
+        return .stacked
+        #endif
     }
 }
 
