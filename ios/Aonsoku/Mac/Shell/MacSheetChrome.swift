@@ -23,6 +23,60 @@ struct MacListSheet: ViewModifier {
     }
 }
 
+/// The navigation stack of an editor. The sheet draws its title and buttons
+/// on its own material, a gray that a dark theme's form clashes with, so they
+/// get the theme's bar color, as the web app's header has.
+struct MacEditorStack<Content: View>: View {
+    @Environment(\.themeContext) private var theme
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        WithPerceptionTracking {
+            NavigationStack {
+                WithPerceptionTracking {
+                    content()
+                        .toolbarBackground(theme.palette.background, for: .windowToolbar)
+                        .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
+                }
+            }
+            .background {
+                WithPerceptionTracking {
+                    MacSheetBackground(color: NSColor(theme.palette.background))
+                }
+            }
+        }
+    }
+}
+
+/// Paints a sheet's window. The bar with the buttons is laid out below the
+/// sheet's page and has no background of its own.
+private struct MacSheetBackground: NSViewRepresentable {
+    let color: NSColor
+
+    func makeNSView(context: Context) -> Painter { Painter() }
+
+    func updateNSView(_ view: Painter, context: Context) {
+        view.color = color
+    }
+
+    final class Painter: NSView {
+        var color: NSColor? { didSet { paint() } }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            paint()
+        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        private func paint() {
+            guard let color, let content = window?.contentView else { return }
+            content.wantsLayer = true
+            content.layer?.backgroundColor = color.cgColor
+        }
+    }
+}
+
 /// A sheet's title between its buttons.
 struct MacSheetBar<Actions: View>: ViewModifier {
     let title: String

@@ -141,6 +141,19 @@ struct AppSheetStack<Content: View>: View {
     }
 }
 
+/// An editor's form, with its title above it and Cancel and Save below it.
+struct AppEditorStack<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        #if os(macOS)
+        MacEditorStack(content: content)
+        #else
+        NavigationStack(root: content)
+        #endif
+    }
+}
+
 /// Where the bar of a sheet has its close button.
 enum AppSheetClosePlacement {
     case cancellation

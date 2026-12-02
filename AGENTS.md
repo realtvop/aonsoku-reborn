@@ -641,7 +641,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   and perhaps an `appSearchableDrawer` below it. On iOS that is the navigation bar.
   A Mac sheet leaves out the buttons of a navigation stack's bar or puts them below
   the page, so `Mac/Shell/MacSheetChrome` draws the bar over the page; only the
-  editors have Cancel and Save below their forms.
+  editors, an `AppEditorStack`, have Cancel and Save below their forms, on the
+  theme's bar color rather than the sheet's material.
   The library's songs, a genre's, an artist's and the favorite ones are a `Table`
   (`Mac/Library/MacSongTable`, the Mac's `SongCollectionView`): titles with the
   song's menu on hover, the download mark, duration, artist, album, genre, favorite and

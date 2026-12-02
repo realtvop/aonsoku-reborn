@@ -46,7 +46,7 @@ struct PlaylistEditorView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationStack {
+            AppEditorStack {
                 WithPerceptionTracking {
                     ThemedForm {
                         WithPerceptionTracking {
