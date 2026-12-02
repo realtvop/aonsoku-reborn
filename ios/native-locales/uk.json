@@ -90,10 +90,12 @@
     },
     "mac": {
       "navigation": {
-        "forward": "Forward"
+        "forward": "Вперед"
       },
       "account": {
-        "menu": "Account"
+        "menu": "Account",
+        "refreshStatus": "Оновити статус",
+        "signOut": "Вийти…"
       },
       "login": {
         "passwordPlaceholder": "Ваш пароль"
@@ -104,21 +106,30 @@
         "allPlaylists": "Усі списки відтворення"
       },
       "player": {
-        "showNowPlaying": "Show Now Playing",
-        "hideNowPlaying": "Hide Now Playing",
+        "showNowPlaying": "Показати «Зараз грає»",
+        "hideNowPlaying": "Сховати «Зараз грає»",
         "airPlay": "AirPlay and Outputs"
       },
       "queue": {
         "removeFromHistory": "Remove from History"
       },
       "menu": {
-        "seekForward": "Forward 10 Seconds",
-        "seekBackward": "Back 10 Seconds",
-        "repeatOff": "Off",
-        "repeatAll": "All",
-        "repeatOne": "One",
-        "goToCurrentSong": "Go to Current Song",
-        "website": "Aonsoku on GitHub",
+        "about": "Про Aonsoku",
+        "newPlaylist": "Новий плейлист",
+        "seekForward": "Вперед на 10 секунд",
+        "seekBackward": "Назад на 10 секунд",
+        "increaseVolume": "Збільшити гучність",
+        "decreaseVolume": "Зменшити гучність",
+        "repeatOff": "Вимк.",
+        "repeatAll": "Усі",
+        "repeatOne": "Одну",
+        "goToCurrentSong": "Перейти до поточної пісні",
+        "sleepTimer": "Таймер сну",
+        "sleepTimerMinutes": "{{count}} хвилин",
+        "sleepTimerEndOfSong": "Після поточної пісні",
+        "sleepTimerCancel": "Скасувати таймер",
+        "settings": "Параметри…",
+        "website": "Aonsoku на GitHub",
         "debug": "Native Player Debug…"
       },
       "debug": {

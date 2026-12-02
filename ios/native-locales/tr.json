@@ -90,10 +90,12 @@
     },
     "mac": {
       "navigation": {
-        "forward": "Forward"
+        "forward": "İleri"
       },
       "account": {
-        "menu": "Account"
+        "menu": "Account",
+        "refreshStatus": "Durumu Yenile",
+        "signOut": "Çıkış Yap…"
       },
       "login": {
         "passwordPlaceholder": "Şifreniz"
@@ -104,21 +106,30 @@
         "allPlaylists": "Tüm Çalma Listeleri"
       },
       "player": {
-        "showNowPlaying": "Show Now Playing",
-        "hideNowPlaying": "Hide Now Playing",
+        "showNowPlaying": "Şimdi Çalıyor’u Göster",
+        "hideNowPlaying": "Şimdi Çalıyor’u Gizle",
         "airPlay": "AirPlay and Outputs"
       },
       "queue": {
         "removeFromHistory": "Remove from History"
       },
       "menu": {
-        "seekForward": "Forward 10 Seconds",
-        "seekBackward": "Back 10 Seconds",
-        "repeatOff": "Off",
-        "repeatAll": "All",
-        "repeatOne": "One",
-        "goToCurrentSong": "Go to Current Song",
-        "website": "Aonsoku on GitHub",
+        "about": "Aonsoku Hakkında",
+        "newPlaylist": "Yeni Çalma Listesi",
+        "seekForward": "10 Saniye İleri",
+        "seekBackward": "10 Saniye Geri",
+        "increaseVolume": "Sesi Artır",
+        "decreaseVolume": "Sesi Azalt",
+        "repeatOff": "Kapalı",
+        "repeatAll": "Tümü",
+        "repeatOne": "Bir",
+        "goToCurrentSong": "Çalan Şarkıya Git",
+        "sleepTimer": "Uyku Zamanlayıcısı",
+        "sleepTimerMinutes": "{{count}} Dakika",
+        "sleepTimerEndOfSong": "Çalan Şarkı Bitince",
+        "sleepTimerCancel": "Zamanlayıcıyı İptal Et",
+        "settings": "Ayarlar…",
+        "website": "GitHub’da Aonsoku",
         "debug": "Native Player Debug…"
       },
       "debug": {

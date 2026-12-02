@@ -90,10 +90,12 @@
     },
     "mac": {
       "navigation": {
-        "forward": "Forward"
+        "forward": "Framåt"
       },
       "account": {
-        "menu": "Account"
+        "menu": "Account",
+        "refreshStatus": "Uppdatera status",
+        "signOut": "Logga ut…"
       },
       "login": {
         "passwordPlaceholder": "Ditt lösenord"
@@ -104,21 +106,30 @@
         "allPlaylists": "Alla spellistor"
       },
       "player": {
-        "showNowPlaying": "Show Now Playing",
-        "hideNowPlaying": "Hide Now Playing",
+        "showNowPlaying": "Visa Spelas nu",
+        "hideNowPlaying": "Göm Spelas nu",
         "airPlay": "AirPlay and Outputs"
       },
       "queue": {
         "removeFromHistory": "Remove from History"
       },
       "menu": {
-        "seekForward": "Forward 10 Seconds",
-        "seekBackward": "Back 10 Seconds",
-        "repeatOff": "Off",
-        "repeatAll": "All",
-        "repeatOne": "One",
-        "goToCurrentSong": "Go to Current Song",
-        "website": "Aonsoku on GitHub",
+        "about": "Om Aonsoku",
+        "newPlaylist": "Ny spellista",
+        "seekForward": "Framåt 10 sekunder",
+        "seekBackward": "Bakåt 10 sekunder",
+        "increaseVolume": "Höj volymen",
+        "decreaseVolume": "Sänk volymen",
+        "repeatOff": "Av",
+        "repeatAll": "Alla",
+        "repeatOne": "En",
+        "goToCurrentSong": "Gå till aktuell låt",
+        "sleepTimer": "Insomningstimer",
+        "sleepTimerMinutes": "{{count}} minuter",
+        "sleepTimerEndOfSong": "När aktuell låt slutar",
+        "sleepTimerCancel": "Avbryt timer",
+        "settings": "Inställningar…",
+        "website": "Aonsoku på GitHub",
         "debug": "Native Player Debug…"
       },
       "debug": {

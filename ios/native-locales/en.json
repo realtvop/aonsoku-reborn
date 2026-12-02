@@ -134,7 +134,9 @@
         "forward": "Forward"
       },
       "account": {
-        "menu": "Account"
+        "menu": "Account",
+        "refreshStatus": "Refresh Status",
+        "signOut": "Log Out…"
       },
       "login": {
         "passwordPlaceholder": "Your password"
@@ -154,12 +156,20 @@
       },
       "menu": {
         "about": "About Aonsoku",
+        "newPlaylist": "New Playlist",
         "seekForward": "Forward 10 Seconds",
         "seekBackward": "Back 10 Seconds",
+        "increaseVolume": "Increase Volume",
+        "decreaseVolume": "Decrease Volume",
         "repeatOff": "Off",
         "repeatAll": "All",
         "repeatOne": "One",
         "goToCurrentSong": "Go to Current Song",
+        "sleepTimer": "Sleep Timer",
+        "sleepTimerMinutes": "{{count}} Minutes",
+        "sleepTimerEndOfSong": "End of Current Song",
+        "sleepTimerCancel": "Cancel Timer",
+        "settings": "Settings…",
         "website": "Aonsoku on GitHub",
         "debug": "Native Player Debug…"
       },

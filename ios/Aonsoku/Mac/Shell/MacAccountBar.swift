@@ -77,16 +77,16 @@ struct MacAccountBar: View {
                     sync.cancel()
                 }
             }
-            Button(t("server.buttons.refresh")) {
+            Button(t("native.mac.account.refreshStatus")) {
                 checkRevision += 1
             }
             .disabled(!network.isOnline)
         }
         Section {
-            Button(t("settings.label")) {
+            Button(t("native.mac.menu.settings")) {
                 router.openSettings()
             }
-            Button(t("menu.serverLogout"), role: .destructive) {
+            Button(t("native.mac.account.signOut"), role: .destructive) {
                 isConfirmingSignOut = true
             }
         }

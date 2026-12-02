@@ -90,10 +90,12 @@
     },
     "mac": {
       "navigation": {
-        "forward": "Forward"
+        "forward": "Vorwärts"
       },
       "account": {
-        "menu": "Account"
+        "menu": "Account",
+        "refreshStatus": "Status aktualisieren",
+        "signOut": "Abmelden …"
       },
       "login": {
         "passwordPlaceholder": "Ihr Passwort"
@@ -104,21 +106,30 @@
         "allPlaylists": "Alle Wiedergabelisten"
       },
       "player": {
-        "showNowPlaying": "Show Now Playing",
-        "hideNowPlaying": "Hide Now Playing",
+        "showNowPlaying": "„Jetzt läuft“ einblenden",
+        "hideNowPlaying": "„Jetzt läuft“ ausblenden",
         "airPlay": "AirPlay and Outputs"
       },
       "queue": {
         "removeFromHistory": "Remove from History"
       },
       "menu": {
-        "seekForward": "Forward 10 Seconds",
-        "seekBackward": "Back 10 Seconds",
-        "repeatOff": "Off",
-        "repeatAll": "All",
-        "repeatOne": "One",
-        "goToCurrentSong": "Go to Current Song",
-        "website": "Aonsoku on GitHub",
+        "about": "Über Aonsoku",
+        "newPlaylist": "Neue Playlist",
+        "seekForward": "10 Sekunden vor",
+        "seekBackward": "10 Sekunden zurück",
+        "increaseVolume": "Lauter",
+        "decreaseVolume": "Leiser",
+        "repeatOff": "Aus",
+        "repeatAll": "Alle",
+        "repeatOne": "Eins",
+        "goToCurrentSong": "Zum aktuellen Titel",
+        "sleepTimer": "Schlaftimer",
+        "sleepTimerMinutes": "{{count}} Minuten",
+        "sleepTimerEndOfSong": "Ende des aktuellen Titels",
+        "sleepTimerCancel": "Timer abbrechen",
+        "settings": "Einstellungen …",
+        "website": "Aonsoku auf GitHub",
         "debug": "Native Player Debug…"
       },
       "debug": {

@@ -90,10 +90,12 @@
     },
     "mac": {
       "navigation": {
-        "forward": "Forward"
+        "forward": "앞으로"
       },
       "account": {
-        "menu": "Account"
+        "menu": "Account",
+        "refreshStatus": "상태 새로고침",
+        "signOut": "로그아웃…"
       },
       "login": {
         "passwordPlaceholder": "비밀번호 입력"
@@ -104,21 +106,30 @@
         "allPlaylists": "모든 재생목록"
       },
       "player": {
-        "showNowPlaying": "Show Now Playing",
-        "hideNowPlaying": "Hide Now Playing",
+        "showNowPlaying": "지금 재생 중 보기",
+        "hideNowPlaying": "지금 재생 중 가리기",
         "airPlay": "AirPlay and Outputs"
       },
       "queue": {
         "removeFromHistory": "Remove from History"
       },
       "menu": {
-        "seekForward": "Forward 10 Seconds",
-        "seekBackward": "Back 10 Seconds",
-        "repeatOff": "Off",
-        "repeatAll": "All",
-        "repeatOne": "One",
-        "goToCurrentSong": "Go to Current Song",
-        "website": "Aonsoku on GitHub",
+        "about": "Aonsoku에 관하여",
+        "newPlaylist": "새로운 플레이리스트",
+        "seekForward": "10초 앞으로",
+        "seekBackward": "10초 뒤로",
+        "increaseVolume": "음량 높이기",
+        "decreaseVolume": "음량 낮추기",
+        "repeatOff": "끔",
+        "repeatAll": "모두",
+        "repeatOne": "한 곡",
+        "goToCurrentSong": "현재 노래로 이동",
+        "sleepTimer": "잠자기 타이머",
+        "sleepTimerMinutes": "{{count}}분",
+        "sleepTimerEndOfSong": "현재 노래가 끝날 때",
+        "sleepTimerCancel": "타이머 취소",
+        "settings": "설정…",
+        "website": "GitHub의 Aonsoku",
         "debug": "Native Player Debug…"
       },
       "debug": {

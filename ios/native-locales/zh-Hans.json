@@ -131,10 +131,12 @@
         "resetColumns": "重置列设置"
       },
       "navigation": {
-        "forward": "Forward"
+        "forward": "前进"
       },
       "account": {
-        "menu": "Account"
+        "menu": "Account",
+        "refreshStatus": "刷新状态",
+        "signOut": "退出登录…"
       },
       "login": {
         "passwordPlaceholder": "你的密码"
@@ -145,8 +147,8 @@
         "allPlaylists": "所有播放列表"
       },
       "player": {
-        "showNowPlaying": "Show Now Playing",
-        "hideNowPlaying": "Hide Now Playing",
+        "showNowPlaying": "显示正在播放",
+        "hideNowPlaying": "隐藏正在播放",
         "airPlay": "AirPlay and Outputs"
       },
       "queue": {
@@ -154,13 +156,21 @@
       },
       "menu": {
         "about": "关于 Aonsoku",
-        "seekForward": "Forward 10 Seconds",
-        "seekBackward": "Back 10 Seconds",
-        "repeatOff": "Off",
-        "repeatAll": "All",
-        "repeatOne": "One",
-        "goToCurrentSong": "Go to Current Song",
-        "website": "Aonsoku on GitHub",
+        "newPlaylist": "新建播放列表",
+        "seekForward": "快进 10 秒",
+        "seekBackward": "快退 10 秒",
+        "increaseVolume": "提高音量",
+        "decreaseVolume": "降低音量",
+        "repeatOff": "关闭",
+        "repeatAll": "全部",
+        "repeatOne": "单曲",
+        "goToCurrentSong": "前往当前歌曲",
+        "sleepTimer": "睡眠定时",
+        "sleepTimerMinutes": "{{count}} 分钟",
+        "sleepTimerEndOfSong": "当前歌曲结束时",
+        "sleepTimerCancel": "取消定时",
+        "settings": "设置…",
+        "website": "GitHub 上的 Aonsoku",
         "debug": "Native Player Debug…"
       },
       "settings": {

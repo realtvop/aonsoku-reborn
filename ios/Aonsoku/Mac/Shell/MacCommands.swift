@@ -105,7 +105,7 @@ struct MacCommands: Commands {
             }
         }
         CommandGroup(replacing: .newItem) {
-            Button(t("options.playlist.create")) {
+            Button(t("native.mac.menu.newPlaylist")) {
                 router.present(.createPlaylist(songs: []))
             }
             .keyboardShortcut("n")
@@ -218,8 +218,8 @@ struct MacCommands: Commands {
         shortcutItem(.seekForward, t("native.mac.menu.seekForward"), isEnabled: now.canSeek)
         shortcutItem(.seekBackward, t("native.mac.menu.seekBackward"), isEnabled: now.canSeek)
         Divider()
-        shortcutItem(.volumeUp, t("shortcuts.playback.raiseVolume"), isEnabled: true)
-        shortcutItem(.volumeDown, t("shortcuts.playback.lowerVolume"), isEnabled: true)
+        shortcutItem(.volumeUp, t("native.mac.menu.increaseVolume"), isEnabled: true)
+        shortcutItem(.volumeDown, t("native.mac.menu.decreaseVolume"), isEnabled: true)
         Divider()
         Toggle(t("shortcuts.playback.shuffle"), isOn: Binding(
             get: { now.isShuffleActive },
@@ -240,19 +240,19 @@ struct MacCommands: Commands {
             Task { await player.toggleFavoriteCurrent() }
         }
         .disabled(!now.hasSong)
-        Menu(t("player.sleepTimer.title")) {
+        Menu(t("native.mac.menu.sleepTimer")) {
             ForEach(SleepTimerState.presetMinutes, id: \.self) { minutes in
-                Button(t("player.sleepTimer.minutes", ["count": String(minutes)])) {
+                Button(t("native.mac.menu.sleepTimerMinutes", ["count": String(minutes)])) {
                     player.setSleepTimer(minutes: minutes)
                 }
             }
-            Toggle(t("player.sleepTimer.endOfTrack"), isOn: Binding(
+            Toggle(t("native.mac.menu.sleepTimerEndOfSong"), isOn: Binding(
                 get: { now.sleepTimer == .endOfTrack },
                 set: { $0 ? player.setSleepTimerEndOfTrack() : player.cancelSleepTimer() }
             ))
             if now.sleepTimer.isActive {
                 Divider()
-                Button(t("player.sleepTimer.cancel")) {
+                Button(t("native.mac.menu.sleepTimerCancel")) {
                     player.cancelSleepTimer()
                 }
             }
