@@ -106,11 +106,11 @@ struct PlaylistEditorView: View {
                                 if isSaving {
                                     ProgressView()
                                 } else {
-                                    AppSaveButton(action: save)
-                                        .accessibilityLabel(
-                                            t(isCreating ? "playlist.form.create.button" : "playlist.form.edit.button")
-                                        )
-                                        .disabled(showsValidation && !isNameValid)
+                                    AppSaveButton(
+                                        title: t(isCreating ? "playlist.form.create.button" : "playlist.form.edit.button"),
+                                        action: save
+                                    )
+                                    .disabled(showsValidation && !isNameValid)
                                 }
                             }
                         }

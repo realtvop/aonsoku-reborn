@@ -384,14 +384,18 @@ struct AppCancelButton: View {
 }
 
 struct AppSaveButton: View {
+    let title: String
     let action: () -> Void
-    @Environment(Localizer.self) private var t
 
     var body: some View {
-        WithPerceptionTracking {
-            if #available(iOS 26, macOS 26, *) { Button(role: .confirm, action: action) }
-            else { Button(t("settings.crossDevice.device.save"), action: action).fontWeight(.semibold) }
-        }
+        #if os(macOS)
+        // The confirm role would title a Mac sheet's button "Done"; name it
+        // after what it does, and let Return press it.
+        Button(title, action: action).keyboardShortcut(.defaultAction)
+        #else
+        if #available(iOS 26, *) { Button(role: .confirm, action: action).accessibilityLabel(title) }
+        else { Button(title, action: action).fontWeight(.semibold) }
+        #endif
     }
 }
 

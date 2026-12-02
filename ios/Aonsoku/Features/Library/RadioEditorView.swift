@@ -86,11 +86,11 @@ struct RadioEditorView: View {
                                 if isSaving {
                                     ProgressView()
                                 } else {
-                                    AppSaveButton(action: save)
-                                        .accessibilityLabel(
-                                            t(station == nil ? "radios.form.create.button" : "radios.form.edit.button")
-                                        )
-                                        .disabled(!checked.isEmpty && !isValid)
+                                    AppSaveButton(
+                                        title: t(station == nil ? "radios.form.create.button" : "radios.form.edit.button"),
+                                        action: save
+                                    )
+                                    .disabled(!checked.isEmpty && !isValid)
                                 }
                             }
                         }
