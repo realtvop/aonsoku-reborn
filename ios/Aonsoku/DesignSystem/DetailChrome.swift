@@ -338,7 +338,7 @@ private struct ScrollRevealedTitle: ViewModifier {
 
 // MARK: - Actions
 
-/// The heart in a toolbar, filled while the item is a favorite.
+/// The heart in a toolbar, filled and red while the item is a favorite.
 struct FavoriteToolbarButton: View {
     let kind: FavoriteKind
     let id: String
@@ -353,6 +353,7 @@ struct FavoriteToolbarButton: View {
                 Task { await favorites.toggle(kind, id: id) }
             } label: {
                 Image(systemName: isFavorite ? "heart.fill" : "heart")
+                    .foregroundStyle(isFavorite ? AnyShapeStyle(Color.red) : AnyShapeStyle(.tint))
                     .appSymbolTransition()
                     .appSymbolBounce(value: isFavorite)
             }

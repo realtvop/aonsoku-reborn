@@ -438,6 +438,7 @@ private struct MacSongFavoriteCell: View {
     private func style(isFavorite: Bool) -> AnyShapeStyle {
         if isSelected || backgroundProminence == .increased { return AnyShapeStyle(Color.primary) }
         guard isFavorite else { return AnyShapeStyle(.secondary) }
-        return AnyShapeStyle(.tint)
+        // Red, as the player's and the detail headers' hearts and the web.
+        return AnyShapeStyle(Color.red)
     }
 }

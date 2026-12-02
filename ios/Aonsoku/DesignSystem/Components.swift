@@ -946,7 +946,7 @@ struct SongRow: View {
     }
 }
 
-/// A small heart on a favorite song.
+/// A small red heart on a favorite song, as the player's.
 private struct FavoriteMark: View {
     let songId: String
 
@@ -958,7 +958,7 @@ private struct FavoriteMark: View {
             if favorites.isFavorite(.song, id: songId) {
                 Image(systemName: "heart.fill")
                     .font(.system(size: 8))
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(.red)
                     .accessibilityLabel(t("table.columns.favorite"))
             }
         }
