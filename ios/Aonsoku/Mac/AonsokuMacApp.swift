@@ -67,6 +67,8 @@ struct AonsokuMacApp: App {
         }
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
+        // Opened from the Aonsoku and Help menus, not listed in Window.
+        .commandsRemoved()
 
         Window(app.localizer("native.mac.debug.title"), id: MacWindowID.debug) {
             MacSceneRoot(app: app, router: router) {
@@ -74,6 +76,7 @@ struct AonsokuMacApp: App {
             }
         }
         .defaultSize(width: 760, height: 560)
+        .commandsRemoved()
     }
 }
 

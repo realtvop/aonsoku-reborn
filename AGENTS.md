@@ -750,7 +750,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   Forward ⌘], beside the system sidebar item), Playback (Play/Pause Space, Next
   ⌘→, Previous ⌘←, ten seconds on or back ⌥⌘→/⌥⌘←, volume ⌘↑/⌘↓, Shuffle, Repeat
   off/all/one through `PlayerStore.setRepeatMode`, Like, the sleep timer), Library
-  (Sync Now ⌘R, Cancel) and Help (the repository, Native Player Debug…), titled
+  (Sync Now ⌘R, Cancel), Window (only the main window among the windows to
+  open) and Help (the repository, Native Player Debug…), titled
   through the Localizer. SwiftUI
   rebuilds `Commands` for an observed object but not for a Perceptible store
   read inside a menu, so `MacCommandState` mirrors what titles and enablement

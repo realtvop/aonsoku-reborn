@@ -136,6 +136,14 @@ struct MacCommands: Commands {
                 }
             }
         }
+        // The main window's item. SwiftUI lists it only beside other windows'
+        // items, and About and Native Player Debug… have theirs in the
+        // Aonsoku and Help menus instead.
+        CommandGroup(replacing: .singleWindowList) {
+            Button(AppInfo.name) {
+                openWindow(id: MacWindowID.main)
+            }
+        }
         CommandGroup(replacing: .help) {
             Button(t("native.mac.menu.website")) {
                 openURL(AppInfo.repositoryURL)
@@ -183,7 +191,6 @@ struct MacCommands: Commands {
         }
         .keyboardShortcut(MacNavigationShortcut.forward.key)
         .disabled(!now.canGoForward || now.isNowPlayingPresented)
-        Divider()
     }
 
     /// On while Now Playing shows `target`; switching it off returns to the
