@@ -163,6 +163,8 @@ private struct MacShellObservers: ViewModifier {
     @Environment(SettingsStore.self) private var settings
     @Environment(PlayerStore.self) private var player
 
+    @State private var coveredFocus = CoveredFocus()
+
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             content
@@ -182,12 +184,34 @@ private struct MacShellObservers: ViewModifier {
                     }
                 }
                 .appOnChange(of: router.isNowPlayingPresented) { _, isPresented in
-                    // The covered page's fields and lists give up the keyboard.
-                    guard isPresented else { return }
-                    NSApp.windows
-                        .first { $0.identifier?.rawValue.hasPrefix(MacWindowID.main) == true }?
-                        .makeFirstResponder(nil)
+                    // The covered page's fields and lists give up the keyboard,
+                    // and the one that had it takes it back when the page shows.
+                    guard let window = NSApp.windows.first(where: {
+                        $0.identifier?.rawValue.hasPrefix(MacWindowID.main) == true
+                    }) else { return }
+                    if isPresented {
+                        coveredFocus.view = CoveredFocus.view(holding: window)
+                        window.makeFirstResponder(nil)
+                    } else if let view = coveredFocus.view, view.window === window,
+                              !view.isHiddenOrHasHiddenAncestor {
+                        window.makeFirstResponder(view)
+                    }
                 }
+        }
+    }
+
+    /// The page view that had the keyboard when Now Playing covered it.
+    private final class CoveredFocus {
+        weak var view: NSView?
+
+        /// The view holding `window`'s keyboard: a text field rather than the
+        /// window's shared field editor that edits it.
+        static func view(holding window: NSWindow) -> NSView? {
+            let responder = window.firstResponder
+            if let editor = responder as? NSText, editor.isFieldEditor {
+                return editor.delegate as? NSView
+            }
+            return (responder as? NSView).flatMap { $0.window === window ? $0 : nil }
         }
     }
 }

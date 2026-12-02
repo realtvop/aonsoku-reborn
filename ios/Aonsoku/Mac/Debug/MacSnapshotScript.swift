@@ -337,6 +337,7 @@ enum MacSnapshotScript {
             driver.click(at: CGPoint(x: bar.minX - 20, y: bar.midY))
             try? await Task.sleep(for: .seconds(1))
             driver.note("click beside the bar: selected row \(table?.selectedRow ?? -1)")
+            driver.noteFirstResponder()
             driver.click(at: CGPoint(x: bar.midX, y: bar.midY))
             let opened = await driver.waitUntil(timeout: .seconds(3)) { driver.router.isNowPlayingPresented }
             driver.note("click on the bar: now playing \(opened)")
@@ -344,6 +345,8 @@ enum MacSnapshotScript {
             driver.press("\u{1B}", keyCode: 53)
             try? await Task.sleep(for: .seconds(1))
             driver.note("escape: now playing \(driver.router.isNowPlayingPresented)")
+            // The page's list takes the keyboard back.
+            driver.noteFirstResponder()
             driver.router.isNowPlayingPresented = false
         },
         .init(name: "now-playing", settle: .seconds(2)) { driver in

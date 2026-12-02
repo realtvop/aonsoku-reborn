@@ -710,8 +710,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   bar and passes no clicks on to the content there. The Mac `padPlayerBarInset()`
   only keeps what a page centers above the bar. The window's toolbar stays above
   the full player: it then has no background and shows only a light chevron that
-  closes it, and the covered page gives up the keyboard. Esc, ⌃⌘I and the grabber
-  close it too; a Mac has no pull gesture.
+  closes it, and the covered page gives up the keyboard until it shows again.
+  Esc, ⌃⌘I and the grabber close it too; a Mac has no pull gesture.
   On macOS, `MacMarqueeLayer` renders overflowing player metadata into a reusable
   image and translates it with Core Animation inside a fixed edge fade. Only
   visible player metadata in an onscreen window animates.
