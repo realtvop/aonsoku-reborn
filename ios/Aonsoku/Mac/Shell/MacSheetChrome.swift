@@ -95,10 +95,9 @@ struct MacSheetBar<Actions: View>: ViewModifier {
                             .padding(.horizontal, 48)
                             .accessibilityAddTraits(.isHeader)
                         HStack(spacing: 8) {
-                            if close != .trailing { AppCloseButton(action: action) }
                             Spacer(minLength: 0)
                             actions()
-                            if close == .trailing { AppCloseButton(action: action) }
+                            AppCloseButton(action: action)
                         }
                         .buttonStyle(MacSheetBarButtonStyle())
                     }
