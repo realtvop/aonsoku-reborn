@@ -1,4 +1,5 @@
 import AonsokuKit
+import AppKit
 import Perception
 import SwiftUI
 
@@ -75,12 +76,9 @@ struct MacSidebar: View {
         Label {
             Text(title)
         } icon: {
-            if router.section == section {
-                Image(systemName: systemImage)
-            } else {
-                Image(systemName: systemImage).themeForeground(.primary)
-            }
+            Image(systemName: systemImage).themeForeground(.primary)
         }
+        .background { MacSidebarRowHighlight().allowsHitTesting(false) }
         .tag(section)
     }
 
@@ -180,6 +178,47 @@ struct MacSidebar: View {
     }
 }
 
+/// Keeps the native gray selection of a sidebar row when its table has focus.
+private struct MacSidebarRowHighlight: NSViewRepresentable {
+    func makeNSView(context: Context) -> Reader { Reader() }
+
+    func updateNSView(_ view: Reader, context: Context) {
+        view.useSecondaryHighlight()
+    }
+
+    final class Reader: NSView {
+        private weak var observedRow: NSTableRowView?
+        private var emphasisObservation: NSKeyValueObservation?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            useSecondaryHighlight()
+        }
+
+        func useSecondaryHighlight() {
+            let row = window == nil ? nil : tableRow
+            if observedRow !== row {
+                observedRow = row
+                emphasisObservation = row?.observe(\.isEmphasized) { row, _ in
+                    MainActor.assumeIsolated {
+                        if row.isEmphasized { row.isEmphasized = false }
+                    }
+                }
+            }
+            if let row, row.isEmphasized { row.isEmphasized = false }
+        }
+
+        private var tableRow: NSTableRowView? {
+            var ancestor = superview
+            while let view = ancestor {
+                if let row = view as? NSTableRowView { return row }
+                ancestor = view.superview
+            }
+            return nil
+        }
+    }
+}
+
 private extension LibraryCategory {
     var section: SidebarSection {
         switch self {
@@ -227,6 +266,7 @@ private struct SidebarPlaylistRow: View {
                     .frame(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
                 }
             }
+            .background { MacSidebarRowHighlight().allowsHitTesting(false) }
             .tag(SidebarSection.playlist(id: playlist.id))
             .contextMenu { PlaylistMenuItems(playlist: playlist) }
             .dropDestination(for: MacSongTransfer.self) { items, _ in
