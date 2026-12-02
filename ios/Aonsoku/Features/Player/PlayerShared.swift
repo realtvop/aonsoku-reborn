@@ -65,6 +65,12 @@ enum NowPlayingText {
     /// The artist, or Radio for a station.
     static func subtitle(_ player: PlayerStore, _ t: Localizer) -> String? {
         if let song = player.currentSong {
+            #if os(macOS)
+            // Mac players show the album after the artist, as Apple Music does.
+            if !song.album.isEmpty {
+                return "\(song.artistLine) — \(song.album)"
+            }
+            #endif
             return song.artistLine
         }
         if player.isRadio {
