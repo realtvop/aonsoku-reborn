@@ -755,7 +755,7 @@ struct SongRow: View {
                 }
             } cell: { column in
                 Text(playlistColumnText(column))
-                    .font(.footnote)
+                    .font(.body)
                     .monospacedDigit()
                     .foregroundStyle(metadataStyle)
                     .lineLimit(1)
