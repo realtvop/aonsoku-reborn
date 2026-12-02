@@ -446,6 +446,12 @@ private struct MacQueueSongRow: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
+                Text(Formatters.clock(TimeInterval(song.duration)))
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(foreground(opacity: 0.5))
+                    .lineLimit(1)
+                    .accessibilityHidden(true)
                 if isMovable {
                     Image(systemName: "line.3.horizontal")
                         .foregroundStyle(foreground(opacity: 0.4))
