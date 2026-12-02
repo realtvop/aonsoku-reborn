@@ -48,7 +48,7 @@ public final class NativeLogger {
         }
     }
 
-    func debug(_ message: String, source: String = "") {
+    public func debug(_ message: String, source: String = "") {
         log(.debug, message, source: source)
     }
 

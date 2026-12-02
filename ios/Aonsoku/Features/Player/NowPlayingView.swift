@@ -28,11 +28,11 @@ struct NowPlayingView: View {
         WithPerceptionTracking {
             GeometryReader { proxy in
                 WithPerceptionTracking {
-                    let isWide = sizeClass == .regular && proxy.size.width > proxy.size.height
-                        && proxy.size.width >= 900
+                    let size = proxy.size
+                    let isWide = sizeClass == .regular && size.width > size.height && size.width >= 900
                     Group {
                         if isWide {
-                            wideLayout(in: proxy.size)
+                            wideLayout(in: size)
                         } else {
                             compactLayout
                                 .frame(maxWidth: 600)
@@ -43,8 +43,20 @@ struct NowPlayingView: View {
                     // content surfaces opt into their own visual-only animations.
                     .animation(nil, value: panel)
                     .appOnChange(of: isWide, initial: true) { _, isWide in
+                        let wasWide = presentation.usesWideLayout
+                        let wasWidePanelOpen = presentation.isWidePanelOpen
                         presentation.usesWideLayout = isWide
                         lyricsControlsHidden = false
+                        if AppDevice.isPad, wasWide != isWide {
+                            let sizeClassName = sizeClass.map { String(describing: $0) } ?? "unspecified"
+                            NativeLogger.shared.debug(
+                                "usesWideLayout: \(wasWide) -> \(isWide), "
+                                    + "isWidePanelOpen: \(wasWidePanelOpen) -> \(presentation.isWidePanelOpen), "
+                                    + "panel=\(panel?.rawValue ?? "cover") fullScreen=\(router.isNowPlayingPresented) "
+                                    + "width=\(size.width) height=\(size.height) sizeClass=\(sizeClassName)",
+                                source: "NowPlayingLayout"
+                            )
+                        }
                     }
                 }
             }
