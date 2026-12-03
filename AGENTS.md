@@ -636,14 +636,17 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   section back to the root (`MacSidebarReclick`), as in Apple Music.
   The bottom bar has the library sync's progress and `MacAccountBar`, the
   account, whose menu has the server ping, Sync Now, Settings and Sign Out.
-  The window uses the standard macOS titlebar window style with `fullSizeContentView`,
-  a hidden title, `.toolbar(removing: .title)`, `window.toolbar = nil`,
-  `.windowToolbarFullScreenVisibility(.onHover)`, and a transparent windowed
-  titlebar, keeping the standard traffic lights visible in windowed mode and
-  hiding the top scroll edge effect on both columns so rows stay visible behind it.
-  `MacSplitViewChrome` keeps a consistent `52pt` transparent top safe area on
-  both AppKit split columns in both windowed and full-screen modes; in native
-  full screen, macOS reveals its default slim empty title bar on hover.
+  The window uses `.windowToolbarStyle(.unified)` and `fullSizeContentView` with
+  a hidden title, `.toolbar(removing: .title)`,
+  `.windowToolbarFullScreenVisibility(.onHover)`, and no top scroll edge effect
+  on either column so rows stay visible behind it. In windowed mode it keeps
+  a transparent titlebar and attaches an empty `.unified` `NSToolbar` so the
+  three traffic lights sit in their standard concentric sidebar position, while
+  `MacTitlebarPassThrough` lets hits outside the traffic lights pass through
+  the AppKit titlebar container to SwiftUI's top bar; in native full screen it
+  clears `window.toolbar = nil` so macOS reveals its default slim empty title
+  bar on hover. `MacSplitViewChrome` keeps a consistent `52pt` transparent top
+  safe area on both AppKit split columns in both windowed and full-screen modes.
   `MacStackPage`, `MacPageToolbar`, and `MacFilterField` share a single unified
   SwiftUI transparent top bar (`MacTopBarOverlay` + `MacWindowDragStrip`)
   across windowed and full-screen modes, using `PreferenceKey` for leading

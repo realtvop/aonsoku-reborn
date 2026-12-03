@@ -37,7 +37,7 @@ enum MacToolbarLayout {
     static let controlSpacing: CGFloat = 8
     static let filterWidth: CGFloat = 200
     /// Leading offset past the three traffic lights in windowed mode.
-    static let windowControlsClearance: CGFloat = 86
+    static let windowControlsClearance: CGFloat = 92
 }
 
 nonisolated struct MacTopBarTitle: Equatable, Sendable {
