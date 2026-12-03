@@ -498,7 +498,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   song metadata, scrubber, transport and volume. It slides horizontally
   between centered and split positions. Its artwork slot reports its frame
   within the column, and the presentation host applies the same horizontal offset and
-  spring to the shared cover. The grabber and bottom actions stay fixed.
+  spring to the shared cover. On iPad the player uses the attached UIKit
+  window's last active bounds and safe area when the overlay reports a
+  conflicting aspect ratio during scene restoration. Window relayout is
+  immediate. Opening or closing the side panel from the full-screen player's
+  controls animates the playback column. The grabber and bottom actions stay fixed.
   Switching between Lyrics and Queue only animates the right panel. Wide
   lyrics scrolling keeps playback controls visible. The wide transport puts
   icon-only Shuffle and Repeat at the ends of the playback row. The wide

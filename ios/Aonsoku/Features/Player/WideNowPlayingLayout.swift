@@ -1,5 +1,18 @@
 import SwiftUI
 
+nonisolated struct PlayerViewport {
+    let size: CGSize
+    let insets: EdgeInsets
+    var usesWindowGeometry = false
+
+    var contentSize: CGSize {
+        CGSize(
+            width: max(0, size.width - insets.leading - insets.trailing),
+            height: max(0, size.height - insets.top - insets.bottom)
+        )
+    }
+}
+
 /// Both columns are measured for the split state even while the player is centered.
 nonisolated struct WideNowPlayingLayout {
     let playbackWidth: CGFloat

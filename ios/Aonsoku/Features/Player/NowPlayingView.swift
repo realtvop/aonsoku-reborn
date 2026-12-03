@@ -74,7 +74,7 @@ struct NowPlayingView: View {
             }
             .appOnChange(of: player.isRadio) { _, isRadio in
                 if isRadio {
-                    selectPanel(nil)
+                    selectPanel(nil, animatesWidePlayback: false)
                 }
             }
             .appOnChange(of: panel) { lyricsControlsHidden = false }
@@ -182,12 +182,21 @@ struct NowPlayingView: View {
 
     // MARK: - Pieces
 
-    private func selectPanel(_ panel: PlayerPanel?) {
+    private func selectPanel(_ panel: PlayerPanel?, animatesWidePlayback: Bool = true) {
         // Reset the hidden List and its artwork target before selecting it,
         // so the transition never starts at the previous scroll position.
         if panel == .queue { presentation.prepareQueueForPresentation?() }
         panelsEnteringFromCover = self.panel == nil && panel != nil
         lyricsControlsHidden = false
+        #if os(iOS)
+        if animatesWidePlayback, presentation.usesWideLayout, router.isNowPlayingPresented,
+           (self.panel == nil) != (panel == nil) {
+            withAnimation(WideNowPlayingLayout.slideAnimation(reduceMotion: reduceMotion)) {
+                presentation.panel = panel
+            }
+            return
+        }
+        #endif
         presentation.panel = panel
     }
 

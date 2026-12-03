@@ -133,6 +133,9 @@ private struct NowPlayingPresentation: ViewModifier {
     @AppStorage("player.landscapePanel") private var storedLandscapePanel = ""
     @State private var hasOpened = false
     @State private var viewportCornerRadius: CGFloat = 0
+    #if os(iOS)
+    @State private var playerWindowGeometry: PlayerWindowGeometry?
+    #endif
     @State private var palette: ArtworkPalette?
     @State private var isExpanded = false
     @State private var artworkTransition: ArtworkTransition?
@@ -155,10 +158,11 @@ private struct NowPlayingPresentation: ViewModifier {
                         GeometryReader { proxy in
                             WithPerceptionTracking {
                                 let insets = proxy.safeAreaInsets
-                                let width = proxy.size.width + insets.leading + insets.trailing
-                                let height = proxy.size.height + insets.top + insets.bottom
-                                let full = CGRect(x: 0, y: 0, width: width, height: height)
-                                let isLandscape = proxy.size.width > proxy.size.height
+                                let viewport = playerViewport(in: proxy)
+                                let full = CGRect(origin: .zero, size: viewport.size)
+                                let width = full.width
+                                let height = full.height
+                                let isLandscape = viewport.contentSize.width > viewport.contentSize.height
                                 let landscapePanel = isLandscape && isExpanded && !player.isRadio
                                     ? (presentation.panel?.rawValue ?? "") : nil
                                 let accessory = artworkTransition?.accessory ?? compactLayout(in: proxy)
@@ -178,7 +182,7 @@ private struct NowPlayingPresentation: ViewModifier {
                                             .frame(width: width, height: height)
                                         NowPlayingView()
                                             .playerMarqueeVisible(router.isNowPlayingPresented)
-                                            .padding(insets)
+                                            .padding(viewport.insets)
                                             .frame(width: width, height: height)
                                             .coordinateSpace(name: PlayerArtworkLocation.coordinateSpace)
                                             // Animate the host, never its layout probes or the
@@ -203,10 +207,15 @@ private struct NowPlayingPresentation: ViewModifier {
                                     sharedArtwork(in: proxy, accessory: accessory)
                                 }
                                 .modifier(WidePlaybackMotion(offset: widePlaybackOffset(in: proxy)))
+                                #if os(iOS)
+                                .animation(nil, value: viewport.contentSize)
+                                .animation(nil, value: presentation.usesWideLayout)
+                                #else
                                 .animation(
                                     WideNowPlayingLayout.slideAnimation(reduceMotion: reduceMotion),
                                     value: presentation.isWidePanelOpen
                                 )
+                                #endif
                                 .environment(\.nowPlayingPalette, palette)
                                 .frame(width: width, height: height, alignment: .topLeading)
                                 .coordinateSpace(name: PlayerArtworkLocation.containerCoordinateSpace)
@@ -255,12 +264,31 @@ private struct NowPlayingPresentation: ViewModifier {
                                 }
                                 .background(alignment: .topLeading) {
                                     WithPerceptionTracking {
+                                        #if os(iOS)
+                                        PlayerViewportCornerReader(
+                                            onChange: { viewportCornerRadius = $0 },
+                                            onWindowGeometryChange: { playerWindowGeometry = $0 }
+                                        )
+                                        #else
                                         PlayerViewportCornerReader { viewportCornerRadius = $0 }
+                                        #endif
                                             .frame(width: width, height: height)
                                             .allowsHitTesting(false)
                                             .accessibilityHidden(true)
                                     }
                                 }
+                                #if os(iOS)
+                                .appOnChange(of: viewport.usesWindowGeometry) { _, usesWindowGeometry in
+                                    if let window = playerWindowGeometry {
+                                        NativeLogger.shared.debug(
+                                            "usingWindowGeometry=\(usesWindowGeometry) "
+                                                + "proxySize=\(proxy.size) windowBounds=\(window.size) "
+                                                + "sceneLandscape=\(window.orientation.isLandscape)",
+                                            source: "NowPlayingLayout"
+                                        )
+                                    }
+                                }
+                                #endif
                                 .offset(x: -insets.leading, y: -insets.top)
                                 .appOnChange(of: router.isNowPlayingPresented, initial: true) { _, expanded in
                                     if expanded && !hasOpened {
@@ -483,7 +511,8 @@ private struct NowPlayingPresentation: ViewModifier {
     }
 
     private func widePlaybackOffset(in proxy: GeometryProxy) -> CGFloat {
-        WideNowPlayingLayout(width: proxy.size.width).playbackOffset(isSplit: presentation.isWidePanelOpen)
+        WideNowPlayingLayout(width: playerViewport(in: proxy).contentSize.width)
+            .playbackOffset(isSplit: presentation.isWidePanelOpen)
     }
 
     private var isArtworkVisible: Bool {
@@ -512,12 +541,24 @@ private struct NowPlayingPresentation: ViewModifier {
     }
 
     private func fullArtworkViewport(in proxy: GeometryProxy) -> CGRect {
+        CGRect(origin: .zero, size: playerViewport(in: proxy).size)
+    }
+
+    private func playerViewport(in proxy: GeometryProxy) -> PlayerViewport {
         let insets = proxy.safeAreaInsets
-        return CGRect(
-            x: 0, y: 0,
+        let size = CGSize(
             width: proxy.size.width + insets.leading + insets.trailing,
             height: proxy.size.height + insets.top + insets.bottom
         )
+        #if os(iOS)
+        // UIKit can keep the actual window landscape while the overlay receives
+        // a portrait-sized proposal during scene restoration.
+        if let window = playerWindowGeometry,
+           size.width <= 0 || size.height <= 0 || (size.width > size.height) != (window.size.width > window.size.height) {
+            return PlayerViewport(size: window.size, insets: window.insets, usesWindowGeometry: true)
+        }
+        #endif
+        return PlayerViewport(size: size, insets: insets)
     }
 
     private func compactArtworkFrame(in accessory: PlayerAccessoryLayout) -> PlayerArtworkFrame {
@@ -539,11 +580,11 @@ private struct NowPlayingPresentation: ViewModifier {
     private func expandedArtworkFrame(in proxy: GeometryProxy) -> PlayerArtworkFrame? {
         if presentation.artworkLocation == .wideCover {
             guard var frame = presentation.artworkFrames[.wideCover] else { return nil }
-            let insets = proxy.safeAreaInsets
-            let layout = WideNowPlayingLayout(width: proxy.size.width)
+            let viewport = playerViewport(in: proxy)
+            let layout = WideNowPlayingLayout(width: viewport.contentSize.width)
             frame.rect = frame.rect.offsetBy(
-                dx: insets.leading + layout.centeredPlaybackLeading,
-                dy: insets.top + presentation.dragOffset
+                dx: viewport.insets.leading + layout.centeredPlaybackLeading,
+                dy: viewport.insets.top + presentation.dragOffset
             )
             return frame
         }
