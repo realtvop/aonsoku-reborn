@@ -637,6 +637,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   The bottom bar has the library sync's progress and `MacAccountBar`, the
   account, whose menu has the server ping, Sync Now, Settings and Sign Out.
   The unified window toolbar stands in for the iPad's navigation bar.
+  It remains visible in native full screen, retaining the top safe area for
+  the sidebar and page while macOS handles the title bar's hover behavior.
   `padSidebarPageHeading` (`MacPageHeading` in `Mac/Shell/MacSharedChrome`) draws
   large root headings below the transparent toolbar so they scroll with the
   page. Lists with `keepsTitle` show a small centered title in the toolbar after

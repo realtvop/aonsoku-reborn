@@ -104,6 +104,8 @@ private struct MacAppRoot: View {
         WithPerceptionTracking {
             RootView { MacMainView() }
                 .frame(minWidth: 860, minHeight: 560)
+                // Keep the sidebar and page below the same toolbar in native full screen.
+                .windowToolbarFullScreenVisibility(.visible)
                 .macDesktopMigration()
                 .themeRoot()
                 .toastHost(app)
