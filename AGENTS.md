@@ -600,6 +600,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   regular-width layouts, the same floating player bar, which opens
   into the same full player over the whole window. Change those in the shared
   files so that both follow.
+  Shared list rows install swipe menus through `appSwipeActions`, which
+  enables them on iOS and iPadOS only. On macOS, row actions are available
+  through menus and other desktop controls.
   The app has one main `Window` scene (`MacWindowID.main`). `Router(style:
   .sidebar)` keeps one stack per `SidebarSection` (Home, Search, the library's
   categories, All Playlists and the user's playlists) in `sectionPaths`. `navigate(to:)` pushes

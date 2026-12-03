@@ -295,7 +295,7 @@ struct CrossDeviceSettingsView: View {
                     .lineLimit(1)
             }
         }
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+        .appSwipeActions(edge: .trailing, allowsFullSwipe: false) {
             if !isCurrent {
                 Button(t("settings.crossDevice.device.revoke"), systemImage: "xmark.circle") {
                     revoking = device

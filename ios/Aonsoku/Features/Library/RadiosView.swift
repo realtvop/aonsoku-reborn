@@ -3,7 +3,7 @@ import Perception
 import SwiftUI
 
 /// Internet radio stations saved on the server. A tap tunes in, or pauses
-/// the station already playing; swipe to edit or delete.
+/// the station already playing. The context menu offers edit and delete.
 struct RadiosView: View {
     @State private var pendingDeletion: RadioStation?
 
@@ -21,7 +21,7 @@ struct RadiosView: View {
                         RadioRow(station: station, isCurrent: isCurrent(station), isPlaying: player.isPlaying) {
                             tune(index)
                         }
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        .appSwipeActions(edge: .trailing, allowsFullSwipe: false) {
                             // Not a destructive role: the row stays until the
                             // deletion is confirmed.
                             Button {

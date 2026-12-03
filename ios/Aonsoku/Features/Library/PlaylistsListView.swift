@@ -86,7 +86,7 @@ struct PlaylistsListView: View {
             ForEach(shown) { playlist in
                 WithPerceptionTracking {
                     PlaylistRow(playlist: playlist)
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        .appSwipeActions(edge: .trailing, allowsFullSwipe: false) {
                             if playlist.isEditable(by: session.account?.username) {
                                 // Not a destructive role: the row stays until the
                                 // deletion is confirmed.

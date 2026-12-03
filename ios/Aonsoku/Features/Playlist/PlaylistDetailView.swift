@@ -5,7 +5,7 @@ import SwiftUI
 /// A playlist, laid out like the web's playlist page: the cover, name and
 /// description over a band of the cover's color, Shuffle, Play and the
 /// download button, then the songs in playlist order and their total
-/// length. A list, so songs can be swiped away.
+/// length. On iOS and iPadOS, a row swipe offers song removal.
 struct PlaylistDetailView: View {
     let playlistId: String
 

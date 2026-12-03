@@ -130,7 +130,7 @@ struct DevicesView: View {
                     ForEach(groups.live) { summary in
                         WithPerceptionTracking {
                             DevicePlaybackRow(summary: summary)
-                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                .appSwipeActions(edge: .trailing, allowsFullSwipe: false) {
                                     liveActions(summary)
                                 }
                                 .contextMenu {

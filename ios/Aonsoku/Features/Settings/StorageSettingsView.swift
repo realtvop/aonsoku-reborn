@@ -324,7 +324,7 @@ struct CacheManagerView: View {
                             ForEach(items) { item in
                                 WithPerceptionTracking {
                                     CachedItemRow(item: item)
-                                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                        .appSwipeActions(edge: .trailing, allowsFullSwipe: false) {
                                             Button {
                                                 pendingDeletion = item
                                             } label: {

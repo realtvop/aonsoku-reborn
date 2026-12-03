@@ -677,12 +677,10 @@ struct SongRow: View {
             .modifier(RowContextMenu(isEnabled: !rowsSelectable) {
                 SongMenuItems(song: song, context: context)
             })
-            #if os(iOS)
-            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            .appSwipeActions(edge: .leading, allowsFullSwipe: true) {
                 EnqueueSwipeActions(songs: [song])
             }
-            #endif
-            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            .appSwipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if case let .playlist(id, index) = context {
                     // The row stays until the removal is confirmed.
                     Button {
@@ -1135,7 +1133,6 @@ struct ExplicitBadge: View {
     }
 }
 
-#if os(iOS)
 /// Play Next is first so a full leading swipe runs it. A partial swipe offers both actions.
 struct EnqueueSwipeActions: View {
     let songs: [Song]
@@ -1161,7 +1158,6 @@ struct EnqueueSwipeActions: View {
         }
     }
 }
-#endif
 
 /// Download or remove download, for a song row's trailing swipe.
 struct SongDownloadSwipeAction: View {

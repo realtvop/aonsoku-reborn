@@ -611,6 +611,19 @@ extension AppList where Selection == Never {
 }
 
 extension View {
+    /// Adds native row swipe menus on iOS and iPadOS.
+    func appSwipeActions<Actions: View>(
+        edge: HorizontalEdge,
+        allowsFullSwipe: Bool,
+        @ViewBuilder content: () -> Actions
+    ) -> some View {
+        #if os(iOS)
+        swipeActions(edge: edge, allowsFullSwipe: allowsFullSwipe, content: content)
+        #else
+        self
+        #endif
+    }
+
     /// A plain list whose rows start at the page's margins: on a Mac they
     /// leave out the side margin AppKit's plain list adds.
     func appPlainListStyle() -> some View {
