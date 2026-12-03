@@ -55,15 +55,12 @@ struct SongsListView: View {
                         }
                     }
                     .appNavigationSubtitle(collection.isEmpty ? "" : t("playlist.songCount", count: collection.total))
-                    // The Mac has no navigation subtitle; its page heading shows the count.
-                    .environment(\.pageSubtitle, collection.isEmpty ? "" : t("playlist.songCount", count: collection.total))
                     .reloadsOnChange(of: query.favoritesOnly ? favorites.revision : 0, collection)
                 }
             }
             .offlineBanner()
             .themedBackground()
             .padListNavigationChrome(title)
-            .appFilterField(text: $searchText, prompt: t("songs.list.search.placeholder"))
             .libraryToolbar(playback: playback, isFiltered: query.favoritesOnly) {
                 Section {
                     FavoritesFilterMenuItem(isOn: $query.favoritesOnly)
@@ -77,6 +74,7 @@ struct SongsListView: View {
                     }
                 }
             }
+            .appFilterField(text: $searchText, prompt: t("songs.list.search.placeholder"))
             .appOnChange(of: query) { _, query in
                 guard isLibrary else { return }
                 SongListPreference.save(query, to: app.services.preferences)

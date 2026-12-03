@@ -311,9 +311,11 @@ private struct ScrollRevealedTitle: ViewModifier {
                         isRevealed = revealed
                     }
                 }
-                // As a page's own item, it steps aside while Now Playing covers the page.
-                .appPageToolbar {
-                    if showsToolbarTitle {
+                #if os(macOS)
+                .macInlinePageTitle(title, isVisible: isRevealed)
+                #else
+                .toolbar {
+                    if chrome?.isPadRegular != true {
                         ToolbarItem(placement: .principal) {
                             WithPerceptionTracking {
                                 Text(title)
@@ -326,17 +328,9 @@ private struct ScrollRevealedTitle: ViewModifier {
                         .appHideSharedBackground()
                     }
                 }
+                #endif
                 .padTransparentNavigationChrome(suppressesTitle: true)
         }
-    }
-
-    /// The iPad's toolbar leaves titles to its page headings; the Mac has none.
-    private var showsToolbarTitle: Bool {
-        #if os(macOS)
-        true
-        #else
-        chrome?.isPadRegular != true
-        #endif
     }
 
     private var barColorScheme: ColorScheme? {

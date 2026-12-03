@@ -98,21 +98,19 @@ struct ArtistDetailView: View {
                 threshold: sizeClass == .regular ? 200 : 290,
                 headerIsDark: theme.palette.isDark
             )
-            .appPageToolbar {
-                ToolbarItem(placement: .appTrailing) {
-                    WithPerceptionTracking {
-                        Menu {
-                            if let artist {
-                                ArtistMenuItems(artist: artist)
-                            }
-                        } label: {
-                            Label(
-                                t("artist.buttons.options", ["artist": artistName]),
-                                systemImage: "ellipsis"
-                            )
+            .appPageAction {
+                WithPerceptionTracking {
+                    Menu {
+                        if let artist {
+                            ArtistMenuItems(artist: artist)
                         }
-                        .disabled(artist == nil)
+                    } label: {
+                        Label(
+                            t("artist.buttons.options", ["artist": artistName]),
+                            systemImage: "ellipsis"
+                        )
                     }
+                    .disabled(artist == nil)
                 }
             }
             .offlineBanner()

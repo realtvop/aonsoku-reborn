@@ -24,31 +24,78 @@ extension View {
 
 // MARK: - Window toolbar
 
+extension EnvironmentValues {
+    @Entry var macFullScreenToolbarHeight: CGFloat? = nil
+    @Entry var macHasFilterField = false
+}
+
+enum MacToolbarLayout {
+    static let height: CGFloat = 52
+}
+
+/// Places controls in the transparent band above the scrolling content.
+struct MacToolbarBand<Items: View>: View {
+    let alignment: Alignment
+    @ViewBuilder let items: (GeometryProxy) -> Items
+
+    @Environment(\.macFullScreenToolbarHeight) private var fullScreenHeight
+
+    var body: some View {
+        GeometryReader { geometry in
+            items(geometry)
+                .frame(maxWidth: .infinity, alignment: alignment)
+                .frame(height: fullScreenHeight ?? MacToolbarLayout.height)
+                .offset(y: -geometry.frame(in: .global).minY)
+        }
+        .ignoresSafeArea(.container, edges: .top)
+    }
+}
+
 /// A page's part of the window toolbar. Pages draw their own titles, so a
 /// spacer keeps their toolbar items at the trailing end. The page owns the
 /// spacer because one on the split view becomes an empty button after reopening.
 struct MacStackPage: ViewModifier {
+    @Environment(\.macFullScreenToolbarHeight) private var fullScreenHeight
+
     func body(content: Content) -> some View {
         content
             .navigationBarBackButtonHidden(true)
             .toolbar {
-                ToolbarItem(placement: .navigation) { Spacer() }
+                if fullScreenHeight == nil {
+                    ToolbarItem(placement: .navigation) { Spacer() }
+                }
             }
     }
 }
 
 /// A page's toolbar items, left out while Now Playing covers the page.
-struct MacPageToolbar<Items: ToolbarContent>: ViewModifier {
+struct MacPageToolbar<Items: ToolbarContent, FullScreenItems: View>: ViewModifier {
+    var reservesFilterWidth = true
     @ToolbarContentBuilder let items: () -> Items
+    @ViewBuilder let fullScreenItems: () -> FullScreenItems
 
     @Environment(Router.self) private var router
+    @Environment(\.macFullScreenToolbarHeight) private var fullScreenHeight
+    @Environment(\.macHasFilterField) private var hasFilterField
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             let isCovered = router.isNowPlayingPresented
-            content.toolbar {
-                if !isCovered { items() }
-            }
+            content
+                .toolbar {
+                    if !isCovered, fullScreenHeight == nil { items() }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if !isCovered, fullScreenHeight != nil {
+                        MacToolbarBand(alignment: .trailing) { _ in
+                            WithPerceptionTracking { fullScreenItems() }
+                                .labelStyle(.iconOnly)
+                                .appGlassButtonStyle()
+                                .appButtonMenu()
+                                .padding(.trailing, reservesFilterWidth && hasFilterField ? 224 : 12)
+                        }
+                    }
+                }
         }
     }
 }
@@ -60,15 +107,24 @@ struct MacFilterField: ViewModifier {
     let prompt: String
 
     func body(content: Content) -> some View {
-        content.appPageToolbar {
-            // The field's glass stays apart from the page's buttons.
-            if #available(macOS 26, *) {
-                ToolbarSpacer(.fixed, placement: .primaryAction)
-            }
-            ToolbarItem(placement: .primaryAction) {
-                MacFilterFieldContent(text: $text, prompt: prompt)
-            }
-        }
+        content
+            .environment(\.macHasFilterField, true)
+            .modifier(MacPageToolbar(reservesFilterWidth: false) {
+                // The field's glass stays apart from the page's buttons.
+                if #available(macOS 26, *) {
+                    ToolbarSpacer(.fixed, placement: .primaryAction)
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    MacFilterFieldContent(text: $text, prompt: prompt)
+                }
+            } fullScreenItems: {
+                if #available(macOS 26, *) {
+                    MacFilterFieldContent(text: $text, prompt: prompt)
+                        .appGlass(in: .capsule)
+                } else {
+                    MacFilterFieldContent(text: $text, prompt: prompt)
+                }
+            })
     }
 }
 
@@ -177,112 +233,96 @@ extension View {
             .padTransparentNavigationChrome(suppressesTitle: true)
     }
 
-    func padSidebarPageHeading(
-        _ title: String, trailingItems: Int = 1, keepsTitle: Bool = false
-    ) -> some View {
-        modifier(MacPageHeading(title: title, trailingItems: trailingItems, keepsTitle: keepsTitle))
+    func padSidebarPageHeading(_ title: String, trailingItems: Int = 1, keepsTitle: Bool = false) -> some View {
+        modifier(MacPageHeading(title: title, trailingItems: trailingItems))
+    }
+
+    func macInlinePageTitle(_ title: String, trailingItems: Int = 1, isVisible: Bool = true) -> some View {
+        overlay(alignment: .topLeading) {
+            MacInlinePageTitle(title: title, trailingItems: trailingItems)
+                .opacity(isVisible ? 1 : 0)
+                .accessibilityHidden(!isVisible)
+        }
     }
 
     func padPageTitle(_ title: String?) -> some View { self }
 }
 
-/// Root headings scroll below the toolbar. Pushed pages use the same small
-/// toolbar title as a root page whose heading has scrolled out of view.
+/// Home's large heading scrolls below the toolbar. Other pages use its inline band.
 private struct MacPageHeading: ViewModifier {
     let title: String
     let trailingItems: Int
-    let keepsTitle: Bool
 
+    @Environment(Router.self) private var router
     @Environment(\.padPageDestination) private var destination
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.pageSubtitle) private var pageSubtitle
     @State private var scrollDistance: CGFloat = 0
 
-    /// The height of the window's unified toolbar.
-    private static let toolbarHeight: CGFloat = 52
-    /// Leading clearance while the split view lays out the detail column.
-    private static let windowControlsEnd: CGFloat = 132
-    private static let backButtonWidth: CGFloat = 38
-    /// A page's filter field, and each button beside it.
-    private static let filterFieldWidth: CGFloat = 220
-    private static let trailingItemWidth: CGFloat = 48
+    private static let headingHeight: CGFloat = 52
 
     func body(content: Content) -> some View {
-        if #available(macOS 26, *) {
-            page(content)
-        } else {
-            // The older toolbar's background would cover the inline title.
-            page(content).toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-        }
-    }
-
-    private func page(_ content: Content) -> some View {
         WithPerceptionTracking {
-            if destination != nil {
-                content.overlay(alignment: .topLeading) { inlineHeading(hasBackButton: true) }
-            } else {
+            if router.section == .home, destination == nil {
                 content
-                    .contentMargins(.top, Self.toolbarHeight, for: .scrollContent)
+                    .contentMargins(.top, Self.headingHeight, for: .scrollContent)
                     .appOnScrollGeometryChange(for: CGFloat.self) { geometry in
-                        min(max(0, geometry.contentOffset.y + geometry.contentInsets.top), Self.toolbarHeight)
+                        min(max(0, geometry.contentOffset.y + geometry.contentInsets.top), Self.headingHeight)
                     } action: { _, distance in
                         scrollDistance = distance
                     }
                     .overlay(alignment: .topLeading) {
-                        if scrollDistance < Self.toolbarHeight {
+                        if scrollDistance < Self.headingHeight {
                             largeHeading
-                        } else if keepsTitle {
-                            inlineHeading(hasBackButton: false)
                         }
                     }
+            } else {
+                content.macInlinePageTitle(title, trailingItems: trailingItems)
             }
         }
     }
 
     private var largeHeading: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(title)
-                .displayFont(.largeTitle)
-                .lineLimit(2)
-                .minimumScaleFactor(0.5)
-            if !pageSubtitle.isEmpty {
-                Text(pageSubtitle)
-                    .font(.title3)
-                    .themeForeground(.mutedForeground)
-                    .lineLimit(1)
-                    .fixedSize()
+        Text(title)
+            .displayFont(.largeTitle)
+            .lineLimit(1)
+            .padding(.horizontal, Layout.margin(sizeClass))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: Self.headingHeight)
+            .offset(y: -scrollDistance)
+            .clipped()
+            .accessibilityAddTraits(.isHeader)
+            .allowsHitTesting(false)
+    }
+}
+
+private struct MacInlinePageTitle: View {
+    let title: String
+    let trailingItems: Int
+
+    @Environment(Router.self) private var router
+    @Environment(\.padPageDestination) private var destination
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.macHasFilterField) private var hasFilterField
+
+    var body: some View {
+        WithPerceptionTracking {
+            if !router.isNowPlayingPresented {
+                MacToolbarBand(alignment: .leading) { geometry in
+                    let controls = max(0, 132 - geometry.frame(in: .global).minX)
+                    let back = destination == nil ? 0.0 : 45.0
+                    let leading = max(Layout.margin(sizeClass), controls + back + 12)
+                    let trailing = (hasFilterField ? 220.0 : 12.0) + CGFloat(trailingItems) * 48
+                    Text(title)
+                        .displayFont(.inline)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, leading)
+                        .padding(.trailing, trailing)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                .allowsHitTesting(false)
             }
         }
-        .padding(.horizontal, Layout.margin(sizeClass))
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: Self.toolbarHeight)
-        .offset(y: -scrollDistance)
-        .clipped()
-        .accessibilityAddTraits(.isHeader)
-        .allowsHitTesting(false)
-    }
-
-    private func inlineHeading(hasBackButton: Bool) -> some View {
-        GeometryReader { geometry in
-            let frame = geometry.frame(in: .global)
-            let controlsWidth = max(0, Self.windowControlsEnd - frame.minX)
-            let backWidth = hasBackButton ? 7 + Self.backButtonWidth : 0
-            let leading = max(Layout.margin(sizeClass), controlsWidth + backWidth + 12)
-            let trailing = Self.filterFieldWidth + CGFloat(trailingItems) * Self.trailingItemWidth
-            // Center in the page when room permits and between the controls in narrow windows.
-            let centeredPadding = max(leading, trailing)
-            let canCenter = frame.width - 2 * centeredPadding >= 120
-            Text(title)
-                .displayFont(.inline)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-                .padding(.leading, canCenter ? centeredPadding : leading)
-                .padding(.trailing, canCenter ? centeredPadding : trailing)
-                .frame(height: Self.toolbarHeight)
-                .offset(y: -frame.minY)
-                .accessibilityAddTraits(.isHeader)
-        }
-        .allowsHitTesting(false)
     }
 }
 

@@ -45,11 +45,11 @@ struct PlaylistsListView: View {
             .offlineBanner()
             .themedBackground()
             .padListNavigationChrome(t("sidebar.playlists"))
-            .appFilterField(text: $searchText, prompt: t("options.playlist.search"))
             .libraryToolbar {
                 CollectionLayoutPicker(layout: layout)
                 PlaylistSortMenuItems(sort: $sort, isReversed: $isReversed)
             }
+            .appFilterField(text: $searchText, prompt: t("options.playlist.search"))
             .refreshable { await playlists.reload() }
             .task { await playlists.loadIfNeeded() }
         }

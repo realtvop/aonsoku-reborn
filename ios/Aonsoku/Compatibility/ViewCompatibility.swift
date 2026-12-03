@@ -466,11 +466,6 @@ extension View {
     }
 }
 
-extension EnvironmentValues {
-    /// A page's count, which the Mac's page heading shows beside its title.
-    @Entry var pageSubtitle = ""
-}
-
 private struct AppNavigationSubtitle: ViewModifier {
     let subtitle: String
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?

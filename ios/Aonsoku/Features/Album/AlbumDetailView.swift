@@ -138,21 +138,19 @@ struct AlbumDetailView: View {
             #if os(iOS)
             .modifier(AlbumBackButton(openedFromArtwork: preview != nil))
             #endif
-            .appPageToolbar {
-                ToolbarItem(placement: .appTrailing) {
-                    WithPerceptionTracking {
-                        Menu {
-                            if let album {
-                                AlbumMenuItems(album: album)
-                            }
-                        } label: {
-                            Label(
-                                t("playlist.buttons.options", ["name": album?.name ?? ""]),
-                                systemImage: "ellipsis"
-                            )
+            .appPageAction {
+                WithPerceptionTracking {
+                    Menu {
+                        if let album {
+                            AlbumMenuItems(album: album)
                         }
-                        .disabled(album == nil)
+                    } label: {
+                        Label(
+                            t("playlist.buttons.options", ["name": album?.name ?? ""]),
+                            systemImage: "ellipsis"
+                        )
                     }
+                    .disabled(album == nil)
                 }
             }
             .offlineBanner()

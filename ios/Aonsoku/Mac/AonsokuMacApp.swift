@@ -99,33 +99,57 @@ private struct MacAppRoot: View {
     let presentation: PlayerPresentationState
 
     @Environment(\.openWindow) private var openWindow
+    @State private var isFullScreen = false
+    @State private var toolbarHeight = MacToolbarLayout.height
 
     var body: some View {
         WithPerceptionTracking {
             RootView { MacMainView() }
                 .frame(minWidth: 860, minHeight: 560)
-                // Keep the sidebar and page below the same toolbar in native full screen.
-                .windowToolbarFullScreenVisibility(.visible)
+                .windowToolbarFullScreenVisibility(.onHover)
                 .macDesktopMigration()
                 .themeRoot()
                 .toastHost(app)
                 .background {
                     HostWindowReader { window in
+                        if window.titleVisibility != .hidden { window.titleVisibility = .hidden }
                         // Saved in the user's defaults, so the frame comes
                         // back even when the system does not restore windows.
                         if window.frameAutosaveName.isEmpty {
                             window.setFrameAutosaveName("AonsokuMainWindow")
                         }
+                        if window.styleMask.contains(.fullScreen), !isFullScreen {
+                            Task { @MainActor in isFullScreen = window.styleMask.contains(.fullScreen) }
+                        }
                     }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) {
+                    guard let window = mainWindow(from: $0) else { return }
+                    let height = window.frame.height - window.contentLayoutRect.maxY
+                    if height > 0 { toolbarHeight = height }
+                }
+                .onReceive(
+                    NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)
+                        .merge(with: NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification))
+                ) {
+                    guard let window = mainWindow(from: $0) else { return }
+                    isFullScreen = window.styleMask.contains(.fullScreen)
                 }
                 .onAppear {
                     // The Dock brings the window back after it was closed.
                     MacAppDelegate.openMainWindow = { openWindow(id: MacWindowID.main) }
                     router.aboutWindowOpener = { openWindow(id: MacWindowID.about) }
                 }
+                .environment(\.macFullScreenToolbarHeight, isFullScreen ? toolbarHeight : nil)
                 .environment(presentation)
                 .appEnvironment(app, router: router)
         }
+    }
+
+    private func mainWindow(from notification: Notification) -> NSWindow? {
+        guard let window = notification.object as? NSWindow,
+              window.identifier?.rawValue.hasPrefix(MacWindowID.main) == true else { return nil }
+        return window
     }
 }
 

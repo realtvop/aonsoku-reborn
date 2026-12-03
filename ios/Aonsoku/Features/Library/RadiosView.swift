@@ -69,12 +69,10 @@ struct RadiosView: View {
             .offlineBanner()
             .themedBackground()
             .padListNavigationChrome(t("sidebar.radios"))
-            .appPageToolbar {
-                ToolbarItem(placement: .appTrailing) {
-                    WithPerceptionTracking {
-                        Button(t("radios.addRadio"), systemImage: "plus") {
-                            router.present(.radioEditor(nil))
-                        }
+            .appPageAction {
+                WithPerceptionTracking {
+                    Button(t("radios.addRadio"), systemImage: "plus") {
+                        router.present(.radioEditor(nil))
                     }
                 }
             }

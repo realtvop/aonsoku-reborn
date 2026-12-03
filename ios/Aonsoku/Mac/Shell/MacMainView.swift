@@ -13,6 +13,7 @@ struct MacMainView: View {
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(PinnedHomeStore.self) private var pinned
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.macFullScreenToolbarHeight) private var fullScreenToolbarHeight
 
     @AppStorage("mac.sidebar.section") private var storedSection = SidebarSection.home.storageKey
     @State private var chrome = PadNavigationChromeState()
@@ -20,11 +21,22 @@ struct MacMainView: View {
 
     var body: some View {
         WithPerceptionTracking {
+            let isCovered = router.isNowPlayingPresented
             splitView
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                     placement.windowChanged(to: frame, in: presentation)
                 }
                 .nowPlayingPresentation(presentation)
+                .overlay(alignment: .topLeading) {
+                    if fullScreenToolbarHeight != nil, isCovered {
+                        MacToolbarBand(alignment: .leading) { _ in
+                            MacCloseNowPlayingButton()
+                                .labelStyle(.iconOnly)
+                                .appGlassButtonStyle()
+                                .padding(.leading, 12)
+                        }
+                    }
+                }
                 .modifier(MacShellObservers(storedSection: $storedSection))
                 .globalPresentations(.root)
                 .onAppear {
@@ -66,6 +78,16 @@ struct MacMainView: View {
                                 .allowsHitTesting(false)
                                 .accessibilityHidden(true)
                         }
+                        .overlay(alignment: .topLeading) {
+                            if fullScreenToolbarHeight != nil, !isCovered, canGoBack {
+                                MacToolbarBand(alignment: .leading) { _ in
+                                    MacBackButton()
+                                        .labelStyle(.iconOnly)
+                                        .appGlassButtonStyle()
+                                        .padding(.leading, 12)
+                                }
+                            }
+                        }
                         .id(router.section)
                 }
                 .background { MacSidebarCollapseLock().allowsHitTesting(false) }
@@ -74,22 +96,20 @@ struct MacMainView: View {
                 }
             }
             .toolbar {
-                if isCovered {
-                    ToolbarItem(placement: .navigation) { MacCloseNowPlayingButton() }
-                        .appHideSharedBackground()
-                } else if canGoBack {
-                    ToolbarItem(placement: .navigation) { MacBackButton() }
+                if fullScreenToolbarHeight == nil {
+                    if isCovered {
+                        ToolbarItem(placement: .navigation) { MacCloseNowPlayingButton() }
+                            .appHideSharedBackground()
+                    } else if canGoBack {
+                        ToolbarItem(placement: .navigation) { MacBackButton() }
+                    }
                 }
             }
             .toolbar(removing: .title)
-            .toolbarBackgroundVisibility(Self.toolbarBackground(isCovered: isCovered), for: .windowToolbar)
+            .toolbar(fullScreenToolbarHeight == nil ? .automatic : .hidden, for: .windowToolbar)
+            .toolbarBackgroundVisibility(fullScreenToolbarHeight == nil ? .hidden : .automatic, for: .windowToolbar)
+            .safeAreaPadding(.top, fullScreenToolbarHeight ?? 0)
         }
-    }
-
-    /// Pages scroll under the toolbar's items, as they do on the iPad. Without
-    /// its sidebar the window would draw a bar of its own over them.
-    private static func toolbarBackground(isCovered: Bool) -> Visibility {
-        if #available(macOS 26, *) { .hidden } else { isCovered ? .hidden : .automatic }
     }
 }
 

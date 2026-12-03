@@ -592,7 +592,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   It staples the ticket to the app before packaging the DMG. Electron's
   packaging matrix covers Linux and Windows.
   The window is laid out as a landscape iPad: the same sidebar, the pages'
-  regular-width layouts and headings, the same floating player bar, which opens
+  regular-width layouts, the same floating player bar, which opens
   into the same full player over the whole window. Change those in the shared
   files so that both follow.
   The app has one main `Window` scene (`MacWindowID.main`). `Router(style:
@@ -636,32 +636,28 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   section back to the root (`MacSidebarReclick`), as in Apple Music.
   The bottom bar has the library sync's progress and `MacAccountBar`, the
   account, whose menu has the server ping, Sync Now, Settings and Sign Out.
-  The unified window toolbar stands in for the iPad's navigation bar.
-  It remains visible in native full screen, retaining the top safe area for
-  the sidebar and page while macOS handles the title bar's hover behavior.
-  `padSidebarPageHeading` (`MacPageHeading` in `Mac/Shell/MacSharedChrome`) draws
-  large root headings below the transparent toolbar so they scroll with the
-  page. Lists with `keepsTitle` show a small centered title in the toolbar after
-  the heading scrolls away. Pushed lists start with that small title and Back.
-  The toolbar's own title is removed, a `Spacer` item of each
-  page (`appStackPage`; one in the split view's toolbar is an empty button once the
-  window reopens) keeps its items at the trailing end, and the toolbar can be
-  neither hidden nor labeled (no `ToolbarCommands`,
-  `windowToolbarLabelStyle(fixed: .iconOnly)`), which would move the headings or
-  lose the buttons. `appFilterField` is a field
+  The windowed unified toolbar has a transparent background. In native full
+  screen, the split view retains that toolbar's height as a transparent top
+  safe area for both columns. `MacToolbarBand` places the app controls in that
+  space, while macOS reveals its own empty title bar on hover.
+  `padSidebarPageHeading` (`MacPageHeading` in `Mac/Shell/MacSharedChrome`) puts
+  Home's large heading below the toolbar so it scrolls with the page. Other
+  navigation titles use the small leading style, including titles revealed by
+  scrolling a detail header out of view. Windowed pages use `appStackPage`'s
+  `Spacer` to keep their toolbar actions at the trailing end and
+  `windowToolbarLabelStyle(fixed: .iconOnly)` to keep the same height.
+  `appFilterField` is a field
   at the toolbar's trailing end, cleared by Esc; Search has the iPad's full-width
   field over its page, also cleared by Esc, which ⌘F focuses (`Router.focusSearch`,
   taken once through `takeSearchFocusRequest`). Its page sits in a stack under the
   bar, or swapping the genres for the results would rebuild the field and drop
   the cursor. Selected again, the page is built anew but searches the field's
   text at once, showing the last results (`Router.lastSearch`) meanwhile.
-  Pages add their actions with `appPageToolbar`, whose
+  Pages add their actions with `appPageAction` or `appPageToolbar`, whose
   items step aside while Now Playing covers the page. Widths set with
   `navigationSplitViewColumnWidth` only apply after `toolbar(removing:)`. The
   toolbar never gets a color scheme of its own (`appToolbarColorScheme` does
-  nothing on a Mac): it would paint an opaque background over the pages' tinted
-  headers. Its own background is hidden on macOS 26+, so pages scroll under
-  its items.
+  nothing on a Mac), so pages and tinted headers can scroll beneath its items.
   Lists in sheets use `appResizableSheet`: an iPad sheet's 540×620 on a Mac, where
   a sheet is otherwise as high as its content asks for, closed by Esc. Such a page
   is an `AppSheetStack` with an `appSheetBar`, its title, close button and actions,

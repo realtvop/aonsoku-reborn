@@ -54,10 +54,10 @@ struct ArtistsListView: View {
             .themedBackground()
             .appNavigationSubtitle(favoritesOnly ? t("album.list.filter.favorites") : "")
             .padListNavigationChrome(t("sidebar.artists"))
-            .appFilterField(text: $searchText, prompt: t("native.artists.search"))
             .libraryToolbar(isFiltered: favoritesOnly) {
                 FavoritesFilterMenuItem(isOn: $favoritesOnly)
             }
+            .appFilterField(text: $searchText, prompt: t("native.artists.search"))
         }
     }
 

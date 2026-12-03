@@ -33,23 +33,13 @@ private struct LibraryToolbar<Items: View>: ViewModifier {
             content.appPageToolbar {
                 if let shownPlayback {
                     ToolbarItem(placement: .appTrailing) {
-                        LibraryBarButton(
-                            title: t("options.play"),
-                            systemImage: "play.fill",
-                            isEnabled: shownPlayback.isEnabled,
-                            action: shownPlayback.play
-                        )
+                        playButton(shownPlayback)
                     }
                     if #available(iOS 26, macOS 26, *) {
                         ToolbarSpacer(.fixed, placement: .appTrailing)
                     }
                     ToolbarItem(placement: .appTrailing) {
-                        LibraryBarButton(
-                            title: t("shortcuts.playback.shuffle"),
-                            systemImage: "shuffle",
-                            isEnabled: shownPlayback.isEnabled,
-                            action: shownPlayback.shuffle
-                        )
+                        shuffleButton(shownPlayback)
                     }
                     if #available(iOS 26, macOS 26, *) {
                         ToolbarSpacer(.fixed, placement: .appTrailing)
@@ -63,8 +53,31 @@ private struct LibraryToolbar<Items: View>: ViewModifier {
                 ToolbarItem(placement: .appTrailing) {
                     LibraryMenu(isFiltered: isFiltered, items: menu)
                 }
+            } fullScreenItems: {
+                HStack(spacing: 8) {
+                    if let shownPlayback {
+                        playButton(shownPlayback)
+                        shuffleButton(shownPlayback)
+                    }
+                    if let link { LibraryLinkButton(link: link) }
+                    LibraryMenu(isFiltered: isFiltered, items: menu)
+                }
             }
         }
+    }
+
+    private func playButton(_ playback: LibraryPlayback) -> some View {
+        LibraryBarButton(
+            title: t("options.play"), systemImage: "play.fill",
+            isEnabled: playback.isEnabled, action: playback.play
+        )
+    }
+
+    private func shuffleButton(_ playback: LibraryPlayback) -> some View {
+        LibraryBarButton(
+            title: t("shortcuts.playback.shuffle"), systemImage: "shuffle",
+            isEnabled: playback.isEnabled, action: playback.shuffle
+        )
     }
 }
 

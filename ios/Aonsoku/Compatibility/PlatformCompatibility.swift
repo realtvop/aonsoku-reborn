@@ -370,7 +370,8 @@ extension View {
     /// A field that narrows what the page lists: a navigation drawer that
     /// collapses on scroll, a full-width field pinned in a regular-width iPad
     /// window, or one in a Mac window's toolbar, which steps aside with the
-    /// page's actions. Call it before `appPageToolbar` to end up after them.
+    /// page's actions. Apply it outside the page's toolbar so full-screen
+    /// actions can leave room for the field.
     @ViewBuilder
     func appFilterField(_ isEnabled: Bool = true, text: Binding<String>, prompt: String) -> some View {
         if isEnabled {
@@ -483,14 +484,23 @@ extension View {
     /// A page's actions, in the navigation bar or a Mac window's toolbar. That
     /// toolbar stays above Now Playing, which covers the page they belong to,
     /// so they step aside while it is open.
-    func appPageToolbar<Items: ToolbarContent>(
-        @ToolbarContentBuilder _ items: @escaping () -> Items
+    func appPageToolbar<Items: ToolbarContent, FullScreenItems: View>(
+        @ToolbarContentBuilder _ items: @escaping () -> Items,
+        @ViewBuilder fullScreenItems: @escaping () -> FullScreenItems
     ) -> some View {
         #if os(macOS)
-        modifier(MacPageToolbar(items: items))
+        modifier(MacPageToolbar(items: items, fullScreenItems: fullScreenItems))
         #else
         toolbar(content: items)
         #endif
+    }
+
+    func appPageAction<Item: View>(@ViewBuilder _ item: @escaping () -> Item) -> some View {
+        appPageToolbar {
+            ToolbarItem(placement: .appTrailing, content: item)
+        } fullScreenItems: {
+            item()
+        }
     }
 
     /// Grouped rows like the iOS default, which a Mac form draws as System

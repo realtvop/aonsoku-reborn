@@ -69,7 +69,6 @@ struct AlbumsListView: View {
             .themedBackground()
             .appNavigationSubtitle(subtitle)
             .padListNavigationChrome(title)
-            .appFilterField(isSortable, text: $searchText, prompt: t("album.list.search.placeholder"))
             .libraryToolbar(playback: playback, link: songsLink, isFiltered: query.favoritesOnly) {
                 CollectionLayoutPicker(layout: $layout)
                 Section {
@@ -79,6 +78,7 @@ struct AlbumsListView: View {
                     AlbumSortMenuItems(query: $query)
                 }
             }
+            .appFilterField(isSortable, text: $searchText, prompt: t("album.list.search.placeholder"))
             .appOnChange(of: query) { _, query in
                 AlbumListPreference.save(query, to: app.services.preferences)
             }
