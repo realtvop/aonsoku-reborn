@@ -75,9 +75,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
     private var playerItem: AVPlayerItem?
     private var preparedQueueItem: PreparedQueueItem?
     private var currentQueueSong: QueueSong?
-    #if os(iOS)
     private var lastSuggestedAlbum: String?
-    #endif
     private var preloadRevision = 0
     private var transitionStateSuppressionGeneration: Int?
     private var transitionLoadingWorkItem: DispatchWorkItem?
@@ -966,9 +964,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
             self.currentSourceKind = nil
             self.currentQueueSong = nil
             self.remoteProjection = nil
-            #if os(iOS)
             self.lastSuggestedAlbum = nil
-            #endif
             self.metadata = AudioMetadata()
             self.loadedDuration = nil
             self.playbackState = .idle
@@ -1980,9 +1976,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
                     self.cancelTransitionStateSuppression()
                     self.endOfStreamTracker.reset()
                     self.scrobbleBuffer.resumeTracking()
-                    #if os(iOS)
                     self.donatePlayingAlbum()
-                    #endif
                     self.emit(.bufferingChanged(false, requestId: self.currentRequestId))
                     self.emitPlaybackState(.playing)
                 case .paused:
@@ -2667,10 +2661,10 @@ public final class AudioService: NSObject, @unchecked Sendable {
         }
     }
 
-    #if os(iOS)
     @MainActor
     public func playSuggestedAlbum(identifier: String?, shuffle: Bool) async -> Bool {
-        guard let identifier, let credentials = KeychainManager.retrieve(),
+        guard SiriAlbumSuggestions.isAvailable,
+              let identifier, let credentials = KeychainManager.retrieve(),
               let id = SiriAlbumSuggestions.albumID(for: identifier, credentials: credentials),
               remoteProjection == nil else { return false }
 
@@ -2701,7 +2695,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
         if shuffle { markAsShuffled(originalSongs: songs) }
         return true
     }
-    #endif
 
     private func playPlaylist(id: String, index: Int, shuffle: Bool) {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -3348,9 +3341,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
         NotificationCenter.default.post(name: .aonsokuAudioStateDidChange, object: self)
     }
 
-    #if os(iOS)
     private func donatePlayingAlbum() {
-        guard remoteProjection == nil else { return }
+        guard SiriAlbumSuggestions.isAvailable, remoteProjection == nil else { return }
         guard let song = currentQueueSong, let albumID = song.albumId, !albumID.isEmpty else {
             lastSuggestedAlbum = nil
             return
@@ -3364,7 +3356,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
             )
         }
     }
-    #endif
 
     private func emitProgress() {
         emit(.progress(

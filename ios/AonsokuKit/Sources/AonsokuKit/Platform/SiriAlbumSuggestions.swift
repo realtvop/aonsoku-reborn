@@ -1,10 +1,19 @@
-#if os(iOS)
 import CryptoKit
 import Foundation
+#if os(iOS)
 import Intents
+#endif
 
 enum SiriAlbumSuggestions {
     private static let prefix = "aonsoku-album:"
+
+    static var isAvailable: Bool {
+        #if os(iOS)
+        true
+        #else
+        false
+        #endif
+    }
 
     /// Returns nil for a suggestion belonging to a different signed-in library.
     static func albumID(for identifier: String, credentials: ServerCredentials) -> String? {
@@ -17,6 +26,7 @@ enum SiriAlbumSuggestions {
         song: QueueSong, startedAt: Date, credentials: ServerCredentials,
         db: DatabaseManager, storage: StorageLayout
     ) async {
+        #if os(iOS)
         guard let albumID = song.albumId, matchesCurrentAccount(credentials) else { return }
         let album = try? AlbumRepository(db: db.dbPool).getById(albumID)
         let name = album?.name ?? song.album
@@ -54,6 +64,7 @@ enum SiriAlbumSuggestions {
         } catch {
             NativeLogger.shared.warn("Media suggestion donation failed: \(error.localizedDescription)", source: "Siri")
         }
+        #endif
     }
 
     static func matchesCurrentAccount(_ credentials: ServerCredentials) -> Bool {
@@ -67,4 +78,3 @@ enum SiriAlbumSuggestions {
         return prefix + digest + ":"
     }
 }
-#endif

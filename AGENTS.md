@@ -1684,9 +1684,11 @@ Electron follows the same renderer/native ownership boundary as Capacitor:
 
 ### Native iOS System Media Suggestions
 
-`AudioService` donates a SiriKit Play Media interaction for the album when
-local playback starts on a different album. It uses the shared artwork
-cache and scopes the album identifier to the signed-in server and user.
+When local playback starts on a different album, `AudioService` uses
+`Platform/SiriAlbumSuggestions.swift` to donate a SiriKit Play Media interaction
+on iOS. The macOS implementation reports the feature unavailable. The iOS
+implementation uses the shared artwork cache and scopes the album identifier
+to the signed-in server and user.
 `MediaSuggestions.intentdefinition` enables container-only suggestions.
 `SiriMediaIntentHandler` plays a selected album from the local library or
 the server if it is missing locally. iOS decides when and where it shows
