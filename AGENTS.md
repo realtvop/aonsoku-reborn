@@ -288,16 +288,19 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   (`appPinnedTopBar`), and a field in a Mac window's toolbar.
   `MainTabView` hosts `PadNavigationChromeState` outside the navigation stacks,
   and `PadTabBarController` ignores SwiftUI safe-area insets with clear
-  container backgrounds so content fills the full viewport. On iPhone and in
-  every iPad layout, `AppTabStack` and Login use `appStatusBarBlur`. It hides
-  the native top scroll edge and draws a fading blur inside the window's top
-  safe area when that inset is positive. It uses a native `.soft`
-  `UIScrollEdgeEffect` on iOS 26+ and system ultra-thin material on earlier
-  releases. The navigation controls have a transparent bar background. On
-  iPadOS 26+, top-bar Library lists align their native navigation buttons with
-  the tab bar and reclaim that vertical space above the pinned bar. The pinned
-  bar reserves space without extending the blur. The player retains its bottom
-  scroll edge effect.
+  container backgrounds so content fills the full viewport. On iPhone, compact
+  iPad, iPadOS sidebar mode, and Login, `AppTabStack` and Login use
+  `appStatusBarBlur` to hide the native top scroll edge and draw a fading blur
+  inside the window's top safe area when that inset is positive, using a native
+  `.soft` `UIScrollEdgeEffect` on iOS 26+ and system ultra-thin material on
+  earlier releases. On iPadOS 26+ in top-bar mode, `appStatusBarBlur` enables
+  the native `.soft` top scroll edge effect across the top bar and
+  `appSafeAreaBar(edge: .top)` uses `safeAreaBar(edge: .top)` so pinned bars
+  extend that blur instead of reserving unblurred space. The navigation controls
+  have a transparent bar background. On iPadOS 26+, top-bar Library lists align
+  their native navigation buttons with the tab bar and reclaim that vertical
+  space on the navigation stack's top view controller (`additionalSafeAreaInsets.top`).
+  The player retains its bottom scroll edge effect.
   `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
   underneath the sidebar. Top-bar mode hides root and list
@@ -349,9 +352,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `AddToPlaylistView`, non-editable/non-deletable, and played with `source: nil`
   for cross-device remote compatibility).
   At regular iPad width, Search shows a full-width search field with no page
-  heading. On iPadOS 26+ with the sidebar open, the field occupies the top
-  navigation band by hiding the empty navigation bar on the Search root.
-  The field is centered vertically in the same row as the sidebar buttons.
+  heading. On iPadOS 26+ on the Search root, the empty navigation bar stays
+  hidden in both sidebar and top-bar modes: with the sidebar open, the field
+  occupies the top navigation band centered vertically in the same row as the
+  sidebar buttons; in top-bar mode, it sits directly below the floating tab bar.
   Account access moves to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
   iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses

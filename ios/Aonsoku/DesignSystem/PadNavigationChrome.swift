@@ -12,7 +12,6 @@ final class PadNavigationChromeState {
     var isSidebarShown: Bool = false
     var sidebarLayoutRevision = 0
     var sidebarTitleBand: ClosedRange<CGFloat>?
-    var libraryToolbarLift: CGFloat = 0
     var homeScrollOffset: CGFloat = 0
     private var pageTitles: [AppRoute: String] = [:]
 
@@ -82,8 +81,7 @@ extension AppRoute {
 
 extension View {
     func appStatusBarBlur() -> some View {
-        appHideScrollEdgeEffects(for: .top)
-            .overlay(alignment: .top) { StatusBarBlur() }
+        modifier(AppStatusBarBlurModifier())
     }
 
     func padNavigationChromeHost(_ chrome: PadNavigationChromeState) -> some View {
@@ -273,6 +271,29 @@ private struct PadTransparentNavigationChrome: ViewModifier {
             content
                 .appHideNavigationBarBackground()
                 .appHideNavigationTitle(isPadRegular && suppressesTitle)
+        }
+    }
+}
+
+private struct AppStatusBarBlurModifier: ViewModifier {
+    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
+
+    func body(content: Content) -> some View {
+        WithPerceptionTracking {
+            let usesTopBarBlur: Bool = {
+                if #available(iOS 26, *) {
+                    return chrome?.isTopBarMode == true
+                }
+                return false
+            }()
+            content
+                .appHideScrollEdgeEffects(for: .top, isHidden: !usesTopBarBlur)
+                .appSoftScrollEdgeEffect(for: .top, isEnabled: usesTopBarBlur)
+                .overlay(alignment: .top) {
+                    if !usesTopBarBlur {
+                        StatusBarBlur()
+                    }
+                }
         }
     }
 }

@@ -90,12 +90,16 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private weak var observedNavigationBar: UINavigationBar?
         private var navigationBarObservations: [NSKeyValueObservation] = []
         private weak var liftedLibraryBar: UINavigationBar?
-        private var libraryToolbarLift: CGFloat = 0
+        private var liftedContentControllers: [WeakControllerBox] = []
         private weak var controller: UITabBarController?
         private var sidebarToggleObserver: NSObjectProtocol?
 
         private struct WeakViewBox {
             weak var view: UIView?
+        }
+
+        private struct WeakControllerBox {
+            weak var controller: UIViewController?
         }
 
         private var t: Localizer { configuration.app.localizer }
@@ -170,6 +174,10 @@ struct PadTabBarController: UIViewControllerRepresentable {
             synchronizeSelection(in: controller, from: configuration.selectedTab)
             updateLibraryToolbar(in: controller)
             publishSidebarStateAfterUpdate(in: controller)
+            Task { @MainActor [weak self, weak controller] in
+                guard let self, let controller else { return }
+                self.updateLibraryToolbar(in: controller)
+            }
         }
 
         private static func makeGroup(_ identifier: String) -> UITabGroup {
@@ -632,9 +640,13 @@ struct PadTabBarController: UIViewControllerRepresentable {
             let page = (controller.selectedTab?.userInfo as? AppTab) ?? currentPageHost
             var bar: UINavigationBar?
             var lift: CGFloat = 0
-            if !isCompact(in: controller), controller.sidebar.isHidden,
+            var reclaimedTopVC: UIViewController?
+            var reclaim: CGFloat = 0
+            let isTopBar = !isCompact(in: controller) && controller.sidebar.isHidden
+            if isTopBar,
                let page, isLibraryList(in: page), let window = controller.view.window,
-               let candidate = navigationBar(in: hosts[page]?.content.viewIfLoaded),
+               let host = hosts[page]?.content,
+               let candidate = navigationBar(in: host.viewIfLoaded),
                !candidate.isHidden, candidate.bounds.height > 0,
                let parent = candidate.superview, candidate.window === window {
                 let safeTop = window.safeAreaLayoutGuide.layoutFrame.minY
@@ -646,8 +658,21 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 let tabMidY = !tabBar.isHidden && tabFrame.height > 0 && (safeTop...safeTop + 60).contains(tabFrame.midY)
                     ? tabFrame.midY
                     : guideTop > safeTop + 20 ? (safeTop + guideTop) / 2 : safeTop + 28
-                lift = max(0, parent.convert(candidate.center, to: window).y - tabMidY)
-                if lift > 0 { bar = candidate }
+                let barCenterY = parent.convert(candidate.center, to: window).y
+                lift = max(0, barCenterY - tabMidY)
+                if lift > 0 {
+                    bar = candidate
+                    let tabBandBottom = guideTop > safeTop + 20
+                        ? guideTop
+                        : (!tabBar.isHidden && tabFrame.height > 0 && (safeTop...safeTop + 60).contains(tabFrame.midY)
+                            ? tabFrame.maxY
+                            : safeTop + 56)
+                    let barLayoutBottom = barCenterY + candidate.bounds.height / 2
+                    reclaim = max(0, barLayoutBottom - tabBandBottom)
+                    if reclaim > 0 {
+                        reclaimedTopVC = navigationController(for: candidate, in: host)?.topViewController
+                    }
+                }
             }
             if let previous = liftedLibraryBar, previous !== bar,
                !transformedChromeViews.contains(where: { $0.view === previous }) {
@@ -658,11 +683,39 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 if bar.transform != transform { bar.transform = transform }
             }
             liftedLibraryBar = bar
-            guard libraryToolbarLift != lift else { return }
-            libraryToolbarLift = lift
-            Task { @MainActor [weak self] in
-                guard let self, libraryToolbarLift == lift else { return }
-                configuration.padChrome.libraryToolbarLift = lift
+            reclaimLibraryToolbarSpace(for: reclaimedTopVC, reclaim: reclaim, isTopBar: isTopBar)
+        }
+
+        private func navigationController(for bar: UINavigationBar, in controller: UIViewController) -> UINavigationController? {
+            if let nav = controller as? UINavigationController, nav.navigationBar === bar {
+                return nav
+            }
+            return controller.children.lazy.compactMap { navigationController(for: bar, in: $0) }.first
+        }
+
+        private func reclaimLibraryToolbarSpace(
+            for target: UIViewController?, reclaim: CGFloat, isTopBar: Bool
+        ) {
+            if let target, reclaim > 0 {
+                let targetInset = -reclaim
+                if abs(target.additionalSafeAreaInsets.top - targetInset) > 0.25 {
+                    target.additionalSafeAreaInsets.top = targetInset
+                }
+                if !liftedContentControllers.contains(where: { $0.controller === target }) {
+                    liftedContentControllers.append(WeakControllerBox(controller: target))
+                }
+            }
+            liftedContentControllers.removeAll { box in
+                guard let vc = box.controller else { return true }
+                if vc === target, reclaim > 0 { return false }
+                let shouldReset = !isTopBar
+                    || vc.navigationController == nil
+                    || (vc.viewIfLoaded?.window != nil && vc.navigationController?.topViewController === vc)
+                guard shouldReset else { return false }
+                if abs(vc.additionalSafeAreaInsets.top) > 0.25 {
+                    vc.additionalSafeAreaInsets.top = 0
+                }
+                return true
             }
         }
 

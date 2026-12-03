@@ -410,12 +410,18 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   newly selected tab paths to root.
 - **Navigation chrome.** `MainTabView` owns `PadNavigationChromeState`,
   and `PadTabBarController` ignores SwiftUI safe-area insets with clear
-  container backgrounds so content fills the screen edge to edge. On iPhone and
-  in every iPad layout, `AppTabStack` and Login use `appStatusBarBlur` to confine
-  the blur to the window's top safe area. A zero inset hides it. The effect uses
-  native `.soft` `UIScrollEdgeEffect` on iOS 26+ and system ultra-thin material
-  on earlier releases. Navigation bars have transparent backgrounds, and iPad
-  pinned search and filter fields reserve space below them. `PadPlayerBar`
+  container backgrounds so content fills the screen edge to edge. On iPhone,
+  compact iPad, iPadOS sidebar mode, and Login, `AppTabStack` and Login use
+  `appStatusBarBlur` to confine the blur to the window's top safe area (a zero
+  inset hides it), using native `.soft` `UIScrollEdgeEffect` on iOS 26+ and
+  system ultra-thin material on earlier releases. On iPadOS 26+ in top-bar mode,
+  `AppTabStack` uses the native `.soft` top scroll edge effect across the top bar
+  and `appSafeAreaBar(edge: .top)` uses `safeAreaBar(edge: .top)` so pinned
+  search and filter fields extend that blur. Navigation bars have transparent
+  backgrounds; top-bar Library lists lift their navigation buttons into the tab
+  bar band and reclaim that height via `additionalSafeAreaInsets.top` on the
+  active navigation child, and Search hides its empty navigation bar on the
+  Search root in both iPadOS 26+ modes. `PadPlayerBar`
   retains its bottom edge effect. `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
   underneath the sidebar. Top-bar mode hides root and list titles

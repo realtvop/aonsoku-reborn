@@ -425,43 +425,14 @@ private struct PinnedTopBar<Bar: View>: ViewModifier {
 
     @State private var height: CGFloat = 0
 
-    @ViewBuilder
     func body(content: Content) -> some View {
-        let page = content.environment(\.pinnedTopBarHeight, height)
-        #if os(iOS)
-        if #available(iOS 26, *) {
-            page.modifier(PadPinnedTopBar(bar: measuredBar))
-        } else {
-            page.appSafeAreaBar(edge: .top, content: measuredBar)
-        }
-        #else
-        page.appSafeAreaBar(edge: .top, content: measuredBar)
-        #endif
-    }
-
-    private func measuredBar() -> some View {
-        bar().onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
+        content
+            .environment(\.pinnedTopBarHeight, height)
+            .appSafeAreaBar(edge: .top) {
+                bar().onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
+            }
     }
 }
-
-#if os(iOS)
-@available(iOS 26, *)
-private struct PadPinnedTopBar<Bar: View>: ViewModifier {
-    let bar: () -> Bar
-    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
-
-    func body(content: Content) -> some View {
-        WithPerceptionTracking {
-            let isTopBar = chrome?.isTopBarMode == true
-            let lift = isTopBar ? chrome?.libraryToolbarLift ?? 0 : 0
-            content
-                .appSafeAreaBar(edge: .top, content: bar)
-                // The native navigation bar has moved into the tab bar's band.
-                .safeAreaPadding(.top, -lift)
-        }
-    }
-}
-#endif
 
 extension EnvironmentValues {
     @Entry var pinnedTopBarHeight: CGFloat = 0

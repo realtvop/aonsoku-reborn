@@ -378,8 +378,16 @@ private struct SearchNavigationChrome: ViewModifier {
         }
         return false
     }
+
+    private var hidesPadNavigationBar: Bool {
+        if #available(iOS 26, *) {
+            return padChrome?.isPadRegular == true && router.path(for: .search).isEmpty
+        }
+        return false
+    }
     #else
     private let usesSidebarHeader = false
+    private let hidesPadNavigationBar = false
     #endif
 
     @ViewBuilder
@@ -398,7 +406,7 @@ private struct SearchNavigationChrome: ViewModifier {
                 #if os(iOS)
                 page.padListNavigationChrome(
                     title, displayMode: .inline,
-                    navigationBarVisibility: usesSidebarHeader ? .hidden : .visible
+                    navigationBarVisibility: hidesPadNavigationBar ? .hidden : .visible
                 )
                 #else
                 // The toolbar shows no titles, so the heading goes in its

@@ -501,7 +501,7 @@ extension View {
         if #available(iOS 26, macOS 26, *) {
             #if os(iOS)
             if edge == .top {
-                safeAreaInset(edge: .top, spacing: 0) { WithPerceptionTracking { content() } }
+                modifier(TopSafeAreaBar(bar: content))
             } else {
                 safeAreaBar(edge: edge) { WithPerceptionTracking { content() } }
             }
@@ -515,6 +515,28 @@ extension View {
         }
     }
 }
+
+#if os(iOS)
+@available(iOS 26, *)
+private struct TopSafeAreaBar<Bar: View>: ViewModifier {
+    @ViewBuilder let bar: () -> Bar
+    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
+
+    func body(content: Content) -> some View {
+        WithPerceptionTracking {
+            if chrome?.isTopBarMode == true {
+                content.safeAreaBar(edge: .top) {
+                    WithPerceptionTracking { bar() }
+                }
+            } else {
+                content.safeAreaInset(edge: .top, spacing: 0) {
+                    WithPerceptionTracking { bar() }
+                }
+            }
+        }
+    }
+}
+#endif
 
 private struct LegacySafeAreaBarBackground: View {
     let edge: VerticalEdge
