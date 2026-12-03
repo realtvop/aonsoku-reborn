@@ -13,6 +13,7 @@ struct MacMainView: View {
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(PinnedHomeStore.self) private var pinned
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @AppStorage("mac.sidebar.section") private var storedSection = SidebarSection.home.storageKey
     @State private var chrome = PadNavigationChromeState()
@@ -27,16 +28,20 @@ struct MacMainView: View {
                 }
                 .nowPlayingPresentation(presentation)
                 .overlay(alignment: .top) {
-                    if isCovered {
-                        MacTopBarOverlay {
-                            HStack(spacing: 0) {
-                                MacCloseNowPlayingButton()
-                                    .macTopBarControlStyle()
-                                    .padding(.leading, MacToolbarLayout.windowControlsClearance)
-                                MacWindowDragStrip()
+                    Group {
+                        if isCovered {
+                            MacTopBarOverlay {
+                                HStack(spacing: 0) {
+                                    MacCloseNowPlayingButton()
+                                        .macTopBarControlStyle()
+                                        .padding(.leading, MacToolbarLayout.windowControlsClearance)
+                                    MacWindowDragStrip()
+                                }
                             }
+                            .transition(.opacity)
                         }
                     }
+                    .animation(PlayerPresentationState.panelAnimation(reduceMotion: reduceMotion), value: isCovered)
                 }
                 .modifier(MacShellObservers(storedSection: $storedSection))
                 .globalPresentations(.root)

@@ -741,9 +741,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   through the sidebar.
   The Mac player shares its layouts with iPad. `nowPlayingPresentation` draws
   `PadPlayerBar` in its floating glass pill (Liquid Glass on macOS 26, a material
-  on 15). The full-window `NowPlayingView` slides up from the bottom as a
-  full-width rectangle and slides back down on close. The floating bar stays
-  behind it, and each layer draws its own `PlayerArtwork` from the shared cache.
+  on 15) and keeps one persistent `PlayerArtwork` that transitions between the
+  floating bar and the full-window `NowPlayingView`. Opening slides the
+  full-window surface up from the bottom while animating the expanded content in
+  and receding the floating bar (crossfading in place under Reduce Motion), and
+  closing reverses the transition back into the bar.
   A landscape window at least 900 points wide gets `WideNowPlayingLayout`.
   Other windows use the compact layout. In place of the iPad's
   `PadPlayerBarSlot`, `Mac/Player/MacPlayerBarPlacement` publishes the bar's

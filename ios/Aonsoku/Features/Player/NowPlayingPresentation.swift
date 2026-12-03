@@ -134,18 +134,18 @@ private struct NowPlayingPresentation: ViewModifier {
     @State private var palette: ArtworkPalette?
     @State private var isExpanded = false
     @State private var barHover: PlayerBarHover = .none
+    @State private var artworkTransition: ArtworkTransition?
     #if os(iOS)
     @State private var viewportCornerRadius: CGFloat = 0
     @State private var playerWindowGeometry: PlayerWindowGeometry?
-    @State private var artworkTransition: ArtworkTransition?
     @State private var transitionProgress: CGFloat = 0
+    #endif
 
     private struct ArtworkTransition {
         let id = UUID()
         let accessory: PlayerAccessoryLayout
         let hidesArtwork: Bool
     }
-    #endif
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
@@ -210,42 +210,47 @@ private struct NowPlayingPresentation: ViewModifier {
 
     #if os(macOS)
     private func slidingPlayer(in proxy: GeometryProxy, full: CGRect) -> some View {
-        let accessory = compactLayout(in: proxy)
+        let accessory = artworkTransition?.accessory ?? compactLayout(in: proxy)
         let pill = accessory.frame
         let pillRadius = pill.height / 2
         let isPresented = router.isNowPlayingPresented
         let showsBar = presentation.accessory != nil
+        let surface = isExpanded || reduceMotion ? full : full.offsetBy(dx: 0, dy: full.height)
         return ZStack(alignment: .topLeading) {
-            ZStack(alignment: .topLeading) {
-                accessoryGlass(surfaceSize: pill.size, accessory: accessory, cornerRadius: pillRadius)
-                    .position(x: pill.midX, y: pill.midY)
-                sharedArtwork(in: proxy, accessory: accessory, expanded: false)
-            }
-            .opacity(showsBar ? 1 : 0)
-            .contentShape(PlayerSurfaceShape(frame: pill, cornerRadius: pillRadius))
-            .allowsHitTesting(showsBar && !isPresented)
-            .accessibilityHidden(!showsBar || isPresented)
+            accessoryGlass(surfaceSize: pill.size, accessory: accessory, cornerRadius: pillRadius)
+                .scaleEffect(isExpanded && !reduceMotion ? 0.96 : 1)
+                .offset(y: isExpanded && !reduceMotion ? 8 : 0)
+                .opacity(showsBar && !isExpanded ? 1 : 0)
+                .position(x: pill.midX, y: pill.midY)
+                .contentShape(PlayerSurfaceShape(frame: pill, cornerRadius: pillRadius))
+                .allowsHitTesting(showsBar && !isPresented)
+                .accessibilityHidden(!showsBar || isPresented)
 
             ZStack(alignment: .topLeading) {
                 NowPlayingBackground()
                     .frame(width: full.width, height: full.height)
                 expandedPage(in: proxy, full: full)
-                sharedArtwork(in: proxy, accessory: accessory, expanded: true)
+                    .compositingGroup()
+                    .modifier(MacExpandedContentTransition(
+                        progress: isExpanded ? 1 : 0,
+                        reduceMotion: reduceMotion
+                    ))
             }
-            .modifier(WidePlaybackMotion(offset: widePlaybackOffset(in: proxy)))
-            .animation(
-                WideNowPlayingLayout.slideAnimation(reduceMotion: reduceMotion),
-                value: presentation.isWidePanelOpen
-            )
             .frame(width: full.width, height: full.height, alignment: .topLeading)
-            .coordinateSpace(name: PlayerArtworkLocation.containerCoordinateSpace)
-            // Move the page and its artwork together from below the window.
-            .offset(y: isExpanded ? 0 : full.height)
-            .clipped()
+            .clipShape(PlayerSurfaceShape(frame: surface, cornerRadius: 0))
+            .opacity(reduceMotion ? (isExpanded ? 1 : 0) : 1)
             .allowsHitTesting(isPresented)
             .accessibilityHidden(!isPresented)
+
+            sharedArtwork(in: proxy, accessory: accessory, expanded: isExpanded)
         }
+        .modifier(WidePlaybackMotion(offset: widePlaybackOffset(in: proxy)))
+        .animation(
+            WideNowPlayingLayout.slideAnimation(reduceMotion: reduceMotion),
+            value: presentation.isWidePanelOpen
+        )
         .frame(width: full.width, height: full.height, alignment: .topLeading)
+        .coordinateSpace(name: PlayerArtworkLocation.containerCoordinateSpace)
     }
     #else
     private func morphingPlayer(in proxy: GeometryProxy, full: CGRect) -> some View {
@@ -396,9 +401,16 @@ private struct NowPlayingPresentation: ViewModifier {
             presentation.prepareQueueForPresentation?()
         }
         #if os(macOS)
-        withAnimation(presentationAnimation) {
+        let snapshot = ArtworkTransition(
+            accessory: compactLayout(in: proxy), hidesArtwork: false
+        )
+        let changes = {
+            artworkTransition = snapshot
             isExpanded = expanded
             presentation.isExpanded = expanded
+        }
+        withAnimation(presentationAnimation, completionCriteria: .logicallyComplete, changes) {
+            finishTransition(snapshot.id)
         }
         #else
         let hidesArtwork = !expanded && presentation.artworkLocation == .queue
@@ -426,7 +438,6 @@ private struct NowPlayingPresentation: ViewModifier {
         #endif
     }
 
-    #if os(iOS)
     private func finishTransition(_ revision: UUID) {
         // An interrupted opening/closing owns a newer accessory snapshot.
         guard artworkTransition?.id == revision else { return }
@@ -434,6 +445,8 @@ private struct NowPlayingPresentation: ViewModifier {
         transaction.disablesAnimations = true
         withTransaction(transaction) { artworkTransition = nil }
     }
+
+    #if os(iOS)
 
     private var expandedRadius: CGFloat {
         viewportCornerRadius > 0 ? viewportCornerRadius : 32
@@ -481,7 +494,7 @@ private struct NowPlayingPresentation: ViewModifier {
         let geometry = expandedFrame ?? compactArtworkFrame(in: accessory)
         let location = presentation.artworkLocation
         #if os(macOS)
-        let visible = !expanded || expandedFrame != nil
+        let visible = expanded ? expandedFrame != nil : presentation.accessory != nil
         #else
         let visible = isArtworkVisible
         let isOpeningQueue = expanded && artworkTransition != nil && location == .queue
@@ -530,11 +543,9 @@ private struct NowPlayingPresentation: ViewModifier {
             ))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-            #if os(iOS)
             .appOnChange(of: allowsHover) {
                 if !allowsHover { barHover = .none }
             }
-            #endif
             .animation(presentationAnimation, value: presentation.artworkLocation)
             .animation(presentationAnimation, value: presentation.artworkFrames[.cover])
             .animation(presentationAnimation, value: presentation.artworkFrames[.wideCover])
@@ -548,9 +559,7 @@ private struct NowPlayingPresentation: ViewModifier {
     }
 
     private func allowsBarHover(_ accessory: PlayerAccessoryLayout) -> Bool {
-        #if os(iOS)
         guard artworkTransition == nil else { return false }
-        #endif
         return player.hasMedia && presentation.accessory != nil && !accessory.isCovered
             && !router.isNowPlayingPresented && !isExpanded
     }
@@ -833,6 +842,33 @@ private struct PlayerArtworkPointerRegion: UIViewRepresentable {
             isHovered = isInside
             onChange(isInside)
         }
+    }
+}
+#endif
+
+#if os(macOS)
+/// Animates the expanded player's content in and out on macOS without
+/// re-animating `NowPlayingView`'s internal layout probes or AppKit lists.
+nonisolated private struct MacExpandedContentTransition: ViewModifier, Animatable {
+    var progress: CGFloat
+    var reduceMotion: Bool
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let clamped = min(max(progress, 0), 1)
+        let opacity = reduceMotion
+            ? Double(clamped)
+            : Double(min(max((clamped - 0.15) / 0.85, 0), 1))
+        let offsetY: CGFloat = reduceMotion ? 0 : (1 - clamped) * 44
+        let scale: CGFloat = reduceMotion ? 1 : 0.96 + 0.04 * clamped
+        content
+            .scaleEffect(scale, anchor: .center)
+            .offset(y: offsetY)
+            .opacity(opacity)
     }
 }
 #endif
