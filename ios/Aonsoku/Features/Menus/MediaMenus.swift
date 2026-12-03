@@ -302,7 +302,7 @@ struct AlbumMenuItems: View {
         WithPerceptionTracking {
             Group {
                 ControlGroup {
-                    FavoriteButton(kind: .album, id: album.id)
+                    PinButton(itemId: album.id, kind: .album)
                     collectionDownloadButton
                 }
                 Section {
@@ -337,7 +337,9 @@ struct AlbumMenuItems: View {
                     } label: {
                         Label(t("options.playlist.add"), systemImage: "text.badge.plus")
                     }
-                    PinButton(itemId: album.id, kind: .album)
+                    if !isDetailPage {
+                        FavoriteButton(kind: .album, id: album.id)
+                    }
                 }
                 if !isDetailPage, showsArtistLink, let artistId = album.artistId {
                     Button {
