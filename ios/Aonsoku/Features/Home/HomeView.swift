@@ -494,10 +494,10 @@ private struct FeaturedCard: View {
             let padding: CGFloat = sizeClass == .regular ? 22 : 14
             AppNavigationLink(route: .album(album)) {
                 HStack(spacing: padding) {
-                    ArtworkImage(id: album.coverArt, cornerRadius: 8)
+                    ArtworkImage(id: album.coverArt, cornerRadius: 8,
+                                 artworkShadow: ArtworkShadow(opacity: 0.3, radius: 10, y: 4))
                         .detailZoomSource(.album(album.id), cornerRadius: 8)
                         .frame(width: height - padding * 2, height: height - padding * 2)
-                        .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
                     VStack(alignment: .leading, spacing: 2) {
                         Spacer(minLength: 0)
                         Text(album.name)

@@ -11,35 +11,18 @@ struct ArtworkImage: View {
     /// Round, for artists.
     var isCircular = false
     var placeholder = "music.note"
+    var artworkShadow: ArtworkShadow?
 
     #if os(iOS)
-    @Environment(\.albumZoomSource) private var albumZoomSource
+    @Environment(\.albumZoomSlot) private var albumZoomSlot
+    @Environment(\.colorScheme) private var colorScheme
     #endif
 
     var body: some View {
         WithPerceptionTracking {
             ArtworkReader(id: id, size: size) { image in
                 WithPerceptionTracking {
-                    Rectangle()
-                        .fill(AppStyle.tertiaryFill)
-                        .overlay {
-                            WithPerceptionTracking {
-                                if let image {
-                                    artwork(image)
-                                        .transition(.opacity)
-                                } else {
-                                    PlaceholderSymbol(name: placeholder)
-                                }
-                            }
-                        }
-                        .aspectRatio(1, contentMode: .fit)
-                        .clipShape(shape)
-                        .overlay {
-                            WithPerceptionTracking {
-                                shape.stroke(.primary.opacity(0.08), lineWidth: 0.5)
-                            }
-                        }
-                        .animation(.easeOut(duration: 0.2), value: image != nil)
+                    cover(image)
                 }
             }
             .accessibilityHidden(true)
@@ -47,16 +30,40 @@ struct ArtworkImage: View {
     }
 
     @ViewBuilder
-    private func artwork(_ image: PlatformImage) -> some View {
+    private func cover(_ image: PlatformImage?) -> some View {
         #if os(iOS)
-        if let albumZoomSource {
-            albumZoomSourceImage(image, key: albumZoomSource, cornerRadius: cornerRadius)
+        if let albumZoomSlot {
+            Color.clear.aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    albumZoomSlot.host(coverID: id, cornerRadius: cornerRadius) {
+                        surface(image).environment(\.colorScheme, colorScheme)
+                    }
+                }
         } else {
-            Image(platformImage: image).resizable().scaledToFill()
+            surface(image)
         }
         #else
-        Image(platformImage: image).resizable().scaledToFill()
+        surface(image)
         #endif
+    }
+
+    private func surface(_ image: PlatformImage?) -> some View {
+        Rectangle()
+            .fill(AppStyle.tertiaryFill)
+            .overlay {
+                if let image {
+                    Image(platformImage: image).resizable().scaledToFill()
+                        .transition(.opacity)
+                } else {
+                    PlaceholderSymbol(name: placeholder)
+                }
+            }
+            .aspectRatio(1, contentMode: .fit)
+            .clipShape(shape)
+            .overlay { shape.stroke(.primary.opacity(0.08), lineWidth: 0.5) }
+            .shadow(color: .black.opacity(artworkShadow?.opacity ?? 0),
+                    radius: artworkShadow?.radius ?? 0, y: artworkShadow?.y ?? 0)
+            .animation(.easeOut(duration: 0.2), value: image != nil)
     }
 
     private var shape: AnyShape {
@@ -64,6 +71,12 @@ struct ArtworkImage: View {
             ? AnyShape(Circle())
             : AnyShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
+}
+
+struct ArtworkShadow {
+    let opacity: Double
+    let radius: CGFloat
+    let y: CGFloat
 }
 
 /// Cover art filling whatever frame it is given, cropped around `focus`,

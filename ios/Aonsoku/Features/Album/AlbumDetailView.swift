@@ -213,11 +213,13 @@ struct AlbumDetailView: View {
     }
 
     private func cover(_ album: Album) -> some View {
+        #if os(macOS)
         ArtworkImage(id: album.coverArt, size: .large, cornerRadius: 10)
+        #else
+        ArtworkImage(id: album.coverArt, size: .large, cornerRadius: 10,
+                     artworkShadow: ArtworkShadow(opacity: 0.22, radius: 20, y: 10))
             .detailZoomDestination(.album(albumId), cornerRadius: 10)
-            #if !os(macOS)
-            .shadow(color: .black.opacity(0.22), radius: 20, y: 10)
-            #endif
+        #endif
     }
 
     @ViewBuilder
