@@ -1,18 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ISongList } from "@/types/playerContext";
-import { LoopState } from "@/types/playerContext";
-import type { ISong } from "@/types/responses/song";
 import {
   emptyContextQueue,
   initSonglistState,
 } from "@/store/player/queue-utils";
+import type { ISongList } from "@/types/playerContext";
+import { LoopState } from "@/types/playerContext";
+import type { ISong } from "@/types/responses/song";
 import {
   getAudioDurationSeconds,
   getAudioProgressSnapshot,
   getBufferedTime,
   getPlaybackEndedDecision,
-  PlaybackSession,
   type PlaybackRetryContext,
+  PlaybackSession,
   type PlaybackSessionAudio,
 } from "./session";
 
@@ -351,6 +351,19 @@ describe("PlaybackSession event decisions", () => {
     ).toEqual({
       type: "forward-ended",
       action: "playNext",
+      hasNextInRepeatOne: true,
+    });
+    expect(
+      getPlaybackEndedDecision({
+        loopState: LoopState.One,
+        songlist: makeSonglist({
+          userQueue: { songs: [makeSong("queued")] },
+          isInUserQueue: true,
+        }),
+      }),
+    ).toEqual({
+      type: "forward-ended",
+      action: "resumeContext",
       hasNextInRepeatOne: true,
     });
     expect(

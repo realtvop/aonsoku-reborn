@@ -644,9 +644,19 @@ describe("transitionHandleSongEnded", () => {
     expect(result).toEqual({ action: "playNext" });
   });
 
-  it("seeks to start for loop one when in user queue with no remaining songs", () => {
+  it("resumes the context song when the last user-queued song ends in repeat one", () => {
     const songlist = makeSonglist({
-      contextQueue: makeContextQueue([makeSong("a")], 0),
+      contextQueue: makeContextQueue([makeSong("a"), makeSong("b")], 0),
+      userQueue: { songs: [makeSong("u1")] },
+      isInUserQueue: true,
+    });
+    const result = transitionHandleSongEnded(songlist, LoopState.One);
+    expect(result).toEqual({ action: "resumeContext" });
+  });
+
+  it("restarts the last user-queued song in repeat one when there is no context", () => {
+    const songlist = makeSonglist({
+      contextQueue: makeContextQueue([], 0),
       userQueue: { songs: [makeSong("u1")] },
       isInUserQueue: true,
     });

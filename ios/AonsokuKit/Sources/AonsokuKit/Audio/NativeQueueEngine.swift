@@ -199,13 +199,17 @@ class NativeQueueEngine {
     /// can be known without mutating the queue. AudioService uses this to
     /// stage exactly one AVQueuePlayer item ahead of the current song.
     ///
-    /// Repeat-one only advances while a user-queued song remains. A shuffled
-    /// repeat-all wrap is intentionally not predicted because `wrapToStart()`
-    /// reshuffles before selecting the next song.
+    /// Repeat-one plays the user queue and then resumes the current context
+    /// song. A shuffled repeat-all wrap is intentionally not predicted because
+    /// `wrapToStart()` reshuffles before selecting the next song.
     var nextSongForAutomaticAdvance: QueueSong? {
         if loopState == .one {
             if isInUserQueue {
-                return userQueue.count > 1 ? userQueue[1] : nil
+                if userQueue.count > 1 { return userQueue[1] }
+                if userQueue.count == 1, contextSongs.indices.contains(currentIndex) {
+                    return contextSongs[currentIndex]
+                }
+                return nil
             }
             return userQueue.first
         }
@@ -423,10 +427,7 @@ class NativeQueueEngine {
 
     func handleEnded() {
         if loopState == .one {
-            let userQueueRemaining = isInUserQueue
-                ? userQueue.count - 1
-                : userQueue.count
-            if userQueueRemaining > 0 {
+            if nextSongForAutomaticAdvance != nil {
                 advanceToNext(reason: .ended)
                 return
             }
@@ -466,7 +467,8 @@ class NativeQueueEngine {
             }
 
             isInUserQueue = false
-            if currentIndex < contextSongs.count - 1 {
+            let resumesCurrentContext = reason == .ended && loopState == .one
+            if !resumesCurrentContext, currentIndex < contextSongs.count - 1 {
                 currentIndex += 1
             } else if loopState == .all {
                 wrapToStart()

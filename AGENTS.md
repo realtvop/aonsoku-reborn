@@ -1181,13 +1181,14 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   imply end of track. The empty-buffer queue fallback requires a position
   within one second of a known duration. It resolves and enqueues
   the next deterministic `NativeQueueEngine` song one item ahead, then adopts
-  that buffered `AVPlayerItem` without recreating the player; repeat-one,
-  shuffled wrap, end-of-track sleep and unresolved sources fall back to the
-  normal item-loading path. Adding songs to the queue while none is active,
-  locally or through
-  the remote `add_to_queue_next`/`add_to_queue_last` commands, starts a queue
-  from them and loads the first song paused, so the coordination snapshot
-  exists at once and playback begins only on a later play. SwiftUI reads
+  that buffered `AVPlayerItem` without recreating the player. Repeat-one
+  transitions into, through, and back from the user queue are eligible for
+  preloading. Replaying the current item seeks back to its start. Shuffled
+  wraps, end-of-track sleep and unresolved sources skip preloading. Adding songs
+  to the queue while none is active, locally or through the remote
+  `add_to_queue_next`/`add_to_queue_last` commands, starts a queue from them and
+  loads the first song paused, so the coordination snapshot exists at once and
+  playback begins only on a later play. SwiftUI reads
   `@Perceptible` stores created by `AppModel` through Perception, which
   backports property-level observation to iOS 16. View bodies and escaping
   reader, row and presentation builders use `WithPerceptionTracking`; views
@@ -2300,6 +2301,11 @@ interface) supporting multiple playback stacks:
 | Android native app (no TS) | android | `android/core` `PlaybackService` / `AudioService` |
 | Native SwiftUI audio | iOS 16+ | `ios/AonsokuKit/Sources/AonsokuKit/Audio/AudioService.swift` |
 | Desktop native audio bridge | electron | `electron/preload/native-audio.ts` + `electron/main/native/audio/` |
+
+In repeat-one, natural track endings play pending user-queued songs once and
+then resume the same context song from its start. The context index is held
+while the user queue plays. With no context song, the last user-queued song
+repeats.
 
 Key files:
 

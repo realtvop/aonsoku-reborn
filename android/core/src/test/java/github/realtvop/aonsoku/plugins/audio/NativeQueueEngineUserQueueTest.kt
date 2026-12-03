@@ -58,6 +58,27 @@ class NativeQueueEngineUserQueueTest {
     }
 
     @Test
+    fun repeatOneResumesTheSameContextSongAfterTheUserQueue() {
+        val recorder = Recorder()
+        val engine = NativeQueueEngine().apply {
+            delegate = recorder
+            setContextQueue(listOf(song("c1"), song("c2"), song("c3")), 1, true, null)
+            setLoopState(LoopState.ONE)
+            addToUserQueue(listOf(song("u1"), song("u2")), "last")
+        }
+
+        engine.handleEnded()
+        engine.handleEnded()
+        engine.handleEnded()
+
+        assertEquals(listOf("c2", "u1", "u2", "c2"), recorder.loaded)
+        assertEquals(1, engine.currentIndex)
+        assertFalse(engine.isInUserQueue)
+        assertTrue(engine.userQueue.isEmpty())
+        assertEquals(listOf("u1", "u2"), engine.playedUserQueueHistory.map { it.id })
+    }
+
+    @Test
     fun jumpingIntoTheUserQueueKeepsSkippedSongsAsHistory() {
         val recorder = Recorder()
         val engine = engine(recorder)

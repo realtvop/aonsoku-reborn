@@ -199,9 +199,9 @@ describe("DesktopQueueEngine", () => {
     );
   });
 
-  it("handles repeat one, repeat all, and queue exhaustion", async () => {
+  it("resumes the same context song after playing the user queue in repeat one", async () => {
     await engine.setContextQueue({
-      songs: [song("1"), song("2")],
+      songs: [song("1"), song("2"), song("3")],
       currentIndex: 1,
     });
     engine.setLoopState("one");
@@ -213,14 +213,32 @@ describe("DesktopQueueEngine", () => {
       expect.objectContaining({ id: "2" }),
     );
 
-    engine.addToUserQueue([song("A")], "last");
+    engine.addToUserQueue([song("A"), song("B")], "last");
     await engine.handleEnded();
 
     expect(engine.isInUserQueue).toBe(true);
     expect(engine.currentSong?.id).toBe("A");
+    await engine.handleEnded();
+    expect(engine.currentSong?.id).toBe("B");
+    await engine.handleEnded();
 
-    engine.clear();
-    engine.delegate = delegate;
+    expect(engine.currentSong?.id).toBe("2");
+    expect(engine.currentIndex).toBe(1);
+    expect(engine.isInUserQueue).toBe(false);
+    expect(engine.userQueue).toEqual([]);
+    expect(engine.playedUserQueueHistory.map((item) => item.id)).toEqual([
+      "A",
+      "B",
+    ]);
+    expect(delegate.queueEngineDidAdvanceTo).toHaveBeenLastCalledWith(
+      engine,
+      1,
+      "2",
+      "ended",
+    );
+  });
+
+  it("handles repeat all and queue exhaustion", async () => {
     await engine.setContextQueue({
       songs: [song("1"), song("2")],
       currentIndex: 1,

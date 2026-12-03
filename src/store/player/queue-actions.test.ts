@@ -113,6 +113,37 @@ describe("queue actions", () => {
     usePlaybackReplacementStore.getState().reset();
   });
 
+  it("plays a manual insertion once and resumes the same repeat-one context song", () => {
+    const { state, actions } = setup();
+    Object.assign(state, { actions });
+    const contextSong = makeSong("a");
+    const queuedSong = makeSong("b");
+    state.songlist.contextQueue.songs = [
+      makeSong("previous"),
+      contextSong,
+      makeSong("next"),
+    ];
+    state.songlist.contextQueue.currentIndex = 1;
+    state.songlist.currentSong = contextSong;
+    state.songlist.userQueue.songs = [queuedSong];
+    state.playerState.loopState = LoopState.One;
+    state.playerState.isPlaying = true;
+
+    actions.handleSongEnded?.();
+    expect(state.songlist.currentSong).toEqual(queuedSong);
+    expect(state.songlist.isInUserQueue).toBe(true);
+
+    state.playerProgress.progress = 120;
+    actions.handleSongEnded?.();
+    expect(state.songlist.currentSong).toEqual(contextSong);
+    expect(state.songlist.contextQueue.currentIndex).toBe(1);
+    expect(state.songlist.isInUserQueue).toBe(false);
+    expect(state.songlist.userQueue.songs).toEqual([]);
+    expect(state.songlist.playedUserQueueHistory).toEqual([queuedSong]);
+    expect(state.playerProgress.progress).toBe(0);
+    expect(state.playerState.isPlaying).toBe(true);
+  });
+
   it("restarts the current song when previous is used without a real previous song", () => {
     const state = makeState();
     const actions = createQueueActions({

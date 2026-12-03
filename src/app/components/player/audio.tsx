@@ -934,9 +934,7 @@ export function AudioPlayer({
           songlist,
         });
         const hasNext =
-          decision.type === "forward-ended"
-            ? decision.action === "playNext"
-            : false;
+          decision.type === "forward-ended" && decision.action !== "stop";
 
         logger.info(
           `[onEnded] loopState=${loopState} | hasNext=${hasNext} | songId=${songId} | currentTime=${e.currentTarget.currentTime.toFixed(2)} | duration=${e.currentTarget.duration?.toFixed(2)}`,

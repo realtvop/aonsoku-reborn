@@ -323,17 +323,26 @@ export function transitionClearUserQueue(songlist: ISongList): QueueTransition {
 export function transitionHandleSongEnded(
   songlist: ISongList,
   loopState: LoopState,
-): { action: "playNext" } | { action: "seekToStart" } | { action: "stop" } {
+): { action: "playNext" | "resumeContext" | "seekToStart" | "stop" } {
   const userQueueRemaining = songlist.isInUserQueue
     ? songlist.userQueue.songs.length - 1
     : songlist.userQueue.songs.length;
 
-  const hasNext =
-    loopState === LoopState.One
-      ? userQueueRemaining > 0
-      : hasNextEffectiveSong(songlist, loopState);
+  if (loopState === LoopState.One) {
+    if (userQueueRemaining > 0) return { action: "playNext" };
 
-  if (hasNext) {
+    const { contextQueue } = songlist;
+    if (
+      songlist.isInUserQueue &&
+      userQueueRemaining === 0 &&
+      contextQueue.songs[contextQueue.currentIndex]
+    ) {
+      return { action: "resumeContext" };
+    }
+    return { action: "seekToStart" };
+  }
+
+  if (hasNextEffectiveSong(songlist, loopState)) {
     if (
       loopState === LoopState.All &&
       !songlist.isInUserQueue &&
@@ -343,9 +352,6 @@ export function transitionHandleSongEnded(
       return { action: "seekToStart" };
     }
     return { action: "playNext" };
-  }
-  if (loopState === LoopState.One) {
-    return { action: "seekToStart" };
   }
   return { action: "stop" };
 }

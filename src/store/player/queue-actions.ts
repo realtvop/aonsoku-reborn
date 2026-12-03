@@ -71,6 +71,31 @@ function resetUserQueue(state: Draft<ISongList>) {
   state.playedUserQueueHistory = [];
 }
 
+function advanceUserQueue(
+  state: Draft<IPlayerContext>,
+  context: "advance" | "resume",
+) {
+  const { songlist, playerProgress, playerState } = state;
+  const consumed = songlist.userQueue.songs.shift();
+  if (consumed) songlist.playedUserQueueHistory.push(consumed);
+
+  if (songlist.userQueue.songs.length === 0) {
+    songlist.isInUserQueue = false;
+    if (context === "advance") {
+      advancePlaybackQueue(songlist, playerState.loopState);
+    }
+  }
+
+  playerProgress.progress = 0;
+  playerProgress.bufferedProgress = 0;
+  playerState.isTransitioning = true;
+  const nextSong = getCurrentSong(songlist as ISongList);
+  songlist.currentSong = nextSong;
+  playerState.currentDuration = nextSong?.duration
+    ? Math.round(nextSong.duration)
+    : 0;
+}
+
 function sendSongListRemote(
   remoteSend: (type: LanControlMessageType, data?: unknown) => boolean,
   songlist: ISong[],
@@ -803,24 +828,7 @@ export function createQueueActions(shared: SharedDeps) {
       );
 
       if (isInUserQueue) {
-        const consumed = userQueue.songs[0];
-        set((state) => {
-          state.songlist.userQueue.songs.splice(0, 1);
-          state.songlist.playedUserQueueHistory.push(consumed);
-          state.playerProgress.progress = 0;
-          state.playerProgress.bufferedProgress = 0;
-
-          if (state.songlist.userQueue.songs.length === 0) {
-            state.songlist.isInUserQueue = false;
-            advancePlaybackQueue(state.songlist, loopState);
-          }
-          state.playerState.isTransitioning = true;
-          const nextSong = getCurrentSong(state.songlist as ISongList);
-          state.songlist.currentSong = nextSong;
-          state.playerState.currentDuration = nextSong?.duration
-            ? Math.round(nextSong.duration)
-            : 0;
-        });
+        set((state) => advanceUserQueue(state, "advance"));
         return;
       }
 
@@ -1029,6 +1037,8 @@ export function createQueueActions(shared: SharedDeps) {
           `[handleSongEnded → playNextSong] | songId=${currentSongId}`,
         );
         get().actions.playNextSong();
+      } else if (transition.action === "resumeContext") {
+        set((state) => advanceUserQueue(state, "resume"));
       } else if (transition.action === "seekToStart") {
         logger.info(
           `[handleSongEnded → loopOneRestart] | seekToStart=true | isPlaying=true | songId=${currentSongId}`,

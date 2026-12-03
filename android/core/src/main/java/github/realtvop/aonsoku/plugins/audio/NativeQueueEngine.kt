@@ -229,7 +229,9 @@ class NativeQueueEngine {
     fun handleEnded() {
         if (loopState == LoopState.ONE) {
             val userQueueRemaining = if (isInUserQueue) userQueue.size - 1 else userQueue.size
-            if (userQueueRemaining > 0) {
+            val resumesCurrentContext =
+                isInUserQueue && userQueue.size == 1 && currentIndex in contextSongs.indices
+            if (userQueueRemaining > 0 || resumesCurrentContext) {
                 advanceToNext(QueueAdvanceReason.ENDED)
                 return
             }
@@ -273,7 +275,9 @@ class NativeQueueEngine {
             }
 
             isInUserQueue = false
-            if (currentIndex < contextSongs.size - 1) {
+            val resumesCurrentContext =
+                reason == QueueAdvanceReason.ENDED && loopState == LoopState.ONE
+            if (!resumesCurrentContext && currentIndex < contextSongs.size - 1) {
                 currentIndex++
             } else if (loopState == LoopState.ALL) {
                 wrapToStart()
