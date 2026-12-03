@@ -142,7 +142,7 @@ struct AlbumDetailView: View {
                 WithPerceptionTracking {
                     Menu {
                         if let album {
-                            AlbumMenuItems(album: album)
+                            AlbumMenuItems(album: album, showsArtistLink: false, isDetailPage: true)
                         }
                     } label: {
                         Label(

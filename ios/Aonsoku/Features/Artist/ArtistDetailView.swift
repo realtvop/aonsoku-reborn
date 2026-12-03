@@ -102,7 +102,7 @@ struct ArtistDetailView: View {
                 WithPerceptionTracking {
                     Menu {
                         if let artist {
-                            ArtistMenuItems(artist: artist)
+                            ArtistMenuItems(artist: artist, isDetailPage: true)
                         }
                     } label: {
                         Label(

@@ -60,10 +60,12 @@ struct SongMenuItems: View {
                     } label: {
                         Label(t("options.playNext"), systemImage: QueueSymbol.playNext)
                     }
-                    Button {
-                        player.enqueue([song], position: .last, announcingWith: toasts)
-                    } label: {
-                        Label(t("options.addLast"), systemImage: QueueSymbol.playLast)
+                    if !player.queue.userQueue.isEmpty {
+                        Button {
+                            player.enqueue([song], position: .last, announcingWith: toasts)
+                        } label: {
+                            Label(t("options.addLast"), systemImage: QueueSymbol.playLast)
+                        }
                     }
                 }
             }
@@ -173,10 +175,12 @@ struct SongSelectionMenuItems: View {
             } label: {
                 Label(t("options.playNext"), systemImage: QueueSymbol.playNext)
             }
-            Button {
-                player.enqueue(songs, position: .last, announcingWith: toasts)
-            } label: {
-                Label(t("options.addLast"), systemImage: QueueSymbol.playLast)
+            if !player.queue.userQueue.isEmpty {
+                Button {
+                    player.enqueue(songs, position: .last, announcingWith: toasts)
+                } label: {
+                    Label(t("options.addLast"), systemImage: QueueSymbol.playLast)
+                }
             }
         }
         Section {
@@ -284,6 +288,7 @@ extension View {
 struct AlbumMenuItems: View {
     let album: Album
     var showsArtistLink = true
+    var isDetailPage = false
 
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
@@ -295,45 +300,54 @@ struct AlbumMenuItems: View {
 
     var body: some View {
         WithPerceptionTracking {
-            Section {
-                Button {
-                    Task { await player.playAlbum(id: album.id) }
-                } label: {
-                    Label(t("options.play"), systemImage: "play")
+            Group {
+                ControlGroup {
+                    FavoriteButton(kind: .album, id: album.id)
+                    collectionDownloadButton
                 }
-                Button {
-                    Task { await player.playAlbum(id: album.id, shuffle: true) }
-                } label: {
-                    Label(t("shortcuts.playback.shuffle"), systemImage: "shuffle")
+                Section {
+                    if !isDetailPage {
+                        Button {
+                            Task { await player.playAlbum(id: album.id) }
+                        } label: {
+                            Label(t("options.play"), systemImage: "play")
+                        }
+                        Button {
+                            Task { await player.playAlbum(id: album.id, shuffle: true) }
+                        } label: {
+                            Label(t("shortcuts.playback.shuffle"), systemImage: "shuffle")
+                        }
+                    }
+                    Button {
+                        withSongs { player.enqueue($0, position: .next, announcingWith: toasts) }
+                    } label: {
+                        Label(t("options.playNext"), systemImage: QueueSymbol.playNext)
+                    }
+                    if !player.queue.userQueue.isEmpty {
+                        Button {
+                            withSongs { player.enqueue($0, position: .last, announcingWith: toasts) }
+                        } label: {
+                            Label(t("options.addLast"), systemImage: QueueSymbol.playLast)
+                        }
+                    }
                 }
-                Button {
-                    withSongs { player.enqueue($0, position: .next, announcingWith: toasts) }
-                } label: {
-                    Label(t("options.playNext"), systemImage: QueueSymbol.playNext)
+                Section {
+                    Button {
+                        withSongs { router.present(.addToPlaylist($0)) }
+                    } label: {
+                        Label(t("options.playlist.add"), systemImage: "text.badge.plus")
+                    }
+                    PinButton(itemId: album.id, kind: .album)
                 }
-                Button {
-                    withSongs { player.enqueue($0, position: .last, announcingWith: toasts) }
-                } label: {
-                    Label(t("options.addLast"), systemImage: QueueSymbol.playLast)
+                if !isDetailPage, showsArtistLink, let artistId = album.artistId {
+                    Button {
+                        router.navigate(to: .artist(id: artistId, name: album.artist))
+                    } label: {
+                        Label(t("options.goto.artist"), systemImage: "music.mic")
+                    }
                 }
             }
-            Section {
-                Button {
-                    withSongs { router.present(.addToPlaylist($0)) }
-                } label: {
-                    Label(t("options.playlist.add"), systemImage: "text.badge.plus")
-                }
-                PinButton(itemId: album.id, kind: .album)
-                FavoriteButton(kind: .album, id: album.id)
-                collectionDownloadButton
-            }
-            if showsArtistLink, let artistId = album.artistId {
-                Button {
-                    router.navigate(to: .artist(id: artistId, name: album.artist))
-                } label: {
-                    Label(t("options.goto.artist"), systemImage: "music.mic")
-                }
-            }
+            .mediaMenuAppearance()
         }
     }
 
@@ -371,6 +385,7 @@ struct AlbumMenuItems: View {
 /// the user's own playlists.
 struct PlaylistMenuItems: View {
     let playlist: Playlist
+    var isDetailPage = false
 
     @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
@@ -381,46 +396,53 @@ struct PlaylistMenuItems: View {
 
     var body: some View {
         WithPerceptionTracking {
-            Section {
-                Button {
-                    Task { await player.playPlaylist(id: playlist.id) }
-                } label: {
-                    Label(t("options.play"), systemImage: "play")
+            Group {
+                ControlGroup {
+                    PinButton(itemId: playlist.id, kind: .playlist)
+                    collectionDownloadButton
                 }
-                Button {
-                    Task { await player.playPlaylist(id: playlist.id, shuffle: true) }
-                } label: {
-                    Label(t("shortcuts.playback.shuffle"), systemImage: "shuffle")
-                }
-                Button {
-                    Task { await playlist.enqueueSongs(position: .next, app: app) }
-                } label: {
-                    Label(t("options.playNext"), systemImage: QueueSymbol.playNext)
-                }
-                Button {
-                    Task { await playlist.enqueueSongs(position: .last, app: app) }
-                } label: {
-                    Label(t("options.addLast"), systemImage: QueueSymbol.playLast)
-                }
-            }
-            Section {
-                PinButton(itemId: playlist.id, kind: .playlist)
-                collectionDownloadButton
-            }
-            if playlist.isEditable(by: session.account?.username) {
                 Section {
-                    Button {
-                        router.present(.editPlaylist(playlist))
-                    } label: {
-                        Label(t("options.playlist.edit"), systemImage: "pencil")
+                    if !isDetailPage {
+                        Button {
+                            Task { await player.playPlaylist(id: playlist.id) }
+                        } label: {
+                            Label(t("options.play"), systemImage: "play")
+                        }
+                        Button {
+                            Task { await player.playPlaylist(id: playlist.id, shuffle: true) }
+                        } label: {
+                            Label(t("shortcuts.playback.shuffle"), systemImage: "shuffle")
+                        }
                     }
-                    Button(role: .destructive) {
-                        router.playlistPendingDeletion = playlist
+                    Button {
+                        Task { await playlist.enqueueSongs(position: .next, app: app) }
                     } label: {
-                        Label(t("options.playlist.delete"), systemImage: "trash")
+                        Label(t("options.playNext"), systemImage: QueueSymbol.playNext)
+                    }
+                    if !player.queue.userQueue.isEmpty {
+                        Button {
+                            Task { await playlist.enqueueSongs(position: .last, app: app) }
+                        } label: {
+                            Label(t("options.addLast"), systemImage: QueueSymbol.playLast)
+                        }
+                    }
+                }
+                if playlist.isEditable(by: session.account?.username) {
+                    Section {
+                        Button {
+                            router.present(.editPlaylist(playlist))
+                        } label: {
+                            Label(t("options.playlist.edit"), systemImage: "pencil")
+                        }
+                        Button(role: .destructive) {
+                            router.playlistPendingDeletion = playlist
+                        } label: {
+                            Label(t("options.playlist.delete"), systemImage: "trash")
+                        }
                     }
                 }
             }
+            .mediaMenuAppearance()
         }
     }
 
@@ -447,6 +469,7 @@ struct PlaylistMenuItems: View {
 /// The actions for an artist.
 struct ArtistMenuItems: View {
     let artist: Artist
+    var isDetailPage = false
 
     @Environment(AppModel.self) private var app
     @Environment(PlayerStore.self) private var player
@@ -456,36 +479,43 @@ struct ArtistMenuItems: View {
 
     var body: some View {
         WithPerceptionTracking {
-            Section {
-                Button {
-                    Task { await player.playArtist(id: artist.id, name: artist.name) }
-                } label: {
-                    Label(t("options.play"), systemImage: "play")
+            Group {
+                ControlGroup {
+                    FavoriteButton(kind: .artist, id: artist.id)
+                    Button {
+                        Task { await downloads.download(artistId: artist.id) }
+                    } label: {
+                        Label(t("options.downloadArtist"), systemImage: "arrow.down.circle")
+                    }
                 }
-                Button {
-                    Task { await player.playArtist(id: artist.id, name: artist.name, shuffle: true) }
-                } label: {
-                    Label(t("shortcuts.playback.shuffle"), systemImage: "shuffle")
-                }
-                Button {
-                    withSongs { player.enqueue($0, position: .next, announcingWith: toasts) }
-                } label: {
-                    Label(t("options.playNext"), systemImage: QueueSymbol.playNext)
-                }
-                Button {
-                    withSongs { player.enqueue($0, position: .last, announcingWith: toasts) }
-                } label: {
-                    Label(t("options.addLast"), systemImage: QueueSymbol.playLast)
+                Section {
+                    if !isDetailPage {
+                        Button {
+                            Task { await player.playArtist(id: artist.id, name: artist.name) }
+                        } label: {
+                            Label(t("options.play"), systemImage: "play")
+                        }
+                        Button {
+                            Task { await player.playArtist(id: artist.id, name: artist.name, shuffle: true) }
+                        } label: {
+                            Label(t("shortcuts.playback.shuffle"), systemImage: "shuffle")
+                        }
+                    }
+                    Button {
+                        withSongs { player.enqueue($0, position: .next, announcingWith: toasts) }
+                    } label: {
+                        Label(t("options.playNext"), systemImage: QueueSymbol.playNext)
+                    }
+                    if !player.queue.userQueue.isEmpty {
+                        Button {
+                            withSongs { player.enqueue($0, position: .last, announcingWith: toasts) }
+                        } label: {
+                            Label(t("options.addLast"), systemImage: QueueSymbol.playLast)
+                        }
+                    }
                 }
             }
-            Section {
-                FavoriteButton(kind: .artist, id: artist.id)
-                Button {
-                    Task { await downloads.download(artistId: artist.id) }
-                } label: {
-                    Label(t("options.downloadArtist"), systemImage: "arrow.down.circle")
-                }
-            }
+            .mediaMenuAppearance()
         }
     }
 

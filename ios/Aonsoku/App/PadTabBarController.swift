@@ -1005,7 +1005,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
 
         private func playlistMenu(for playlist: Playlist) -> UIMenu {
             let app = configuration.app
-            let playback: [UIAction] = [
+            var playback: [UIAction] = [
                 UIAction(title: t("options.play"), image: UIImage(systemName: "play")) { _ in
                     Task { await app.player.playPlaylist(id: playlist.id) }
                 },
@@ -1014,11 +1014,15 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 },
                 UIAction(title: t("options.playNext"), image: UIImage(systemName: QueueSymbol.playNext)) { _ in
                     Task { await playlist.enqueueSongs(position: .next, app: app) }
-                },
-                UIAction(title: t("options.addLast"), image: UIImage(systemName: QueueSymbol.playLast)) { _ in
-                    Task { await playlist.enqueueSongs(position: .last, app: app) }
                 }
             ]
+            if !app.player.queue.userQueue.isEmpty {
+                playback.append(
+                    UIAction(title: t("options.addLast"), image: UIImage(systemName: QueueSymbol.playLast)) { _ in
+                        Task { await playlist.enqueueSongs(position: .last, app: app) }
+                    }
+                )
+            }
             var sections = [UIMenu(options: .displayInline, children: playback)]
             if playlist.isEditable(by: app.session.account?.username) {
                 let edit = UIAction(title: t("options.playlist.edit"), image: UIImage(systemName: "pencil")) {

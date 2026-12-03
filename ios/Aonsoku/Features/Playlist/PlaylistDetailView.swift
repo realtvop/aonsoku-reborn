@@ -166,7 +166,7 @@ struct PlaylistDetailView: View {
                 WithPerceptionTracking {
                     Menu {
                         if let playlist {
-                            PlaylistMenuItems(playlist: playlist)
+                            PlaylistMenuItems(playlist: playlist, isDetailPage: true)
                         }
                     } label: {
                         Label(
