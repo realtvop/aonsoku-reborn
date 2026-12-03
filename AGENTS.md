@@ -668,8 +668,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   Pages add their actions with `appPageAction` or `appPageToolbar`, whose
   items step aside while Now Playing covers the page. Widths set with
   `navigationSplitViewColumnWidth` only apply after `toolbar(removing:)`. The
-  toolbar never gets a color scheme of its own (`appToolbarColorScheme` does
-  nothing on a Mac), so pages and tinted headers can scroll beneath its items.
+  top bar never gets a background of its own (`appToolbarColorScheme` does
+  nothing on a Mac), so pages and tinted headers scroll beneath its items.
   Lists in sheets use `appResizableSheet`: an iPad sheet's 540×620 on a Mac, where
   a sheet is otherwise as high as its content asks for, closed by Esc. Such a page
   is an `AppSheetStack` with an `appSheetBar`, its title, close button and actions,
@@ -731,11 +731,13 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   after a resize. Half of the margin is around the scroll view and half around each
   card instead; the hairline keeps the card before in the lazy stack, where it shows
   through the sidebar.
-  The player is the iPad's, from the same files: `nowPlayingPresentation` draws
+  The Mac player shares its layouts with iPad. `nowPlayingPresentation` draws
   `PadPlayerBar` in its floating glass pill (Liquid Glass on macOS 26, a material
-  on 15) and opens it into `NowPlayingView` over the whole window, with the one
-  `PlayerArtwork` moving between them. A landscape window at least 900 points wide
-  gets `WideNowPlayingLayout`, any other the compact layout. In place of the iPad's
+  on 15). The full-window `NowPlayingView` slides up from the bottom as a
+  full-width rectangle and slides back down on close. The floating bar stays
+  behind it, and each layer draws its own `PlayerArtwork` from the shared cache.
+  A landscape window at least 900 points wide gets `WideNowPlayingLayout`.
+  Other windows use the compact layout. In place of the iPad's
   `PadPlayerBarSlot`, `Mac/Player/MacPlayerBarPlacement` publishes the bar's
   `PlayerAccessoryLayout` from the window's frame and the detail column's leading
   edge: centered in the column, 16 points above the window's bottom edge, in

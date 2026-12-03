@@ -119,8 +119,7 @@ struct PlayerArtworkSlot: View {
     }
 }
 
-/// One persistent container owns the mini player, full player, background,
-/// and artwork. Only the committed release morphs it back into the pill.
+/// Presents the compact bar and the full-window player over the active page.
 private struct NowPlayingPresentation: ViewModifier {
     #if os(iOS)
     @Environment(AppModel.self) private var app
@@ -132,21 +131,21 @@ private struct NowPlayingPresentation: ViewModifier {
     let presentation: PlayerPresentationState
     @AppStorage("player.landscapePanel") private var storedLandscapePanel = ""
     @State private var hasOpened = false
-    @State private var viewportCornerRadius: CGFloat = 0
-    #if os(iOS)
-    @State private var playerWindowGeometry: PlayerWindowGeometry?
-    #endif
     @State private var palette: ArtworkPalette?
     @State private var isExpanded = false
+    @State private var barHover: PlayerBarHover = .none
+    #if os(iOS)
+    @State private var viewportCornerRadius: CGFloat = 0
+    @State private var playerWindowGeometry: PlayerWindowGeometry?
     @State private var artworkTransition: ArtworkTransition?
     @State private var transitionProgress: CGFloat = 0
-    @State private var barHover: PlayerBarHover = .none
 
     private struct ArtworkTransition {
         let id = UUID()
         let accessory: PlayerAccessoryLayout
         let hidesArtwork: Bool
     }
+    #endif
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
@@ -160,123 +159,20 @@ private struct NowPlayingPresentation: ViewModifier {
                                 let insets = proxy.safeAreaInsets
                                 let viewport = playerViewport(in: proxy)
                                 let full = CGRect(origin: .zero, size: viewport.size)
-                                let width = full.width
-                                let height = full.height
                                 let isLandscape = viewport.contentSize.width > viewport.contentSize.height
                                 let landscapePanel = isLandscape && isExpanded && !player.isRadio
                                     ? (presentation.panel?.rawValue ?? "") : nil
-                                let accessory = artworkTransition?.accessory ?? compactLayout(in: proxy)
-                                let usesBar = accessory.style == .bar
-                                // The iPad bar's slot reports the whole capsule; the
-                                // native accessory reports the mini player's content.
-                                let pill = usesBar ? accessory.frame : accessory.frame.insetBy(dx: 0, dy: -6)
-                                let isBarCovered = !isExpanded && accessory.isCovered
-                                let surface = isExpanded
-                                    ? full.offsetBy(dx: 0, dy: presentation.dragOffset) : pill
-                                let radius = isExpanded
-                                    ? expandedRadius : pill.height / 2
-                                let shape = PlayerSurfaceShape(frame: surface, cornerRadius: radius)
-                                ZStack(alignment: .topLeading) {
-                                    ZStack(alignment: .topLeading) {
-                                        NowPlayingBackground()
-                                            .frame(width: width, height: height)
-                                        NowPlayingView()
-                                            .playerMarqueeVisible(router.isNowPlayingPresented)
-                                            .padding(viewport.insets)
-                                            .frame(width: width, height: height)
-                                            .coordinateSpace(name: PlayerArtworkLocation.coordinateSpace)
-                                            // Animate the host, never its layout probes or the
-                                            // native List. Otherwise their intermediate frames
-                                            // become new artwork destinations mid-transition.
-                                            .transaction { $0.animation = nil }
-                                            .modifier(PlayerContentOffset(
-                                                x: surface.midX - full.midX,
-                                                y: surface.minY
-                                            ))
-                                            .allowsHitTesting(router.isNowPlayingPresented)
-                                            .accessibilityHidden(!router.isNowPlayingPresented)
-                                    }
-                                    // Flatten the opaque pinned headers with the page before
-                                    // fading toward the glass. Independent alpha exposes a
-                                    // solid rectangle where a header overlaps the backdrop.
-                                    .compositingGroup()
-                                    .modifier(LateFadeOpacity(
-                                        progress: expandedContentOpacity(viewportHeight: height),
-                                        fadeStart: 0.3
-                                    ))
-                                    sharedArtwork(in: proxy, accessory: accessory)
+                                Group {
+                                    #if os(macOS)
+                                    slidingPlayer(in: proxy, full: full)
+                                    #else
+                                    morphingPlayer(in: proxy, full: full)
+                                    #endif
                                 }
-                                .modifier(WidePlaybackMotion(offset: widePlaybackOffset(in: proxy)))
-                                #if os(iOS)
-                                .animation(nil, value: viewport.contentSize)
-                                .animation(nil, value: presentation.usesWideLayout)
-                                #else
-                                .animation(
-                                    WideNowPlayingLayout.slideAnimation(reduceMotion: reduceMotion),
-                                    value: presentation.isWidePanelOpen
-                                )
-                                #endif
                                 .environment(\.nowPlayingPalette, palette)
-                                .frame(width: width, height: height, alignment: .topLeading)
-                                .coordinateSpace(name: PlayerArtworkLocation.containerCoordinateSpace)
-                                .clipShape(shape)
-                                .background {
-                                    WithPerceptionTracking {
-                                        accessoryGlass(
-                                            surfaceSize: surface.size, accessory: accessory,
-                                            cornerRadius: radius
-                                        )
-                                            .position(x: surface.midX, y: surface.midY)
-                                            .clipShape(PlayerSurfaceShape(
-                                                frame: isExpanded || artworkTransition != nil
-                                                    ? surface : full.insetBy(dx: -100, dy: -100),
-                                                cornerRadius: isExpanded || artworkTransition != nil ? radius : 0
-                                            ))
-                                            .allowsHitTesting(!router.isNowPlayingPresented)
-                                            .accessibilityHidden(router.isNowPlayingPresented || isBarCovered)
-                                    }
-                                }
                                 #if os(iOS)
-                                .modifier(PlayerSurfaceMenu(
-                                    frame: surface, viewportSize: full.size, cornerRadius: radius,
-                                    menu: surfaceMenu(for: accessory), app: app, router: router
-                                ))
-                                #endif
-                                .modifier(LegacyPlayerTransitionCompletion(
-                                    progress: transitionProgress, revision: artworkTransition?.id,
-                                    completion: finishTransition
-                                ))
-                                .contentShape(shape)
-                                // Let the sidebar and page receive touches while the bar is covered.
-                                .allowsHitTesting(!isBarCovered)
                                 .opacity(router.isNowPlayingPresented || presentation.accessory != nil ? 1 : 0)
-                                .playerDismissGesture(
-                                    presentation: presentation,
-                                    isEnabled: router.isNowPlayingPresented && router.sheet == nil
-                                ) { dismiss in
-                                    if dismiss {
-                                        // Keep the finger's final offset until the source
-                                        // geometry has been captured by transition().
-                                        router.isNowPlayingPresented = false
-                                    } else {
-                                        withAnimation(presentationAnimation) { presentation.dragOffset = 0 }
-                                    }
-                                }
-                                .background(alignment: .topLeading) {
-                                    WithPerceptionTracking {
-                                        #if os(iOS)
-                                        PlayerViewportCornerReader(
-                                            onChange: { viewportCornerRadius = $0 },
-                                            onWindowGeometryChange: { playerWindowGeometry = $0 }
-                                        )
-                                        #else
-                                        PlayerViewportCornerReader { viewportCornerRadius = $0 }
-                                        #endif
-                                            .frame(width: width, height: height)
-                                            .allowsHitTesting(false)
-                                            .accessibilityHidden(true)
-                                    }
-                                }
+                                #endif
                                 #if os(iOS)
                                 .appOnChange(of: viewport.usesWindowGeometry) { _, usesWindowGeometry in
                                     if let window = playerWindowGeometry {
@@ -312,7 +208,121 @@ private struct NowPlayingPresentation: ViewModifier {
         }
     }
 
-    #if os(iOS)
+    #if os(macOS)
+    private func slidingPlayer(in proxy: GeometryProxy, full: CGRect) -> some View {
+        let accessory = compactLayout(in: proxy)
+        let pill = accessory.frame
+        let pillRadius = pill.height / 2
+        let isPresented = router.isNowPlayingPresented
+        let showsBar = presentation.accessory != nil
+        return ZStack(alignment: .topLeading) {
+            ZStack(alignment: .topLeading) {
+                accessoryGlass(surfaceSize: pill.size, accessory: accessory, cornerRadius: pillRadius)
+                    .position(x: pill.midX, y: pill.midY)
+                sharedArtwork(in: proxy, accessory: accessory, expanded: false)
+            }
+            .opacity(showsBar ? 1 : 0)
+            .contentShape(PlayerSurfaceShape(frame: pill, cornerRadius: pillRadius))
+            .allowsHitTesting(showsBar && !isPresented)
+            .accessibilityHidden(!showsBar || isPresented)
+
+            ZStack(alignment: .topLeading) {
+                NowPlayingBackground()
+                    .frame(width: full.width, height: full.height)
+                expandedPage(in: proxy, full: full)
+                sharedArtwork(in: proxy, accessory: accessory, expanded: true)
+            }
+            .modifier(WidePlaybackMotion(offset: widePlaybackOffset(in: proxy)))
+            .animation(
+                WideNowPlayingLayout.slideAnimation(reduceMotion: reduceMotion),
+                value: presentation.isWidePanelOpen
+            )
+            .frame(width: full.width, height: full.height, alignment: .topLeading)
+            .coordinateSpace(name: PlayerArtworkLocation.containerCoordinateSpace)
+            // Move the page and its artwork together from below the window.
+            .offset(y: isExpanded ? 0 : full.height)
+            .clipped()
+            .allowsHitTesting(isPresented)
+            .accessibilityHidden(!isPresented)
+        }
+        .frame(width: full.width, height: full.height, alignment: .topLeading)
+    }
+    #else
+    private func morphingPlayer(in proxy: GeometryProxy, full: CGRect) -> some View {
+        let accessory = artworkTransition?.accessory ?? compactLayout(in: proxy)
+        // The iPad bar's slot reports the whole capsule; the native accessory
+        // reports the mini player's content.
+        let pill = accessory.style == .bar ? accessory.frame : accessory.frame.insetBy(dx: 0, dy: -6)
+        let isBarCovered = !isExpanded && accessory.isCovered
+        let surface = isExpanded ? full.offsetBy(dx: 0, dy: presentation.dragOffset) : pill
+        let radius = isExpanded ? expandedRadius : pill.height / 2
+        let shape = PlayerSurfaceShape(frame: surface, cornerRadius: radius)
+        return ZStack(alignment: .topLeading) {
+            ZStack(alignment: .topLeading) {
+                NowPlayingBackground()
+                    .frame(width: full.width, height: full.height)
+                expandedPage(in: proxy, full: full)
+                    .modifier(PlayerContentOffset(x: surface.midX - full.midX, y: surface.minY))
+                    .allowsHitTesting(router.isNowPlayingPresented)
+                    .accessibilityHidden(!router.isNowPlayingPresented)
+            }
+            // Flatten the opaque pinned headers with the page before fading
+            // toward the glass, so the headers cannot show as solid rectangles.
+            .compositingGroup()
+            .modifier(LateFadeOpacity(progress: expandedContentOpacity(viewportHeight: full.height), fadeStart: 0.3))
+            sharedArtwork(in: proxy, accessory: accessory, expanded: isExpanded)
+        }
+        .modifier(WidePlaybackMotion(offset: widePlaybackOffset(in: proxy)))
+        .animation(nil, value: playerViewport(in: proxy).contentSize)
+        .animation(nil, value: presentation.usesWideLayout)
+        .frame(width: full.width, height: full.height, alignment: .topLeading)
+        .coordinateSpace(name: PlayerArtworkLocation.containerCoordinateSpace)
+        .clipShape(shape)
+        .background {
+            WithPerceptionTracking {
+                accessoryGlass(surfaceSize: surface.size, accessory: accessory, cornerRadius: radius)
+                    .position(x: surface.midX, y: surface.midY)
+                    .clipShape(PlayerSurfaceShape(
+                        frame: isExpanded || artworkTransition != nil ? surface : full.insetBy(dx: -100, dy: -100),
+                        cornerRadius: isExpanded || artworkTransition != nil ? radius : 0
+                    ))
+                    .allowsHitTesting(!router.isNowPlayingPresented)
+                    .accessibilityHidden(router.isNowPlayingPresented || isBarCovered)
+            }
+        }
+        .modifier(PlayerSurfaceMenu(
+            frame: surface, viewportSize: full.size, cornerRadius: radius,
+            menu: surfaceMenu(for: accessory), app: app, router: router
+        ))
+        .modifier(LegacyPlayerTransitionCompletion(
+            progress: transitionProgress, revision: artworkTransition?.id,
+            completion: finishTransition
+        ))
+        .contentShape(shape)
+        // Let the sidebar and page receive touches while the bar is covered.
+        .allowsHitTesting(!isBarCovered)
+        .playerDismissGesture(
+            presentation: presentation,
+            isEnabled: router.isNowPlayingPresented && router.sheet == nil
+        ) { dismiss in
+            if dismiss {
+                // Keep the final drag offset until transition() captures the source geometry.
+                router.isNowPlayingPresented = false
+            } else {
+                withAnimation(presentationAnimation) { presentation.dragOffset = 0 }
+            }
+        }
+        .background(alignment: .topLeading) {
+            PlayerViewportCornerReader(
+                onChange: { viewportCornerRadius = $0 },
+                onWindowGeometryChange: { playerWindowGeometry = $0 }
+            )
+                .frame(width: full.width, height: full.height)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
     private func surfaceMenu(for accessory: PlayerAccessoryLayout) -> PlayerSurfaceMenu.Items? {
         guard presentation.accessory != nil, !router.isNowPlayingPresented,
               !isExpanded, artworkTransition == nil, !accessory.isCovered else { return nil }
@@ -320,6 +330,16 @@ private struct NowPlayingPresentation: ViewModifier {
         return player.currentSong.map { .song($0) }
     }
     #endif
+
+    private func expandedPage(in proxy: GeometryProxy, full: CGRect) -> some View {
+        NowPlayingView()
+            .playerMarqueeVisible(router.isNowPlayingPresented)
+            .padding(playerViewport(in: proxy).insets)
+            .frame(width: full.width, height: full.height)
+            .coordinateSpace(name: PlayerArtworkLocation.coordinateSpace)
+            // Keep intermediate layout frames from becoming artwork destinations.
+            .transaction { $0.animation = nil }
+    }
 
     @ViewBuilder
     private func accessoryGlass(
@@ -350,9 +370,11 @@ private struct NowPlayingPresentation: ViewModifier {
             }
         }
         .playerMarqueeVisible(!router.isNowPlayingPresented && !accessory.isCovered)
+        #if os(iOS)
         .offset(y: isExpanded ? 8 : 0)
         .scaleEffect(isExpanded ? 0.94 : 1.0)
         .opacity(isExpanded ? 0 : 1)
+        #endif
 
         if usesBar {
             // The More button has its own menu and keeps the capsule in place.
@@ -373,6 +395,12 @@ private struct NowPlayingPresentation: ViewModifier {
         if expanded, presentation.panel == .queue {
             presentation.prepareQueueForPresentation?()
         }
+        #if os(macOS)
+        withAnimation(presentationAnimation) {
+            isExpanded = expanded
+            presentation.isExpanded = expanded
+        }
+        #else
         let hidesArtwork = !expanded && presentation.artworkLocation == .queue
             && (!presentation.isQueueHeaderVisible
                 || expandedArtworkFrame(in: proxy).map {
@@ -395,8 +423,10 @@ private struct NowPlayingPresentation: ViewModifier {
         } else {
             withAnimation(presentationAnimation, changes)
         }
+        #endif
     }
 
+    #if os(iOS)
     private func finishTransition(_ revision: UUID) {
         // An interrupted opening/closing owns a newer accessory snapshot.
         guard artworkTransition?.id == revision else { return }
@@ -405,21 +435,22 @@ private struct NowPlayingPresentation: ViewModifier {
         withTransaction(transaction) { artworkTransition = nil }
     }
 
-    private var coverArtId: String? {
-        player.currentSong?.coverArtId(preferAlbum: settings.settings.playback.useAlbumCoverForSongs)
-    }
-
     private var expandedRadius: CGFloat {
         viewportCornerRadius > 0 ? viewportCornerRadius : 32
-    }
-
-    private var presentationAnimation: Animation {
-        PlayerPresentationState.panelAnimation(reduceMotion: reduceMotion)
     }
 
     private func expandedContentOpacity(viewportHeight: CGFloat) -> Double {
         guard isExpanded else { return 0 }
         return Double(1 - min(presentation.dragOffset / max(viewportHeight, 1), 1))
+    }
+    #endif
+
+    private var coverArtId: String? {
+        player.currentSong?.coverArtId(preferAlbum: settings.settings.playback.useAlbumCoverForSongs)
+    }
+
+    private var presentationAnimation: Animation {
+        PlayerPresentationState.panelAnimation(reduceMotion: reduceMotion)
     }
 
     private func compactLayout(in proxy: GeometryProxy) -> PlayerAccessoryLayout {
@@ -443,15 +474,19 @@ private struct NowPlayingPresentation: ViewModifier {
         return accessory
     }
 
-    private func sharedArtwork(in proxy: GeometryProxy, accessory: PlayerAccessoryLayout) -> some View {
-        let compact = compactArtworkFrame(in: accessory)
-        // Keep the measured destination live as the player opens and after it settles.
-        let expanded = isExpanded ? expandedArtworkFrame(in: proxy) : nil
-        let geometry = expanded ?? compact
+    private func sharedArtwork(
+        in proxy: GeometryProxy, accessory: PlayerAccessoryLayout, expanded: Bool
+    ) -> some View {
+        let expandedFrame = expanded ? expandedArtworkFrame(in: proxy) : nil
+        let geometry = expandedFrame ?? compactArtworkFrame(in: accessory)
         let location = presentation.artworkLocation
+        #if os(macOS)
+        let visible = !expanded || expandedFrame != nil
+        #else
         let visible = isArtworkVisible
-        let isOpeningQueue = isExpanded && artworkTransition != nil && location == .queue
-        let allowsHover = allowsBarHover(accessory)
+        let isOpeningQueue = expanded && artworkTransition != nil && location == .queue
+        #endif
+        let allowsHover = !expanded && allowsBarHover(accessory)
         let hidesForScrubber = allowsHover && barHover == .scrubber
         return PlayerArtwork(cornerRadius: 0, size: .large)
             .overlay {
@@ -483,31 +518,41 @@ private struct NowPlayingPresentation: ViewModifier {
             .animation(nil, value: visible)
             .modifier(PlayerArtworkPlacement(
                 frame: geometry,
-                wideSlideFraction: expanded != nil && location == .wideCover ? 1 : 0
+                wideSlideFraction: expandedFrame != nil && location == .wideCover ? 1 : 0
             ))
             // Keep one animatable mask throughout the transition. Replacing
             // Rectangle/EdgeFade branches invalidates the artwork's render
             // subtree; omitting the mask lets queue scrolling paint over the
             // transport controls. This mask follows the same geometry clock.
-            .clipShape(PlayerSurfaceShape(frame: artworkViewport(in: proxy), cornerRadius: 0))
+            .clipShape(PlayerSurfaceShape(
+                frame: expanded ? expandedArtworkViewport(in: proxy) : fullArtworkViewport(in: proxy),
+                cornerRadius: 0
+            ))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+            #if os(iOS)
             .appOnChange(of: allowsHover) {
                 if !allowsHover { barHover = .none }
             }
+            #endif
             .animation(presentationAnimation, value: presentation.artworkLocation)
             .animation(presentationAnimation, value: presentation.artworkFrames[.cover])
             .animation(presentationAnimation, value: presentation.artworkFrames[.wideCover])
             .animation(presentationAnimation, value: presentation.artworkFrames[.header])
+            #if os(iOS)
             // Opening directly to the queue can reset its native List after the
             // transition starts. Once settled, the artwork follows scrolling directly.
             .animation(presentationAnimation, value: isOpeningQueue ? presentation.queueHeaderFrame : nil)
             .animation(presentationAnimation, value: isOpeningQueue ? presentation.queueViewportFrame : nil)
+            #endif
     }
 
     private func allowsBarHover(_ accessory: PlayerAccessoryLayout) -> Bool {
-        player.hasMedia && presentation.accessory != nil && !accessory.isCovered
-            && !router.isNowPlayingPresented && !isExpanded && artworkTransition == nil
+        #if os(iOS)
+        guard artworkTransition == nil else { return false }
+        #endif
+        return player.hasMedia && presentation.accessory != nil && !accessory.isCovered
+            && !router.isNowPlayingPresented && !isExpanded
     }
 
     private func widePlaybackOffset(in proxy: GeometryProxy) -> CGFloat {
@@ -515,15 +560,13 @@ private struct NowPlayingPresentation: ViewModifier {
             .playbackOffset(isSplit: presentation.isWidePanelOpen)
     }
 
+    #if os(iOS)
     private var isArtworkVisible: Bool {
         if let artworkTransition { return !artworkTransition.hidesArtwork }
         return !isExpanded || presentation.artworkLocation != .queue
             || presentation.queueHeaderFrame == nil || presentation.isQueueHeaderVisible
     }
-
-    private func artworkViewport(in proxy: GeometryProxy) -> CGRect {
-        return isExpanded ? expandedArtworkViewport(in: proxy) : fullArtworkViewport(in: proxy)
-    }
+    #endif
 
     private func expandedArtworkViewport(in proxy: GeometryProxy) -> CGRect {
         if presentation.artworkLocation == .queue,
