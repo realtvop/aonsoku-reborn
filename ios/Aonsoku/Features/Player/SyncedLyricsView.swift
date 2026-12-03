@@ -354,7 +354,7 @@ struct SyncedLyrics: View {
 
     private var followsPlayback: Bool {
         #if os(iOS)
-        return isActive && scenePhase == .active
+        return isActive && scenePhase != .background
         #else
         return isActive
         #endif
