@@ -76,16 +76,24 @@ final class StreamRecoveryTests: XCTestCase {
             repeatMode: .one
         )
 
+        let initialPlayCount = fixture.player.playCount
         NotificationCenter.default.post(
             name: .AVPlayerItemFailedToPlayToEndTime,
             object: fixture.player.currentItem
         )
-        await flushPlayerCallbacks()
 
-        let restarted = await waitForPlayerStoreTest {
-            fixture.recovery.isMonitoringProgress
+        let seekRequested = await waitForPlayerStoreTest {
+            !fixture.player.seekPositions.isEmpty
         }
-        XCTAssertTrue(restarted)
+        XCTAssertTrue(seekRequested, "Repeat one should seek back to the start")
+        XCTAssertEqual(fixture.player.seekPositions, [0])
+        XCTAssertFalse(fixture.recovery.isMonitoringProgress)
+
+        fixture.player.finishSeek(success: true)
+        let restarted = await waitForPlayerStoreTest {
+            fixture.recovery.isMonitoringProgress && fixture.player.playCount == initialPlayCount + 1
+        }
+        XCTAssertTrue(restarted, "Playback and progress monitoring should resume after the seek")
         XCTAssertEqual(fixture.audio.fullState()?.currentSongId, "first")
         XCTAssertEqual(fixture.recovery.state, .idle)
         XCTAssertTrue(fixture.scheduler.pending.allSatisfy(\.isCancelled))
