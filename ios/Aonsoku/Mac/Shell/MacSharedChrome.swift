@@ -98,19 +98,33 @@ extension View {
     func macTopBarControlStyle() -> some View {
         if #available(macOS 26, *) {
             labelStyle(.iconOnly)
-                .appGlassButtonStyle()
-                .appCircularButtonBorder()
+                .buttonStyle(MacTopBarButtonStyle(controlSize: .extraLarge))
                 .menuStyle(MacTopBarMenuStyle())
                 .controlSize(.extraLarge)
                 .tint(nil)
         } else {
             labelStyle(.iconOnly)
-                .appGlassButtonStyle()
-                .appCircularButtonBorder()
+                .buttonStyle(MacTopBarButtonStyle(controlSize: .large))
                 .appButtonMenu()
                 .controlSize(.large)
                 .tint(nil)
         }
+    }
+}
+
+/// A round glass button, as tall as the window toolbar's.
+private struct MacTopBarButtonStyle: PrimitiveButtonStyle {
+    let controlSize: ControlSize
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button(role: configuration.role, action: configuration.trigger) {
+            configuration.label
+                .labelStyle(.iconOnly)
+                .frame(width: 17, height: 17)
+        }
+        .appGlassButtonStyle()
+        .appCircularButtonBorder()
+        .controlSize(controlSize)
     }
 }
 
