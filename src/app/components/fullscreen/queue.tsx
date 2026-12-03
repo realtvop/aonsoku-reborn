@@ -166,11 +166,6 @@ export const FullscreenSongQueue = memo(function FullscreenSongQueue({
   const { trigger: hapticTrigger } = useHaptic();
   const snapHaptic = hapticTrigger ? () => hapticTrigger("heavy") : undefined;
 
-  const upcomingContext = useMemo(
-    () => contextSongs.slice(contextIndex + 1),
-    [contextSongs, contextIndex],
-  );
-
   if (
     !isRemoteQueue &&
     !hasSongs &&
@@ -188,7 +183,6 @@ export const FullscreenSongQueue = memo(function FullscreenSongQueue({
     <UnifiedQueueView
       playHistory={filteredHistory}
       userQueueSongs={userQueueSongs}
-      upcomingContext={upcomingContext}
       currentSong={currentSong}
       currentSongIndex={currentSongIndex}
       contextIndex={contextIndex}
@@ -215,7 +209,6 @@ export const FullscreenSongQueue = memo(function FullscreenSongQueue({
 function UnifiedQueueView({
   playHistory,
   userQueueSongs,
-  upcomingContext,
   currentSong,
   currentSongIndex,
   contextIndex,
@@ -238,7 +231,6 @@ function UnifiedQueueView({
 }: {
   playHistory: ISong[];
   userQueueSongs: ISong[];
-  upcomingContext: ISong[];
   currentSong: ISong | null;
   currentSongIndex: number;
   contextIndex: number;
@@ -264,6 +256,7 @@ function UnifiedQueueView({
     usePlayerActions();
   const loopState = usePlayerLoop();
   const isShuffleActive = usePlayerShuffle();
+  const isInLocalUserQueue = usePlayerStore((s) => s.songlist.isInUserQueue);
   const remoteProjection = useRemotePlaybackProjection();
   const effectiveLoopState = isRemoteQueue
     ? remoteProjection.loopState
@@ -271,6 +264,29 @@ function UnifiedQueueView({
   const effectiveShuffleActive = isRemoteQueue
     ? remoteProjection.isShuffleActive
     : isShuffleActive;
+  const isInUserQueue = isRemoteQueue
+    ? remoteProjection.snapshot?.inUserQueue
+    : isInLocalUserQueue;
+  const userQueueOffset = isInUserQueue ? 1 : 0;
+  const upcomingUserQueue = useMemo(
+    () => userQueueSongs.slice(userQueueOffset),
+    [userQueueSongs, userQueueOffset],
+  );
+  const isRepeatOne = effectiveLoopState === LoopState.One;
+  const isRepeatAll = effectiveLoopState === LoopState.All;
+  const upcomingContext = useMemo(
+    () => (isRepeatOne ? [] : contextSongs.slice(contextIndex + 1)),
+    [isRepeatOne, contextSongs, contextIndex],
+  );
+  const repeatReturnSong =
+    isRepeatOne && (isInUserQueue || upcomingUserQueue.length > 0)
+      ? contextSongs[contextIndex]
+      : undefined;
+  const showEmpty =
+    !isRepeatOne &&
+    !isRepeatAll &&
+    upcomingContext.length === 0 &&
+    upcomingUserQueue.length === 0;
   const [activeItem, setActiveItem] = useState<ISong | null>(null);
 
   const playHistorySong = useCallback(
@@ -298,11 +314,8 @@ function UnifiedQueueView({
   const queueScrollKey = `${currentSong?.id}:${currentSongIndex}:${contextSongs.length + userQueueSongs.length}:${effectiveLoopState}`;
 
   const userSortableItems = useMemo(
-    () =>
-      userQueueSongs
-        .filter((song) => song.id !== currentSong?.id)
-        .map((song) => song.id),
-    [userQueueSongs, currentSong],
+    () => upcomingUserQueue.map((song) => song.id),
+    [upcomingUserQueue],
   );
 
   const upcomingSortableItems = useMemo(
@@ -383,10 +396,10 @@ function UnifiedQueueView({
   }, [useVirtualization, snapHaptic]);
 
   const contextPlayedCount = contextIndex + 1;
-  const userQueueStart = contextPlayedCount;
+  const userQueueStart = contextPlayedCount + userQueueOffset;
 
   function handleUserDragStart(event: DragStartEvent) {
-    const song = userQueueSongs.find((s) => s.id === event.active.id);
+    const song = upcomingUserQueue.find((s) => s.id === event.active.id);
     setActiveItem(song ?? null);
     const el = scrollContainerRef.current;
     if (el) {
@@ -400,8 +413,8 @@ function UnifiedQueueView({
     setDragOverlayBg("");
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-    const fromLocal = userQueueSongs.findIndex((s) => s.id === active.id);
-    const toLocal = userQueueSongs.findIndex((s) => s.id === over.id);
+    const fromLocal = upcomingUserQueue.findIndex((s) => s.id === active.id);
+    const toLocal = upcomingUserQueue.findIndex((s) => s.id === over.id);
     if (fromLocal === -1 || toLocal === -1) return;
     const fromGlobal = userQueueStart + fromLocal;
     const toGlobal = userQueueStart + toLocal;
@@ -455,21 +468,17 @@ function UnifiedQueueView({
     ],
   );
 
-  const isRepeatOne = effectiveLoopState === LoopState.One;
-  const isRepeatAll = effectiveLoopState === LoopState.All;
-  const hasNoUpcoming =
-    upcomingContext.length === 0 && userQueueSongs.length === 0;
-
   if (useVirtualization) {
     return (
       <VirtualizedQueueView
         playHistory={playHistory}
-        userQueueSongs={userQueueSongs}
+        upcomingUserQueue={upcomingUserQueue}
+        userQueueOffset={userQueueOffset}
         upcomingContext={upcomingContext}
+        repeatReturnSong={repeatReturnSong}
         currentSong={currentSong}
         contextSongs={contextSongs}
         contextIndex={contextIndex}
-        contextPlayedCount={contextPlayedCount}
         hideModeButtons={hideModeButtons}
         hideHistory={hideHistory}
         hideCurrentSong={hideCurrentSong}
@@ -478,7 +487,7 @@ function UnifiedQueueView({
         isRepeatOne={isRepeatOne}
         isRepeatAll={isRepeatAll}
         isShuffleActive={effectiveShuffleActive}
-        hasNoUpcoming={hasNoUpcoming}
+        showEmpty={showEmpty}
         sourceName={remoteSourceName}
         scrollAreaClassName={scrollAreaClassName}
         thumbClassName={thumbClassName}
@@ -575,10 +584,11 @@ function UnifiedQueueView({
           </div>
         )}
 
-        {userQueueSongs.length > 0 && (
+        {upcomingUserQueue.length > 0 && (
           <div>
             <UserQueueSection
-              userQueueSongs={userQueueSongs}
+              upcomingUserQueue={upcomingUserQueue}
+              userQueueOffset={userQueueOffset}
               userSortableItems={userSortableItems}
               currentSong={currentSong}
               sensors={sensors}
@@ -595,27 +605,14 @@ function UnifiedQueueView({
           </div>
         )}
 
-        {hasNoUpcoming && !isRepeatAll ? (
-          <div>
-            <div className="flex items-center justify-center py-4">
-              <span className="text-foreground/50 text-xs">
-                {t("fullscreen.emptyQueue")}
-              </span>
-            </div>
-            {isRepeatOne && !hideRepeatIndicator && (
-              <RepeatIndicator
-                icon={RepeatOne}
-                label={t("fullscreen.queueRepeating")}
-              />
-            )}
-            {isShuffleActive && !hideRepeatIndicator && (
-              <RepeatIndicator
-                icon={Shuffle}
-                label={t("fullscreen.queueShuffling")}
-              />
-            )}
+        {showEmpty && (
+          <div className="flex items-center justify-center py-4">
+            <span className="text-foreground/50 text-xs">
+              {t("fullscreen.emptyQueue")}
+            </span>
           </div>
-        ) : (
+        )}
+        {!isRepeatOne && !showEmpty && (
           <div>
             <div
               className={cn(
@@ -676,20 +673,26 @@ function UnifiedQueueView({
                 document.body,
               )}
             </DndContext>
-
-            {(isRepeatOne || isRepeatAll) && !hideRepeatIndicator && (
-              <RepeatIndicator
-                icon={isRepeatOne ? RepeatOne : Repeat}
-                label={t("fullscreen.queueRepeating")}
-              />
-            )}
-            {isShuffleActive && !hideRepeatIndicator && (
-              <RepeatIndicator
-                icon={Shuffle}
-                label={t("fullscreen.queueShuffling")}
-              />
-            )}
           </div>
+        )}
+        {repeatReturnSong && (
+          <QueueItemRow
+            song={repeatReturnSong}
+            isActive={false}
+            {...queueItemProps}
+          />
+        )}
+        {(isRepeatOne || (isRepeatAll && !hideRepeatIndicator)) && (
+          <RepeatIndicator
+            icon={isRepeatOne ? RepeatOne : Repeat}
+            label={t("fullscreen.queueRepeating")}
+          />
+        )}
+        {!isRepeatOne && effectiveShuffleActive && !hideRepeatIndicator && (
+          <RepeatIndicator
+            icon={Shuffle}
+            label={t("fullscreen.queueShuffling")}
+          />
         )}
         <div ref={spacerRef} className="shrink-0" aria-hidden="true" />
       </div>
@@ -699,12 +702,13 @@ function UnifiedQueueView({
 
 function VirtualizedQueueView({
   playHistory,
-  userQueueSongs,
+  upcomingUserQueue,
+  userQueueOffset,
   upcomingContext,
+  repeatReturnSong,
   currentSong,
   contextSongs,
   contextIndex,
-  contextPlayedCount,
   hideModeButtons,
   hideHistory,
   hideCurrentSong,
@@ -713,7 +717,7 @@ function VirtualizedQueueView({
   isRepeatOne,
   isRepeatAll,
   isShuffleActive,
-  hasNoUpcoming,
+  showEmpty,
   sourceName,
   scrollAreaClassName,
   thumbClassName,
@@ -737,12 +741,13 @@ function VirtualizedQueueView({
   snapHaptic,
 }: {
   playHistory: ISong[];
-  userQueueSongs: ISong[];
+  upcomingUserQueue: ISong[];
+  userQueueOffset: number;
   upcomingContext: ISong[];
+  repeatReturnSong?: ISong;
   currentSong: ISong | null;
   contextSongs: ISong[];
   contextIndex: number;
-  contextPlayedCount: number;
   hideModeButtons: boolean;
   hideHistory: boolean;
   hideCurrentSong: boolean;
@@ -751,7 +756,7 @@ function VirtualizedQueueView({
   isRepeatOne: boolean;
   isRepeatAll: boolean;
   isShuffleActive: boolean;
-  hasNoUpcoming: boolean;
+  showEmpty: boolean;
   sourceName: string | null;
   scrollAreaClassName?: string;
   thumbClassName?: string;
@@ -797,6 +802,7 @@ function VirtualizedQueueView({
     | { type: "continueHeader" }
     | { type: "emptyQueueMessage" }
     | { type: "upcomingSong"; song: ISong; contextIdx: number }
+    | { type: "repeatReturnSong"; song: ISong }
     | { type: "repeatIndicator"; icon: LucideIcon; label: string };
 
   const virtualItems = useMemo(() => {
@@ -820,31 +826,24 @@ function VirtualizedQueueView({
       items.push({ type: "modeButtons" });
     }
 
-    const filteredUserQueueSongs = userQueueSongs.filter(
-      (song) => song.id !== currentSong?.id,
-    );
-
-    if (filteredUserQueueSongs.length > 0) {
+    if (upcomingUserQueue.length > 0) {
       items.push({ type: "queueHeader" });
-      for (const song of filteredUserQueueSongs) {
-        const userQueueIndex = userQueueSongs.findIndex(
-          (s) => s.id === song.id,
-        );
+      for (const [index, song] of upcomingUserQueue.entries()) {
         items.push({
           type: "userQueueSong",
           song,
-          userQueueIndex,
+          userQueueIndex: index + userQueueOffset,
         });
       }
     }
 
-    if (filteredUserQueueSongs.length > 0 && upcomingContext.length > 0) {
+    if (upcomingUserQueue.length > 0 && upcomingContext.length > 0) {
       items.push({ type: "queueDivider" });
     }
 
-    if (hasNoUpcoming && !isRepeatAll) {
+    if (showEmpty) {
       items.push({ type: "emptyQueueMessage" });
-    } else {
+    } else if (!isRepeatOne) {
       items.push({ type: "continueHeader" });
     }
 
@@ -854,27 +853,22 @@ function VirtualizedQueueView({
       items.push({ type: "upcomingSong", song, contextIdx });
     }
 
-    if (!hideRepeatIndicator) {
-      if (isRepeatOne) {
-        items.push({
-          type: "repeatIndicator",
-          icon: RepeatOne,
-          label: t("fullscreen.queueRepeating"),
-        });
-      } else if (isRepeatAll) {
-        items.push({
-          type: "repeatIndicator",
-          icon: Repeat,
-          label: t("fullscreen.queueRepeating"),
-        });
-      }
-      if (isShuffleActive) {
-        items.push({
-          type: "repeatIndicator",
-          icon: Shuffle,
-          label: t("fullscreen.queueShuffling"),
-        });
-      }
+    if (repeatReturnSong) {
+      items.push({ type: "repeatReturnSong", song: repeatReturnSong });
+    }
+    if (isRepeatOne || (isRepeatAll && !hideRepeatIndicator)) {
+      items.push({
+        type: "repeatIndicator",
+        icon: isRepeatOne ? RepeatOne : Repeat,
+        label: t("fullscreen.queueRepeating"),
+      });
+    }
+    if (!isRepeatOne && isShuffleActive && !hideRepeatIndicator) {
+      items.push({
+        type: "repeatIndicator",
+        icon: Shuffle,
+        label: t("fullscreen.queueShuffling"),
+      });
     }
 
     return items;
@@ -884,11 +878,12 @@ function VirtualizedQueueView({
     hideModeButtons,
     hideRepeatIndicator,
     playHistory,
-    userQueueSongs,
+    upcomingUserQueue,
+    userQueueOffset,
     upcomingContext,
-    currentSong,
+    repeatReturnSong,
     contextIndex,
-    hasNoUpcoming,
+    showEmpty,
     isRepeatOne,
     isRepeatAll,
     isShuffleActive,
@@ -905,6 +900,7 @@ function VirtualizedQueueView({
         case "history":
         case "userQueueSong":
         case "upcomingSong":
+        case "repeatReturnSong":
           return 64;
         case "currentSong":
           return hideCurrentSongContent ? 1 : 56;
@@ -1145,6 +1141,14 @@ function VirtualizedQueueView({
                           />
                         )}
 
+                        {item.type === "repeatReturnSong" && (
+                          <QueueItemRow
+                            song={item.song}
+                            isActive={false}
+                            {...queueItemProps}
+                          />
+                        )}
+
                         {item.type === "repeatIndicator" && (
                           <RepeatIndicator
                             icon={item.icon}
@@ -1200,7 +1204,8 @@ function RepeatIndicator({
 }
 
 function UserQueueSection({
-  userQueueSongs,
+  upcomingUserQueue,
+  userQueueOffset,
   userSortableItems,
   currentSong,
   sensors,
@@ -1214,7 +1219,8 @@ function UserQueueSection({
   sticky = false,
   queueItemProps,
 }: {
-  userQueueSongs: ISong[];
+  upcomingUserQueue: ISong[];
+  userQueueOffset: number;
   userSortableItems: string[];
   currentSong: ISong | null;
   sensors: ReturnType<typeof useQueueDndSensors>;
@@ -1233,12 +1239,6 @@ function UserQueueSection({
     isMobile: boolean;
   };
 }) {
-  const filteredUserQueueSongs = userQueueSongs.filter(
-    (song) => song.id !== currentSong?.id,
-  );
-
-  if (filteredUserQueueSongs.length === 0) return null;
-
   return (
     <DndContext
       sensors={sensors}
@@ -1269,10 +1269,7 @@ function UserQueueSection({
               {t("generic.clear")}
             </Button>
           </div>
-          {filteredUserQueueSongs.map((song) => {
-            const userQueueIndex = userQueueSongs.findIndex(
-              (s) => s.id === song.id,
-            );
+          {upcomingUserQueue.map((song, index) => {
             const isCurrent = currentSong?.id === song.id;
             return (
               <SortableQueueItem
@@ -1280,7 +1277,7 @@ function UserQueueSection({
                 id={song.id}
                 song={song}
                 isActive={isCurrent}
-                onPlay={() => onPlaySong(userQueueIndex)}
+                onPlay={() => onPlaySong(index + userQueueOffset)}
                 tier="user"
                 {...queueItemProps}
               />

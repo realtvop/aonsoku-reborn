@@ -94,7 +94,7 @@ private enum MacQueueRowID: Hashable {
 /// or playlist. The player decides whether a choice asks before replacing
 /// songs the user queued.
 private struct MacQueueList: View {
-    /// Repeat and Shuffle as notes after the rows.
+    /// Repeat-all and shuffle notes are shown in the narrow layout.
     let showsModeNotes: Bool
 
     @Environment(PlayerStore.self) private var player
@@ -112,6 +112,11 @@ private struct MacQueueList: View {
     var body: some View {
         WithPerceptionTracking {
             let queue = player.queue
+            let isRepeatOne = player.repeatMode == .one
+            let returnSong = isRepeatOne ? queue.repeatOneReturnSong : nil
+            let visibleSongCount = isRepeatOne
+                ? queue.userQueue.count + (returnSong == nil ? 0 : 1)
+                : queue.remainingCount
             ScrollViewReader { proxy in
                 WithPerceptionTracking {
                     List(selection: $selection) {
@@ -123,13 +128,17 @@ private struct MacQueueList: View {
                         if !queue.userQueue.isEmpty {
                             userSection(queue)
                         }
-                        if !queue.upNext.isEmpty || queue.userQueue.isEmpty {
+                        if !isRepeatOne, !queue.upNext.isEmpty || queue.userQueue.isEmpty {
                             contextSection(queue)
+                        }
+                        if let returnSong {
+                            MacQueueSongRow(song: returnSong)
+                                .selectionDisabled()
                         }
                         notes(for: queue)
                         // A short queue still needs a viewport of content
                         // after the anchor to open at it.
-                        spacer(height: endSpacerHeight(for: queue))
+                        spacer(height: endSpacerHeight(visibleSongCount: visibleSongCount))
                     }
                     .listStyle(.sidebar)
                     .alternatingRowBackgrounds(.disabled)
@@ -235,7 +244,8 @@ private struct MacQueueList: View {
 
     @ViewBuilder
     private func notes(for queue: PlayerQueue) -> some View {
-        if queue.remainingCount == 0 {
+        let repeatMode = player.repeatMode
+        if repeatMode != .one, queue.remainingCount == 0 {
             note {
                 Text(t("fullscreen.emptyQueue"))
                     .font(.footnote)
@@ -243,15 +253,15 @@ private struct MacQueueList: View {
                     .frame(maxWidth: .infinity)
             }
         }
-        if showsModeNotes, player.repeatMode != .off {
+        if repeatMode == .one || (showsModeNotes && repeatMode == .all) {
             note {
                 QueueModeNote(
                     title: t("fullscreen.queueRepeating"),
-                    systemImage: player.repeatMode == .one ? "repeat.1" : "repeat"
+                    systemImage: repeatMode == .one ? "repeat.1" : "repeat"
                 )
             }
         }
-        if showsModeNotes, player.isShuffleActive {
+        if repeatMode != .one, showsModeNotes, player.isShuffleActive {
             note {
                 QueueModeNote(title: t("fullscreen.queueShuffling"), systemImage: "shuffle")
             }
@@ -274,8 +284,8 @@ private struct MacQueueList: View {
             .accessibilityHidden(true)
     }
 
-    private func endSpacerHeight(for queue: PlayerQueue) -> CGFloat {
-        let rowsHeight = CGFloat(queue.remainingCount) * MacQueueSongRow.height
+    private func endSpacerHeight(visibleSongCount: Int) -> CGFloat {
+        let rowsHeight = CGFloat(visibleSongCount) * MacQueueSongRow.height
         return max(viewportHeight - 44 - rowsHeight, 0)
     }
 
@@ -295,12 +305,11 @@ private struct MacQueueList: View {
 
     /// The rows of `ids` that still exist, in the order the list shows them.
     private func resolve(_ ids: Set<MacQueueRowID>) -> [Resolved] {
-        let queue = player.queue
         var rows: [Resolved] = []
         for (index, song) in history.songs.enumerated().reversed() where ids.contains(.history(index)) {
             rows.append(.history(index: index, song: song))
         }
-        for entry in queue.userQueue + queue.upNext where ids.contains(.entry(entry.id)) {
+        for entry in selectableQueueEntries where ids.contains(.entry(entry.id)) {
             rows.append(.entry(entry))
         }
         return rows
@@ -328,11 +337,15 @@ private struct MacQueueList: View {
     /// A new song moves the history's indexes and takes its own row out of
     /// the queue: only the queue rows still there stay selected.
     private func keepSelectedEntries() -> Set<MacQueueRowID> {
-        let queue = player.queue
-        let entries = Set((queue.userQueue + queue.upNext).map { MacQueueRowID.entry($0.id) })
+        let entries = Set(selectableQueueEntries.map { MacQueueRowID.entry($0.id) })
         let kept = selection.intersection(entries)
         if kept != selection { selection = kept }
         return kept
+    }
+
+    private var selectableQueueEntries: [QueueEntry] {
+        let queue = player.queue
+        return player.repeatMode == .one ? queue.userQueue : queue.userQueue + queue.upNext
     }
 
     /// Removes queued rows from the queue and history rows from the history.

@@ -34,7 +34,12 @@ struct QueuePanel<CurrentMetadata: View>: View {
             let sourceSubtitle = queue.sourceName.map { t("fullscreen.queueFromSource", ["source": $0]) }
             let hasHistory = !history.songs.isEmpty
             let hasManualQueue = !queue.userQueue.isEmpty
-            let hasSeparateContinueSection = !showsCurrentTrack && hasManualQueue && !queue.upNext.isEmpty
+            let repeatMode = player.repeatMode
+            let isRepeatOne = repeatMode == .one
+            let contextEntries = isRepeatOne ? [] : queue.upNext
+            let returnSong = isRepeatOne ? queue.repeatOneReturnSong : nil
+            let visibleSongCount = queue.userQueue.count + contextEntries.count + (returnSong == nil ? 0 : 1)
+            let hasSeparateContinueSection = !showsCurrentTrack && hasManualQueue && !contextEntries.isEmpty
             let isViewportReady = showsCurrentTrack || viewportHeight > 0
             // The wide layout reveals the whole sidebar in one animation.
             let rowsAreVisible = !showsCurrentTrack || isActive
@@ -131,7 +136,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
                             if hasManualQueue {
                                 upcomingRows(queue.userQueue, tier: .user, isVisible: rowsAreVisible)
                             }
-                            if !hasSeparateContinueSection, !queue.upNext.isEmpty {
+                            if !hasSeparateContinueSection, !contextEntries.isEmpty {
                                 if hasManualQueue {
                                     QueueSectionHeader(
                                         title: t("fullscreen.queueContinue"),
@@ -139,50 +144,58 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                     ) { EmptyView() }
                                         .queueHeaderRow(isVisible: rowsAreVisible)
                                 }
-                                upcomingRows(queue.upNext, tier: .context, isVisible: rowsAreVisible)
+                                upcomingRows(contextEntries, tier: .context, isVisible: rowsAreVisible)
                             }
-                            if queue.remainingCount == 0 {
+                            if !isRepeatOne, visibleSongCount == 0 {
                                 Text(t("fullscreen.emptyQueue"))
                                     .font(.footnote)
                                     .foregroundStyle(.white.opacity(0.5))
                                     .frame(maxWidth: .infinity)
                                     .queueRow(isVisible: rowsAreVisible)
                             }
-                            if showsCurrentTrack, player.repeatMode != .off {
+                            if let returnSong {
+                                QueueSongRow(song: returnSong)
+                                    .queueRow(isVisible: rowsAreVisible)
+                            }
+                            if isRepeatOne || (showsCurrentTrack && repeatMode == .all) {
                                 QueueModeNote(
                                     title: t("fullscreen.queueRepeating"),
-                                    systemImage: player.repeatMode == .one ? "repeat.1" : "repeat"
+                                    systemImage: isRepeatOne ? "repeat.1" : "repeat"
                                 )
                                 .queueRow(isVisible: rowsAreVisible)
                             }
-                            if showsCurrentTrack, player.isShuffleActive {
+                            if !isRepeatOne, showsCurrentTrack, player.isShuffleActive {
                                 QueueModeNote(title: t("fullscreen.queueShuffling"), systemImage: "shuffle")
                                     .queueRow(isVisible: rowsAreVisible)
                             }
                             if !hasSeparateContinueSection {
-                                upcomingEndSpacer(for: queue)
+                                upcomingEndSpacer(visibleSongCount: visibleSongCount)
                             }
                         } header: {
-                            VStack(alignment: .leading, spacing: 12) {
-                                if showsCurrentTrack {
-                                    QueueModeButtons()
-                                        .frame(maxWidth: .infinity)
-                                }
-                                QueueSectionHeader(
-                                    title: t(hasManualQueue ? "fullscreen.queue" : "fullscreen.queueContinue"),
-                                    subtitle: hasManualQueue ? nil : sourceSubtitle
-                                ) {
-                                    if hasManualQueue {
-                                        Button(t("generic.clear")) { player.remove(entries: queue.userQueue) }
+                            if showsCurrentTrack || hasManualQueue || !isRepeatOne {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    if showsCurrentTrack {
+                                        QueueModeButtons()
+                                            .frame(maxWidth: .infinity)
+                                    }
+                                    if hasManualQueue || !isRepeatOne {
+                                        QueueSectionHeader(
+                                            title: t(hasManualQueue ? "fullscreen.queue" : "fullscreen.queueContinue"),
+                                            subtitle: hasManualQueue ? nil : sourceSubtitle
+                                        ) {
+                                            if hasManualQueue {
+                                                Button(t("generic.clear")) { player.remove(entries: queue.userQueue) }
+                                            }
+                                        }
                                     }
                                 }
+                                .queuePinnedHeader(isVisible: rowsAreVisible)
                             }
-                            .queuePinnedHeader(isVisible: rowsAreVisible)
                         }
                         if hasSeparateContinueSection {
                             Section {
-                                upcomingRows(queue.upNext, tier: .context, isVisible: rowsAreVisible)
-                                upcomingEndSpacer(for: queue)
+                                upcomingRows(contextEntries, tier: .context, isVisible: rowsAreVisible)
+                                upcomingEndSpacer(visibleSongCount: visibleSongCount)
                             } header: {
                                 QueueSectionHeader(
                                     title: t("fullscreen.queueContinue"),
@@ -278,11 +291,11 @@ struct QueuePanel<CurrentMetadata: View>: View {
             .accessibilityHidden(true)
     }
 
-    private func upcomingEndSpacer(for queue: PlayerQueue) -> some View {
+    private func upcomingEndSpacer(visibleSongCount: Int) -> some View {
         // A short queue still needs a viewport of content after the anchor,
         // so the native List can position it above all of History.
         let headerHeight = showsCurrentTrack ? currentHeaderHeight + 16 + 80 : 20
-        let rowsHeight = CGFloat(queue.remainingCount) * 56
+        let rowsHeight = CGFloat(visibleSongCount) * 56
         return queueSpacer(height: max(viewportHeight - headerHeight - rowsHeight, 0))
     }
 
@@ -355,42 +368,50 @@ private extension View {
 private struct QueueSongRow: View {
     let song: Song
     var isMovable = false
-    let play: () -> Void
+    var play: (() -> Void)? = nil
 
     var body: some View {
         WithPerceptionTracking {
-            Button(action: play) {
-                HStack(spacing: 12) {
-                    SongArtwork(song: song, cornerRadius: 5)
-                        .frame(width: 44, height: 44)
-                    VStack(alignment: .leading, spacing: 1) {
-                        HStack(spacing: 4) {
-                            Text(song.title)
-                                .lineLimit(1)
-                            if song.explicitStatus == .explicit {
-                                ExplicitBadge()
-                            }
-                            FavoriteMark(songId: song.id)
-                        }
-                        .foregroundStyle(.white)
-                        Text(song.artistLine)
-                            .font(.subheadline)
-                            .foregroundStyle(.white.opacity(0.6))
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 8)
-                    if isMovable {
-                        Image(systemName: "line.3.horizontal")
-                            .foregroundStyle(.white.opacity(0.4))
-                            .accessibilityHidden(true)
-                    }
+            if let play {
+                Button(action: play) {
+                    row
+                        .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
-                .padding(.horizontal, 8)
-                .contentShape([.interaction, .hoverEffect], RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .buttonStyle(.touchFeedback)
+                .hoverEffect(.highlight)
+                .padding(.horizontal, -8)
+            } else {
+                row.padding(.horizontal, -8)
             }
-            .buttonStyle(.touchFeedback)
-            .hoverEffect(.highlight)
-            .padding(.horizontal, -8)
         }
+    }
+
+    private var row: some View {
+        HStack(spacing: 12) {
+            SongArtwork(song: song, cornerRadius: 5)
+                .frame(width: 44, height: 44)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 4) {
+                    Text(song.title)
+                        .lineLimit(1)
+                    if song.explicitStatus == .explicit {
+                        ExplicitBadge()
+                    }
+                    FavoriteMark(songId: song.id)
+                }
+                .foregroundStyle(.white)
+                Text(song.artistLine)
+                    .font(.subheadline)
+                    .foregroundStyle(.white.opacity(0.6))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            if isMovable {
+                Image(systemName: "line.3.horizontal")
+                    .foregroundStyle(.white.opacity(0.4))
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, 8)
     }
 }

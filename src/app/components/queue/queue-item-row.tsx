@@ -4,7 +4,6 @@ import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
 import { EllipsisVertical, GripVertical, PlayIcon } from "lucide-react";
 import { CSSProperties, forwardRef } from "react";
-import { useHaptic } from "@/app/hooks/use-haptic";
 import { CachedImage } from "@/app/components/cover-image/cached-image";
 import { CacheButton } from "@/app/components/table/cache-button";
 import { CachedIndicator } from "@/app/components/table/cached-indicator";
@@ -15,6 +14,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/app/components/ui/dropdown-menu";
+import { useHaptic } from "@/app/hooks/use-haptic";
 import { useTouchMenuGuard } from "@/app/hooks/use-touch-menu-guard";
 import { ISong } from "@/types/responses/song";
 import { convertSecondsToTime } from "@/utils/convertSecondsToTime";
@@ -24,7 +24,7 @@ import { QueueMenuOptions } from "./queue-menu-options";
 interface QueueItemRowProps {
   song: ISong;
   isActive: boolean;
-  onPlay: () => void;
+  onPlay?: () => void;
   style?: CSSProperties;
   tier?: "context" | "user";
   hideDownload?: boolean;
@@ -101,8 +101,8 @@ export const QueueItemRow = forwardRef<
     <div
       ref={ref}
       className={clsx([
-        "group/queuerow flex items-center w-full h-16 text-sm rounded-md px-3 gap-2 cursor-pointer",
-        "hover-supported:bg-muted",
+        "group/queuerow flex items-center w-full h-16 text-sm rounded-md px-3 gap-2",
+        onPlay && "cursor-pointer hover-supported:bg-muted",
       ])}
       style={style}
       onClick={onPlay}
@@ -118,11 +118,14 @@ export const QueueItemRow = forwardRef<
       )}
 
       <div
-        className="group/cover relative w-10 h-10 flex-shrink-0 cursor-pointer"
-        onClick={(e) => {
-          e.stopPropagation();
-          onPlay();
-        }}
+        className="group/cover relative w-10 h-10 flex-shrink-0"
+        onClick={
+          onPlay &&
+          ((event) => {
+            event.stopPropagation();
+            onPlay();
+          })
+        }
       >
         <div className="w-10 h-10 bg-accent rounded overflow-hidden">
           <CachedImage
@@ -134,14 +137,16 @@ export const QueueItemRow = forwardRef<
             alt={`${song.title} - ${song.artist}`}
           />
         </div>
-        <div
-          className={clsx(
-            "absolute inset-0 flex items-center justify-center bg-black/40 rounded",
-            "opacity-0 group-hover-supported/cover:opacity-100 transition-opacity",
-          )}
-        >
-          <PlayIcon size={16} className="text-white fill-white" />
-        </div>
+        {onPlay && (
+          <div
+            className={clsx(
+              "absolute inset-0 flex items-center justify-center bg-black/40 rounded",
+              "opacity-0 group-hover-supported/cover:opacity-100 transition-opacity",
+            )}
+          >
+            <PlayIcon size={16} className="text-white fill-white" />
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col min-w-0 flex-1">
@@ -162,14 +167,16 @@ export const QueueItemRow = forwardRef<
           <span
             className={clsx(
               "text-xs transition-opacity",
-              !dropdownOpen && "group-hover-supported/queuerow:opacity-0",
+              onPlay &&
+                !dropdownOpen &&
+                "group-hover-supported/queuerow:opacity-0",
               dropdownOpen && "opacity-0",
             )}
           >
             {convertSecondsToTime(song.duration)}
           </span>
         )}
-        {!hideDropdownButton && (
+        {onPlay && !hideDropdownButton && (
           <div className="absolute inset-0 flex items-center justify-end">
             <DropdownMenu open={dropdownOpen} onOpenChange={setDropdownOpen}>
               <DropdownMenuTrigger asChild>
@@ -215,6 +222,8 @@ export const QueueItemRow = forwardRef<
       )}
     </div>
   );
+
+  if (!onPlay) return content;
 
   return (
     <ContextMenuProvider
