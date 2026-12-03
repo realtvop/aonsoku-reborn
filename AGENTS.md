@@ -637,16 +637,16 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   The bottom bar has the library sync's progress and `MacAccountBar`, the
   account, whose menu has the server ping, Sync Now, Settings and Sign Out.
   The window uses `.windowToolbarStyle(.unified)` and `fullSizeContentView` with
-  a hidden title, `.toolbar(removing: .title)`,
-  `.windowToolbarFullScreenVisibility(.onHover)`, and no top scroll edge effect
-  on either column so rows stay visible behind it. In windowed mode it keeps
-  a transparent titlebar and attaches an empty `.unified` `NSToolbar` so the
-  three traffic lights sit in their standard concentric sidebar position, while
-  `MacTitlebarPassThrough` lets hits outside the traffic lights pass through
-  the AppKit titlebar container to SwiftUI's top bar; in native full screen it
-  clears `window.toolbar = nil` so macOS reveals its default slim empty title
-  bar on hover. `MacSplitViewChrome` keeps a consistent `52pt` transparent top
-  safe area on both AppKit split columns in both windowed and full-screen modes.
+  a hidden title, a transparent toolbar background, and no top scroll edge
+  effect or separator on either column. `MacSplitViewChrome` keeps a `52pt` top
+  safe area on both columns so rows scroll visibly underneath it. The unified
+  toolbar places AppKit's traffic lights in their concentric sidebar position
+  in a window. In native full screen the signed-in shell suppresses AppKit's
+  detached toolbar and shows three standard AppKit buttons at the same sidebar
+  offsets, centered in the same `52pt` strip. `MacTitlebarPassThrough` keeps
+  SwiftUI controls interactive outside the traffic lights in both modes. The
+  sidebar drag strip and Now Playing close button reserve `92pt` in both modes.
+  Login keeps its native toolbar, including the language menu.
   `MacStackPage`, `MacPageToolbar`, and `MacFilterField` share a single unified
   SwiftUI transparent top bar (`MacTopBarOverlay` + `MacWindowDragStrip`)
   across windowed and full-screen modes, using `PreferenceKey` for leading

@@ -13,7 +13,6 @@ struct MacMainView: View {
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(PinnedHomeStore.self) private var pinned
     @Environment(\.openSettings) private var openSettings
-    @Environment(\.macWindowFullScreen) private var isWindowFullScreen
 
     @AppStorage("mac.sidebar.section") private var storedSection = SidebarSection.home.storageKey
     @State private var chrome = PadNavigationChromeState()
@@ -33,10 +32,7 @@ struct MacMainView: View {
                             HStack(spacing: 0) {
                                 MacCloseNowPlayingButton()
                                     .macTopBarControlStyle()
-                                    .padding(
-                                        .leading,
-                                        isWindowFullScreen ? MacToolbarLayout.leadingMargin : MacToolbarLayout.windowControlsClearance
-                                    )
+                                    .padding(.leading, MacToolbarLayout.windowControlsClearance)
                                 MacWindowDragStrip()
                             }
                         }
@@ -91,7 +87,7 @@ struct MacMainView: View {
                 }
             }
             .toolbar(removing: .title)
-            .toolbarBackgroundVisibility(isWindowFullScreen ? .automatic : .hidden, for: .windowToolbar)
+            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         }
     }
 }
@@ -229,9 +225,10 @@ private struct MacSplitViewChrome: NSViewRepresentable {
                 if originalTop == nil {
                     originalTopInsets.setObject(NSNumber(value: Double(insets.top)), forKey: view)
                 }
-                let original = originalTop.map { CGFloat($0.doubleValue) } ?? insets.top
                 let inherited = max(0, view.safeAreaInsets.top - insets.top)
-                target = max(original, topSafeArea - inherited)
+                // The unified toolbar can report an inset taller than the
+                // transparent strip, even though no background covers it.
+                target = topSafeArea - inherited
             } else if let originalTop {
                 target = CGFloat(originalTop.doubleValue)
                 originalTopInsets.removeObject(forKey: view)

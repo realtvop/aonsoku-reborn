@@ -15,7 +15,6 @@ struct MacSidebar: View {
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(SettingsStore.self) private var settings
     @Environment(Localizer.self) private var t
-    @Environment(\.macWindowFullScreen) private var isWindowFullScreen
     @State private var isEditing = false
 
     var body: some View {
@@ -61,7 +60,7 @@ struct MacSidebar: View {
             .overlay(alignment: .top) {
                 MacTopBarOverlay {
                     MacWindowDragStrip()
-                        .padding(.leading, isWindowFullScreen ? 0 : MacToolbarLayout.windowControlsClearance)
+                        .padding(.leading, MacToolbarLayout.windowControlsClearance)
                 }
             }
             .tint(nil)

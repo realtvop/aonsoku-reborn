@@ -26,7 +26,6 @@ extension View {
 // MARK: - Top bar
 
 extension EnvironmentValues {
-    @Entry var macWindowFullScreen = false
     @Entry var macTopBarTrailingInset: CGFloat = MacToolbarLayout.trailingMargin
 }
 
@@ -36,7 +35,7 @@ enum MacToolbarLayout {
     static let trailingMargin: CGFloat = 14
     static let controlSpacing: CGFloat = 8
     static let filterWidth: CGFloat = 200
-    /// Leading offset past the three traffic lights in windowed mode.
+    /// Leading offset past the three traffic lights in either window mode.
     static let windowControlsClearance: CGFloat = 92
 }
 

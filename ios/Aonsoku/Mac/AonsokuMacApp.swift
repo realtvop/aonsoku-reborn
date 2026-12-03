@@ -98,7 +98,6 @@ private struct MacAppRoot: View {
     let presentation: PlayerPresentationState
 
     @Environment(\.openWindow) private var openWindow
-    @State private var isFullScreen = false
     @State private var windowReference = MainWindowReference()
 
     var body: some View {
@@ -112,50 +111,40 @@ private struct MacAppRoot: View {
                 .toastHost(app)
                 .background {
                     HostWindowReader { window in
-                        windowReference.window = window
-                        let fullScreen = window.styleMask.contains(.fullScreen)
-                        configureChrome(
-                            window,
-                            isFullScreen: fullScreen,
-                            enablesTitlebarPassThrough: showsSignedInShell
-                        )
+                        windowReference.attach(to: window)
+                        configureChrome(window, showsSignedInShell: showsSignedInShell)
                         // Saved in the user's defaults, so the frame comes
                         // back even when the system does not restore windows.
                         if window.frameAutosaveName.isEmpty {
                             window.setFrameAutosaveName("AonsokuMainWindow")
                         }
-                        if fullScreen != isFullScreen {
-                            Task { @MainActor in isFullScreen = window.styleMask.contains(.fullScreen) }
-                        }
                     }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) {
                     guard let window = mainWindow(from: $0) else { return }
-                    isFullScreen = true
-                    configureChrome(window, isFullScreen: true, enablesTitlebarPassThrough: showsSignedInShell)
+                    windowReference.captureWindowedButtonOffsets(in: window)
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) {
                     guard let window = mainWindow(from: $0) else { return }
-                    isFullScreen = true
-                    configureChrome(window, isFullScreen: true, enablesTitlebarPassThrough: showsSignedInShell)
-                }
-                .onReceive(NotificationCenter.default.publisher(for: NSWindow.willExitFullScreenNotification)) {
-                    guard let window = mainWindow(from: $0) else { return }
-                    isFullScreen = false
-                    configureChrome(window, isFullScreen: false, enablesTitlebarPassThrough: showsSignedInShell)
+                    configureChrome(window, showsSignedInShell: showsSignedInShell)
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) {
                     guard let window = mainWindow(from: $0) else { return }
-                    let fullScreen = window.styleMask.contains(.fullScreen)
-                    isFullScreen = fullScreen
-                    configureChrome(window, isFullScreen: fullScreen, enablesTitlebarPassThrough: showsSignedInShell)
+                    configureChrome(window, showsSignedInShell: showsSignedInShell)
+                    windowReference.finishFullScreenExit()
+                }
+                .onReceive(NotificationCenter.default.publisher(for: NSWindow.didUpdateNotification)) {
+                    guard let window = mainWindow(from: $0), showsSignedInShell,
+                          window.styleMask.contains(.fullScreen) else { return }
+                    // AppKit can attach the detached titlebar after the first
+                    // window update, or rebuild it while fullscreen.
+                    windowReference.showFullScreenControls(in: window)
                 }
                 .onAppear {
                     // The Dock brings the window back after it was closed.
                     MacAppDelegate.openMainWindow = { openWindow(id: MacWindowID.main) }
                     router.aboutWindowOpener = { openWindow(id: MacWindowID.about) }
                 }
-                .environment(\.macWindowFullScreen, isFullScreen)
                 .environment(presentation)
                 .appEnvironment(app, router: router)
         }
@@ -167,11 +156,8 @@ private struct MacAppRoot: View {
         return window
     }
 
-    private func configureChrome(
-        _ window: NSWindow,
-        isFullScreen: Bool,
-        enablesTitlebarPassThrough: Bool
-    ) {
+    private func configureChrome(_ window: NSWindow, showsSignedInShell: Bool) {
+        let isFullScreen = window.styleMask.contains(.fullScreen)
         if !window.styleMask.contains(.titled) {
             window.styleMask.insert(.titled)
         }
@@ -184,64 +170,200 @@ private struct MacAppRoot: View {
         if window.titlebarSeparatorStyle != .none {
             window.titlebarSeparatorStyle = .none
         }
-        if isFullScreen {
-            if let existing = window.toolbar {
-                windowReference.windowedToolbar = existing
-            }
-            if window.titlebarAppearsTransparent {
-                window.titlebarAppearsTransparent = false
-            }
-            if window.toolbarStyle != .unifiedCompact {
-                window.toolbarStyle = .unifiedCompact
-            }
-            if window.toolbar != nil {
-                window.toolbar = nil
-            }
-            MacTitlebarPassThrough.setEnabled(false, for: window)
+        let isTransparent = showsSignedInShell || !isFullScreen
+        if window.titlebarAppearsTransparent != isTransparent {
+            window.titlebarAppearsTransparent = isTransparent
+        }
+        if window.toolbarStyle != .unified {
+            window.toolbarStyle = .unified
+        }
+        if let toolbar = window.toolbar {
+            if toolbar.showsBaselineSeparator { toolbar.showsBaselineSeparator = false }
+        } else if !isFullScreen {
+            // The signed-in toolbar can be empty. A unified toolbar still
+            // sets the native windowed traffic lights' concentric position.
+            let toolbar = NSToolbar(identifier: "AonsokuMainWindowToolbar")
+            toolbar.displayMode = .iconOnly
+            toolbar.showsBaselineSeparator = false
+            toolbar.allowsUserCustomization = false
+            window.toolbar = toolbar
+        }
+        MacTitlebarPassThrough.setEnabled(showsSignedInShell, for: window)
+        if isFullScreen && showsSignedInShell {
+            windowReference.showFullScreenControls(in: window)
         } else {
-            // An empty `.unified` toolbar puts the traffic lights in their
-            // standard concentric sidebar position; pass-through keeps the
-            // SwiftUI top bar beneath it clickable.
-            if !window.titlebarAppearsTransparent {
-                window.titlebarAppearsTransparent = true
-            }
-            if window.toolbarStyle != .unified {
-                window.toolbarStyle = .unified
-            }
-            if let existing = window.toolbar {
-                windowReference.windowedToolbar = existing
-                if existing.showsBaselineSeparator {
-                    existing.showsBaselineSeparator = false
-                }
-            } else {
-                let toolbar = windowReference.windowedToolbar ?? windowReference.makeBlankToolbar()
-                windowReference.windowedToolbar = toolbar
-                window.toolbar = toolbar
-            }
-            for buttonType in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-                if let button = window.standardWindowButton(buttonType), button.isHidden {
-                    button.isHidden = false
+            windowReference.hideFullScreenControls()
+            if !isFullScreen {
+                for kind in MainWindowReference.buttonTypes {
+                    if let button = window.standardWindowButton(kind), button.isHidden {
+                        button.isHidden = false
+                    }
                 }
             }
-            MacTitlebarPassThrough.setEnabled(enablesTitlebarPassThrough, for: window)
         }
     }
 }
 
-private final class MainWindowReference {
-    weak var window: NSWindow?
-    var windowedToolbar: NSToolbar?
+private final class MainWindowReference: NSObject {
+    static let buttonTypes: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
 
-    func makeBlankToolbar() -> NSToolbar {
-        let toolbar = NSToolbar(identifier: "AonsokuMainWindowToolbar")
-        toolbar.displayMode = .iconOnly
-        toolbar.showsBaselineSeparator = false
-        toolbar.allowsUserCustomization = false
-        return toolbar
+    private(set) weak var window: NSWindow?
+    private var windowedButtonOffsets = [CGFloat]()
+    private var fullScreenControls: FullScreenWindowControls?
+    private var suppressedTitlebar: SuppressedFullScreenTitlebar?
+    private var actionAfterFullScreenExit: NSWindow.ButtonType?
+
+    func attach(to window: NSWindow) {
+        guard self.window !== window else { return }
+        if let previousWindow = self.window {
+            MacTitlebarPassThrough.setEnabled(false, for: previousWindow)
+        }
+        hideFullScreenControls()
+        windowedButtonOffsets.removeAll()
+        actionAfterFullScreenExit = nil
+        self.window = window
+    }
+
+    func captureWindowedButtonOffsets(in window: NSWindow) {
+        let offsets = Self.buttonTypes.compactMap { kind -> CGFloat? in
+            guard let button = window.standardWindowButton(kind), button.window === window else { return nil }
+            return button.convert(button.bounds, to: nil).minX
+        }
+        if offsets.count == Self.buttonTypes.count {
+            windowedButtonOffsets = offsets
+        }
+    }
+
+    func showFullScreenControls(in window: NSWindow) {
+        // AppKit moves the entire titlebar into a separate window, even
+        // with a transparent titlebar on the main window. Use its close
+        // button to identify the overlay without relying on its class name.
+        if let overlay = window.standardWindowButton(.closeButton)?.window,
+           overlay !== window, let frameView = overlay.contentView?.superview {
+            if suppressedTitlebar?.window !== overlay || suppressedTitlebar?.frameView !== frameView {
+                suppressedTitlebar?.restore()
+                suppressedTitlebar = SuppressedFullScreenTitlebar(window: overlay, frameView: frameView)
+            }
+            suppressedTitlebar?.suppress()
+        }
+
+        guard let frameView = window.contentView?.superview,
+              fullScreenControls?.superview !== frameView else { return }
+        let controls = fullScreenControls ?? makeFullScreenControls()
+        controls.removeFromSuperview()
+        frameView.addSubview(controls, positioned: .above, relativeTo: nil)
+        NSLayoutConstraint.activate([
+            controls.leftAnchor.constraint(equalTo: frameView.leftAnchor),
+            controls.topAnchor.constraint(equalTo: frameView.topAnchor),
+            controls.widthAnchor.constraint(equalToConstant: MacToolbarLayout.windowControlsClearance),
+            controls.heightAnchor.constraint(equalToConstant: MacToolbarLayout.height),
+        ])
+        fullScreenControls = controls
+    }
+
+    func hideFullScreenControls() {
+        fullScreenControls?.removeFromSuperview()
+        fullScreenControls = nil
+        suppressedTitlebar?.restore()
+        suppressedTitlebar = nil
+    }
+
+    private func makeFullScreenControls() -> FullScreenWindowControls {
+        let controls = FullScreenWindowControls()
+        controls.translatesAutoresizingMaskIntoConstraints = false
+        // A restored fullscreen window may arrive before a windowed frame
+        // can be sampled. Use the unified toolbar's default offsets then.
+        let offsets = windowedButtonOffsets.isEmpty ? [19, 42, 65] : windowedButtonOffsets
+        let actions = [#selector(closeWindow), #selector(miniaturizeWindow), #selector(exitFullScreen)]
+        let style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
+        for (index, kind) in Self.buttonTypes.enumerated() {
+            guard let button = NSWindow.standardWindowButton(kind, for: style) else { continue }
+            let size = button.frame.size
+            button.setFrameOrigin(NSPoint(x: offsets[index], y: (MacToolbarLayout.height - size.height) / 2))
+            button.target = self
+            button.action = actions[index]
+            controls.addSubview(button)
+        }
+        return controls
+    }
+
+    @objc private func closeWindow() {
+        exitNativeFullScreen(then: .closeButton)
+    }
+
+    @objc private func miniaturizeWindow() {
+        exitNativeFullScreen(then: .miniaturizeButton)
+    }
+
+    @objc private func exitFullScreen() {
+        exitNativeFullScreen(then: nil)
+    }
+
+    private func exitNativeFullScreen(then action: NSWindow.ButtonType?) {
+        guard let window, window.attachedSheet == nil, window.styleMask.contains(.fullScreen) else { return }
+        actionAfterFullScreenExit = action
+        window.toggleFullScreen(nil)
+    }
+
+    func finishFullScreenExit() {
+        let action = actionAfterFullScreenExit
+        actionAfterFullScreenExit = nil
+        if action == .closeButton {
+            window?.performClose(nil)
+        } else if action == .miniaturizeButton {
+            window?.performMiniaturize(nil)
+        }
     }
 }
 
-/// Lets clicks, hovers and drags in the transparent windowed top strip reach
+/// Uses native AppKit widgets and lets the rest of the strip hit SwiftUI.
+private final class FullScreenWindowControls: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        return hit === self ? nil : hit
+    }
+}
+
+/// Keep the native titlebar hierarchy available for AppKit's fullscreen
+/// transition. Only its detached host is hidden, so it can reattach on exit.
+private final class SuppressedFullScreenTitlebar {
+    private(set) weak var window: NSWindow?
+    private(set) weak var frameView: NSView?
+    private let wasOpaque: Bool
+    private let backgroundColor: NSColor?
+    private let hadShadow: Bool
+    private let ignoredMouseEvents: Bool
+    private let frameWasHidden: Bool
+
+    init(window: NSWindow, frameView: NSView) {
+        self.window = window
+        self.frameView = frameView
+        wasOpaque = window.isOpaque
+        backgroundColor = window.backgroundColor
+        hadShadow = window.hasShadow
+        ignoredMouseEvents = window.ignoresMouseEvents
+        frameWasHidden = frameView.isHidden
+    }
+
+    func suppress() {
+        guard let window, let frameView, frameView.window === window else { return }
+        if window.isOpaque { window.isOpaque = false }
+        if window.backgroundColor != .clear { window.backgroundColor = .clear }
+        if window.hasShadow { window.hasShadow = false }
+        if !window.ignoresMouseEvents { window.ignoresMouseEvents = true }
+        if !frameView.isHidden { frameView.isHidden = true }
+    }
+
+    func restore() {
+        window?.isOpaque = wasOpaque
+        window?.backgroundColor = backgroundColor
+        window?.hasShadow = hadShadow
+        window?.ignoresMouseEvents = ignoredMouseEvents
+        frameView?.isHidden = frameWasHidden
+    }
+}
+
+/// Lets clicks, hovers and drags in the transparent top strip reach
 /// SwiftUI's unified top bar instead of being swallowed by AppKit's blank
 /// toolbar container, while keeping the three traffic lights and their hover
 /// group interactive.
@@ -272,7 +394,7 @@ private enum MacTitlebarPassThrough {
         in container: NSView,
         window: NSWindow
     ) -> Bool {
-        let buttons: [NSView] = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap {
+        let buttons: [NSView] = MainWindowReference.buttonTypes.compactMap {
             guard let button = window.standardWindowButton($0), !button.isHidden else { return nil }
             return button
         }
