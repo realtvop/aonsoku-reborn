@@ -856,6 +856,13 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 }
             }
             guard !isSynchronizing else { return }
+            if !isCompact(in: tabBarController), sidebar.isHidden {
+                // Reveal top-bar tabs synchronously before UIKit lays out the
+                // collapsing floating tab bar, avoiding mid-transition clipping.
+                isSynchronizing = true
+                synchronizeSelection(in: tabBarController, from: router.selectedTab)
+                isSynchronizing = false
+            }
             updateHomeChrome(in: tabBarController, animated: true)
             scheduleSynchronize(in: tabBarController, animatedHomeChrome: true)
         }
