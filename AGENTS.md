@@ -636,9 +636,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   section back to the root (`MacSidebarReclick`), as in Apple Music.
   The bottom bar has the library sync's progress and `MacAccountBar`, the
   account, whose menu has the server ping, Sync Now, Settings and Sign Out.
-  The window uses `.windowStyle(.hiddenTitleBar)` with `fullSizeContentView`, a
-  hidden title, no `NSToolbar`, and a transparent windowed titlebar, with the
-  top scroll edge effect hidden on both columns so rows stay visible behind it.
+  The window uses the standard macOS titlebar window style with `fullSizeContentView`,
+  a hidden title, `.toolbar(removing: .title)`, `window.toolbar = nil`,
+  `.windowToolbarFullScreenVisibility(.onHover)`, and a transparent windowed
+  titlebar, keeping the standard traffic lights visible in windowed mode and
+  hiding the top scroll edge effect on both columns so rows stay visible behind it.
   `MacSplitViewChrome` keeps a consistent `52pt` transparent top safe area on
   both AppKit split columns in both windowed and full-screen modes; in native
   full screen, macOS reveals its default slim empty title bar on hover.

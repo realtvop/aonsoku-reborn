@@ -90,7 +90,8 @@ struct MacMainView: View {
                     placement.columnMoved(to: leading, in: presentation)
                 }
             }
-            .toolbar(.hidden, for: .windowToolbar)
+            .toolbar(removing: .title)
+            .toolbarBackgroundVisibility(isWindowFullScreen ? .automatic : .hidden, for: .windowToolbar)
         }
     }
 }

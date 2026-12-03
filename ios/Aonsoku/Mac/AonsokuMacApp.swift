@@ -46,7 +46,6 @@ struct AonsokuMacApp: App {
             MacAppRoot(app: app, router: router, presentation: presentation)
         }
         .defaultSize(width: 1200, height: 780)
-        .windowStyle(.hiddenTitleBar)
         .commands {
             MacCommands(app: app, router: router, presentation: presentation, state: commandState)
         }
@@ -104,6 +103,7 @@ private struct MacAppRoot: View {
         WithPerceptionTracking {
             RootView { MacMainView() }
                 .frame(minWidth: 860, minHeight: 560)
+                .windowToolbarFullScreenVisibility(.onHover)
                 .macDesktopMigration()
                 .themeRoot()
                 .toastHost(app)
@@ -161,6 +161,9 @@ private struct MacAppRoot: View {
     }
 
     private func configureChrome(_ window: NSWindow, isFullScreen: Bool) {
+        if !window.styleMask.contains(.titled) {
+            window.styleMask.insert(.titled)
+        }
         if !window.styleMask.contains(.fullSizeContentView) {
             window.styleMask.insert(.fullSizeContentView)
         }
@@ -176,8 +179,16 @@ private struct MacAppRoot: View {
         if window.titlebarSeparatorStyle != .none {
             window.titlebarSeparatorStyle = .none
         }
+        if window.toolbarStyle != .unifiedCompact {
+            window.toolbarStyle = .unifiedCompact
+        }
         if window.toolbar != nil {
             window.toolbar = nil
+        }
+        for buttonType in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            if let button = window.standardWindowButton(buttonType), button.isHidden {
+                button.isHidden = false
+            }
         }
     }
 }
