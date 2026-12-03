@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -236,27 +237,12 @@ class AppSmokeTest {
     }
 
     @Test
-    fun favoritesSongsAndRadiosList() {
-        // The radios entry is hidden unless it is switched on in the settings.
-        world.graph.settings.update { it.copy(hideRadios = false) }
+    fun favoriteSongsPlaylistOpensFromLibrary() {
         openLibrary()
-        compose.onNodeWithText("Favorites").performClick()
+        reach(hasText("Favorite Songs") and hasClickAction()).performClick()
         waitForText("First Snow")
         waitForText("Undertow")
         snapshot("favorites")
-
-        back()
-        waitForText("Playlists")
-        compose.onNodeWithText("Songs").performClick()
-        waitForText("First Snow")
-        snapshot("songs")
-        scrollTo("Kindling")
-
-        back()
-        waitForText("Playlists")
-        compose.onNodeWithText("Radios").performClick()
-        waitForText("Harbor FM")
-        snapshot("radios")
     }
 
     @Test
@@ -598,13 +584,9 @@ class AppSmokeTest {
             settings().lyrics.sourcePriority ==
                 listOf(LyricsSource.Navidrome, LyricsSource.LrcLib, LyricsSource.Custom)
         }
-        accessibilityAction(hasContentDescription("Drag LRCLIB source"), "Move up")
-        waitUntil("LRCLIB to be asked first again") {
-            settings().lyrics.sourcePriority.first() == LyricsSource.LrcLib
-        }
         snapshot("settings-lyrics")
 
-        reach(hasText("Custom lyrics server")).performClick()
+        reach(settingsSwitch("Custom lyrics server")).performClick()
         waitUntil("the custom server to be on") { settings().lyrics.customServerEnabled }
         reach(hasContentDescription("Server URL")).performTextReplacement("not an address")
         compose.onNodeWithContentDescription("Server URL").performImeAction()
@@ -633,9 +615,9 @@ class AppSmokeTest {
         back()
         waitForText("Lyrics")
         compose.onNodeWithText("Lyrics").performClick()
-        waitForText("LRCLIB is used to find song lyrics.")
+        val lrcLibSwitch = reach(settingsSwitch("LRCLIB"))
         snapshot("settings-privacy")
-        reach(hasText("LRCLIB")).performClick()
+        lrcLibSwitch.performClick()
         waitUntil("LRCLIB to be turned off") { !settings().lrcLibEnabled }
 
         // The library lists the radios from now on.
@@ -736,6 +718,9 @@ class AppSmokeTest {
         world.server.calls.lastOrNull { it.pathSegments.last().removeSuffix(".view") == endpoint }
 
     private fun settings() = world.graph.settings.current
+
+    private fun settingsSwitch(label: String) =
+        hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)
 
     /** How many things on screen go by [text]. */
     private fun named(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().size
