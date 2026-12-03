@@ -109,7 +109,7 @@ struct MiniPlayer: View {
             } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: mix(expandedControlSize, compactControlSize)))
-                    .appSymbolTransition()
+                    .contentTransition(.identity)
                     .frame(width: 44, height: 44)
                     .contentShape([.interaction, .hoverEffect], Circle())
             }

@@ -153,7 +153,7 @@ private struct TransportButton: View {
             } label: {
                 Image(systemName: symbol)
                     .font(.system(size: size))
-                    .appSymbolTransition()
+                    .contentTransition(.identity)
                     .frame(width: max(size * 1.9, 44), height: max(size * 1.9, 44))
                     .contentShape([.interaction, .hoverEffect], Circle())
             }

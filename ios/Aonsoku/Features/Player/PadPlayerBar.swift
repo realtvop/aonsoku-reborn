@@ -253,9 +253,10 @@ struct PadPlayerBar: View {
             Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                 .font(.system(size: 34, weight: .bold))
                 .foregroundStyle(.primary)
-                .appSymbolTransition()
+                .contentTransition(.identity)
                 // The play triangle's visual center sits right of its frame's.
                 .offset(x: player.isPlaying ? 0 : 2)
+                .animation(nil, value: player.isPlaying)
                 .frame(width: PadPlayerBarLayout.playButtonWidth, height: 52)
                 .contentShape([.interaction, .hoverEffect], Circle())
         }
