@@ -51,6 +51,9 @@ const namespaces = new Set(
 
 // String literals that name SF Symbols rather than translations.
 const symbolContext = /(systemImage|systemName|placeholder):\s*$/;
+// The first argument of @AppStorage is a UserDefaults key, even across lines.
+const appStorageKey =
+  /(@(?:SwiftUI\.)?AppStorage\s*\(\s*)"(?:[^"\\\r\n]|\\.)*"/g;
 const keyShape = /^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9_-]+)+$/;
 // Versioned storage keys such as "settings.v1".
 const storageKey = /\.v\d+$/;
@@ -71,7 +74,9 @@ const used = new Set();
 
 for (const sourceRoot of sourceRoots) {
   for (const file of swiftFiles(join(root, sourceRoot))) {
-    const lines = readFileSync(file, "utf8").split("\n");
+    const lines = readFileSync(file, "utf8")
+      .replaceAll(appStorageKey, '$1""')
+      .split("\n");
     lines.forEach((line, index) => {
       if (line.trim().startsWith("//")) return;
       for (const match of line.matchAll(literal)) {
