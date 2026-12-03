@@ -196,17 +196,19 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   Liquid Glass playback row and its Shuffle/Favorite actions stay below.
   On iOS 18+, album and playlist links open their page with UIKit's zoom
   transition out of the tapped artwork (`DetailZoomTransition.swift`).
-  `detailZoomSource` and `detailZoomDestination` put transparent anchors
-  behind tile/row artwork and the page cover. `Router.binding(for:)` records
+  `detailZoomSource` supplies the visible UIKit image for album tiles and rows,
+  allowing UIKit to manage its visibility through the zoom. Playlist sources
+  and page covers use transparent anchors. `Router.binding(for:)` records
   each link push; `UINavigationController` push/`setViewControllers` hooks
   attach `.zoom` to the hosting controller SwiftUI pushes, and its
   `alignmentRectProvider` lines the page cover up with the artwork (the whole
   page zooms when the cover is not half visible). A `UIWindow.sendEvent` hook
   keeps the last touch to choose between tiles of the same album. Popping
   zooms back into that artwork, or into the same item's artwork nearest its
-  old frame when a list recreated it, and hides the artwork until the pop
-  ends or the swipe back is cancelled. SwiftUI clears the transition of
-  pages it pushes, so a `preferredTransition` setter hook keeps it on zoomed
+  old frame when a list recreated it. Playlist sources hide the artwork in
+  front of the anchor until the pop ends or the swipe back is cancelled.
+  SwiftUI clears the transition of pages it pushes, so a
+  `preferredTransition` setter hook keeps it on zoomed
   pages. Only horizontal interactive dismissal (the swipe back) may begin;
   vertical drags still scroll and pull to refresh. Menu and other
   programmatic navigation pushes normally, as does iOS 16/17.

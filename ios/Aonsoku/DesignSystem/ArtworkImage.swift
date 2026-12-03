@@ -12,6 +12,10 @@ struct ArtworkImage: View {
     var isCircular = false
     var placeholder = "music.note"
 
+    #if os(iOS)
+    @Environment(\.albumZoomSource) private var albumZoomSource
+    #endif
+
     var body: some View {
         WithPerceptionTracking {
             ArtworkReader(id: id, size: size) { image in
@@ -21,9 +25,7 @@ struct ArtworkImage: View {
                         .overlay {
                             WithPerceptionTracking {
                                 if let image {
-                                    Image(platformImage: image)
-                                        .resizable()
-                                        .scaledToFill()
+                                    artwork(image)
                                         .transition(.opacity)
                                 } else {
                                     PlaceholderSymbol(name: placeholder)
@@ -42,6 +44,19 @@ struct ArtworkImage: View {
             }
             .accessibilityHidden(true)
         }
+    }
+
+    @ViewBuilder
+    private func artwork(_ image: PlatformImage) -> some View {
+        #if os(iOS)
+        if let albumZoomSource {
+            albumZoomSourceImage(image, key: albumZoomSource, cornerRadius: cornerRadius)
+        } else {
+            Image(platformImage: image).resizable().scaledToFill()
+        }
+        #else
+        Image(platformImage: image).resizable().scaledToFill()
+        #endif
     }
 
     private var shape: AnyShape {

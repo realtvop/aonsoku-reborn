@@ -22,12 +22,21 @@ extension AppRoute {
 
 // MARK: - Modifiers
 
+extension EnvironmentValues {
+    @Entry var albumZoomSource: DetailZoomKey? = nil
+}
+
 extension View {
     /// Marks the artwork a link to `key` zooms out of. The page grows from
     /// this artwork with its own cover lined up on it, as the mini player
     /// grows into Now Playing. Earlier systems than iOS 18 push as before.
+    @ViewBuilder
     func detailZoomSource(_ key: DetailZoomKey, cornerRadius: CGFloat) -> some View {
-        modifier(DetailZoomSourceModifier(key: key, cornerRadius: cornerRadius))
+        if DetailZoom.isSupported, case .album = key {
+            environment(\.albumZoomSource, key)
+        } else {
+            modifier(DetailZoomSourceModifier(key: key, cornerRadius: cornerRadius))
+        }
     }
 
     /// Marks the cover that the zoom into `key`'s page lands on.
@@ -38,6 +47,12 @@ extension View {
             }
         }
     }
+}
+
+/// Let UIKit use the visible image itself as the zoom source. UIKit then
+/// manages its visibility together with the zoom, including a cancelled pop.
+func albumZoomSourceImage(_ image: UIImage, key: DetailZoomKey, cornerRadius: CGFloat) -> some View {
+    DetailZoomAnchor(role: .source, key: key, cornerRadius: cornerRadius, setArtworkHidden: nil, image: image)
 }
 
 private struct DetailZoomSourceModifier: ViewModifier {
@@ -80,9 +95,9 @@ enum DetailZoom {
 
 // MARK: - Anchors
 
-/// A transparent view behind an artwork. UIKit's zoom transition takes the
-/// artwork's frame and corner shape from it.
-private final class DetailZoomAnchorView: UIView {
+/// An album source draws its image here. Other anchors provide only the
+/// artwork's frame and corner shape to UIKit.
+private final class DetailZoomAnchorView: UIImageView {
     enum Role {
         case source
         case destination
@@ -97,7 +112,13 @@ private final class DetailZoomAnchorView: UIView {
         super.init(frame: frame)
         isUserInteractionEnabled = false
         accessibilityElementsHidden = true
+        contentMode = .scaleAspectFill
+        clipsToBounds = true
         layer.cornerCurve = .continuous
+    }
+
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric)
     }
 
     @available(*, unavailable)
@@ -111,6 +132,7 @@ private struct DetailZoomAnchor: UIViewRepresentable {
     let key: DetailZoomKey
     let cornerRadius: CGFloat
     let setArtworkHidden: ((Bool) -> Void)?
+    var image: UIImage? = nil
 
     func makeUIView(context: Context) -> DetailZoomAnchorView {
         let view = DetailZoomAnchorView()
@@ -125,6 +147,7 @@ private struct DetailZoomAnchor: UIViewRepresentable {
         view.key = key
         view.layer.cornerRadius = cornerRadius
         view.setArtworkHidden = setArtworkHidden
+        view.image = image
     }
 }
 
@@ -256,9 +279,8 @@ final class DetailZoomTransitions {
         return nearest?.anchor
     }
 
-    /// UIKit hides the anchor during the transition, but the anchor is
-    /// transparent: hide the artwork in front of it until the page is gone
-    /// or the swipe back is cancelled.
+    /// Hide the SwiftUI artwork in front of a transparent source until the
+    /// page is gone or the swipe back is cancelled.
     private func hideArtwork(
         of source: DetailZoomAnchorView, during coordinator: UIViewControllerTransitionCoordinator,
         in container: UIView
