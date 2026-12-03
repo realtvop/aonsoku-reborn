@@ -101,6 +101,7 @@ private struct MacAppRoot: View {
     @Environment(\.openWindow) private var openWindow
     @State private var isFullScreen = false
     @State private var toolbarHeight = MacToolbarLayout.height
+    @State private var windowReference = MainWindowReference()
 
     var body: some View {
         WithPerceptionTracking {
@@ -112,7 +113,8 @@ private struct MacAppRoot: View {
                 .toastHost(app)
                 .background {
                     HostWindowReader { window in
-                        if window.titleVisibility != .hidden { window.titleVisibility = .hidden }
+                        windowReference.window = window
+                        configureChrome(window)
                         // Saved in the user's defaults, so the frame comes
                         // back even when the system does not restore windows.
                         if window.frameAutosaveName.isEmpty {
@@ -134,6 +136,7 @@ private struct MacAppRoot: View {
                 ) {
                     guard let window = mainWindow(from: $0) else { return }
                     isFullScreen = window.styleMask.contains(.fullScreen)
+                    configureChrome(window)
                 }
                 .onAppear {
                     // The Dock brings the window back after it was closed.
@@ -148,9 +151,28 @@ private struct MacAppRoot: View {
 
     private func mainWindow(from notification: Notification) -> NSWindow? {
         guard let window = notification.object as? NSWindow,
-              window.identifier?.rawValue.hasPrefix(MacWindowID.main) == true else { return nil }
+              window === windowReference.window else { return nil }
         return window
     }
+
+    private func configureChrome(_ window: NSWindow) {
+        let fullScreen = window.styleMask.contains(.fullScreen)
+        if !window.styleMask.contains(.fullSizeContentView) {
+            window.styleMask.insert(.fullSizeContentView)
+        }
+        if window.titleVisibility != .hidden { window.titleVisibility = .hidden }
+        let transparent = !fullScreen
+        if window.titlebarAppearsTransparent != transparent {
+            window.titlebarAppearsTransparent = transparent
+        }
+        let style: NSWindow.ToolbarStyle = fullScreen ? .unifiedCompact : .unified
+        if window.toolbarStyle != style { window.toolbarStyle = style }
+        if window.titlebarSeparatorStyle != .none { window.titlebarSeparatorStyle = .none }
+    }
+}
+
+private final class MainWindowReference {
+    weak var window: NSWindow?
 }
 
 /// The content of the Debug window, in the same environment and theme as

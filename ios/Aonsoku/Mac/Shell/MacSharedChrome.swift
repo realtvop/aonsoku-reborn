@@ -60,6 +60,7 @@ struct MacStackPage: ViewModifier {
     func body(content: Content) -> some View {
         content
             .navigationBarBackButtonHidden(true)
+            .appHideScrollEdgeEffects(for: .top)
             .toolbar {
                 if fullScreenHeight == nil {
                     ToolbarItem(placement: .navigation) { Spacer() }
@@ -220,10 +221,9 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Fades the page out under the toolbar's items. The window's toolbar has no
-    /// title of its own; a detail page shows its name there once it scrolls.
+    /// Lets the page scroll visibly beneath the window's toolbar.
     func padTransparentNavigationChrome(suppressesTitle: Bool = false) -> some View {
-        appSoftScrollEdgeEffect(for: .top)
+        appHideScrollEdgeEffects(for: .top)
     }
 
     /// The title names the window in the Window menu and Mission Control.

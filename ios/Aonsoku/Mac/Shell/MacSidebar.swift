@@ -56,6 +56,7 @@ struct MacSidebar: View {
                 }
             }
             .listStyle(.sidebar)
+            .appHideScrollEdgeEffects(for: .top)
             .tint(nil)
             .background { MacSidebarReclick { router.popToRoot() }.allowsHitTesting(false) }
             .appSafeAreaBar(edge: .bottom) {

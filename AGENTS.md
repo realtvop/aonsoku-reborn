@@ -636,10 +636,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   section back to the root (`MacSidebarReclick`), as in Apple Music.
   The bottom bar has the library sync's progress and `MacAccountBar`, the
   account, whose menu has the server ping, Sync Now, Settings and Sign Out.
-  The windowed unified toolbar has a transparent background. In native full
-  screen, the split view retains that toolbar's height as a transparent top
-  safe area for both columns. `MacToolbarBand` places the app controls in that
-  space, while macOS reveals its own empty title bar on hover.
+  The window uses full-size content and a transparent windowed toolbar, with
+  the top scroll edge effect hidden so rows stay visible behind it. In native
+  full screen, `MacSplitViewChrome` gives each AppKit column the windowed toolbar's
+  top clearance. `MacToolbarBand` draws the app controls there. The empty compact
+  native toolbar stays registered for the system's hover reveal.
   `padSidebarPageHeading` (`MacPageHeading` in `Mac/Shell/MacSharedChrome`) puts
   Home's large heading below the toolbar so it scrolls with the page. Other
   navigation titles use the small leading style, including titles revealed by

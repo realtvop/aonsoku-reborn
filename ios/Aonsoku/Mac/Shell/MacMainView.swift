@@ -90,13 +90,23 @@ struct MacMainView: View {
                         }
                         .id(router.section)
                 }
-                .background { MacSidebarCollapseLock().allowsHitTesting(false) }
+                .background {
+                    MacSplitViewChrome(fullScreenTopInset: fullScreenToolbarHeight ?? 0)
+                        .allowsHitTesting(false)
+                }
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { leading in
                     placement.columnMoved(to: leading, in: presentation)
                 }
             }
             .toolbar {
-                if fullScreenToolbarHeight == nil {
+                if fullScreenToolbarHeight != nil {
+                    // Keep a native toolbar for AppKit's hover reveal.
+                    ToolbarItem(placement: .navigation) {
+                        Spacer(minLength: 0)
+                            .frame(width: 1, height: 1)
+                            .accessibilityHidden(true)
+                    }
+                } else {
                     if isCovered {
                         ToolbarItem(placement: .navigation) { MacCloseNowPlayingButton() }
                             .appHideSharedBackground()
@@ -106,34 +116,50 @@ struct MacMainView: View {
                 }
             }
             .toolbar(removing: .title)
-            .toolbar(fullScreenToolbarHeight == nil ? .automatic : .hidden, for: .windowToolbar)
             .toolbarBackgroundVisibility(fullScreenToolbarHeight == nil ? .hidden : .automatic, for: .windowToolbar)
-            .safeAreaPadding(.top, fullScreenToolbarHeight ?? 0)
         }
     }
 }
 
-/// Keeps the AppKit divider resizable without letting it collapse the sidebar.
-private struct MacSidebarCollapseLock: NSViewRepresentable {
+/// Keeps the sidebar open and gives both native columns full-screen top clearance.
+private struct MacSplitViewChrome: NSViewRepresentable {
+    let fullScreenTopInset: CGFloat
+
     func makeNSView(context: Context) -> SplitViewReader { SplitViewReader() }
 
     func updateNSView(_ view: SplitViewReader, context: Context) {
-        view.keepSidebarOpen()
+        view.fullScreenTopInset = fullScreenTopInset
+        view.updateColumns()
+    }
+
+    static func dismantleNSView(_ view: SplitViewReader, coordinator: ()) {
+        view.restoreTopInsets()
     }
 
     final class SplitViewReader: NSView {
+        var fullScreenTopInset: CGFloat = 0
         private weak var lockedItem: NSSplitViewItem?
         private var observations: [NSKeyValueObservation] = []
+        private let originalTopInsets = NSMapTable<NSView, NSNumber>.weakToStrongObjects()
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            keepSidebarOpen()
+            updateColumns()
             // A new window's split view is set up after this view arrives.
-            DispatchQueue.main.async { [weak self] in self?.keepSidebarOpen() }
+            DispatchQueue.main.async { [weak self] in self?.updateColumns() }
         }
 
-        func keepSidebarOpen() {
-            guard window != nil, let sidebar = sidebarItem() else { return }
+        override func layout() {
+            super.layout()
+            updateColumns()
+        }
+
+        func updateColumns() {
+            guard window != nil, let controller = splitController() else { return }
+            for item in controller.splitViewItems where item.viewController.isViewLoaded {
+                updateTopInset(of: item.viewController.view)
+            }
+            guard let sidebar = controller.splitViewItems.first(where: { $0.behavior == .sidebar }) else { return }
             Self.lock(sidebar)
             guard sidebar !== lockedItem else { return }
             lockedItem = sidebar
@@ -146,13 +172,43 @@ private struct MacSidebarCollapseLock: NSViewRepresentable {
             ]
         }
 
-        private func sidebarItem() -> NSSplitViewItem? {
+        func restoreTopInsets() {
+            fullScreenTopInset = 0
+            for view in originalTopInsets.keyEnumerator().allObjects.compactMap({ $0 as? NSView }) {
+                updateTopInset(of: view)
+            }
+        }
+
+        private func updateTopInset(of view: NSView) {
+            var insets = view.additionalSafeAreaInsets
+            let originalTop = originalTopInsets.object(forKey: view)
+            let top: CGFloat
+            if fullScreenTopInset > 0 {
+                if originalTop == nil {
+                    originalTopInsets.setObject(NSNumber(value: Double(insets.top)), forKey: view)
+                }
+                let original = originalTop.map { CGFloat($0.doubleValue) } ?? insets.top
+                let inherited = max(0, view.safeAreaInsets.top - insets.top)
+                top = max(original, fullScreenTopInset - inherited)
+            } else if let originalTop {
+                top = CGFloat(originalTop.doubleValue)
+                originalTopInsets.removeObject(forKey: view)
+            } else {
+                return
+            }
+            if insets.top != top {
+                insets.top = top
+                view.additionalSafeAreaInsets = insets
+            }
+        }
+
+        private func splitController() -> NSSplitViewController? {
             var ancestor = superview
             while let view = ancestor {
                 if let splitView = view as? NSSplitView,
                    let controller = splitView.delegate as? NSSplitViewController,
-                   let sidebar = controller.splitViewItems.first(where: { $0.behavior == .sidebar }) {
-                    return sidebar
+                   controller.splitViewItems.contains(where: { $0.behavior == .sidebar }) {
+                    return controller
                 }
                 ancestor = view.superview
             }
