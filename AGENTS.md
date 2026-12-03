@@ -2313,10 +2313,7 @@ interface) supporting multiple playback stacks:
 In repeat-one, natural track endings play pending user-queued songs once and
 then resume the same context song from its start. The context index is held
 while the user queue plays. With no context song, the last user-queued song
-repeats. Now Playing shows the pending user songs and, if an insertion is
-pending or playing, the context song that will resume, followed by the
-repeat-one indicator. Other context songs remain available when repeat-one is
-turned off. The return song is a preview row outside the editable user queue.
+repeats.
 
 Key files:
 

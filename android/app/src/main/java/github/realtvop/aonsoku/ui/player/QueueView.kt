@@ -184,17 +184,12 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
 
     val userOffset = if (state.isInUserQueue) 1 else 0
     val contextOffset = state.contextIndex + 1
-    val isRepeatOne = state.repeat == RepeatMode.One
     val userEntries = remember(state.userQueue, state.isInUserQueue) {
         queueEntries(USER_SECTION, state.upcomingUserQueue, userOffset)
     }
-    val contextEntries = remember(state.contextSongs, state.contextIndex, isRepeatOne) {
-        if (isRepeatOne) emptyList()
-        else queueEntries(CONTEXT_SECTION, state.upcomingContext, contextOffset)
+    val contextEntries = remember(state.contextSongs, state.contextIndex) {
+        queueEntries(CONTEXT_SECTION, state.upcomingContext, contextOffset)
     }
-    val returnSong = if (isRepeatOne && (state.isInUserQueue || userEntries.isNotEmpty())) {
-        state.contextSongs.getOrNull(state.contextIndex)
-    } else null
     // While a row is dragged, and until the engine reports the new order, the
     // list shows the order the drop produces.
     var userOrder by remember { mutableStateOf<List<QueueEntry>?>(null) }
@@ -202,7 +197,7 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
     LaunchedEffect(userEntries) { userOrder = null }
     LaunchedEffect(contextEntries) { contextOrder = null }
     val userShown = userOrder ?: userEntries
-    val contextShown = if (isRepeatOne) contextEntries else contextOrder ?: contextEntries
+    val contextShown = contextOrder ?: contextEntries
 
     // Index of the current song: the history and its header come first.
     val currentIndex = if (history.isEmpty()) 0 else history.size + 1
@@ -310,9 +305,8 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
         overlays.show(overlay)
     }
 
-    val showEmpty = !isRepeatOne && userShown.isEmpty() && contextShown.isEmpty()
+    val showEmpty = userShown.isEmpty() && contextShown.isEmpty()
     val repeating = state.repeat != RepeatMode.Off
-    val showShuffle = !isRepeatOne && state.shuffle
     val sourceName = state.sourceName?.takeIf { it.isNotBlank() }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -322,10 +316,9 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
             below += SectionHeaderHeight + QueueRowHeight * contextShown.size
             if (sourceName != null) below += SourceLabelHeight
         }
-        if (returnSong != null) below += QueueRowHeight
         if (showEmpty) below += EmptyMessageHeight
         if (repeating) below += IndicatorHeight
-        if (showShuffle) below += IndicatorHeight
+        if (state.shuffle) below += IndicatorHeight
         val tail = (maxHeight - below).coerceAtLeast(0.dp)
 
         LazyColumn(
@@ -476,20 +469,10 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
                     }
                 }
             }
-            if (returnSong != null) {
-                item(key = "repeat-return-song", contentType = "row") {
-                    QueueRow(
-                        title = returnSong.title,
-                        artist = returnSong.artist,
-                        art = queueSongCoverArt(returnSong),
-                        songId = returnSong.id,
-                    )
-                }
-            }
             if (repeating) {
                 item(key = "repeating", contentType = "indicator") {
                     QueueIndicator(
-                        icon = if (isRepeatOne) {
+                        icon = if (state.repeat == RepeatMode.One) {
                             Icons.Rounded.RepeatOne
                         } else {
                             Icons.Rounded.Repeat
@@ -498,7 +481,7 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
                     )
                 }
             }
-            if (showShuffle) {
+            if (state.shuffle) {
                 item(key = "shuffling", contentType = "indicator") {
                     QueueIndicator(
                         icon = Icons.Rounded.Shuffle,
@@ -559,8 +542,8 @@ private fun QueueRow(
     title: String,
     artist: String,
     art: CoverArt,
-    onClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
     songId: String,
     modifier: Modifier = Modifier,
     lifted: Boolean = false,
@@ -580,10 +563,7 @@ private fun QueueRow(
                     drawRect(palette.container)
                 }
             }
-            .then(
-                if (onClick == null) Modifier
-                else Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
-            )
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .heightIn(min = QueueRowHeight)
             .padding(
                 start = RowContentInset,

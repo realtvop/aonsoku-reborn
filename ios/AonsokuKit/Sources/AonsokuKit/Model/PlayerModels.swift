@@ -98,13 +98,6 @@ public struct PlayerQueue: Hashable, Sendable {
 
     /// Songs still to play after the current one.
     public var remainingCount: Int { userQueue.count + upNext.count }
-
-    /// The context song that repeat-one will return to after the user queue.
-    public var repeatOneReturnSong: Song? {
-        guard let current else { return nil }
-        if current.tier == .user { return history.last?.song }
-        return userQueue.isEmpty ? nil : current.song
-    }
 }
 
 /// Repeat mode cycling, matching the web loop button: off, all, one.
