@@ -611,6 +611,11 @@ struct SongRow: View {
     var body: some View {
         WithPerceptionTracking {
             let _ = downloads.revision
+            #if os(iOS)
+            let allowsFullEnqueueSwipe = true
+            #else
+            let allowsFullEnqueueSwipe = false
+            #endif
             ZStack(alignment: .trailing) {
                 activation
 
@@ -677,7 +682,7 @@ struct SongRow: View {
             .modifier(RowContextMenu(isEnabled: !rowsSelectable) {
                 SongMenuItems(song: song, context: context)
             })
-            .swipeActions(edge: .leading, allowsFullSwipe: false) {
+            .swipeActions(edge: .leading, allowsFullSwipe: allowsFullEnqueueSwipe) {
                 EnqueueSwipeActions(songs: [song])
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -1133,7 +1138,7 @@ struct ExplicitBadge: View {
     }
 }
 
-/// Play Next and Play Last, for a row's leading swipe.
+/// Play Next is first so a full leading swipe runs it. A partial swipe offers both actions.
 struct EnqueueSwipeActions: View {
     let songs: [Song]
 
