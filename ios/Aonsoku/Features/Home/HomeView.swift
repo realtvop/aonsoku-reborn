@@ -215,7 +215,7 @@ private struct HomeSkeleton: View {
     var shelfCount = 3
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    private var tileWidth: CGFloat { sizeClass == .regular ? 180 : 160 }
+    private var tileWidth: CGFloat { Layout.shelfTileWidth(sizeClass) }
 
     var body: some View {
         WithPerceptionTracking {
@@ -289,7 +289,7 @@ private struct HomeShelf<Item: Identifiable, Tile: View>: View {
                     ForEach(items) { item in
                         WithPerceptionTracking {
                             tile(item)
-                                .frame(width: sizeClass == .regular ? 180 : 160)
+                                .frame(width: Layout.shelfTileWidth(sizeClass))
                         }
                     }
                 }

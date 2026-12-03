@@ -23,6 +23,10 @@ enum Layout {
         #endif
     }
 
+    static func shelfTileWidth(_ sizeClass: UserInterfaceSizeClass?) -> CGFloat {
+        sizeClass == .regular ? 180 : 160
+    }
+
     static let shelfSpacing: CGFloat = 12
     static let sectionSpacing: CGFloat = 28
     /// Covers in tiles and grids, close to the web's small radius.
@@ -437,10 +441,11 @@ struct ArtistTile: View {
 struct AlbumShelf: View {
     let albums: [Album]
     var caption: AlbumTile.Caption = .artist
+    var tileWidth: CGFloat?
 
     var body: some View {
         WithPerceptionTracking {
-            Shelf(items: albums) { album in
+            Shelf(items: albums, tileWidth: tileWidth) { album in
                 WithPerceptionTracking {
                     AlbumTile(album: album, caption: caption)
                 }
@@ -449,13 +454,13 @@ struct AlbumShelf: View {
     }
 }
 
-/// A horizontal, snapping row of tiles: three on a phone, like the web's
-/// preview lists, with the next one peeking in, and five and a half on a
-/// wide iPad window.
+/// A horizontal, snapping row of tiles. Without a fixed tile width, it fits
+/// roughly three tiles on a phone and five and a half on a wide iPad window.
 struct Shelf<Item: Identifiable, Tile: View>: View {
     let items: [Item]
     /// Tenths of the width each tile takes on a phone.
     var compactSpan = 3
+    var tileWidth: CGFloat?
     @ViewBuilder let tile: (Item) -> Tile
 
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -468,13 +473,17 @@ struct Shelf<Item: Identifiable, Tile: View>: View {
                 LazyHStack(alignment: .top, spacing: Layout.shelfSpacing) {
                     ForEach(items) { item in
                         WithPerceptionTracking {
-                            tile(item)
-                                .appContainerRelativeFrame(
-                                    .horizontal,
-                                    count: isRegular ? 11 : 10,
-                                    span: isRegular ? 2 : compactSpan,
-                                    spacing: Layout.shelfSpacing
-                                )
+                            if let tileWidth {
+                                tile(item).frame(width: tileWidth)
+                            } else {
+                                tile(item)
+                                    .appContainerRelativeFrame(
+                                        .horizontal,
+                                        count: isRegular ? 11 : 10,
+                                        span: isRegular ? 2 : compactSpan,
+                                        spacing: Layout.shelfSpacing
+                                    )
+                            }
                         }
                     }
                 }

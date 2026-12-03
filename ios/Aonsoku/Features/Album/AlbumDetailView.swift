@@ -489,7 +489,7 @@ struct AlbumDetailView: View {
             .accessibilityAddTraits(.isHeader)
             .pageMargins()
 
-            AlbumShelf(albums: shelf.albums, caption: .year)
+            AlbumShelf(albums: shelf.albums, caption: .year, tileWidth: Layout.shelfTileWidth(sizeClass))
         }
     }
 
