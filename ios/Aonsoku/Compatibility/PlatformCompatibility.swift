@@ -466,7 +466,10 @@ extension View {
 
     func appPageAction<Item: View>(@ViewBuilder _ item: @escaping () -> Item) -> some View {
         appPageToolbar {
-            ToolbarItem(placement: .appTrailing, content: item)
+            ToolbarItem(placement: .appTrailing) {
+                item()
+                    .tint(nil)
+            }
         } macItems: {
             item()
         }

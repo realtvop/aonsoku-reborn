@@ -100,15 +100,30 @@ extension View {
             labelStyle(.iconOnly)
                 .appGlassButtonStyle()
                 .appCircularButtonBorder()
-                .appButtonMenu()
+                .menuStyle(MacTopBarMenuStyle())
                 .controlSize(.extraLarge)
+                .tint(nil)
         } else {
             labelStyle(.iconOnly)
                 .appGlassButtonStyle()
                 .appCircularButtonBorder()
                 .appButtonMenu()
                 .controlSize(.large)
+                .tint(nil)
         }
+    }
+}
+
+@available(macOS 26, *)
+private struct MacTopBarMenuStyle: MenuStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Menu(configuration)
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .labelStyle(.iconOnly)
+            .frame(width: 36, height: 36)
+            .contentShape(.circle)
+            .appInteractiveGlass(in: .circle)
     }
 }
 

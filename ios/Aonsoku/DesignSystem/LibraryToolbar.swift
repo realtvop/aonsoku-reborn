@@ -34,12 +34,14 @@ private struct LibraryToolbar<Items: View>: ViewModifier {
                 if let shownPlayback {
                     ToolbarItem(placement: .appTrailing) {
                         playButton(shownPlayback)
+                            .tint(nil)
                     }
                     if #available(iOS 26, macOS 26, *) {
                         ToolbarSpacer(.fixed, placement: .appTrailing)
                     }
                     ToolbarItem(placement: .appTrailing) {
                         shuffleButton(shownPlayback)
+                            .tint(nil)
                     }
                     if #available(iOS 26, macOS 26, *) {
                         ToolbarSpacer(.fixed, placement: .appTrailing)
@@ -48,10 +50,12 @@ private struct LibraryToolbar<Items: View>: ViewModifier {
                 if let link {
                     ToolbarItem(placement: .appTrailing) {
                         LibraryLinkButton(link: link)
+                            .tint(nil)
                     }
                 }
                 ToolbarItem(placement: .appTrailing) {
                     LibraryMenu(isFiltered: isFiltered, items: menu)
+                        .tint(nil)
                 }
             } macItems: {
                 HStack(spacing: 8) {

@@ -601,9 +601,10 @@ private struct AlbumBackButton: ViewModifier {
                             Image(systemName: "chevron.backward")
                                 .font(.system(size: 17, weight: .semibold))
                                 .frame(width: 44, height: 44)
-                                .contentShape(Circle())
+                                .contentShape([.interaction, .hoverEffect], Circle())
                         }
                         .buttonStyle(.plain)
+                        .hoverEffect(.highlight)
                         .appGlass(in: Circle(), interactive: true)
                         .accessibilityLabel(t("navigation.back"))
                     }
