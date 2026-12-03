@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCachedHomeQuery } from "@/app/hooks/use-home-cache";
+import { useFavoriteSongsPlaylist } from "@/app/hooks/use-library-favorites";
 import { localCarousel } from "@/lib/home-carousel";
 import { libraryAccountKey } from "@/lib/library-owner";
-import { useAppStore } from "@/store/app.store";
 import { subsonic } from "@/service/subsonic";
+import { useAppStore } from "@/store/app.store";
 import { useIsOnline } from "@/store/cache.store";
 import { usePinnedHomeItems } from "@/store/pinned-home.store";
+import { type PinnedHomeItem } from "@/types/pinnedHome";
 import {
   type AlbumListType,
   type Albums,
@@ -13,10 +15,10 @@ import {
   type SingleAlbum,
 } from "@/types/responses/album";
 import {
+  FAVORITES_PLAYLIST_ID,
   type Playlist,
   type PlaylistWithEntries,
 } from "@/types/responses/playlist";
-import { type PinnedHomeItem } from "@/types/pinnedHome";
 import { convertMinutesToMs } from "@/utils/convertSecondsToTime";
 import { queryKeys } from "@/utils/queryKeys";
 
@@ -203,9 +205,16 @@ export const useGetCarouselAlbums = () => {
 
 export const useGetPinnedHomeItems = () => {
   const isOnline = useIsOnline();
-  const pinnedItems = usePinnedHomeItems();
+  const items = usePinnedHomeItems();
+  const favoritesPinned = items.some(
+    (item) => item.type === "playlist" && item.id === FAVORITES_PLAYLIST_ID,
+  );
+  const { playlist } = useFavoriteSongsPlaylist(favoritesPinned);
+  const pinnedItems = items.filter(
+    (item) => item.type !== "playlist" || item.id !== FAVORITES_PLAYLIST_ID,
+  );
 
-  return useCachedHomeQuery<HomePinnedItemData[]>({
+  const query = useCachedHomeQuery<HomePinnedItemData[]>({
     key: [
       "home",
       "pinned",
@@ -217,4 +226,18 @@ export const useGetPinnedHomeItems = () => {
     hasContent: (value) => value.length > 0,
     enabled: pinnedItems.length > 0,
   });
+  if (!favoritesPinned) return query;
+
+  return {
+    ...query,
+    data: sortPinnedHomeItemsByPlayedAt([
+      ...(query.data ?? []),
+      {
+        type: "playlist",
+        playlist,
+        detail: playlist,
+        playedAt: getPlaylistPlayedAt(playlist, playlist),
+      },
+    ]),
+  };
 };

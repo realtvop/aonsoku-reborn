@@ -25,6 +25,7 @@ public final class CoordinationService: @unchecked Sendable {
     ) -> CoordinationAPIClient
     private let getCredentials: @Sendable () -> ServerCredentials?
     private let clientVersion: String
+    private let platform: String
     private let ackTimeout: TimeInterval
 
     private var client: CoordinationAPIClient?
@@ -59,6 +60,7 @@ public final class CoordinationService: @unchecked Sendable {
         ) -> CoordinationAPIClient = { CoordinationHTTPClient(baseURL: $0, tokenStore: $1, recoveryProof: $2) },
         credentials: @escaping @Sendable () -> ServerCredentials? = { AuthenticationService.shared.getCredentials() },
         clientVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0",
+        platform: String = PlatformDevice.coordinationPlatform,
         ackTimeout: TimeInterval = 10
     ) {
         self.tokenStore = tokenStore
@@ -66,6 +68,7 @@ public final class CoordinationService: @unchecked Sendable {
         self.makeAPIClient = makeAPIClient
         self.getCredentials = credentials
         self.clientVersion = clientVersion
+        self.platform = platform
         self.ackTimeout = ackTimeout
 
         setupRealtimeCallbacks()
@@ -187,6 +190,21 @@ public final class CoordinationService: @unchecked Sendable {
         transport.willTerminate()
     }
 
+    /// The machine woke or the network moved to another interface, so the
+    /// realtime connection may be dead without anything having failed yet.
+    /// It is checked and, when it does not answer, replaced by one made with
+    /// a fresh ticket. Ignored unless coordination has started, this device
+    /// is registered and the connection was not closed on purpose.
+    public func connectionMayHaveChanged() {
+        let isConnectionWanted = lock.withLock {
+            started && !manualDisconnect && currentState.deviceId != nil
+        }
+        guard isConnectionWanted else { return }
+        onMain { [weak self] in
+            self?.transport.connectionMayHaveChanged()
+        }
+    }
+
     // MARK: - Registration and connection
 
     /// Persists the coordination server and identity URLs.
@@ -231,7 +249,7 @@ public final class CoordinationService: @unchecked Sendable {
         do {
             let device = CoordinationDeviceRegistration(
                 deviceName: deviceName,
-                platform: "capacitor-ios",
+                platform: platform,
                 clientVersion: clientVersion,
                 capabilities: CoordinationCapabilities.all
             )

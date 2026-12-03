@@ -1,6 +1,7 @@
 import { CheckIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
+import { FavoritesDrawerItem } from "@/app/components/favorites/library-filter";
 import {
   Drawer,
   DrawerContent,
@@ -72,6 +73,7 @@ export function MobileSortDrawer({
           <DrawerTitle>{t("songs.sort.title")}</DrawerTitle>
         </DrawerHeader>
         <div className="px-4 pb-6 space-y-4">
+          <FavoritesDrawerItem />
           <div className="space-y-1">
             {orderByOptions.map(({ label, value }) => (
               <button

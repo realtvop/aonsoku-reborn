@@ -92,6 +92,10 @@ final class LockScreenArtworkSettings {
       {
         options = restored
       }
+    #else
+      // No Mac surface shows immersive artwork, so nothing prepares it or
+      // fetches original covers for it.
+      options.immersiveEnabled = false
     #endif
   }
   var value: LockScreenArtworkOptions {

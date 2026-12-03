@@ -1,7 +1,5 @@
 import AVFoundation
 import Foundation
-import MediaPlayer
-import UIKit
 
 public final class AudioService: NSObject, @unchecked Sendable {
     private static var resourceLoaderKey: UInt8 = 0
@@ -21,7 +19,21 @@ public final class AudioService: NSObject, @unchecked Sendable {
         let item: AVPlayerItem
     }
 
-    private let audioSession = AVAudioSession.sharedInstance()
+    private struct PlaybackSeek {
+        let id = UUID()
+        let time: CMTime
+        let positionBeforeReload: Double?
+        let completion: (() -> Void)?
+    }
+
+    private struct QueueStartSeek {
+        let id = UUID()
+        let time: CMTime
+        let completion: @Sendable (Bool) -> Void
+    }
+
+    private let audioSession: PlaybackAudioSession
+    private let volumeControl: OutputVolumeControlling
     private let carPlayLibrary: CarPlayLibraryProvider
     private let carPlaySelectionLock = NSLock()
     private var carPlayGeneration = 0
@@ -36,6 +48,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
     private let databaseManager: DatabaseManager
     private let queueEngine: NativeQueueEngine
     private let sourceResolver: NativeSourceResolver
+    private let storage: StorageLayout
     private let downloadManager: NativeDownloadManager
     private let scrobbleBuffer: NativeScrobbleBuffer
     private let scrobbleSubmitter: NativeScrobbleSubmitter
@@ -62,6 +75,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
     private var playerItem: AVPlayerItem?
     private var preparedQueueItem: PreparedQueueItem?
     private var currentQueueSong: QueueSong?
+    private var lastSuggestedAlbum: String?
     private var preloadRevision = 0
     private var transitionStateSuppressionGeneration: Int?
     private var transitionLoadingWorkItem: DispatchWorkItem?
@@ -69,6 +83,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
     private var timeObserver: Any?
     private var statusObservation: NSKeyValueObservation?
     private var pendingItemSeek: (() -> Void)?
+    private var playbackSeek: PlaybackSeek?
+    private var queueStartSeek: QueueStartSeek?
     private var timeControlObservation: NSKeyValueObservation?
     private var durationObservation: NSKeyValueObservation?
     private var bufferEmptyObservation: NSKeyValueObservation?
@@ -76,18 +92,18 @@ public final class AudioService: NSObject, @unchecked Sendable {
     private var endObserver: NSObjectProtocol?
     private var failedObserver: NSObjectProtocol?
     private var stalledObserver: NSObjectProtocol?
-    private var interruptionObserver: NSObjectProtocol?
-    private var routeObserver: NSObjectProtocol?
+    private var interruptionObservation: ObservationToken?
+    private var routeObservation: ObservationToken?
     private var coverImageCachedObserver: NSObjectProtocol?
     private var interruptionResumePolicy = AudioInterruptionResumePolicy()
     private var bufferMismatchFirstSeen: Date?
     private var endOfStreamTracker = QueueEndOfStreamTracker()
     private var isSeeking = false
-    private var remoteTargets: [(MPRemoteCommand, Any)] = []
-    private var volumeObservation: NSKeyValueObservation?
-    private var volumeView: MPVolumeView?
-    private weak var volumeHostView: UIView?
-    private var isVolumeHUDEnabled = true
+    private let systemMedia: SystemMediaSession
+    private var commandObservation: ObservationToken?
+    /// What the system's Now Playing surface shows; nil while nothing is
+    /// published. Main thread only.
+    private var nowPlaying: SystemNowPlayingInfo?
     private let replayGainLock = NSLock()
     private var replayGainConfig: AudioReplayGainConfig?
     private var currentReplayGain: AudioReplayGain?
@@ -140,23 +156,32 @@ public final class AudioService: NSObject, @unchecked Sendable {
 
     init(
         databaseManager: DatabaseManager,
+        storage: StorageLayout = .current,
         queueEngine: NativeQueueEngine = NativeQueueEngine(),
-        sourceResolver: NativeSourceResolver = NativeSourceResolver(),
-        downloadManager: NativeDownloadManager = NativeDownloadManager(),
+        sourceResolver: NativeSourceResolver? = nil,
+        downloadManager: NativeDownloadManager? = nil,
         scrobbleBuffer: NativeScrobbleBuffer = NativeScrobbleBuffer(),
         scrobbleSubmitter: NativeScrobbleSubmitter = NativeScrobbleSubmitter(),
         recoveryController: PlaybackRecoveryController = PlaybackRecoveryController(),
         playerItemFactory: @escaping PlayerItemFactory = { AVPlayerItem(url: $0) },
         playerFactory: @escaping PlayerFactory = { AVQueuePlayer(items: [$0]) },
         artworkClient: HTTPClient = NetworkService.shared.client(),
+        audioSession: PlaybackAudioSession = PlatformAudio.makeSession(),
+        volumeControl: OutputVolumeControlling = PlatformAudio.makeVolumeControl(),
+        systemMedia: SystemMediaSession = PlatformSystemMedia.makeSession(),
         carPlayLibrary: CarPlayLibraryProvider? = nil
     ) {
+        let sourceResolver = sourceResolver ?? NativeSourceResolver(storage: storage)
+        self.audioSession = audioSession
+        self.volumeControl = volumeControl
+        self.systemMedia = systemMedia
         self.carPlayLibrary = carPlayLibrary ?? CarPlayLibraryProvider(db: databaseManager.dbPool,
             credentials: { KeychainManager.retrieve() }, cacheDirectories: sourceResolver.cacheDirectories)
         self.databaseManager = databaseManager
+        self.storage = storage
         self.queueEngine = queueEngine
         self.sourceResolver = sourceResolver
-        self.downloadManager = downloadManager
+        self.downloadManager = downloadManager ?? NativeDownloadManager(storage: storage)
         self.scrobbleBuffer = scrobbleBuffer
         self.scrobbleSubmitter = scrobbleSubmitter
         self.recoveryController = recoveryController
@@ -168,7 +193,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         )
         super.init()
         queueEngine.delegate = self
-        downloadManager.delegate = self
+        self.downloadManager.delegate = self
         recoveryController.delegate = self
     }
 
@@ -177,18 +202,22 @@ public final class AudioService: NSObject, @unchecked Sendable {
         teardown(deactivateSession: false)
     }
 
-    public func start(volumeHostView: UIView? = nil) {
+    /// - Parameter volumeHostView: iOS hosts the hidden system volume slider in
+    ///   this view. macOS has no such slider and ignores it.
+    public func start(volumeHostView: PlatformView? = nil) {
         if artworkResourceObservers.isEmpty {
             for name in [LockScreenArtworkSettings.changed, LockScreenArtworkModelManager.ready,
                          LockScreenArtworkDemand.changed, LockScreenArtworkRequests.changed,
-                         LockScreenArtworkMotionPolicy.resourcesChanged, UIApplication.didBecomeActiveNotification] {
+                         LockScreenArtworkMotionPolicy.resourcesChanged,
+                         SystemApplicationLifecycle.didBecomeActiveNotification] {
                 artworkResourceObservers.append(NotificationCenter.default.addObserver(
                     forName: name, object: nil, queue: .main) { [weak self] _ in
                         guard let self else { return }
-                        if !LockScreenArtworkSettings.shared.value.immersiveEnabled || !LockScreenArtworkMotionPolicy.shared.allowsPlayback {
-                            var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
-                            self.removeImmersiveArtwork(from: &info)
-                            MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+                        if !LockScreenArtworkSettings.shared.value.immersiveEnabled || !LockScreenArtworkMotionPolicy.shared.allowsPlayback,
+                           var info = self.nowPlaying, !info.animatedArtwork.isEmpty {
+                            info.animatedArtwork = [:]
+                            self.applyNowPlayingPlaybackFields(to: &info)
+                            self.publishNowPlaying(info)
                         }
                         self.updateNowPlayingInfo()
                     })
@@ -196,14 +225,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         }
         dispatchMain { [weak self] in
             guard let self else { return }
-            if let volumeHostView,
-               self.volumeHostView !== volumeHostView {
-                self.volumeHostView = volumeHostView
-                if let volumeView = self.volumeView {
-                    volumeView.removeFromSuperview()
-                    volumeHostView.addSubview(volumeView)
-                }
-            }
+            self.volumeControl.setHostView(volumeHostView)
             guard !self.started else { return }
             self.started = true
             self.downloadManager.restoreDownloads()
@@ -235,15 +257,22 @@ public final class AudioService: NSObject, @unchecked Sendable {
 
     private func teardown(deactivateSession: Bool) {
         started = false
-        persistence.flushNow()
+        // An asynchronous save may start while the player is taken apart
+        // below, after its item is removed and before the player is gone, and
+        // would then read position zero over the one just saved. An explicit
+        // shutdown saves now, before returning, and nothing saves after it.
+        // A deinit cannot wait on the persistence queue, and has nothing left
+        // to read the state from.
+        if deactivateSession {
+            persistence.finish()
+        } else {
+            persistence.flushNow()
+        }
         persistence.stopProgressTracking()
         recoveryController.stopProgressMonitoring()
         unregisterRemoteCommands()
         removeAudioSessionObservers()
-        volumeObservation?.invalidate()
-        volumeObservation = nil
-        volumeView?.removeFromSuperview()
-        volumeView = nil
+        volumeControl.stopObserving()
         sleepTimer?.invalidate()
         sleepTimer = nil
         clearPlayer(deactivateSession: deactivateSession)
@@ -257,10 +286,46 @@ public final class AudioService: NSObject, @unchecked Sendable {
         scrobbleSubmitter.submitPending(buffer: scrobbleBuffer)
     }
 
+    /// Saves the playback state and sends pending scrobbles while the app
+    /// keeps running and drawing, as a Mac app does when another app comes
+    /// to the front. Unlike entering the background, playback, recovery and
+    /// the published state carry on as they are.
+    public func applicationDidResignActive() {
+        persistence.flushNow()
+        scrobbleSubmitter.submitPending(buffer: scrobbleBuffer)
+    }
+
+    /// The machine is about to sleep and may never wake (a flat battery), so
+    /// the playback state is written to disk before this returns and pending
+    /// scrobbles are sent while the connection still works. Playback itself
+    /// is not touched: the system stops the output, and `connectionMayHaveChanged()`
+    /// deals with what sleep broke when the machine wakes.
+    public func applicationWillSleep() {
+        persistence.flushNow(wait: true)
+        scrobbleSubmitter.submitPending(buffer: scrobbleBuffer)
+    }
+
+    /// The machine woke or the network moved to another interface, so the
+    /// connections opened before may be dead without anything having failed
+    /// yet. Stream recovery that is waiting for its backoff, or has an
+    /// attempt under way, tries again at once, and scrobbles that could not
+    /// be sent are retried. A stream that is playing normally, local files
+    /// and playback that already failed are left alone: only the user's play
+    /// starts the latter again.
+    public func connectionMayHaveChanged() {
+        dispatchMain { [weak self] in
+            guard let self else { return }
+            self.recoveryController.connectionMayHaveChanged(
+                generation: self.playbackGeneration
+            )
+            self.scrobbleSubmitter.submitPending(buffer: self.scrobbleBuffer)
+        }
+    }
+
     public func applicationWillEnterForeground() {
         isInForeground = true
         recoveryController.setBackground(false)
-        start(volumeHostView: volumeHostView)
+        start()
         dispatchMain { [weak self] in
             guard let self else { return }
             do {
@@ -273,7 +338,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
             }
             self.emitCurrentPlaybackState()
             self.emitProgress()
-            self.emit(.systemVolumeChanged(self.audioSession.outputVolume))
+            self.emit(.systemVolumeChanged(self.volumeControl.volume))
             self.scrobbleSubmitter.submitPending(buffer: self.scrobbleBuffer)
         }
     }
@@ -413,6 +478,12 @@ public final class AudioService: NSObject, @unchecked Sendable {
             guard let self else { return }
             do {
                 try self.activateAudioSession()
+                if self.playbackSeek != nil || self.queueStartSeek != nil {
+                    self.wantsPlayback = true
+                    self.emitPlaybackState(.loading)
+                    completion?(.success(()))
+                    return
+                }
                 let resumePosition = self.pausedResumePosition
                     ?? self.recoveryController.resumePosition
                     ?? self.makeTime(self.currentTime)
@@ -449,9 +520,10 @@ public final class AudioService: NSObject, @unchecked Sendable {
                    self.isQueueActive,
                    let song = self.queueEngine.currentSong {
                     let resume = self.savedRestoreTime
-                    self.savedRestoreTime = nil
                     self.queueEngine.clearRestoredFlag()
                     self.loadQueueSong(song, autoplay: true, startTime: resume)
+                    completion?(.success(()))
+                    return
                 } else if self.isAtEnd, !isResuming {
                     self.player?.seek(to: .zero) { [weak self] _ in
                         self?.dispatchMain {
@@ -504,7 +576,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
             self.cancelTransitionStateSuppression()
             self.recoveryController.reportUserPause()
             self.isRecoveryReload = false
-            self.isSeeking = false
+            self.isSeeking = self.playbackSeek != nil
             self.bufferMismatchFirstSeen = nil
             self.endOfStreamTracker.reset()
             self.player?.pause()
@@ -518,6 +590,11 @@ public final class AudioService: NSObject, @unchecked Sendable {
         cancelCarPlaySelection()
         dispatchMain { [weak self] in
             guard let self else { return }
+            self.cancelPlaybackSeek()
+            if self.queueStartSeek != nil {
+                self.queueStartSeek = nil
+                self.pendingItemSeek = nil
+            }
             self.pausedResumePosition = nil
             self.cancelTransitionStateSuppression()
             self.player?.pause()
@@ -535,37 +612,132 @@ public final class AudioService: NSObject, @unchecked Sendable {
             }
             self.persistence.flushNow()
             self.emitPlaybackState(.stopped, force: true)
-            try? self.audioSession.setActive(false)
+            self.audioSession.deactivate()
         }
     }
 
     public func seek(to seconds: Double, completion: (() -> Void)? = nil) {
         dispatchMain { [weak self] in
             guard let self else { return }
-            guard let player = self.player else {
+            guard seconds.isFinite, let player = self.player, player.currentItem != nil else {
                 completion?()
                 return
             }
-            let position = max(0, seconds)
-            if self.pausedResumePosition != nil {
-                self.pausedResumePosition = self.makeTime(position)
-            }
-            self.recoveryController.reportUserSeek()
-            self.isRecoveryReload = false
-            self.isSeeking = true
-            player.seek(
-                to: self.makeTime(position),
-                toleranceBefore: .zero,
-                toleranceAfter: .zero
-            ) { _ in
-                self.isSeeking = false
-                self.persistence.updateProgress(position)
-                self.persistence.flushNow()
-                self.emitProgress()
-                self.updateNowPlayingPlaybackInfo()
-                completion?()
+            let time = self.makeTime(seconds)
+            if let startSeek = self.queueStartSeek {
+                let seek = QueueStartSeek(time: time) { [weak self] finished in
+                    startSeek.completion(finished)
+                    if finished, let self {
+                        if self.pausedResumePosition != nil {
+                            self.pausedResumePosition = self.makeTime(self.currentTime)
+                        }
+                        self.publishSeekPosition()
+                    }
+                    completion?()
+                }
+                self.queueStartSeek = seek
+                self.seekToQueueStartPosition(seek, on: player)
+            } else {
+                self.startPlaybackSeek(to: time, on: player, completion: completion)
             }
         }
+    }
+
+    private func startPlaybackSeek(
+        to time: CMTime,
+        on player: AVPlayer,
+        replacingItem replacement: AVPlayerItem? = nil,
+        completion: (() -> Void)? = nil
+    ) {
+        let positionBeforeReload = replacement == nil ? playbackSeek?.positionBeforeReload : currentTime
+        cancelPlaybackSeek()
+        let seek = PlaybackSeek(time: time, positionBeforeReload: positionBeforeReload, completion: completion)
+        playbackSeek = seek
+        recoveryController.stopProgressMonitoring()
+        recoveryController.reportUserSeek()
+        isRecoveryReload = false
+        isSeeking = true
+        bufferMismatchFirstSeen = nil
+        endOfStreamTracker.reset()
+
+        if let replacement {
+            player.pause()
+            invalidateNextItemPreload(removeFromQueue: true)
+            removePlayerObservers()
+            guard replaceCurrentItem(replacement, on: player) else {
+                finishPlaybackSeek(id: seek.id, on: player, finished: false)
+                return
+            }
+            playerItem = replacement
+            observe(item: replacement, player: player, generation: playbackGeneration)
+            scheduleNextItemPreload()
+        }
+
+        emit(.playbackClockChanged)
+        let id = seek.id
+        seekWhenReady(to: time, on: player, generation: playbackGeneration, isCurrent: { [weak self] in
+            self?.playbackSeek?.id == id
+        }) { [weak self, weak player] finished in
+            guard let player else { return }
+            self?.finishPlaybackSeek(id: id, on: player, finished: finished)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self, weak player] in
+            guard let self, let player, self.playbackSeek?.id == id else { return }
+            player.currentItem?.cancelPendingSeeks()
+            self.finishPlaybackSeek(id: id, on: player, finished: false)
+        }
+    }
+
+    private func finishPlaybackSeek(id: UUID, on player: AVPlayer, finished: Bool) {
+        guard let seek = playbackSeek, seek.id == id else { return }
+        playbackSeek = nil
+        pendingItemSeek = nil
+        isSeeking = false
+        let actualTime = currentTime
+        let reloadMissedTarget = seek.positionBeforeReload != nil
+            && (!finished || abs(actualTime - seek.time.seconds) > 0.5)
+        if reloadMissedTarget {
+            if wantsPlayback {
+                isRecoveryReload = true
+                recoveryController.triggerRecovery(
+                    currentTime: seek.time,
+                    generation: playbackGeneration,
+                    sourceKind: recoverySourceKind(),
+                    requiresReload: true
+                )
+            } else {
+                pausedResumePosition = seek.time
+            }
+        } else {
+            if pausedResumePosition != nil { pausedResumePosition = makeTime(actualTime) }
+            if wantsPlayback {
+                player.play()
+                recoveryController.startProgressMonitoring(
+                    generation: playbackGeneration,
+                    sourceKind: recoverySourceKind(),
+                    currentTime: player.currentTime()
+                )
+                persistence.startProgressTracking()
+            }
+        }
+        publishSeekPosition()
+        seek.completion?()
+    }
+
+    private func publishSeekPosition() {
+        persistence.updateProgress(currentTime)
+        persistence.flushNow()
+        emit(.playbackClockChanged)
+        emitProgress()
+        updateNowPlayingPlaybackInfo()
+    }
+
+    private func cancelPlaybackSeek() {
+        guard let seek = playbackSeek else { return }
+        playbackSeek = nil
+        pendingItemSeek = nil
+        isSeeking = false
+        if let completion = seek.completion { DispatchQueue.main.async(execute: completion) }
     }
 
     public func setRepeatMode(_ mode: AudioRepeatMode) {
@@ -740,9 +912,12 @@ public final class AudioService: NSObject, @unchecked Sendable {
 
     public func skipToPrevious() {
         cancelCarPlaySelection()
-        let currentTime = player?.currentTime().seconds ?? 0
-        stateQueue.async { [weak self] in
-            self?.queueEngine.skipToPrevious(currentTime: currentTime)
+        dispatchMain { [weak self] in
+            guard let self else { return }
+            let position = self.previousTrackPosition
+            self.stateQueue.async { [weak self] in
+                self?.queueEngine.skipToPrevious(currentTime: position)
+            }
         }
     }
 
@@ -789,6 +964,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
             self.currentSourceKind = nil
             self.currentQueueSong = nil
             self.remoteProjection = nil
+            self.lastSuggestedAlbum = nil
             self.metadata = AudioMetadata()
             self.loadedDuration = nil
             self.playbackState = .idle
@@ -814,6 +990,57 @@ public final class AudioService: NSObject, @unchecked Sendable {
                 bufferedTime: bufferedTime,
                 metadata: remoteProjection?.metadata ?? metadata,
                 queue: queue
+            )
+        }
+    }
+
+    func debugSnapshot() -> AudioDebugSnapshot {
+        dispatchMainSync {
+            let queue = fullState()
+            let context = queue?.contextSongs ?? []
+            let currentId = queue?.currentSongId
+            let recoveryState: String
+            switch recoveryController.state {
+            case .idle: recoveryState = "idle"
+            case .level1(let attempt): recoveryState = "level1 (attempt \(attempt))"
+            case .level2(let attempt): recoveryState = "level2 (attempt \(attempt))"
+            case .gaveUp: recoveryState = "gaveUp"
+            }
+            let displayMetadata = remoteProjection?.metadata ?? metadata
+            return AudioDebugSnapshot(
+                title: displayMetadata.title,
+                artist: displayMetadata.artist,
+                album: displayMetadata.album,
+                isPlaying: playbackState == .playing,
+                currentTime: currentTime,
+                duration: duration,
+                bufferedTime: bufferedTime,
+                sourceKind: currentSourceKind,
+                bufferEmpty: playerItem?.isPlaybackBufferEmpty ?? true,
+                likelyToKeepUp: playerItem?.isPlaybackLikelyToKeepUp ?? false,
+                recoveryState: recoveryState,
+                repeatMode: queue?.loopState.rawValue ?? "off",
+                shuffleEnabled: queue?.isShuffleActive ?? false,
+                queueIndex: queue?.currentIndex ?? 0,
+                queueItemCount: context.count,
+                queue: context.map {
+                    QueueItemInfo(
+                        id: $0.id,
+                        title: $0.title,
+                        artist: $0.artist,
+                        duration: $0.duration,
+                        isCurrent: $0.id == currentId
+                    )
+                },
+                userQueue: (queue?.userQueue ?? []).map {
+                    QueueItemInfo(
+                        id: $0.id,
+                        title: $0.title,
+                        artist: $0.artist,
+                        duration: $0.duration,
+                        isCurrent: $0.id == currentId
+                    )
+                }
             )
         }
     }
@@ -987,13 +1214,13 @@ public final class AudioService: NSObject, @unchecked Sendable {
                     completion(false)
                     return
                 }
-                let currentTime = self.player?.currentTime().seconds ?? 0
+                let position = self.previousTrackPosition
                 self.stateQueue.async {
                     guard self.isRemoteCommandCurrent(generation) else {
                         completion(false)
                         return
                     }
-                    self.queueEngine.skipToPrevious(currentTime: currentTime)
+                    self.queueEngine.skipToPrevious(currentTime: position)
                     completion(true)
                 }
             }
@@ -1333,12 +1560,15 @@ public final class AudioService: NSObject, @unchecked Sendable {
         else { downloadManager.cancelAll() }
     }
 
+    /// Where this service keeps its files.
+    var storageLayout: StorageLayout { storage }
+
     public func storeAudioFile(
         songId: String,
         data: Data,
         contentType: String
     ) throws -> CachedAudioFile {
-        let directory = try AudioCacheUtils.cacheDirectoryURL(createIfNeeded: true)
+        let directory = try AudioCacheUtils.cacheDirectoryURL(createIfNeeded: true, layout: storage)
         let cacheId = AudioCacheUtils.cacheId(for: songId)
         let ext = AudioCacheUtils.fileExtension(for: contentType)
         let fileName = "\(cacheId).\(ext)"
@@ -1361,19 +1591,11 @@ public final class AudioService: NSObject, @unchecked Sendable {
         )
     }
 
+    /// The directories downloaded audio is resolved, deleted and cleared in.
+    /// Only directories this app created: on a Mac never the Electron app's
+    /// `Application Support/Aonsoku/AudioCache` and never `~/Documents`.
     private func audioCacheDirectories() throws -> [URL] {
-        let current = try AudioCacheUtils.cacheDirectoryURL(createIfNeeded: false)
-        var directories = [current]
-        if let applicationSupport = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        ).first {
-            let legacy = applicationSupport
-                .appendingPathComponent("Aonsoku", isDirectory: true)
-                .appendingPathComponent("AudioCache", isDirectory: true)
-            if legacy != current { directories.append(legacy) }
-        }
-        return directories
+        storage.audioManagedDirectories
     }
 
     public func resolveAudioFile(songId: String) throws -> CachedAudioFile? {
@@ -1443,39 +1665,21 @@ public final class AudioService: NSObject, @unchecked Sendable {
         dispatchMain { [weak self] in
             guard let self else { return }
             let clamped = Float(max(0, min(1, value)))
-            let usesPersistentView = !self.isVolumeHUDEnabled
-            let volumeView: MPVolumeView
-            if usesPersistentView, let existing = self.volumeView {
-                volumeView = existing
-            } else {
-                volumeView = MPVolumeView(
-                    frame: CGRect(x: -2000, y: -2000, width: 120, height: 40)
-                )
-                volumeView.alpha = 0.001
-                self.volumeHostView?.addSubview(volumeView)
-                if usesPersistentView { self.volumeView = volumeView }
-            }
-            volumeView.layoutIfNeeded()
-            guard let slider = Self.findSlider(in: volumeView) else {
-                if !usesPersistentView { volumeView.removeFromSuperview() }
-                completion(.failure(AudioServiceError(
-                    code: "volume_control_unavailable",
-                    message: "System volume control is unavailable."
-                )))
-                return
-            }
-            slider.value = clamped
-            slider.sendActions(for: .valueChanged)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                if !usesPersistentView { volumeView.removeFromSuperview() }
-                let actual = self.audioSession.outputVolume
-                self.emit(.systemVolumeChanged(actual))
-                completion(.success(actual))
+            self.volumeControl.set(clamped) { result in
+                switch result {
+                case .success(let actual):
+                    // Where the app owns the volume, the player follows it.
+                    self.applyCurrentReplayGain()
+                    self.emit(.systemVolumeChanged(actual))
+                    completion(.success(actual))
+                case .failure(let error):
+                    completion(.failure(error))
+                }
             }
         }
     }
 
-    public var systemVolume: Float { audioSession.outputVolume }
+    public var systemVolume: Float { volumeControl.volume }
 
     /// Applies ReplayGain to every following load and the current song;
     /// nil turns it off.
@@ -1486,25 +1690,13 @@ public final class AudioService: NSObject, @unchecked Sendable {
 
     public func setVolumeHUDEnabled(_ enabled: Bool) {
         dispatchMain { [weak self] in
-            guard let self else { return }
-            self.isVolumeHUDEnabled = enabled
-            if enabled {
-                self.volumeView?.removeFromSuperview()
-                self.volumeView = nil
-            } else if self.volumeView == nil {
-                let view = MPVolumeView(
-                    frame: CGRect(x: -2000, y: -2000, width: 120, height: 40)
-                )
-                view.alpha = 0.001
-                self.volumeHostView?.addSubview(view)
-                self.volumeView = view
-            }
+            self?.volumeControl.setHUDEnabled(enabled)
         }
     }
 
     public func setLikeActive(_ active: Bool) {
-        dispatchMain {
-            MPRemoteCommandCenter.shared().likeCommand.isActive = active
+        dispatchMain { [weak self] in
+            self?.systemMedia.setLikeActive(active)
         }
     }
 
@@ -1550,7 +1742,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
         kind: String?,
         songId: String?,
         queueSong: QueueSong?,
-        autoplay: Bool
+        autoplay: Bool,
+        startSeek: QueueStartSeek? = nil
     ) -> Bool {
         let resolvedKind = kind ?? "stream"
         let prepared = queueSong.flatMap { song -> PreparedQueueItem? in
@@ -1567,6 +1760,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
         let isSeamlessTransition = prepared != nil
 
         beginPlayerItemTransition()
+        queueStartSeek = startSeek
+        savedRestoreTime = nil
         wantsPlayback = autoplay
         currentSourceURL = url
         currentSourceKind = kind
@@ -1647,6 +1842,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     private func beginPlayerItemTransition() {
+        cancelPlaybackSeek()
         playbackGeneration += 1
         pausedResumePosition = nil
         cacheRepairAttemptedSongIds.removeAll()
@@ -1714,6 +1910,17 @@ public final class AudioService: NSObject, @unchecked Sendable {
         pendingItemSeek?()
     }
 
+    private func seekToQueueStartPosition(_ seek: QueueStartSeek, on player: AVPlayer) {
+        guard queueStartSeek?.id == seek.id else { return }
+        let id = seek.id
+        seekWhenReady(to: seek.time, on: player, generation: playbackGeneration, isCurrent: { [weak self] in
+            self?.queueStartSeek?.id == id
+        }) { [weak self] finished in
+            self?.queueStartSeek = nil
+            seek.completion(finished)
+        }
+    }
+
     private func observe(
         item: AVPlayerItem,
         player: AVPlayer,
@@ -1742,7 +1949,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
                     guard self.recoveryController.isMonitoringProgress else { return }
                     if self.finishExhaustedQueueTail(player: player, item: item) { return }
                     self.recoveryController.triggerRecovery(
-                        currentTime: player.currentTime(),
+                        currentTime: self.queueStartSeek?.time ?? player.currentTime(),
                         generation: generation,
                         sourceKind: self.recoverySourceKind(),
                         requiresReload: true
@@ -1769,6 +1976,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
                     self.cancelTransitionStateSuppression()
                     self.endOfStreamTracker.reset()
                     self.scrobbleBuffer.resumeTracking()
+                    self.donatePlayingAlbum()
                     self.emit(.bufferingChanged(false, requestId: self.currentRequestId))
                     self.emitPlaybackState(.playing)
                 case .paused:
@@ -1846,7 +2054,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         ) { [weak self] _ in
             guard let self else { return }
             guard generation == self.playbackGeneration, item === self.playerItem else { return }
-            guard !self.isSeeking, !self.isRecoveryReload else { return }
+            guard !self.isSeeking, !self.isRecoveryReload, self.queueStartSeek == nil else { return }
             self.persistence.updateProgress(self.currentTime)
             let bufferEmpty = item.isPlaybackBufferEmpty
             if !bufferEmpty {
@@ -1977,10 +2185,11 @@ public final class AudioService: NSObject, @unchecked Sendable {
         }
         player = nil
         playerItem = nil
-        if deactivateSession { try? audioSession.setActive(false) }
+        if deactivateSession { audioSession.deactivate() }
     }
 
     private func removePlayerObservers() {
+        queueStartSeek = nil
         pendingItemSeek = nil
         if let timeObserver, let player { player.removeTimeObserver(timeObserver) }
         timeObserver = nil
@@ -2145,29 +2354,17 @@ public final class AudioService: NSObject, @unchecked Sendable {
                     coverArtId: song.coverArtId
                 )
                 self.loadedDuration = song.duration
-                let usedPreloadedItem = self.installPlayer(
-                    url: resolved.url,
-                    kind: resolved.kind,
-                    songId: song.id,
-                    queueSong: song,
-                    autoplay: autoplay
-                )
-                self.applyReplayGain(song.replayGain)
-                // A paused load is watched once play() is called; without
-                // progress it would be "recovered" into playing by itself.
-                if autoplay {
-                    self.recoveryController.startProgressMonitoring(
-                        generation: self.playbackGeneration,
-                        sourceKind: self.recoverySourceKind(),
-                        currentTime: self.player?.currentTime() ?? .zero
-                    )
-                }
-                if !usedPreloadedItem || !autoplay {
-                    self.emitPlaybackState(autoplay ? .loading : .paused, force: true)
-                }
                 let begin = { [weak self] in
                     guard let self else { return }
-                    if autoplay, self.wantsPlayback {
+                    if self.wantsPlayback {
+                        self.pausedResumePosition = nil
+                        if !self.recoveryController.isMonitoringProgress {
+                            self.recoveryController.startProgressMonitoring(
+                                generation: self.playbackGeneration,
+                                sourceKind: self.recoverySourceKind(),
+                                currentTime: self.makeTime(self.currentTime)
+                            )
+                        }
                         self.player?.play()
                         self.scrobbleBuffer.startTracking(
                             songId: song.id,
@@ -2179,14 +2376,13 @@ public final class AudioService: NSObject, @unchecked Sendable {
                     self.isHandlingQueueEnd = false
                     self.scheduleNextItemPreload()
                 }
-                if let startTime, startTime > 0, let player = self.player {
-                    self.seekWhenReady(
-                        to: self.makeTime(startTime),
-                        on: player,
-                        generation: self.playbackGeneration
-                    ) { [weak self] finished in
+                let startSeek = startTime.flatMap { seconds -> QueueStartSeek? in
+                    guard seconds.isFinite, seconds > 0 else { return nil }
+                    return QueueStartSeek(time: self.makeTime(seconds)) { [weak self] finished in
                         if finished {
                             begin()
+                            self?.emitProgress()
+                            self?.updateNowPlayingPlaybackInfo()
                         } else {
                             self?.isHandlingQueueEnd = false
                             self?.emitPlaybackState(.failed, force: true)
@@ -2196,6 +2392,30 @@ public final class AudioService: NSObject, @unchecked Sendable {
                             )
                         }
                     }
+                }
+                let usedPreloadedItem = self.installPlayer(
+                    url: resolved.url,
+                    kind: resolved.kind,
+                    songId: song.id,
+                    queueSong: song,
+                    autoplay: autoplay,
+                    startSeek: startSeek
+                )
+                self.applyReplayGain(song.replayGain)
+                // A paused load is watched once play() is called; without
+                // progress it would be "recovered" into playing by itself.
+                if autoplay {
+                    self.recoveryController.startProgressMonitoring(
+                        generation: self.playbackGeneration,
+                        sourceKind: self.recoverySourceKind(),
+                        currentTime: self.makeTime(self.currentTime)
+                    )
+                }
+                if !usedPreloadedItem || !autoplay {
+                    self.emitPlaybackState(autoplay ? .loading : .paused, force: true)
+                }
+                if let startSeek, let player = self.player {
+                    self.seekToQueueStartPosition(startSeek, on: player)
                 } else {
                     begin()
                 }
@@ -2226,9 +2446,11 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     private func applyReplayGainScale(_ scale: Double) {
+        // iOS output follows the system volume, so its gain is 1. Where the
+        // app owns the volume (macOS) the player scales by it as well.
         player?.volume = Float(
             max(0, min(scale, Double(Float.greatestFiniteMagnitude)))
-        )
+        ) * volumeControl.playerGain
     }
 
     private func makeQueueSnapshot() -> AudioQueueSnapshot {
@@ -2309,70 +2531,37 @@ public final class AudioService: NSObject, @unchecked Sendable {
         )
     }
 
+    /// Takes over the queue another app left on this device, paused where it
+    /// was, as a relaunch would restore it. Does nothing once a queue is
+    /// active here.
+    @discardableResult
+    func adoptPlaybackState(_ state: PlaybackPersistState) -> Bool {
+        guard !state.contextSongs.isEmpty, !stateQueue.sync(execute: { isQueueActive }) else {
+            return false
+        }
+        do {
+            try persistence.repository.save(state)
+        } catch {
+            NativeLogger.shared.warn(
+                "Failed to save the adopted queue: \(error.localizedDescription)",
+                source: "AudioService"
+            )
+            return false
+        }
+        restorePlaybackState(state)
+        return true
+    }
+
     private func migrateFromLegacyQueueState() -> PlaybackPersistState? {
         guard let json = try? databaseManager.dbPool.read({ db in
             try String.fetchOne(
                 db,
                 sql: "SELECT stateJson FROM queueState WHERE key = 'current'"
             )
-        }),
-              let data = json.data(using: .utf8),
-              let raw = try? JSONSerialization.jsonObject(with: data)
-                as? [String: Any],
-              let contextQueue = raw["contextQueue"] as? [String: Any],
-              let songsArray = contextQueue["songs"] as? [[String: Any]],
-              !songsArray.isEmpty else {
+        }) else {
             return nil
         }
-
-        let songs = songsArray.map(legacySongToQueueSong)
-        let currentIndex = contextQueue["currentIndex"] as? Int ?? 0
-        let userQueue = raw["userQueue"] as? [String: Any]
-        let userSongs = (userQueue?["songs"] as? [[String: Any]] ?? [])
-            .map(legacySongToQueueSong)
-        let originalContextSongs = (
-            raw["originalContextSongs"] as? [[String: Any]] ?? []
-        ).map(legacySongToQueueSong)
-        let originalUserSongs = (
-            raw["originalUserSongs"] as? [[String: Any]] ?? []
-        ).map(legacySongToQueueSong)
-        let playedHistory = (
-            raw["playedUserQueueHistory"] as? [[String: Any]] ?? []
-        ).map(legacySongToQueueSong)
-
-        var sourceId: QueueSourceId?
-        if let source = contextQueue["sourceId"] as? [String: Any],
-           let type = source["type"] as? String,
-           let id = source["id"] as? String {
-            sourceId = QueueSourceId(type: type, id: id)
-        }
-
-        var state = PlaybackPersistState(from: queueEngine, currentTime: 0)
-        state.contextSongs = songs
-        state.currentIndex = currentIndex
-        state.userQueue = userSongs
-        state.originalContextSongs = originalContextSongs
-        state.originalUserSongs = originalUserSongs
-        state.isShuffleActive = raw["isShuffleActive"] as? Bool ?? false
-        state.isInUserQueue = raw["isInUserQueue"] as? Bool ?? false
-        state.shuffleHistory = raw["shuffleHistory"] as? [String] ?? []
-        state.shuffleStartHistory = raw["shuffleStartHistory"] as? [String] ?? []
-        state.playedUserQueueHistory = playedHistory
-        state.sourceId = sourceId
-        state.sourceName = contextQueue["sourceName"] as? String
-        state.loopState = "off"
-        state.currentTime = 0
-        return state
-    }
-
-    private func legacySongToQueueSong(_ dictionary: [String: Any]) -> QueueSong {
-        let id = dictionary["id"] as? String ?? ""
-        var song = dictionary
-        song["streamUrl"] = LibraryMediaReference(songID: id).urlString
-        if song["coverArtId"] == nil, let coverArt = song["coverArt"] as? String {
-            song["coverArtId"] = coverArt
-        }
-        return QueueSong(from: song)
+        return PlaybackPersistState(webQueue: Data(json.utf8))
     }
 
     private func setupPersistence() {
@@ -2472,6 +2661,41 @@ public final class AudioService: NSObject, @unchecked Sendable {
         }
     }
 
+    @MainActor
+    public func playSuggestedAlbum(identifier: String?, shuffle: Bool) async -> Bool {
+        guard SiriAlbumSuggestions.isAvailable,
+              let identifier, let credentials = KeychainManager.retrieve(),
+              let id = SiriAlbumSuggestions.albumID(for: identifier, credentials: credentials),
+              remoteProjection == nil else { return false }
+
+        let selection = await Task.detached { [databaseManager] () -> (String, [QueueSong])? in
+            let preferences = PreferencesManager(db: databaseManager.dbPool)
+            let settings = preferences.getString(SettingsStore.storageKey)?.data(using: .utf8)
+                .flatMap { try? JSONDecoder().decode(AppSettings.self, from: $0) }
+            let useAlbumCover = settings?.playback.useAlbumCoverForSongs ?? false
+            if let cached = try? AlbumRepository(db: databaseManager.dbPool).getWithSongs(id),
+               !cached.songs.isEmpty {
+                return (cached.album.name, cached.songs.map { $0.toQueueSong(useAlbumCoverForSongs: useAlbumCover) })
+            }
+            guard SiriAlbumSuggestions.matchesCurrentAccount(credentials),
+                  let detail = try? await LiveSubsonicAPI().album(id: id) else { return nil }
+            let songs = detail.songs.filter { !$0.id.isEmpty }.map {
+                QueueSong(song: $0, useAlbumCover: useAlbumCover)
+            }
+            return (detail.album.name, songs)
+        }.value
+        guard let (name, songs) = selection, !songs.isEmpty,
+              SiriAlbumSuggestions.matchesCurrentAccount(credentials),
+              remoteProjection == nil else { return false }
+
+        setContextQueue(
+            songs: shuffle ? songs.shuffled() : songs, currentIndex: 0,
+            sourceId: AudioQueueSource(type: "album", id: id), sourceName: name
+        )
+        if shuffle { markAsShuffled(originalSongs: songs) }
+        return true
+    }
+
     private func playPlaylist(id: String, index: Int, shuffle: Bool) {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self,
@@ -2521,28 +2745,19 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     private func configureAudioSession() throws {
-        try audioSession.setCategory(.playback, mode: .default)
+        try audioSession.configure()
     }
 
     private func activateAudioSession() throws {
-        try audioSession.setActive(true)
+        try audioSession.activate()
     }
 
     private func registerAudioSessionObservers() {
-        interruptionObserver = NotificationCenter.default.addObserver(
-            forName: AVAudioSession.interruptionNotification,
-            object: audioSession,
-            queue: .main
-        ) { [weak self] note in self?.handleInterruption(note) }
-        routeObserver = NotificationCenter.default.addObserver(
-            forName: AVAudioSession.routeChangeNotification,
-            object: audioSession,
-            queue: .main
-        ) { [weak self] note in
-            guard let self, self.isInForeground else { return }
-            self.emit(.routeChanged(reason: self.routeChangeReason(from: note)))
-            self.emitCurrentPlaybackState()
-            self.emitProgress()
+        interruptionObservation = audioSession.observeInterruptions {
+            [weak self] event in self?.handleInterruption(event)
+        }
+        routeObservation = audioSession.observeRouteChanges { [weak self] change in
+            self?.handleRouteChange(change)
         }
         coverImageCachedObserver = NotificationCenter.default.addObserver(
             forName: .aonsokuCoverImageCached,
@@ -2554,34 +2769,25 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     private func removeAudioSessionObservers() {
-        if let interruptionObserver {
-            NotificationCenter.default.removeObserver(interruptionObserver)
-        }
-        if let routeObserver { NotificationCenter.default.removeObserver(routeObserver) }
+        interruptionObservation?.cancel()
+        routeObservation?.cancel()
         if let coverImageCachedObserver {
             NotificationCenter.default.removeObserver(coverImageCachedObserver)
         }
-        interruptionObserver = nil
-        routeObserver = nil
+        interruptionObservation = nil
+        routeObservation = nil
         coverImageCachedObserver = nil
     }
 
-    private func handleInterruption(_ notification: Notification) {
-        guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey]
-            as? UInt,
-              let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
-        if type == .began {
+    private func handleInterruption(_ event: AudioInterruptionEvent) {
+        switch event {
+        case .began:
             interruptionResumePolicy.interruptionBegan(
                 wasPlaying: player?.timeControlStatus == .playing
             )
             emit(.interruptionChanged(type: "began", shouldResume: nil))
             pause()
-        } else {
-            let optionsRaw = notification.userInfo?[AVAudioSessionInterruptionOptionKey]
-                as? UInt ?? 0
-            let shouldResume = AVAudioSession.InterruptionOptions(
-                rawValue: optionsRaw
-            ).contains(.shouldResume)
+        case .ended(let shouldResume):
             emit(.interruptionChanged(type: "ended", shouldResume: shouldResume))
             if interruptionResumePolicy.interruptionEnded(
                 shouldResume: shouldResume
@@ -2591,23 +2797,31 @@ public final class AudioService: NSObject, @unchecked Sendable {
         }
     }
 
-    private func routeChangeReason(from notification: Notification) -> String {
-        guard let raw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey]
-            as? UInt,
-              let reason = AVAudioSession.RouteChangeReason(rawValue: raw) else {
-            return "unknown"
+    private func handleRouteChange(_ change: AudioRouteChange) {
+        // iOS pauses AVPlayer by itself when the output it used goes away.
+        // Elsewhere it keeps playing through the next device, so pause here,
+        // whether or not the app is in the foreground.
+        if change.reason == .oldDeviceUnavailable,
+           audioSession.pausesWhenOutputDisappears,
+           wantsPlayback {
+            pause()
         }
-        switch reason {
-        case .unknown: return "unknown"
-        case .newDeviceAvailable: return "newDeviceAvailable"
-        case .oldDeviceUnavailable: return "oldDeviceUnavailable"
-        case .categoryChange: return "categoryChange"
-        case .override: return "override"
-        case .wakeFromSleep: return "wakeFromSleep"
-        case .noSuitableRouteForCategory: return "noSuitableRouteForCategory"
-        case .routeConfigurationChange: return "routeConfigurationChange"
-        @unknown default: return "unknown"
+        if change.leftAirPlay, let player, let playerItem, player.currentItem === playerItem,
+           let url = currentSourceURL, currentSourceKind != "radio", playbackState != .ended,
+           playbackState != .stopped, playbackState != .failed {
+            // An AirPlay item can retain a seekable range that starts partway
+            // through the song. A fresh item opens the source on the local route.
+            let time = queueStartSeek?.time
+                ?? playbackSeek?.time
+                ?? pausedResumePosition
+                ?? makeTime(currentTime)
+            let localItem = makePlayerItem(url: url, kind: currentSourceKind)
+            startPlaybackSeek(to: time, on: player, replacingItem: localItem)
         }
+        guard isInForeground else { return }
+        emit(.routeChanged(reason: change.reason.rawValue))
+        emitCurrentPlaybackState()
+        emitProgress()
     }
 
     private func emitCurrentPlaybackState() {
@@ -2632,102 +2846,83 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     private func registerRemoteCommands() {
-        let center = MPRemoteCommandCenter.shared()
-        addTarget(center.playCommand) { [weak self] _ in
-            guard let self else { return .commandFailed }
-            return self.routeRemoteOrLocal(
-                command: ["type": "play"],
-                local: .play
-            )
+        // One registration at a time, or every command would run twice.
+        commandObservation?.cancel()
+        commandObservation = systemMedia.startReceivingCommands { [weak self] command in
+            guard let self else { return .failed }
+            return self.handleSystemMediaCommand(command)
         }
-        addTarget(center.pauseCommand) { [weak self] _ in
-            guard let self else { return .commandFailed }
-            return self.routeRemoteOrLocal(
-                command: ["type": "pause"],
-                local: .pause
-            )
-        }
-        addTarget(center.togglePlayPauseCommand) { [weak self] _ in
-            guard let self else { return .commandFailed }
-            return self.routeRemoteOrLocal(
+    }
+
+    private func unregisterRemoteCommands() {
+        commandObservation?.cancel()
+        commandObservation = nil
+    }
+
+    /// A media key, Control Center, the Lock Screen or headphones. While
+    /// another device is controlled the command goes to that device.
+    private func handleSystemMediaCommand(
+        _ command: SystemMediaCommand
+    ) -> SystemMediaCommandResult {
+        switch command {
+        case .play:
+            routeRemoteOrLocal(command: ["type": "play"], local: .play)
+        case .pause:
+            routeRemoteOrLocal(command: ["type": "pause"], local: .pause)
+        case .togglePlayPause:
+            routeRemoteOrLocal(
                 command: ["type": "toggle_play_pause"],
                 local: .togglePlayPause
             )
-        }
-        addTarget(center.nextTrackCommand) { [weak self] _ in
-            guard let self else { return .commandFailed }
-            return self.routeRemoteOrLocal(
-                command: ["type": "next"],
-                local: .next
+        case .nextTrack:
+            routeRemoteOrLocal(command: ["type": "next"], local: .next)
+        case .previousTrack:
+            routeRemoteOrLocal(command: ["type": "previous"], local: .previous)
+        case let .changePlaybackPosition(seconds):
+            routeRemoteOrLocal(
+                command: ["type": "seek", "seconds": seconds],
+                local: .seek(seconds)
             )
-        }
-        addTarget(center.previousTrackCommand) { [weak self] _ in
-            guard let self else { return .commandFailed }
-            return self.routeRemoteOrLocal(
-                command: ["type": "previous"],
-                local: .previous
-            )
-        }
-        addTarget(center.changePlaybackPositionCommand) { [weak self] event in
-            guard let event = event as? MPChangePlaybackPositionCommandEvent else {
-                return .commandFailed
-            }
-            guard let self else { return .commandFailed }
-            return self.routeRemoteOrLocal(
-                command: ["type": "seek", "seconds": event.positionTime],
-                local: .seek(event.positionTime)
-            )
-        }
-        addTarget(center.likeCommand) { [weak self] _ in
-            guard let self else { return .commandFailed }
-            return self.routeRemoteOrLocal(
+        case .toggleLike:
+            routeRemoteOrLocal(
                 command: ["type": "toggle_like"],
                 local: .toggleLike
             )
         }
     }
 
-    private func addTarget(
-        _ command: MPRemoteCommand,
-        handler: @escaping (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus
-    ) {
-        command.isEnabled = true
-        let target = command.addTarget(handler: handler)
-        remoteTargets.append((command, target))
-    }
-
-    private func unregisterRemoteCommands() {
-        for (command, target) in remoteTargets { command.removeTarget(target) }
-        remoteTargets.removeAll()
-    }
-
     private func routeRemoteOrLocal(
         command: [String: Any],
         local: AudioCommand
-    ) -> MPRemoteCommandHandlerStatus {
-        if let projection = remoteProjection {
-            guard let targetDeviceId = projection.targetDeviceId,
-                  CoordinationService.shared.sendCommandFromActive(
-                      targetDeviceId: targetDeviceId,
-                      expectedGeneration: projection.expectedGeneration,
-                      command: command
-                  ) else {
-                return .commandFailed
+    ) -> SystemMediaCommandResult {
+        // The system may call from any thread; the projection and the
+        // coordination socket belong to the main one.
+        dispatchMainSync { () -> SystemMediaCommandResult in
+            if let projection = remoteProjection {
+                guard let targetDeviceId = projection.targetDeviceId,
+                      CoordinationService.shared.sendCommandFromActive(
+                          targetDeviceId: targetDeviceId,
+                          expectedGeneration: projection.expectedGeneration,
+                          command: command
+                      ) else {
+                    return .failed
+                }
+                return .success
             }
+            _ = execute(local)
             return .success
         }
-        _ = execute(local)
-        return .success
     }
 
     private func observeSystemVolume() {
-        volumeObservation = audioSession.observe(\.outputVolume, options: [.new]) {
-            [weak self] _, change in
-            guard let volume = change.newValue else { return }
+        volumeControl.startObserving { [weak self] volume in
             self?.emit(.systemVolumeChanged(volume))
         }
     }
 
+    /// Publishes the song, or the controlled device's while another device is
+    /// controlled. Called whenever what the song is may have changed; the
+    /// artwork follows once it is at hand.
     private func updateNowPlayingInfo() {
         nowPlayingRevision += 1
         let revision = nowPlayingRevision
@@ -2738,18 +2933,27 @@ public final class AudioService: NSObject, @unchecked Sendable {
         artworkTask?.cancel()
         artworkTask = nil
 
-        let projection = remoteProjection
-        let displayedMetadata = projection?.metadata ?? metadata
-        var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
-        apply(displayedMetadata.title, forKey: MPMediaItemPropertyTitle, to: &info)
-        apply(displayedMetadata.artist, forKey: MPMediaItemPropertyArtist, to: &info)
-        apply(displayedMetadata.album, forKey: MPMediaItemPropertyAlbumTitle, to: &info)
-        if publishedArtworkSource != displayedMetadata.artworkUrl {
-            info.removeValue(forKey: MPMediaItemPropertyArtwork)
-            removeImmersiveArtwork(from: &info)
+        guard hasNowPlayingContent() else {
+            // An entry without a song would be a blank card, and on a Mac the
+            // app would still be what the media keys address.
+            publishNowPlaying(nil)
+            return
         }
+        let displayedMetadata = remoteProjection?.metadata ?? metadata
+        // The same cover stays up while it is prepared again.
+        let keepsArtwork = publishedArtworkSource == displayedMetadata.artworkUrl
+        var info = SystemNowPlayingInfo(
+            title: displayedMetadata.title,
+            artist: displayedMetadata.artist,
+            album: displayedMetadata.album,
+            duration: nil,
+            elapsed: 0,
+            rate: 0,
+            artwork: keepsArtwork ? nowPlaying?.artwork : nil,
+            animatedArtwork: keepsArtwork ? nowPlaying?.animatedArtwork ?? [:] : [:]
+        )
         applyNowPlayingPlaybackFields(to: &info)
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        publishNowPlaying(info)
 
         if let artworkUrl = displayedMetadata.artworkUrl {
             loadNowPlayingArtwork(
@@ -2760,10 +2964,25 @@ public final class AudioService: NSObject, @unchecked Sendable {
         }
     }
 
+    /// Whether there is a song to show: the loaded one, the one a restored
+    /// queue is paused on (it has its metadata but no player yet), or the one
+    /// the controlled device plays.
+    private func hasNowPlayingContent() -> Bool {
+        let displayed = remoteProjection?.metadata ?? metadata
+        let hasText = [displayed.title, displayed.artist, displayed.album]
+            .contains { !($0 ?? "").isEmpty }
+        return hasText || (remoteProjection == nil && player != nil)
+    }
+
+    /// Brings the entry's position, duration and state up to date after a
+    /// state change, a seek or the end of a song. It never creates an entry:
+    /// the song's own update does, and a card with only a position is blank.
     private func updateNowPlayingPlaybackInfo() {
-        var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
-        applyNowPlayingPlaybackFields(to: &info)
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        dispatchMain { [weak self] in
+            guard let self, var info = self.nowPlaying else { return }
+            self.applyNowPlayingPlaybackFields(to: &info)
+            self.publishNowPlaying(info)
+        }
     }
 
     private func handleCoverImageCached(_ notification: Notification) {
@@ -2772,7 +2991,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         ] as? String,
               cachedCoverArtId == currentNowPlayingCoverArtId(),
               (remoteProjection?.metadata ?? metadata).artworkUrl != nil,
-              MPNowPlayingInfoCenter.default().nowPlayingInfo != nil else {
+              nowPlaying != nil else {
             return
         }
         updateNowPlayingInfo()
@@ -2795,7 +3014,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         _ urlString: String, coverArtId: String?, revision: Int
     ) {
         let needsOriginal = LockScreenArtworkSettings.shared.value.immersiveEnabled || LockScreenArtworkDemand.shared.requested
-        let cache = ImageCacheManager(db: databaseManager.dbPool)
+        let cache = ImageCacheManager(db: databaseManager.dbPool, storage: storage)
         let publication = coverArtId.map { cache.publicationToken(for: $0) }
         let client = artworkClient
         artworkTask = Task.detached { [weak self] in
@@ -2826,42 +3045,17 @@ public final class AudioService: NSObject, @unchecked Sendable {
         }
     }
 
-    private func removeImmersiveArtwork(from info: inout [String: Any]) {
-        // Older SDKs still build a fully functional static-artwork player.
-        #if compiler(>=6.2)
-            if #available(iOS 26.0, *) {
-                info.removeValue(forKey: MPNowPlayingInfoProperty3x4AnimatedArtwork)
-                info.removeValue(forKey: MPNowPlayingInfoProperty1x1AnimatedArtwork)
-            }
-        #endif
-    }
-
     private func logNowPlayingArtworkDiagnostics(_ phase: String) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            let info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
-            var supported: [String] = []
-            var tallInstalled = false
-            var squareInstalled = false
-            var compiled = false
-            #if compiler(>=6.2)
-                compiled = true
-                if #available(iOS 26.0, *) {
-                    supported = MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys
-                    tallInstalled = info[MPNowPlayingInfoProperty3x4AnimatedArtwork] != nil
-                    squareInstalled = info[MPNowPlayingInfoProperty1x1AnimatedArtwork] != nil
-                }
-            #endif
-            let orientations = UIApplication.shared.connectedScenes.compactMap {
-                ($0 as? UIWindowScene)?.interfaceOrientation.rawValue
-            }
+            let info = self.nowPlaying
             NativeLogger.shared.info(
-                "diagnostics phase=\(phase) os=\(UIDevice.current.systemVersion) "
-                    + "idiom=\(UIDevice.current.userInterfaceIdiom.rawValue) sdk=\(Bundle.main.object(forInfoDictionaryKey: "DTSDKName") ?? "unknown") "
-                    + "compiledAnimated=\(compiled) supportedKeys=\(supported) orientations=\(orientations) "
-                    + "appState=\(UIApplication.shared.applicationState.rawValue) lowPower=\(ProcessInfo.processInfo.isLowPowerModeEnabled) "
-                    + "thermal=\(ProcessInfo.processInfo.thermalState.rawValue) reduceMotion=\(UIAccessibility.isReduceMotionEnabled) "
-                    + "revision=\(self.nowPlayingRevision) staticInstalled=\(info[MPMediaItemPropertyArtwork] != nil) tallInstalled=\(tallInstalled) squareInstalled=\(squareInstalled)",
+                "diagnostics phase=\(phase) \(PlatformApplication.artworkDiagnostics) "
+                    + "supported=\(self.systemMedia.supportedAnimatedArtwork) "
+                    + "lowPower=\(ProcessInfo.processInfo.isLowPowerModeEnabled) "
+                    + "thermal=\(ProcessInfo.processInfo.thermalState.rawValue) "
+                    + "revision=\(self.nowPlayingRevision) staticInstalled=\(info?.artwork != nil) "
+                    + "tallInstalled=\(info?.animatedArtwork[.tall] != nil) squareInstalled=\(info?.animatedArtwork[.square] != nil)",
                 source: "NowPlayingArtwork"
             )
         }
@@ -2871,17 +3065,20 @@ public final class AudioService: NSObject, @unchecked Sendable {
         _ image: CGImage, data: Data, source: String, revision: Int, originalReady: Bool
     ) {
         let sourceDimensions = CoverImageQuality.dimensions(data)
-        let staticImage = UIImage(cgImage: image)
-        let artwork = MPMediaItemArtwork(boundsSize: staticImage.size) { _ in staticImage }
+        let staticImage = PlatformImage.make(cgImage: image)
         DispatchQueue.main.async { [weak self] in
             guard let self, self.nowPlayingRevision == revision,
-                var info = MPNowPlayingInfoCenter.default().nowPlayingInfo
+                var info = self.nowPlaying
             else { return }
-            info[MPMediaItemPropertyArtwork] = artwork
-            if !originalReady { self.removeImmersiveArtwork(from: &info) }
+            info.artwork = staticImage
+            if !originalReady { info.animatedArtwork = [:] }
             self.publishedArtworkSource = source
             self.publishedArtworkOriginalReady = originalReady
-            MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+            // The entry went out before the artwork was at hand. Bring its
+            // position and state up to date as well, or the system would jump
+            // back to where the song was when the entry was published.
+            self.applyNowPlayingPlaybackFields(to: &info)
+            self.publishNowPlaying(info)
             self.logNowPlayingArtworkDiagnostics("ordinary-published")
             for format in ["1:1", "3:4"] {
                 LockScreenArtworkDiagnostics.shared.update(format,
@@ -2893,22 +3090,12 @@ public final class AudioService: NSObject, @unchecked Sendable {
 
             let options = LockScreenArtworkSettings.shared.value
             guard options.immersiveEnabled || LockScreenArtworkDemand.shared.requested else { return }
-            var variants: [(LockScreenArtworkFormat, String)] = []
-            #if compiler(>=6.2)
-                if #available(iOS 26.0, *) {
-                    let keys = MPNowPlayingInfoCenter.supportedAnimatedArtworkKeys
-                    if keys.contains(MPNowPlayingInfoProperty3x4AnimatedArtwork) {
-                        variants.append((.tall, MPNowPlayingInfoProperty3x4AnimatedArtwork))
-                    }
-                    if keys.contains(MPNowPlayingInfoProperty1x1AnimatedArtwork) {
-                        variants.append((.square, MPNowPlayingInfoProperty1x1AnimatedArtwork))
-                    }
-                }
-            #endif
-            if variants.isEmpty && LockScreenArtworkDemand.shared.requested { variants = [(.square, "")] }
+            var variants: [(LockScreenArtworkFormat, SystemAnimatedArtwork.Shape?)] =
+                self.systemMedia.supportedAnimatedArtwork.map { ($0 == .tall ? .tall : .square, $0) }
+            if variants.isEmpty && LockScreenArtworkDemand.shared.requested { variants = [(.square, nil)] }
             if !options.immersiveEnabled, let preferred = variants.first { variants = [preferred] }
-            let observations = variants.map { format, key in
-                (format, key, LockScreenArtworkRequests.shared.target(portrait: !format.isSquare))
+            let observations = variants.map { format, shape in
+                (format, shape, LockScreenArtworkRequests.shared.target(portrait: !format.isSquare))
             }
             let budget = LockScreenArtworkRequests.budgetBytes
             let locked = options.immersiveEnabled
@@ -2919,8 +3106,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
                     DispatchQueue.main.async {
                         guard self.nowPlayingRevision == revision else { return }
                         for asset in assets {
-                            let key = observations.first { $0.0.label == asset.format.label }?.1 ?? ""
-                            self.deliverImmersiveArtwork(asset, key: key, revision: revision)
+                            let shape = observations.first { $0.0.label == asset.format.label }?.1
+                            self.deliverImmersiveArtwork(asset, shape: shape, revision: revision)
                         }
                     }
                     // Cache restoration/publication is independent of generation policy.
@@ -2929,8 +3116,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
                     // Only the lock-screen producer may request an upgraded format.
                     if !locked && assets.contains(where: { !$0.motion }) && (assets.contains(where: { $0.motion && $0.backend != "camera" }) || !LockScreenArtworkDemand.shared.dynamicRequested) { return }
                     let existing = !locked ? assets.max(by: { ($0.motion ? 1 : 0) < ($1.motion ? 1 : 0) }) : nil
-                    let jobs = existing.map { asset in [(asset.format, observations.first { $0.0.label == asset.format.label }?.1 ?? "", (size: CGSize(width: asset.format.width, height: asset.format.height), origin: "reused-existing-video"))] } ?? observations
-                    for (format, key, target) in jobs {
+                    let jobs = existing.map { asset in [(asset.format, observations.first { $0.0.label == asset.format.label }?.1, (size: CGSize(width: asset.format.width, height: asset.format.height), origin: "reused-existing-video"))] } ?? observations
+                    for (format, shape, target) in jobs {
                         guard current() else { continue }
                         guard let plan = LockScreenArtworkResolution.plan(source: sourceSize,
                             target: target.size, portrait: !format.isSquare, budgetBytes: budget) else {
@@ -2946,91 +3133,89 @@ public final class AudioService: NSObject, @unchecked Sendable {
                             ["targetOrigin": target.origin, "targetPixels": "\(target.size.width)×\(target.size.height)",
                              "outputPixels": "\(plan.format.width)×\(plan.format.height)", "resolutionReason": plan.reason,
                              "decodedPixels": "\(decoded.width)×\(decoded.height)", "algorithm": "minimal-extension-v2"])
-                        self.prepareImmersiveArtwork(decoded, data: data, format: plan.format, key: key, revision: revision, existing: assets, allowLegacyReuse: !locked, consumerMotion: !locked || format.label == observations.first?.0.label)
+                        self.prepareImmersiveArtwork(decoded, data: data, format: plan.format, shape: shape, revision: revision, existing: assets, allowLegacyReuse: !locked, consumerMotion: !locked || format.label == observations.first?.0.label)
                     }
                 }
             }
         }
     }
 
-    private func deliverImmersiveArtwork(_ asset: LockScreenArtworkAsset, key: String, revision: Int) {
+    private func deliverImmersiveArtwork(
+        _ asset: LockScreenArtworkAsset, shape: SystemAnimatedArtwork.Shape?, revision: Int
+    ) {
         guard nowPlayingRevision == revision else { return }
         let stage = asset.motion ? (asset.backend == "camera" ? 1 : 2) : 0
         dynamicCoverRegistry.publish(asset, format: asset.format.consumerFormat, rank: stage)
         NotificationCenter.default.post(name: .aonsokuDynamicArtworkChanged, object: self)
         let options = LockScreenArtworkSettings.shared.value
-        guard options.immersiveEnabled, !asset.motion || (options.dynamicEnabled && LockScreenArtworkMotionPolicy.shared.allowsPlayback), !key.isEmpty else { return }
+        guard options.immersiveEnabled, !asset.motion || (options.dynamicEnabled && LockScreenArtworkMotionPolicy.shared.allowsPlayback), let shape else { return }
         let stageKey = "\(revision)-\(asset.format.label)"
         guard stage >= (artworkPublishedStages[stageKey] ?? -1) else { return }
         artworkPublishedStages[stageKey] = stage
-        #if compiler(>=6.2)
-            if #available(iOS 26.0, *), var info = MPNowPlayingInfoCenter.default().nowPlayingInfo {
-                    let preview = UIImage(cgImage: asset.preview)
-                    let animated = MPMediaItemAnimatedArtwork(
-                        artworkID: asset.id,
-                        previewImageRequestHandler: { size, completion in
-                            NativeLogger.shared.info(
-                                "\(asset.format.label) preview requested revision=\(revision) size=\(size) returning=\(preview.size)",
-                                source: "NowPlayingArtwork")
-                            completion(preview)
-                            DispatchQueue.main.async {
-                                LockScreenArtworkRequests.shared.record(format: asset.format, size: size, kind: "preview")
-                            }
-                        },
-                        videoAssetFileURLRequestHandler: { size, completion in
-                            let started = Date()
-                            DispatchQueue.main.async {
-                                LockScreenArtworkRequests.shared.record(format: asset.format, size: size, kind: "video")
-                            }
-                            NativeLogger.shared.info(
-                                "\(asset.format.label) video requested revision=\(revision) size=\(size)",
-                                source: "NowPlayingArtwork")
-                            asset.requestVideo { url in
-                                if url == nil {
-                                    NativeLogger.shared.warn(
-                                        "\(asset.format.label) video unavailable; using system fallback",
-                                        source: "NowPlayingArtwork")
-                                }
-                                let bytes =
-                                    url.flatMap {
-                                        try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize
-                                    } ?? 0
-                                NativeLogger.shared.info(
-                                    "\(asset.format.label) video returned revision=\(revision) local=\(url?.isFileURL ?? false) bytes=\(bytes) elapsedMs=\(Int(Date().timeIntervalSince(started) * 1000))",
-                                    source: "NowPlayingArtwork")
-                                LockScreenArtworkDiagnostics.shared.update(asset.format.label,
-                                    ["systemVideo": url == nil ? "unavailable" : "delivered",
-                                     "systemBackend": asset.backend, "bytes": "\(bytes)",
-                                     "requestMs": "\(Int(Date().timeIntervalSince(started) * 1000)) ms"])
-                                completion(url)
-                            }
-                        }
-                    )
-                    info[key] = animated
-                    LockScreenArtworkDiagnostics.shared.update(asset.format.label,
-                        ["publishedRevision": "\(revision)", "publishedBackend": asset.backend,
-                         "publishedMode": asset.motion ? "motion" : "static",
-                         "publishedReason": asset.analysisReason ?? "disk-cache",
-                         "motionAmplitude": "\(asset.parameters.amplitude)×",
-                         "motionSpeed": "\(asset.parameters.speed)×",
-                         "loopDuration": "\(asset.motion ? asset.parameters.duration : 2) s",
-                         "asset": String(asset.id.prefix(45))])
-                    MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        guard var info = nowPlaying else { return }
+        info.animatedArtwork[shape] = SystemAnimatedArtwork(
+            id: asset.id,
+            preview: PlatformImage.make(cgImage: asset.preview),
+            onPreviewRequest: { size in
+                NativeLogger.shared.info(
+                    "\(asset.format.label) preview requested revision=\(revision) size=\(size)",
+                    source: "NowPlayingArtwork")
+                DispatchQueue.main.async {
+                    LockScreenArtworkRequests.shared.record(format: asset.format, size: size, kind: "preview")
+                }
+            },
+            requestVideo: { size, completion in
+                let started = Date()
+                DispatchQueue.main.async {
+                    LockScreenArtworkRequests.shared.record(format: asset.format, size: size, kind: "video")
+                }
+                NativeLogger.shared.info(
+                    "\(asset.format.label) video requested revision=\(revision) size=\(size)",
+                    source: "NowPlayingArtwork")
+                asset.requestVideo { url in
+                    if url == nil {
+                        NativeLogger.shared.warn(
+                            "\(asset.format.label) video unavailable; using system fallback",
+                            source: "NowPlayingArtwork")
+                    }
+                    let bytes =
+                        url.flatMap {
+                            try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize
+                        } ?? 0
                     NativeLogger.shared.info(
-                        "\(asset.format.label) artwork published revision=\(revision)",
+                        "\(asset.format.label) video returned revision=\(revision) local=\(url?.isFileURL ?? false) bytes=\(bytes) elapsedMs=\(Int(Date().timeIntervalSince(started) * 1000))",
                         source: "NowPlayingArtwork")
-                    NativeLogger.shared.info("backend=\(asset.backend) motion=\(asset.motion) analysis=\(asset.analysisReason ?? "cached")", source: "NowPlayingArtwork")
-                    self.logNowPlayingArtworkDiagnostics("\(asset.format.label)-published")
+                    LockScreenArtworkDiagnostics.shared.update(asset.format.label,
+                        ["systemVideo": url == nil ? "unavailable" : "delivered",
+                         "systemBackend": asset.backend, "bytes": "\(bytes)",
+                         "requestMs": "\(Int(Date().timeIntervalSince(started) * 1000)) ms"])
+                    completion(url)
+                }
             }
-        #endif
+        )
+        LockScreenArtworkDiagnostics.shared.update(asset.format.label,
+            ["publishedRevision": "\(revision)", "publishedBackend": asset.backend,
+             "publishedMode": asset.motion ? "motion" : "static",
+             "publishedReason": asset.analysisReason ?? "disk-cache",
+             "motionAmplitude": "\(asset.parameters.amplitude)×",
+             "motionSpeed": "\(asset.parameters.speed)×",
+             "loopDuration": "\(asset.motion ? asset.parameters.duration : 2) s",
+             "asset": String(asset.id.prefix(45))])
+        applyNowPlayingPlaybackFields(to: &info)
+        publishNowPlaying(info)
+        NativeLogger.shared.info(
+            "\(asset.format.label) artwork published revision=\(revision)",
+            source: "NowPlayingArtwork")
+        NativeLogger.shared.info("backend=\(asset.backend) motion=\(asset.motion) analysis=\(asset.analysisReason ?? "cached")", source: "NowPlayingArtwork")
+        logNowPlayingArtworkDiagnostics("\(asset.format.label)-published")
     }
 
     private func prepareImmersiveArtwork(
-        _ image: CGImage, data: Data, format: LockScreenArtworkFormat, key: String, revision: Int, existing: [LockScreenArtworkAsset], allowLegacyReuse: Bool, consumerMotion: Bool
+        _ image: CGImage, data: Data, format: LockScreenArtworkFormat, shape: SystemAnimatedArtwork.Shape?, revision: Int, existing: [LockScreenArtworkAsset], allowLegacyReuse: Bool, consumerMotion: Bool
     ) {
         let prepared: (LockScreenArtworkAsset?) -> Void = { [weak self] asset in
             guard let asset else { return }
-            DispatchQueue.main.async { self?.deliverImmersiveArtwork(asset, key: key, revision: revision) }
+            DispatchQueue.main.async { self?.deliverImmersiveArtwork(asset, shape: shape, revision: revision) }
         }
             let reusableDepth = allowLegacyReuse ? existing.first(where: { $0.motion && $0.backend != "camera" && $0.format.label == format.label }) : nil
             let options = LockScreenArtworkSettings.shared.value
@@ -3096,46 +3281,44 @@ public final class AudioService: NSObject, @unchecked Sendable {
         nowPlayingRevision += 1
         artworkTask?.cancel()
         artworkTask = nil
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        publishNowPlaying(nil)
     }
 
-    private func apply(
-        _ value: String?,
-        forKey key: String,
-        to info: inout [String: Any]
-    ) {
-        guard let value, !value.isEmpty else {
-            info.removeValue(forKey: key)
-            return
-        }
-        info[key] = value
+    /// Hands the entry to the system and remembers what it was told. Main
+    /// thread only.
+    private func publishNowPlaying(_ info: SystemNowPlayingInfo?) {
+        // Nothing was published, so there is nothing to withdraw.
+        if info == nil, nowPlaying == nil { return }
+        nowPlaying = info
+        systemMedia.publish(
+            info,
+            state: info == nil ? .stopped : systemPlaybackState()
+        )
     }
 
-    private func applyNowPlayingPlaybackFields(to info: inout [String: Any]) {
+    /// What the system is told about playback: the controlled device's while
+    /// another one is controlled, otherwise this device's intent, so an
+    /// automatic load or recovery still reads as playing.
+    private func systemPlaybackState() -> SystemPlaybackState {
         if let projection = remoteProjection {
-            MPNowPlayingInfoCenter.default().playbackState =
-                projection.isPlaying ? .playing : .paused
-            if projection.duration > 0 {
-                info[MPMediaItemPropertyPlaybackDuration] = projection.duration
-            } else {
-                info.removeValue(forKey: MPMediaItemPropertyPlaybackDuration)
-            }
-            info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = projection.position
-            info[MPNowPlayingInfoPropertyPlaybackRate] = projection.isPlaying ? 1.0 : 0.0
-            info[MPNowPlayingInfoPropertyDefaultPlaybackRate] = 1.0
+            return projection.isPlaying ? .playing : .paused
+        }
+        return wantsPlayback ? .playing : .paused
+    }
+
+    private func applyNowPlayingPlaybackFields(
+        to info: inout SystemNowPlayingInfo
+    ) {
+        if let projection = remoteProjection {
+            info.duration = projection.duration > 0 ? projection.duration : nil
+            info.elapsed = projection.position
+            info.rate = projection.isPlaying ? 1 : 0
             return
         }
 
-        if duration > 0 {
-            info[MPMediaItemPropertyPlaybackDuration] = duration
-        } else {
-            info.removeValue(forKey: MPMediaItemPropertyPlaybackDuration)
-        }
-        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = currentTime
-        let isPlaying = wantsPlayback
-        MPNowPlayingInfoCenter.default().playbackState = isPlaying ? .playing : .paused
-        info[MPNowPlayingInfoPropertyPlaybackRate] = player?.timeControlStatus == .playing ? 1.0 : 0.0
-        info[MPNowPlayingInfoPropertyDefaultPlaybackRate] = 1.0
+        info.duration = duration > 0 ? duration : nil
+        info.elapsed = currentTime
+        info.rate = player?.timeControlStatus == .playing ? 1 : 0
     }
 
     private func emitPlaybackState(
@@ -3156,6 +3339,22 @@ public final class AudioService: NSObject, @unchecked Sendable {
         updateNowPlayingPlaybackInfo()
         publishStateUpdate()
         NotificationCenter.default.post(name: .aonsokuAudioStateDidChange, object: self)
+    }
+
+    private func donatePlayingAlbum() {
+        guard SiriAlbumSuggestions.isAvailable, remoteProjection == nil else { return }
+        guard let song = currentQueueSong, let albumID = song.albumId, !albumID.isEmpty else {
+            lastSuggestedAlbum = nil
+            return
+        }
+        guard lastSuggestedAlbum != albumID, let credentials = KeychainManager.retrieve() else { return }
+        lastSuggestedAlbum = albumID
+        let startedAt = Date()
+        Task.detached(priority: .utility) { [databaseManager, storage] in
+            await SiriAlbumSuggestions.donate(
+                song: song, startedAt: startedAt, credentials: credentials, db: databaseManager, storage: storage
+            )
+        }
     }
 
     private func emitProgress() {
@@ -3214,9 +3413,45 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     private var currentTime: Double {
+        // A freshly installed item reports zero while it seeks to the queue's
+        // start position. Publish that position from the first loading update.
+        if let seek = queueStartSeek { return seek.time.seconds }
+        if let position = playbackSeek?.positionBeforeReload { return position }
+        // A reload replaces the player's item, and a player reports the time
+        // of the item it holds: zero until the saved position is sought. The
+        // song has not moved, so keep reporting (and saving) where recovery
+        // is about to seek to. A Mac recovers the moment it wakes, which makes
+        // sleeping or quitting in this window an ordinary thing to do.
+        if isRecoveryReload,
+           let resume = recoveryController.resumePosition?.seconds,
+           resume.isFinite, resume >= 0 {
+            return resume
+        }
         guard let player else { return savedRestoreTime ?? 0 }
         let seconds = player.currentTime().seconds
         return seconds.isFinite && seconds >= 0 ? seconds : 0
+    }
+
+    private var previousTrackPosition: Double {
+        // A new or recovering item can report zero while it seeks to the song's position.
+        queueStartSeek?.time.seconds
+            ?? playbackSeek?.time.seconds
+            ?? pausedResumePosition?.seconds
+            ?? currentTime
+    }
+
+    /// The in-app scrubber and lyrics follow the audible output. The media
+    /// position used for seeks, persistence and handoff stays on the item timeline.
+    func presentationClock() -> PlaybackClock? {
+        guard let player else {
+            guard isQueueActive else { return nil }
+            return PlaybackClock(position: currentTime, duration: duration, rate: 0)
+        }
+        let rate = player.timeControlStatus == .playing && queueStartSeek == nil && !isSeeking && !isRecoveryReload
+            ? Double(player.rate) : 0
+        let latency = rate > 0 ? audioSession.airPlayOutputLatency : 0
+        let delay = latency.isFinite && latency > 0 ? latency * rate : 0
+        return PlaybackClock(position: currentTime - delay, duration: duration, rate: rate)
     }
 
     private var duration: Double {
@@ -3499,7 +3734,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         // Multiple status/end callbacks for the rejected item must neither
         // consume another retry nor advance the logical queue.
         if rejectedCachedPlayerItem === item { return true }
-        let position = recoveryController.resumePosition ?? item.currentTime()
+        let position = queueStartSeek?.time ?? recoveryController.resumePosition ?? item.currentTime()
         player.pause()
         pendingItemSeek = nil
         isRecoveryReload = false
@@ -3582,11 +3817,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
     private func dispatchMainSync<Result>(_ work: () -> Result) -> Result {
         if Thread.isMainThread { return work() }
         return DispatchQueue.main.sync(execute: work)
-    }
-
-    private static func findSlider(in view: UIView) -> UISlider? {
-        if let slider = view as? UISlider { return slider }
-        return view.subviews.lazy.compactMap(findSlider(in:)).first
     }
 
     private static func orderedUnique(_ values: [String]) -> [String] {
@@ -3727,25 +3957,15 @@ extension AudioService: NativeQueueEngineDelegate {
         seekToStart song: QueueSong
     ) {
         dispatchMain { [weak self] in
-            guard let self, let player = self.player else { return }
+            guard let self else { return }
             self.isHandlingQueueEnd = false
-            if !self.wantsPlayback {
+            if self.player == nil {
+                guard self.isQueueActive else { return }
+                self.savedRestoreTime = nil
+                self.pausedResumePosition = nil
+                self.publishSeekPosition()
+            } else {
                 self.seek(to: 0)
-                return
-            }
-            let generation = self.playbackGeneration
-            player.seek(to: .zero) { [weak self, weak player] _ in
-                self?.dispatchMain {
-                    guard let self, let player,
-                          generation == self.playbackGeneration,
-                          player === self.player, self.wantsPlayback else { return }
-                    player.play()
-                    self.recoveryController.startProgressMonitoring(
-                        generation: generation,
-                        sourceKind: self.recoverySourceKind(),
-                        currentTime: player.currentTime()
-                    )
-                }
             }
         }
     }
@@ -4062,7 +4282,7 @@ extension AudioService {
         precondition(Thread.isMainThread)
         let isPlaying = player?.timeControlStatus == .playing
         let isRemote = remoteProjection != nil
-        let currentTime = player == nil ? (savedRestoreTime ?? 0) : CMTimeGetSeconds(player?.currentTime() ?? .zero)
+        let currentTime = self.currentTime
         stateQueue.async {
             let engine = self.queueEngine
             let revision = self.queueRevision

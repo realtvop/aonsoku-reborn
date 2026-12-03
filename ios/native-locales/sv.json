@@ -18,7 +18,16 @@
     },
     "sort": {
       "label": "Sortera",
-      "order": "Ordning"
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "Nyast först",
+      "oldestFirst": "Äldst först",
+      "recentlyChanged": "Nyligen ändrade"
+    },
+    "library": {
+      "layout": "Layout",
+      "grid": "Rutnät",
+      "index": "Bokstavsindex"
     },
     "songs": {
       "empty": "Inga sånger"
@@ -27,10 +36,14 @@
       "empty": "Inga artister",
       "search": "Sök artister…"
     },
+    "album": {
+      "moreFromArtist": "Mer från {{name}}"
+    },
     "artist": {
       "latestRelease": "Senaste utgåvan"
     },
     "favorites": {
+      "playlistTitle": "Favoritlåtar",
       "noAlbums": "Inga favoritalbum än",
       "noArtists": "Inga favoritartister än"
     },
@@ -74,6 +87,155 @@
       },
       "erase": "Radera och fortsätt",
       "keep": "Behåll bibliotek"
+    },
+    "mac": {
+      "navigation": {
+        "forward": "Framåt"
+      },
+      "account": {
+        "menu": "Account",
+        "refreshStatus": "Uppdatera status",
+        "signOut": "Logga ut…"
+      },
+      "login": {
+        "passwordPlaceholder": "Ditt lösenord"
+      },
+      "sidebar": {
+        "edit": "Redigera",
+        "done": "Klar",
+        "allPlaylists": "Alla spellistor"
+      },
+      "player": {
+        "showNowPlaying": "Visa Spelas nu",
+        "hideNowPlaying": "Göm Spelas nu",
+        "airPlay": "AirPlay and Outputs"
+      },
+      "queue": {
+        "removeFromHistory": "Remove from History"
+      },
+      "menu": {
+        "about": "Om Aonsoku",
+        "newPlaylist": "Ny spellista",
+        "seekForward": "Framåt 10 sekunder",
+        "seekBackward": "Bakåt 10 sekunder",
+        "increaseVolume": "Höj volymen",
+        "decreaseVolume": "Sänk volymen",
+        "repeatOff": "Av",
+        "repeatAll": "Alla",
+        "repeatOne": "En",
+        "goToCurrentSong": "Gå till aktuell låt",
+        "sleepTimer": "Insomningstimer",
+        "sleepTimerMinutes": "{{count}} minuter",
+        "sleepTimerEndOfSong": "När aktuell låt slutar",
+        "sleepTimerCancel": "Avbryt timer",
+        "settings": "Inställningar…",
+        "website": "Aonsoku på GitHub",
+        "debug": "Native Player Debug…"
+      },
+      "debug": {
+        "title": "Native Player Debug",
+        "playback": "Playback",
+        "info": "Info",
+        "logs": "Logs",
+        "nowPlaying": "Now Playing",
+        "track": "Track",
+        "time": "Time",
+        "buffered": "Buffered",
+        "mode": "Mode",
+        "context": "Context Queue",
+        "idle": "Nothing playing",
+        "buffer": "Buffer",
+        "status": "Status",
+        "recovery": "Recovery",
+        "connection": "Connection",
+        "user": "User",
+        "auth": "Authentication",
+        "serverType": "Server Type",
+        "noCredentials": "No credentials",
+        "system": "System",
+        "memory": "Memory",
+        "version": "Version",
+        "sources": "Sources",
+        "filter": "Filter",
+        "copy": "Copy",
+        "level": "Level",
+        "source": "Source",
+        "message": "Message"
+      },
+      "desktopImport": {
+        "title": "Import downloads from Aonsoku Desktop…",
+        "footer": "Copies the songs you downloaded in Aonsoku Desktop so they also play offline here. Aonsoku Desktop's own files are only read and are never changed or removed.",
+        "scanning": "Looking for downloads…",
+        "preparing": "Preparing…",
+        "found_one": "{{count}} downloaded song · {{size}}",
+        "found_other": "{{count}} downloaded songs · {{size}}",
+        "upToDate": "All of them are already on this Mac.",
+        "newCount_one": "{{count}} is not on this Mac yet.",
+        "newCount_other": "{{count}} are not on this Mac yet.",
+        "skipped_one": "{{count}} entry can't be imported.",
+        "skipped_other": "{{count}} entries can't be imported.",
+        "import": "Import",
+        "checkAgain": "Check Again",
+        "tryAgain": "Try Again",
+        "choose": "Choose Folder…",
+        "chooseMessage": "Choose Aonsoku Desktop's data folder. It is usually named Aonsoku, in Library ▸ Application Support.",
+        "choosePrompt": "Choose",
+        "unreadable": "Aonsoku can't open Aonsoku Desktop's folder. Choose it to import its downloads.",
+        "empty": "No downloaded songs were found in this folder.",
+        "progress": "{{completed}} of {{total}} songs · {{size}}",
+        "result": {
+          "imported_one": "Imported {{count}} song.",
+          "imported_other": "Imported {{count}} songs.",
+          "alreadyHere_one": "{{count}} song was already on this Mac.",
+          "alreadyHere_other": "{{count}} songs were already on this Mac.",
+          "failed_one": "{{count}} song couldn't be imported.",
+          "failed_other": "{{count}} songs couldn't be imported.",
+          "diskFull": "The disk is full.",
+          "cancelled": "Import cancelled.",
+          "nothing": "There was nothing to import."
+        },
+        "error": {
+          "unavailable": "Importing downloads isn't available on this device.",
+          "sameFolder": "That folder holds this app's own downloads. Choose Aonsoku Desktop's folder instead.",
+          "space": "Not enough free space: {{needed}} needed, {{available}} available.",
+          "storage": "Aonsoku can't use its own storage right now."
+        }
+      },
+      "desktopMigration": {
+        "title": "Flytta data från Aonsoku Desktop?",
+        "message": "Det finns data från Aonsoku Desktop på den här Macen. Kopiera dem så kan du fortsätta där du slutade utan att logga in igen. Uppgifterna i Aonsoku Desktop ändras inte.",
+        "account": "Konto och server",
+        "settings": "Inställningar, fästa objekt och val av låttexter",
+        "playback": "Kö, uppspelningsposition och spelhistorik",
+        "downloads": "Hämtade låtar",
+        "keychain": "”Aonsoku Safe Storage” i nyckelringen skyddar dina data. Därför ber macOS om lösenordet du använder för att logga in på den här Macen. Välj ”Tillåt”.",
+        "notNow": "Inte nu",
+        "migrate": "Flytta",
+        "entry": "Flytta data från Aonsoku Desktop …",
+        "copying": "Kopierar dina data …",
+        "copyingDownloads": "Kopierar dina hämtade låtar …",
+        "copyingDownloadsMessage": "Alla andra data är redan kopierade. De hämtade låtarna kan fortsätta kopieras medan du lyssnar.",
+        "continueInBackground": "Fortsätt i bakgrunden",
+        "failed": "Inga data flyttades",
+        "signInManually": "Logga in manuellt",
+        "finished": "Flytten är klar",
+        "done": "Klar",
+        "result": {
+          "account": "Inloggad på {{server}} som {{username}}",
+          "queue_one": "{{count}} låt i kön",
+          "queue_other": "{{count}} låtar i kön",
+          "history_one": "{{count}} låt i spelhistoriken",
+          "history_other": "{{count}} låtar i spelhistoriken",
+          "pinned_one": "{{count}} fäst objekt",
+          "pinned_other": "{{count}} fästa objekt",
+          "downloadsLater": "Du kan importera hämtade låtar senare under Inställningar ▸ {{page}}."
+        },
+        "error": {
+          "keychain": "macOS lät inte Aonsoku läsa ”Aonsoku Safe Storage” i nyckelringen. Försök igen och välj ”Tillåt” eller logga in manuellt.",
+          "unreadable": "Aonsoku kunde inte läsa data från Aonsoku Desktop. Du kan logga in manuellt i stället.",
+          "storage": "Aonsoku kunde inte spara dina data. Försök igen eller logga in manuellt."
+        }
+      }
     }
   }
 }

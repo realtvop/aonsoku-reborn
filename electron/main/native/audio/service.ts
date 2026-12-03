@@ -393,7 +393,7 @@ export class NativeAudioService implements AonsokuAudioApi {
   }
 
   async #skipToPrevious(): Promise<void> {
-    if (!this.#hasNativeQueue()) return;
+    if (!this.#queueEngine.currentSong) return;
     nativeLogger.debug("skipToPrevious", "audio-service");
     await this.#queueEngine.skipToPrevious(this.#currentTime);
   }
@@ -850,7 +850,7 @@ export class NativeAudioService implements AonsokuAudioApi {
       isPlaying: this.#playbackState === "playing",
       hasCurrent: this.#currentSource !== null,
       hasNativeQueue,
-      hasPrevious: hasNativeQueue && this.#queueEngine.hasPrevious,
+      hasPrevious: this.#queueEngine.currentSong !== null,
       hasNext: hasNativeQueue && this.#queueEngine.hasNext,
     };
   }

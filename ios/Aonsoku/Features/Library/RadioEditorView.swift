@@ -34,13 +34,14 @@ struct RadioEditorView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationStack {
+            AppEditorStack {
                 WithPerceptionTracking {
                     ThemedForm {
                         WithPerceptionTracking {
                             Section {
-                                TextField(t("radios.table.name"), text: $name)
-                                    .textInputAutocapitalization(.words)
+                                TextField(t("radios.table.name"), text: $name, prompt: Text(t("radios.table.name")))
+                                    .appFormFieldLabelHidden()
+                                    .appAutocapitalization(.words)
                                     .focused($focusedField, equals: .name)
                                     .submitLabel(.next)
                                     .onSubmit { focusedField = .stream }
@@ -71,7 +72,7 @@ struct RadioEditorView: View {
                     }
                     .disabled(isSaving)
                     .navigationTitle(t(station == nil ? "radios.form.create.title" : "radios.form.edit.title"))
-                    .navigationBarTitleDisplayMode(.inline)
+                    .appTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             WithPerceptionTracking {
@@ -85,11 +86,11 @@ struct RadioEditorView: View {
                                 if isSaving {
                                     ProgressView()
                                 } else {
-                                    AppSaveButton(action: save)
-                                        .accessibilityLabel(
-                                            t(station == nil ? "radios.form.create.button" : "radios.form.edit.button")
-                                        )
-                                        .disabled(!checked.isEmpty && !isValid)
+                                    AppSaveButton(
+                                        title: t(station == nil ? "radios.form.create.button" : "radios.form.edit.button"),
+                                        action: save
+                                    )
+                                    .disabled(!checked.isEmpty && !isValid)
                                 }
                             }
                         }
@@ -105,9 +106,8 @@ struct RadioEditorView: View {
 
     private func urlField(_ title: String, field: Field, text: Binding<String>) -> some View {
         TextField(title, text: text, prompt: Text(verbatim: "https://"))
-            .keyboardType(.URL)
-            .textContentType(.URL)
-            .textInputAutocapitalization(.never)
+            .appFormFieldLabelHidden()
+            .appURLField()
             .autocorrectionDisabled()
             .focused($focusedField, equals: field)
     }

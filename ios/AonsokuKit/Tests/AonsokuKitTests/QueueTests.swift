@@ -46,21 +46,37 @@ final class QueueTests: XCTestCase {
         XCTAssertTrue(engine.isInUserQueue)
     }
 
-    func testRepeatOneStillConsumesPendingManualQueue() {
+    func testRepeatOneResumesTheSameContextSongAfterTheManualQueue() {
         let engine = NativeQueueEngine()
+        let delegate = QueueDelegateSpy()
+        engine.delegate = delegate
         engine.setContextQueue(
-            songs: [makeSong("a")],
-            currentIndex: 0,
+            songs: [makeSong("previous"), makeSong("a"), makeSong("next")],
+            currentIndex: 1,
             autoplay: false,
             startTime: nil
         )
         engine.setLoopState(.one)
-        engine.addToUserQueue(songs: [makeSong("u")], position: "next")
+        engine.addToUserQueue(songs: [makeSong("u1"), makeSong("u2")], position: "last")
 
+        XCTAssertEqual(engine.nextSongForAutomaticAdvance?.id, "u1")
+        engine.handleEnded()
+        XCTAssertEqual(engine.currentSong?.id, "u1")
+        XCTAssertTrue(engine.isInUserQueue)
+        XCTAssertEqual(engine.nextSongForAutomaticAdvance?.id, "u2")
+        engine.handleEnded()
+        XCTAssertEqual(engine.currentSong?.id, "u2")
+        XCTAssertEqual(engine.nextSongForAutomaticAdvance?.id, "a")
         engine.handleEnded()
 
-        XCTAssertEqual(engine.currentSong?.id, "u")
-        XCTAssertTrue(engine.isInUserQueue)
+        XCTAssertEqual(engine.currentSong?.id, "a")
+        XCTAssertEqual(engine.currentIndex, 1)
+        XCTAssertFalse(engine.isInUserQueue)
+        XCTAssertTrue(engine.userQueue.isEmpty)
+        XCTAssertEqual(engine.playedUserQueueHistory.map(\.id), ["u1", "u2"])
+        XCTAssertNil(engine.nextSongForAutomaticAdvance)
+        engine.handleEnded()
+        XCTAssertEqual(delegate.seekedSongIds, ["a"])
     }
 
     func testAutomaticPreloadPredictionMatchesQueueAdvanceSemantics() {

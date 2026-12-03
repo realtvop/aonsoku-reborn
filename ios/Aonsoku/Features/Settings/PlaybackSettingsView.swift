@@ -12,9 +12,11 @@ struct PlaybackSettingsView: View {
         WithPerceptionTracking {
             let replayGain = settings.settings.replayGain
             ThemedForm {
-                Section {
-                    NavigationLink { ArtworkSettingsView() } label: {
-                        Text(t("settings.audio.lockScreenArtwork.group"))
+                if ArtworkPreferences.isAvailable {
+                    Section {
+                        NavigationLink { ArtworkSettingsView() } label: {
+                            Text(t("settings.audio.lockScreenArtwork.group"))
+                        }
                     }
                 }
                 WithPerceptionTracking {
@@ -78,7 +80,7 @@ struct PlaybackSettingsView: View {
                     }
                 }
             }
-            .navigationTitle(t("settings.options.audio"))
+            .navigationTitle(t("shortcuts.playback.label"))
             .animation(.smooth, value: replayGain.enabled)
         }
     }
@@ -144,6 +146,18 @@ struct LyricsPreferencesView: View {
                         }
                     } footer: {
                         Text(t("settings.audio.lyrics.source.info"))
+                    }
+
+                    Section {
+                        SettingsToggle(
+                            title: t("settings.privacy.services.lrclib.label"),
+                            info: t("settings.privacy.services.lrclib.info"),
+                            isOn: settings.binding(\.privacy.lrcLibEnabled)
+                        )
+                    } header: {
+                        Text(t("settings.privacy.services.group"))
+                    } footer: {
+                        Text(t("settings.privacy.services.description"))
                     }
 
                     Section {
@@ -241,58 +255,8 @@ private struct LyricsSourceOrderView: View {
                     }
                 }
             }
-            .environment(\.editMode, .constant(.active))
+            .appAlwaysEditing()
             .navigationTitle(t("settings.audio.lyrics.source.label"))
-        }
-    }
-}
-
-/// Which Library sections show, like the web sidebar settings.
-struct ContentSettingsView: View {
-    @Environment(SettingsStore.self) private var settings
-    @Environment(Localizer.self) private var t
-
-    var body: some View {
-        WithPerceptionTracking {
-            ThemedForm {
-                WithPerceptionTracking {
-                    Section {
-                        Toggle(t("settings.content.sidebar.radios.section"), isOn: settings.binding(\.content.hideRadiosSection))
-                    } header: {
-                        Text(t("settings.content.sidebar.group"))
-                    } footer: {
-                        Text(t("settings.content.sidebar.description"))
-                    }
-                }
-            }
-            .navigationTitle(t("settings.options.content"))
-        }
-    }
-}
-
-/// The outside services Aonsoku may use, like the web privacy settings.
-struct PrivacySettingsView: View {
-    @Environment(SettingsStore.self) private var settings
-    @Environment(Localizer.self) private var t
-
-    var body: some View {
-        WithPerceptionTracking {
-            ThemedForm {
-                WithPerceptionTracking {
-                    Section {
-                        SettingsToggle(
-                            title: t("settings.privacy.services.lrclib.label"),
-                            info: t("settings.privacy.services.lrclib.info"),
-                            isOn: settings.binding(\.privacy.lrcLibEnabled)
-                        )
-                    } header: {
-                        Text(t("settings.privacy.services.group"))
-                    } footer: {
-                        Text(t("settings.privacy.services.description"))
-                    }
-                }
-            }
-            .navigationTitle(t("settings.options.privacy"))
         }
     }
 }

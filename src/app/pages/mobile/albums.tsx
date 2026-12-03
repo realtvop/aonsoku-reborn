@@ -1,14 +1,13 @@
-import { DiscAlbumIcon, SearchIcon, SortAscIcon } from "lucide-react";
+import { SearchIcon, SortAscIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlbumGridCard } from "@/app/components/albums/album-grid-card";
 import { CardSkeleton } from "@/app/components/fallbacks/ui-fallbacks";
+import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
 import { InfiniteScroll } from "@/app/components/infinite-scroll";
 import { MobileAlbumFilterDrawer } from "@/app/components/mobile/album-filter-drawer";
-import { MobileEmptyState } from "@/app/components/mobile/empty-state";
 import { MobileSearchBar } from "@/app/components/mobile/search-bar";
-import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
 import { Button } from "@/app/components/ui/button";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { ROUTES } from "@/routes/routesList";
@@ -58,7 +57,7 @@ export default function MobileAlbumsList() {
   );
   const {
     isLoading,
-    isEmpty,
+    favoritesOnly,
     albums,
     albumsCount,
     fetchNextPage,
@@ -67,11 +66,16 @@ export default function MobileAlbumsList() {
   } = useAlbumsListModel();
 
   useEffect(() => {
+    if (
+      searchParams.has("favoritesOnly") &&
+      !searchParams.has(AlbumsSearchParams.MainFilter)
+    )
+      return;
     const hasMainFilter = searchParams.has(AlbumsSearchParams.MainFilter);
     if (hasMainFilter) return;
 
     const savedFilter = getPreferenceValue(PersistedAlbumListKeys.MainFilter);
-    if (!savedFilter) return;
+    if (!savedFilter || savedFilter === AlbumsFilters.Starred) return;
 
     if (
       savedFilter === AlbumsFilters.ByDiscography ||
@@ -91,26 +95,11 @@ export default function MobileAlbumsList() {
     navigate(ROUTES.ALBUMS.GENERIC(savedFilter), { replace: true });
   }, [searchParams, navigate]);
 
-  const currentFilter = getSearchParam<string>(
-    AlbumsSearchParams.MainFilter,
-    "",
-  );
   const query = getSearchParam<string>(AlbumsSearchParams.Query, "");
-  const hasSearchFilter =
-    currentFilter === AlbumsFilters.Search && query !== "";
+  const hasSearchFilter = query !== "";
 
   if (isLoading && albums.length === 0 && !hasSearchFilter) {
     return <MobileAlbumsFallback />;
-  }
-  if (isEmpty && !hasSearchFilter) {
-    return (
-      <MobileEmptyState
-        headerTitle={t("sidebar.albums")}
-        title={t("album.list.empty.title")}
-        description={t("album.list.empty.info")}
-        icon={<DiscAlbumIcon className="size-12" />}
-      />
-    );
   }
 
   return (
@@ -143,7 +132,7 @@ export default function MobileAlbumsList() {
               <SearchIcon className="size-5" />
             </Button>
             <Button
-              variant="ghost"
+              variant={favoritesOnly ? "default" : "ghost"}
               size="icon"
               className="size-10"
               onClick={() => setFilterOpen(true)}
@@ -153,6 +142,7 @@ export default function MobileAlbumsList() {
           </div>
         </div>
         <MobileSearchBar
+          keepFilters
           open={searchOpen}
           onOpenChange={handleSearchOpenChange}
           placeholder={t("album.list.search.placeholder")}
@@ -160,7 +150,7 @@ export default function MobileAlbumsList() {
         {albums.length === 0 ? (
           <div className="flex justify-center items-center py-16">
             <p className="text-sm text-muted-foreground">
-              {t("common.noResults")}
+              {t(favoritesOnly ? "favorites.noAlbums" : "common.noResults")}
             </p>
           </div>
         ) : (

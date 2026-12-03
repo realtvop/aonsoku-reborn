@@ -1,6 +1,5 @@
 import {
   DiscAlbumIcon,
-  HeartIcon,
   HomeIcon,
   ListMusicIcon,
   Mic2Icon,
@@ -31,7 +30,6 @@ const Music2 = memo(Music2Icon);
 const Radio = memo(RadioIcon);
 const DiscAlbum = memo(DiscAlbumIcon);
 const Home = memo(HomeIcon);
-const Heart = memo(HeartIcon);
 
 const MemoSidebarGenerator = memo(SidebarGenerator);
 
@@ -96,7 +94,6 @@ export enum SidebarItems {
   Home = "home",
   Artists = "artists",
   Songs = "songs",
-  Favorites = "favorites",
   Albums = "albums",
   Playlists = "playlists",
   Radios = "radios",
@@ -129,12 +126,6 @@ export const libraryItems = [
     title: "sidebar.albums",
     route: ROUTES.LIBRARY.ALBUMS,
     icon: DiscAlbum,
-  },
-  {
-    id: SidebarItems.Favorites,
-    title: "sidebar.favorites",
-    route: ROUTES.LIBRARY.FAVORITES,
-    icon: Heart,
   },
   {
     id: SidebarItems.Playlists,

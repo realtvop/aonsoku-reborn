@@ -1,9 +1,12 @@
+#if canImport(CarPlay)
 import CarPlay
+#endif
 import XCTest
 @testable import AonsokuKit
 
 @MainActor
 final class CarPlayPlaybackTests: XCTestCase {
+    #if canImport(CarPlay)
     func testTemplatesUseNativeServicesAndSystemTabs() throws {
         let fixture = try PlayerStoreTestFixture()
         let library = CarPlayLibraryProvider(db: fixture.database.manager.dbPool,
@@ -15,6 +18,7 @@ final class CarPlayPlaybackTests: XCTestCase {
         XCTAssertNil(fixture.audio.fullState())
         fixture.audio.shutdown()
     }
+    #endif
 
     func testQueueIncludesDuplicateOccurrencesAndRejectsStaleSelections() async throws {
         let fixture = try PlayerStoreTestFixture()

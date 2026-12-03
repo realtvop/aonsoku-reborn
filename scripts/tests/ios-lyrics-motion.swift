@@ -96,8 +96,9 @@ enum LyricsMotionTests {
     // MARK: Metrics
 
     static func metrics() {
-        let base = LyricsMetrics.baseSize(containerWidth: 390, containerHeight: 844)
-        near(base, 31.2, 1e-9, "Phones use 8vw")
+        let base = LyricsMetrics.baseSize(isCompact: true)
+        near(base, 31.2, 1e-9, "Compact player uses a fixed 31.2pt base")
+        near(LyricsMetrics.baseSize(isCompact: false), 40, 1e-9, "Wide player uses a fixed 40pt base")
         near(LyricsMetrics.mainSize(base: base), 36.192, 1e-9, "Focused original is 1.16em")
         near(
             LyricsMetrics.mainSize(base: base) * LyricsMetrics.inactiveMainScale, base, 1e-3,
@@ -105,12 +106,10 @@ enum LyricsMotionTests {
         )
         near(LyricsMetrics.subSize(base: base), 15.6, 1e-9, "Translation and romanization are half an em")
         precondition(LyricsMetrics.subSize(base: 12) == 10, "Never below 10pt")
-        precondition(LyricsMetrics.baseSize(containerWidth: 100, containerHeight: 400) == 12, "Never below 12pt")
         precondition(LyricsMetrics.horizontalPadding(width: 390, base: base) == 20)
         near(LyricsMetrics.horizontalPadding(width: 600, base: 31), 31, 1e-9, "Wider lines pad by one em")
         near(LyricsMetrics.dotDiameter(base: base, containerHeight: 844), 15.6, 1e-9, "Dots are half an em at least")
         near(LyricsMetrics.dotsHeight(base: base, width: 390, containerHeight: 844), 35.1, 1e-9, "Dots slot height")
-        precondition(LyricsMetrics.baseSize(containerWidth: 1_024, containerHeight: 1_366) == 40, "Tablets are capped")
 
         near(LyricsMotionEngine.easeOutExpo(1), 1, 1e-12, "easeOutExpo end")
         near(LyricsMotionEngine.easeInOutBack(0), 0, 1e-9, "easeInOutBack start")
@@ -148,10 +147,10 @@ enum LyricsMotionTests {
         let offset = lay(engine, at: 0)
         precondition(offset == 0, "The intro sits at the top")
         precondition(engine.dots.isVisible, "Nine seconds of silence show the dots")
-        near(engine.dots.top, 210, 1e-9, "Dots start at 35% of the viewport")
-        near(engine.naturalTops[0], 250, 1e-9, "The first line follows the dots' slot")
-        near(engine.naturalTops[1], 350, 1e-9, "Later lines follow the slot too")
-        near(engine.contentHeight, 210 + 40 + 600 + 390, 1e-9, "Content covers the slot, the lines and the tail")
+        near(engine.dots.top, 120, 1e-9, "Dots start at 20% of the viewport")
+        near(engine.naturalTops[0], 160, 1e-9, "The first line follows the dots' slot")
+        near(engine.naturalTops[1], 260, 1e-9, "Later lines follow the slot too")
+        near(engine.contentHeight, 120 + 40 + 600 + 480, 1e-9, "Content covers the slot, the lines and the tail")
         near(engine.dots.opacities[0], 0, 1e-9, "Dots start hidden")
 
         _ = engine.update(time: 4, seeking: false, followsScroll: true, currentOffset: 0)
@@ -166,7 +165,7 @@ enum LyricsMotionTests {
         let next = engine.update(time: 9.5, seeking: false, followsScroll: true, currentOffset: 0)
         precondition(next == 0, "Aligned to the first line")
         precondition(!engine.dots.isVisible, "The dots go when the line starts")
-        near(engine.naturalTops[0], 210, 1e-9, "The first line moves up into the dots' space")
+        near(engine.naturalTops[0], 120, 1e-9, "The first line moves up into the dots' space")
         near(engine.offsets[0], 40, 1e-9, "…springing from where it was")
         near(engine.offsets[5], 40, 1e-9, "…as does every line below")
         settle(engine)
@@ -187,8 +186,8 @@ enum LyricsMotionTests {
         let engine = makeEngine()
         _ = lay(engine, at: 19)
         precondition(engine.appearances[2].isActive && !engine.appearances[1].isActive)
-        near(engine.followOffset, 200, 1e-9, "Offset aligns the current line's top to 35%")
-        near(engine.naturalTops[2] - engine.followOffset, 210, 1e-9, "The current line sits at 35% of the viewport")
+        near(engine.followOffset, 200, 1e-9, "Following skips the first two rows")
+        near(engine.naturalTops[2] - engine.followOffset, 120, 1e-9, "The current line sits at 20% of the viewport")
         for (index, expected) in [3.2, 2.4, 0, 1.6, 2.4, 3.2].enumerated() {
             near(engine.appearances[index].blur, expected, 1e-9, "Blur of line \(index)")
         }

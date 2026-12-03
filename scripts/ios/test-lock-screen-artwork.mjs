@@ -41,6 +41,10 @@ try {
       "LockScreenArtworkMeasurement",
       "LockScreenArtworkDiagnostics",
     ].map((name) => join(source, `${name}.swift`)),
+    join(
+      root,
+      "ios/AonsokuKit/Sources/AonsokuKit/Platform/StorageLayout.swift",
+    ),
     join(root, "scripts/ios/lock-screen-artwork-tests.swift"),
     "-o",
     join(build, "artwork-tests"),

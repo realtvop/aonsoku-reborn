@@ -46,15 +46,20 @@ struct PlaylistEditorView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationStack {
+            AppEditorStack {
                 WithPerceptionTracking {
                     ThemedForm {
                         WithPerceptionTracking {
                             Section {
-                                TextField(t("playlist.form.labels.name"), text: $name)
-                                    .focused($focusedField, equals: .name)
-                                    .submitLabel(.next)
-                                    .onSubmit { focusedField = .comment }
+                                TextField(
+                                    t("playlist.form.labels.name"),
+                                    text: $name,
+                                    prompt: Text(t("playlist.form.labels.name"))
+                                )
+                                .appFormFieldLabelHidden()
+                                .focused($focusedField, equals: .name)
+                                .submitLabel(.next)
+                                .onSubmit { focusedField = .comment }
                             } header: {
                                 Text(t("playlist.form.labels.name"))
                             } footer: {
@@ -64,9 +69,15 @@ struct PlaylistEditorView: View {
                                 }
                             }
                             Section {
-                                TextField(t("playlist.form.labels.comment"), text: $comment, axis: .vertical)
-                                    .lineLimit(3 ... 8)
-                                    .focused($focusedField, equals: .comment)
+                                TextField(
+                                    t("playlist.form.labels.comment"),
+                                    text: $comment,
+                                    prompt: Text(t("playlist.form.labels.comment")),
+                                    axis: .vertical
+                                )
+                                .appFormFieldLabelHidden()
+                                .lineLimit(3 ... 8)
+                                .focused($focusedField, equals: .comment)
                             } header: {
                                 Text(t("playlist.form.labels.comment"))
                             } footer: {
@@ -81,7 +92,7 @@ struct PlaylistEditorView: View {
                     }
                     .disabled(isSaving)
                     .navigationTitle(t(isCreating ? "playlist.form.create.title" : "playlist.form.edit.title"))
-                    .navigationBarTitleDisplayMode(.inline)
+                    .appTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             WithPerceptionTracking {
@@ -95,11 +106,11 @@ struct PlaylistEditorView: View {
                                 if isSaving {
                                     ProgressView()
                                 } else {
-                                    AppSaveButton(action: save)
-                                        .accessibilityLabel(
-                                            t(isCreating ? "playlist.form.create.button" : "playlist.form.edit.button")
-                                        )
-                                        .disabled(showsValidation && !isNameValid)
+                                    AppSaveButton(
+                                        title: t(isCreating ? "playlist.form.create.button" : "playlist.form.edit.button"),
+                                        action: save
+                                    )
+                                    .disabled(showsValidation && !isNameValid)
                                 }
                             }
                         }

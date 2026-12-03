@@ -1,0 +1,80 @@
+name: build-macos
+
+on:
+  workflow_call:
+    inputs:
+      developer_id:
+        description: Export with Developer ID and notarize the app
+        type: boolean
+        default: false
+      nightly_version:
+        description: Version label for the nightly DMG
+        type: string
+        default: ""
+      publish_release:
+        description: Attach the native macOS DMG to the current tag release
+        type: boolean
+        default: false
+    secrets:
+      ASC_KEY_ID:
+        required: false
+      ASC_ISSUER_ID:
+        required: false
+      ASC_KEY_P8_B64:
+        required: false
+
+jobs:
+  build-macos:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select latest stable Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Setup Go for embedded Tailscale
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.1"
+          cache: false
+
+      # SwiftPM resolves the iOS binary target even for a macOS build.
+      - name: Cache embedded Tailscale runtime
+        uses: actions/cache@v4
+        with:
+          path: ios/AonsokuKit/Vendor/CTailscale.xcframework
+          key: ios-tailscale-${{ hashFiles('scripts/build-ios-tailscale.sh') }}
+
+      - name: Prepare embedded Tailscale runtime
+        run: bash scripts/build-ios-tailscale.sh
+
+      - name: Build native macOS DMG
+        id: package
+        env:
+          DEVELOPER_ID: ${{ inputs.developer_id }}
+          ASC_KEY_ID: ${{ inputs.developer_id && secrets.ASC_KEY_ID || '' }}
+          ASC_ISSUER_ID: ${{ inputs.developer_id && secrets.ASC_ISSUER_ID || '' }}
+          ASC_KEY_P8_B64: ${{ inputs.developer_id && secrets.ASC_KEY_P8_B64 || '' }}
+          VERSION_LABEL: ${{ inputs.publish_release && github.ref_name || inputs.nightly_version }}
+        run: |
+          dmg="$RUNNER_TEMP/Aonsoku${VERSION_LABEL:+-$VERSION_LABEL}-macos-universal.dmg"
+          bash scripts/build-macos-dmg.sh "$dmg"
+          echo "dmg=$dmg" >> "$GITHUB_OUTPUT"
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.nightly_version != '' && 'nightly-macos-native' || 'macos-native-universal' }}
+          path: ${{ steps.package.outputs.dmg }}
+          if-no-files-found: error
+
+      - name: Upload macOS artifact to Release
+        if: inputs.publish_release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.package.outputs.dmg }}
+          fail_on_unmatched_files: true

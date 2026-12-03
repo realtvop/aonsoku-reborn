@@ -20,7 +20,7 @@ struct LyricsSettingsView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationStack {
+            AppSheetStack {
                 WithPerceptionTracking {
                     ThemedForm {
                         WithPerceptionTracking {
@@ -40,25 +40,22 @@ struct LyricsSettingsView: View {
                                         Text(t("lyrics.customSelect.serverDisabled"))
                                     }
                                 }
-                            } else {
+                            }
+                        }
+                    }
+                    .overlay {
+                        WithPerceptionTracking {
+                            if player.currentSong == nil {
                                 EmptyStateView(title: t("lyrics.customSelect.noSong"), systemImage: "quote.bubble")
                             }
                         }
                     }
-                    .navigationTitle(t("lyrics.customSelect.title"))
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .navigationBarTrailing) {
-                            WithPerceptionTracking {
-                                AppCloseButton {
-                                    dismiss()
-                                }
-                            }
-                        }
+                    .appSheetBar(t("lyrics.customSelect.title"), close: .trailing) {
+                        dismiss()
                     }
                 }
             }
-            .presentationDetents([.medium, .large])
+            .appResizableSheet()
             .task(id: player.currentSong?.id) {
                 guard let song = player.currentSong else { return }
                 searchTitle = song.title

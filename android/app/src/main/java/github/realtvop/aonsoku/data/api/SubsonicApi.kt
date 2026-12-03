@@ -1,5 +1,6 @@
 package github.realtvop.aonsoku.data.api
 
+import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
 import github.realtvop.aonsoku.data.model.Album
 import github.realtvop.aonsoku.data.model.AlbumInfo
 import github.realtvop.aonsoku.data.model.AlbumPage
@@ -155,6 +156,8 @@ class SubsonicApi(
         "toYear" to toYear?.toString(),
     ).body.obj("randomSongs").decodeList("song", Song.serializer())
 
+    internal fun activeCredentials(): ServerCredentials? = credentials()
+
     suspend fun getStarred(): SearchResult {
         val starred = request("getStarred2").body.obj("starred2")
         return SearchResult(
@@ -212,8 +215,10 @@ class SubsonicApi(
     suspend fun getPlaylists(): List<Playlist> =
         request("getPlaylists").body.obj("playlists").decodeList("playlist", Playlist.serializer())
 
-    suspend fun getPlaylist(id: String): Playlist? =
-        request("getPlaylist", "id" to id).body.decode("playlist", Playlist.serializer())
+    suspend fun getPlaylist(id: String): Playlist? {
+        if (id == FAVORITES_PLAYLIST_ID) return null
+        return request("getPlaylist", "id" to id).body.decode("playlist", Playlist.serializer())
+    }
 
     suspend fun createPlaylist(name: String, songIds: List<String> = emptyList()): Playlist? =
         request(
@@ -229,6 +234,7 @@ class SubsonicApi(
         songIdsToAdd: List<String> = emptyList(),
         songIndexesToRemove: List<Int> = emptyList(),
     ) {
+        require(playlistId != FAVORITES_PLAYLIST_ID) { "Favorite Songs is read-only" }
         val params = buildList {
             add("playlistId" to playlistId)
             name?.let { add("name" to it) }
@@ -241,6 +247,7 @@ class SubsonicApi(
     }
 
     suspend fun deletePlaylist(id: String) {
+        require(id != FAVORITES_PLAYLIST_ID) { "Favorite Songs is read-only" }
         request("deletePlaylist", "id" to id)
     }
 

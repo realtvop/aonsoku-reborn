@@ -16,6 +16,7 @@ import github.realtvop.aonsoku.plugins.audio.AudioCacheService
 import github.realtvop.aonsoku.plugins.audio.AudioCacheSource
 import github.realtvop.aonsoku.plugins.audio.AudioDownload
 import github.realtvop.aonsoku.plugins.audio.CachedAudio
+import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
 import github.realtvop.aonsoku.plugins.data.LibraryPagination
 import github.realtvop.aonsoku.plugins.data.LibraryService
 import github.realtvop.aonsoku.settings.SettingsRepository
@@ -159,7 +160,8 @@ class OfflineManager(
     }
 
     fun downloadPlaylist(playlist: Playlist) = request(AudioCacheService.TYPE_PLAYLIST to playlist.id) {
-        playlist.entry?.takeIf { it.isNotEmpty() } ?: repository.playlistSongs(playlist.id)
+        if (playlist.isFavorites) repository.playlistSongs(playlist.id)
+        else playlist.entry?.takeIf { it.isNotEmpty() } ?: repository.playlistSongs(playlist.id)
     }
 
     fun downloadArtist(artist: Artist) = request(collection = null) { repository.artistSongs(artist.id) }
@@ -369,7 +371,10 @@ class OfflineManager(
                     name = it.name.ifEmpty { row.id }
                     subtitle = it.artist.takeIf(String::isNotEmpty)
                 }
-                CachedItemType.Playlist -> playlists[row.id]?.let { name = it.name.ifEmpty { row.id } }
+                CachedItemType.Playlist -> {
+                    name = if (row.id == FAVORITES_PLAYLIST_ID) strings().t("favorites.playlistTitle")
+                    else playlists[row.id]?.name?.ifEmpty { row.id } ?: row.id
+                }
                 CachedItemType.Cover -> coverNames[row.id]?.let { name = it }
             }
             CachedItem(

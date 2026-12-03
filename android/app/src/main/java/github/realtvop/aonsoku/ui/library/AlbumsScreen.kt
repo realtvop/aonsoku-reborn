@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
@@ -44,7 +43,6 @@ import github.realtvop.aonsoku.ui.components.ActionDivider
 import github.realtvop.aonsoku.ui.components.ActionSheet
 import github.realtvop.aonsoku.ui.components.AlbumCard
 import github.realtvop.aonsoku.ui.components.ChoiceItem
-import github.realtvop.aonsoku.ui.components.EmptyState
 import github.realtvop.aonsoku.ui.components.ListLoadingFooter
 import github.realtvop.aonsoku.ui.components.ListMessage
 import github.realtvop.aonsoku.ui.components.ListSearchBar
@@ -67,6 +65,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -75,13 +74,14 @@ data class AlbumsState(
     val albums: List<Album> = emptyList(),
     val total: Int = 0,
     val loadingMore: Boolean = false,
-    /** Filter chosen in the sheet (or given by the route); search overrides it. */
+    /** Sort and scope chosen in the sheet or given by the route. */
     val filter: String = AlbumFilters.RECENTLY_ADDED,
     val yearFilter: String = AlbumFilters.YEAR_OLDEST,
     val genre: String? = null,
     val artistId: String? = null,
     val artistName: String? = null,
     val query: String = "",
+    val favoritesOnly: Boolean = false,
 ) {
     val hasMore: Boolean get() = albums.size < total
 
@@ -101,11 +101,19 @@ class AlbumsViewModel(private val graph: AppGraph, route: AlbumsRoute) : ViewMod
         val artistId = route.artistId?.takeIf { it.isNotEmpty() }
         val genre = route.genre?.takeIf { it.isNotEmpty() }
         val routeFilter = route.filter?.takeIf { it.isNotEmpty() && it != AlbumFilters.SEARCH }
+        val favoritesOnly = routeFilter == AlbumFilters.STARRED ||
+            saved.favoritesOnly || saved.filter == AlbumFilters.STARRED
+        if (saved.filter == AlbumFilters.STARRED) {
+            graph.settings.update {
+                it.copy(albumList = it.albumList.copy(filter = AlbumFilters.RECENTLY_ADDED, favoritesOnly = true))
+            }
+        }
+        val selected = routeFilter ?: saved.filter
         val filter = when {
             artistId != null -> AlbumFilters.DISCOGRAPHY
             genre != null -> AlbumFilters.BY_GENRE
-            routeFilter != null -> routeFilter
-            else -> saved.filter
+            selected == AlbumFilters.STARRED -> AlbumFilters.RECENTLY_ADDED
+            else -> selected
         }
         _state = MutableStateFlow(
             AlbumsState(
@@ -115,12 +123,22 @@ class AlbumsViewModel(private val graph: AppGraph, route: AlbumsRoute) : ViewMod
                 artistId = artistId,
                 artistName = route.artistName,
                 query = route.query.orEmpty(),
+                favoritesOnly = favoritesOnly,
             ),
         )
         state = _state.asStateFlow()
-        reload()
+        reload(refreshFavorites = favoritesOnly)
         viewModelScope.launch {
-            graph.library.changes.collect { if (it == LibraryChange.Library) reload() }
+            graph.library.changes.collect {
+                if (it == LibraryChange.Library || it == LibraryChange.Favorites && _state.value.favoritesOnly) {
+                    reload()
+                }
+            }
+        }
+        viewModelScope.launch {
+            graph.network.isOnline.drop(1).collect { online ->
+                if (online && _state.value.favoritesOnly) reload(refreshFavorites = true)
+            }
         }
     }
 
@@ -139,6 +157,13 @@ class AlbumsViewModel(private val graph: AppGraph, route: AlbumsRoute) : ViewMod
         reload()
     }
 
+    fun toggleFavorites() {
+        val enabled = !_state.value.favoritesOnly
+        _state.update { it.copy(favoritesOnly = enabled) }
+        graph.settings.update { it.copy(albumList = it.albumList.copy(favoritesOnly = enabled)) }
+        reload(refreshFavorites = enabled)
+    }
+
     fun setQuery(value: String) {
         if (value == _state.value.query) return
         _state.update { it.copy(query = value) }
@@ -151,23 +176,22 @@ class AlbumsViewModel(private val graph: AppGraph, route: AlbumsRoute) : ViewMod
 
     private fun request(): AlbumListRequest {
         val current = _state.value
-        return if (current.searching) {
-            AlbumListRequest(filter = AlbumFilters.SEARCH, query = current.query.trim())
-        } else {
-            AlbumListRequest(
-                filter = current.filter,
-                yearFilter = current.yearFilter,
-                genre = current.genre,
-                artistId = current.artistId,
-                randomSeed = randomSeed,
-            )
-        }
+        return AlbumListRequest(
+            filter = if (current.searching && !current.favoritesOnly) AlbumFilters.SEARCH else current.filter,
+            yearFilter = current.yearFilter,
+            genre = current.genre,
+            artistId = current.artistId,
+            query = current.query.trim().takeIf { it.isNotEmpty() },
+            randomSeed = randomSeed,
+            favoritesOnly = current.favoritesOnly,
+        )
     }
 
-    private fun reload() {
+    private fun reload(refreshFavorites: Boolean = false) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             val page = runSuspendCatching {
+                if (refreshFavorites) graph.library.refreshFavorites()
                 graph.library.albums(request(), 0, LibraryRepository.ALBUM_PAGE_SIZE)
             }.getOrNull()
             _state.update {
@@ -233,13 +257,6 @@ fun AlbumsScreen(route: AlbumsRoute) {
     Box(modifier = Modifier.fillMaxSize()) {
         when {
             state.loading && state.albums.isEmpty() -> PageLoading()
-            state.albums.isEmpty() && !state.searching && !searchOpen &&
-                state.filter == AlbumFilters.RECENTLY_ADDED -> EmptyState(
-                title = t("album.list.empty.title"),
-                description = t("album.list.empty.info"),
-                icon = Icons.Rounded.Album,
-                modifier = Modifier.fillMaxSize(),
-            )
             else -> {
                 val padding = subPageContentPadding()
                 LazyVerticalGrid(
@@ -263,12 +280,11 @@ fun AlbumsScreen(route: AlbumsRoute) {
                                     contentDescription = t("album.list.search.placeholder"),
                                 )
                             }
-                            IconButton(onClick = { filterOpen = true }) {
-                                Icon(
-                                    Icons.Rounded.FilterList,
-                                    contentDescription = t("album.list.filter.label"),
-                                )
-                            }
+                            LibraryFilterButton(
+                                icon = Icons.Rounded.FilterList,
+                                favoritesOnly = state.favoritesOnly,
+                                onClick = { filterOpen = true },
+                            )
                         }
                     }
                     item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
@@ -282,9 +298,12 @@ fun AlbumsScreen(route: AlbumsRoute) {
                     }
                     if (state.albums.isEmpty()) {
                         item(key = "no-results", span = { GridItemSpan(maxLineSpan) }) {
-                            ListMessage(
-                                t(if (state.searching) "common.noResults" else "album.list.empty.info"),
-                            )
+                            val message = when {
+                                state.favoritesOnly -> "favorites.noAlbums"
+                                state.searching -> "common.noResults"
+                                else -> "album.list.empty.info"
+                            }
+                            ListMessage(t(message))
                         }
                     }
                     items(state.albums, key = { it.id }) { album ->
@@ -309,6 +328,8 @@ fun AlbumsScreen(route: AlbumsRoute) {
         AlbumFilterSheet(
             filter = state.filter.takeIf { state.artistId == null && state.genre == null },
             yearFilter = state.yearFilter,
+            favoritesOnly = state.favoritesOnly,
+            onToggleFavorites = model::toggleFavorites,
             onFilter = model::setFilter,
             onYearFilter = model::setYearFilter,
             onDismiss = { filterOpen = false },
@@ -352,6 +373,8 @@ private const val GRID_LOAD_MORE_THRESHOLD = 16
 private fun AlbumFilterSheet(
     filter: String?,
     yearFilter: String,
+    favoritesOnly: Boolean,
+    onToggleFavorites: () -> Unit,
     onFilter: (String) -> Unit,
     onYearFilter: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -359,6 +382,8 @@ private fun AlbumFilterSheet(
     ActionSheet(onDismiss = onDismiss) {
         val dismiss = LocalSheetDismiss.current
         SheetTitle(t("album.list.filter.label"))
+        FavoritesFilterChoice(favoritesOnly, onToggleFavorites)
+        ActionDivider()
         AlbumFilters.selectable.forEach { (key, labelKey) ->
             ChoiceItem(
                 label = t(labelKey),

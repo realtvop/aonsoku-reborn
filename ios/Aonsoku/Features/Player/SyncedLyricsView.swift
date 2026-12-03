@@ -1,7 +1,10 @@
 import AonsokuKit
 import Perception
+import QuartzCore
 import SwiftUI
+#if os(iOS)
 import UIKit
+#endif
 
 // The synced lyrics' view layer. `LyricsMotionEngine` (LyricsMotion.swift)
 // decides where every line is and how it looks; this file draws the lines in
@@ -29,7 +32,8 @@ final class LyricsDotsMotion {
 final class LyricsCanvasState {
     var contentHeight: CGFloat = 0
     var creditTop: CGFloat = 0
-    /// Lines stay hidden until the first layout has placed the scroll view.
+    var offsetCorrection: CGFloat = 0
+    /// Lines stay hidden until their first layout.
     var isReady = false
 }
 
@@ -48,7 +52,8 @@ final class LyricsMotionController {
     let canvas = LyricsCanvasState()
 
     private let position: () -> TimeInterval
-    private weak var scroll: UIScrollView?
+    private let samplePosition: () -> TimeInterval
+    private weak var scroll: AppScrollView?
     private var link: ViewUpdateLink?
     private var isRunning = false
     private var lastTick: CFTimeInterval = 0
@@ -59,23 +64,26 @@ final class LyricsMotionController {
     private var lastManualScroll = -Double.infinity
     private var lastInteractionEnd = -Double.infinity
     private var heights: [Double]
+    private var unmeasuredLines: Int
     private var viewport = CGSize.zero
     private var dotsHeight = 0.0
     private var revision = -1
     private var measurePending = false
 
-    init(lyrics: SongLyrics, position: @escaping () -> TimeInterval) {
+    init(lyrics: SongLyrics, position: @escaping () -> TimeInterval, samplePosition: @escaping () -> TimeInterval) {
         engine = LyricsMotionEngine(timings: lyrics.lines.map {
             LyricsLineTiming(start: $0.start, end: $0.end)
         })
         lines = lyrics.lines.map { _ in LyricLineMotion() }
         heights = Array(repeating: 0, count: lyrics.lines.count)
+        unmeasuredLines = lyrics.lines.count
         self.position = position
+        self.samplePosition = samplePosition
     }
 
     // MARK: Inputs
 
-    func attach(_ scroll: UIScrollView) {
+    func attach(_ scroll: AppScrollView) {
         guard self.scroll !== scroll else { return }
         self.scroll = scroll
         let link = ViewUpdateLink(view: scroll) { [weak self] in self?.tick() }
@@ -91,12 +99,29 @@ final class LyricsMotionController {
         isRunning = active
         link?.isEnabled = active
         guard active else { return }
+        snapToPlayback()
+    }
+
+    #if os(iOS)
+    func prepareForForeground(in scene: UIScene) {
+        guard scroll?.window?.windowScene === scene else { return }
+        isInteracting = false
+        snapToPlayback()
+    }
+    #endif
+
+    private func snapToPlayback() {
         lastTick = 0
         lastTime = nil
         lastManualScroll = -.infinity
-        if let offset = engine.snapLayout(time: position()) { pendingOffset = offset }
-        publish(all: true)
-        applyPendingOffset()
+        seekRequested = false
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            if let offset = engine.snapLayout(time: samplePosition()) { pendingOffset = offset }
+            publish(all: true)
+            applyPendingOffset()
+        }
     }
 
     func setReducedMotion(_ value: Bool) {
@@ -112,7 +137,8 @@ final class LyricsMotionController {
     }
 
     func setHeight(_ height: CGFloat, at index: Int) {
-        guard heights.indices.contains(index), heights[index] != Double(height) else { return }
+        guard height > 0, heights.indices.contains(index), heights[index] != Double(height) else { return }
+        if heights[index] == 0 { unmeasuredLines -= 1 }
         heights[index] = Double(height)
         scheduleMeasure()
     }
@@ -128,6 +154,7 @@ final class LyricsMotionController {
         if isUserDriven {
             isInteracting = true
             pendingOffset = nil
+            canvas.offsetCorrection = 0
             lastManualScroll = now
         } else if isInteracting {
             isInteracting = false
@@ -144,11 +171,15 @@ final class LyricsMotionController {
 
     private var currentOffset: Double {
         guard let scroll else { return engine.followOffset }
-        return scroll.contentOffset.y + scroll.adjustedContentInset.top
+        return scroll.appOffsetY - canvas.offsetCorrection
     }
 
     /// Measurements arrive as many callbacks in a pass; lay out once.
     private func scheduleMeasure() {
+        if !engine.isLaidOut {
+            measure()
+            return
+        }
         guard !measurePending else { return }
         measurePending = true
         Task { @MainActor [weak self] in
@@ -159,10 +190,10 @@ final class LyricsMotionController {
     }
 
     private func measure() {
-        guard viewport.height > 0, !heights.contains(0) || heights.isEmpty else { return }
+        guard viewport.height > 0, unmeasuredLines == 0 else { return }
         engine.blurScale = viewport.width <= 1_024 ? 0.8 : 1
         if !engine.isLaidOut {
-            _ = engine.update(time: position(), seeking: true, followsScroll: true, currentOffset: 0)
+            _ = engine.update(time: samplePosition(), seeking: true, followsScroll: true, currentOffset: 0)
         }
         if let offset = engine.setMeasurements(
             heights: heights, viewportHeight: Double(viewport.height), dotsHeight: dotsHeight,
@@ -172,7 +203,7 @@ final class LyricsMotionController {
         }
         publish(all: true)
         applyPendingOffset()
-        if pendingOffset == nil { canvas.isReady = true }
+        canvas.isReady = true
     }
 
     private func tick() {
@@ -225,16 +256,21 @@ final class LyricsMotionController {
         if line.appearance != appearance { line.appearance = appearance }
     }
 
-    /// The scroll view's content size follows the canvas a layout pass
-    /// later; moving it before then would be clamped.
-    private func applyPendingOffset() {
-        guard let target = pendingOffset, let scroll, !isInteracting else { return }
-        guard target <= 0.5 || scroll.contentSize.height >= canvas.contentHeight - 1 else { return }
-        pendingOffset = nil
-        scroll.setContentOffset(
-            CGPoint(x: 0, y: CGFloat(target) - scroll.adjustedContentInset.top), animated: false
-        )
-        canvas.isReady = true
+    /// The native scroll range can lag by a layout pass. Place the canvas at
+    /// the target immediately, then remove the correction as the scroll catches up.
+    func applyPendingOffset() {
+        guard let pendingOffset, !isInteracting else { return }
+        let target = CGFloat(pendingOffset)
+        if let scroll, target <= scroll.appMaximumOffsetY + 0.5 {
+            scroll.appScroll(toOffsetY: target)
+            if abs(scroll.appOffsetY - target) <= 0.5 {
+                self.pendingOffset = nil
+                canvas.offsetCorrection = 0
+                return
+            }
+        }
+        let correction = (scroll?.appOffsetY ?? 0) - target
+        if canvas.offsetCorrection != correction { canvas.offsetCorrection = correction }
     }
 }
 
@@ -248,10 +284,14 @@ struct LyricsTextMetrics: Equatable {
     let dotDiameter: CGFloat
     let dotsHeight: Double
 
-    init(size: CGSize, typeScale: CGFloat) {
+    init(size: CGSize, isCompact: Bool, typeScale: CGFloat) {
         let width = Double(size.width)
         let height = Double(size.height)
-        base = LyricsMetrics.baseSize(containerWidth: width, containerHeight: height) * Double(typeScale)
+        #if os(macOS)
+        base = LyricsMetrics.desktopBaseSize(containerWidth: width, containerHeight: height) * Double(typeScale)
+        #else
+        base = LyricsMetrics.baseSize(isCompact: isCompact) * Double(typeScale)
+        #endif
         main = LyricsMetrics.mainSize(base: base)
         sub = LyricsMetrics.subSize(base: base)
         horizontal = LyricsMetrics.horizontalPadding(width: width, base: base)
@@ -271,12 +311,16 @@ private struct LyricsViewport: Equatable {
 struct SyncedLyrics: View {
     let lyrics: SongLyrics
     let showsTranslation: Bool
+    let isCompact: Bool
     let isActive: Bool
     let onControlsHiddenChange: (Bool) -> Void
 
     @Environment(PlayerStore.self) private var player
     @Environment(LyricsStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if os(iOS)
+    @Environment(\.scenePhase) private var scenePhase
+    #endif
     @ScaledMetric(relativeTo: .title) private var typeScale: CGFloat = 1
 
     @State private var controller: LyricsMotionController?
@@ -295,22 +339,40 @@ struct SyncedLyrics: View {
             .haptic(.selection, trigger: seekFeedback)
             .onAppear { if controller == nil { makeController() } }
             .appOnChange(of: lyrics) { makeController() }
-            .appOnChange(of: isActive) { controller?.setActive(isActive) }
+            .appOnChange(of: followsPlayback) { _, followsPlayback in
+                controller?.setActive(followsPlayback)
+            }
             .appOnChange(of: reduceMotion) { controller?.setReducedMotion(reduceMotion) }
+            #if os(iOS)
+            .onReceive(NotificationCenter.default.publisher(for: UIScene.willEnterForegroundNotification)) {
+                guard isActive, let scene = $0.object as? UIScene else { return }
+                controller?.prepareForForeground(in: scene)
+            }
+            #endif
         }
+    }
+
+    private var followsPlayback: Bool {
+        #if os(iOS)
+        return isActive && scenePhase != .background
+        #else
+        return isActive
+        #endif
     }
 
     private func makeController() {
-        let next = LyricsMotionController(lyrics: lyrics) { [player, store] in
-            player.clock.position() + store.selection.offset
-        }
+        let next = LyricsMotionController(
+            lyrics: lyrics,
+            position: { [player, store] in player.clock.position() + store.selection.offset },
+            samplePosition: { [player, store] in player.samplePlaybackPosition() + store.selection.offset }
+        )
         next.setReducedMotion(reduceMotion)
         controller = next
-        next.setActive(isActive)
+        next.setActive(followsPlayback)
     }
 
     private func lyricsList(_ controller: LyricsMotionController, size: CGSize) -> some View {
-        let metrics = LyricsTextMetrics(size: size, typeScale: typeScale)
+        let metrics = LyricsTextMetrics(size: size, isCompact: isCompact, typeScale: typeScale)
         return ScrollView {
             ZStack(alignment: .topLeading) {
                 ForEach(lyrics.lines) { line in
@@ -335,11 +397,12 @@ struct SyncedLyrics: View {
                 width: size.width, height: contentHeight(controller, viewport: size.height),
                 alignment: .topLeading
             )
+            .offset(y: controller.canvas.offsetCorrection)
             .opacity(controller.canvas.isReady ? 1 : 0)
         }
         .id(ObjectIdentifier(controller))
         .scrollIndicators(.hidden)
-        .background(LegacyScrollObserver(configure: { controller.attach($0) }))
+        .background(scrollObserver(for: controller))
         .modifier(LyricsControlsScrollObserver(
             isActive: isActive, onControlsHiddenChange: onControlsHiddenChange
         ))
@@ -349,6 +412,16 @@ struct SyncedLyrics: View {
         .appOnChange(of: LyricsViewport(size: size, dotsHeight: metrics.dotsHeight), initial: true) {
             controller.setViewport(size, dotsHeight: metrics.dotsHeight)
         }
+    }
+
+    private func scrollObserver(for controller: LyricsMotionController) -> LegacyScrollObserver {
+        #if os(iOS)
+        return LegacyScrollObserver(
+            configure: { controller.attach($0) }, onUpdate: { _, _ in controller.applyPendingOffset() }
+        )
+        #else
+        return LegacyScrollObserver(configure: { controller.attach($0) })
+        #endif
     }
 
     private func contentHeight(_ controller: LyricsMotionController, viewport: CGFloat) -> CGFloat {

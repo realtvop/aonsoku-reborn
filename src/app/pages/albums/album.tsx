@@ -13,11 +13,7 @@ import PreviewList from "@/app/components/home/preview-list";
 import ListWrapper from "@/app/components/list-wrapper";
 import { MobileSongList } from "@/app/components/mobile/mobile-media-list";
 import { DataTable } from "@/app/components/ui/data-table";
-import {
-  useGetAlbum,
-  useGetArtistAlbums,
-  useGetGenreAlbums,
-} from "@/app/hooks/use-album";
+import { useGetAlbum, useGetArtistAlbums } from "@/app/hooks/use-album";
 import { useHasHover } from "@/app/hooks/use-input-mode";
 import { useIsMobile } from "@/app/hooks/use-mobile";
 import ErrorPage from "@/app/pages/error-page";
@@ -26,7 +22,6 @@ import { ROUTES } from "@/routes/routesList";
 import { useIsOnline } from "@/store/cache.store";
 import { usePlayerActions } from "@/store/player.store";
 import { ColumnFilter } from "@/types/columnFilter";
-import { Albums } from "@/types/responses/album";
 import { sortRecentAlbums } from "@/utils/album";
 import { convertSecondsToHumanRead } from "@/utils/convertSecondsToTime";
 
@@ -55,11 +50,6 @@ export default function Album() {
   const { data: artist, isLoading: moreAlbumsIsLoading } = useGetArtistAlbums(
     album?.artistId || "",
   );
-  const { data: randomAlbums, isLoading: randomAlbumsIsLoading } =
-    useGetGenreAlbums(album?.genre || "");
-
-  const moreAlbums = artist?.album;
-
   if (albumIsLoading) return <AlbumFallback />;
   if (isFetched && !album) {
     return (
@@ -120,30 +110,9 @@ export default function Album() {
         "select",
       ];
 
-  function removeCurrentAlbumFromList(moreAlbums: Albums[], sort = false) {
-    if (moreAlbums.length === 0 || !album) return null;
-
-    let list = moreAlbums.filter((item) => item.id !== album.id);
-
-    if (sort) {
-      list = sortRecentAlbums(list);
-    }
-
-    if (list.length > 16) list = list.slice(0, 16);
-
-    if (list.length === 0) return null;
-
-    return list;
-  }
-
-  const artistAlbums = moreAlbums
-    ? removeCurrentAlbumFromList(moreAlbums, true)
-    : null;
-
-  const randomGenreAlbums =
-    randomAlbums?.list && album.genre
-      ? removeCurrentAlbumFromList(randomAlbums.list)
-      : null;
+  const artistAlbums = sortRecentAlbums(
+    (artist?.album ?? []).filter((item) => item.id !== album.id),
+  ).slice(0, 16);
 
   const albumComment = album.song.length > 0 ? album.song[0].comment : null;
 
@@ -224,24 +193,13 @@ export default function Album() {
 
         <div className="mt-4">
           {moreAlbumsIsLoading && <PreviewListFallback />}
-          {artistAlbums && !moreAlbumsIsLoading && album.artistId && (
+          {artistAlbums.length > 0 && !moreAlbumsIsLoading && album.artistId && (
             <PreviewList
               list={artistAlbums}
               showMore={true}
               title={t("album.more.listTitle")}
               moreTitle={t("album.more.discography")}
               moreRoute={ROUTES.ALBUMS.ARTIST(album.artistId, album.artist)}
-            />
-          )}
-
-          {randomAlbumsIsLoading && <PreviewListFallback />}
-          {!randomAlbumsIsLoading && randomGenreAlbums && (
-            <PreviewList
-              list={randomGenreAlbums}
-              moreRoute={ROUTES.ALBUMS.GENRE(album.genre)}
-              title={t("album.more.genreTitle", {
-                genre: album.genre,
-              })}
             />
           )}
         </div>

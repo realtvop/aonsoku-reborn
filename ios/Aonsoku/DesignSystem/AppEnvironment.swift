@@ -34,6 +34,7 @@ extension View {
             .environment(app.lyrics)
             .environment(app.downloads)
             .environment(app.coordination)
+            .environment(app.desktopMigration)
             .environment(\.locale, app.localizer.locale)
     }
 }

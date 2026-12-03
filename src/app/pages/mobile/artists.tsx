@@ -1,15 +1,21 @@
-import { Mic2Icon, MoreVerticalIcon } from "lucide-react";
+import { MoreVerticalIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
-import { MobileEmptyState } from "@/app/components/mobile/empty-state";
+import { Link, useSearchParams } from "react-router-dom";
+import {
+  FavoritesFilterMenu,
+  useFavoritesFilter,
+} from "@/app/components/favorites/library-filter";
 import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
 import { PreviewCard } from "@/app/components/preview-card/card";
+import { ExpandableSearchInput } from "@/app/components/search/expandable-input";
 import { Button } from "@/app/components/ui/button";
 import { Skeleton } from "@/app/components/ui/skeleton";
+import { useLibraryFavorites } from "@/app/hooks/use-library-favorites";
 import { offlineData, useOfflineQuery } from "@/lib/offlineQueryClient";
 import { ROUTES } from "@/routes/routesList";
 import { subsonic } from "@/service/subsonic";
 import { queryKeys } from "@/utils/queryKeys";
+import { matchesAllTokens, tokenizeQuery } from "@/utils/search";
 
 function MobileArtistsFallback() {
   const { t } = useTranslation();
@@ -43,7 +49,11 @@ function MobileArtistsFallback() {
 export default function MobileArtistsList() {
   const { t } = useTranslation();
 
-  const { data: artists, isLoading } = useOfflineQuery(
+  const [params] = useSearchParams();
+  const tokens = tokenizeQuery(params.get("query") ?? "");
+  const { favoritesOnly } = useFavoritesFilter();
+  const favorites = useLibraryFavorites(favoritesOnly);
+  const { data: allArtists, isLoading } = useOfflineQuery(
     [...queryKeys.artist.all],
     subsonic.artists.getAll,
     {
@@ -54,18 +64,20 @@ export default function MobileArtistsList() {
     },
   );
 
-  if (isLoading && (!artists || artists.length === 0))
+  const artists = (
+    favoritesOnly ? (favorites.data?.artist ?? []) : (allArtists ?? [])
+  )
+    .filter(
+      (artist) =>
+        tokens.length === 0 || matchesAllTokens(tokens, [artist.name]),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  if (
+    (favoritesOnly ? favorites.isLoading : isLoading) &&
+    (!artists || artists.length === 0)
+  )
     return <MobileArtistsFallback />;
-  if (!artists || artists.length === 0) {
-    return (
-      <MobileEmptyState
-        headerTitle={t("sidebar.artists")}
-        title={t("sidebar.artists")}
-        description={t("common.noResults")}
-        icon={<Mic2Icon className="size-12" />}
-      />
-    );
-  }
 
   return (
     <div className="w-full flex flex-col">
@@ -75,17 +87,31 @@ export default function MobileArtistsList() {
         transparentTheme="default"
       />
       <div className="flex flex-col">
-        <div className="px-4 py-4 flex flex-col">
-          <h1
-            id="detail-page-title"
-            className="text-2xl font-bold tracking-tight"
-          >
-            {t("sidebar.artists")}
-          </h1>
-          <span className="text-xs text-muted-foreground font-medium">
-            {artists.length}
-          </span>
+        <div className="px-4 py-4 flex items-center justify-between">
+          <div>
+            <h1
+              id="detail-page-title"
+              className="text-2xl font-bold tracking-tight"
+            >
+              {t("sidebar.artists")}
+            </h1>
+            <span className="text-xs text-muted-foreground font-medium">
+              {artists.length}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <ExpandableSearchInput
+              keepFilters
+              placeholder={t("common.search")}
+            />
+            <FavoritesFilterMenu />
+          </div>
         </div>
+        {artists.length === 0 && (
+          <p className="py-16 text-center text-muted-foreground">
+            {t(favoritesOnly ? "favorites.noArtists" : "common.noResults")}
+          </p>
+        )}
         {artists.map((artist) => (
           <Link
             key={artist.id}

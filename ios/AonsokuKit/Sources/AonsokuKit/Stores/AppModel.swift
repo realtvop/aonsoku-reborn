@@ -40,12 +40,17 @@ public final class AppModel {
     @PerceptionIgnored public let lyrics: LyricsStore
     @PerceptionIgnored public let downloads: DownloadsStore
     @PerceptionIgnored public let coordination: CoordinationStore
+    @PerceptionIgnored public let desktopMigration: DesktopMigrationStore
 
+    @PerceptionIgnored private let powerEvents: any SystemPowerEventSource
+    @PerceptionIgnored private let reconnectsOnNetworkPathChange: Bool
+    @PerceptionIgnored private var powerObservation: ObservationToken?
     @PerceptionIgnored private var activation: Task<Void, Never>?
     @PerceptionIgnored private var smartDownloadsReady = false
     @PerceptionIgnored private var smartDownloadsTask: Task<Void, Never>?
     @PerceptionIgnored private var smartDownloadsGeneration: UInt64 = 0
     @PerceptionIgnored private var smartDownloadsNeedFavoritesReload = false
+    @PerceptionIgnored private let favoritesTitleBox: FavoritesTitleBox
 
     static let libraryOwnerStorageKey = "session.library-owner.v1"
     static let pendingAccountSwitchStorageKey = "session.pending-account-switch.v1"
@@ -61,21 +66,37 @@ public final class AppModel {
             bundle: bundle,
             network: NetworkMonitor(),
             api: api,
-            sessionAuthenticationClient: nil
+            sessionAuthenticationClient: nil,
+            desktopApp: .current()
         )
     }
 
+    /// - Parameters:
+    ///   - desktopApp: the Electron app whose data and downloads can be taken
+    ///     over; tests name a scratch one or none, never the user's.
+    ///   - powerEvents: where the machine's sleep and wake come from; a Mac
+    ///     test host gets none, and iOS suspends the app instead.
+    ///   - reconnectsOnNetworkPathChange: whether a network path change checks
+    ///     the open connections (see `PlatformPower`).
     init(
         services: AppServices,
         bundle: Bundle,
         network: NetworkMonitor,
         api: any SubsonicAPI,
-        sessionAuthenticationClient: SessionAuthenticationClient?
+        sessionAuthenticationClient: SessionAuthenticationClient?,
+        desktopApp: DesktopAppDataReader? = nil,
+        powerEvents: any SystemPowerEventSource = PlatformPower.makeSource(),
+        reconnectsOnNetworkPathChange: Bool = PlatformPower.reconnectsOnNetworkPathChange
     ) {
         self.services = services
         self.network = network
+        self.powerEvents = powerEvents
+        self.reconnectsOnNetworkPathChange = reconnectsOnNetworkPathChange
         toasts = ToastCenter()
-        localizer = Localizer(bundle: bundle)
+        let localizer = Localizer(bundle: bundle)
+        self.localizer = localizer
+        let favoritesTitleBox = FavoritesTitleBox(localizer.t("native.favorites.playlistTitle"))
+        self.favoritesTitleBox = favoritesTitleBox
         settings = SettingsStore(preferences: services.preferences)
         self.api = api
         repository = LibraryRepository(
@@ -84,6 +105,9 @@ public final class AppModel {
             connectivity: network.connectivity,
             serverType: { [authentication = services.authentication] in
                 authentication.getCredentials()?.serverType
+            },
+            favoritesPlaylistName: { [favoritesTitleBox] in
+                favoritesTitleBox.value
             }
         )
         artwork = ArtworkProvider(library: services.library)
@@ -131,10 +155,17 @@ public final class AppModel {
             settings: settings
         )
         coordination = CoordinationStore(service: services.coordination, repository: repository)
+        desktopMigration = DesktopMigrationStore(
+            reader: desktopApp,
+            preferences: services.preferences,
+            downloads: downloads
+        )
 
         favorites.toasts = toasts
         downloads.favorites = favorites
         downloads.toasts = toasts
+        let desktopLocation = desktopApp?.location
+        downloads.desktopLocator = { desktopLocation }
         downloads.onAssetsCleared = { [weak artwork] in
             artwork?.purgeMemory()
         }
@@ -147,6 +178,13 @@ public final class AppModel {
         }
         sync.onSyncCompleted { [weak self] in
             self?.librarySyncCompleted()
+        }
+        desktopMigration.adopt = { [weak self] data in
+            guard let self else { throw DesktopMigrationError.storageFailed }
+            return try adoptDesktopApp(data)
+        }
+        desktopMigration.onFinished = { [weak self] in
+            self?.scheduleSmartDownloads(refreshFavorites: false)
         }
     }
 
@@ -162,13 +200,16 @@ public final class AppModel {
         settings.load()
         let current = settings.settings
         localizer.setLanguage(code: current.languageCode)
+        favoritesTitleBox.value = localizer.t("native.favorites.playlistTitle")
         history.maxSize = current.history.maxSize
         applyReplayGain(current.replayGain)
         network.start()
+        observeConnectionChanges()
         session.restore()
         isStarted = true
         guard let account = session.account else {
             services.preferences.remove(Self.pendingAccountSwitchStorageKey)
+            if !hasAccountData { desktopMigration.look() }
             return
         }
         do {
@@ -204,6 +245,51 @@ public final class AppModel {
             try admit(account, explicitLogin: true)
         } catch {
             session.signOut()
+            throw error
+        }
+    }
+
+    /// Whether anything on this device belongs to an account, whoever is
+    /// signed in. Nothing does on the first launch.
+    private var hasAccountData: Bool {
+        libraryOwner() != nil
+            || services.library.availability().available
+            || services.preferences.getString("pinned.v1") != nil
+            || (try? services.preferences.getPlayHistory(limit: 1))?.isEmpty != true
+    }
+
+    /// Takes over the desktop app's account and what goes with it, then starts
+    /// the account's stores. Leaves nothing behind when it fails, except for
+    /// settings.
+    private func adoptDesktopApp(_ data: DesktopAppData) throws -> DesktopMigrationSummary {
+        guard !hasAccountData, !session.isSignedIn else {
+            throw DesktopMigrationError.storageFailed
+        }
+        let preferences = services.preferences
+        do {
+            try session.adopt(
+                data.credentials, primaryUrl: data.primaryUrl, fallbackUrl: data.fallbackUrl
+            )
+            let migration = SettingsMigration(preferences: preferences) { data.documents[$0] }
+            settings.update { migration.apply(to: &$0) }
+            guard migration.migrateAccountData(historySize: settings.settings.history.maxSize),
+                  let account = session.account else {
+                throw DesktopMigrationError.storageFailed
+            }
+            let queue = data.playback.flatMap { state in
+                services.audio.adoptPlaybackState(state) ? state : nil
+            }
+            try admit(account, explicitLogin: true)
+            return DesktopMigrationSummary(
+                username: account.username,
+                serverUrl: account.primaryUrl,
+                queuedSongs: queue.map { $0.contextSongs.count + $0.userQueue.count } ?? 0,
+                playedSongs: history.songs.count,
+                pinnedItems: pinned.items.count
+            )
+        } catch {
+            signOut()
+            removeAccountPreferences()
             throw error
         }
     }
@@ -295,9 +381,44 @@ public final class AppModel {
         resetAccountStores()
     }
 
+    /// Listens for the machine sleeping and waking and, where the platform
+    /// wants it, for network path changes. Calling it again has no effect;
+    /// the observation ends with the model.
+    private func observeConnectionChanges() {
+        guard powerObservation == nil else { return }
+        powerObservation = powerEvents.observe { [weak self] event in
+            Task { @MainActor [weak self] in
+                self?.handle(event)
+            }
+        }
+        if reconnectsOnNetworkPathChange {
+            network.onPathChange = { [weak self] in
+                self?.connectionMayHaveChanged()
+            }
+        }
+    }
+
+    private func handle(_ event: SystemPowerEvent) {
+        switch event {
+        case .willSleep:
+            services.lifecycle.systemWillSleep()
+        case .didWake:
+            connectionMayHaveChanged()
+        }
+    }
+
+    /// The machine woke or the network moved to another interface, so the
+    /// stream being played, the coordination socket and an interrupted sync
+    /// may be dead without anything having failed yet.
+    func connectionMayHaveChanged() {
+        services.lifecycle.connectionMayHaveChanged()
+        guard isActive else { return }
+        sync.resumeAfterConnectionChange()
+    }
+
     /// The scene became active.
     public func didBecomeActive() {
-        if #available(iOS 18.1, *) {
+        if #available(iOS 18.1, *), TailscaleSupport.isAvailable {
             Task { await services.tailscale.validateAfterForeground() }
         }
         guard isActive else { return }
@@ -312,6 +433,7 @@ public final class AppModel {
     private func activate() {
         guard !isActive else { return }
         isActive = true
+        desktopMigration.withdraw()
         smartDownloadsReady = false
         services.library.initialize(startAutomaticSync: false)
         if let account = session.account {
@@ -324,8 +446,10 @@ public final class AppModel {
         observePlayback()
         sync.start()
         coordination.start()
-        activation = Task { [weak self] in
-            guard let self else { return }
+        activation = Task { [weak self, services] in
+            // Reading the web view's data can take long, and the model may go
+            // away meanwhile.
+            guard !Task.isCancelled, self != nil else { return }
             let importer = LegacyWebDataImporter(
                 library: services.library,
                 preferences: services.preferences
@@ -333,7 +457,7 @@ public final class AppModel {
             if importer.isNeeded {
                 _ = await importer.run()
             }
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, let self else { return }
             downloads.start()
             await favorites.load()
             guard !Task.isCancelled else { return }
@@ -473,11 +597,15 @@ public final class AppModel {
         services.coordination.resetRegistration()
         try services.library.resetAccountData()
         _ = try services.audio.clearAudioFiles()
+        removeAccountPreferences()
+        artwork.purgeMemory()
+    }
+
+    private func removeAccountPreferences() {
         services.preferences.remove("pinned.v1")
         services.preferences.remove(HomeStore.cacheKey)
         services.preferences.remove("lyrics.selections.v1")
         history.clear()
-        artwork.purgeMemory()
     }
 
     private func resetAccountStores() {
@@ -520,6 +648,7 @@ public final class AppModel {
     private func settingsChanged(from old: AppSettings, to new: AppSettings) {
         if old.languageCode != new.languageCode {
             localizer.setLanguage(code: new.languageCode)
+            favoritesTitleBox.value = localizer.t("native.favorites.playlistTitle")
         }
         if old.replayGain != new.replayGain {
             applyReplayGain(new.replayGain)
@@ -553,6 +682,8 @@ public final class AppModel {
         if refreshFavorites {
             smartDownloadsNeedFavoritesReload = true
         }
+        // The desktop app may have the same songs.
+        guard !desktopMigration.isRunning else { return }
         smartDownloadsGeneration &+= 1
         let generation = smartDownloadsGeneration
         smartDownloadsTask?.cancel()
@@ -586,5 +717,27 @@ public final class AppModel {
                 )
                 : nil
         )
+    }
+}
+
+private final class FavoritesTitleBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: String
+
+    init(_ initial: String) {
+        stored = initial
+    }
+
+    var value: String {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return stored
+        }
+        set {
+            lock.lock()
+            stored = newValue
+            lock.unlock()
+        }
     }
 }

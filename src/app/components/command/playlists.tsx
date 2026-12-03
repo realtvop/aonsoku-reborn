@@ -3,25 +3,17 @@ import { useNavigate } from "react-router-dom";
 import { CachedImage } from "@/app/components/cover-image/cached-image";
 import { Dot } from "@/app/components/dot";
 import { CommandGroup, CommandItem } from "@/app/components/ui/command";
-import { offlineData, useOfflineQuery } from "@/lib/offlineQueryClient";
+import { useDisplayedPlaylists } from "@/app/hooks/use-displayed-playlists";
 import { ROUTES } from "@/routes/routesList";
-import { subsonic } from "@/service/subsonic";
 import { Playlist } from "@/types/responses/playlist";
 import { convertSecondsToHumanRead } from "@/utils/convertSecondsToTime";
-import { queryKeys } from "@/utils/queryKeys";
 import { CommandItemProps } from "./command-menu";
 
 export function CommandPlaylists({ runCommand }: CommandItemProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  const { data: playlists } = useOfflineQuery(
-    [...queryKeys.playlist.all],
-    subsonic.playlists.getAll,
-    { offlineFn: offlineData.playlists },
-  );
-
-  if (!playlists || playlists.length === 0) return null;
+  const playlists = useDisplayedPlaylists();
 
   return (
     <CommandGroup heading={t("sidebar.playlists")}>

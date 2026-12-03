@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
@@ -20,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -32,6 +35,13 @@ import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.data.model.Song
 import github.realtvop.aonsoku.plugins.audio.QueueSong
+import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
+
+internal val FavoritePlaylistHeaderColor = Color(0xFF843549)
+
+private val FavoritePlaylistGradient = Brush.linearGradient(
+    listOf(Color(0xFFED4770), Color(0xFFBD244D)),
+)
 
 enum class CoverKind(val placeholder: ImageVector) {
     Album(Icons.Rounded.Album),
@@ -76,6 +86,20 @@ fun CoverImage(
     contentDescription: String? = null,
     onBitmap: ((android.graphics.Bitmap) -> Unit)? = null,
 ) {
+    if (kind == CoverKind.Playlist && art.ids.firstOrNull() == FAVORITES_PLAYLIST_ID) {
+        Box(
+            modifier = modifier.clip(shape).background(FavoritePlaylistGradient),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Favorite,
+                contentDescription = contentDescription,
+                tint = Color.White,
+                modifier = Modifier.fillMaxSize(0.44f),
+            )
+        }
+        return
+    }
     var loaded by remember(art) { mutableStateOf(false) }
     Box(
         modifier = modifier

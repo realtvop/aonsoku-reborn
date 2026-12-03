@@ -59,7 +59,6 @@
     },
     "more": {
       "discography": "Discographie de l'artiste",
-      "genreTitle": "Plus de {{genre}}",
       "listTitle": "Plus de cet·te artiste"
     },
     "table": {
@@ -113,6 +112,9 @@
     "notFound": "Introuvable"
   },
   "favorites": {
+    "playlistTitle": "Pistes favorites",
+    "noAlbums": "Aucun album favori pour l’instant",
+    "noArtists": "Aucun artiste favori pour l’instant",
     "buttons": {
       "play": "Lire {{name}}",
       "shuffle": "Lire {{name}} en aléatoire"

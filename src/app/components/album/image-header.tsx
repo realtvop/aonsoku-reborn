@@ -94,6 +94,7 @@ interface ImageHeaderProps {
   isPlaylist?: boolean;
   showSimpleSubtitle?: boolean;
   customIcon?: ReactNode;
+  customColor?: string;
   onColorExtracted?: (color: string) => void;
 }
 
@@ -112,13 +113,16 @@ export default function ImageHeader({
   isPlaylist = false,
   showSimpleSubtitle,
   customIcon,
+  customColor,
   onColorExtracted,
 }: ImageHeaderProps) {
   const simpleSubtitle = showSimpleSubtitle ?? isPlaylist;
 
   const [loaded, setLoaded] = useState(!!customIcon);
   const [open, setOpen] = useState(false);
-  const [bgColor, setBgColor] = useState(customIcon ? "var(--background)" : "");
+  const [bgColor, setBgColor] = useState(
+    customColor ?? (customIcon ? "var(--background)" : ""),
+  );
 
   const lightboxFallback = !customIcon
     ? getCoverArtUrl(coverArtId, coverArtType, "700")
@@ -192,6 +196,7 @@ export default function ImageHeader({
             "flex-col",
             "pt-album-header px-album-header",
             !loaded && "bg-background-foreground",
+            customColor && "text-white",
           )}
           style={loaded ? { backgroundColor: bgColor } : undefined}
         >

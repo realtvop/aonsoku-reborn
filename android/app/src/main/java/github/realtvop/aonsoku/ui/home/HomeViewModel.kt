@@ -57,6 +57,7 @@ class HomeViewModel(
                     // A finished sync can fill a home page that was still empty.
                     LibraryChange.Library -> if (!_state.value.refreshing) reloadSections()
                     LibraryChange.Playlists -> reloadPinned()
+                    LibraryChange.Favorites -> reloadPinned(refreshFromServer = false)
                     else -> Unit
                 }
             }
@@ -90,10 +91,10 @@ class HomeViewModel(
         }
     }
 
-    private fun reloadPinned() {
+    private fun reloadPinned(refreshFromServer: Boolean = true) {
         viewModelScope.launch {
             val owner = accountKey() ?: return@launch
-            reloadPinnedNow(owner)
+            reloadPinnedNow(owner, refreshFromServer)
         }
     }
 
@@ -222,9 +223,9 @@ class HomeViewModel(
         }
     }
 
-    private suspend fun reloadPinnedNow(owner: String) {
+    private suspend fun reloadPinnedNow(owner: String, refreshFromServer: Boolean = true) {
         val pins = runSuspendCatching {
-            graph.library.pinnedItems(graph.settings.current.pinnedHome, refreshFromServer = true)
+            graph.library.pinnedItems(graph.settings.current.pinnedHome, refreshFromServer = refreshFromServer)
         }.getOrNull() ?: return
         if (accountKey() == owner) _state.update { it.copy(pinned = pins) }
     }

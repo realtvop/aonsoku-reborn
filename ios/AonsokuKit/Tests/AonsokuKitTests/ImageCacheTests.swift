@@ -1,4 +1,5 @@
-import UIKit
+import CoreGraphics
+import ImageIO
 import XCTest
 @testable import AonsokuKit
 
@@ -384,10 +385,7 @@ final class ImageCacheTests: XCTestCase {
     func testOriginalRequestOmitsSizeAndCannotBeDowngradedByThumbnail() async throws {
         let fixture = try TemporaryDatabase()
         let requests = LockedTestBox<[URL]>([])
-        let data = UIGraphicsImageRenderer(size: CGSize(width: 16, height: 24)).pngData { context in
-            UIColor.red.setFill()
-            context.fill(CGRect(x: 0, y: 0, width: 16, height: 24))
-        }
+        let data = try makePNG(width: 16, height: 24)
         let client = HTTPClient { request in
             requests.update { $0.append(request.url!) }
             return (data, HTTPURLResponse(url: request.url!, statusCode: 200,
@@ -409,6 +407,24 @@ final class ImageCacheTests: XCTestCase {
         XCTAssertEqual(cache.readCoverImage(coverArtId: id)?.quality, "original")
         XCTAssertEqual(cache.readCoverImage(coverArtId: id)?.data, data)
     }
+}
+
+/// A solid red PNG, drawn without UIKit so the test runs on macOS too.
+private func makePNG(width: Int, height: Int) throws -> Data {
+    let context = try XCTUnwrap(CGContext(
+        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    ))
+    context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+    context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    let data = NSMutableData()
+    let destination = try XCTUnwrap(CGImageDestinationCreateWithData(
+        data, "public.png" as CFString, 1, nil
+    ))
+    CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), nil)
+    XCTAssertTrue(CGImageDestinationFinalize(destination))
+    return data as Data
 }
 
 private final class ImageCacheURLProtocolStub: URLProtocol {

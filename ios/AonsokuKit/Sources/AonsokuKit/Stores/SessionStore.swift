@@ -241,6 +241,41 @@ public final class SessionStore {
         state = .signedIn(account)
     }
 
+    /// Signs in with the account another app on this device is signed in to:
+    /// its credentials as they are, without asking the server. Changes nothing
+    /// when they cannot be stored.
+    func adopt(_ credentials: ServerCredentials, primaryUrl: String, fallbackUrl: String?) throws {
+        let primary = try normalizedServerURL(primaryUrl)
+        let fallback = try normalizedOptionalServerURL(fallbackUrl)
+        let active = try normalizedServerURL(credentials.serverUrl)
+        let account = ServerAccount(
+            primaryUrl: primary,
+            fallbackUrl: fallback,
+            activeUrl: active,
+            username: credentials.username,
+            serverType: credentials.serverType,
+            protocolVersion: credentials.protocolVersion,
+            authType: credentials.authType
+        )
+        try authenticationClient.storeCredentials(ServerCredentials(
+            serverUrl: active,
+            username: credentials.username,
+            password: credentials.password,
+            authType: credentials.authType,
+            protocolVersion: credentials.protocolVersion,
+            serverType: credentials.serverType,
+            fallbackUrl: fallback
+        ))
+        do {
+            try preferences.setJSON(account, for: Self.accountStorageKey)
+        } catch {
+            authenticationClient.clearCredentials()
+            throw error
+        }
+        user = nil
+        state = .signedIn(account)
+    }
+
     /// Whether the server speaks Subsonic 1.15.0 or later, as the web login
     /// checks before saving. A server that does not answer counts as
     /// compatible, so the sign-in itself reports the failure.

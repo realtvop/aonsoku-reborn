@@ -1,5 +1,6 @@
 package github.realtvop.aonsoku.plugins.audio
 
+import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -76,7 +77,7 @@ class NativeQueueEngine {
     val hasPrev: Boolean
         get() {
             if (playedUserQueueHistory.isNotEmpty()) return true
-            if (isInUserQueue) return true
+            if (isInUserQueue) return currentIndex in contextSongs.indices
             if (currentIndex > 0) return true
             return false
         }
@@ -100,7 +101,7 @@ class NativeQueueEngine {
         this.playedUserQueueHistory = emptyList()
         this.isShuffleActive = false
         this.shuffleHistory = emptyList()
-        this.sourceId = sourceId
+        this.sourceId = sourceId?.takeUnless { it.type == "playlist" && it.id == FAVORITES_PLAYLIST_ID }
         this.sourceName = sourceName
 
         currentSong?.let {
@@ -228,7 +229,9 @@ class NativeQueueEngine {
     fun handleEnded() {
         if (loopState == LoopState.ONE) {
             val userQueueRemaining = if (isInUserQueue) userQueue.size - 1 else userQueue.size
-            if (userQueueRemaining > 0) {
+            val resumesCurrentContext =
+                isInUserQueue && userQueue.size == 1 && currentIndex in contextSongs.indices
+            if (userQueueRemaining > 0 || resumesCurrentContext) {
                 advanceToNext(QueueAdvanceReason.ENDED)
                 return
             }
@@ -245,7 +248,7 @@ class NativeQueueEngine {
     }
 
     fun skipToPrevious(currentTime: Double) {
-        if (currentTime > prevSeekThreshold) {
+        if (currentTime > prevSeekThreshold || !hasPrev) {
             currentSong?.let {
                 delegate?.queueEngineSeekToStart(this, it)
             }
@@ -272,7 +275,9 @@ class NativeQueueEngine {
             }
 
             isInUserQueue = false
-            if (currentIndex < contextSongs.size - 1) {
+            val resumesCurrentContext =
+                reason == QueueAdvanceReason.ENDED && loopState == LoopState.ONE
+            if (!resumesCurrentContext && currentIndex < contextSongs.size - 1) {
                 currentIndex++
             } else if (loopState == LoopState.ALL) {
                 wrapToStart()
@@ -485,7 +490,7 @@ class NativeQueueEngine {
         loopState = LoopState.fromValue(persisted.loopState)
         isInUserQueue = persisted.isInUserQueue
         playedUserQueueHistory = persisted.playedUserQueueHistory
-        sourceId = persisted.sourceId
+        sourceId = persisted.sourceId?.takeUnless { it.type == "playlist" && it.id == FAVORITES_PLAYLIST_ID }
         sourceName = persisted.sourceName
         isRestored = true
     }

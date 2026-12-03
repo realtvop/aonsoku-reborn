@@ -18,7 +18,16 @@
     },
     "sort": {
       "label": "Sırala",
-      "order": "Sıra"
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "Önce en yeni",
+      "oldestFirst": "Önce en eski",
+      "recentlyChanged": "Son değiştirilenler"
+    },
+    "library": {
+      "layout": "Düzen",
+      "grid": "Izgara",
+      "index": "Harf dizini"
     },
     "songs": {
       "empty": "Şarkı yok"
@@ -27,10 +36,14 @@
       "empty": "Sanatçı yok",
       "search": "Sanatçı ara…"
     },
+    "album": {
+      "moreFromArtist": "{{name}} sanatçısının diğer albümleri"
+    },
     "artist": {
       "latestRelease": "En Yeni Çıkış"
     },
     "favorites": {
+      "playlistTitle": "Favori Şarkılar",
       "noAlbums": "Henüz favori albüm yok",
       "noArtists": "Henüz favori sanatçı yok"
     },
@@ -74,6 +87,155 @@
       },
       "erase": "Sil ve devam et",
       "keep": "Kitaplığı koru"
+    },
+    "mac": {
+      "navigation": {
+        "forward": "İleri"
+      },
+      "account": {
+        "menu": "Account",
+        "refreshStatus": "Durumu Yenile",
+        "signOut": "Çıkış Yap…"
+      },
+      "login": {
+        "passwordPlaceholder": "Şifreniz"
+      },
+      "sidebar": {
+        "edit": "Düzenle",
+        "done": "Bitti",
+        "allPlaylists": "Tüm Çalma Listeleri"
+      },
+      "player": {
+        "showNowPlaying": "Şimdi Çalıyor’u Göster",
+        "hideNowPlaying": "Şimdi Çalıyor’u Gizle",
+        "airPlay": "AirPlay and Outputs"
+      },
+      "queue": {
+        "removeFromHistory": "Remove from History"
+      },
+      "menu": {
+        "about": "Aonsoku Hakkında",
+        "newPlaylist": "Yeni Çalma Listesi",
+        "seekForward": "10 Saniye İleri",
+        "seekBackward": "10 Saniye Geri",
+        "increaseVolume": "Sesi Artır",
+        "decreaseVolume": "Sesi Azalt",
+        "repeatOff": "Kapalı",
+        "repeatAll": "Tümü",
+        "repeatOne": "Bir",
+        "goToCurrentSong": "Çalan Şarkıya Git",
+        "sleepTimer": "Uyku Zamanlayıcısı",
+        "sleepTimerMinutes": "{{count}} Dakika",
+        "sleepTimerEndOfSong": "Çalan Şarkı Bitince",
+        "sleepTimerCancel": "Zamanlayıcıyı İptal Et",
+        "settings": "Ayarlar…",
+        "website": "GitHub’da Aonsoku",
+        "debug": "Native Player Debug…"
+      },
+      "debug": {
+        "title": "Native Player Debug",
+        "playback": "Playback",
+        "info": "Info",
+        "logs": "Logs",
+        "nowPlaying": "Now Playing",
+        "track": "Track",
+        "time": "Time",
+        "buffered": "Buffered",
+        "mode": "Mode",
+        "context": "Context Queue",
+        "idle": "Nothing playing",
+        "buffer": "Buffer",
+        "status": "Status",
+        "recovery": "Recovery",
+        "connection": "Connection",
+        "user": "User",
+        "auth": "Authentication",
+        "serverType": "Server Type",
+        "noCredentials": "No credentials",
+        "system": "System",
+        "memory": "Memory",
+        "version": "Version",
+        "sources": "Sources",
+        "filter": "Filter",
+        "copy": "Copy",
+        "level": "Level",
+        "source": "Source",
+        "message": "Message"
+      },
+      "desktopImport": {
+        "title": "Import downloads from Aonsoku Desktop…",
+        "footer": "Copies the songs you downloaded in Aonsoku Desktop so they also play offline here. Aonsoku Desktop's own files are only read and are never changed or removed.",
+        "scanning": "Looking for downloads…",
+        "preparing": "Preparing…",
+        "found_one": "{{count}} downloaded song · {{size}}",
+        "found_other": "{{count}} downloaded songs · {{size}}",
+        "upToDate": "All of them are already on this Mac.",
+        "newCount_one": "{{count}} is not on this Mac yet.",
+        "newCount_other": "{{count}} are not on this Mac yet.",
+        "skipped_one": "{{count}} entry can't be imported.",
+        "skipped_other": "{{count}} entries can't be imported.",
+        "import": "Import",
+        "checkAgain": "Check Again",
+        "tryAgain": "Try Again",
+        "choose": "Choose Folder…",
+        "chooseMessage": "Choose Aonsoku Desktop's data folder. It is usually named Aonsoku, in Library ▸ Application Support.",
+        "choosePrompt": "Choose",
+        "unreadable": "Aonsoku can't open Aonsoku Desktop's folder. Choose it to import its downloads.",
+        "empty": "No downloaded songs were found in this folder.",
+        "progress": "{{completed}} of {{total}} songs · {{size}}",
+        "result": {
+          "imported_one": "Imported {{count}} song.",
+          "imported_other": "Imported {{count}} songs.",
+          "alreadyHere_one": "{{count}} song was already on this Mac.",
+          "alreadyHere_other": "{{count}} songs were already on this Mac.",
+          "failed_one": "{{count}} song couldn't be imported.",
+          "failed_other": "{{count}} songs couldn't be imported.",
+          "diskFull": "The disk is full.",
+          "cancelled": "Import cancelled.",
+          "nothing": "There was nothing to import."
+        },
+        "error": {
+          "unavailable": "Importing downloads isn't available on this device.",
+          "sameFolder": "That folder holds this app's own downloads. Choose Aonsoku Desktop's folder instead.",
+          "space": "Not enough free space: {{needed}} needed, {{available}} available.",
+          "storage": "Aonsoku can't use its own storage right now."
+        }
+      },
+      "desktopMigration": {
+        "title": "Aonsoku Desktop verileri aktarılsın mı?",
+        "message": "Bu Mac’te Aonsoku Desktop verileri var. Yeniden giriş yapmadan kaldığın yerden devam etmek için verileri kopyala. Aonsoku Desktop’taki asıl veriler değişmez.",
+        "account": "Hesap ve sunucu",
+        "settings": "Ayarlar, sabitlenen öğeler ve şarkı sözleriyle ilgili seçimler",
+        "playback": "Kuyruk, oynatma konumu ve oynatma geçmişi",
+        "downloads": "İndirilen şarkılar",
+        "keychain": "Bu veriler anahtar zincirindeki “Aonsoku Safe Storage” öğesiyle korunur. Bu yüzden macOS, bu Mac’in giriş şifresini ister. “İzin Ver”i seç.",
+        "notNow": "Şimdi değil",
+        "migrate": "Aktar",
+        "entry": "Aonsoku Desktop verilerini aktar…",
+        "copying": "Verilerin kopyalanıyor…",
+        "copyingDownloads": "İndirdiğin şarkılar kopyalanıyor…",
+        "copyingDownloadsMessage": "Diğer veriler zaten burada. Müzik dinlerken indirilen şarkılar kopyalanmaya devam edebilir.",
+        "continueInBackground": "Arka planda devam et",
+        "failed": "Hiçbir veri aktarılmadı",
+        "signInManually": "Elle giriş yap",
+        "finished": "Aktarım tamamlandı",
+        "done": "Bitti",
+        "result": {
+          "account": "{{server}} sunucusunda {{username}} olarak oturum açıldı",
+          "queue_one": "Kuyrukta {{count}} şarkı",
+          "queue_other": "Kuyrukta {{count}} şarkı",
+          "history_one": "Oynatma geçmişinde {{count}} şarkı",
+          "history_other": "Oynatma geçmişinde {{count}} şarkı",
+          "pinned_one": "{{count}} sabitlenen öğe",
+          "pinned_other": "{{count}} sabitlenen öğe",
+          "downloadsLater": "İndirilen şarkıları daha sonra Ayarlar ▸ {{page}} bölümünden içe aktarabilirsin."
+        },
+        "error": {
+          "keychain": "macOS, Aonsoku’nun anahtar zincirindeki “Aonsoku Safe Storage” öğesini okumasına izin vermedi. Tekrar deneyip “İzin Ver”i seç veya elle giriş yap.",
+          "unreadable": "Aonsoku, Aonsoku Desktop verilerini okuyamadı. Bunun yerine elle giriş yapabilirsin.",
+          "storage": "Aonsoku verileri kaydedemedi. Tekrar dene veya elle giriş yap."
+        }
+      }
     }
   }
 }

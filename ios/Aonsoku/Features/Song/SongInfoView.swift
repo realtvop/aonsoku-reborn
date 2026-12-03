@@ -21,7 +21,7 @@ struct SongInfoView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationStack {
+            AppSheetStack {
                 WithPerceptionTracking {
                     ThemedList {
                         WithPerceptionTracking {
@@ -41,20 +41,12 @@ struct SongInfoView: View {
                             }
                         }
                     }
-                    .navigationTitle(t("songInfo.title"))
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .navigationBarTrailing) {
-                            WithPerceptionTracking {
-                                AppCloseButton {
-                                    dismiss()
-                                }
-                            }
-                        }
+                    .appSheetBar(t("songInfo.title"), close: .trailing) {
+                        dismiss()
                     }
                 }
             }
-            .presentationDetents([.medium, .large])
+            .appResizableSheet()
             .task {
                 await refresh()
             }
@@ -127,7 +119,7 @@ struct SongInfoView: View {
         ForEach(genres, id: \.self) { genre in
             WithPerceptionTracking {
                 link(t("table.columns.genres"), genre) {
-                    router.navigate(to: .albums(.byGenre(genre)))
+                    router.navigate(to: .albums(AlbumListQuery(filter: .byGenre(genre))))
                 }
             }
         }

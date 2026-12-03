@@ -6,6 +6,7 @@ import SwiftUI
 /// with the web player's Apple Music Like Lyrics motion; a tap on a line plays
 /// from it, and scrolling by hand pauses the following for a moment.
 struct LyricsPanel: View {
+    let isCompact: Bool
     var isActive = true
     var onControlsHiddenChange: (Bool) -> Void = { _ in }
 
@@ -36,7 +37,8 @@ struct LyricsPanel: View {
                     if songLyrics.isSynced {
                         SyncedLyrics(
                             lyrics: songLyrics, showsTranslation: showsTranslation,
-                            isActive: isActive, onControlsHiddenChange: onControlsHiddenChange
+                            isCompact: isCompact, isActive: isActive,
+                            onControlsHiddenChange: onControlsHiddenChange
                         )
                     } else {
                         PlainLyrics(

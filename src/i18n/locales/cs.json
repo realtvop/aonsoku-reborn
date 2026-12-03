@@ -59,7 +59,6 @@
     },
     "more": {
       "discography": "Diskografie umělce",
-      "genreTitle": "Více z {{genre}}",
       "listTitle": "Více od tohoto umělce"
     },
     "table": {
@@ -114,6 +113,9 @@
     "notFound": "Nenalezeno"
   },
   "favorites": {
+    "playlistTitle": "Oblíbené skladby",
+    "noAlbums": "Zatím žádná oblíbená alba",
+    "noArtists": "Zatím žádní oblíbení umělci",
     "buttons": {
       "play": "Přehrát {{name}}",
       "shuffle": "Přehrát {{name}} náhodně"

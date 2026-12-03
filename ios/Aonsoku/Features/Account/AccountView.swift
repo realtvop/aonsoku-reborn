@@ -1,7 +1,9 @@
 import AonsokuKit
 import Perception
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// The account sheet, opened from the avatar: who is signed in to which
 /// server, the connection and library sync, every settings page, About and
@@ -16,7 +18,7 @@ struct AccountView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            @Perception.Bindable var router = router
+            @AppBindable var router = router
             NavigationStack(path: $router.accountPath) {
                 WithPerceptionTracking {
                     ThemedList {
@@ -25,19 +27,17 @@ struct AccountView: View {
                                 AccountHeader()
                             }
                             Section {
-                                row(.server, t("settings.options.server"), systemImage: "server.rack")
+                                row(.general, t("settings.desktop.general.group"), systemImage: "gearshape")
                                 row(.appearance, t("settings.options.appearance"), systemImage: "paintbrush")
-                                row(.language, t("settings.options.language"), systemImage: "globe")
                             }
                             Section {
-                                row(.playback, t("settings.options.audio"), systemImage: "headphones")
+                                row(.playback, t("shortcuts.playback.label"), systemImage: "headphones")
                                 row(.lyrics, t("settings.audio.lyrics.group"), systemImage: "quote.bubble")
-                                row(.content, t("settings.options.content"), systemImage: "square.grid.2x2")
                             }
                             Section {
+                                row(.server, t("settings.options.server"), systemImage: "server.rack")
                                 row(.storage, t("settings.options.storage"), systemImage: "internaldrive")
                                 row(.crossDevice, t("settings.options.cross-device"), systemImage: "hifispeaker.and.homepod")
-                                row(.privacy, t("settings.options.privacy"), systemImage: "hand.raised")
                             }
                             Section {
                                 row(.about, t("menu.about"), systemImage: "info.circle")
@@ -51,9 +51,9 @@ struct AccountView: View {
                         }
                     }
                     .navigationTitle(t("settings.label"))
-                    .navigationBarTitleDisplayMode(.inline)
+                    .appTitleDisplayMode(.inline)
                     .toolbar {
-                        ToolbarItem(placement: .navigationBarTrailing) {
+                        ToolbarItem(placement: .appTrailing) {
                             WithPerceptionTracking {
                                 AppCloseButton {
                                     dismiss()
@@ -113,6 +113,7 @@ private struct AccountHeader: View {
                         .lineLimit(1)
                     status
                         .font(.footnote.weight(.medium))
+                        .labelStyle(CompactStatusLabelStyle())
                 }
             }
             .padding(.vertical, 4)
@@ -172,6 +173,15 @@ private struct AccountHeader: View {
     }
 }
 
+private struct CompactStatusLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.icon
+            configuration.title
+        }
+    }
+}
+
 /// The library sync phase as the web describes it; nil while idle.
 enum SyncPhaseText {
     static func text(_ phase: LibrarySyncPhase, _ t: Localizer, operation: String? = nil) -> String? {
@@ -218,16 +228,15 @@ struct SettingsPageView: View {
     var body: some View {
         WithPerceptionTracking {
             switch page {
+            case .general: GeneralSettingsView()
             case .server: ServerSettingsView()
             case .appearance: AppearanceSettingsView()
             case .language: LanguageSettingsView()
             case .playback: PlaybackSettingsView()
             case .lyrics: LyricsPreferencesView()
-            case .content: ContentSettingsView()
             case .storage: StorageSettingsView()
             case .cacheManager: CacheManagerView()
             case .crossDevice: CrossDeviceSettingsView()
-            case .privacy: PrivacySettingsView()
             case .about: AboutView()
             }
         }
@@ -242,10 +251,15 @@ extension View {
     /// would. Pages pushed on top set their own title display mode, since
     /// they would otherwise inherit this inline one.
     func rootPageHeader(_ title: String) -> some View {
+        #if os(macOS)
+        padListNavigationChrome(title)
+        #else
         modifier(RootPageHeader(title: title))
+        #endif
     }
 }
 
+#if !os(macOS)
 private struct RootPageHeader: ViewModifier {
     let title: String
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
@@ -265,6 +279,7 @@ private struct RootPageHeader: ViewModifier {
                                 .displayFont(.largeTitle)
                                 .lineLimit(1)
                                 .fixedSize()
+                                .frame(width: headingSlotWidth, alignment: .leading)
                                 .accessibilityAddTraits(.isHeader)
                         }
                         .appHideSharedBackground()
@@ -279,13 +294,18 @@ private struct RootPageHeader: ViewModifier {
                     }
                 }
                 .toolbar(.visible, for: .navigationBar)
-                .appSoftScrollEdgeEffect(for: .top, isEnabled: isPadRegular && !isSidebarMode)
-                .appHideScrollEdgeEffects(for: .top, isHidden: isSidebarMode)
-                .appHideNavigationBarBackground(isPadRegular)
+                .appHideNavigationBarBackground()
                 .appHideNavigationTitle(true)
         }
     }
+
+    private var headingSlotWidth: CGFloat? {
+        // Keep the leading item's center still when the navigation bar transitions from Back.
+        if #available(iOS 26, *) { return 44 }
+        return nil
+    }
 }
+#endif
 
 /// The signed-in user's avatar, opening the account sheet.
 struct AccountButton: View {
@@ -309,6 +329,7 @@ struct AccountButton: View {
     }
 }
 
+#if !os(macOS)
 /// The signed-in user's avatar and name pinned to the bottom of the iPad sidebar.
 struct SidebarAccountBar: View {
     @Environment(SessionStore.self) private var session
@@ -366,3 +387,4 @@ private struct SidebarAccountName: UIViewRepresentable {
         return CGSize(width: min(proposal.width ?? size.width, size.width), height: size.height)
     }
 }
+#endif

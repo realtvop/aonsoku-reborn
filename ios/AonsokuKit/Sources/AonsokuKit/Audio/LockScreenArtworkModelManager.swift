@@ -60,11 +60,7 @@ final class LockScreenArtworkModelManager: NSObject, URLSessionDownloadDelegate 
   private var liveJobs: [LockScreenArtworkTier: Job] = [:]
 
   init(directory: URL? = nil) {
-    self.directory =
-      directory
-      ?? FileManager.default.urls(
-        for: .applicationSupportDirectory,
-        in: .userDomainMask)[0].appendingPathComponent("AonsokuArtworkModels", isDirectory: true)
+    self.directory = directory ?? StorageLayout.current.artworkModelDirectory
     super.init()
     worker.async {
       try? self.makeDirectory(self.directory)

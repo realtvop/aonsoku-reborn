@@ -1,6 +1,8 @@
 {
   "native": {
-    "sync": { "waitingForConnection": "正在等待服务器连接…" },
+    "sync": {
+      "waitingForConnection": "正在等待服务器连接…"
+    },
     "serverConnection": {
       "unchecked": "尚未检查服务器",
       "checking": "正在检查服务器…",
@@ -25,7 +27,16 @@
     },
     "sort": {
       "label": "排序",
-      "order": "顺序"
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "最新优先",
+      "oldestFirst": "最早优先",
+      "recentlyChanged": "最近更改"
+    },
+    "library": {
+      "layout": "布局",
+      "grid": "网格",
+      "index": "字母索引"
     },
     "songs": {
       "empty": "没有歌曲"
@@ -34,10 +45,14 @@
       "empty": "没有艺术家",
       "search": "搜索艺术家…"
     },
+    "album": {
+      "moreFromArtist": "更多来自 {{name}}"
+    },
     "artist": {
       "latestRelease": "最新发行"
     },
     "favorites": {
+      "playlistTitle": "收藏的歌曲",
       "noAlbums": "还没有收藏的专辑",
       "noArtists": "还没有收藏的艺术家"
     },
@@ -109,6 +124,163 @@
       "failed": "连接失败",
       "error": "无法连接 Tailscale，请检查网络或重新登录。",
       "downloadsDescription": "通过 Tailscale 下载时需要保持 Aonsoku 运行。如果 iOS 挂起了 App，请重新打开以继续下载。"
+    },
+    "mac": {
+      "playlist": {
+        "resizeColumn": "调整{{column}}列宽",
+        "resetColumns": "重置列设置"
+      },
+      "navigation": {
+        "forward": "前进"
+      },
+      "account": {
+        "menu": "Account",
+        "refreshStatus": "刷新状态",
+        "signOut": "退出登录…"
+      },
+      "login": {
+        "passwordPlaceholder": "你的密码"
+      },
+      "sidebar": {
+        "edit": "编辑",
+        "done": "完成",
+        "allPlaylists": "所有播放列表"
+      },
+      "player": {
+        "showNowPlaying": "显示正在播放",
+        "hideNowPlaying": "隐藏正在播放",
+        "airPlay": "AirPlay and Outputs"
+      },
+      "queue": {
+        "removeFromHistory": "Remove from History"
+      },
+      "menu": {
+        "about": "关于 Aonsoku",
+        "newPlaylist": "新建播放列表",
+        "seekForward": "快进 10 秒",
+        "seekBackward": "快退 10 秒",
+        "increaseVolume": "提高音量",
+        "decreaseVolume": "降低音量",
+        "repeatOff": "关闭",
+        "repeatAll": "全部",
+        "repeatOne": "单曲",
+        "goToCurrentSong": "前往当前歌曲",
+        "sleepTimer": "睡眠定时",
+        "sleepTimerMinutes": "{{count}} 分钟",
+        "sleepTimerEndOfSong": "当前歌曲结束时",
+        "sleepTimerCancel": "取消定时",
+        "settings": "设置…",
+        "website": "GitHub 上的 Aonsoku",
+        "debug": "Native Player Debug…"
+      },
+      "settings": {
+        "storage": "存储",
+        "manageCache": "管理缓存…",
+        "moveUp": "上移",
+        "moveDown": "下移",
+        "inactive": "已停用"
+      },
+      "debug": {
+        "title": "Native Player Debug",
+        "playback": "Playback",
+        "info": "Info",
+        "logs": "Logs",
+        "nowPlaying": "Now Playing",
+        "track": "Track",
+        "time": "Time",
+        "buffered": "Buffered",
+        "mode": "Mode",
+        "context": "Context Queue",
+        "idle": "Nothing playing",
+        "buffer": "Buffer",
+        "status": "Status",
+        "recovery": "Recovery",
+        "connection": "Connection",
+        "user": "User",
+        "auth": "Authentication",
+        "serverType": "Server Type",
+        "noCredentials": "No credentials",
+        "system": "System",
+        "memory": "Memory",
+        "version": "Version",
+        "sources": "Sources",
+        "filter": "Filter",
+        "copy": "Copy",
+        "level": "Level",
+        "source": "Source",
+        "message": "Message"
+      },
+      "desktopImport": {
+        "title": "从 Aonsoku 桌面版导入下载的歌曲…",
+        "footer": "复制你在 Aonsoku 桌面版中下载的歌曲，在这里也能离线播放。桌面版自己的文件只会被读取，不会被修改或移除。",
+        "scanning": "正在查找下载的歌曲…",
+        "preparing": "正在准备…",
+        "found_one": "{{count}} 首已下载的歌曲 · {{size}}",
+        "found_other": "{{count}} 首已下载的歌曲 · {{size}}",
+        "upToDate": "这些歌曲都已在这台 Mac 上。",
+        "newCount_one": "其中 {{count}} 首尚未导入。",
+        "newCount_other": "其中 {{count}} 首尚未导入。",
+        "skipped_one": "{{count}} 项无法导入。",
+        "skipped_other": "{{count}} 项无法导入。",
+        "import": "导入",
+        "checkAgain": "重新检查",
+        "tryAgain": "重试",
+        "choose": "选取文件夹…",
+        "chooseMessage": "请选取 Aonsoku 桌面版的数据文件夹。它通常名为 Aonsoku，位于“资源库 ▸ Application Support”中。",
+        "choosePrompt": "选取",
+        "unreadable": "无法打开 Aonsoku 桌面版的文件夹。请选取它以导入其中下载的歌曲。",
+        "empty": "此文件夹中没有下载的歌曲。",
+        "progress": "{{completed}}/{{total}} 首 · {{size}}",
+        "result": {
+          "imported_one": "已导入 {{count}} 首歌曲。",
+          "imported_other": "已导入 {{count}} 首歌曲。",
+          "alreadyHere_one": "{{count}} 首歌曲已在这台 Mac 上。",
+          "alreadyHere_other": "{{count}} 首歌曲已在这台 Mac 上。",
+          "failed_one": "{{count}} 首歌曲无法导入。",
+          "failed_other": "{{count}} 首歌曲无法导入。",
+          "diskFull": "磁盘空间已满。",
+          "cancelled": "已取消导入。",
+          "nothing": "没有可导入的内容。"
+        },
+        "error": {
+          "unavailable": "此设备无法导入下载的歌曲。",
+          "sameFolder": "该文件夹存放的是本 App 自己的下载内容。请改为选取 Aonsoku 桌面版的文件夹。",
+          "space": "可用空间不足：需要 {{needed}}，可用 {{available}}。",
+          "storage": "Aonsoku 目前无法使用自己的存储空间。"
+        }
+      },
+      "desktopMigration": {
+        "title": "要从 Aonsoku 桌面版迁移吗？",
+        "message": "在这台 Mac 上找到了 Aonsoku 桌面版的数据。复制过来就能接着用，无需重新登录。桌面版自己的数据不会被改动。",
+        "account": "账户和服务器",
+        "settings": "设置、固定项目和歌词选择",
+        "playback": "播放队列、进度和播放历史",
+        "downloads": "已下载的歌曲",
+        "keychain": "这些数据由钥匙串里的“Aonsoku Safe Storage”保护，macOS 会要求输入这台 Mac 的登录密码。请选择“允许”。",
+        "notNow": "以后再说",
+        "migrate": "迁移",
+        "entry": "从 Aonsoku 桌面版迁移…",
+        "copying": "正在复制数据…",
+        "copyingDownloads": "正在复制下载的歌曲…",
+        "copyingDownloadsMessage": "其他数据都已迁移完成，下载的歌曲可以在你听歌时继续复制。",
+        "continueInBackground": "在后台继续",
+        "failed": "没有迁移任何数据",
+        "signInManually": "手动登录",
+        "finished": "迁移完成",
+        "done": "完成",
+        "result": {
+          "account": "已以 {{username}} 的身份登录 {{server}}",
+          "queue_other": "播放队列中有 {{count}} 首歌曲",
+          "history_other": "播放历史中有 {{count}} 首歌曲",
+          "pinned_other": "{{count}} 个固定项目",
+          "downloadsLater": "稍后可在“设置 ▸ {{page}}”中导入下载的歌曲。"
+        },
+        "error": {
+          "keychain": "macOS 没有允许 Aonsoku 读取钥匙串里的“Aonsoku Safe Storage”。请重试并选择“允许”，或手动登录。",
+          "unreadable": "无法读取 Aonsoku 桌面版的数据，可以改为手动登录。",
+          "storage": "无法保存数据，请重试或手动登录。"
+        }
+      }
     }
   }
 }

@@ -72,22 +72,6 @@ internal fun AppearanceSettings() {
     val modeSystem = t("theme.modeSystem")
 
     SettingsPage(title = t("settings.options.appearance")) {
-        settingsSection(
-            key = "general",
-            title = strings.t("settings.appearance.general.group"),
-            description = strings.t("settings.appearance.general.description"),
-        ) {
-            item {
-                SwitchSetting(
-                    title = t("settings.appearance.general.albumCoverForSongs.label"),
-                    info = t("settings.appearance.general.albumCoverForSongs.info"),
-                    checked = settings.useAlbumCoverForSongs,
-                    onCheckedChange = { enabled ->
-                        graph.settings.update { it.copy(useAlbumCoverForSongs = enabled) }
-                    },
-                )
-            }
-        }
         settingsSection(key = "theme", title = strings.t("theme.label")) {
             item {
                 ChoiceSetting(

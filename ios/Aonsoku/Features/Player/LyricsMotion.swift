@@ -132,16 +132,18 @@ nonisolated struct LyricsSpring {
     }
 }
 
-/// Sizes the web derives from the player's font size (`--amll-lp-font-size`)
-/// and its project overrides in `src/index.css`.
+/// Native lyric sizes and the relative sizing rules from the web player.
 nonisolated enum LyricsMetrics {
-    /// `max(8vw, 12px)` below 768pt wide, like AMLL's mobile rule. Wider
-    /// windows use `max(5vh, 2.5vw)` there, which is far too large for a
-    /// tablet's lyrics column, so it is capped.
-    static func baseSize(containerWidth: Double, containerHeight: Double) -> Double {
+    static func baseSize(isCompact: Bool) -> Double {
+        isCompact ? 31.2 : 40
+    }
+
+    #if os(macOS)
+    static func desktopBaseSize(containerWidth: Double, containerHeight: Double) -> Double {
         if containerWidth <= 768 { return max(0.08 * containerWidth, 12) }
         return min(max(max(0.05 * containerHeight, 0.025 * containerWidth), 12), 40)
     }
+    #endif
 
     /// The original text: `1.16em`. It scales to `0.862` while the line is
     /// not the current one, which is exactly one em.
@@ -203,7 +205,7 @@ nonisolated final class LyricsMotionEngine {
         case snap
     }
 
-    static let alignFraction = 0.35
+    static let alignFraction = 0.20
     static let staggerStep = 0.05
     static let interludeMinimum = 4.0
 

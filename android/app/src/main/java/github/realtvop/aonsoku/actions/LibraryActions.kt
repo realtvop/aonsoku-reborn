@@ -80,7 +80,8 @@ class LibraryActions(
         album.song?.takeIf { it.isNotEmpty() } ?: library.albumSongs(album.id)
 
     private suspend fun playlistSongs(playlist: Playlist): List<Song> =
-        playlist.entry?.takeIf { it.isNotEmpty() } ?: library.playlistSongs(playlist.id)
+        if (playlist.isFavorites) library.playlistSongs(playlist.id)
+        else playlist.entry?.takeIf { it.isNotEmpty() } ?: library.playlistSongs(playlist.id)
 
     private fun withSongs(load: suspend () -> List<Song>, use: (List<Song>) -> Unit) {
         scope.launch {

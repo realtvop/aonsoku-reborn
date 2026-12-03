@@ -8,9 +8,14 @@ import { BadgesData } from "@/app/components/header-info";
 import ListWrapper from "@/app/components/list-wrapper";
 import { MobileSongList } from "@/app/components/mobile/mobile-media-list";
 import { PlaylistButtons } from "@/app/components/playlist/buttons";
+import {
+  FAVORITES_HEADER_COLOR,
+  FavoritesArtwork,
+} from "@/app/components/playlist/favorites-artwork";
 import { RemoveSongFromPlaylistDialog } from "@/app/components/playlist/remove-song-dialog";
 import { DataTable } from "@/app/components/ui/data-table";
 import { useHasHover } from "@/app/hooks/use-input-mode";
+import { useFavoriteSongsPlaylist } from "@/app/hooks/use-library-favorites";
 import { useIsMobile } from "@/app/hooks/use-mobile";
 import ErrorPage from "@/app/pages/error-page";
 import { songsColumns } from "@/app/tables/songs-columns";
@@ -21,6 +26,7 @@ import {
 import { subsonic } from "@/service/subsonic";
 import { usePlayerActions } from "@/store/player.store";
 import { ColumnFilter } from "@/types/columnFilter";
+import { FAVORITES_PLAYLIST_ID } from "@/types/responses/playlist";
 import { convertSecondsToHumanRead } from "@/utils/convertSecondsToTime";
 import { queryKeys } from "@/utils/queryKeys";
 
@@ -28,6 +34,8 @@ export default function Playlist() {
   const { playlistId } = useParams() as { playlistId: string };
   const { t } = useTranslation();
   const isMobile = useIsMobile();
+  const isFavorites = playlistId === FAVORITES_PLAYLIST_ID;
+  const favorites = useFavoriteSongsPlaylist(isFavorites);
   const hasHover = useHasHover();
   const [accentColor, setAccentColor] = useState("");
   const columns = useMemo(
@@ -40,19 +48,21 @@ export default function Playlist() {
   const { setSongList } = usePlayerActions();
 
   const {
-    data: playlist,
+    data: realPlaylist,
     isLoading,
     isFetching,
   } = useOfflineQuery(
     [...queryKeys.playlist.single, playlistId],
     () => subsonic.playlists.getOne(playlistId),
     {
-      enabled: !!playlistId,
+      enabled: !!playlistId && !isFavorites,
       offlineFn: () => getOfflinePlaylistDetail(playlistId),
     },
   );
 
-  if (isFetching || isLoading) return <PlaylistFallback />;
+  const playlist = isFavorites ? favorites.playlist : realPlaylist;
+  if (isFavorites ? favorites.isLoading : isFetching || isLoading)
+    return <PlaylistFallback />;
   if (!playlist) {
     return <ErrorPage status={404} statusText="Not Found" />;
   }
@@ -62,14 +72,18 @@ export default function Playlist() {
     : ["title", "album", "duration", "playCount", "contentType", "select"];
 
   const hasSongs = playlist.songCount > 0;
+  const emptyMessage = t(
+    isFavorites ? "favorites.noSongs" : "playlist.noSongList",
+  );
+  const sourceId = isFavorites ? undefined : { playlistId: playlist.id };
   const duration = convertSecondsToHumanRead(playlist.duration);
 
-  const songCount = hasSongs
-    ? t("playlist.songCount", { count: playlist.songCount })
-    : null;
-  const playlistDuration = hasSongs
-    ? t("playlist.duration", { duration })
-    : null;
+  const songCount =
+    isFavorites || hasSongs
+      ? t("playlist.songCount", { count: playlist.songCount })
+      : null;
+  const playlistDuration =
+    isFavorites || hasSongs ? t("playlist.duration", { duration }) : null;
 
   const badges: BadgesData = [
     { content: songCount, type: "text" },
@@ -86,7 +100,7 @@ export default function Playlist() {
       <MobilePageHeader
         variant="sub"
         title={playlist.name}
-        accentColor={accentColor}
+        accentColor={isFavorites ? FAVORITES_HEADER_COLOR : accentColor}
         showSpacer={false}
       />
       <ImageHeader
@@ -99,6 +113,8 @@ export default function Playlist() {
         coverArtAlt={playlist.name}
         badges={badges}
         isPlaylist={true}
+        customIcon={isFavorites ? <FavoritesArtwork /> : undefined}
+        customColor={isFavorites ? FAVORITES_HEADER_COLOR : undefined}
         onColorExtracted={setAccentColor}
       />
 
@@ -109,17 +125,9 @@ export default function Playlist() {
           <MobileSongList
             songs={playlist.entry ?? []}
             onPlaySong={(index) =>
-              setSongList(
-                playlist.entry,
-                index,
-                false,
-                {
-                  playlistId: playlist.id,
-                },
-                playlist.name,
-              )
+              setSongList(playlist.entry, index, false, sourceId, playlist.name)
             }
-            emptyMessage={t("playlist.noSongList")}
+            emptyMessage={emptyMessage}
           />
         ) : (
           <DataTable
@@ -130,19 +138,17 @@ export default function Playlist() {
                 playlist.entry,
                 row.index,
                 false,
-                {
-                  playlistId: playlist.id,
-                },
+                sourceId,
                 playlist.name,
               )
             }
             columnFilter={columnsToShow}
-            noRowsMessage={t("playlist.noSongList")}
+            noRowsMessage={emptyMessage}
             variant="modern"
           />
         )}
 
-        <RemoveSongFromPlaylistDialog />
+        {!isFavorites && <RemoveSongFromPlaylistDialog />}
       </ListWrapper>
     </div>
   );

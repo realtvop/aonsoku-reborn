@@ -6,6 +6,10 @@ public extension Notification.Name {
 
 /// Native settings and file management shared by SwiftUI and the artwork producer.
 public enum ArtworkPreferences {
+    /// Whether the platform has immersive artwork to configure. An iPhone
+    /// whose system is too old still offers the page, which says so.
+    public static var isAvailable: Bool { PlatformSystemMedia.offersImmersiveArtwork }
+
     public static func options() -> [String: Any] { LockScreenArtworkController.snapshot() }
     public static func configure(_ values: [String: Any]) throws {
         try LockScreenArtworkSettings.shared.configure(values)

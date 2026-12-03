@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,7 +34,6 @@ import github.realtvop.aonsoku.i18n.t
 import github.realtvop.aonsoku.ui.components.ActionDivider
 import github.realtvop.aonsoku.ui.components.ActionSheet
 import github.realtvop.aonsoku.ui.components.ChoiceItem
-import github.realtvop.aonsoku.ui.components.EmptyState
 import github.realtvop.aonsoku.ui.components.ListLoadingFooter
 import github.realtvop.aonsoku.ui.components.ListMessage
 import github.realtvop.aonsoku.ui.components.ListSearchBar
@@ -57,6 +55,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -69,6 +68,7 @@ data class SongsState(
     val query: String = "",
     val order: SongOrder = SongOrder.LastAdded,
     val ascending: Boolean = false,
+    val favoritesOnly: Boolean = false,
 )
 
 class SongsViewModel(private val graph: AppGraph, private val route: SongsRoute) : ViewModel() {
@@ -88,7 +88,16 @@ class SongsViewModel(private val graph: AppGraph, private val route: SongsRoute)
     init {
         reload()
         viewModelScope.launch {
-            graph.library.changes.collect { if (it == LibraryChange.Library) reload() }
+            graph.library.changes.collect {
+                if (it == LibraryChange.Library || it == LibraryChange.Favorites && _state.value.favoritesOnly) {
+                    reload()
+                }
+            }
+        }
+        viewModelScope.launch {
+            graph.network.isOnline.drop(1).collect { online ->
+                if (online && _state.value.favoritesOnly) reload(refreshFavorites = true)
+            }
         }
     }
 
@@ -100,6 +109,12 @@ class SongsViewModel(private val graph: AppGraph, private val route: SongsRoute)
             if (value.isNotEmpty()) delay(SEARCH_DEBOUNCE_MS)
             reload()
         }
+    }
+
+    fun toggleFavorites() {
+        val enabled = !_state.value.favoritesOnly
+        _state.update { it.copy(favoritesOnly = enabled) }
+        reload(refreshFavorites = enabled)
     }
 
     fun setOrder(order: SongOrder) {
@@ -122,16 +137,22 @@ class SongsViewModel(private val graph: AppGraph, private val route: SongsRoute)
             artistId = route.artistId?.takeIf { it.isNotEmpty() },
             order = current.order,
             ascending = current.ascending,
+            favoritesOnly = current.favoritesOnly,
         )
     }
 
-    private fun reload() {
+    private fun reload(refreshFavorites: Boolean = false) {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
+            val request = request()
             val page = runSuspendCatching {
-                graph.library.songs(request(), 0, LibraryRepository.SONG_PAGE_SIZE)
+                if (refreshFavorites) graph.library.refreshFavorites()
+                graph.library.songs(request, 0, LibraryRepository.SONG_PAGE_SIZE)
             }.getOrNull()
-            val total = if (byArtist) page?.songs?.size ?: 0 else songCount(page?.total ?: 0)
+            val pageTotal = page?.total ?: 0
+            val total = if (request.favoritesOnly || request.query.isNotBlank() || byArtist) {
+                pageTotal
+            } else songCount(pageTotal)
             _state.update {
                 it.copy(
                     loading = false,
@@ -188,19 +209,12 @@ fun SongsScreen(route: SongsRoute) {
     } else {
         t("sidebar.songs")
     }
-    val searching = state.query.isNotBlank()
 
     LoadMoreEffect(listState, state.songs.size, model::loadMore)
 
     Box(modifier = Modifier.fillMaxSize()) {
         when {
             state.loading && state.songs.isEmpty() -> PageLoading()
-            state.songs.isEmpty() && !searching && !searchOpen -> EmptyState(
-                title = title,
-                description = t("common.noResults"),
-                icon = Icons.Rounded.MusicNote,
-                modifier = Modifier.fillMaxSize(),
-            )
             else -> LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -208,32 +222,31 @@ fun SongsScreen(route: SongsRoute) {
             ) {
                 item(key = "title") {
                     PageTitle(title = title, count = state.total.toString()) {
-                        if (!model.byArtist) {
-                            IconButton(onClick = { searchOpen = !searchOpen }) {
-                                Icon(
-                                    Icons.Rounded.Search,
-                                    contentDescription = t("songs.list.search.placeholder"),
-                                )
-                            }
-                        }
-                        IconButton(onClick = { sortOpen = true }) {
+                        IconButton(onClick = { searchOpen = !searchOpen }) {
                             Icon(
-                                Icons.AutoMirrored.Rounded.Sort,
-                                contentDescription = t("table.sort.asc"),
+                                Icons.Rounded.Search,
+                                contentDescription = t("songs.list.search.placeholder"),
                             )
                         }
+                        LibraryFilterButton(
+                            icon = Icons.AutoMirrored.Rounded.Sort,
+                            favoritesOnly = state.favoritesOnly,
+                            onClick = { sortOpen = true },
+                        )
                     }
                 }
                 item(key = "search") {
                     ListSearchBar(
-                        open = searchOpen && !model.byArtist,
+                        open = searchOpen,
                         query = state.query,
                         onQueryChange = model::setQuery,
                         placeholder = t("songs.list.search.placeholder"),
                     )
                 }
                 if (state.songs.isEmpty()) {
-                    item(key = "no-results") { ListMessage(t("common.noResults")) }
+                    item(key = "no-results") {
+                        ListMessage(t(if (state.favoritesOnly) "favorites.noSongs" else "common.noResults"))
+                    }
                 }
                 itemsIndexed(state.songs, key = { index, song -> "$index-${song.id}" }) { index, song ->
                     SongRow(
@@ -258,6 +271,8 @@ fun SongsScreen(route: SongsRoute) {
         SongSortSheet(
             order = state.order,
             ascending = state.ascending,
+            favoritesOnly = state.favoritesOnly,
+            onToggleFavorites = model::toggleFavorites,
             onOrder = model::setOrder,
             onAscending = model::setAscending,
             onDismiss = { sortOpen = false },
@@ -282,12 +297,16 @@ private const val LOAD_MORE_THRESHOLD = 12
 private fun SongSortSheet(
     order: SongOrder,
     ascending: Boolean,
+    favoritesOnly: Boolean,
+    onToggleFavorites: () -> Unit,
     onOrder: (SongOrder) -> Unit,
     onAscending: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ActionSheet(onDismiss = onDismiss) {
         val dismiss = LocalSheetDismiss.current
+        FavoritesFilterChoice(favoritesOnly, onToggleFavorites)
+        ActionDivider()
         SongOrder.entries.forEach { option ->
             ChoiceItem(
                 label = t(option.labelKey),

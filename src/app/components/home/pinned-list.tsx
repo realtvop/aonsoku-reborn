@@ -2,16 +2,17 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { PreviewCard } from "@/app/components/preview-card/card";
 import { CarouselButton } from "@/app/components/ui/carousel-button";
-import { useHasHover } from "@/app/hooks/use-input-mode";
-import { useScrollCarousel } from "@/app/hooks/use-scroll-carousel";
 import {
   type HomePinnedAlbumItem,
   type HomePinnedItemData,
   type HomePinnedPlaylistItem,
 } from "@/app/hooks/use-home";
+import { useHasHover } from "@/app/hooks/use-input-mode";
+import { useScrollCarousel } from "@/app/hooks/use-scroll-carousel";
 import { ROUTES } from "@/routes/routesList";
 import { subsonic } from "@/service/subsonic";
 import { usePlayerActions } from "@/store/player.store";
+import { FAVORITES_PLAYLIST_ID } from "@/types/responses/playlist";
 import { convertSecondsToHumanRead } from "@/utils/convertSecondsToTime";
 
 interface PinnedListProps {
@@ -106,7 +107,9 @@ export default function PinnedList({ list, title }: PinnedListProps) {
         playlist.entry,
         0,
         false,
-        { playlistId: item.playlist.id },
+        item.playlist.id === FAVORITES_PLAYLIST_ID
+          ? undefined
+          : { playlistId: item.playlist.id },
         item.playlist.name,
       );
     }

@@ -191,6 +191,14 @@ public final class PlayerStore {
     public var currentSong: Song? { remoteNowPlaying.map(\.song) ?? localSong }
     public var isPlaying: Bool { remoteNowPlaying?.isPlaying ?? localIsPlaying }
     public var clock: PlaybackClock { remoteNowPlaying?.clock ?? localClock }
+
+    /// Reads the audible position directly when placing a newly visible playback view.
+    public func samplePlaybackPosition() -> TimeInterval {
+        if let remote = remoteNowPlaying { return remote.clock.position() }
+        updateLocalClock(force: true)
+        return localClock.position()
+    }
+
     public var queue: PlayerQueue { remoteNowPlaying?.queue ?? localQueue }
     public var isShuffleActive: Bool { remoteNowPlaying?.isShuffleActive ?? localShuffle }
     public var repeatMode: AudioRepeatMode { remoteNowPlaying?.repeatMode ?? localRepeatMode }
@@ -364,7 +372,7 @@ public final class PlayerStore {
                 detail.songs,
                 startingAt: index,
                 shuffle: shuffle,
-                source: .playlist(id),
+                source: id == Playlist.favoritesID ? nil : .playlist(id),
                 sourceName: detail.playlist.name
             )
         } catch {
@@ -379,7 +387,11 @@ public final class PlayerStore {
         let generation = selectionGeneration
         do {
             let page = try await repository.songs(
-                SongListQuery(scope: .artist(id: id, name: name)),
+                SongListQuery(
+                    scope: .artist(id: id, name: name),
+                    sort: .recentlyAdded,
+                    ascending: false
+                ),
                 offset: 0,
                 limit: 10_000
             )
@@ -552,11 +564,6 @@ public final class PlayerStore {
         if target.isRemote {
             sendRemote(.seek(seconds: value))
         } else if !isRadio {
-            localClock = PlaybackClock(
-                position: value,
-                duration: localClock.duration,
-                rate: localPlaybackState == .playing && !isBuffering ? 1 : 0
-            )
             audio.seek(to: value)
         }
     }
@@ -570,11 +577,17 @@ public final class PlayerStore {
     }
     /// Off, all, one, off.
     public func cycleRepeat() {
-        let next = repeatMode.next
+        setRepeatMode(repeatMode.next)
+    }
+
+    /// Sets one repeat mode, as a menu of the three modes does; setting the
+    /// mode already in effect does nothing.
+    public func setRepeatMode(_ mode: AudioRepeatMode) {
+        guard mode != repeatMode else { return }
         if target.isRemote {
-            sendRemote(.setRepeat(CoordinationRepeatMode(rawValue: next.rawValue) ?? .off))
+            sendRemote(.setRepeat(CoordinationRepeatMode(rawValue: mode.rawValue) ?? .off))
         } else if !isRadio {
-            audio.setRepeatMode(next)
+            audio.setRepeatMode(mode)
         }
     }
     /// System volume 0...1 (local), or the controlled device's volume.
@@ -779,11 +792,7 @@ public final class PlayerStore {
             localPlaybackState = state
             localIsPlaying = state == .playing || state == .loading
             isBuffering = state == .loading
-            localClock = PlaybackClock(
-                position: localClock.position(),
-                duration: localClock.duration,
-                rate: localPlaybackState == .playing && !isBuffering ? 1 : 0
-            )
+            updateLocalClock(force: true)
             // Initial queue loads have no separate queue-content event.
             // Adopt both automatic and paused loads so the displayed song
             // follows the authoritative queue before any later queue edit.
@@ -791,32 +800,13 @@ public final class PlayerStore {
                 refreshFromAudio(enrich: true)
             }
             if state == .playing { errorMessage = nil }
-        case .progress(let currentTime, let duration, _, _):
-            let now = ProcessInfo.processInfo.systemUptime
-            let projected = localClock.position(at: now)
-            guard now - lastProgressSample >= 2 || abs(projected - currentTime) >= 2 else {
-                return
-            }
-            lastProgressSample = now
-            localClock = PlaybackClock(
-                position: currentTime,
-                duration: duration,
-                rate: localPlaybackState == .playing && !isBuffering ? 1 : 0,
-                sampledAt: now
-            )
-        case .durationChanged(let duration, _):
-            localClock = PlaybackClock(
-                position: localClock.position(),
-                duration: duration,
-                rate: localPlaybackState == .playing && !isBuffering ? 1 : 0
-            )
+        case .progress:
+            updateLocalClock()
+        case .playbackClockChanged, .durationChanged, .routeChanged:
+            updateLocalClock(force: true)
         case .bufferingChanged(let buffering, _):
             isBuffering = buffering
-            localClock = PlaybackClock(
-                position: localClock.position(),
-                duration: localClock.duration,
-                rate: localPlaybackState == .playing && !buffering ? 1 : 0
-            )
+            updateLocalClock(force: true)
         case .ended:
             localPlaybackState = .ended
             localIsPlaying = false
@@ -839,11 +829,21 @@ public final class PlayerStore {
             if command.lowercased().contains("like") {
                 Task { @MainActor [weak self] in await self?.toggleFavoriteCurrent() }
             }
-        case .interruptionChanged, .routeChanged, .downloadProgress,
+        case .interruptionChanged, .downloadProgress,
             .downloadCompleted, .downloadFailed, .streamCacheCompleted,
             .bufferComplete, .recoveryAttempt:
             break
         }
+    }
+
+    private func updateLocalClock(force: Bool = false) {
+        guard let clock = audio.presentationClock() else { return }
+        let now = clock.sampledAt
+        guard force || localClock.rate != clock.rate || localClock.duration != clock.duration
+            || now - lastProgressSample >= 2
+            || abs(localClock.position(at: now) - clock.position(at: now)) >= 0.25 else { return }
+        lastProgressSample = now
+        localClock = clock
     }
 
     private func refreshFromAudio(enrich: Bool) {
@@ -863,7 +863,7 @@ public final class PlayerStore {
         localPlaybackState = playback.state
         localIsPlaying = playback.state == .playing || playback.state == .loading
         isBuffering = playback.state == .loading
-        localClock = PlaybackClock(
+        localClock = audio.presentationClock() ?? PlaybackClock(
             position: playback.currentTime,
             duration: playback.duration,
             rate: localPlaybackState == .playing && !isBuffering ? 1 : 0
@@ -1044,28 +1044,8 @@ public final class PlayerStore {
     private func queueSong(from song: Song) -> QueueSong? {
         guard !song.id.isEmpty else { return nil }
         songCache[song.id] = song
-        let tags = song.replayGain.map {
-            AudioReplayGain(
-                trackGain: $0.trackGain,
-                trackPeak: $0.trackPeak,
-                albumGain: $0.albumGain,
-                albumPeak: $0.albumPeak
-            )
-        }
-        let coverArt = settings.settings.playback.useAlbumCoverForSongs
-            ? (song.albumId ?? song.coverArt)
-            : song.coverArt
         return QueueSong(
-            id: song.id,
-            title: song.title,
-            artist: song.artistLine,
-            artistId: song.artistId,
-            album: song.album,
-            albumId: song.albumId,
-            duration: Double(song.duration),
-            coverArtId: coverArt,
-            streamUrl: LibraryMediaReference(songID: song.id).urlString,
-            replayGain: tags
+            song: song, useAlbumCover: settings.settings.playback.useAlbumCoverForSongs
         )
     }
 

@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   nativeController: {
     playNext: vi.fn(),
     seek: vi.fn(),
+    setSongList: vi.fn(),
   },
 }));
 
@@ -120,7 +121,14 @@ describe("remote control actions on native runtimes", () => {
 
     actions.setSongList?.([makeSong("remote-song")], 0, true, undefined);
 
-    expect(remoteSend).toHaveBeenCalledWith(LanControlMessageType.CLEAR_QUEUE);
+    expect(remoteSend.mock.calls).toEqual([
+      [
+        LanControlMessageType.PLAY_AT_INDEX,
+        { songIds: ["remote-song"], index: 0 },
+      ],
+      [LanControlMessageType.SET_SHUFFLE, { enabled: true }],
+    ]);
+    expect(mocks.nativeController.setSongList).not.toHaveBeenCalled();
     expect(state.songlist.contextQueue.songs).toEqual([localSong]);
     expect(state.songlist.contextQueue.sourceName).toBe("Local Album");
     expect(state.songlist.isShuffleActive).toBe(false);

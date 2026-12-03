@@ -9,6 +9,7 @@ export enum AlbumsSearchParams {
 
 export enum PersistedAlbumListKeys {
   MainFilter = "albums-list-filter",
+  FavoritesOnly = "albums-list-favorites-only",
   YearFilter = "albums-list-year",
   GenreFilter = "albums-list-genre",
   ArtistIdFilter = "albums-list-artist-id",
@@ -44,10 +45,6 @@ export const albumsFilterValues = [
   {
     key: AlbumsFilters.ByGenre,
     label: "album.list.filter.genre",
-  },
-  {
-    key: AlbumsFilters.Starred,
-    label: "album.list.filter.favorites",
   },
   {
     key: AlbumsFilters.MostPlayed,

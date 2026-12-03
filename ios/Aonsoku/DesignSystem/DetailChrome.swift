@@ -27,6 +27,15 @@ struct DetailHeader<Cover: View, Subtitle: View, Actions: View>: View {
         WithPerceptionTracking {
             let isDark = theme.palette.isDark
             Group {
+                #if os(macOS)
+                MacArtworkDetailHeader {
+                    cover
+                } details: {
+                    texts(alignment: .leading, isDark: isDark)
+                } actions: {
+                    actions
+                }
+                #else
                 if sizeClass == .regular {
                     HStack(alignment: .bottom, spacing: 28) {
                         framedCover(side: 220)
@@ -45,18 +54,23 @@ struct DetailHeader<Cover: View, Subtitle: View, Actions: View>: View {
                     .frame(maxWidth: .infinity)
                     .padding(.top, 8)
                 }
+                #endif
             }
+            #if !os(macOS)
             .pageMargins()
             .padding(.bottom, sizeClass == .regular ? 16 : 8)
+            #endif
             .foregroundStyle(isDark ? Color.white : Color.black)
             .environment(\.colorScheme, isDark ? .dark : .light)
             .background {
                 WithPerceptionTracking {
                     if drawsBand {
+                        // The effect clips the band to its bounds, so it comes
+                        // before the band reaches past the header.
                         DetailBand(palette: palette)
+                            .appBackgroundExtensionEffect()
                             .padding(.top, -DetailBand.overscroll)
                             .padding(.bottom, -DetailBand.fadeHeight)
-                            .appBackgroundExtensionEffect()
                     }
                 }
             }
@@ -92,6 +106,36 @@ struct DetailHeader<Cover: View, Subtitle: View, Actions: View>: View {
         }
     }
 }
+
+#if os(macOS)
+/// Reserves the cover's shadow inside the header's scroll content.
+struct MacArtworkDetailHeader<Cover: View, Details: View, Actions: View>: View {
+    @ViewBuilder let cover: Cover
+    @ViewBuilder let details: Details
+    @ViewBuilder let actions: Actions
+
+    @Environment(\.appListHorizontalInset) private var listInset
+
+    var body: some View {
+        let artworkInset: CGFloat = 40
+        // An inset list already starts its first row lower.
+        let topInset = listInset > 0 ? artworkInset - AppMetrics.macInsetListTopMargin : artworkInset
+        HStack(alignment: .center, spacing: 28) {
+            cover
+                .frame(width: 184, height: 184)
+                .shadow(color: .black.opacity(0.28), radius: 12, y: 5)
+            VStack(alignment: .leading, spacing: 20) {
+                details
+                actions
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, artworkInset - listInset)
+        .padding(.top, topInset)
+        .padding(.bottom, artworkInset)
+    }
+}
+#endif
 
 extension DetailHeader where Actions == EmptyView {
     init(
@@ -255,12 +299,11 @@ private struct ScrollRevealedTitle: ViewModifier {
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            let isPadRegular = chrome?.isPadRegular == true
             content
                 .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar(.visible, for: .navigationBar)
-                .toolbarColorScheme(barColorScheme, for: .navigationBar)
+                .appTitleDisplayMode(.inline)
+                .appShowNavigationBar()
+                .appToolbarColorScheme(barColorScheme)
                 .appOnScrollGeometryChange(for: Bool.self) { geometry in
                     geometry.contentOffset.y + geometry.contentInsets.top > threshold
                 } action: { _, revealed in
@@ -268,8 +311,11 @@ private struct ScrollRevealedTitle: ViewModifier {
                         isRevealed = revealed
                     }
                 }
+                #if os(macOS)
+                .macInlinePageTitle(title, isVisible: isRevealed)
+                #else
                 .toolbar {
-                    if !isPadRegular {
+                    if chrome?.isPadRegular != true {
                         ToolbarItem(placement: .principal) {
                             WithPerceptionTracking {
                                 Text(title)
@@ -282,6 +328,7 @@ private struct ScrollRevealedTitle: ViewModifier {
                         .appHideSharedBackground()
                     }
                 }
+                #endif
                 .padTransparentNavigationChrome(suppressesTitle: true)
         }
     }
@@ -294,7 +341,7 @@ private struct ScrollRevealedTitle: ViewModifier {
 
 // MARK: - Actions
 
-/// The heart in a toolbar, filled while the item is a favorite.
+/// The heart in a toolbar, filled and red while the item is a favorite.
 struct FavoriteToolbarButton: View {
     let kind: FavoriteKind
     let id: String
@@ -309,6 +356,7 @@ struct FavoriteToolbarButton: View {
                 Task { await favorites.toggle(kind, id: id) }
             } label: {
                 Image(systemName: isFavorite ? "heart.fill" : "heart")
+                    .foregroundStyle(isFavorite ? AnyShapeStyle(Color.red) : AnyShapeStyle(.tint))
                     .appSymbolTransition()
                     .appSymbolBounce(value: isFavorite)
             }
@@ -448,7 +496,7 @@ private struct AboutSheet: View {
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationStack {
+            AppSheetStack {
                 WithPerceptionTracking {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 24) {
@@ -474,20 +522,12 @@ private struct AboutSheet: View {
                         }
                         .padding(20)
                     }
-                    .navigationTitle(title)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .navigationBarTrailing) {
-                            WithPerceptionTracking {
-                                AppCloseButton {
-                                    dismiss()
-                                }
-                            }
-                        }
+                    .appSheetBar(title, close: .trailing) {
+                        dismiss()
                     }
                 }
             }
-            .presentationDetents([.medium, .large])
+            .appResizableSheet()
         }
     }
 }

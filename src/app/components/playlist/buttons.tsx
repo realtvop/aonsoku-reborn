@@ -2,7 +2,10 @@ import { useTranslation } from "react-i18next";
 import { Actions } from "@/app/components/actions";
 import { useOptions } from "@/app/hooks/use-options";
 import { usePlayerActions } from "@/store/player.store";
-import { PlaylistWithEntries } from "@/types/responses/playlist";
+import {
+  FAVORITES_PLAYLIST_ID,
+  PlaylistWithEntries,
+} from "@/types/responses/playlist";
 import { PlaylistOptions } from "./options";
 
 interface PlaylistButtonsProps {
@@ -29,11 +32,13 @@ export function PlaylistButtons({ playlist }: PlaylistButtonsProps) {
             playlist.entry,
             undefined,
             true,
-            { playlistId: playlist.id },
+            playlist.id === FAVORITES_PLAYLIST_ID
+              ? undefined
+              : { playlistId: playlist.id },
             playlist.name,
           )
         }
-        disabled={!playlist.entry}
+        disabled={!playlist.entry?.length}
       >
         <Actions.ShuffleIcon />
       </Actions.Button>
@@ -43,7 +48,7 @@ export function PlaylistButtons({ playlist }: PlaylistButtonsProps) {
         buttonStyle="primary"
         className="md:order-first"
         onClick={() => playPlaylist(playlist)}
-        disabled={!playlist.entry}
+        disabled={!playlist.entry?.length}
       >
         <Actions.PlayIcon />
       </Actions.Button>
@@ -53,8 +58,8 @@ export function PlaylistButtons({ playlist }: PlaylistButtonsProps) {
         options={
           <PlaylistOptions
             playlist={playlist}
-            disablePlayNext={!playlist.entry}
-            disableAddLast={!playlist.entry}
+            disablePlayNext={!playlist.entry?.length}
+            disableAddLast={!playlist.entry?.length}
           />
         }
       />

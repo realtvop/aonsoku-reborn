@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.data.model.FeaturedArtist
 import github.realtvop.aonsoku.i18n.t
+import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
 import github.realtvop.aonsoku.theme.blend
 import github.realtvop.aonsoku.theme.contentColor
 import github.realtvop.aonsoku.ui.components.CoverImage
@@ -129,7 +130,7 @@ fun rememberDetailCollapsed(listState: LazyListState, header: DetailHeaderState)
 }
 
 /**
- * Header of an album, artist, playlist, or favorites page: the artwork on a
+ * Header of an album, artist, or playlist page: the artwork on a
  * background tinted with its average color, the title, and info lines. It
  * runs under the status bar and the page bar.
  */
@@ -141,8 +142,6 @@ fun DetailHeader(
     modifier: Modifier = Modifier,
     art: CoverArt = CoverArt(emptyList()),
     kind: CoverKind = CoverKind.Album,
-    /** Shown instead of artwork, for pages that have none (favorites). */
-    icon: ImageVector? = null,
     /** Artists linked above the artwork. */
     artists: List<FeaturedArtist> = emptyList(),
     onArtist: (FeaturedArtist) -> Unit = {},
@@ -153,6 +152,7 @@ fun DetailHeader(
     val overlays = LocalOverlays.current
     val background = MaterialTheme.colorScheme.background
     val colors = rememberDetailColors(state)
+    val isFavorites = kind == CoverKind.Playlist && art.ids.firstOrNull() == FAVORITES_PLAYLIST_ID
     val headerCoordinates = remember { Ref<LayoutCoordinates>() }
     val brush = Brush.verticalGradient(
         0f to colors.accent.blend(background, HEADER_TOP_OVERLAY),
@@ -177,39 +177,22 @@ fun DetailHeader(
             if (artists.isNotEmpty()) ArtistLinks(artists, onArtist)
 
             val shape = if (kind == CoverKind.Artist) CircleShape else MaterialTheme.shapes.medium
-            if (icon != null) {
-                Box(
-                    modifier = Modifier
-                        .size(ArtworkSize)
-                        .shadow(ArtworkElevation, shape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(88.dp),
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
-                    )
-                }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(ArtworkSize)
-                        .shadow(ArtworkElevation, shape)
-                        .clickable(enabled = !art.isEmpty) {
-                            overlays.show(Overlay.Artwork(art, kind, title))
-                        },
-                ) {
-                    CoverImage(
-                        art = art,
-                        modifier = Modifier.fillMaxSize(),
-                        kind = kind,
-                        shape = shape,
-                        contentDescription = title,
-                        onBitmap = { bitmap -> averageColor(bitmap)?.let { state.accent = it } },
-                    )
-                }
+            Box(
+                modifier = Modifier
+                    .size(ArtworkSize)
+                    .shadow(ArtworkElevation, shape)
+                    .clickable(enabled = !art.isEmpty && !isFavorites) {
+                        overlays.show(Overlay.Artwork(art, kind, title))
+                    },
+            ) {
+                CoverImage(
+                    art = art,
+                    modifier = Modifier.fillMaxSize(),
+                    kind = kind,
+                    shape = shape,
+                    contentDescription = title,
+                    onBitmap = { bitmap -> averageColor(bitmap)?.let { state.accent = it } },
+                )
             }
 
             Spacer(Modifier.height(14.dp))

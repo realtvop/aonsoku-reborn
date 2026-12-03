@@ -1793,7 +1793,7 @@ describe("NativeAudioService", () => {
       isPlaying: false,
       hasCurrent: true,
       hasNativeQueue: true,
-      hasPrevious: false,
+      hasPrevious: true,
       hasNext: true,
     });
     expect(engine.load).toHaveBeenLastCalledWith({

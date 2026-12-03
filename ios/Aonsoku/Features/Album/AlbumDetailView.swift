@@ -16,6 +16,7 @@ struct AlbumDetailView: View {
     @State private var extras: Extras?
     @State private var palette: ArtworkPalette?
     @State private var headerHeight: CGFloat = 360
+    @State private var selection = Set<SongRowTag>()
 
     @Environment(AppModel.self) private var app
     @Environment(LibrarySyncStore.self) private var sync
@@ -31,8 +32,12 @@ struct AlbumDetailView: View {
     private struct Extras {
         var notes: AttributedString?
         var lastFmUrl: URL?
-        var moreByArtist: [Album]
-        var moreInGenre: [Album]
+        var moreByArtist: ArtistShelf?
+    }
+
+    private struct ArtistShelf {
+        let artist: Artist
+        let albums: [Album]
     }
 
     private var album: Album? {
@@ -45,7 +50,7 @@ struct AlbumDetailView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            List {
+            AppList(selection: $selection) {
                 if let album {
                     VStack(alignment: .leading, spacing: 0) {
                         header(album)
@@ -69,10 +74,16 @@ struct AlbumDetailView: View {
                                 } ?? []
                             )
                             .pageMargins()
+                            #if !os(macOS)
                             .padding(.top, 24)
+                            #endif
                         }
                     }
+                    #if os(macOS)
+                    .padding(.bottom, extras?.notes == nil ? 0 : 20)
+                    #else
                     .padding(.bottom, 20)
+                    #endif
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
@@ -84,8 +95,10 @@ struct AlbumDetailView: View {
                             footer(album)
                                 .padding(.top, 20)
                         }
-                        shelves(album)
-                            .padding(.top, Layout.sectionSpacing)
+                        if let shelf = extras?.moreByArtist {
+                            artistShelf(shelf)
+                                .padding(.top, Layout.sectionSpacing)
+                        }
                     }
                     .padding(.bottom, 24)
                     .listRowInsets(EdgeInsets())
@@ -93,8 +106,13 @@ struct AlbumDetailView: View {
                     .listRowBackground(Color.clear)
                 }
             }
-            .listStyle(.plain)
+            .appSelectableListStyle()
             .environment(\.defaultMinListRowHeight, 0)
+            .appSelectionMenu(forSelectionType: SongRowTag.self) { tags in
+                SongSelectionMenuItems(songs: selectedSongs(tags), context: .album) { playFirst(of: tags) }
+            } primaryAction: { tags in
+                playFirst(of: tags)
+            }
             .overlay {
                 WithPerceptionTracking {
                     if album == nil {
@@ -117,21 +135,22 @@ struct AlbumDetailView: View {
                 threshold: sizeClass == .regular ? 220 : 330,
                 headerIsDark: theme.palette.isDark
             )
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    WithPerceptionTracking {
-                        Menu {
-                            if let album {
-                                AlbumMenuItems(album: album)
-                            }
-                        } label: {
-                            Label(
-                                t("playlist.buttons.options", ["name": album?.name ?? ""]),
-                                systemImage: "ellipsis"
-                            )
+            #if os(iOS)
+            .modifier(AlbumBackButton(openedFromArtwork: preview != nil))
+            #endif
+            .appPageAction {
+                WithPerceptionTracking {
+                    Menu {
+                        if let album {
+                            AlbumMenuItems(album: album, showsArtistLink: false, isDetailPage: true)
                         }
-                        .disabled(album == nil)
+                    } label: {
+                        Label(
+                            t("playlist.buttons.options", ["name": album?.name ?? ""]),
+                            systemImage: "ellipsis"
+                        )
                     }
+                    .disabled(album == nil)
                 }
             }
             .offlineBanner()
@@ -150,6 +169,17 @@ struct AlbumDetailView: View {
 
     @ViewBuilder
     private func header(_ album: Album) -> some View {
+        #if os(macOS)
+        MacArtworkDetailHeader {
+            cover(album)
+        } details: {
+            VStack(alignment: .leading, spacing: 4) {
+                titles(album, font: .title.bold())
+            }
+        } actions: {
+            playButtons(album)
+        }
+        #else
         if sizeClass == .regular {
             HStack(alignment: .bottom, spacing: 28) {
                 cover(album)
@@ -162,7 +192,7 @@ struct AlbumDetailView: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 220, alignment: .bottomLeading)
             }
-            .padding(.horizontal, 32)
+            .pageMargins()
             .padding(.top, 12)
         } else {
             VStack(spacing: 0) {
@@ -179,12 +209,17 @@ struct AlbumDetailView: View {
             .padding(.horizontal, 20)
             .padding(.top, 8)
         }
+        #endif
     }
 
     private func cover(_ album: Album) -> some View {
+        #if os(macOS)
         ArtworkImage(id: album.coverArt, size: .large, cornerRadius: 10)
+        #else
+        ArtworkImage(id: album.coverArt, size: .large, cornerRadius: 10,
+                     artworkShadow: ArtworkShadow(opacity: 0.22, radius: 20, y: 10))
             .detailZoomDestination(.album(albumId), cornerRadius: 10)
-            .shadow(color: .black.opacity(0.22), radius: 20, y: 10)
+        #endif
     }
 
     @ViewBuilder
@@ -243,7 +278,7 @@ struct AlbumDetailView: View {
         HStack(spacing: 5) {
             if let genre = album.primaryGenre {
                 Button {
-                    router.navigate(to: .albums(.byGenre(genre)))
+                    router.navigate(to: .albums(AlbumListQuery(filter: .byGenre(genre))))
                 } label: {
                     Text(genre.uppercased(with: locale))
                         .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -281,6 +316,15 @@ struct AlbumDetailView: View {
         .disabled(songs.isEmpty)
     }
 
+    private func selectedSongs(_ tags: Set<SongRowTag>) -> [Song] {
+        tags.map(\.position).sorted().compactMap { songs.indices.contains($0) ? songs[$0] : nil }
+    }
+
+    private func playFirst(of tags: Set<SongRowTag>) {
+        guard let album, let first = tags.map(\.position).min() else { return }
+        play(album, startingAt: first, shuffle: false)
+    }
+
     private func play(_ album: Album, startingAt index: Int? = nil, shuffle: Bool) {
         guard !songs.isEmpty else { return }
         player.play(
@@ -309,17 +353,20 @@ struct AlbumDetailView: View {
                     }
                     ForEach(disc.tracks) { track in
                         WithPerceptionTracking {
+                            let tag = SongRowTag(position: track.index)
                             SongRow(
                                 song: track.song,
                                 leading: .number(numbersTracks ? track.song.track : track.index + 1),
                                 subtitle: track.song.artistLine == album.artistLine ? .none : .artist,
                                 context: .album,
                                 isFirst: track.index == 0,
-                                isLast: track.index == songs.count - 1
+                                isLast: track.index == songs.count - 1,
+                                isSelected: selection.contains(tag)
                             ) {
                                 play(album, startingAt: track.index, shuffle: false)
                             }
                             .listRowBackground(Color.clear)
+                            .tag(tag)
                         }
                     }
                 }
@@ -424,47 +471,27 @@ struct AlbumDetailView: View {
             .map { "℗ \(year)\($0)" }
     }
 
-    // MARK: - Shelves
+    // MARK: - Artist recommendations
 
-    /// More by the artist and more in the genre, like the preview lists at
-    /// the end of the web's album page.
-    @ViewBuilder
-    private func shelves(_ album: Album) -> some View {
-        if let extras, !extras.moreByArtist.isEmpty || !extras.moreInGenre.isEmpty {
-            VStack(alignment: .leading, spacing: Layout.sectionSpacing) {
-                if let artistId = album.artistId, !extras.moreByArtist.isEmpty {
-                    shelf(
-                        title: t("album.more.listTitle"),
-                        route: .albums(.discography(artistId: artistId)),
-                        moreTitle: t("album.more.discography"),
-                        albums: extras.moreByArtist,
-                        caption: .year
-                    )
-                }
-                if let genre = album.primaryGenre, !extras.moreInGenre.isEmpty {
-                    shelf(
-                        title: t("album.more.genreTitle", ["genre": genre]),
-                        route: .albums(.byGenre(genre)),
-                        albums: extras.moreInGenre,
-                        caption: .artist
-                    )
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private func shelf(
-        title: String,
-        route: AppRoute,
-        moreTitle: String? = nil,
-        albums: [Album],
-        caption: AlbumTile.Caption
-    ) -> some View {
+    private func artistShelf(_ shelf: ArtistShelf) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeader(title: title, route: route, moreTitle: moreTitle)
-                .pageMargins()
-            AlbumShelf(albums: albums, caption: caption)
+            Button {
+                router.navigate(to: .artist(id: shelf.artist.id, name: shelf.artist.name))
+            } label: {
+                TitleDisclosureLabel {
+                    Text(t("native.album.moreFromArtist", ["name": shelf.artist.name]))
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(1)
+                }
+                .displayFont(.section)
+                .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.touchFeedback)
+            .hoverEffect(.highlight)
+            .accessibilityAddTraits(.isHeader)
+            .pageMargins()
+
+            AlbumShelf(albums: shelf.albums, caption: .year, tileWidth: Layout.shelfTileWidth(sizeClass))
         }
     }
 
@@ -522,41 +549,29 @@ struct AlbumDetailView: View {
         let repository = app.repository
         let id = album.id
         async let info = repository.albumInfo(id: id)
-        async let byArtist = Self.albums(byArtist: album.artistId, excluding: id, in: repository)
-        async let inGenre = Self.albums(inGenre: album.primaryGenre, excluding: id, in: repository)
-        let (loadedInfo, artistAlbums, genreAlbums) = await (info, byArtist, inGenre)
+        async let byArtist = Self.loadArtistShelf(artistId: album.artistId, excluding: id, in: repository)
+        let (loadedInfo, artistShelf) = await (info, byArtist)
         guard !Task.isCancelled else { return }
         let notes = loadedInfo?.notes.map { RichText.html($0) }
         extras = Extras(
             notes: notes.flatMap { $0.characters.isEmpty ? nil : $0 },
             lastFmUrl: loadedInfo?.lastFmUrl.flatMap { Self.webURL($0) },
-            moreByArtist: artistAlbums,
-            moreInGenre: genreAlbums
+            moreByArtist: artistShelf
         )
     }
 
     /// The artist's other albums, newest first.
-    private static func albums(
-        byArtist artistId: String?,
+    private static func loadArtistShelf(
+        artistId: String?,
         excluding id: String,
         in repository: LibraryRepository
-    ) async -> [Album] {
+    ) async -> ArtistShelf? {
         guard let artistId, !artistId.isEmpty,
               let artist = try? await repository.artist(id: artistId)
-        else { return [] }
-        return Array(artist.albums.filter { $0.id != id }.prefix(16))
-    }
-
-    /// Other albums in the genre.
-    private static func albums(
-        inGenre genre: String?,
-        excluding id: String,
-        in repository: LibraryRepository
-    ) async -> [Album] {
-        guard let genre,
-              let page = try? await repository.albums(.byGenre(genre), offset: 0, limit: 17)
-        else { return [] }
-        return Array(page.items.filter { $0.id != id }.prefix(16))
+        else { return nil }
+        let albums = Array(artist.albums.filter { $0.id != id }.prefix(16))
+        guard !albums.isEmpty else { return nil }
+        return ArtistShelf(artist: artist.artist, albums: albums)
     }
 
     static func webURL(_ string: String) -> URL? {
@@ -567,6 +582,44 @@ struct AlbumDetailView: View {
         return url
     }
 }
+
+#if os(iOS)
+private struct AlbumBackButton: ViewModifier {
+    /// Artwork links supply a preview. Menu routes use the standard back gesture.
+    let openedFromArtwork: Bool
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(Localizer.self) private var t
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *), openedFromArtwork {
+            content
+                .navigationBarBackButtonHidden()
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            dismiss()
+                        } label: {
+                            Image(systemName: "chevron.backward")
+                                .font(.system(size: 17, weight: .semibold))
+                                .frame(width: 44, height: 44)
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .appGlass(in: Circle(), interactive: true)
+                        .contentShape(.hoverEffect, Circle())
+                        .hoverEffect(.lift)
+                        .accessibilityLabel(t("navigation.back"))
+                    }
+                    // Keep the glass out of the navigation bar's item-matching animation.
+                    .sharedBackgroundVisibility(.hidden)
+                }
+        } else {
+            content
+        }
+    }
+}
+#endif
 
 /// The tracks on one disc.
 private struct Disc: Identifiable {

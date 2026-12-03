@@ -1,6 +1,6 @@
+import { transitionHandleSongEnded } from "@/store/player/queue-transitions";
 import type { ISongList } from "@/types/playerContext";
 import { LoopState } from "@/types/playerContext";
-import { transitionHandleSongEnded } from "@/store/player/queue-transitions";
 
 export const MAX_PLAYBACK_RETRIES = 5;
 
@@ -74,7 +74,7 @@ export type PlaybackEndedDecision =
   | { type: "restart-current" }
   | {
       type: "forward-ended";
-      action: "playNext" | "stop";
+      action: "playNext" | "resumeContext" | "stop";
       hasNextInRepeatOne: boolean;
     };
 
@@ -422,7 +422,7 @@ export function getPlaybackEndedDecision({
     type: "forward-ended",
     action: transition.action,
     hasNextInRepeatOne:
-      loopState === LoopState.One && transition.action === "playNext",
+      loopState === LoopState.One && transition.action !== "stop",
   };
 }
 

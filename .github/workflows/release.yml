@@ -16,17 +16,23 @@ jobs:
     with:
       publish_release: true
 
+  publish-macos:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-macos.yml
+    with:
+      developer_id: true
+      publish_release: true
+    secrets:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
+
   publish-electron:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: "macos-15-intel"
-            target: "darwin"
-            arch: "x64"
-          - platform: "macos-latest"
-            target: "darwin"
-            arch: "arm64"
           - platform: "ubuntu-22.04"
             target: "linux"
             arch: "x64"
@@ -93,11 +99,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ARCH: ${{ matrix.arch }}
-          # Uncomment and add these secrets to your GitHub repository for signing:
-          # APPLE_ID: ${{ secrets.APPLE_ID }}
-          # APPLE_ID_PASSWORD: ${{ secrets.APPLE_ID_PASSWORD }}
-          # APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          # APPLE_IDENTITY: ${{ secrets.APPLE_IDENTITY }}
         run: |
           if [ "${{ matrix.target }}" = "linux" ]; then
             # Linux bundles an audio-only libmpv with its .so runtime closure;

@@ -252,7 +252,6 @@ export function partializePlayerStoreState(state: IPlayerContext) {
     "playerState.lyricsState",
     "playerState.fullscreenPlayerOpen",
     "playerState.fullscreenPlayerTab",
-    "playerState.desktopFullscreenPanelView",
     "playerState.pipWindowOpen",
     "playerState.hasPrev",
     "playerState.hasNext",

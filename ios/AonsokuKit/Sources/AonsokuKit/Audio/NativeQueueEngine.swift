@@ -42,6 +42,26 @@ public struct QueueSong: Codable, Equatable, Sendable {
         self.replayGain = replayGain
     }
 
+    init(song: Song, useAlbumCover: Bool) {
+        self.init(
+            id: song.id,
+            title: song.title,
+            artist: song.artistLine,
+            artistId: song.artistId,
+            album: song.album,
+            albumId: song.albumId,
+            duration: Double(song.duration),
+            coverArtId: useAlbumCover ? (song.albumId ?? song.coverArt) : song.coverArt,
+            streamUrl: LibraryMediaReference(songID: song.id).urlString,
+            replayGain: song.replayGain.map {
+                AudioReplayGain(
+                    trackGain: $0.trackGain, trackPeak: $0.trackPeak,
+                    albumGain: $0.albumGain, albumPeak: $0.albumPeak
+                )
+            }
+        )
+    }
+
     init(from dict: [String: Any]) {
         self.init(
             id: dict["id"] as? String ?? "",
@@ -170,7 +190,7 @@ class NativeQueueEngine {
 
     var hasPrev: Bool {
         if !playedUserQueueHistory.isEmpty { return true }
-        if isInUserQueue { return true }
+        if isInUserQueue { return contextSongs.indices.contains(currentIndex) }
         if currentIndex > 0 { return true }
         return false
     }
@@ -179,13 +199,17 @@ class NativeQueueEngine {
     /// can be known without mutating the queue. AudioService uses this to
     /// stage exactly one AVQueuePlayer item ahead of the current song.
     ///
-    /// Repeat-one only advances while a user-queued song remains. A shuffled
-    /// repeat-all wrap is intentionally not predicted because `wrapToStart()`
-    /// reshuffles before selecting the next song.
+    /// Repeat-one plays the user queue and then resumes the current context
+    /// song. A shuffled repeat-all wrap is intentionally not predicted because
+    /// `wrapToStart()` reshuffles before selecting the next song.
     var nextSongForAutomaticAdvance: QueueSong? {
         if loopState == .one {
             if isInUserQueue {
-                return userQueue.count > 1 ? userQueue[1] : nil
+                if userQueue.count > 1 { return userQueue[1] }
+                if userQueue.count == 1, contextSongs.indices.contains(currentIndex) {
+                    return contextSongs[currentIndex]
+                }
+                return nil
             }
             return userQueue.first
         }
@@ -403,10 +427,7 @@ class NativeQueueEngine {
 
     func handleEnded() {
         if loopState == .one {
-            let userQueueRemaining = isInUserQueue
-                ? userQueue.count - 1
-                : userQueue.count
-            if userQueueRemaining > 0 {
+            if nextSongForAutomaticAdvance != nil {
                 advanceToNext(reason: .ended)
                 return
             }
@@ -423,7 +444,7 @@ class NativeQueueEngine {
     }
 
     func skipToPrevious(currentTime: Double) {
-        if currentTime > prevSeekThreshold {
+        if currentTime > prevSeekThreshold || !hasPrev {
             if let song = currentSong {
                 delegate?.queueEngine(self, seekToStart: song)
             }
@@ -446,7 +467,8 @@ class NativeQueueEngine {
             }
 
             isInUserQueue = false
-            if currentIndex < contextSongs.count - 1 {
+            let resumesCurrentContext = reason == .ended && loopState == .one
+            if !resumesCurrentContext, currentIndex < contextSongs.count - 1 {
                 currentIndex += 1
             } else if loopState == .all {
                 wrapToStart()

@@ -1,5 +1,7 @@
+#if canImport(UIKit)
 import MediaPlayer
 import UIKit
+#endif
 import XCTest
 @testable import AonsokuKit
 
@@ -208,6 +210,7 @@ final class PlaybackLifecycleTests: XCTestCase {
         service.shutdown()
     }
 
+    #if canImport(UIKit)
     @MainActor
     func testVolumeHUDControlStaysAttachedWhenTheHostChanges() throws {
         let database = try TemporaryDatabase()
@@ -233,4 +236,5 @@ final class PlaybackLifecycleTests: XCTestCase {
         XCTAssertFalse(secondHost.subviews.contains { $0 is MPVolumeView })
         service.shutdown()
     }
+    #endif
 }

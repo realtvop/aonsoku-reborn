@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
+import { useFavoritesFilter } from "@/app/components/favorites/library-filter";
 import { ClearFilterButton } from "@/app/components/search/clear-filter-button";
 import { ExpandableSearchInput } from "@/app/components/search/expandable-input";
 import { SongListLayout } from "@/app/components/song/song-list-layout";
@@ -7,6 +8,7 @@ import {
   SongsOrderByFilter,
   SongsSortFilter,
 } from "@/app/components/songs/songs-filters";
+import { useLibraryFavorites } from "@/app/hooks/use-library-favorites";
 import { useTotalSongs } from "@/app/hooks/use-total-songs";
 import {
   getOfflineSongsList,
@@ -15,7 +17,6 @@ import {
 import { getArtistAllSongs, songsSearch } from "@/queries/songs";
 import { useIsOnline } from "@/store/cache.store";
 import {
-  AlbumsFilters,
   AlbumsSearchParams,
   SongsOrderByOptions,
   SortOptions,
@@ -27,6 +28,8 @@ const DEFAULT_OFFSET = 100;
 
 export default function DesktopSongList() {
   const { t } = useTranslation();
+  const { favoritesOnly } = useFavoritesFilter();
+  const favorites = useLibraryFavorites(favoritesOnly);
   const [searchParams] = useSearchParams();
   const { getSearchParam } = new SearchParamsHandler(searchParams);
   const isOnline = useIsOnline();
@@ -41,11 +44,22 @@ export default function DesktopSongList() {
   );
   const sort = getSearchParam<SortOptions>("sort", SortOptions.Desc);
 
-  const searchFilterIsSet = filter === AlbumsFilters.Search && query !== "";
+  const searchFilterIsSet = query !== "";
   const filterByArtist = artistId !== "" && artistName !== "";
-  const hasSomeFilter = searchFilterIsSet || filterByArtist;
+  const hasSomeFilter = favoritesOnly || searchFilterIsSet || filterByArtist;
 
   async function fetchSongs({ pageParam = 0 }) {
+    if (favoritesOnly) {
+      const songs = await getOfflineSongsList({
+        filter,
+        query,
+        artistId,
+        orderBy,
+        sort,
+        source: favorites.data?.song ?? [],
+      });
+      return { songs, nextOffset: null };
+    }
     if (filterByArtist) {
       return getArtistAllSongs(artistId, { orderBy, sort });
     }
@@ -61,10 +75,20 @@ export default function DesktopSongList() {
 
   const { data, isLoading, isFetchingNextPage, fetchNextPage, hasNextPage } =
     useOfflineInfiniteQuery(
-      [...queryKeys.song.all, filter, query, artistId, orderBy, sort],
+      [
+        ...queryKeys.song.all,
+        filter,
+        query,
+        artistId,
+        orderBy,
+        sort,
+        favoritesOnly,
+        favorites.dataUpdatedAt,
+      ],
       ({ pageParam }) => fetchSongs({ pageParam }),
       {
         initialPageParam: 0,
+        enabled: !favoritesOnly || !favorites.isLoading,
         getNextPageParam: (lastPage) => lastPage.nextOffset,
         offlineFn: async () => ({
           songs: await getOfflineSongsList({
@@ -73,6 +97,7 @@ export default function DesktopSongList() {
             artistId,
             orderBy,
             sort,
+            source: favoritesOnly ? (favorites.data?.song ?? []) : undefined,
           }),
           nextOffset: null,
         }),
@@ -93,9 +118,10 @@ export default function DesktopSongList() {
     <SongListLayout
       title={title}
       songCount={songCount}
-      songCountLoading={songCountIsLoading}
+      songCountLoading={!hasSomeFilter && songCountIsLoading}
       songlist={songlist}
-      isLoading={isLoading}
+      isLoading={isLoading || (favoritesOnly && favorites.isLoading)}
+      noRowsMessage={favoritesOnly ? t("favorites.noSongs") : undefined}
       isFetchingNextPage={isFetchingNextPage}
       fetchNextPage={() => {
         if (isOnline) fetchNextPage();
@@ -106,6 +132,7 @@ export default function DesktopSongList() {
         <>
           {filterByArtist && <ClearFilterButton />}
           <ExpandableSearchInput
+            keepFilters
             placeholder={t("songs.list.search.placeholder")}
           />
           <SongsSortFilter />

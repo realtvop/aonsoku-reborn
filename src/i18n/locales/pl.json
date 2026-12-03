@@ -59,7 +59,6 @@
     },
     "more": {
       "discography": "Dyskografia Wykonawcy",
-      "genreTitle": "Więcej z gatunku {{genre}}",
       "listTitle": "Więcej od tego wykonawcy"
     },
     "table": {
@@ -114,6 +113,9 @@
     "notFound": "Nie znaleziono"
   },
   "favorites": {
+    "playlistTitle": "Ulubione utwory",
+    "noAlbums": "Brak ulubionych albumów",
+    "noArtists": "Brak ulubionych wykonawców",
     "buttons": {
       "play": "Odtwórz {{name}}",
       "shuffle": "Odtwórz {{name}} losowo"

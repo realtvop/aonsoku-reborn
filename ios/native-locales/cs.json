@@ -18,7 +18,16 @@
     },
     "sort": {
       "label": "Řazení",
-      "order": "Pořadí"
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "Od nejnovějších",
+      "oldestFirst": "Od nejstarších",
+      "recentlyChanged": "Nedávno změněné"
+    },
+    "library": {
+      "layout": "Rozložení",
+      "grid": "Mřížka",
+      "index": "Abecední rejstřík"
     },
     "songs": {
       "empty": "Žádné skladby"
@@ -27,10 +36,14 @@
       "empty": "Žádní umělci",
       "search": "Hledat umělce…"
     },
+    "album": {
+      "moreFromArtist": "Další od {{name}}"
+    },
     "artist": {
       "latestRelease": "Nejnovější vydání"
     },
     "favorites": {
+      "playlistTitle": "Oblíbené skladby",
       "noAlbums": "Zatím žádná oblíbená alba",
       "noArtists": "Zatím žádní oblíbení umělci"
     },
@@ -74,6 +87,158 @@
       },
       "erase": "Vymazat a pokračovat",
       "keep": "Ponechat knihovnu"
+    },
+    "mac": {
+      "navigation": {
+        "forward": "Vpřed"
+      },
+      "account": {
+        "menu": "Account",
+        "refreshStatus": "Obnovit stav",
+        "signOut": "Odhlásit…"
+      },
+      "login": {
+        "passwordPlaceholder": "Tvé heslo"
+      },
+      "sidebar": {
+        "edit": "Upravit",
+        "done": "Hotovo",
+        "allPlaylists": "Všechny playlisty"
+      },
+      "player": {
+        "showNowPlaying": "Zobrazit Právě hraje",
+        "hideNowPlaying": "Skrýt Právě hraje",
+        "airPlay": "AirPlay and Outputs"
+      },
+      "queue": {
+        "removeFromHistory": "Remove from History"
+      },
+      "menu": {
+        "about": "O aplikaci Aonsoku",
+        "newPlaylist": "Nový playlist",
+        "seekForward": "Vpřed o 10 sekund",
+        "seekBackward": "Zpět o 10 sekund",
+        "increaseVolume": "Zvýšit hlasitost",
+        "decreaseVolume": "Snížit hlasitost",
+        "repeatOff": "Vypnuto",
+        "repeatAll": "Vše",
+        "repeatOne": "Jednu",
+        "goToCurrentSong": "Přejít na aktuální skladbu",
+        "sleepTimer": "Časovač vypnutí",
+        "sleepTimerMinutes": "{{count}} minut",
+        "sleepTimerEndOfSong": "Po aktuální skladbě",
+        "sleepTimerCancel": "Zrušit časovač",
+        "settings": "Nastavení…",
+        "website": "Aonsoku na GitHubu",
+        "debug": "Native Player Debug…"
+      },
+      "debug": {
+        "title": "Native Player Debug",
+        "playback": "Playback",
+        "info": "Info",
+        "logs": "Logs",
+        "nowPlaying": "Now Playing",
+        "track": "Track",
+        "time": "Time",
+        "buffered": "Buffered",
+        "mode": "Mode",
+        "context": "Context Queue",
+        "idle": "Nothing playing",
+        "buffer": "Buffer",
+        "status": "Status",
+        "recovery": "Recovery",
+        "connection": "Connection",
+        "user": "User",
+        "auth": "Authentication",
+        "serverType": "Server Type",
+        "noCredentials": "No credentials",
+        "system": "System",
+        "memory": "Memory",
+        "version": "Version",
+        "sources": "Sources",
+        "filter": "Filter",
+        "copy": "Copy",
+        "level": "Level",
+        "source": "Source",
+        "message": "Message"
+      },
+      "desktopImport": {
+        "title": "Import downloads from Aonsoku Desktop…",
+        "footer": "Copies the songs you downloaded in Aonsoku Desktop so they also play offline here. Aonsoku Desktop's own files are only read and are never changed or removed.",
+        "scanning": "Looking for downloads…",
+        "preparing": "Preparing…",
+        "found_one": "{{count}} downloaded song · {{size}}",
+        "found_other": "{{count}} downloaded songs · {{size}}",
+        "upToDate": "All of them are already on this Mac.",
+        "newCount_one": "{{count}} is not on this Mac yet.",
+        "newCount_other": "{{count}} are not on this Mac yet.",
+        "skipped_one": "{{count}} entry can't be imported.",
+        "skipped_other": "{{count}} entries can't be imported.",
+        "import": "Import",
+        "checkAgain": "Check Again",
+        "tryAgain": "Try Again",
+        "choose": "Choose Folder…",
+        "chooseMessage": "Choose Aonsoku Desktop's data folder. It is usually named Aonsoku, in Library ▸ Application Support.",
+        "choosePrompt": "Choose",
+        "unreadable": "Aonsoku can't open Aonsoku Desktop's folder. Choose it to import its downloads.",
+        "empty": "No downloaded songs were found in this folder.",
+        "progress": "{{completed}} of {{total}} songs · {{size}}",
+        "result": {
+          "imported_one": "Imported {{count}} song.",
+          "imported_other": "Imported {{count}} songs.",
+          "alreadyHere_one": "{{count}} song was already on this Mac.",
+          "alreadyHere_other": "{{count}} songs were already on this Mac.",
+          "failed_one": "{{count}} song couldn't be imported.",
+          "failed_other": "{{count}} songs couldn't be imported.",
+          "diskFull": "The disk is full.",
+          "cancelled": "Import cancelled.",
+          "nothing": "There was nothing to import."
+        },
+        "error": {
+          "unavailable": "Importing downloads isn't available on this device.",
+          "sameFolder": "That folder holds this app's own downloads. Choose Aonsoku Desktop's folder instead.",
+          "space": "Not enough free space: {{needed}} needed, {{available}} available.",
+          "storage": "Aonsoku can't use its own storage right now."
+        }
+      },
+      "desktopMigration": {
+        "title": "Přenést data z Aonsoku Desktop?",
+        "message": "Na tomto Macu jsou data aplikace Aonsoku Desktop. Zkopíruj je a navážeš tam, kde přehrávání skončilo, bez opětovného přihlášení. Původní data aplikace Aonsoku Desktop se nezmění.",
+        "account": "Účet a server",
+        "settings": "Nastavení, připnuté položky a výběr textů písní",
+        "playback": "Fronta, pozice a historie přehrávání",
+        "downloads": "Stažené skladby",
+        "keychain": "Data chrání položka „Aonsoku Safe Storage“ ve svazku klíčů. macOS tě požádá o přihlašovací heslo k tomuto Macu. Vyber „Povolit“.",
+        "notNow": "Teď ne",
+        "migrate": "Přenést",
+        "entry": "Přenést data z Aonsoku Desktop…",
+        "copying": "Kopírují se tvoje data…",
+        "copyingDownloads": "Kopírují se stažené skladby…",
+        "copyingDownloadsMessage": "Ostatní data už jsou tady. Stažené skladby se můžou kopírovat, zatímco posloucháš.",
+        "continueInBackground": "Pokračovat na pozadí",
+        "failed": "Žádná data se nepřenesla",
+        "signInManually": "Přihlásit se ručně",
+        "finished": "Přenos dokončen",
+        "done": "Hotovo",
+        "result": {
+          "account": "Přihlášení k serveru {{server}} jako {{username}}",
+          "queue_one": "{{count}} skladba ve frontě",
+          "queue_few": "{{count}} skladby ve frontě",
+          "queue_other": "{{count}} skladeb ve frontě",
+          "history_one": "{{count}} skladba v historii přehrávání",
+          "history_few": "{{count}} skladby v historii přehrávání",
+          "history_other": "{{count}} skladeb v historii přehrávání",
+          "pinned_one": "{{count}} připnutá položka",
+          "pinned_few": "{{count}} připnuté položky",
+          "pinned_other": "{{count}} připnutých položek",
+          "downloadsLater": "Stažené skladby můžeš importovat později v nabídce Nastavení ▸ {{page}}."
+        },
+        "error": {
+          "keychain": "macOS nedovolil aplikaci Aonsoku přečíst položku „Aonsoku Safe Storage“ ze svazku klíčů. Zkus to znovu a vyber „Povolit“, nebo se přihlas ručně.",
+          "unreadable": "Aonsoku nedokázal přečíst data aplikace Aonsoku Desktop. Můžeš se přihlásit ručně.",
+          "storage": "Aonsoku nedokázal uložit data. Zkus to znovu nebo se přihlas ručně."
+        }
+      }
     }
   }
 }

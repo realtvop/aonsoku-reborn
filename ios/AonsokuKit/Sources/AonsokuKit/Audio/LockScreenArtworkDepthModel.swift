@@ -26,14 +26,37 @@ enum LockScreenArtworkDepthModel {
   static func exclusive<T>(_ work: () throws -> T) rethrows -> T {
     try inferenceQueue.sync(execute: work)
   }
+
+  // Core ML can return IEEE 754 binary16 samples on Intel Macs too.
+  private static func halfFloat(_ bits: UInt16) -> Float {
+    let sign: FloatingPointSign = bits & 0x8000 == 0 ? .plus : .minus
+    let exponent = Int((bits >> 10) & 0x1f)
+    let fraction = bits & 0x03ff
+    switch exponent {
+    case 0:
+      return Float(sign: sign, exponent: -24, significand: Float(fraction))
+    case 31:
+      if fraction != 0 { return .nan }
+      return sign == .minus ? -.infinity : .infinity
+    default:
+      return Float(sign: sign, exponent: exponent - 25, significand: Float(fraction | 0x0400))
+    }
+  }
+
   #if DEBUG
     private struct Manifest: Decodable { let models: [Candidate] }
     static let directory: URL = {
       if let path = ProcessInfo.processInfo.environment["AONSOKU_MOTION_MODELS_DIR"] {
         return URL(fileURLWithPath: path, isDirectory: true)
       }
-      return FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("motion-models", isDirectory: true)
+      #if os(macOS)
+        // Never the person's own Documents folder.
+        return StorageLayout.current.artworkModelDirectory
+          .appendingPathComponent("motion-models", isDirectory: true)
+      #else
+        return FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+          .appendingPathComponent("motion-models", isDirectory: true)
+      #endif
     }()
     static var candidates: [Candidate] {
       guard let data = try? Data(contentsOf: directory.appendingPathComponent("manifest.json")),
@@ -223,8 +246,7 @@ enum LockScreenArtworkDepthModel {
         let offset = y * strides[strides.count - 2] + x * strides[strides.count - 1]
         switch array.dataType {
         case .float16:
-          return Float(
-            Float16(bitPattern: array.dataPointer.assumingMemoryBound(to: UInt16.self)[offset]))
+          return halfFloat(array.dataPointer.assumingMemoryBound(to: UInt16.self)[offset])
         case .float32: return array.dataPointer.assumingMemoryBound(to: Float.self)[offset]
         case .double: return Float(array.dataPointer.assumingMemoryBound(to: Double.self)[offset])
         default: return .nan
@@ -252,7 +274,7 @@ enum LockScreenArtworkDepthModel {
         if format == kCVPixelFormatType_OneComponent32Float {
           return row.assumingMemoryBound(to: Float.self)[x]
         }
-        return Float(Float16(bitPattern: row.assumingMemoryBound(to: UInt16.self)[x]))
+        return halfFloat(row.assumingMemoryBound(to: UInt16.self)[x])
       }
     }
 
@@ -269,8 +291,7 @@ enum LockScreenArtworkDepthModel {
       let raw: Double
       switch array.dataType {
       case .float16:
-        raw = Double(
-          Float16(bitPattern: array.dataPointer.assumingMemoryBound(to: UInt16.self)[offset]))
+        raw = Double(halfFloat(array.dataPointer.assumingMemoryBound(to: UInt16.self)[offset]))
       case .float32: raw = Double(array.dataPointer.assumingMemoryBound(to: Float.self)[offset])
       case .double: raw = array.dataPointer.assumingMemoryBound(to: Double.self)[offset]
       default: return .nan
@@ -297,7 +318,7 @@ enum LockScreenArtworkDepthModel {
       if type == kCVPixelFormatType_OneComponent32Float {
         return Double(row.assumingMemoryBound(to: Float.self)[x])
       }
-      return Double(Float16(bitPattern: row.assumingMemoryBound(to: UInt16.self)[x]))
+      return Double(halfFloat(row.assumingMemoryBound(to: UInt16.self)[x]))
     }
   }
 

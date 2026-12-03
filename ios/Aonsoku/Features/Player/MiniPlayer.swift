@@ -5,6 +5,7 @@ import SwiftUI
 nonisolated struct MiniPlayerLayout {
     let compactProgress: CGFloat
 
+    static let contentHeight: CGFloat = 36
     static let artworkCornerRadius: CGFloat = 4.5
 
     var artworkSide: CGFloat { 30 - 6 * compactProgress }
@@ -57,11 +58,6 @@ struct MiniPlayer: View {
             }
 
             trackSwipe.attach(to: pill)
-                .contextMenu {
-                    if let song = player.currentSong {
-                        SongMenuItems(song: song)
-                    }
-                }
                 .accessibilityElement(children: .contain)
                 .accessibilityAction(named: t("fullscreen.switchButton")) {
                     open()
@@ -113,7 +109,7 @@ struct MiniPlayer: View {
             } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                     .font(.system(size: mix(expandedControlSize, compactControlSize)))
-                    .appSymbolTransition()
+                    .contentTransition(.identity)
                     .frame(width: 44, height: 44)
                     .contentShape([.interaction, .hoverEffect], Circle())
             }
@@ -142,75 +138,6 @@ struct MiniPlayer: View {
             .accessibilityLabel(t("player.tooltips.next"))
         }
         .buttonStyle(.touchFeedback)
-    }
-}
-
-// MARK: - Shared pieces
-
-/// The cover of what is playing: the song's, a radio badge, or a note
-/// while nothing plays.
-struct PlayerArtwork: View {
-    var cornerRadius: CGFloat = 8
-    var size: ArtworkSize = .medium
-
-    @Environment(PlayerStore.self) private var player
-
-    var body: some View {
-        WithPerceptionTracking {
-            if let song = player.currentSong {
-                SongArtwork(song: song, size: size, cornerRadius: cornerRadius)
-            } else if player.isRadio {
-                RadioBadge(name: player.radio?.current?.name ?? "")
-                    .overlay {
-                        WithPerceptionTracking {
-                            GeometryReader { proxy in
-                                WithPerceptionTracking {
-                                    Image(systemName: "dot.radiowaves.left.and.right")
-                                        .font(.system(size: proxy.size.width * 0.32, weight: .semibold))
-                                        .foregroundStyle(.white)
-                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                }
-                            }
-                        }
-                    }
-                    .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
-                    .aspectRatio(1, contentMode: .fit)
-            } else {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(AppStyle.tertiaryFill)
-                    .overlay {
-                        WithPerceptionTracking {
-                            Image(systemName: "music.note")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .aspectRatio(1, contentMode: .fit)
-            }
-        }
-    }
-}
-
-/// Titles for what is playing, shared by the mini player and Now Playing.
-enum NowPlayingText {
-    static func title(_ player: PlayerStore, _ t: Localizer) -> String {
-        if let song = player.currentSong {
-            return song.title
-        }
-        if player.isRadio, let station = player.radio?.current {
-            return station.name
-        }
-        return t("player.noSongPlaying")
-    }
-
-    /// The artist, or Radio for a station.
-    static func subtitle(_ player: PlayerStore, _ t: Localizer) -> String? {
-        if let song = player.currentSong {
-            return song.artistLine
-        }
-        if player.isRadio {
-            return t("radios.label")
-        }
-        return nil
     }
 }
 

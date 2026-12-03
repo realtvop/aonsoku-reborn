@@ -6,10 +6,13 @@ import {
   useState,
 } from "react";
 import { LazyLoadImage } from "react-lazy-load-image-component";
+import { FavoritesArtwork } from "@/app/components/playlist/favorites-artwork";
+import { cn } from "@/lib/utils";
 import { cacheManager } from "@/service/cache";
 import { useIsOfflineMode } from "@/store/cache.store";
 import { useCoverCacheVersion } from "@/store/cache-index.store";
 import { CoverArt } from "@/types/coverArtType";
+import { FAVORITES_PLAYLIST_ID } from "@/types/responses/playlist";
 import {
   resolveCacheKeys,
   useCoverArtUrlFromSongPreference,
@@ -212,7 +215,21 @@ interface CachedImageProps extends Omit<LazyLoadImageProps, "src"> {
 
 const COVER_IMAGE_RETRY_DELAYS_MS = [1_000, 4_000, 12_000] as const;
 
-export function CachedImage({
+export function CachedImage(props: CachedImageProps) {
+  if (props.coverArtId === FAVORITES_PLAYLIST_ID) {
+    return (
+      <div
+        className={cn("overflow-hidden", props.className)}
+        style={{ width: props.width, height: props.height }}
+      >
+        <FavoritesArtwork />
+      </div>
+    );
+  }
+  return <ServerCachedImage {...props} />;
+}
+
+function ServerCachedImage({
   coverArtId,
   coverArtType = "album",
   coverArtSize = "300",

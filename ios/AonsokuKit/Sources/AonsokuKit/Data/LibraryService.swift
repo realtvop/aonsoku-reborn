@@ -16,13 +16,14 @@ public final class LibraryService: @unchecked Sendable {
 
     init(
         dbManager: DatabaseManager = .shared,
+        storage: StorageLayout = .current,
         httpClient: any LibrarySyncHTTPClient = SubsonicHTTPClient(),
         credentialsProvider: @escaping @Sendable () -> ServerCredentials? = {
             KeychainManager.retrieve()
         }
     ) {
         self.dbManager = dbManager
-        let imageCache = ImageCacheManager(db: dbManager.dbPool)
+        let imageCache = ImageCacheManager(db: dbManager.dbPool, storage: storage)
         self.imageCache = imageCache
         syncEngine = SyncEngine(
             db: dbManager.dbPool,
@@ -311,6 +312,12 @@ public final class LibraryService: @unchecked Sendable {
 
     func deleteCacheMetadata(keys: [String]) throws {
         try CacheMetaRepository(db: dbManager.dbPool).delete(keys: keys)
+    }
+
+    /// For components that write many index rows on a background queue, such
+    /// as the desktop downloads import.
+    func cacheMetaRepository() -> CacheMetaRepository {
+        CacheMetaRepository(db: dbManager.dbPool)
     }
 
     public func availability() -> LibraryAvailability {

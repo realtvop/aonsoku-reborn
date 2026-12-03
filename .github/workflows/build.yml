@@ -8,21 +8,29 @@ on:
     branches:
       - "**"
   workflow_dispatch:
+    inputs:
+      sign_macos:
+        description: Sign and notarize the macOS app with Developer ID
+        type: boolean
+        default: true
 
 jobs:
+  build-macos:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build-macos.yml
+    with:
+      developer_id: ${{ github.event_name == 'workflow_dispatch' && inputs.sign_macos }}
+    secrets:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
+
   build-electron:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: "macos-15-intel"
-            libmpv_platform: "darwin"
-            target: "mac"
-            arch: "x64"
-          - platform: "macos-latest"
-            libmpv_platform: "darwin"
-            target: "mac"
-            arch: "arm64"
           - platform: "ubuntu-22.04"
             libmpv_platform: "linux"
             target: "linux"
@@ -115,6 +123,5 @@ jobs:
             dist/make/**/*.deb
             dist/make/**/*.rpm
             dist/make/**/*.AppImage
-            dist/make/**/*.dmg
             dist/make/**/*.zip
           if-no-files-found: warn

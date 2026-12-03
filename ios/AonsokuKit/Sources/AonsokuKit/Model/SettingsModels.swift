@@ -325,7 +325,6 @@ public enum LibraryCategory: String, CaseIterable, Codable, Hashable, Sendable, 
     case artists
     case songs
     case albums
-    case favorites
     case genres
     case radios
     case downloads

@@ -9,15 +9,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Article
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -49,60 +48,68 @@ import github.realtvop.aonsoku.ui.navigation.LocalNavigator
 import github.realtvop.aonsoku.ui.navigation.SettingsRoute
 import kotlinx.coroutines.launch
 
-/** The pages of the settings, in the order of the web app. */
-enum class SettingsCategory(val id: String, val icon: ImageVector) {
-    Server("server", Icons.Rounded.Dns),
-    Appearance("appearance", Icons.Rounded.Palette),
-    Language("language", Icons.Rounded.Language),
-    Audio("audio", Icons.Rounded.Headphones),
-    Content("content", Icons.AutoMirrored.Rounded.Article),
-    Storage("storage", Icons.Rounded.Storage),
-    CrossDevice("cross-device", Icons.Rounded.Share),
-    Privacy("privacy", Icons.Rounded.Security),
-    ;
+private const val LANGUAGE_PAGE = "language"
 
-    val titleKey: String get() = "settings.options.$id"
+/** The top-level settings categories, grouped to match the macOS hierarchy. */
+enum class SettingsCategory(val id: String, val titleKey: String, val icon: ImageVector) {
+    General("general", "settings.desktop.general.group", Icons.Rounded.Tune),
+    Appearance("appearance", "settings.options.appearance", Icons.Rounded.Palette),
+    Audio("audio", "shortcuts.playback.label", Icons.Rounded.Headphones),
+    Lyrics("lyrics", "settings.audio.lyrics.group", Icons.Rounded.Lyrics),
+    Server("server", "settings.options.server", Icons.Rounded.Dns),
+    Storage("storage", "settings.options.storage", Icons.Rounded.Storage),
+    CrossDevice("cross-device", "settings.options.cross-device", Icons.Rounded.Share),
+    ;
 }
 
 /** The list of settings pages, or the page [route] names. */
 @Composable
 fun SettingsScreen(route: SettingsRoute) {
-    if (route.page == CACHE_MANAGER_PAGE) {
-        CacheManagerPage()
-        return
-    }
-    when (SettingsCategory.entries.firstOrNull { it.id == route.page }) {
+    when (route.page) {
         null -> SettingsRoot()
-        SettingsCategory.Server -> ServerSettings()
-        SettingsCategory.Appearance -> AppearanceSettings()
-        SettingsCategory.Language -> LanguageSettings()
-        SettingsCategory.Audio -> AudioSettings()
-        SettingsCategory.Content -> ContentSettings()
-        SettingsCategory.Storage -> StorageSettings()
-        SettingsCategory.CrossDevice -> CrossDeviceSettings()
-        SettingsCategory.Privacy -> PrivacySettings()
+        CACHE_MANAGER_PAGE -> CacheManagerPage()
+        LANGUAGE_PAGE -> LanguageSettings()
+        "content" -> GeneralSettings()
+        "privacy" -> LyricsSettings()
+        else -> when (SettingsCategory.entries.firstOrNull { it.id == route.page }) {
+            null -> SettingsRoot()
+            SettingsCategory.General -> GeneralSettings()
+            SettingsCategory.Appearance -> AppearanceSettings()
+            SettingsCategory.Audio -> AudioSettings()
+            SettingsCategory.Lyrics -> LyricsSettings()
+            SettingsCategory.Server -> ServerSettings()
+            SettingsCategory.Storage -> StorageSettings()
+            SettingsCategory.CrossDevice -> CrossDeviceSettings()
+        }
     }
 }
 
 @Composable
 private fun SettingsRoot() {
     val navigator = LocalNavigator.current
+    val groups = listOf(
+        "general" to listOf(SettingsCategory.General, SettingsCategory.Appearance),
+        "playback" to listOf(SettingsCategory.Audio, SettingsCategory.Lyrics),
+        "account" to listOf(SettingsCategory.Server, SettingsCategory.Storage, SettingsCategory.CrossDevice),
+    )
     SettingsPage(title = t("settings.label")) {
-        settingsSection(key = "pages") {
-            for (category in SettingsCategory.entries) {
-                item(key = category.id) {
-                    SettingRow(
-                        title = t(category.titleKey),
-                        icon = category.icon,
-                        onClick = { navigator.open(SettingsRoute(category.id)) },
-                        trailing = {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                    )
+        for ((groupKey, categories) in groups) {
+            settingsSection(key = groupKey) {
+                for (category in categories) {
+                    item(key = category.id) {
+                        SettingRow(
+                            title = t(category.titleKey),
+                            icon = category.icon,
+                            onClick = { navigator.open(SettingsRoute(category.id)) },
+                            trailing = {
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -256,11 +263,30 @@ private fun LanguageSettings() {
 }
 
 @Composable
-private fun ContentSettings() {
+private fun GeneralSettings() {
     val graph = LocalAppGraph.current
     val strings = LocalStrings.current
+    val navigator = LocalNavigator.current
     val settings by graph.settings.state.collectAsStateWithLifecycle()
-    SettingsPage(title = t("settings.options.content")) {
+    val currentLanguage = I18n.languageFor(settings.language)
+
+    SettingsPage(title = t("settings.desktop.general.group")) {
+        settingsSection(key = "language", title = strings.t("settings.options.language")) {
+            item {
+                SettingRow(
+                    title = t("menu.language"),
+                    info = currentLanguage.nativeName,
+                    onClick = { navigator.open(SettingsRoute(LANGUAGE_PAGE)) },
+                    trailing = {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                )
+            }
+        }
         settingsSection(
             key = "sidebar",
             title = strings.t("settings.content.sidebar.group"),
@@ -274,27 +300,18 @@ private fun ContentSettings() {
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun PrivacySettings() {
-    val graph = LocalAppGraph.current
-    val strings = LocalStrings.current
-    val settings by graph.settings.state.collectAsStateWithLifecycle()
-    SettingsPage(title = t("settings.options.privacy")) {
         settingsSection(
-            key = "services",
-            title = strings.t("settings.privacy.services.group"),
-            description = strings.t("settings.privacy.services.description"),
+            key = "behavior",
+            title = strings.t("settings.appearance.general.group"),
+            description = strings.t("settings.appearance.general.description"),
         ) {
             item {
                 SwitchSetting(
-                    title = t("settings.privacy.services.lrclib.label"),
-                    info = t("settings.privacy.services.lrclib.info"),
-                    checked = settings.lrcLibEnabled,
+                    title = t("settings.appearance.general.albumCoverForSongs.label"),
+                    info = t("settings.appearance.general.albumCoverForSongs.info"),
+                    checked = settings.useAlbumCoverForSongs,
                     onCheckedChange = { enabled ->
-                        graph.settings.update { it.copy(lrcLibEnabled = enabled) }
+                        graph.settings.update { it.copy(useAlbumCoverForSongs = enabled) }
                     },
                 )
             }

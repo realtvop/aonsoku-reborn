@@ -63,12 +63,12 @@ struct ArtistDetailView: View {
     }
 
     private var discographyRoute: AppRoute {
-        .albums(.discography(artistId: artistId))
+        .albums(AlbumListQuery(filter: .discography(artistId: artistId)))
     }
 
     var body: some View {
         WithPerceptionTracking {
-            ScrollView {
+            AppPageScroll {
                 VStack(alignment: .leading, spacing: 0) {
                     header
                     if sizeClass != .regular, albumCount > 0 {
@@ -79,7 +79,11 @@ struct ArtistDetailView: View {
                     }
                     if detail != nil {
                         sections
+                            #if os(macOS)
+                            .padding(.bottom, 24)
+                            #else
                             .padding(.vertical, 24)
+                            #endif
                     } else {
                         placeholder
                     }
@@ -94,21 +98,19 @@ struct ArtistDetailView: View {
                 threshold: sizeClass == .regular ? 200 : 290,
                 headerIsDark: theme.palette.isDark
             )
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    WithPerceptionTracking {
-                        Menu {
-                            if let artist {
-                                ArtistMenuItems(artist: artist)
-                            }
-                        } label: {
-                            Label(
-                                t("artist.buttons.options", ["artist": artistName]),
-                                systemImage: "ellipsis"
-                            )
+            .appPageAction {
+                WithPerceptionTracking {
+                    Menu {
+                        if let artist {
+                            ArtistMenuItems(artist: artist, isDetailPage: true)
                         }
-                        .disabled(artist == nil)
+                    } label: {
+                        Label(
+                            t("artist.buttons.options", ["artist": artistName]),
+                            systemImage: "ellipsis"
+                        )
                     }
+                    .disabled(artist == nil)
                 }
             }
             .offlineBanner()
@@ -407,7 +409,7 @@ private struct SongColumns: View {
                 ) {
                     ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
                         WithPerceptionTracking {
-                            SongRow(song: song, subtitle: .album, showsDuration: false) {
+                            SongRow(song: song, subtitle: .album, showsDuration: false, isListRow: false) {
                                 play(index)
                             }
                             .frame(maxHeight: .infinity)
@@ -422,9 +424,10 @@ private struct SongColumns: View {
                 }
                 .appScrollTargetLayout()
             }
-            .appViewAlignedScrolling()
+            .appShelfSnapping()
             .scrollIndicators(.hidden)
             .appHorizontalScrollMargins(Layout.margin(sizeClass))
+            .appShelfPaging()
         }
     }
 }

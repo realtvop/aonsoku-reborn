@@ -15,10 +15,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Radio
@@ -43,25 +43,31 @@ import github.realtvop.aonsoku.AppGraph
 import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.data.LibraryChange
 import github.realtvop.aonsoku.data.Loadable
+import github.realtvop.aonsoku.data.image.CoverArt
 import github.realtvop.aonsoku.data.model.Playlist
 import github.realtvop.aonsoku.i18n.t
+import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
+import github.realtvop.aonsoku.ui.components.CoverImage
+import github.realtvop.aonsoku.ui.components.CoverKind
 import github.realtvop.aonsoku.ui.components.LoadableSource
 import github.realtvop.aonsoku.ui.components.RootHeader
 import github.realtvop.aonsoku.ui.components.graphViewModel
 import github.realtvop.aonsoku.ui.navigation.AlbumsRoute
 import github.realtvop.aonsoku.ui.navigation.ArtistsRoute
-import github.realtvop.aonsoku.ui.navigation.FavoritesRoute
 import github.realtvop.aonsoku.ui.navigation.LocalNavigator
 import github.realtvop.aonsoku.ui.navigation.PlaylistRoute
+import github.realtvop.aonsoku.ui.navigation.PlaylistsRoute
 import github.realtvop.aonsoku.ui.navigation.RadiosRoute
 import github.realtvop.aonsoku.ui.navigation.SongsRoute
 import github.realtvop.aonsoku.ui.overlays.LocalOverlays
 import github.realtvop.aonsoku.ui.overlays.Overlay
 import github.realtvop.aonsoku.ui.shell.floatingBarsContentPadding
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 class LibraryViewModel(graph: AppGraph) : ViewModel() {
     val playlists = LoadableSource(viewModelScope) { graph.library.playlists() }
+    val favorites = LoadableSource(viewModelScope) { graph.library.playlist(FAVORITES_PLAYLIST_ID) }
 
     init {
         viewModelScope.launch {
@@ -69,15 +75,34 @@ class LibraryViewModel(graph: AppGraph) : ViewModel() {
                 if (change == LibraryChange.Playlists || change == LibraryChange.Library) {
                     playlists.reload()
                 }
+                if (change == LibraryChange.Favorites || change == LibraryChange.Library) {
+                    favorites.reload()
+                }
+            }
+        }
+        viewModelScope.launch {
+            graph.network.isOnline.drop(1).collect { online ->
+                if (online) favorites.reload()
             }
         }
     }
 }
 
 @Composable
+internal fun LibraryViewModel.displayedPlaylists(): List<Playlist> {
+    val playlists by this.playlists.state.collectAsStateWithLifecycle()
+    val favorites by this.favorites.state.collectAsStateWithLifecycle()
+    val name = t("favorites.playlistTitle")
+    val favorite = (favorites as? Loadable.Ready<Playlist>)?.value?.copy(name = name)
+        ?: Playlist.favorites(name)
+    val real = (playlists as? Loadable.Ready<List<Playlist>>)?.value.orEmpty()
+    return listOf(favorite) + real.filterNot { it.isFavorites }
+}
+
+@Composable
 fun LibraryScreen() {
     val model = graphViewModel { LibraryViewModel(it) }
-    val playlists by model.playlists.state.collectAsStateWithLifecycle()
+    val playlists = model.displayedPlaylists()
     val settings by LocalAppGraph.current.settings.state.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
     val overlays = LocalOverlays.current
@@ -99,11 +124,6 @@ fun LibraryScreen() {
             item(key = "albums") {
                 LibraryRow(Icons.Rounded.Album, t("sidebar.albums")) { navigator.open(AlbumsRoute()) }
             }
-            item(key = "favorites") {
-                LibraryRow(Icons.Rounded.Favorite, t("sidebar.favorites")) {
-                    navigator.open(FavoritesRoute)
-                }
-            }
             if (!settings.hideRadios) {
                 item(key = "radios") {
                     LibraryRow(Icons.Rounded.Radio, t("sidebar.radios")) {
@@ -123,6 +143,12 @@ fun LibraryScreen() {
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.weight(1f),
                     )
+                    IconButton(onClick = { navigator.open(PlaylistsRoute) }) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = t("sidebar.playlists"),
+                        )
+                    }
                     IconButton(onClick = { overlays.show(Overlay.PlaylistForm()) }) {
                         Icon(
                             Icons.Rounded.Add,
@@ -131,45 +157,31 @@ fun LibraryScreen() {
                     }
                 }
             }
-            val list = (playlists as? Loadable.Ready<List<Playlist>>)?.value
-            when {
-                list == null && playlists is Loadable.Loading -> Unit
-                list.isNullOrEmpty() -> item(key = "playlists-empty") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp)
-                            .clip(MaterialTheme.shapes.medium)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .padding(vertical = 14.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = t("sidebar.emptyPlaylist"),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                else -> items(list, key = { "playlist-${it.id}" }) { playlist ->
-                    LibraryRow(
-                        icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                        label = playlist.name,
-                        onLongClick = {
-                            overlays.show(Overlay.PlaylistMenu(playlist, showPlay = true))
-                        },
-                        onClick = { navigator.open(PlaylistRoute(playlist.id)) },
-                    )
-                }
+            items(playlists, key = { "playlist-${it.id}" }) { playlist ->
+                LibraryPlaylistRow(playlist)
             }
         }
     }
 }
 
 @Composable
+internal fun LibraryPlaylistRow(playlist: Playlist) {
+    val navigator = LocalNavigator.current
+    val overlays = LocalOverlays.current
+    LibraryRow(
+        icon = Icons.AutoMirrored.Rounded.QueueMusic,
+        label = playlist.name,
+        favoriteArtwork = playlist.isFavorites,
+        onLongClick = { overlays.show(Overlay.PlaylistMenu(playlist, showPlay = true)) },
+        onClick = { navigator.open(PlaylistRoute(playlist.id)) },
+    )
+}
+
+@Composable
 private fun LibraryRow(
     icon: ImageVector,
     label: String,
+    favoriteArtwork: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
@@ -192,7 +204,14 @@ private fun LibraryRow(
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
+        if (favoriteArtwork) {
+            CoverImage(
+                art = CoverArt(FAVORITES_PLAYLIST_ID),
+                modifier = Modifier.size(40.dp),
+                kind = CoverKind.Playlist,
+                shape = MaterialTheme.shapes.medium,
+            )
+        } else Box(
             modifier = Modifier
                 .size(40.dp)
                 .clip(MaterialTheme.shapes.medium)

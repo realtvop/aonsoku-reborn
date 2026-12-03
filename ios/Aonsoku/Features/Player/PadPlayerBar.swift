@@ -1,7 +1,16 @@
 import AonsokuKit
 import Perception
 import SwiftUI
-import UIKit
+
+enum PlayerBarHover {
+    case none
+    case artwork
+    case scrubber
+
+    static func animation(reduceMotion: Bool) -> Animation {
+        .easeInOut(duration: reduceMotion ? 0.12 : 0.2)
+    }
+}
 
 // MARK: - Layout
 
@@ -13,7 +22,13 @@ nonisolated struct PadPlayerBarLayout: Equatable {
     static let topPadding: CGFloat = 16
     static let horizontalPadding: CGFloat = 16
     static let clusterSpacing: CGFloat = 14
+    #if os(macOS)
+    static let scale: CGFloat = 0.85
+    static let artworkSide: CGFloat = 40
+    #else
+    static let scale: CGFloat = 1
     static let artworkSide: CGFloat = 48
+    #endif
     static let artworkCornerRadius: CGFloat = 10
     static let actionWidth: CGFloat = 40
     static let actionSpacing: CGFloat = 2
@@ -56,266 +71,16 @@ nonisolated struct PadPlayerBarLayout: Equatable {
     }
 
     /// The thumbnail inside a bar placed at `bar`.
-    func artworkFrame(in bar: CGRect) -> CGRect {
-        CGRect(
-            x: bar.minX + Self.horizontalPadding + transportWidth + Self.clusterSpacing,
-            y: bar.midY - Self.artworkSide / 2,
-            width: Self.artworkSide,
-            height: Self.artworkSide
+    static func artworkFrame(in bar: CGRect) -> CGRect {
+        let layout = Self(width: bar.width / scale)
+        let leading = (horizontalPadding + layout.transportWidth + clusterSpacing) * scale
+        let side = artworkSide * scale
+        return CGRect(
+            x: bar.minX + leading,
+            y: bar.midY - side / 2,
+            width: side,
+            height: side
         )
-    }
-}
-
-// MARK: - Slot
-
-/// Layout only, like the native bottom accessory on iPhone: reports where the
-/// bar floats, centered in the part of that column a sidebar leaves free. Each
-/// page inside `NavigationStack` reserves its clearance via `padPlayerBarInset()`;
-/// the presentation host draws the bar, its glass and cover.
-struct PadPlayerBarSlot: View {
-    let isActive: Bool
-    var bottomPadding: CGFloat = 4
-
-    @Environment(PlayerPresentationState.self) private var presentation
-    @Environment(PadNavigationChromeState.self) private var padChrome
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var measurement = PadPlayerColumnProbe.Measurement()
-
-    var body: some View {
-        WithPerceptionTracking {
-            Color.clear
-                .frame(height: PadPlayerBarLayout.height)
-                .frame(maxWidth: .infinity)
-                .background {
-                    PadPlayerColumnProbe(
-                        isActive: isActive, isSidebarShown: padChrome.isSidebarShown,
-                        sidebarLayoutRevision: padChrome.sidebarLayoutRevision
-                    ) { next in
-                        measurement = next
-                        publish()
-                    }
-                }
-                .appOnChange(of: isActive, initial: true) { publish() }
-                .padding(.top, PadPlayerBarLayout.topPadding)
-                .padding(.bottom, bottomPadding)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-    }
-
-    private func publish() {
-        let column = measurement.column
-        guard isActive, column.width > 0, column.height > 0 else { return }
-        let width = PadPlayerBarLayout.width(
-            inColumn: column.width,
-            isSidebarDocked: measurement.isSidebarDocked
-        )
-        let layout = PlayerAccessoryLayout(
-            frame: CGRect(
-                x: column.midX - width / 2, y: column.minY,
-                width: width, height: column.height
-            ),
-            compactProgress: 0,
-            style: .bar,
-            isCovered: measurement.isCovered
-        )
-        let previous = presentation.accessory
-        guard previous != layout else { return }
-        let shouldAnimate = previous?.style == .bar && !reduceMotion && (
-            previous?.isCovered != layout.isCovered
-                || abs((previous?.frame.midX ?? 0) - layout.frame.midX) > 1
-                || abs((previous?.frame.width ?? 0) - layout.frame.width) > 1
-        )
-        if shouldAnimate {
-            withAnimation(.spring(duration: 0.35, bounce: 0)) { presentation.accessory = layout }
-        } else {
-            presentation.accessory = layout
-        }
-    }
-}
-
-extension View {
-    /// Reserves bottom clearance for the floating `PadPlayerBar` on each page
-    /// inside `NavigationStack` while keeping backgrounds full-bleed.
-    func padPlayerBarInset() -> some View {
-        modifier(PadPlayerBarInsetModifier())
-    }
-}
-
-private struct PadPlayerBarInsetModifier: ViewModifier {
-    @Environment(PadNavigationChromeState.self) private var padChrome: PadNavigationChromeState?
-    @Environment(TabWindowState.self) private var windowState: TabWindowState?
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if UIDevice.current.userInterfaceIdiom != .pad {
-            content
-        } else {
-            WithPerceptionTracking {
-                let height = padChrome?.isPadRegular == true
-                    ? PadPlayerBarLayout.reservedHeight(hasBottomInset: windowState?.hasBottomInset ?? true)
-                    : 0
-                if #available(iOS 26, *) {
-                    content.safeAreaBar(edge: .bottom, spacing: 0) {
-                        spacer(height: height)
-                    }
-                } else {
-                    content.safeAreaInset(edge: .bottom, spacing: 0) {
-                        spacer(height: height)
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func spacer(height: CGFloat) -> some View {
-        if height > 0 {
-            Color.clear
-                .frame(height: height)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-    }
-}
-
-/// Measures the main content column in window coordinates so `PadPlayerBar`
-/// stays centered inside the column even when UIKit tiles a sidebar beside it.
-private struct PadPlayerColumnProbe: UIViewRepresentable {
-    struct Measurement: Equatable {
-        var column: CGRect = .zero
-        var isSidebarDocked: Bool = false
-        var isCovered: Bool = false
-    }
-
-    let isActive: Bool
-    let isSidebarShown: Bool
-    let sidebarLayoutRevision: Int
-    let onChange: (Measurement) -> Void
-
-    func makeUIView(context: Context) -> ProbeView {
-        ProbeView(isActive: isActive, isSidebarShown: isSidebarShown, onChange: onChange)
-    }
-
-    func updateUIView(_ view: ProbeView, context: Context) {
-        view.update(
-            isActive: isActive, isSidebarShown: isSidebarShown,
-            sidebarLayoutRevision: sidebarLayoutRevision, onChange: onChange
-        )
-    }
-
-    static func dismantleUIView(_ view: ProbeView, coordinator: ()) {
-        view.invalidate()
-    }
-
-    final class ProbeView: UIView {
-        private var isActive: Bool
-        private var isSidebarShown: Bool
-        private var sidebarLayoutRevision = 0
-        private var onChange: (Measurement) -> Void
-        private var lastMeasurement: Measurement?
-        private var measurePending = false
-
-        init(isActive: Bool, isSidebarShown: Bool, onChange: @escaping (Measurement) -> Void) {
-            self.isActive = isActive
-            self.isSidebarShown = isSidebarShown
-            self.onChange = onChange
-            super.init(frame: .zero)
-            isUserInteractionEnabled = false
-        }
-
-        required init?(coder: NSCoder) { nil }
-
-        func invalidate() {
-            isActive = false
-            onChange = { _ in }
-            lastMeasurement = nil
-        }
-
-        func update(
-            isActive: Bool, isSidebarShown: Bool, sidebarLayoutRevision: Int,
-            onChange: @escaping (Measurement) -> Void
-        ) {
-            let activeChanged = self.isActive != isActive
-            let sidebarChanged = self.isSidebarShown != isSidebarShown
-                || self.sidebarLayoutRevision != sidebarLayoutRevision
-            self.isActive = isActive
-            self.isSidebarShown = isSidebarShown
-            self.sidebarLayoutRevision = sidebarLayoutRevision
-            self.onChange = onChange
-            if !isActive {
-                lastMeasurement = nil
-                return
-            }
-            if activeChanged || sidebarChanged {
-                enqueueMeasure()
-            }
-        }
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            enqueueMeasure()
-        }
-
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            enqueueMeasure()
-        }
-
-        override func safeAreaInsetsDidChange() {
-            super.safeAreaInsetsDidChange()
-            enqueueMeasure()
-        }
-
-        private func enqueueMeasure() {
-            guard isActive, window != nil, !measurePending else { return }
-            measurePending = true
-            DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                self.measurePending = false
-                self.measure()
-            }
-        }
-
-        private func measure() {
-            guard isActive, let window else { return }
-            let slotInWindow = convert(bounds, to: window)
-            guard slotInWindow.width > 0, slotInWindow.height > 0 else { return }
-
-            let tabs = sequence(first: self as UIResponder, next: \.next)
-                .lazy.compactMap { $0 as? UITabBarController }.first
-
-            let columnInWindow: CGRect
-            let isDocked: Bool
-            let isCovered: Bool
-            if #available(iOS 26, *), let tabs {
-                guard tabs.traitCollection.horizontalSizeClass == .regular else { return }
-                let sidebarShown = !tabs.sidebar.isHidden
-                let fullColumn = tabs.padContentColumn(in: window, guideFrame: nil)
-                columnInWindow = tabs.padContentColumn(
-                    in: window, guideFrame: sidebarShown ? tabs.contentLayoutGuide.layoutFrame : nil
-                )
-                isDocked = sidebarShown && columnInWindow.width < fullColumn.width - 1
-                isCovered = sidebarShown && tabs.padSidebarFloatsOverContent
-            } else {
-                columnInWindow = convert(safeAreaLayoutGuide.layoutFrame, to: window)
-                isDocked = isSidebarShown && columnInWindow.minX >= 1
-                isCovered = isSidebarShown && !isDocked
-            }
-            guard !columnInWindow.isEmpty else { return }
-
-            let next = Measurement(
-                column: CGRect(
-                    x: columnInWindow.minX, y: slotInWindow.minY,
-                    width: columnInWindow.width, height: slotInWindow.height
-                ),
-                isSidebarDocked: isDocked,
-                isCovered: isCovered
-            )
-            guard next != lastMeasurement else { return }
-            lastMeasurement = next
-            onChange(next)
-        }
     }
 }
 
@@ -328,6 +93,16 @@ private struct PadPlayerColumnProbe: UIViewRepresentable {
 /// Tapping the song opens Now Playing; Lyrics and Queue open it on that page.
 struct PadPlayerBar: View {
     let layout: PadPlayerBarLayout
+    #if os(iOS)
+    let showMoreMenu: () -> Void
+    #endif
+    #if os(macOS)
+    let allowsHover: Bool
+    @Binding var hover: PlayerBarHover
+    @State private var pointerLocation: CGPoint?
+    @State private var isScrubbing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #endif
 
     @ScaledMetric(relativeTo: .body) private var titleSize: CGFloat = 16
     @ScaledMetric(relativeTo: .subheadline) private var subtitleSize: CGFloat = 14
@@ -341,11 +116,22 @@ struct PadPlayerBar: View {
 
     var body: some View {
         WithPerceptionTracking {
-            HStack(spacing: PadPlayerBarLayout.clusterSpacing) {
+            HStack(spacing: 0) {
                 transport
                     .frame(width: layout.transportWidth)
+                    .padding(.trailing, PadPlayerBarLayout.clusterSpacing)
+                #if os(macOS)
+                macTrackControls
+                    .padding(.trailing, PadPlayerBarLayout.actionSpacing)
+                panelActions
+                #else
                 track
-                actions
+                    .padding(.trailing, PadPlayerBarLayout.clusterSpacing)
+                HStack(spacing: PadPlayerBarLayout.actionSpacing) {
+                    trackActions
+                    panelActions
+                }
+                #endif
             }
             .padding(.horizontal, PadPlayerBarLayout.horizontalPadding)
             .frame(height: PadPlayerBarLayout.height)
@@ -353,6 +139,71 @@ struct PadPlayerBar: View {
             .accessibilityElement(children: .contain)
         }
     }
+
+    #if os(macOS)
+    private var canScrub: Bool {
+        player.currentSong != nil && !player.isRadio && player.clock.duration > 0
+    }
+
+    private var macTrackControls: some View {
+        let showsScrubber = allowsHover && canScrub && hover == .scrubber
+        return HStack(spacing: PadPlayerBarLayout.clusterSpacing) {
+            track
+            trackActions
+        }
+        .blur(radius: showsScrubber && !reduceMotion ? 3 : 0)
+        .opacity(showsScrubber ? 0 : 1)
+        .allowsHitTesting(!showsScrubber)
+        .accessibilityHidden(showsScrubber)
+        .overlay(alignment: .bottom) {
+            if canScrub {
+                MacMiniPlayerProgress(isExpanded: showsScrubber, isScrubbing: $isScrubbing)
+                    .id(player.currentSong?.id)
+                    .id(player.target)
+            }
+        }
+        .contentShape(.rect)
+        .onContinuousHover { phase in
+            switch phase {
+            case .active(let location): pointerLocation = location
+            case .ended: pointerLocation = nil
+            }
+            updateHover()
+        }
+        .onChange(of: isScrubbing) { updateHover() }
+        .onChange(of: canScrub) { updateHover() }
+        .onChange(of: allowsHover) {
+            if !allowsHover { pointerLocation = nil }
+            updateHover()
+        }
+        .animation(PlayerBarHover.animation(reduceMotion: reduceMotion), value: showsScrubber)
+    }
+
+    private func updateHover() {
+        guard allowsHover else {
+            hover = .none
+            return
+        }
+        if isScrubbing && canScrub { return }
+        guard let pointerLocation else {
+            hover = .none
+            return
+        }
+        let height = PadPlayerBarLayout.height
+        let artworkSide = PadPlayerBarLayout.artworkSide
+        let artwork = CGRect(x: 0, y: (height - artworkSide) / 2, width: artworkSide, height: artworkSide)
+        if canScrub && hover == .scrubber {
+            return
+        }
+        if player.hasMedia && artwork.contains(pointerLocation) {
+            hover = .artwork
+        } else if canScrub && pointerLocation.y >= height - 13 {
+            hover = .scrubber
+        } else {
+            hover = .none
+        }
+    }
+    #endif
 
     // MARK: Transport
 
@@ -402,9 +253,10 @@ struct PadPlayerBar: View {
             Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
                 .font(.system(size: 34, weight: .bold))
                 .foregroundStyle(.primary)
-                .appSymbolTransition()
+                .contentTransition(.identity)
                 // The play triangle's visual center sits right of its frame's.
                 .offset(x: player.isPlaying ? 0 : 2)
+                .animation(nil, value: player.isPlaying)
                 .frame(width: PadPlayerBarLayout.playButtonWidth, height: 52)
                 .contentShape([.interaction, .hoverEffect], Circle())
         }
@@ -436,13 +288,15 @@ struct PadPlayerBar: View {
         }
 
         return trackSwipe.attach(to: songArea)
+        #if os(macOS)
             .contextMenu {
                 WithPerceptionTracking {
-                    if let song = player.currentSong {
-                        SongMenuItems(song: song)
+                    if player.hasMedia {
+                        NowPlayingMenuItems()
                     }
                 }
             }
+        #endif
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction {
@@ -476,9 +330,9 @@ struct PadPlayerBar: View {
             case .device(let deviceName):
                 Image(systemName: "hifispeaker.fill")
                     .accessibilityHidden(true)
-                MarqueeText(text: deviceName, respectsReduceMotion: false, isActive: isActive)
+                MarqueeText(text: deviceName, respectsReduceMotion: false, isActive: isActive, layerColor: .secondary)
             case .text(let text):
-                MarqueeText(text: text, respectsReduceMotion: false, isActive: isActive)
+                MarqueeText(text: text, respectsReduceMotion: false, isActive: isActive, layerColor: .secondary)
             case nil:
                 EmptyView()
             }
@@ -487,12 +341,17 @@ struct PadPlayerBar: View {
 
     // MARK: Actions
 
-    private var actions: some View {
+    private var trackActions: some View {
         HStack(spacing: PadPlayerBarLayout.actionSpacing) {
             if layout.showsSecondaryActions, let song = player.currentSong {
                 PadFavoriteButton(songId: song.id)
             }
             moreMenu
+        }
+    }
+
+    private var panelActions: some View {
+        HStack(spacing: PadPlayerBarLayout.actionSpacing) {
             PadBarButton(symbol: "quote.bubble", label: t("fullscreen.lyrics")) {
                 open(.lyrics)
             }
@@ -507,27 +366,29 @@ struct PadPlayerBar: View {
         }
     }
 
+    @ViewBuilder
     private var moreMenu: some View {
-        let buttonHeight: CGFloat = 44
-        let topInset = (PadPlayerBarLayout.height - buttonHeight) / 2 + 8
         let optionsLabel = t("playlist.buttons.options", ["name": NowPlayingText.title(player, t)])
-        return Menu {
+        #if os(macOS)
+        Menu {
             NowPlayingMenuItems()
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 17, weight: .semibold))
-                .frame(width: PadPlayerBarLayout.actionWidth, height: buttonHeight)
-                // Give the system menu a source above the bar without moving the icon.
-                .padding(.top, topInset)
-                .contentShape(.contextMenuPreview, Rectangle())
+                .frame(width: PadPlayerBarLayout.actionWidth, height: 44)
+                .contentShape([.interaction, .hoverEffect], Circle())
         }
+        .appButtonMenu()
         .buttonStyle(PadBarButtonStyle())
-        .contentShape(.hoverEffect, Circle().offset(y: topInset / 2))
         .hoverEffect(.highlight)
         .disabled(!player.hasMedia)
         .accessibilityLabel(optionsLabel)
         .help(optionsLabel)
-        .frame(height: buttonHeight, alignment: .bottom)
+        #else
+        PadBarButton(symbol: "ellipsis", label: optionsLabel, action: showMoreMenu)
+            .disabled(!player.hasMedia)
+            .anchorPreference(key: PadPlayerMoreAnchor.self, value: .bounds) { $0 }
+        #endif
     }
 
     private var devicesButton: some View {

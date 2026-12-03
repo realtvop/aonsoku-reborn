@@ -131,6 +131,7 @@ data class AlbumListPreferences(
     val filter: String = "newest",
     /** "oldest" or "newest", for the release-year filter. */
     val yearFilter: String = "oldest",
+    val favoritesOnly: Boolean = false,
 )
 
 /** Every user preference of the native app. Persisted as one JSON document. */

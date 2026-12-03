@@ -7,6 +7,7 @@ import SwiftUI
 struct LoginView: View {
     @Environment(AppModel.self) private var app
     @Environment(SessionStore.self) private var session
+    @Environment(DesktopMigrationStore.self) private var desktopMigration
     @Environment(SettingsStore.self) private var settings
     @Environment(ToastCenter.self) private var toasts
     @Environment(Localizer.self) private var t
@@ -19,6 +20,9 @@ struct LoginView: View {
     @State private var isConnecting = false
     @State private var isAskingToForce = false
     @FocusState private var focus: Field?
+    #if os(macOS)
+    @State private var formMargin: CGFloat = 20
+    #endif
 
     private enum Field: Hashable {
         case url
@@ -33,18 +37,26 @@ struct LoginView: View {
                 WithPerceptionTracking {
                     ThemedForm {
                         WithPerceptionTracking {
-                            Section {
-                                header
+                            headerSection
+
+                            if desktopMigration.isAvailable {
+                                Section {
+                                    Button {
+                                        desktopMigration.present()
+                                    } label: {
+                                        Label(
+                                            t("native.mac.desktopMigration.entry"),
+                                            systemImage: "square.and.arrow.down.on.square"
+                                        )
+                                    }
+                                }
+                                .themedRow()
                             }
-                            .listRowBackground(Color.clear)
-                            .listRowInsets(EdgeInsets())
 
                             Section {
                                 LabeledContent(t("login.form.url")) {
                                     TextField(t("login.form.url"), text: $url, prompt: Text(verbatim: "https://"))
-                                        .keyboardType(.URL)
-                                        .textContentType(.URL)
-                                        .textInputAutocapitalization(.never)
+                                        .appURLField()
                                         .autocorrectionDisabled()
                                         .submitLabel(.next)
                                         .focused($focus, equals: .url)
@@ -59,7 +71,7 @@ struct LoginView: View {
                             }
                             .themedRow()
 
-                            if #available(iOS 18.1, *) {
+                            if #available(iOS 18.1, *), TailscaleSupport.isAvailable {
                                 Section { TailscaleSettingsLink() }
                             }
 
@@ -70,9 +82,7 @@ struct LoginView: View {
                                         text: $fallbackUrl,
                                         prompt: Text(t("settings.server.fallbackUrl.placeholder"))
                                     )
-                                    .keyboardType(.URL)
-                                    .textContentType(.URL)
-                                    .textInputAutocapitalization(.never)
+                                    .appURLField()
                                     .autocorrectionDisabled()
                                     .submitLabel(.next)
                                     .focused($focus, equals: .fallbackUrl)
@@ -95,35 +105,59 @@ struct LoginView: View {
                                         prompt: Text(t("login.form.usernamePlaceholder"))
                                     )
                                     .textContentType(.username)
-                                    .textInputAutocapitalization(.never)
+                                    .appAutocapitalization(.never)
                                     .autocorrectionDisabled()
                                     .submitLabel(.next)
                                     .focused($focus, equals: .username)
                                     .onSubmit { focus = .password }
                                 }
                                 LabeledContent(t("login.form.password")) {
-                                    SecureField(t("login.form.password"), text: $password)
+                                    SecureField(t("login.form.password"), text: $password, prompt: passwordPrompt)
                                         .textContentType(.password)
                                         .submitLabel(.go)
                                         .focused($focus, equals: .password)
                                         .onSubmit { connect() }
                                 }
                             } footer: {
+                                #if os(macOS)
+                                // A Mac window is far taller than the form, so
+                                // Connect follows the fields instead of the
+                                // window's bottom edge.
+                                VStack(alignment: .leading, spacing: 16) {
+                                    if showsErrors, let credentialsError {
+                                        ValidationMessage(text: credentialsError)
+                                    }
+                                    // The footer insets its content like a
+                                    // row's text; the button spans the group.
+                                    connectButton
+                                        .padding(.horizontal, -10)
+                                }
+                                .padding(.top, 4)
+                                #else
                                 if showsErrors, let credentialsError {
                                     ValidationMessage(text: credentialsError)
                                 }
+                                #endif
                             }
                             .themedRow()
                         }
                     }
+                    #if os(macOS)
+                    .contentMargins(.horizontal, formMargin, for: .scrollContent)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
+                        formMargin = max(20, (width - 480) / 2)
+                    }
+                    #endif
                     .multilineTextAlignment(.trailing)
                     .disabled(isConnecting)
                     .scrollDismissesKeyboard(.interactively)
+                    #if !os(macOS)
                     .safeAreaInset(edge: .bottom) {
                         connectButton
                     }
+                    #endif
                     .toolbar {
-                        ToolbarItem(placement: .navigationBarTrailing) {
+                        ToolbarItem(placement: .appTrailing) {
                             WithPerceptionTracking {
                                 LanguageMenu()
                             }
@@ -137,9 +171,29 @@ struct LoginView: View {
                     } message: {
                         Text(t("server.incompatible.description"))
                     }
+                    .appHideNavigationBarBackground()
                 }
             }
+            #if os(iOS)
+            .appStatusBarBlur()
+            #endif
         }
+    }
+
+    /// A Mac grouped form draws every section as a box and ignores a clear
+    /// row background, so there the header is the section's header instead.
+    @ViewBuilder private var headerSection: some View {
+        #if os(macOS)
+        Section {} header: {
+            header
+        }
+        #else
+        Section {
+            header
+        }
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets())
+        #endif
     }
 
     private var header: some View {
@@ -162,6 +216,16 @@ struct LoginView: View {
         .padding(.bottom, 8)
     }
 
+    /// iOS shows the field's title as its placeholder. A Mac row hides that
+    /// title beside its own label, which would leave the field blank.
+    private var passwordPrompt: Text? {
+        #if os(macOS)
+        Text(t("native.mac.login.passwordPlaceholder"))
+        #else
+        nil
+        #endif
+    }
+
     private var connectButton: some View {
         Button {
             connect()
@@ -179,9 +243,13 @@ struct LoginView: View {
         .appGlassButtonStyle(prominent: true)
         .controlSize(.large)
         .disabled(isConnecting)
+        #if os(macOS)
+        .keyboardShortcut(.defaultAction)
+        #else
         .padding(.horizontal, 20)
         .padding(.bottom, 8)
         .frame(maxWidth: 560)
+        #endif
     }
 
     // MARK: Validation

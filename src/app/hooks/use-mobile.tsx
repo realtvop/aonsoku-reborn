@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 const MOBILE_BREAKPOINT = 768;
 
-function getIsPortraitViewport() {
+export function getIsPortraitViewport() {
   if (typeof window === "undefined") {
     return false;
   }

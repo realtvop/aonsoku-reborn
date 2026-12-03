@@ -118,7 +118,7 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(content.libraryCategories, LibraryCategory.allCases)
         XCTAssertEqual(
             content.visibleLibraryCategories,
-            [.artists, .songs, .albums, .favorites, .genres, .downloads]
+            [.artists, .songs, .albums, .genres, .downloads]
         )
     }
 
@@ -130,13 +130,13 @@ final class SettingsStoreTests: XCTestCase {
 
         XCTAssertEqual(
             content.libraryCategories,
-            [.downloads, .albums, .artists, .songs, .favorites, .genres, .radios]
+            [.downloads, .albums, .artists, .songs, .genres, .radios]
         )
 
         content.setLibraryOrder([.genres, .songs])
         XCTAssertEqual(
             content.libraryOrder,
-            ["genres", "songs", "artists", "albums", "favorites", "radios", "downloads"]
+            ["genres", "songs", "artists", "albums", "radios", "downloads"]
         )
 
         // The default order is stored as no order, so it follows later defaults.
@@ -152,29 +152,29 @@ final class SettingsStoreTests: XCTestCase {
         store.load()
 
         store.update {
-            $0.content.setLibraryOrder([.albums, .favorites, .artists])
-            $0.content.setHidden(true, for: .favorites)
-            $0.content.setHidden(true, for: .favorites)
+            $0.content.setLibraryOrder([.albums, .songs, .artists])
+            $0.content.setHidden(true, for: .songs)
+            $0.content.setHidden(true, for: .songs)
             $0.content.setHidden(true, for: .genres)
             $0.content.setHidden(false, for: .radios)
         }
 
         let content = store.settings.content
-        XCTAssertEqual(content.hiddenLibraryCategories, ["favorites", "genres"])
+        XCTAssertEqual(content.hiddenLibraryCategories, ["songs", "genres"])
         XCTAssertFalse(content.hideRadiosSection)
-        XCTAssertTrue(content.isHidden(.favorites))
+        XCTAssertTrue(content.isHidden(.songs))
         XCTAssertFalse(content.isHidden(.radios))
-        XCTAssertEqual(content.visibleLibraryCategories, [.albums, .artists, .songs, .radios, .downloads])
+        XCTAssertEqual(content.visibleLibraryCategories, [.albums, .artists, .radios, .downloads])
 
         store.update {
-            $0.content.setHidden(false, for: .favorites)
+            $0.content.setHidden(false, for: .songs)
             $0.content.setHidden(true, for: .radios)
         }
         XCTAssertEqual(store.settings.content.hiddenLibraryCategories, ["genres"])
         XCTAssertTrue(store.settings.content.hideRadiosSection)
         XCTAssertEqual(
             store.settings.content.visibleLibraryCategories,
-            [.albums, .favorites, .artists, .songs, .downloads]
+            [.albums, .songs, .artists, .downloads]
         )
 
         let restored = SettingsStore(preferences: preferences)

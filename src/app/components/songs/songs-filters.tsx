@@ -1,6 +1,10 @@
 import { ArrowDown, ArrowUp, ListFilterIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
+import {
+  FavoritesMenuItem,
+  useFavoritesFilter,
+} from "@/app/components/favorites/library-filter";
 import { Button } from "@/app/components/ui/button";
 import {
   DropdownMenu,
@@ -62,6 +66,7 @@ export function SongsSortFilter({
 }
 
 export function SongsOrderByFilter() {
+  const { favoritesOnly } = useFavoritesFilter();
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { getSearchParam } = new SearchParamsHandler(searchParams);
@@ -90,11 +95,16 @@ export function SongsOrderByFilter() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="w-9 h-9 p-0" size="sm">
+        <Button
+          variant={favoritesOnly ? "default" : "outline"}
+          className="w-9 h-9 p-0"
+          size="sm"
+        >
           <ListFilterIcon className="w-4 h-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-[200px]">
+        <FavoritesMenuItem />
         {filters.map(({ label, option }) => (
           <DropdownMenuCheckboxItem
             key={option}

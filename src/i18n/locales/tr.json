@@ -59,7 +59,6 @@
     },
     "more": {
       "discography": "Sanatçı Diskografisi",
-      "genreTitle": "{{genre}} türünden daha fazlası",
       "listTitle": "Bu sanatçıdan daha fazlası"
     },
     "table": {
@@ -112,6 +111,9 @@
     "notFound": "Bulunamadı"
   },
   "favorites": {
+    "playlistTitle": "Favori Şarkılar",
+    "noAlbums": "Henüz favori albüm yok",
+    "noArtists": "Henüz favori sanatçı yok",
     "buttons": {
       "play": "{{name}} Çal",
       "shuffle": "{{name}} Karışık çal"

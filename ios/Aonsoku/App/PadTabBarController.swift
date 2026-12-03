@@ -85,15 +85,23 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private var transformedChromeViews: [WeakViewBox] = []
         private var appliedHomeScrollOffset: CGFloat = 0
         private var pendingSyncTask: Task<Void, Never>?
+        private var pendingCurrentPageRestoreTask: Task<Void, Never>?
+        private var isForcingCurrentPageRestore = false
         private var isSynchronizing = false
         private var sidebarTitleBand: ClosedRange<CGFloat>?
         private weak var observedNavigationBar: UINavigationBar?
         private var navigationBarObservations: [NSKeyValueObservation] = []
+        private weak var liftedLibraryBar: UINavigationBar?
+        private var liftedContentControllers: [WeakControllerBox] = []
         private weak var controller: UITabBarController?
         private var sidebarToggleObserver: NSObjectProtocol?
 
         private struct WeakViewBox {
             weak var view: UIView?
+        }
+
+        private struct WeakControllerBox {
+            weak var controller: UIViewController?
         }
 
         private var t: Localizer { configuration.app.localizer }
@@ -166,7 +174,12 @@ struct PadTabBarController: UIViewControllerRepresentable {
             updateAccessory(in: controller)
             updateHomeChrome(in: controller)
             synchronizeSelection(in: controller, from: configuration.selectedTab)
+            updateLibraryToolbar(in: controller)
             publishSidebarStateAfterUpdate(in: controller)
+            Task { @MainActor [weak self, weak controller] in
+                guard let self, let controller else { return }
+                self.updateLibraryToolbar(in: controller)
+            }
         }
 
         private static func makeGroup(_ identifier: String) -> UITabGroup {
@@ -202,7 +215,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             let playlists = configuration.playlists.map { playlist in
                 tab(
                     .playlist(id: playlist.id), identifier: "playlist:\(playlist.id)",
-                    title: playlist.name, symbol: "music.note.list"
+                    title: playlist.name, symbol: playlist.isFavorites ? "heart.fill" : "music.note.list"
                 )
             }
             if libraryGroup.title.isEmpty || languageChanged {
@@ -341,6 +354,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
         }
 
         private func restoreCurrentPageHost() {
+            pendingCurrentPageRestoreTask?.cancel()
+            pendingCurrentPageRestoreTask = nil
             if let page = currentPageHost, let host = hosts[page] {
                 mount(host.content, in: host.container)
             }
@@ -479,6 +494,12 @@ struct PadTabBarController: UIViewControllerRepresentable {
             return view.subviews.lazy.compactMap { self.navigationBar(in: $0) }.first
         }
 
+        private func navigationController(in controller: UIViewController?) -> UINavigationController? {
+            guard let controller else { return nil }
+            if let nav = controller as? UINavigationController { return nav }
+            return controller.children.lazy.compactMap { self.navigationController(in: $0) }.first
+        }
+
         private func visibleSelection(_ selection: AppTab, in controller: UITabBarController) -> AppTab {
             if isCompact(in: controller) && selection.isSidebarOnly { return .library }
             if let category = LibraryCategory(selection), libraryLayout.isHidden(category) {
@@ -502,6 +523,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
             let selectedTab: UITab?
             if !showSidebar, !compact, page == selection, page == configuration.selectedTab,
                let title = configuration.currentPageTitle {
+                pendingCurrentPageRestoreTask?.cancel()
+                pendingCurrentPageRestoreTask = nil
                 if currentPageTab.title != title { currentPageTab.title = title }
                 if currentPageTab.isHidden { currentPageTab.isHidden = false }
                 if currentPageHost != page {
@@ -509,6 +532,11 @@ struct PadTabBarController: UIViewControllerRepresentable {
                     mount(host(for: page).content, in: currentPageContainer)
                     currentPageHost = page
                 }
+                selectedTab = currentPageTab
+            } else if !showSidebar, !compact, !isForcingCurrentPageRestore, currentPageHost == page,
+                      let nav = navigationController(in: hosts[page]?.content),
+                      nav.transitionCoordinator != nil || nav.viewControllers.count > 1 {
+                waitForCurrentPagePop(in: nav, controller: controller)
                 selectedTab = currentPageTab
             } else {
                 restoreCurrentPageHost()
@@ -536,10 +564,63 @@ struct PadTabBarController: UIViewControllerRepresentable {
             }
         }
 
+        /// Wait for the hosted navigation stack's pop transition (such as a zoom
+        /// dismissal) to finish before reparenting the host back to its root tab.
+        private func waitForCurrentPagePop(in nav: UINavigationController, controller: UITabBarController) {
+            if let coordinator = nav.transitionCoordinator {
+                pendingCurrentPageRestoreTask?.cancel()
+                pendingCurrentPageRestoreTask = nil
+                coordinator.animate(alongsideTransition: nil) { [weak self, weak controller] _ in
+                    Task { @MainActor [weak self, weak controller] in
+                        guard let self, let controller else { return }
+                        self.scheduleSynchronize(in: controller)
+                    }
+                }
+                return
+            }
+            guard pendingCurrentPageRestoreTask == nil else { return }
+            pendingCurrentPageRestoreTask = Task { @MainActor [weak self, weak nav, weak controller] in
+                defer { self?.pendingCurrentPageRestoreTask = nil }
+                // Give the separately hosted NavigationStack a few frames to start
+                // popping before falling back to a direct restore.
+                for _ in 0..<20 {
+                    try? await Task.sleep(for: .milliseconds(16))
+                    guard !Task.isCancelled, let self, let controller else { return }
+                    guard let nav else {
+                        self.scheduleSynchronize(in: controller)
+                        return
+                    }
+                    if let coordinator = nav.transitionCoordinator {
+                        coordinator.animate(alongsideTransition: nil) { [weak self, weak controller] _ in
+                            Task { @MainActor [weak self, weak controller] in
+                                guard let self, let controller else { return }
+                                self.scheduleSynchronize(in: controller)
+                            }
+                        }
+                        return
+                    }
+                    if nav.viewControllers.count <= 1 {
+                        self.scheduleSynchronize(in: controller)
+                        return
+                    }
+                }
+                guard !Task.isCancelled, let self, let controller else { return }
+                self.forceRestoreCurrentPage(in: controller)
+            }
+        }
+
+        private func forceRestoreCurrentPage(in controller: UITabBarController) {
+            isForcingCurrentPageRestore = true
+            defer { isForcingCurrentPageRestore = false }
+            synchronizeFromUIKit(in: controller, animatedHomeChrome: false)
+        }
+
         private func publishSidebarStateAfterUpdate(in controller: UITabBarController) {
             let selection = configuration.selectedTab
-            let needsSelection = !isCompact(in: controller) && visibleSelection(selection, in: controller) != selection
-            guard needsSelection || configuration.padChrome.isSidebarShown != isSidebarShown(in: controller) else {
+            let regular = !isCompact(in: controller)
+            let needsSelection = regular && visibleSelection(selection, in: controller) != selection
+            guard needsSelection || configuration.padChrome.isPadRegular != regular
+                || configuration.padChrome.isSidebarShown != isSidebarShown(in: controller) else {
                 return
             }
             // UIKit is already synchronized. Publish to SwiftUI after its update pass.
@@ -553,10 +634,14 @@ struct PadTabBarController: UIViewControllerRepresentable {
         }
 
         private func publishSidebarState(in controller: UITabBarController) {
+            let regular = !isCompact(in: controller)
+            if configuration.padChrome.isPadRegular != regular { configuration.padChrome.isPadRegular = regular }
             let shown = isSidebarShown(in: controller)
             if configuration.padChrome.isSidebarShown != shown { configuration.padChrome.isSidebarShown = shown }
             if router.isSidebarShown != shown { router.isSidebarShown = shown }
-            if shown, configuration.padChrome.homeScrollOffset != 0 { configuration.padChrome.homeScrollOffset = 0 }
+            if shown || !regular, configuration.padChrome.homeScrollOffset != 0 {
+                configuration.padChrome.homeScrollOffset = 0
+            }
         }
 
         private func publishSelection(from selection: AppTab, in controller: UITabBarController) {
@@ -602,18 +687,112 @@ struct PadTabBarController: UIViewControllerRepresentable {
                             Task { @MainActor [weak self, weak controller] in
                                 guard let self, let controller else { return }
                                 self.updateSidebarTitleBand(in: controller)
+                                self.updateLibraryToolbar(in: controller)
                             }
                         },
                         bar.observe(\.center, options: [.new]) { [weak self, weak controller] _, _ in
                             Task { @MainActor [weak self, weak controller] in
                                 guard let self, let controller else { return }
                                 self.updateSidebarTitleBand(in: controller)
+                                self.updateLibraryToolbar(in: controller)
                             }
                         }
                     ]
                 } ?? []
             }
             updateSidebarTitleBand(in: controller)
+            updateLibraryToolbar(in: controller)
+        }
+
+        private func updateLibraryToolbar(in controller: UITabBarController) {
+            let page = (controller.selectedTab?.userInfo as? AppTab) ?? currentPageHost
+            var bar: UINavigationBar?
+            var lift: CGFloat = 0
+            var reclaimedTopVC: UIViewController?
+            var reclaim: CGFloat = 0
+            let isTopBar = !isCompact(in: controller) && controller.sidebar.isHidden
+            if isTopBar,
+               let page, isLibraryList(in: page), let window = controller.view.window,
+               let host = hosts[page]?.content,
+               let candidate = navigationBar(in: host.viewIfLoaded),
+               !candidate.isHidden, candidate.bounds.height > 0,
+               let parent = candidate.superview, candidate.window === window {
+                let safeTop = window.safeAreaLayoutGuide.layoutFrame.minY
+                let tabBar = controller.tabBar
+                let tabFrame = tabBar.convert(tabBar.bounds, to: window)
+                let guideTop = controller.view.convert(controller.contentLayoutGuide.layoutFrame, to: window).minY
+                // The tab bar property can refer to the bottom bar while UIKit hosts
+                // its floating top tabs in the content guide's reserved top band.
+                let tabMidY = !tabBar.isHidden && tabFrame.height > 0 && (safeTop...safeTop + 60).contains(tabFrame.midY)
+                    ? tabFrame.midY
+                    : guideTop > safeTop + 20 ? (safeTop + guideTop) / 2 : safeTop + 28
+                let barCenterY = parent.convert(candidate.center, to: window).y
+                lift = max(0, barCenterY - tabMidY)
+                if lift > 0 {
+                    bar = candidate
+                    let tabBandBottom = guideTop > safeTop + 20
+                        ? guideTop
+                        : (!tabBar.isHidden && tabFrame.height > 0 && (safeTop...safeTop + 60).contains(tabFrame.midY)
+                            ? tabFrame.maxY
+                            : safeTop + 56)
+                    let barLayoutBottom = barCenterY + candidate.bounds.height / 2
+                    reclaim = max(0, barLayoutBottom - tabBandBottom)
+                    if reclaim > 0 {
+                        reclaimedTopVC = navigationController(for: candidate, in: host)?.topViewController
+                    }
+                }
+            }
+            if let previous = liftedLibraryBar, previous !== bar,
+               !transformedChromeViews.contains(where: { $0.view === previous }) {
+                previous.transform = .identity
+            }
+            if let bar {
+                let transform = CGAffineTransform(translationX: 0, y: -lift)
+                if bar.transform != transform { bar.transform = transform }
+            }
+            liftedLibraryBar = bar
+            reclaimLibraryToolbarSpace(for: reclaimedTopVC, reclaim: reclaim, isTopBar: isTopBar)
+        }
+
+        private func navigationController(for bar: UINavigationBar, in controller: UIViewController) -> UINavigationController? {
+            if let nav = controller as? UINavigationController, nav.navigationBar === bar {
+                return nav
+            }
+            return controller.children.lazy.compactMap { self.navigationController(for: bar, in: $0) }.first
+        }
+
+        private func reclaimLibraryToolbarSpace(
+            for target: UIViewController?, reclaim: CGFloat, isTopBar: Bool
+        ) {
+            if let target, reclaim > 0 {
+                let targetInset = -reclaim
+                if abs(target.additionalSafeAreaInsets.top - targetInset) > 0.25 {
+                    target.additionalSafeAreaInsets.top = targetInset
+                }
+                if !liftedContentControllers.contains(where: { $0.controller === target }) {
+                    liftedContentControllers.append(WeakControllerBox(controller: target))
+                }
+            }
+            liftedContentControllers.removeAll { box in
+                guard let vc = box.controller else { return true }
+                if vc === target, reclaim > 0 { return false }
+                let shouldReset = !isTopBar
+                    || vc.navigationController == nil
+                    || (vc.viewIfLoaded?.window != nil && vc.navigationController?.topViewController === vc)
+                guard shouldReset else { return false }
+                if abs(vc.additionalSafeAreaInsets.top) > 0.25 {
+                    vc.additionalSafeAreaInsets.top = 0
+                }
+                return true
+            }
+        }
+
+        private func isLibraryList(in page: AppTab) -> Bool {
+            guard let route = router.path(for: page).last else { return LibraryCategory(page) != nil }
+            switch route {
+            case .albums, .songs, .artists, .playlists, .genres, .radios, .downloads: return true
+            case .album, .artist, .playlist: return false
+            }
         }
 
         private func updateSidebarTitleBand(in controller: UITabBarController) {
@@ -658,6 +837,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             updateHomeChrome(in: controller, animated: animatedHomeChrome)
             synchronizeSelection(in: controller, from: selection)
             publishSidebarState(in: controller)
+            updateLibraryToolbar(in: controller)
             // MainTabView transfers the path when entering compact width.
             if !compact { publishSelection(from: selection, in: controller) }
         }
@@ -676,6 +856,13 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 }
             }
             guard !isSynchronizing else { return }
+            if !isCompact(in: tabBarController), sidebar.isHidden {
+                // Reveal top-bar tabs synchronously before UIKit lays out the
+                // collapsing floating tab bar, avoiding mid-transition clipping.
+                isSynchronizing = true
+                synchronizeSelection(in: tabBarController, from: router.selectedTab)
+                isSynchronizing = false
+            }
             updateHomeChrome(in: tabBarController, animated: true)
             scheduleSynchronize(in: tabBarController, animatedHomeChrome: true)
         }
@@ -765,7 +952,10 @@ struct PadTabBarController: UIViewControllerRepresentable {
             let size = CGSize(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
             content.imageProperties.reservedLayoutSize = size
             content.imageProperties.maximumSize = size
-            if let id = playlist.coverArt {
+            if playlist.isFavorites {
+                content.image = PlaylistArtwork.favoritesSidebarImage
+                content.imageProperties.cornerRadius = Layout.rowArtworkRadius
+            } else if let id = playlist.coverArt {
                 let artwork = configuration.app.artwork
                 if let image = artwork.cachedImage(for: id, size: .small) {
                     content.image = image.withRenderingMode(.alwaysOriginal)
@@ -815,7 +1005,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
 
         private func playlistMenu(for playlist: Playlist) -> UIMenu {
             let app = configuration.app
-            let playback: [UIAction] = [
+            var playback: [UIAction] = [
                 UIAction(title: t("options.play"), image: UIImage(systemName: "play")) { _ in
                     Task { await app.player.playPlaylist(id: playlist.id) }
                 },
@@ -824,13 +1014,17 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 },
                 UIAction(title: t("options.playNext"), image: UIImage(systemName: QueueSymbol.playNext)) { _ in
                     Task { await playlist.enqueueSongs(position: .next, app: app) }
-                },
-                UIAction(title: t("options.addLast"), image: UIImage(systemName: QueueSymbol.playLast)) { _ in
-                    Task { await playlist.enqueueSongs(position: .last, app: app) }
                 }
             ]
+            if !app.player.queue.userQueue.isEmpty {
+                playback.append(
+                    UIAction(title: t("options.addLast"), image: UIImage(systemName: QueueSymbol.playLast)) { _ in
+                        Task { await playlist.enqueueSongs(position: .last, app: app) }
+                    }
+                )
+            }
             var sections = [UIMenu(options: .displayInline, children: playback)]
-            if playlist.isOwned(by: app.session.account?.username) {
+            if playlist.isEditable(by: app.session.account?.username) {
                 let edit = UIAction(title: t("options.playlist.edit"), image: UIImage(systemName: "pencil")) {
                     [weak self] _ in self?.router.present(.editPlaylist(playlist))
                 }
@@ -847,7 +1041,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             trailingSwipeActionsConfigurationFor tab: UITab
         ) -> UISwipeActionsConfiguration? {
             guard let playlist = playlist(for: tab),
-                  playlist.isOwned(by: configuration.app.session.account?.username) else { return nil }
+                  playlist.isEditable(by: configuration.app.session.account?.username) else { return nil }
             let delete = UIContextualAction(style: .destructive, title: t("options.playlist.delete")) {
                 [weak self] _, _, complete in
                 self?.router.playlistPendingDeletion = playlist

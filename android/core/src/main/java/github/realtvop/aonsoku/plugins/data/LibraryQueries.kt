@@ -148,7 +148,7 @@ internal object LibrarySql {
                 SongSort.Artist -> "artist COLLATE NOCASE $direction, title COLLATE NOCASE ASC"
                 SongSort.Title -> "title COLLATE NOCASE $direction"
                 SongSort.Album -> "album COLLATE NOCASE $direction, discNumber ASC, track ASC"
-                SongSort.Starred -> "starredAt $direction, title COLLATE NOCASE ASC"
+                SongSort.Starred -> "starredAt $direction, id ASC"
                 SongSort.AlbumOrder -> "COALESCE(discNumber, 0) ASC, COALESCE(track, 0) ASC"
             },
             limit = query.limit,

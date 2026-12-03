@@ -18,7 +18,16 @@
     },
     "sort": {
       "label": "Сортування",
-      "order": "Порядок"
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "Спочатку нові",
+      "oldestFirst": "Спочатку старі",
+      "recentlyChanged": "Нещодавно змінені"
+    },
+    "library": {
+      "layout": "Вигляд",
+      "grid": "Сітка",
+      "index": "Алфавітний покажчик"
     },
     "songs": {
       "empty": "Немає пісень"
@@ -27,10 +36,14 @@
       "empty": "Немає виконавців",
       "search": "Пошук виконавців…"
     },
+    "album": {
+      "moreFromArtist": "Інші роботи виконавця {{name}}"
+    },
     "artist": {
       "latestRelease": "Останній реліз"
     },
     "favorites": {
+      "playlistTitle": "Улюблені пісні",
       "noAlbums": "Ще немає улюблених альбомів",
       "noArtists": "Ще немає улюблених виконавців"
     },
@@ -74,6 +87,158 @@
       },
       "erase": "Видалити й продовжити",
       "keep": "Зберегти бібліотеку"
+    },
+    "mac": {
+      "navigation": {
+        "forward": "Вперед"
+      },
+      "account": {
+        "menu": "Account",
+        "refreshStatus": "Оновити статус",
+        "signOut": "Вийти…"
+      },
+      "login": {
+        "passwordPlaceholder": "Ваш пароль"
+      },
+      "sidebar": {
+        "edit": "Редагувати",
+        "done": "Готово",
+        "allPlaylists": "Усі списки відтворення"
+      },
+      "player": {
+        "showNowPlaying": "Показати «Зараз грає»",
+        "hideNowPlaying": "Сховати «Зараз грає»",
+        "airPlay": "AirPlay and Outputs"
+      },
+      "queue": {
+        "removeFromHistory": "Remove from History"
+      },
+      "menu": {
+        "about": "Про Aonsoku",
+        "newPlaylist": "Новий плейлист",
+        "seekForward": "Вперед на 10 секунд",
+        "seekBackward": "Назад на 10 секунд",
+        "increaseVolume": "Збільшити гучність",
+        "decreaseVolume": "Зменшити гучність",
+        "repeatOff": "Вимк.",
+        "repeatAll": "Усі",
+        "repeatOne": "Одну",
+        "goToCurrentSong": "Перейти до поточної пісні",
+        "sleepTimer": "Таймер сну",
+        "sleepTimerMinutes": "{{count}} хвилин",
+        "sleepTimerEndOfSong": "Після поточної пісні",
+        "sleepTimerCancel": "Скасувати таймер",
+        "settings": "Параметри…",
+        "website": "Aonsoku на GitHub",
+        "debug": "Native Player Debug…"
+      },
+      "debug": {
+        "title": "Native Player Debug",
+        "playback": "Playback",
+        "info": "Info",
+        "logs": "Logs",
+        "nowPlaying": "Now Playing",
+        "track": "Track",
+        "time": "Time",
+        "buffered": "Buffered",
+        "mode": "Mode",
+        "context": "Context Queue",
+        "idle": "Nothing playing",
+        "buffer": "Buffer",
+        "status": "Status",
+        "recovery": "Recovery",
+        "connection": "Connection",
+        "user": "User",
+        "auth": "Authentication",
+        "serverType": "Server Type",
+        "noCredentials": "No credentials",
+        "system": "System",
+        "memory": "Memory",
+        "version": "Version",
+        "sources": "Sources",
+        "filter": "Filter",
+        "copy": "Copy",
+        "level": "Level",
+        "source": "Source",
+        "message": "Message"
+      },
+      "desktopImport": {
+        "title": "Import downloads from Aonsoku Desktop…",
+        "footer": "Copies the songs you downloaded in Aonsoku Desktop so they also play offline here. Aonsoku Desktop's own files are only read and are never changed or removed.",
+        "scanning": "Looking for downloads…",
+        "preparing": "Preparing…",
+        "found_one": "{{count}} downloaded song · {{size}}",
+        "found_other": "{{count}} downloaded songs · {{size}}",
+        "upToDate": "All of them are already on this Mac.",
+        "newCount_one": "{{count}} is not on this Mac yet.",
+        "newCount_other": "{{count}} are not on this Mac yet.",
+        "skipped_one": "{{count}} entry can't be imported.",
+        "skipped_other": "{{count}} entries can't be imported.",
+        "import": "Import",
+        "checkAgain": "Check Again",
+        "tryAgain": "Try Again",
+        "choose": "Choose Folder…",
+        "chooseMessage": "Choose Aonsoku Desktop's data folder. It is usually named Aonsoku, in Library ▸ Application Support.",
+        "choosePrompt": "Choose",
+        "unreadable": "Aonsoku can't open Aonsoku Desktop's folder. Choose it to import its downloads.",
+        "empty": "No downloaded songs were found in this folder.",
+        "progress": "{{completed}} of {{total}} songs · {{size}}",
+        "result": {
+          "imported_one": "Imported {{count}} song.",
+          "imported_other": "Imported {{count}} songs.",
+          "alreadyHere_one": "{{count}} song was already on this Mac.",
+          "alreadyHere_other": "{{count}} songs were already on this Mac.",
+          "failed_one": "{{count}} song couldn't be imported.",
+          "failed_other": "{{count}} songs couldn't be imported.",
+          "diskFull": "The disk is full.",
+          "cancelled": "Import cancelled.",
+          "nothing": "There was nothing to import."
+        },
+        "error": {
+          "unavailable": "Importing downloads isn't available on this device.",
+          "sameFolder": "That folder holds this app's own downloads. Choose Aonsoku Desktop's folder instead.",
+          "space": "Not enough free space: {{needed}} needed, {{available}} available.",
+          "storage": "Aonsoku can't use its own storage right now."
+        }
+      },
+      "desktopMigration": {
+        "title": "Перенести дані з Aonsoku Desktop?",
+        "message": "На цьому Mac є дані Aonsoku Desktop. Скопіюйте їх, щоб продовжити з того самого місця без повторного входу. Початкові дані в Aonsoku Desktop залишаться без змін.",
+        "account": "Обліковий запис і сервер",
+        "settings": "Налаштування, закріплені елементи й вибір текстів пісень",
+        "playback": "Черга, позиція та історія відтворення",
+        "downloads": "Завантажені пісні",
+        "keychain": "Ці дані захищено записом «Aonsoku Safe Storage» у вашій вʼязці. macOS попросить ввести пароль для входу на цей Mac. Виберіть «Дозволити».",
+        "notNow": "Не зараз",
+        "migrate": "Перенести",
+        "entry": "Перенести дані з Aonsoku Desktop…",
+        "copying": "Копіювання ваших даних…",
+        "copyingDownloads": "Копіювання завантажених пісень…",
+        "copyingDownloadsMessage": "Решту даних уже скопійовано. Завантажені пісні можна копіювати далі, поки ви слухаєте музику.",
+        "continueInBackground": "Продовжити у фоновому режимі",
+        "failed": "Дані не перенесено",
+        "signInManually": "Увійти вручну",
+        "finished": "Перенесення завершено",
+        "done": "Готово",
+        "result": {
+          "account": "Виконано вхід на {{server}} як {{username}}",
+          "queue_one": "{{count}} пісня в черзі",
+          "queue_few": "{{count}} пісні в черзі",
+          "queue_many": "{{count}} пісень у черзі",
+          "history_one": "{{count}} пісня в історії відтворення",
+          "history_few": "{{count}} пісні в історії відтворення",
+          "history_many": "{{count}} пісень в історії відтворення",
+          "pinned_one": "{{count}} закріплений елемент",
+          "pinned_few": "{{count}} закріплені елементи",
+          "pinned_many": "{{count}} закріплених елементів",
+          "downloadsLater": "Завантажені пісні можна імпортувати пізніше в розділі «Налаштування ▸ {{page}}»."
+        },
+        "error": {
+          "keychain": "macOS не дозволила Aonsoku прочитати запис «Aonsoku Safe Storage» у вашій вʼязці. Спробуйте ще раз і виберіть «Дозволити» або увійдіть вручну.",
+          "unreadable": "Aonsoku не вдалося прочитати дані Aonsoku Desktop. Ви можете увійти вручну.",
+          "storage": "Aonsoku не вдалося зберегти дані. Спробуйте ще раз або увійдіть вручну."
+        }
+      }
     }
   }
 }

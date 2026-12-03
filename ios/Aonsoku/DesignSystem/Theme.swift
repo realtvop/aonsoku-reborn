@@ -691,6 +691,7 @@ struct ThemedForm<Content: View>: View {
                 .themedRow()
             }
             .scrollDismissesKeyboard(.interactively)
+            .appGroupedFormStyle()
             .themedBackground(grouped: true)
         }
     }
@@ -702,6 +703,18 @@ struct ThemedList<Content: View>: View {
 
     var body: some View {
         WithPerceptionTracking {
+            #if os(macOS)
+            // A Mac List has no inset grouped style and draws its sections
+            // edge to edge; a grouped Form draws them as rounded groups.
+            Form {
+                Group {
+                    content
+                }
+                .themedRow()
+            }
+            .formStyle(.grouped)
+            .themedBackground(grouped: true)
+            #else
             List {
                 Group {
                     content
@@ -709,6 +722,7 @@ struct ThemedList<Content: View>: View {
                 .themedRow()
             }
             .themedBackground(grouped: true)
+            #endif
         }
     }
 }

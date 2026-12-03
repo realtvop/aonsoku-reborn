@@ -51,6 +51,9 @@ const namespaces = new Set(
 
 // String literals that name SF Symbols rather than translations.
 const symbolContext = /(systemImage|systemName|placeholder):\s*$/;
+// The first argument of @AppStorage is a UserDefaults key, even across lines.
+const appStorageKey =
+  /(@(?:SwiftUI\.)?AppStorage\s*\(\s*)"(?:[^"\\\r\n]|\\.)*"/g;
 const keyShape = /^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9_-]+)+$/;
 // Versioned storage keys such as "settings.v1".
 const storageKey = /\.v\d+$/;
@@ -60,13 +63,20 @@ function exists(key) {
   return known.has(key) || known.has(`${key}_one`) || known.has(`${key}_other`);
 }
 
+// A language may have plural forms that English lacks, such as Polish "_few".
+function englishPlural(key) {
+  return key.replace(/_(zero|one|two|few|many)$/, "_other");
+}
+
 const missing = [];
 const dynamic = [];
 const used = new Set();
 
 for (const sourceRoot of sourceRoots) {
   for (const file of swiftFiles(join(root, sourceRoot))) {
-    const lines = readFileSync(file, "utf8").split("\n");
+    const lines = readFileSync(file, "utf8")
+      .replaceAll(appStorageKey, '$1""')
+      .split("\n");
     lines.forEach((line, index) => {
       if (line.trim().startsWith("//")) return;
       for (const match of line.matchAll(literal)) {
@@ -95,7 +105,7 @@ for (const name of readdirSync(nativeLocales)) {
   if (!name.endsWith(".json") || name === "en.json") continue;
   const keys = readKeys(join(nativeLocales, name));
   for (const key of keys) {
-    if (!nativeKeys.has(key)) {
+    if (!nativeKeys.has(key) && !nativeKeys.has(englishPlural(key))) {
       problems.push(`ios/native-locales/${name}: ${key} is not in en.json`);
     }
   }

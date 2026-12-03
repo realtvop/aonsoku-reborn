@@ -80,6 +80,9 @@
     "huacat-pink": "Huacat Pink"
   },
   "favorites": {
+    "playlistTitle": "Favorite Songs",
+    "noAlbums": "No Favorite Albums Yet",
+    "noArtists": "No Favorite Artists Yet",
     "headline": "Favorites",
     "songCount_one": "{{count}} song",
     "songCount_other": "{{count}} songs",
@@ -180,8 +183,7 @@
     },
     "more": {
       "listTitle": "More from this artist",
-      "discography": "Artist Discography",
-      "genreTitle": "More from {{genre}}"
+      "discography": "Artist Discography"
     },
     "list": {
       "header": {

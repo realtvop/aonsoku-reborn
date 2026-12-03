@@ -1,13 +1,18 @@
 import AonsokuKit
 import Perception
 import SwiftUI
+
+#if canImport(UIKit)
 import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 // Keep availability decisions here so pages share one fallback on older systems.
 extension View {
     @ViewBuilder
     func appGlass<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, macOS 26, *) {
             glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
         } else {
             background(.regularMaterial, in: shape)
@@ -16,12 +21,17 @@ extension View {
 
     @ViewBuilder
     func appGlassButtonStyle(prominent: Bool = false) -> some View {
-        if #available(iOS 26, *) {
-            if prominent { buttonStyle(.glassProminent) }
-            else { buttonStyle(.glass) }
+        if prominent {
+            #if os(macOS)
+            buttonStyle(AppProminentButtonStyle())
+            #else
+            if #available(iOS 26, *) { buttonStyle(.glassProminent) }
+            else { buttonStyle(.borderedProminent) }
+            #endif
+        } else if #available(iOS 26, macOS 26, *) {
+            buttonStyle(.glass)
         } else {
-            if prominent { buttonStyle(.borderedProminent) }
-            else { buttonStyle(.bordered) }
+            buttonStyle(.bordered)
         }
     }
 
@@ -70,19 +80,19 @@ extension View {
 
     @ViewBuilder
     func appHideScrollEdgeEffects(for edges: Edge.Set = .all, isHidden: Bool = true) -> some View {
-        if #available(iOS 26, *) { scrollEdgeEffectHidden(isHidden, for: edges) }
+        if #available(iOS 26, macOS 26, *) { scrollEdgeEffectHidden(isHidden, for: edges) }
         else { self }
     }
 
     @ViewBuilder
     func appSoftScrollEdgeEffect(for edges: Edge.Set, isEnabled: Bool = true) -> some View {
-        if #available(iOS 26, *) { scrollEdgeEffectStyle(isEnabled ? .soft : nil, for: edges) }
+        if #available(iOS 26, macOS 26, *) { scrollEdgeEffectStyle(isEnabled ? .soft : nil, for: edges) }
         else { self }
     }
 
     @ViewBuilder
     func appBackgroundExtensionEffect() -> some View {
-        if #available(iOS 26, *) { backgroundExtensionEffect() }
+        if #available(iOS 26, macOS 26, *) { backgroundExtensionEffect() }
         else { self }
     }
 
@@ -94,8 +104,12 @@ extension View {
 
     @ViewBuilder
     func appListSectionSpacing(_ spacing: CGFloat) -> some View {
+        #if os(macOS)
+        self // Mac lists space their sections themselves.
+        #else
         if #available(iOS 17, *) { listSectionSpacing(spacing) }
         else { environment(\.defaultMinListHeaderHeight, spacing) }
+        #endif
     }
 
     @ViewBuilder
@@ -110,10 +124,26 @@ extension View {
         else { self }
     }
 
+    /// Snaps a shelf to its tiles. On a Mac shelves scroll freely: in macOS 27
+    /// one that snaps and was scrolled by code crashes when the list it is in
+    /// goes away.
+    @ViewBuilder
+    func appShelfSnapping() -> some View {
+        #if os(macOS)
+        self
+        #else
+        appViewAlignedScrolling()
+        #endif
+    }
+
     @ViewBuilder
     func appScrollClipDisabled() -> some View {
+        #if canImport(UIKit)
         if #available(iOS 17, *) { scrollClipDisabled() }
         else { background(LegacyScrollObserver(configure: { $0.clipsToBounds = false })) }
+        #else
+        scrollClipDisabled()
+        #endif
     }
 
     func appHorizontalScrollMargins(_ margin: CGFloat) -> some View {
@@ -126,6 +156,36 @@ extension View {
         modifier(HorizontalRelativeFrame(count: count, span: span, spacing: spacing))
     }
 }
+
+#if os(macOS)
+/// The system's prominent button. That one loses its color in an inactive
+/// window, which leaves a light label on a white capsule; this one keeps it.
+private struct AppProminentButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.controlSize) private var controlSize
+    @Environment(\.appearsActive) private var appearsActive
+    @Environment(\.themeContext) private var theme
+
+    func makeBody(configuration: Configuration) -> some View {
+        let palette = theme.palette
+        let label = configuration.label
+            .padding(.horizontal, controlSize == .large ? 15 : 10)
+            .padding(.vertical, controlSize == .large ? 7 : 3)
+            .foregroundStyle(palette.primaryForeground)
+        Group {
+            if #available(macOS 26, *) {
+                label
+                    .background(appearsActive ? .clear : palette.primary, in: .capsule)
+                    .glassEffect(.regular.tint(palette.primary).interactive(), in: .capsule)
+            } else {
+                label.background(palette.primary, in: .capsule)
+            }
+        }
+        .contentShape(.capsule)
+        .opacity(configuration.isPressed ? 0.75 : (isEnabled ? 1 : 0.45))
+    }
+}
+#endif
 
 private struct AppChangeObserver<Value: Equatable>: ViewModifier {
     let value: Value
@@ -171,19 +231,29 @@ enum AppFeedback {
     }
 
     @MainActor func play() {
+        #if canImport(UIKit)
         switch self {
         case .selection: UISelectionFeedbackGenerator().selectionChanged()
         case .lightImpact: UIImpactFeedbackGenerator(style: .light).impactOccurred()
         case .success: UINotificationFeedbackGenerator().notificationOccurred(.success)
         case .error: UINotificationFeedbackGenerator().notificationOccurred(.error)
         }
+        #else
+        // The trackpad's Taptic Engine; other pointing devices ignore it.
+        let pattern: NSHapticFeedbackManager.FeedbackPattern = switch self {
+        case .selection: .alignment
+        case .lightImpact: .generic
+        case .success, .error: .levelChange
+        }
+        NSHapticFeedbackManager.defaultPerformer.perform(pattern, performanceTime: .default)
+        #endif
     }
 }
 
 extension ToolbarContent {
     @ToolbarContentBuilder
     func appHideSharedBackground() -> some ToolbarContent {
-        if #available(iOS 26, *) { sharedBackgroundVisibility(.hidden) }
+        if #available(iOS 26, macOS 26, *) { sharedBackgroundVisibility(.hidden) }
         else { self }
     }
 }
@@ -197,6 +267,8 @@ struct AppUnavailableView<Label: View, Description: View, Actions: View>: View {
         WithPerceptionTracking {
             if #available(iOS 17, *) {
                 ContentUnavailableView { label } description: { description } actions: { actions }
+                    // A Mac form proposes no more than the ideal width.
+                    .frame(maxWidth: .infinity)
             } else {
                 VStack(spacing: 16) {
                     label.labelStyle(UnavailableLabelStyle())
@@ -284,12 +356,17 @@ struct AppCloseButton: View {
 
     var body: some View {
         WithPerceptionTracking {
+            #if os(macOS)
+            Button(t("fullscreen.close"), systemImage: "xmark", action: action)
+                .help(t("fullscreen.close"))
+            #else
             if #available(iOS 26, *) {
                 Button(role: .close, action: action)
             } else {
                 Button(action: action) { Image(systemName: "xmark") }
                     .accessibilityLabel(t("fullscreen.close"))
             }
+            #endif
         }
     }
 }
@@ -300,21 +377,25 @@ struct AppCancelButton: View {
 
     var body: some View {
         WithPerceptionTracking {
-            if #available(iOS 26, *) { Button(role: .cancel, action: action) }
+            if #available(iOS 26, macOS 26, *) { Button(role: .cancel, action: action) }
             else { Button(t("generic.cancel"), role: .cancel, action: action) }
         }
     }
 }
 
 struct AppSaveButton: View {
+    let title: String
     let action: () -> Void
-    @Environment(Localizer.self) private var t
 
     var body: some View {
-        WithPerceptionTracking {
-            if #available(iOS 26, *) { Button(role: .confirm, action: action) }
-            else { Button(t("settings.crossDevice.device.save"), action: action).fontWeight(.semibold) }
-        }
+        #if os(macOS)
+        // The confirm role would title a Mac sheet's button "Done"; name it
+        // after what it does, and let Return press it.
+        Button(title, action: action).keyboardShortcut(.defaultAction)
+        #else
+        if #available(iOS 26, *) { Button(role: .confirm, action: action).accessibilityLabel(title) }
+        else { Button(title, action: action).fontWeight(.semibold) }
+        #endif
     }
 }
 
@@ -328,16 +409,24 @@ extension View {
 
 enum AppStyle {
     static var tertiaryFill: AnyShapeStyle {
+        #if canImport(UIKit)
         if #available(iOS 17, *) { AnyShapeStyle(.fill.tertiary) }
         else { AnyShapeStyle(Color(uiColor: .tertiarySystemFill)) }
+        #else
+        AnyShapeStyle(.fill.tertiary)
+        #endif
     }
 }
 
 extension View {
     @ViewBuilder
     func appHideNavigationBarBackground(_ isHidden: Bool = true) -> some View {
+        #if os(macOS)
+        self
+        #else
         if #available(iOS 18, *) { toolbarBackgroundVisibility(isHidden ? .hidden : .automatic, for: .navigationBar) }
         else { toolbarBackground(isHidden ? .hidden : .automatic, for: .navigationBar) }
+        #endif
     }
 
     @ViewBuilder
@@ -350,6 +439,7 @@ extension View {
 
 extension Color {
     func appMix(with other: Color, by fraction: Double) -> Color {
+        #if canImport(UIKit)
         if #available(iOS 18, *) { return mix(with: other, by: fraction, in: .device) }
         let base = UIColor(self)
         let cover = UIColor(other)
@@ -364,6 +454,9 @@ extension Color {
             blue: Double(blue + (coverBlue - blue) * amount),
             opacity: Double(alpha + (coverAlpha - alpha) * amount)
         )
+        #else
+        return mix(with: other, by: fraction, in: .device)
+        #endif
     }
 }
 
@@ -376,10 +469,11 @@ extension View {
 private struct AppNavigationSubtitle: ViewModifier {
     let subtitle: String
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
+    @Environment(\.padPageDestination) private var destination
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            let visibleSubtitle = chrome?.hidesPageTitleBar == true ? "" : subtitle
+            let visibleSubtitle = chrome?.hidesPageTitleBar == true || destination != nil ? "" : subtitle
             if #available(iOS 26, *) {
                 content.navigationSubtitle(visibleSubtitle)
             } else {
@@ -404,8 +498,16 @@ extension View {
     func appSafeAreaBar<Bar: View>(
         edge: VerticalEdge, @ViewBuilder content: @escaping () -> Bar
     ) -> some View {
-        if #available(iOS 26, *) {
+        if #available(iOS 26, macOS 26, *) {
+            #if os(iOS)
+            if edge == .top {
+                modifier(TopSafeAreaBar(bar: content))
+            } else {
+                safeAreaBar(edge: edge) { WithPerceptionTracking { content() } }
+            }
+            #else
             safeAreaBar(edge: edge) { WithPerceptionTracking { content() } }
+            #endif
         } else {
             safeAreaInset(edge: edge, spacing: 0) {
                 WithPerceptionTracking { content().background { LegacySafeAreaBarBackground(edge: edge) } }
@@ -413,6 +515,28 @@ extension View {
         }
     }
 }
+
+#if os(iOS)
+@available(iOS 26, *)
+private struct TopSafeAreaBar<Bar: View>: ViewModifier {
+    @ViewBuilder let bar: () -> Bar
+    @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
+
+    func body(content: Content) -> some View {
+        WithPerceptionTracking {
+            if chrome?.isTopBarMode == true {
+                content.safeAreaBar(edge: .top) {
+                    WithPerceptionTracking { bar() }
+                }
+            } else {
+                content.safeAreaInset(edge: .top, spacing: 0) {
+                    WithPerceptionTracking { bar() }
+                }
+            }
+        }
+    }
+}
+#endif
 
 private struct LegacySafeAreaBarBackground: View {
     let edge: VerticalEdge

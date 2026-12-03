@@ -1,6 +1,4 @@
 import Foundation
-import UIKit
-import os
 
 /// Main-thread system observations. Preview sizes never become video targets.
 final class LockScreenArtworkRequests {
@@ -11,19 +9,8 @@ final class LockScreenArtworkRequests {
   private init() {
     records = UserDefaults.standard.dictionary(forKey: key) as? [String: [String: Double]] ?? [:]
   }
-  private var screen: UIScreen {
-    UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first
-      ?? UIScreen.main
-  }
-  private var display: String {
-    let screen = screen
-    return
-      "\(Int(screen.nativeBounds.width))x\(Int(screen.nativeBounds.height))@\(screen.nativeScale)"
-  }
-  private var recordScope: String {
-    let device = UIDevice.current.identifierForVendor?.uuidString ?? UIDevice.current.model
-    return device + "-" + UIDevice.current.systemVersion + "-" + display
-  }
+  private var display: String { PlatformDisplay.name }
+  private var recordScope: String { PlatformDisplay.recordScope }
   func record(format: LockScreenArtworkFormat, size: CGSize, kind: String) {
     guard size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0 else { return }
     let id = "\(recordScope)-\(format.label)-\(kind)"
@@ -47,7 +34,7 @@ final class LockScreenArtworkRequests {
     {
       return (CGSize(width: w, height: h), "recent-system-video-request")
     }
-    let bounds = screen.nativeBounds.size
+    let bounds = PlatformDisplay.nativeSize
     return (
       CGSize(width: min(bounds.width, bounds.height), height: max(bounds.width, bounds.height)),
       "provisional-native-screen (not a system request)"
@@ -59,7 +46,7 @@ final class LockScreenArtworkRequests {
     if !LockScreenArtworkSettings.shared.value.resourceProtectionEnabled {
       return ProcessInfo.processInfo.physicalMemory / 8
     }
-    let available = UInt64(os_proc_available_memory())
+    let available = PlatformMemory.available
     return min(
       ProcessInfo.processInfo.physicalMemory / 8,
       available > 0 ? available / 4 : ProcessInfo.processInfo.physicalMemory / 16)

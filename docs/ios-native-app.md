@@ -36,7 +36,8 @@ the same on every platform (see [Design language](#design-language)).
   [Navigation and screens](#navigation-and-screens).
 - **Components**: shelves of three tiles with linked titles and adjacent
   vertically centered disclosure chevrons, two-column
-  grids, compact song rows (about the web's 56pt) without separators and
+  grids, compact song rows (about the web's 56pt), which have separators on iOS
+  alone and the artist and the album in columns where a page is wide enough,
   with the web's bouncing equalizer for the current song, icon tiles on library and settings rows, bordered
   cards (`cardSurface`) and small uppercase captions for search results and
   the device overview.
@@ -59,6 +60,8 @@ the same on every platform (see [Design language](#design-language)).
 | Item | Value |
 | --- | --- |
 | Minimum OS | iOS 16.0 (iPhone and iPad) |
+| `AonsokuKit` also builds for | macOS 15.0 (`swift test` on the host), as the library of the `AonsokuMac` app target |
+| macOS app | Target and scheme `AonsokuMac` in the same project, macOS 15.0, sandboxed. The iPad's layout over the shared screens; see "macOS app target" |
 | Toolchain | Xcode 26, Swift 6.2 compiler, Swift 5 language mode |
 | Player sliders | [SliderControl](https://github.com/realtvop/slidercontrol), pinned to a revision in the app target |
 | Bundle identifier | `github.realtvop.aonsoku` (unchanged, so upgrades keep data) |
@@ -85,6 +88,7 @@ ios/
   native-locales/        Strings only the native app uses, under `native.*`.
   AonsokuKit/            Swift package. All logic and observable state.
     Sources/AonsokuKit/  Services, API client, stores (see below).
+      Platform/          The iOS/macOS seams (see "Platform abstractions").
     Tests/AonsokuKitTests/
 ```
 
@@ -99,14 +103,15 @@ every key the Swift sources use exists in English.
 `AonsokuKit` owns every piece of logic and state: networking, persistence,
 playback, sync, caching, lyrics, coordination, settings, and the
 `@MainActor @Perceptible` stores the UI binds to. It has no UIKit views except
-the shake-to-open native debug controller, and it never imports Capacitor.
+the shake-to-open native debug controller (compiled only where UIKit exists),
+and it never imports Capacitor.
 
 The app target owns presentation only: views, navigation, animation,
 haptics, and presentation state (selected tab, sheet routing, scroll
 positions, list filters). A view calls the store for product behavior and
-renders its state. The album-list views persist their presentation-only sort
-preference through the shared `PreferencesService`; they do not perform
-library, network, playback, or coordination work directly.
+renders its state. The album and song lists persist their presentation-only
+order through the shared `PreferencesService`; they do not perform library,
+network, playback, or coordination work directly.
 
 Long-lived services are created once by `AppServices` and stores by
 `AppModel` (the composition root), which the app injects into the SwiftUI
@@ -146,6 +151,183 @@ Identity comparison preserves the URL scheme and username case.
 | `PreferencesService` | Key/value preferences in the library database, play history, change notifications. |
 | `CoordinationService` | Coordination token/config storage, HTTP requests, realtime WebSocket transport, heartbeats, reconnect policy, native snapshot publication, remote command execution, and handoff transactions against `AudioService`. |
 | `AppLifecycleService` | App/scene lifecycle fan-out to audio, coordination, and background URL sessions. |
+
+## Platform abstractions
+
+`AonsokuKit` also compiles and tests on macOS 15 (`cd ios/AonsokuKit && swift
+test`), and the macOS app target links it. Nothing about iOS 16+ behavior
+changes. What differs by platform is isolated in `Sources/AonsokuKit/Platform/`
+behind small protocols that tests replace with fakes, so the rest of the package
+carries no `#if` for platform frameworks. `PlatformBoundaryTests` enforces that.
+
+| Seam | iOS | macOS |
+| --- | --- | --- |
+| `PlaybackAudioSession` (`SystemAudioSession`) | `AVAudioSession`: category, activation, interruptions, route changes. The system pauses `AVPlayer` when the output goes away. | No session. Nothing interrupts playback. `pausesWhenOutputDisappears` is true, so `AudioService` pauses on a lost output itself, even in the background. |
+| `AudioRouteMonitor` | Not used. | Turns changes of the Core Audio default output device, its data source and the device list (`CoreAudioOutputSource`) into the iOS route vocabulary (`AudioRouteClassifier`). A 2-second grace period absorbs out-of-order notifications. |
+| `OutputVolumeControlling` | `SystemVolumeControl`: the hidden `MPVolumeView` slider moves the system volume; the player keeps full gain. | `AppVolumeControl`: an app volume stored as `audio.appVolume.v1`, multiplied into `AVPlayer.volume` together with ReplayGain. |
+| `ApplicationLifecycleObserving` | `UIApplication` background/foreground notifications. | `NSApplication` resign/become-active. `PlatformApplication.isInBackground` is always false. |
+| `BackgroundRefreshScheduling` | `BGTaskRefreshScheduler` (`BGAppRefreshTask`). | `ActivityRefreshScheduler` (`NSBackgroundActivityScheduler`). |
+| `TailscaleRuntime` | `LibTailscaleRuntime` over the `CTailscale` XCFramework, usable on iOS 18.1+. | `CTailscale` is not linked. `UnavailableTailscaleRuntime` throws `TailscaleUnavailableError`; `TailscaleRouting` never routes, `TailscaleService.status()` reports disconnected. |
+| `PlatformImage`, `PlatformView` | `UIImage`, `UIView` | `NSImage`, `NSView` |
+| `StorageLayout` (`PlatformStorage.current`) | `Application Support/Aonsoku/{Database,ImageCache,AudioCache,Tailscale}` and downloads in `Documents/AudioCache`, exactly as every existing install has them. | `Application Support/github.realtvop.aonsoku/{Database,AudioCache,Tailscale}` and `Caches/github.realtvop.aonsoku/ImageCache`, in the sandbox container or outside it. Never `Application Support/Aonsoku` (the Electron app) or `~/Documents`. A test process gets a throwaway layout. |
+| `DesktopDataLocator` | Finds nothing; the import is never offered. | Finds the Electron desktop app's `userData` and `AudioCache` through the real home directory, or the folder the user chose. |
+| `SystemMediaSession` (`PlatformSystemMedia`) | `MediaPlayerSystemMedia` over `MPNowPlayingInfoCenter` and `MPRemoteCommandCenter` (Lock Screen, Control Center, headphones, CarPlay), the lock-screen artwork included. | The same adapter drives the Now Playing widget and the media keys; there is no surface for lock-screen artwork (`ArtworkPreferences.isAvailable` is false). A test process gets `DetachedSystemMedia` and never touches the user's real slot. |
+| `PlatformDisplay`, `PlatformMemory` | The screen and the memory the process may still use, for lock-screen artwork. | The main display's pixels; no memory limit. |
+| `PlatformDevice` | Registers with the coordination server as `capacitor-ios`. | Registers as `macos`, a device apart from the Electron app's `electron`. |
+| `SystemPowerEventSource` (`PlatformPower`) | Never fires: iOS suspends the app and reports it through the lifecycle. A path change is left to the transports. | `NSWorkspace` will-sleep and did-wake; a network path change also checks the connections. A test process never hears the real machine sleep. |
+| `DebugViewController` | Available. | Compiled out; the Mac app's Native Player Debug window reads the public `DebugDataProvider` and `NativeLogger` instead. |
+
+`@available(iOS 18.1, *)` matches every macOS version, so it does not mean
+Tailscale can run: check `TailscaleSupport.isAvailable`. Real headphone
+unplugging, real sleep and wake, the system's own refresh scheduling and what
+the system does with the Now Playing data and media keys it is handed are not
+covered by tests.
+
+## macOS app target
+
+`AonsokuMac` is a second app target in `ios/Aonsoku.xcodeproj`, with its own
+scheme. It links `AonsokuKit` and Perception, not SliderControl or the Tailscale
+runtime, and it is sandboxed (`com.apple.security.app-sandbox` and
+`com.apple.security.network.client`). Its window is laid out as a landscape
+iPad from the same files, so a change to the iPad's pages, player bar or full
+player reaches the Mac too:
+
+- **Window** (`Mac/Shell/MacMainView`): one `Window` scene with a
+  `NavigationSplitView` of the sidebar and a navigation stack per section. The
+  size class is forced to regular and `PadNavigationChromeState` always reports
+  an iPad with its sidebar open. The window frame and the selected section are
+  restored.
+- **Sidebar** (`Mac/Shell/MacSidebar`): the iPad's rows, Search and Home, the
+  Library categories (drag to reorder, Edit also hides them), the playlists with
+  their covers, which accept dropped songs, and Create Playlist. Sync progress and
+  the account (`MacAccountBar`: server status, Sync Now, Settings, Sign Out) are
+  at its bottom. The sidebar stays open and the divider resizes it between 200
+  and 320 points.
+- **Toolbar**: the unified window toolbar stands in for the iPad's navigation
+  bar, without a background of its own on macOS 26 and later. Page headings are
+  drawn in its band and scroll away, or shrink on the library's lists. Back
+  appears when the section has a previous page. A page's filter field and actions
+  sit at the trailing end. Search has the iPad's full-width field over its page
+  (⌘F).
+- **Trackpad**: swipe two fingers inward from the detail column's leading edge
+  to go back. The page follows the swipe and springs back on cancellation.
+  A swipe can also start elsewhere in the column where there is no horizontal
+  scroll view.
+- **Pages**: the regular-width iPad layouts. The library's songs, a genre's, an
+  artist's and the favorite ones are a table (`Mac/Library/MacSongTable`) whose
+  headers sort it, and no list is grouped by letter. Song lists and tables select
+  rows; a double-click or Return plays, the right-click menu replaces swipe
+  actions, Delete removes from the user's playlists and Downloads, rows drag onto
+  sidebar playlists; tiles and shelves have hover play and paging buttons.
+- **Player bar and full player**: the shared `nowPlayingPresentation`. The
+  floating `PadPlayerBar` pill opens into `NowPlayingView` over the whole window
+  with the one shared cover. `Mac/Player/MacPlayerBarPlacement` places the bar in
+  the detail column in the iPad's widths, 16 points above the window's bottom
+  edge. Pages scroll in `AppPageScroll` or `AppList`, whose content ends with the
+  bar's room: content under a bottom inset gets no clicks on a Mac. While the
+  player is open the toolbar shows only the chevron that closes it; Esc, ⌃⌘I and
+  the grabber close it too. The UIKit parts have Mac counterparts with the same
+  names in `Mac/Player`: sliders and route picker, lyrics lines, the queue list,
+  and the viewport and dismiss-gesture hooks, which do nothing.
+- **Menus** (`Mac/Shell/MacCommands`): File, Edit, View, Playback, Library and
+  Help with Mac shortcuts; Space plays and pauses except while typing.
+- **Windows**: Settings (⌘,, `Mac/Shell/MacSettingsView`) with every settings
+  page, and Native Player Debug (`Mac/Debug/MacDebugView`).
+- **App delegate**: closing the window keeps the app and playback running, the
+  Dock reopens it and its menu has the transport; resigning active saves the
+  playback state (`AppLifecycleService.didResignActive`) without the iOS
+  background transition.
+
+What differs from the iPad: the window buttons and Back in the toolbar; a
+permanently docked sidebar; library links that push instead of selecting a row;
+no artwork zoom into album and playlist pages; an account menu and a Settings
+window instead of the account sheet; shelves that do not snap to their tiles; song
+tables and no letter index.
+
+Not there yet: checks with a real pointer, keyboard and VoiceOver, since the app
+has so far been looked at through its DEBUG snapshot mode (`--snapshot-dir`, see
+`AGENTS.md`). Real sleep and wake, a real media key and Control Center session
+have not been observed either.
+
+### Next to the Electron desktop app
+
+The Electron desktop app can be installed and running on the same Mac against
+the same server, so the Mac app keeps its own data. It offers to copy Electron's
+once, when it has none itself, and never changes Electron's:
+
+- **Own data.** Database, downloads, image cache and Tailscale state live below
+  `Application Support/github.realtvop.aonsoku` and `Caches/github.realtvop.aonsoku`
+  (see `StorageLayout` above). The Mac app never writes or clears
+  `Application Support/Aonsoku`, the Electron app's `userData`, or `~/Documents`,
+  and reads the former only for the two features below. Coordination tokens and
+  the device id, the library, the cover cache and window state are deliberately
+  not shared: the Mac registers as its own device, syncs its own library and
+  downloads covers again.
+- **Migration.** A first launch with no account data asks whether to migrate from
+  Aonsoku Desktop when that is signed in on this Mac; the login screen keeps the
+  offer. It takes over the sign-in (both addresses), settings, pinned items,
+  lyrics choices, play history, and the queue with its position, paused; then the
+  downloads are imported as below. Electron encrypts the sign-in and settings with
+  a password from the login keychain ("Aonsoku Safe Storage"), so macOS asks the
+  user for their login password; denying it leaves everything as it was. Nothing
+  is sent to the server, and the two apps stay independent afterwards.
+- **Downloads import.** Settings → Storage → "Import downloads from Aonsoku
+  Desktop…" copies the songs in Electron's `AudioCache` into the Mac app's
+  cache and registers them as explicit downloads, which are never evicted
+  automatically. The Electron folder is only read: the sandbox allows it through
+  a read-only temporary exception for that one folder. For a folder elsewhere the
+  row asks the user to choose it
+  (`com.apple.security.files.user-selected.read-only`; access lasts for the
+  session). The import is idempotent and resumable, checks free space first,
+  skips what does not match its own cache id and uses no network.
+- **Debug runs.** DEBUG builds read `AONSOKU_DATA_ROOT` (everything below one
+  directory), `AONSOKU_DESKTOP_DATA` (the desktop app's folder to look in; none
+  with the first variable alone) and `AONSOKU_DESKTOP_KEY` (the password of its
+  encrypted files), so snapshot and manual runs never touch the real folders or
+  the keychain. `AGENTS.md` ("Mac and Electron
+  on one Mac") has the details, including sleep/wake, the media keys and the
+  playback position rules.
+
+| Folder | Target membership |
+| --- | --- |
+| `App/`, `Compatibility/`, `DesignSystem/`, `Features/`, `Resources/` | Synchronized groups shared by both targets. A new file compiles for both. |
+| `Mac/` | Mac only: `AonsokuMacApp`, `Shell/`, `Player/`, `Debug/`, its own `Info.plist`, `Aonsoku.entitlements` and `Assets.xcassets` (macOS app icon). |
+
+What stays iOS-only is excluded from the Mac target with per-target
+`membershipExceptions` in `project.pbxproj`: in `App/`, `AonsokuApp`,
+`AppCommands`, `AppDelegate`, `MainTabView`, `PadTabBarController`,
+`ShakeToDebug` and `SiriMediaIntentHandler`; in `DesignSystem/`,
+`DetailZoomTransition` and `PadNavigationChrome`; in `Features/Player/`,
+`LyricsText`, `PadPlayerBarSlot`, `PlaybackSliders`, `PlayerAccessorySlot`,
+`PlayerDismissGesture`, `PlayerViewportCornerReader`, `QueueHeaderTrackingReader`
+and `QueuePanel`; and in `Resources/`, `CarPlaySceneDelegate` and the iOS
+`Info.plist`, entitlements and `Assets.xcassets`. A new iOS-only file in a shared
+folder needs the same exception, or the Mac build fails, and a Mac counterpart
+with the same name when shared code uses it. CarPlay, Siri media intents and the
+lock-screen artwork are iOS-only. `RootView` takes the signed-in shell as a
+closure, so session, sign-in and account-switch handling are shared.
+`Mac/Shell/MacSharedChrome.swift` provides page headings and soft scroll edges.
+Shared artwork zoom and iPad pointer highlights are iOS-only.
+
+Screens call `app`-prefixed modifiers from `Compatibility/` where the two
+platforms' SwiftUI differ, instead of branching themselves: `AppBindable`,
+`appTitleDisplayMode`, `.appTrailing`, `AppSheetStack`, `appSheetBar`,
+`appToolbarColorScheme`, `appURLField`, `appAutocapitalization`,
+`appSearchableDrawer`, `appSearchField`, `appFilterField`, `appPageToolbar`,
+`appResizableSheet`, `appShelfSnapping`, `AppCarousel`, `appSafeAreaBar`,
+`appStackPage`, `appGroupedFormStyle`, `appPageTabViewStyle`,
+`appAlwaysEditing`, `Image(platformImage:)`, `AppDevice` and `AppScrollView`.
+`AppCarousel` gives its Mac scroll view next to no leading inset, which macOS 27
+counts twice when it aligns a snapping scroll view again after a resize.
+APIs new in iOS 26 are gated with `#available(iOS 26, macOS 26, *)`.
+The Tailscale entries in Login and Server settings are hidden unless
+`TailscaleSupport.isAvailable`.
+
+```bash
+bash scripts/build-ios-tailscale.sh # once; SPM resolves the CTailscale binary target even for macOS
+xcodebuild -project ios/Aonsoku.xcodeproj -scheme AonsokuMac \
+  -destination 'platform=macOS' -skipMacroValidation CODE_SIGNING_ALLOWED=NO build
+```
 
 ## Stores and UI contracts
 
@@ -226,16 +408,21 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   transfers the selected sidebar destination and its pushed pages into Library.
   At regular iPad width, manual tab selection resets both the previous and
   newly selected tab paths to root.
-- **iPad navigation chrome.** `MainTabView` owns `PadNavigationChromeState`,
+- **Navigation chrome.** `MainTabView` owns `PadNavigationChromeState`,
   and `PadTabBarController` ignores SwiftUI safe-area insets with clear
-  container backgrounds so content fills the screen edge to edge. At regular
-  width, root, Library list and detail pages hide the navigation bar background.
-  Top-bar mode applies the `.soft` top scroll edge effect to root, list and
-  detail pages. Sidebar mode suppresses that tall top scroll edge effect and
-  renders a native `.soft` `UIScrollEdgeEffect` status-bar-only blur
-  (`PadSidebarStatusBarBlur`) inside `AppTabStack`'s content column, retaining
-  the bottom effect for `PadPlayerBar` and leaving the sidebar and navigation
-  bar band unobstructed. `DetailHeader` applies
+  container backgrounds so content fills the screen edge to edge. On iPhone,
+  compact iPad, iPadOS sidebar mode, and Login, `AppTabStack` and Login use
+  `appStatusBarBlur` to confine the blur to the window's top safe area (a zero
+  inset hides it), using native `.soft` `UIScrollEdgeEffect` on iOS 26+ and
+  system ultra-thin material on earlier releases. On iPadOS 26+ in top-bar mode,
+  `AppTabStack` uses the native `.soft` top scroll edge effect across the top bar
+  and `appSafeAreaBar(edge: .top)` uses `safeAreaBar(edge: .top)` so pinned
+  search and filter fields extend that blur. Navigation bars have transparent
+  backgrounds; top-bar Library lists lift their navigation buttons into the tab
+  bar band and reclaim that height via `additionalSafeAreaInsets.top` on the
+  active navigation child, and Search hides its empty navigation bar on the
+  Search root in both iPadOS 26+ modes. `PadPlayerBar`
+  retains its bottom edge effect. `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
   underneath the sidebar. Top-bar mode hides root and list titles
   and subtitles while keeping `AccountButton` on root pages. Sidebar mode
@@ -243,7 +430,10 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   Search and Library lists (`PadTabBarController` observes the active
   `UINavigationBar` frame and normalizes transient top-bar offsets so the
   heading aligns on first open). Its position follows the scroll offset and it
-  takes no space in the scroll layout when sidebar visibility changes.
+  takes no space in the scroll layout when sidebar visibility changes. Pages that
+  filter their own list keep a full-width search field below the bar
+  (`appFilterField`), and, once the heading is out of view, a small centered
+  title over a fade of the page color (`keepsTitle`).
   Account access moves to
   `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
   iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses
@@ -285,10 +475,9 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   moves down and becomes transparent in the pill. Cover and container use
   the same zero-bounce settling animation. The last valid native accessory
   frame survives host recycling to keep the compact destination stable.
-  Expansion/collapse captures the expanded artwork frame, clipping viewport
-  and compact accessory layout before animating the host's rendered state.
-  Layout probes and the native List continue reporting geometry for the
-  settled state. Completion tokens discard interrupted
+  Expansion and collapse capture the compact accessory layout. The opening
+  artwork animates to the live expanded frame and clipping viewport, which
+  also drive the settled layout. Completion tokens discard interrupted
   transitions. An offscreen queue cover remains hidden during collapse and
   returns only at the settled mini slot.
   Tapping the handle or the accessibility escape action also collapses it.
@@ -410,8 +599,26 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
 - **Library**: Artists, Songs, Albums, Favorites, Genres, Radio (unless
   hidden) and Downloaded as icon-tile rows, followed by the playlists with a
   linked section title and chevron to the full list and a New Playlist button.
-- **Detail screens**: album, artist, playlist, genre, album lists by filter,
-  artist discography and tracks, song info.
+- **Songs** (the library's, a genre's, an artist's and the favorite ones): rows
+  under their first letters, with the letters at the list's edge, when the order is
+  by title, artist or album. The toolbar's menu picks the order, and choosing it
+  again turns it round; the library's is kept. Play and Shuffle for the whole list
+  are in the toolbar of a wide page and above the rows on a phone. A wide page has
+  the artist and the album in columns and marks favorites in the margin.
+- **Albums** (the library's, a genre's, an artist's, the favorite ones and search
+  results): tiles or rows, as the toolbar's menu says for all of them, under their
+  first letters when the order is by name or artist. The menu also picks the
+  library's order, which is kept with its direction. Play and Shuffle start all the
+  albums, one after the other or mixed.
+- **Artists**: round portraits in rows by name, under their first letters.
+- **Playlists**: New Playlist and then the playlists, as tiles or rows. Until the
+  toolbar's menu picks one, a wide page has tiles and a phone rows. The menu also
+  orders them by name or by when they changed, either way, and both are kept.
+- **Detail screens**: album, artist, playlist and song info. On iOS and native
+  macOS, the album footer shows only other albums by the primary artist. The
+  localized “More from {{name}}” title and its adjacent chevron are the only
+  controls that open the artist page from the shelf. Apply the same footer behavior
+  to Android, Web and Electron in a follow-up.
 - **Search**: browse genres when idle; while typing, artists, albums and
   songs under small uppercase captions. Captions linking to full results
   include an adjacent, vertically centered chevron at their intrinsic height.
@@ -471,9 +678,16 @@ into native storage; a failed read is retried on the next launch.
 ./scripts/test-ios-native.sh
 bash scripts/test-ios-queue-scroll.sh # Queue/history geometry; no Simulator required
 
+# The same package on the macOS 15 host: no Simulator, no CTailscale
+(cd ios/AonsokuKit && swift test)
+
 # App build for the simulator
 xcodebuild -project ios/Aonsoku.xcodeproj -scheme Aonsoku \
   -destination 'generic/platform=iOS Simulator' build
+
+# The macOS app target (unsigned)
+xcodebuild -project ios/Aonsoku.xcodeproj -scheme AonsokuMac \
+  -destination 'platform=macOS' -skipMacroValidation CODE_SIGNING_ALLOWED=NO build
 
 # Translation keys used by the Swift sources
 node scripts/check-ios-strings.mjs

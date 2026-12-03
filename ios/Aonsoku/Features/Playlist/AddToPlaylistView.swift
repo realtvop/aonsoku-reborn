@@ -19,7 +19,7 @@ struct AddToPlaylistView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationStack {
+            AppSheetStack {
                 WithPerceptionTracking {
                     List {
                         if !isSearching {
@@ -41,6 +41,15 @@ struct AddToPlaylistView: View {
                         }
                     }
                     .listStyle(.plain)
+                    #if os(macOS)
+                    .alternatingRowBackgrounds(.disabled)
+                    // The rows take the compact margin, the sheet's edge where its
+                    // search field is, though the sheet's size class is regular.
+                    .environment(
+                        \.appListHorizontalInset,
+                        Layout.margin(.regular) - Layout.margin(.compact) + AppMetrics.macPlainListSideMargin
+                    )
+                    #endif
                     .scrollDismissesKeyboard(.interactively)
                     .disabled(addingTo != nil)
                     .overlay {
@@ -62,25 +71,13 @@ struct AddToPlaylistView: View {
                         }
                     }
                     .themedBackground()
-                    .navigationTitle(t("options.playlist.add"))
-                    .navigationBarTitleDisplayMode(.inline)
-                    .searchable(
-                        text: $searchText,
-                        placement: .navigationBarDrawer(displayMode: .always),
-                        prompt: Text(t("options.playlist.search"))
-                    )
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            WithPerceptionTracking {
-                                AppCloseButton {
-                                    dismiss()
-                                }
-                            }
-                        }
+                    .appSearchableDrawer(text: $searchText, prompt: t("options.playlist.search"))
+                    .appSheetBar(t("options.playlist.add"), close: .cancellation) {
+                        dismiss()
                     }
                 }
             }
-            .presentationDetents([.medium, .large])
+            .appResizableSheet()
             .task {
                 await playlists.loadIfNeeded()
             }
@@ -142,6 +139,7 @@ private struct PlaylistChoiceRow: View {
 
     var body: some View {
         WithPerceptionTracking {
+            let artworkSize = AppMetrics.rowArtwork(mobileSize: 48)
             HStack(spacing: 12) {
                 ArtworkImage(
                     id: playlist.coverArt,
@@ -149,7 +147,7 @@ private struct PlaylistChoiceRow: View {
                     cornerRadius: Layout.rowArtworkRadius,
                     placeholder: "music.note.list"
                 )
-                .frame(width: 48, height: 48)
+                .frame(width: artworkSize, height: artworkSize)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(playlist.name)
                         .font(.callout.weight(.medium))

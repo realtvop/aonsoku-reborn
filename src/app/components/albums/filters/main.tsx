@@ -1,6 +1,10 @@
 import { ListFilter } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
+import {
+  FavoritesMenuItem,
+  useFavoritesFilter,
+} from "@/app/components/favorites/library-filter";
 import { Button } from "@/app/components/ui/button";
 import {
   DropdownMenu,
@@ -8,8 +12,8 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/app/components/ui/dropdown-menu";
-import { AlbumListType } from "@/types/responses/album";
 import { setPreferenceValue } from "@/store/native-storage";
+import { AlbumListType } from "@/types/responses/album";
 import {
   AlbumsFilters,
   AlbumsSearchParams,
@@ -31,9 +35,10 @@ export function AlbumsMainFilter() {
     AlbumsFilters.RecentlyAdded,
   );
 
-  const currentFilterLabel = albumsFilterValues.filter(
-    (item) => item.key === currentFilter,
-  )[0].label;
+  const { favoritesOnly } = useFavoritesFilter();
+  const currentFilterLabel =
+    albumsFilterValues.find((item) => item.key === currentFilter)?.label ??
+    "album.list.filter.recentlyAdded";
 
   function handleChangeFilter(filter: AlbumListType) {
     setPreferenceValue(PersistedAlbumListKeys.MainFilter, filter);
@@ -57,12 +62,13 @@ export function AlbumsMainFilter() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant={favoritesOnly ? "default" : "outline"} size="sm">
           <ListFilter className="w-4 h-4 mr-2" />
           <span className="hidden sm:block">{t(currentFilterLabel)}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        <FavoritesMenuItem />
         {albumsFilterValues.map((item, index) => {
           if (hiddenFilters.includes(item.key)) return null;
 

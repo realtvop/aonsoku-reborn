@@ -1,3 +1,4 @@
+#if canImport(CarPlay) && canImport(UIKit)
 import CarPlay
 import ImageIO
 import UIKit
@@ -505,3 +506,4 @@ public final class CarPlayTemplateController: NSObject, @preconcurrency CPNowPla
 
     private func text(_ key: String) -> String { CarPlayText.text(key) }
 }
+#endif

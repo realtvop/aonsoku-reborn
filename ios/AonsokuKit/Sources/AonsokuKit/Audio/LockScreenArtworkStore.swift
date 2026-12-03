@@ -60,11 +60,7 @@ final class LockScreenArtworkStore {
   init(directory: URL? = nil, byteLimit: Int = 24 * 1024 * 1024, countLimit: Int = 12) {
     // Application Support rather than temporary storage: URLs must remain
     // valid while MediaPlayer retains the corresponding artwork object.
-    self.directory =
-      directory
-      ?? FileManager.default.urls(
-        for: .applicationSupportDirectory, in: .userDomainMask
-      )[0].appendingPathComponent("AonsokuLockScreenArtwork", isDirectory: true)
+    self.directory = directory ?? StorageLayout.current.artworkVideoDirectory
     self.byteLimit = byteLimit
     self.countLimit = countLimit
     queue.async { self.trim() }

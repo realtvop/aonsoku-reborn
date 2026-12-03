@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { getSettingsOptionLabelKey } from "@/app/components/settings/options";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -23,7 +24,7 @@ export function SettingsBreadcrumb() {
             <BreadcrumbSeparator className="hidden md:block" />
             <BreadcrumbItem>
               <BreadcrumbPage>
-                {t(`settings.options.${currentPage}`)}
+                {t(getSettingsOptionLabelKey(currentPage))}
               </BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>

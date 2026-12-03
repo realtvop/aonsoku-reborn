@@ -57,20 +57,20 @@ private struct AccountSwitchAlert: ViewModifier {
 
     private func message(for request: AccountSwitchRequest) -> String {
         let user = request.username
-        let server = Self.displayServer(request.serverUrl)
+        let server = Formatters.server(request.serverUrl)
         switch request.reason {
         case let .differentAccount(previousServer, previousUsername):
             return t("native.accountSwitch.different.message", [
                 "user": user,
                 "server": server,
                 "previousUser": previousUsername,
-                "previousServer": Self.displayServer(previousServer),
+                "previousServer": Formatters.server(previousServer),
             ])
         case let .differentServer(previousServer):
             return t("native.accountSwitch.server.message", [
                 "user": user,
                 "server": server,
-                "previousServer": Self.displayServer(previousServer),
+                "previousServer": Formatters.server(previousServer),
             ])
         case .unknownOwner:
             return t("native.accountSwitch.unknown.message", [
@@ -94,22 +94,6 @@ private struct AccountSwitchAlert: ViewModifier {
                 isShowing = app.isAwaitingAccountDecision
             }
         }
-    }
-
-    /// A server address without its scheme or trailing slash, as people
-    /// write it: "music.example.com", "192.168.1.2:4533/navidrome".
-    static func displayServer(_ url: String) -> String {
-        guard let components = URLComponents(string: url), let host = components.host else {
-            return url
-        }
-        var text = host
-        if let port = components.port {
-            text += ":\(port)"
-        }
-        let path = components.path.hasSuffix("/")
-            ? String(components.path.dropLast())
-            : components.path
-        return text + path
     }
 }
 

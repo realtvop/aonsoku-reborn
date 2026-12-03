@@ -44,6 +44,7 @@ struct StorageSettingsView: View {
                     }
                     smartDownloads(cache.smartRules)
                     limits(cache)
+                    DesktopImportSection()
                     Section {
                         NavigationLink(value: SettingsPage.cacheManager) {
                             Text(t("settings.storage.cacheManager.group"))
@@ -323,7 +324,7 @@ struct CacheManagerView: View {
                             ForEach(items) { item in
                                 WithPerceptionTracking {
                                     CachedItemRow(item: item)
-                                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                        .appSwipeActions(edge: .trailing, allowsFullSwipe: false) {
                                             Button {
                                                 pendingDeletion = item
                                             } label: {
@@ -356,7 +357,7 @@ struct CacheManagerView: View {
             }
             .navigationTitle(t("settings.storage.cacheManager.group"))
             .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItem(placement: .appTrailing) {
                     WithPerceptionTracking {
                         Menu {
                             Picker(t("album.list.filter.label"), selection: $filter) {

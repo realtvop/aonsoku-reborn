@@ -18,7 +18,16 @@
     },
     "sort": {
       "label": "Сортировка",
-      "order": "Порядок"
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "Сначала новые",
+      "oldestFirst": "Сначала старые",
+      "recentlyChanged": "Недавно изменённые"
+    },
+    "library": {
+      "layout": "Вид",
+      "grid": "Сетка",
+      "index": "Алфавитный указатель"
     },
     "songs": {
       "empty": "Нет треков"
@@ -27,10 +36,14 @@
       "empty": "Нет исполнителей",
       "search": "Поиск исполнителей…"
     },
+    "album": {
+      "moreFromArtist": "Другие работы исполнителя {{name}}"
+    },
     "artist": {
       "latestRelease": "Последний релиз"
     },
     "favorites": {
+      "playlistTitle": "Избранные песни",
       "noAlbums": "Пока нет избранных альбомов",
       "noArtists": "Пока нет избранных исполнителей"
     },
@@ -74,6 +87,158 @@
       },
       "erase": "Удалить и продолжить",
       "keep": "Сохранить библиотеку"
+    },
+    "mac": {
+      "navigation": {
+        "forward": "Вперед"
+      },
+      "account": {
+        "menu": "Account",
+        "refreshStatus": "Обновить статус",
+        "signOut": "Выйти…"
+      },
+      "login": {
+        "passwordPlaceholder": "Ваш пароль"
+      },
+      "sidebar": {
+        "edit": "Изменить",
+        "done": "Готово",
+        "allPlaylists": "Все плейлисты"
+      },
+      "player": {
+        "showNowPlaying": "Показать «Исполняется»",
+        "hideNowPlaying": "Скрыть «Исполняется»",
+        "airPlay": "AirPlay and Outputs"
+      },
+      "queue": {
+        "removeFromHistory": "Remove from History"
+      },
+      "menu": {
+        "about": "О программе Aonsoku",
+        "newPlaylist": "Новый плейлист",
+        "seekForward": "Вперед на 10 секунд",
+        "seekBackward": "Назад на 10 секунд",
+        "increaseVolume": "Увеличить громкость",
+        "decreaseVolume": "Уменьшить громкость",
+        "repeatOff": "Выкл.",
+        "repeatAll": "Все",
+        "repeatOne": "Одну",
+        "goToCurrentSong": "Перейти к текущей песне",
+        "sleepTimer": "Таймер сна",
+        "sleepTimerMinutes": "{{count}} минут",
+        "sleepTimerEndOfSong": "После текущей песни",
+        "sleepTimerCancel": "Отменить таймер",
+        "settings": "Настройки…",
+        "website": "Aonsoku на GitHub",
+        "debug": "Native Player Debug…"
+      },
+      "debug": {
+        "title": "Native Player Debug",
+        "playback": "Playback",
+        "info": "Info",
+        "logs": "Logs",
+        "nowPlaying": "Now Playing",
+        "track": "Track",
+        "time": "Time",
+        "buffered": "Buffered",
+        "mode": "Mode",
+        "context": "Context Queue",
+        "idle": "Nothing playing",
+        "buffer": "Buffer",
+        "status": "Status",
+        "recovery": "Recovery",
+        "connection": "Connection",
+        "user": "User",
+        "auth": "Authentication",
+        "serverType": "Server Type",
+        "noCredentials": "No credentials",
+        "system": "System",
+        "memory": "Memory",
+        "version": "Version",
+        "sources": "Sources",
+        "filter": "Filter",
+        "copy": "Copy",
+        "level": "Level",
+        "source": "Source",
+        "message": "Message"
+      },
+      "desktopImport": {
+        "title": "Import downloads from Aonsoku Desktop…",
+        "footer": "Copies the songs you downloaded in Aonsoku Desktop so they also play offline here. Aonsoku Desktop's own files are only read and are never changed or removed.",
+        "scanning": "Looking for downloads…",
+        "preparing": "Preparing…",
+        "found_one": "{{count}} downloaded song · {{size}}",
+        "found_other": "{{count}} downloaded songs · {{size}}",
+        "upToDate": "All of them are already on this Mac.",
+        "newCount_one": "{{count}} is not on this Mac yet.",
+        "newCount_other": "{{count}} are not on this Mac yet.",
+        "skipped_one": "{{count}} entry can't be imported.",
+        "skipped_other": "{{count}} entries can't be imported.",
+        "import": "Import",
+        "checkAgain": "Check Again",
+        "tryAgain": "Try Again",
+        "choose": "Choose Folder…",
+        "chooseMessage": "Choose Aonsoku Desktop's data folder. It is usually named Aonsoku, in Library ▸ Application Support.",
+        "choosePrompt": "Choose",
+        "unreadable": "Aonsoku can't open Aonsoku Desktop's folder. Choose it to import its downloads.",
+        "empty": "No downloaded songs were found in this folder.",
+        "progress": "{{completed}} of {{total}} songs · {{size}}",
+        "result": {
+          "imported_one": "Imported {{count}} song.",
+          "imported_other": "Imported {{count}} songs.",
+          "alreadyHere_one": "{{count}} song was already on this Mac.",
+          "alreadyHere_other": "{{count}} songs were already on this Mac.",
+          "failed_one": "{{count}} song couldn't be imported.",
+          "failed_other": "{{count}} songs couldn't be imported.",
+          "diskFull": "The disk is full.",
+          "cancelled": "Import cancelled.",
+          "nothing": "There was nothing to import."
+        },
+        "error": {
+          "unavailable": "Importing downloads isn't available on this device.",
+          "sameFolder": "That folder holds this app's own downloads. Choose Aonsoku Desktop's folder instead.",
+          "space": "Not enough free space: {{needed}} needed, {{available}} available.",
+          "storage": "Aonsoku can't use its own storage right now."
+        }
+      },
+      "desktopMigration": {
+        "title": "Перенести данные из Aonsoku Desktop?",
+        "message": "На этом Mac есть данные Aonsoku Desktop. Скопируйте их, чтобы продолжить с того же места без повторного входа. Исходные данные в Aonsoku Desktop не изменятся.",
+        "account": "Учётная запись и сервер",
+        "settings": "Настройки, закреплённые элементы и выбор текстов песен",
+        "playback": "Очередь, позиция и история воспроизведения",
+        "downloads": "Скачанные треки",
+        "keychain": "Эти данные защищены записью «Aonsoku Safe Storage» в связке ключей. macOS запросит пароль для входа на этот Mac. Нажмите «Разрешить».",
+        "notNow": "Не сейчас",
+        "migrate": "Перенести",
+        "entry": "Перенести данные из Aonsoku Desktop…",
+        "copying": "Копирование ваших данных…",
+        "copyingDownloads": "Копирование скачанных треков…",
+        "copyingDownloadsMessage": "Остальные данные уже скопированы. Копирование скачанных треков можно продолжить, пока вы слушаете музыку.",
+        "continueInBackground": "Продолжить в фоновом режиме",
+        "failed": "Данные не перенесены",
+        "signInManually": "Войти вручную",
+        "finished": "Перенос завершён",
+        "done": "Готово",
+        "result": {
+          "account": "Выполнен вход на {{server}} под именем {{username}}",
+          "queue_one": "{{count}} трек в очереди",
+          "queue_few": "{{count}} трека в очереди",
+          "queue_many": "{{count}} треков в очереди",
+          "history_one": "{{count}} трек в истории воспроизведения",
+          "history_few": "{{count}} трека в истории воспроизведения",
+          "history_many": "{{count}} треков в истории воспроизведения",
+          "pinned_one": "{{count}} закреплённый элемент",
+          "pinned_few": "{{count}} закреплённых элемента",
+          "pinned_many": "{{count}} закреплённых элементов",
+          "downloadsLater": "Скачанные треки можно импортировать позже в разделе «Настройки ▸ {{page}}»."
+        },
+        "error": {
+          "keychain": "macOS не разрешила Aonsoku прочитать запись «Aonsoku Safe Storage» в связке ключей. Повторите попытку и нажмите «Разрешить» или войдите вручную.",
+          "unreadable": "Aonsoku не удалось прочитать данные Aonsoku Desktop. Вы можете войти вручную.",
+          "storage": "Aonsoku не удалось сохранить данные. Повторите попытку или войдите вручную."
+        }
+      }
     }
   }
 }

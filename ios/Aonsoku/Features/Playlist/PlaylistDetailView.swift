@@ -5,7 +5,7 @@ import SwiftUI
 /// A playlist, laid out like the web's playlist page: the cover, name and
 /// description over a band of the cover's color, Shuffle, Play and the
 /// download button, then the songs in playlist order and their total
-/// length. A list, so songs can be swiped away.
+/// length. On iOS and iPadOS, a row swipe offers song removal.
 struct PlaylistDetailView: View {
     let playlistId: String
 
@@ -15,12 +15,22 @@ struct PlaylistDetailView: View {
     @State private var palette: ArtworkPalette?
     @State private var isDescriptionExpanded = false
     @State private var headerHeight: CGFloat = 360
+    @State private var selection = Set<SongRowTag>()
+    /// Favorite songs Delete is about to unlike, until the user confirms.
+    @State private var pendingUnlike: [String]?
+    #if os(macOS)
+    @AppStorage("mac.playlist.columns.v1") private var storedSongColumns = Data()
+    @State private var songListWidth: CGFloat = 0
+    @State private var resizingColumn: (column: MacPlaylistColumn, width: CGFloat)?
+    #endif
 
     @Environment(AppModel.self) private var app
+    @Environment(FavoritesStore.self) private var favorites
     @Environment(LibrarySyncStore.self) private var sync
     @Environment(NetworkMonitor.self) private var network
     @Environment(PlayerStore.self) private var player
     @Environment(PlaylistsStore.self) private var playlists
+    @Environment(Router.self) private var router
     @Environment(SessionStore.self) private var session
     @Environment(Localizer.self) private var t
     @Environment(\.themeContext) private var theme
@@ -31,15 +41,30 @@ struct PlaylistDetailView: View {
     private struct ReloadKey: Equatable {
         var library: Int
         var playlists: Int
+        var favorites: Int
+    }
+
+    private var isFavorites: Bool {
+        playlistId == Playlist.favoritesID
     }
 
     private var reloadKey: ReloadKey {
-        ReloadKey(library: sync.revision, playlists: playlists.revision)
+        ReloadKey(
+            library: sync.revision,
+            playlists: playlists.revision,
+            favorites: isFavorites ? favorites.revision : 0
+        )
     }
 
     /// The loaded playlist, or the one in the playlist list while it loads.
     private var playlist: Playlist? {
-        detail?.playlist ?? playlists.playlists.first { $0.id == playlistId }
+        if let detail { return detail.playlist }
+        if isFavorites { return Playlist.favoritesSummary(favorites: favorites, t: t) }
+        return playlists.playlists.first { $0.id == playlistId }
+    }
+
+    private var displayTitle: String {
+        playlist?.displayName(t) ?? ""
     }
 
     private var songs: [Song] {
@@ -48,6 +73,10 @@ struct PlaylistDetailView: View {
 
     private var isOwned: Bool {
         playlist?.isOwned(by: session.account?.username) ?? false
+    }
+
+    private var isEditable: Bool {
+        !isFavorites && isOwned
     }
 
     /// Empty playlists show the placeholder, as on the web.
@@ -62,7 +91,7 @@ struct PlaylistDetailView: View {
 
     var body: some View {
         WithPerceptionTracking {
-            List {
+            AppList(selection: $selection) {
                 if let playlist {
                     header(playlist)
                         .onGeometryChange(for: CGFloat.self) { proxy in
@@ -83,7 +112,34 @@ struct PlaylistDetailView: View {
                     footer
                 }
             }
-            .listStyle(.plain)
+            .appSelectableListStyle()
+            #if os(macOS)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
+                songListWidth = max(0, width.rounded() - 2 * AppMetrics.macSongListInset)
+            }
+            #endif
+            .appSelectionMenu(forSelectionType: SongRowTag.self) { tags in
+                SongSelectionMenuItems(
+                    songs: selectedSongs(tags),
+                    context: singleContext(tags),
+                    playlistRemoval: removal(tags)
+                ) { playFirst(of: tags) }
+            } primaryAction: { tags in
+                playFirst(of: tags)
+            }
+            .appDeleteCommand(perform: deleteSelectionAction)
+            .alert(
+                t("playlist.form.removeSong.title", count: pendingUnlike?.count ?? 1),
+                isPresented: isConfirmingUnlike,
+                presenting: pendingUnlike
+            ) { ids in
+                Button(t("options.unlike"), role: .destructive) {
+                    pendingUnlike = nil
+                    selection.removeAll()
+                    Task { await favorites.setFavorite(songIds: ids, isFavorite: false) }
+                }
+                Button(t("generic.cancel"), role: .cancel) {}
+            }
             .overlay {
                 WithPerceptionTracking {
                     if playlist == nil {
@@ -97,30 +153,28 @@ struct PlaylistDetailView: View {
                     }
                 }
             }
-            .artworkPalette(coverArt, into: $palette)
-            .detailBand(palette, headerHeight: headerHeight)
+            .artworkPalette(isFavorites ? nil : coverArt, into: $palette)
+            .detailBand(effectivePalette, headerHeight: headerHeight)
             .themedBackground()
-            .padPageTitle(playlist?.name)
+            .padPageTitle(playlist.map { $0.displayName(t) })
             .scrollRevealedTitle(
-                playlist?.name ?? "",
+                displayTitle,
                 threshold: sizeClass == .regular ? 200 : 290,
                 headerIsDark: theme.palette.isDark
             )
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    WithPerceptionTracking {
-                        Menu {
-                            if let playlist {
-                                PlaylistMenuItems(playlist: playlist)
-                            }
-                        } label: {
-                            Label(
-                                t("playlist.buttons.options", ["name": playlist?.name ?? ""]),
-                                systemImage: "ellipsis"
-                            )
+            .appPageAction {
+                WithPerceptionTracking {
+                    Menu {
+                        if let playlist {
+                            PlaylistMenuItems(playlist: playlist, isDetailPage: true)
                         }
-                        .disabled(playlist == nil)
+                    } label: {
+                        Label(
+                            t("playlist.buttons.options", ["name": displayTitle]),
+                            systemImage: "ellipsis"
+                        )
                     }
+                    .disabled(playlist == nil)
                 }
             }
             .offlineBanner()
@@ -128,9 +182,35 @@ struct PlaylistDetailView: View {
                 await refreshIfNeeded()
             }
             .refreshable {
+                if isFavorites {
+                    await favorites.load()
+                }
                 await load()
             }
         }
+    }
+
+    private var effectivePalette: ArtworkPalette? {
+        isFavorites ? PlaylistArtwork.favoritesPalette : palette
+    }
+
+    private var deleteSelectionAction: (() -> Void)? {
+        guard !selection.isEmpty else { return nil }
+        if isEditable {
+            return { router.playlistSongRemoval = removal(selection) }
+        }
+        // Asks first, as removing songs from a playlist does.
+        if isFavorites {
+            return { pendingUnlike = selectedSongs(selection).map(\.id) }
+        }
+        return nil
+    }
+
+    private var isConfirmingUnlike: Binding<Bool> {
+        Binding(
+            get: { pendingUnlike != nil },
+            set: { if !$0 { pendingUnlike = nil } }
+        )
     }
 
     // MARK: - Header
@@ -138,13 +218,18 @@ struct PlaylistDetailView: View {
     private func header(_ playlist: Playlist) -> some View {
         DetailHeader(
             kind: t("playlist.headline"),
-            title: playlist.name,
+            title: playlist.displayName(t),
             metadata: metadata(playlist),
-            palette: palette,
+            palette: effectivePalette,
             drawsBand: false
         ) {
-            ArtworkImage(id: coverArt, size: .large, cornerRadius: Layout.artworkRadius, placeholder: "music.note.list")
-                .detailZoomDestination(.playlist(playlistId), cornerRadius: Layout.artworkRadius)
+            PlaylistArtwork(
+                playlistId: playlistId,
+                coverArt: coverArt,
+                size: .large,
+                cornerRadius: Layout.artworkRadius
+            )
+            .detailZoomDestination(.playlist(playlistId), cornerRadius: Layout.artworkRadius)
         } subtitle: {
             description(playlist)
         } actions: {
@@ -205,35 +290,168 @@ struct PlaylistDetailView: View {
         }
     }
 
+    private func selectedSongs(_ tags: Set<SongRowTag>) -> [Song] {
+        tags.map(\.position).sorted().compactMap { songs.indices.contains($0) ? songs[$0] : nil }
+    }
+
+    private func singleContext(_ tags: Set<SongRowTag>) -> SongMenuContext {
+        guard isEditable, tags.count == 1, let index = tags.first?.position else { return .standard }
+        return .playlist(id: playlistId, index: index)
+    }
+
+    /// The selected positions to remove, in the user's own playlist.
+    private func removal(_ tags: Set<SongRowTag>) -> PlaylistSongRemoval? {
+        guard isEditable, !tags.isEmpty else { return nil }
+        return PlaylistSongRemoval(playlistId: playlistId, indexes: tags.map(\.position).sorted())
+    }
+
+    private func playFirst(of tags: Set<SongRowTag>) {
+        guard let playlist, let first = tags.map(\.position).min() else { return }
+        play(playlist, startingAt: first, shuffle: false)
+    }
+
     private func play(_ playlist: Playlist, startingAt index: Int? = nil, shuffle: Bool) {
         guard !songs.isEmpty else { return }
         player.play(
             songs,
             startingAt: index,
             shuffle: shuffle,
-            source: .playlist(playlist.id),
-            sourceName: playlist.name
+            source: isFavorites ? nil : .playlist(playlist.id),
+            sourceName: playlist.displayName(t)
         )
     }
 
     // MARK: - Songs
 
+    #if os(macOS)
+    private var songColumnPreferences: MacPlaylistColumnPreferences {
+        (try? JSONDecoder().decode(MacPlaylistColumnPreferences.self, from: storedSongColumns)) ?? .init()
+    }
+
+    private var songColumns: MacPlaylistColumns {
+        var preferences = songColumnPreferences
+        if let resizingColumn {
+            preferences.widths[resizingColumn.column] = resizingColumn.width
+        }
+        return MacPlaylistColumns(width: songListWidth, preferences: preferences)
+    }
+
+    private func saveSongColumnPreferences(_ preferences: MacPlaylistColumnPreferences) {
+        if let encoded = try? JSONEncoder().encode(preferences) {
+            storedSongColumns = encoded
+        }
+    }
+
+    private func resizeSongColumn(_ column: MacPlaylistColumn, to width: CGFloat?, commit: Bool) {
+        guard let width else {
+            if resizingColumn?.column == column { resizingColumn = nil }
+            return
+        }
+        let adjustedWidth = songColumns.resizedWidth(width, for: column)
+        if commit {
+            var preferences = songColumnPreferences
+            preferences.widths[column] = adjustedWidth
+            saveSongColumnPreferences(preferences)
+            resizingColumn = nil
+        } else {
+            resizingColumn = (column, adjustedWidth)
+        }
+    }
+
+    private func songColumnHeader(_ columns: MacPlaylistColumns) -> some View {
+        MacPlaylistColumnsRow(columns: columns) {
+            Text(t("table.columns.title"))
+                .lineLimit(1)
+                .padding(.leading, AppMetrics.selectableSongArtwork + 12)
+        } cell: { column in
+            let title = t(column.labelKey)
+            MacPlaylistColumnHeading(
+                title: title,
+                resizeLabel: t("native.mac.playlist.resizeColumn", ["column": title]),
+                alignment: column.alignment,
+                isResizing: resizingColumn?.column == column
+            ) { width in
+                resizeSongColumn(column, to: width, commit: true)
+            }
+        } status: {
+            Color.clear
+                .frame(height: 1)
+                .accessibilityHidden(true)
+        }
+        .padding(.trailing, AppMetrics.iconButton + 4)
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(.secondary)
+        .padding(.vertical, AppMetrics.macSongRowContentInset)
+        .overlay {
+            MacPlaylistHeaderMouseArea(
+                columns: columns,
+                isActive: isSongColumnHeaderActive,
+                titles: Dictionary(uniqueKeysWithValues: MacPlaylistColumn.allCases.map { ($0, t($0.labelKey)) }),
+                resetTitle: t("native.mac.playlist.resetColumns"),
+                resize: resizeSongColumn,
+                setVisibility: setSongColumnVisibility,
+                reset: resetSongColumns
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityHidden(true)
+        }
+        .listRowInsets(AppMetrics.macSongRowInsets)
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
+        .selectionDisabled()
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var isSongColumnHeaderActive: Bool {
+        guard router.topLayer == .root, router.sheet == nil else { return false }
+        if let route = router.sectionPaths[router.section]?.last {
+            return route == .playlist(id: playlistId)
+        }
+        return router.section == .playlist(id: playlistId)
+    }
+
+    private func setSongColumnVisibility(_ column: MacPlaylistColumn, visible: Bool) {
+        var preferences = songColumnPreferences
+        preferences.visibility[column] = visible
+        saveSongColumnPreferences(preferences)
+    }
+
+    private func resetSongColumns() {
+        storedSongColumns = Data()
+        resizingColumn = nil
+    }
+    #endif
+
     @ViewBuilder
     private func songRows(_ playlist: Playlist) -> some View {
         if !songs.isEmpty {
+            #if os(macOS)
+            let columns = songColumns
+            songColumnHeader(columns)
+            let layout = SongRowLayout.macPlaylist(columns)
+            let showsDuration = true
+            #else
+            let layout = SongRowLayout.stacked
+            let showsDuration = sizeClass == .regular
+            #endif
             // By position: a playlist can hold the same song twice.
             ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
                 WithPerceptionTracking {
+                    let tag = SongRowTag(position: index)
                     SongRow(
                         song: song,
-                        showsDuration: sizeClass == .regular,
-                        context: isOwned ? .playlist(id: playlist.id, index: index) : .standard,
+                        layout: layout,
+                        showsDuration: showsDuration,
+                        marksFavorite: !isFavorites,
+                        context: isEditable ? .playlist(id: playlist.id, index: index) : .standard,
                         isFirst: index == 0,
-                        isLast: index == songs.count - 1
+                        isLast: index == songs.count - 1,
+                        isSelected: selection.contains(tag)
                     ) {
                         play(playlist, startingAt: index, shuffle: false)
                     }
                     .listRowBackground(Color.clear)
+                    .tag(tag)
                 }
             }
         } else {
@@ -248,11 +466,16 @@ struct PlaylistDetailView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 40)
                     }
-                } else if playlist.songCount > 0, !network.isOnline {
+                } else if !isFavorites, playlist.songCount > 0, !network.isOnline {
                     EmptyStateView(
                         title: t("album.detail.songsUnavailableTitle"),
                         systemImage: "icloud.slash",
                         description: t("album.detail.songsUnavailable")
+                    )
+                } else if isFavorites {
+                    EmptyStateView(
+                        title: t("favorites.noSongs"),
+                        systemImage: "heart"
                     )
                 } else {
                     EmptyStateView(
@@ -279,7 +502,7 @@ struct PlaylistDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 8)
                 .padding(.bottom, 24)
-                .listRowInsets(EdgeInsets(top: 0, leading: margin, bottom: 0, trailing: margin))
+                .compactRowInsets(vertical: 0)
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
         }

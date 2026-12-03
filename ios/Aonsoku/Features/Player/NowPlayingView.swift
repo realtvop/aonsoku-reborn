@@ -28,11 +28,11 @@ struct NowPlayingView: View {
         WithPerceptionTracking {
             GeometryReader { proxy in
                 WithPerceptionTracking {
-                    let isWide = sizeClass == .regular && proxy.size.width > proxy.size.height
-                        && proxy.size.width >= 900
+                    let size = proxy.size
+                    let isWide = sizeClass == .regular && size.width > size.height && size.width >= 900
                     Group {
                         if isWide {
-                            wideLayout(in: proxy.size)
+                            wideLayout(in: size)
                         } else {
                             compactLayout
                                 .frame(maxWidth: 600)
@@ -43,8 +43,20 @@ struct NowPlayingView: View {
                     // content surfaces opt into their own visual-only animations.
                     .animation(nil, value: panel)
                     .appOnChange(of: isWide, initial: true) { _, isWide in
+                        let wasWide = presentation.usesWideLayout
+                        let wasWidePanelOpen = presentation.isWidePanelOpen
                         presentation.usesWideLayout = isWide
                         lyricsControlsHidden = false
+                        if AppDevice.isPad, wasWide != isWide {
+                            let sizeClassName = sizeClass.map { String(describing: $0) } ?? "unspecified"
+                            NativeLogger.shared.debug(
+                                "usesWideLayout: \(wasWide) -> \(isWide), "
+                                    + "isWidePanelOpen: \(wasWidePanelOpen) -> \(presentation.isWidePanelOpen), "
+                                    + "panel=\(panel?.rawValue ?? "cover") fullScreen=\(router.isNowPlayingPresented) "
+                                    + "width=\(size.width) height=\(size.height) sizeClass=\(sizeClassName)",
+                                source: "NowPlayingLayout"
+                            )
+                        }
                     }
                 }
             }
@@ -62,7 +74,7 @@ struct NowPlayingView: View {
             }
             .appOnChange(of: player.isRadio) { _, isRadio in
                 if isRadio {
-                    selectPanel(nil)
+                    selectPanel(nil, animatesWidePlayback: false)
                 }
             }
             .appOnChange(of: panel) { lyricsControlsHidden = false }
@@ -100,6 +112,7 @@ struct NowPlayingView: View {
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
                         measuredTitleRow(isCompact: true)
+                            .playerMarqueeVisible(panel == .lyrics)
                             .modifier(PlayerPageContent(
                                 isVisible: panel == .lyrics,
                                 riseDistance: panel == nil ? 64 : 0,
@@ -151,11 +164,15 @@ struct NowPlayingView: View {
         .overlay(alignment: .bottom) {
             playbackControlsPresentation {
                 HStack(spacing: 8) {
-                    audioRouteButton
-                    DevicesButton()
                     Spacer(minLength: 0)
                     lyricsButton
                     queueButton
+                }
+                .overlay(alignment: .leading) {
+                    HStack(spacing: 8) {
+                        audioRouteButton
+                        DevicesButton()
+                    }
                 }
                 .padding(.horizontal, 30)
                 .frame(height: Self.wideFooterHeight)
@@ -165,12 +182,21 @@ struct NowPlayingView: View {
 
     // MARK: - Pieces
 
-    private func selectPanel(_ panel: PlayerPanel?) {
+    private func selectPanel(_ panel: PlayerPanel?, animatesWidePlayback: Bool = true) {
         // Reset the hidden List and its artwork target before selecting it,
         // so the transition never starts at the previous scroll position.
         if panel == .queue { presentation.prepareQueueForPresentation?() }
         panelsEnteringFromCover = self.panel == nil && panel != nil
         lyricsControlsHidden = false
+        #if os(iOS)
+        if animatesWidePlayback, presentation.usesWideLayout, router.isNowPlayingPresented,
+           (self.panel == nil) != (panel == nil) {
+            withAnimation(WideNowPlayingLayout.slideAnimation(reduceMotion: reduceMotion)) {
+                presentation.panel = panel
+            }
+            return
+        }
+        #endif
         presentation.panel = panel
     }
 
@@ -201,6 +227,7 @@ struct NowPlayingView: View {
         }
         .buttonStyle(.touchFeedback)
         .accessibilityLabel(t("fullscreen.switchButton"))
+        .help(t("fullscreen.switchButton"))
     }
 
     /// Remote control and the sleep timer, when they apply.
@@ -223,6 +250,7 @@ struct NowPlayingView: View {
                         .contentShape(.hoverEffect, Capsule())
                         .hoverEffect(.highlight)
                     }
+                    .appButtonMenu()
                 }
             }
             .padding(.top, 4)
@@ -241,7 +269,7 @@ struct NowPlayingView: View {
     private func titleRow(isCompact: Bool) -> some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                MarqueeText(text: NowPlayingText.title(player, t))
+                MarqueeText(text: NowPlayingText.title(player, t), layerColor: .white)
                     .displayFont(.player)
                     .accessibilityAddTraits(.isHeader)
                 ArtistMenu()
@@ -283,6 +311,7 @@ struct NowPlayingView: View {
                     .font(.system(size: 22, weight: .semibold))
                     .frame(width: 44, height: 44)
             }
+            .appButtonMenu()
             .buttonStyle(.touchFeedback)
             .contentShape([.interaction, .hoverEffect], Circle())
             .hoverEffect(.highlight)
@@ -395,7 +424,7 @@ struct NowPlayingView: View {
     /// animating List layout, scroll resets or the shared artwork markers.
     private func panels(isCompact: Bool) -> some View {
         ZStack {
-            LyricsPanel(isActive: panel == .lyrics && router.isNowPlayingPresented) { hidden in
+            LyricsPanel(isCompact: isCompact, isActive: panel == .lyrics && router.isNowPlayingPresented) { hidden in
                 if isCompact { lyricsControlsHidden = hidden }
             }
             .padding(.top, isCompact ? (metadataHeight + 16) : 0)
@@ -410,7 +439,7 @@ struct NowPlayingView: View {
                 currentHeaderHeight: max(64, metadataHeight),
                 metadataEntranceDelay: panelsEnteringFromCover ? 0.16 : 0,
                 onShowCover: { selectPanel(nil) }
-            ) { titleRow(isCompact: true) }
+            ) { titleRow(isCompact: true).playerMarqueeVisible(panel == .queue) }
             .padding(.horizontal, isCompact ? 30 : 12)
             .modifier(PlayerPageContent(
                 isVisible: isCompact || panel == .queue,
@@ -556,14 +585,15 @@ private struct ArtistMenu: View {
                         }
                     }
                 } label: {
-                    MarqueeText(text: subtitle)
+                    MarqueeText(text: subtitle, layerColor: .white.opacity(0.65))
                         .foregroundStyle(.white.opacity(0.65))
                         .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
+                .appButtonMenu()
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)
             } else {
-                MarqueeText(text: subtitle)
+                MarqueeText(text: subtitle, layerColor: .white.opacity(0.65))
                     .foregroundStyle(.white.opacity(0.65))
             }
         }
@@ -659,29 +689,4 @@ private struct DevicesButton: View {
             .help(t("settings.crossDevice.title"))
         }
     }
-}
-
-// MARK: - Background
-
-/// One opaque fill for every player page and pinned header. Blending the
-/// colors before drawing avoids translucent layers and conditional insertion
-/// transitions exposing the dark theme underneath.
-struct NowPlayingBackground: View {
-    @Environment(\.nowPlayingPalette) private var palette
-    @Environment(SettingsStore.self) private var settings
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        WithPerceptionTracking {
-            let appearance = settings.settings.appearance
-            let base = appearance.darkTheme.palette.background
-            let cover = (palette?.average ?? palette?.colors.first).map(Color.init) ?? base
-            base.appMix(with: cover, by: min(max(appearance.nowPlayingColorIntensity, 0), 1))
-                .animation(reduceMotion ? .linear(duration: 0.15) : .smooth(duration: 0.6), value: palette)
-        }
-    }
-}
-
-extension EnvironmentValues {
-    @Entry var nowPlayingPalette: ArtworkPalette?
 }

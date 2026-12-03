@@ -91,7 +91,8 @@ export class DesktopQueueEngine {
 
   get hasPrevious(): boolean {
     if (this.playedUserQueueHistory.length > 0) return true;
-    if (this.isInUserQueue) return true;
+    if (this.isInUserQueue)
+      return Boolean(this.contextSongs[this.currentIndex]);
     return this.currentIndex > 0;
   }
 
@@ -279,7 +280,11 @@ export class DesktopQueueEngine {
       const userQueueRemaining = this.isInUserQueue
         ? this.userQueue.length - 1
         : this.userQueue.length;
-      if (userQueueRemaining > 0) {
+      const resumesCurrentContext =
+        this.isInUserQueue &&
+        this.userQueue.length === 1 &&
+        isValidIndex(this.currentIndex, this.contextSongs);
+      if (userQueueRemaining > 0 || resumesCurrentContext) {
         await this.#advanceToNext("ended");
         return;
       }
@@ -299,7 +304,7 @@ export class DesktopQueueEngine {
   }
 
   async skipToPrevious(currentTime = 0): Promise<void> {
-    if (currentTime > PREVIOUS_SEEK_THRESHOLD_SECONDS) {
+    if (currentTime > PREVIOUS_SEEK_THRESHOLD_SECONDS || !this.hasPrevious) {
       const song = this.currentSong;
       if (song) {
         await this.delegate?.queueEngineSeekToStart(this, song);
@@ -393,7 +398,12 @@ export class DesktopQueueEngine {
       }
 
       this.isInUserQueue = false;
-      if (this.currentIndex < this.contextSongs.length - 1) {
+      const resumesCurrentContext =
+        reason === "ended" && this.loopState === "one";
+      if (
+        !resumesCurrentContext &&
+        this.currentIndex < this.contextSongs.length - 1
+      ) {
         this.currentIndex += 1;
       } else if (this.loopState === "all") {
         this.#wrapToStart();

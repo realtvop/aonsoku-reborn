@@ -177,6 +177,7 @@ struct NativeCachedAudioFileMetadata: Codable {
 public enum AudioServiceEvent: Sendable {
     case playbackStateChanged(AudioPlaybackSnapshot.State, requestId: String?)
     case progress(currentTime: Double, duration: Double, bufferedTime: Double, requestId: String?)
+    case playbackClockChanged
     case durationChanged(Double, requestId: String?)
     case bufferingChanged(Bool, requestId: String?)
     case ended(reason: String, requestId: String?)

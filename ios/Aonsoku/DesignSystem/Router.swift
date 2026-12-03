@@ -9,7 +9,6 @@ enum AppTab: Hashable {
     case artists
     case songs
     case albums
-    case favorites
     case genres
     case radios
     case downloads
@@ -23,13 +22,72 @@ enum AppTab: Hashable {
         switch self {
         case .home, .library, .search: nil
         case .artists: .artists
-        case .songs: .songs(SongListQuery())
+        case .songs: .songs(SongListPreference.load(preferences))
         case .albums: .albums(AlbumListPreference.load(preferences))
-        case .favorites: .favorites
         case .genres: .genres
         case .radios: .radios
         case .downloads: .downloads
         case let .playlist(id): .playlist(id: id)
+        }
+    }
+}
+
+/// How the signed-in interface keeps its navigation stacks.
+enum NavigationStyle {
+    /// One stack per tab, with Now Playing and the account sheet presented
+    /// over them (iOS).
+    case tabs
+    /// One stack per sidebar section, with Now Playing presented over them
+    /// and Settings in a window of its own (macOS).
+    case sidebar
+}
+
+/// A destination in the Mac sidebar. Each section keeps a stack of its own.
+enum SidebarSection: Hashable {
+    case home
+    case search
+    case albums
+    case artists
+    case songs
+    case genres
+    case radios
+    case downloads
+    /// The page of every playlist, first in the sidebar's playlist list.
+    case playlists
+    /// One of the user's playlists, from the sidebar's playlist list.
+    case playlist(id: String)
+
+    /// A stable text form, for restoring the selection.
+    var storageKey: String {
+        switch self {
+        case .home: "home"
+        case .search: "search"
+        case .albums: "albums"
+        case .artists: "artists"
+        case .songs: "songs"
+        case .genres: "genres"
+        case .radios: "radios"
+        case .downloads: "downloads"
+        case .playlists: "playlists"
+        case let .playlist(id): "playlist:\(id)"
+        }
+    }
+
+    init?(storageKey: String) {
+        let parts = storageKey.split(separator: ":", maxSplits: 1).map(String.init)
+        switch parts.first {
+        case "home": self = .home
+        case "search": self = .search
+        case "albums": self = .albums
+        case "artists": self = .artists
+        case "songs": self = .songs
+        case "favorites": self = .playlist(id: Playlist.favoritesID)
+        case "genres": self = .genres
+        case "radios": self = .radios
+        case "downloads": self = .downloads
+        case "playlists": self = .playlists
+        case "playlist" where parts.count == 2: self = .playlist(id: parts[1])
+        default: return nil
         }
     }
 }
@@ -40,11 +98,10 @@ enum AppRoute: Hashable {
     case album(id: String, preview: Album?)
     case artist(id: String, name: String)
     case playlist(id: String)
-    case albums(AlbumListFilter)
+    case albums(AlbumListQuery)
     case songs(SongListQuery)
     case artists
     case playlists
-    case favorites
     case genres
     case radios
     case downloads
@@ -59,11 +116,19 @@ enum AppRoute: Hashable {
     var sidebarDestination: AppTab? {
         switch self {
         case .artists: .artists
-        case .favorites: .favorites
         case .genres: .genres
         case .radios: .radios
         case .downloads: .downloads
         default: nil
+        }
+    }
+
+    /// Whether both routes show the same page, whatever preview they carry.
+    func showsSamePage(as other: AppRoute) -> Bool {
+        switch (self, other) {
+        case let (.album(id, _), .album(otherId, _)): id == otherId
+        case let (.artist(id, _), .artist(otherId, _)): id == otherId
+        default: self == other
         }
     }
 }
@@ -97,16 +162,15 @@ enum GlobalSheet: Identifiable {
 
 /// Pages of the account sheet's settings.
 enum SettingsPage: Hashable {
+    case general
     case server
     case appearance
     case language
     case playback
     case lyrics
-    case content
     case storage
     case cacheManager
     case crossDevice
-    case privacy
     case about
 }
 
@@ -121,6 +185,12 @@ struct PlaylistSongRemoval: Equatable {
 @MainActor
 @Perceptible
 final class Router {
+    let style: NavigationStyle
+
+    init(style: NavigationStyle = .tabs) {
+        self.style = style
+    }
+
     /// What is presented over the tabs. Sheets and alerts attach to the
     /// topmost layer, because a view that already presents cannot present
     /// again.
@@ -142,6 +212,32 @@ final class Router {
     var isNowPlayingPresented = false
     var isAccountPresented = false
     var sheet: GlobalSheet?
+    /// The search field's text.
+    var searchText = ""
+    /// The last search's results, which Search shows again when it opens.
+    @PerceptionIgnored var lastSearch: (query: String, results: SearchResults)?
+    /// Counts searches submitted with Return, which skip the typing pause.
+    private(set) var searchSubmissions = 0
+    /// Counts requests to put the cursor in the search field (Find).
+    private(set) var searchFocusRequests = 0
+    @PerceptionIgnored private var takenSearchFocusRequests = 0
+
+    // Sidebar navigation (`style == .sidebar`).
+    var section: SidebarSection = .home
+    private(set) var sectionPaths: [SidebarSection: [AppRoute]] = [:]
+    /// The pages Back left in each section, the next one last, for Forward.
+    private(set) var sectionForwardPaths: [SidebarSection: [AppRoute]] = [:]
+    #if os(macOS)
+    @PerceptionIgnored weak var sidebarPushObserver: (any MacSidebarPushObserver)?
+    #endif
+    /// The settings page a Settings window shows when opened for a specific page.
+    var settingsPage: SettingsPage?
+    /// Incremented each time `openSettings(_:)` targets a specific page.
+    private(set) var settingsNavigationID = 0
+    /// Opens Settings in a window of its own instead of the account sheet.
+    @PerceptionIgnored var settingsWindowOpener: (() -> Void)?
+    /// Opens the macOS About window instead of the Settings window.
+    @PerceptionIgnored var aboutWindowOpener: (() -> Void)?
     /// A playlist waiting for the user to confirm its deletion.
     var playlistPendingDeletion: Playlist?
     var playlistSongRemoval: PlaylistSongRemoval?
@@ -170,13 +266,23 @@ final class Router {
 
     var currentPath: [AppRoute] { path(for: selectedTab) }
 
-    /// Opens `route`, closing anything presented.
+    /// Opens `route` on the selected tab or section, closing what is presented
+    /// over it.
     func navigate(to route: AppRoute, sidebarDestination: AppTab? = nil) {
         sheet = nil
-        isNowPlayingPresented = false
         isAccountPresented = false
-        if openSidebarDestination(sidebarDestination ?? route.sidebarDestination, from: selectedTab) { return }
-        paths[selectedTab, default: []].append(route)
+        isNowPlayingPresented = false
+        switch style {
+        case .tabs:
+            if openSidebarDestination(sidebarDestination ?? route.sidebarDestination, from: selectedTab) { return }
+            paths[selectedTab, default: []].append(route)
+        case .sidebar:
+            let path = sectionPaths[section] ?? []
+            // The page on top is only uncovered: pushed again, Back would
+            // show it twice.
+            if let top = path.last, top.showsSamePage(as: route) { return }
+            setSectionPath(path + [route], for: section)
+        }
     }
 
     private struct SidebarReturnOrigin {
@@ -203,6 +309,99 @@ final class Router {
         activate(origin.tab)
     }
 
+    // MARK: Sidebar
+
+    /// The stack for the selected sidebar section.
+    var sectionPath: Binding<[AppRoute]> { sectionPath(for: section) }
+
+    /// The stack of `section`, for the stack that shows it. SwiftUI also
+    /// empties the path of a stack it takes down, which must not count as
+    /// popping the selected section's.
+    func sectionPath(for section: SidebarSection) -> Binding<[AppRoute]> {
+        Binding(
+            get: { self.sectionPaths[section] ?? [] },
+            set: { path in
+                guard section == self.section else { return }
+                self.setSectionPath(path, for: section)
+            }
+        )
+    }
+
+    private func setSectionPath(_ path: [AppRoute], for section: SidebarSection) {
+        let previous = sectionPaths[section] ?? []
+        guard path != previous else { return }
+        #if os(macOS)
+        if path.count > previous.count, path.starts(with: previous) {
+            sidebarPushObserver?.sidebarWillPush(in: section, from: previous)
+        }
+        #endif
+        sectionPaths[section] = path
+        // Opening another page, or a pop the stack made itself, starts a new
+        // history, as in a browser.
+        if sectionForwardPaths[section] != nil { sectionForwardPaths[section] = nil }
+    }
+
+    var canGoBack: Bool { !(sectionPaths[section] ?? []).isEmpty }
+
+    func goBack() {
+        guard var path = sectionPaths[section], let route = path.popLast() else { return }
+        let forward = sectionForwardPaths[section] ?? []
+        sectionPaths[section] = path
+        sectionForwardPaths[section] = forward + [route]
+    }
+
+    var canGoForward: Bool { !(sectionForwardPaths[section] ?? []).isEmpty }
+
+    /// Opens the page Back left, again.
+    func goForward() {
+        guard var forward = sectionForwardPaths[section], let route = forward.popLast() else { return }
+        setSectionPath((sectionPaths[section] ?? []) + [route], for: section)
+        sectionForwardPaths[section] = forward
+    }
+
+    /// Selects `section` at its root, as the iPad's sidebar does: the pages
+    /// of the section left and of the one selected are closed. (SwiftUI closes
+    /// them too when a sidebar's selection changes, a moment later, so a page
+    /// cannot be pushed along with it.) Selecting the selected one returns it
+    /// to its root.
+    func select(section: SidebarSection) {
+        guard section != self.section else { return popToRoot() }
+        sectionPaths[self.section] = nil
+        sectionPaths[section] = nil
+        sectionForwardPaths[self.section] = nil
+        sectionForwardPaths[section] = nil
+        self.section = section
+    }
+
+    /// Returns the selected section to its root page.
+    func popToRoot() {
+        guard canGoBack else { return }
+        sectionPaths[section] = []
+        sectionForwardPaths[section] = nil
+    }
+
+    // MARK: Search
+
+    /// Searches for the field's text at once.
+    func submitSearch() {
+        searchSubmissions += 1
+    }
+
+    /// Opens Search and asks for the cursor in its field (Find).
+    func focusSearch() {
+        sheet = nil
+        isNowPlayingPresented = false
+        select(section: .search)
+        searchFocusRequests += 1
+    }
+
+    /// True once per request, for the field that takes the cursor.
+    func takeSearchFocusRequest() -> Bool {
+        guard takenSearchFocusRequests != searchFocusRequests else { return false }
+        takenSearchFocusRequests = searchFocusRequests
+        return true
+    }
+
     func presentNowPlaying() {
         sheet = nil
         isAccountPresented = false
@@ -213,9 +412,21 @@ final class Router {
         self.sheet = sheet
     }
 
-    /// Opens the account sheet, at `page` when given.
+    /// Opens the account sheet, or the Settings / About window, at `page` when given.
     func openSettings(_ page: SettingsPage? = nil) {
         sheet = nil
+        if page == .about, let aboutWindowOpener {
+            aboutWindowOpener()
+            return
+        }
+        if let settingsWindowOpener {
+            if let page {
+                settingsPage = page
+                settingsNavigationID += 1
+            }
+            settingsWindowOpener()
+            return
+        }
         isNowPlayingPresented = false
         accountPath = page.map { [$0] } ?? []
         isAccountPresented = true
@@ -247,6 +458,18 @@ final class Router {
         if case let .playlist(id) = selectedTab, isRemoved(.playlist(id: id)) {
             paths.removeValue(forKey: selectedTab)
             select(.home)
+        }
+        for (key, path) in sectionPaths {
+            if let index = path.firstIndex(where: isRemoved) {
+                sectionPaths[key] = Array(path[..<index])
+                sectionForwardPaths[key] = nil
+            }
+        }
+        // Forward stops before a removed page; the next page is last.
+        for (key, forward) in sectionForwardPaths {
+            if let index = forward.lastIndex(where: isRemoved) {
+                sectionForwardPaths[key] = Array(forward[(index + 1)...])
+            }
         }
     }
 
@@ -291,6 +514,11 @@ final class Router {
         accountPath.removeAll()
         selectedTab = .home
         lastLibraryTab = .albums
+        searchText = ""
+        lastSearch = nil
+        sectionPaths.removeAll()
+        sectionForwardPaths.removeAll()
+        section = .home
     }
 }
 
@@ -298,10 +526,11 @@ final class Router {
 
 extension View {
     /// Registers the shared routes on a navigation stack.
-    func appDestinations(in tab: AppTab) -> some View {
+    func appDestinations(in tab: AppTab = .home) -> some View {
         navigationDestination(for: AppRoute.self) { route in
             RouteView(route: route)
                 .padPlayerBarInset()
+                .appStackPage()
                 .environment(\.padPageDestination, PadPageDestination(tab: tab, route: route))
         }
     }
@@ -325,16 +554,14 @@ struct RouteView: View {
                 ArtistDetailView(artistId: id, name: name)
             case let .playlist(id):
                 PlaylistDetailView(playlistId: id)
-            case let .albums(filter):
-                AlbumsListView(filter: filter)
+            case let .albums(query):
+                AlbumsListView(query: query)
             case let .songs(query):
                 SongsListView(query: query)
             case .artists:
                 ArtistsListView()
             case .playlists:
                 PlaylistsListView()
-            case .favorites:
-                FavoritesView()
             case .genres:
                 GenresView()
             case .radios:

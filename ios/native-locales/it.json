@@ -18,7 +18,16 @@
     },
     "sort": {
       "label": "Ordina",
-      "order": "Ordine"
+      "aToZ": "A–Z",
+      "zToA": "Z–A",
+      "newestFirst": "Prima i più recenti",
+      "oldestFirst": "Prima i meno recenti",
+      "recentlyChanged": "Modificate di recente"
+    },
+    "library": {
+      "layout": "Layout",
+      "grid": "Griglia",
+      "index": "Indice alfabetico"
     },
     "songs": {
       "empty": "Nessun brano"
@@ -27,10 +36,14 @@
       "empty": "Nessun artista",
       "search": "Cerca artisti…"
     },
+    "album": {
+      "moreFromArtist": "Altro di {{name}}"
+    },
     "artist": {
       "latestRelease": "Ultima uscita"
     },
     "favorites": {
+      "playlistTitle": "Brani preferiti",
       "noAlbums": "Ancora nessun album preferito",
       "noArtists": "Ancora nessun artista preferito"
     },
@@ -74,6 +87,155 @@
       },
       "erase": "Cancella e continua",
       "keep": "Mantieni libreria"
+    },
+    "mac": {
+      "navigation": {
+        "forward": "Avanti"
+      },
+      "account": {
+        "menu": "Account",
+        "refreshStatus": "Aggiorna stato",
+        "signOut": "Esci…"
+      },
+      "login": {
+        "passwordPlaceholder": "La tua password"
+      },
+      "sidebar": {
+        "edit": "Modifica",
+        "done": "Fine",
+        "allPlaylists": "Tutte le playlist"
+      },
+      "player": {
+        "showNowPlaying": "Mostra In riproduzione",
+        "hideNowPlaying": "Nascondi In riproduzione",
+        "airPlay": "AirPlay and Outputs"
+      },
+      "queue": {
+        "removeFromHistory": "Remove from History"
+      },
+      "menu": {
+        "about": "Informazioni su Aonsoku",
+        "newPlaylist": "Nuova playlist",
+        "seekForward": "Avanti di 10 secondi",
+        "seekBackward": "Indietro di 10 secondi",
+        "increaseVolume": "Alza il volume",
+        "decreaseVolume": "Abbassa il volume",
+        "repeatOff": "Disattivato",
+        "repeatAll": "Tutti",
+        "repeatOne": "Uno",
+        "goToCurrentSong": "Vai al brano attuale",
+        "sleepTimer": "Timer di spegnimento",
+        "sleepTimerMinutes": "{{count}} minuti",
+        "sleepTimerEndOfSong": "Fine del brano attuale",
+        "sleepTimerCancel": "Annulla timer",
+        "settings": "Impostazioni…",
+        "website": "Aonsoku su GitHub",
+        "debug": "Native Player Debug…"
+      },
+      "debug": {
+        "title": "Native Player Debug",
+        "playback": "Playback",
+        "info": "Info",
+        "logs": "Logs",
+        "nowPlaying": "Now Playing",
+        "track": "Track",
+        "time": "Time",
+        "buffered": "Buffered",
+        "mode": "Mode",
+        "context": "Context Queue",
+        "idle": "Nothing playing",
+        "buffer": "Buffer",
+        "status": "Status",
+        "recovery": "Recovery",
+        "connection": "Connection",
+        "user": "User",
+        "auth": "Authentication",
+        "serverType": "Server Type",
+        "noCredentials": "No credentials",
+        "system": "System",
+        "memory": "Memory",
+        "version": "Version",
+        "sources": "Sources",
+        "filter": "Filter",
+        "copy": "Copy",
+        "level": "Level",
+        "source": "Source",
+        "message": "Message"
+      },
+      "desktopImport": {
+        "title": "Import downloads from Aonsoku Desktop…",
+        "footer": "Copies the songs you downloaded in Aonsoku Desktop so they also play offline here. Aonsoku Desktop's own files are only read and are never changed or removed.",
+        "scanning": "Looking for downloads…",
+        "preparing": "Preparing…",
+        "found_one": "{{count}} downloaded song · {{size}}",
+        "found_other": "{{count}} downloaded songs · {{size}}",
+        "upToDate": "All of them are already on this Mac.",
+        "newCount_one": "{{count}} is not on this Mac yet.",
+        "newCount_other": "{{count}} are not on this Mac yet.",
+        "skipped_one": "{{count}} entry can't be imported.",
+        "skipped_other": "{{count}} entries can't be imported.",
+        "import": "Import",
+        "checkAgain": "Check Again",
+        "tryAgain": "Try Again",
+        "choose": "Choose Folder…",
+        "chooseMessage": "Choose Aonsoku Desktop's data folder. It is usually named Aonsoku, in Library ▸ Application Support.",
+        "choosePrompt": "Choose",
+        "unreadable": "Aonsoku can't open Aonsoku Desktop's folder. Choose it to import its downloads.",
+        "empty": "No downloaded songs were found in this folder.",
+        "progress": "{{completed}} of {{total}} songs · {{size}}",
+        "result": {
+          "imported_one": "Imported {{count}} song.",
+          "imported_other": "Imported {{count}} songs.",
+          "alreadyHere_one": "{{count}} song was already on this Mac.",
+          "alreadyHere_other": "{{count}} songs were already on this Mac.",
+          "failed_one": "{{count}} song couldn't be imported.",
+          "failed_other": "{{count}} songs couldn't be imported.",
+          "diskFull": "The disk is full.",
+          "cancelled": "Import cancelled.",
+          "nothing": "There was nothing to import."
+        },
+        "error": {
+          "unavailable": "Importing downloads isn't available on this device.",
+          "sameFolder": "That folder holds this app's own downloads. Choose Aonsoku Desktop's folder instead.",
+          "space": "Not enough free space: {{needed}} needed, {{available}} available.",
+          "storage": "Aonsoku can't use its own storage right now."
+        }
+      },
+      "desktopMigration": {
+        "title": "Trasferire i dati da Aonsoku Desktop?",
+        "message": "Su questo Mac ci sono dati di Aonsoku Desktop. Copiali per riprendere da dove avevi lasciato senza doverti collegare di nuovo. I dati originali di Aonsoku Desktop non verranno modificati.",
+        "account": "Account e server",
+        "settings": "Impostazioni, elementi fissati e scelta dei testi",
+        "playback": "Coda, posizione e cronologia di riproduzione",
+        "downloads": "Brani scaricati",
+        "keychain": "La voce «Aonsoku Safe Storage» nel tuo portachiavi protegge questi dati. macOS ti chiederà la password di accesso a questo Mac. Scegli «Consenti».",
+        "notNow": "Non ora",
+        "migrate": "Trasferisci",
+        "entry": "Trasferisci i dati da Aonsoku Desktop…",
+        "copying": "Copia dei tuoi dati…",
+        "copyingDownloads": "Copia dei brani scaricati…",
+        "copyingDownloadsMessage": "Tutti gli altri dati sono già qui. La copia dei brani scaricati può continuare mentre ascolti la musica.",
+        "continueInBackground": "Continua in background",
+        "failed": "Nessun dato trasferito",
+        "signInManually": "Collegati manualmente",
+        "finished": "Trasferimento completato",
+        "done": "Fine",
+        "result": {
+          "account": "Accesso a {{server}} effettuato come {{username}}",
+          "queue_one": "{{count}} brano in coda",
+          "queue_other": "{{count}} brani in coda",
+          "history_one": "{{count}} brano nella cronologia di riproduzione",
+          "history_other": "{{count}} brani nella cronologia di riproduzione",
+          "pinned_one": "{{count}} elemento fissato",
+          "pinned_other": "{{count}} elementi fissati",
+          "downloadsLater": "Puoi importare i brani scaricati in seguito in Impostazioni ▸ {{page}}."
+        },
+        "error": {
+          "keychain": "macOS non ha consentito ad Aonsoku di leggere «Aonsoku Safe Storage» nel tuo portachiavi. Riprova e scegli «Consenti» oppure collegati manualmente.",
+          "unreadable": "Aonsoku non ha potuto leggere i dati di Aonsoku Desktop. Puoi collegarti manualmente.",
+          "storage": "Aonsoku non ha potuto salvare i dati. Riprova o collegati manualmente."
+        }
+      }
     }
   }
 }

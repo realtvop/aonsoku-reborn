@@ -70,6 +70,8 @@ interface DataTableProps<TData, TValue> {
   hasNextPage?: boolean;
   scrollToIndex?: boolean;
   currentSongIndex?: number;
+  sortRows?: boolean;
+  pinFirstRow?: boolean;
 }
 
 export function DataTableList<TData, TValue>({
@@ -87,6 +89,8 @@ export function DataTableList<TData, TValue>({
   hasNextPage,
   scrollToIndex = false,
   currentSongIndex,
+  sortRows = false,
+  pinFirstRow = false,
 }: DataTableProps<TData, TValue>) {
   const newColumns = useMemo(() => {
     return columns.filter((column) => {
@@ -124,7 +128,7 @@ export function DataTableList<TData, TValue>({
       onSortingChange: setSorting,
       getSortedRowModel: getSortedRowModel(),
       onRowSelectionChange: setRowSelection,
-      enableSorting: false,
+      enableSorting: sortRows,
       sortingFns: {
         customSortFn: <T extends { original: Record<string, string> }>(
           rowA: T,
@@ -141,6 +145,7 @@ export function DataTableList<TData, TValue>({
         columnFilters: columnSearch,
         sorting,
         rowSelection,
+        rowPinning: { top: pinFirstRow ? ["0"] : [] },
       },
     }),
     [
@@ -152,6 +157,8 @@ export function DataTableList<TData, TValue>({
       columnSearch,
       sorting,
       rowSelection,
+      sortRows,
+      pinFirstRow,
     ],
   );
 
@@ -161,7 +168,9 @@ export function DataTableList<TData, TValue>({
     tableRef.current = table;
   }, [table]);
 
-  const { rows } = table.getRowModel();
+  const rows = pinFirstRow
+    ? [...table.getTopRows(), ...table.getCenterRows()]
+    : table.getRowModel().rows;
 
   const estimateSize = useCallback(() => 56, []);
 
