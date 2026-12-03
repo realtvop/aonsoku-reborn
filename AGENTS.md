@@ -636,19 +636,21 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   section back to the root (`MacSidebarReclick`), as in Apple Music.
   The bottom bar has the library sync's progress and `MacAccountBar`, the
   account, whose menu has the server ping, Sync Now, Settings and Sign Out.
-  The window uses full-size content and a transparent windowed toolbar, with
-  the top scroll edge effect hidden so rows stay visible behind it. In native
-  full screen, `MacSplitViewChrome` gives each AppKit column the windowed toolbar's
-  top clearance. `MacToolbarBand` draws the app controls there. The empty compact
-  native toolbar stays registered for the system's hover reveal.
-  `padSidebarPageHeading` (`MacPageHeading` in `Mac/Shell/MacSharedChrome`) puts
-  Home's large heading below the toolbar so it scrolls with the page. Other
-  navigation titles use the small leading style, including titles revealed by
-  scrolling a detail header out of view. Windowed pages use `appStackPage`'s
-  `Spacer` to keep their toolbar actions at the trailing end and
-  `windowToolbarLabelStyle(fixed: .iconOnly)` to keep the same height.
-  `appFilterField` is a field
-  at the toolbar's trailing end, cleared by Esc; Search has the iPad's full-width
+  The window uses `.windowStyle(.hiddenTitleBar)` with `fullSizeContentView`, a
+  hidden title, no `NSToolbar`, and a transparent windowed titlebar, with the
+  top scroll edge effect hidden on both columns so rows stay visible behind it.
+  `MacSplitViewChrome` keeps a consistent `52pt` transparent top safe area on
+  both AppKit split columns in both windowed and full-screen modes; in native
+  full screen, macOS reveals its default slim empty title bar on hover.
+  `MacStackPage`, `MacPageToolbar`, and `MacFilterField` share a single unified
+  SwiftUI transparent top bar (`MacTopBarOverlay` + `MacWindowDragStrip`)
+  across windowed and full-screen modes, using `PreferenceKey` for leading
+  inline title and trailing width coordination. Only Home shows a large heading
+  below the safe area (rendered natively inside `HomeView`'s scroll view so it
+  scrolls smoothly through the transparent safe area); other pages and
+  scroll-revealed detail headers show left-aligned small titles beside Back (or
+  at the leading page margin) in the top bar. `appFilterField` is a capsule
+  at the top bar's trailing end, cleared by Esc; Search has the iPad's full-width
   field over its page, also cleared by Esc, which ⌘F focuses (`Router.focusSearch`,
   taken once through `takeSearchFocusRequest`). Its page sits in a stack under the
   bar, or swapping the genres for the results would rebuild the field and drop

@@ -369,9 +369,8 @@ extension View {
 
     /// A field that narrows what the page lists: a navigation drawer that
     /// collapses on scroll, a full-width field pinned in a regular-width iPad
-    /// window, or one in a Mac window's toolbar, which steps aside with the
-    /// page's actions. Apply it outside the page's toolbar so full-screen
-    /// actions can leave room for the field.
+    /// window, or a capsule at the trailing end of the Mac window's top bar.
+    /// Apply it outside the page's toolbar so actions leave room for the field.
     @ViewBuilder
     func appFilterField(_ isEnabled: Bool = true, text: Binding<String>, prompt: String) -> some View {
         if isEnabled {
@@ -481,15 +480,14 @@ extension View {
         #endif
     }
 
-    /// A page's actions, in the navigation bar or a Mac window's toolbar. That
-    /// toolbar stays above Now Playing, which covers the page they belong to,
-    /// so they step aside while it is open.
-    func appPageToolbar<Items: ToolbarContent, FullScreenItems: View>(
+    /// A page's actions, in the navigation bar or a Mac window's top bar. They
+    /// step aside while Now Playing covers the page.
+    func appPageToolbar<Items: ToolbarContent, MacItems: View>(
         @ToolbarContentBuilder _ items: @escaping () -> Items,
-        @ViewBuilder fullScreenItems: @escaping () -> FullScreenItems
+        @ViewBuilder macItems: @escaping () -> MacItems
     ) -> some View {
         #if os(macOS)
-        modifier(MacPageToolbar(items: items, fullScreenItems: fullScreenItems))
+        modifier(MacPageToolbar(items: macItems))
         #else
         toolbar(content: items)
         #endif
@@ -498,7 +496,7 @@ extension View {
     func appPageAction<Item: View>(@ViewBuilder _ item: @escaping () -> Item) -> some View {
         appPageToolbar {
             ToolbarItem(placement: .appTrailing, content: item)
-        } fullScreenItems: {
+        } macItems: {
             item()
         }
     }

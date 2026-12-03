@@ -53,7 +53,7 @@ private struct LibraryToolbar<Items: View>: ViewModifier {
                 ToolbarItem(placement: .appTrailing) {
                     LibraryMenu(isFiltered: isFiltered, items: menu)
                 }
-            } fullScreenItems: {
+            } macItems: {
                 HStack(spacing: 8) {
                     if let shownPlayback {
                         playButton(shownPlayback)

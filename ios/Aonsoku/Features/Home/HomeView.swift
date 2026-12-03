@@ -19,45 +19,56 @@ struct HomeView: View {
     var body: some View {
         WithPerceptionTracking {
             AppPageScroll {
-                LazyVStack(alignment: .leading, spacing: Layout.sectionSpacing) {
-                    OtherDevicesSection()
-                    Group {
-                        if !home.hasCarousel, isLoading {
-                            HomeSkeleton(showCarousel: true, shelfCount: 0)
-                        } else if !home.carousel.isEmpty {
-                            FeaturedCarousel(albums: home.carousel)
-                        }
-                        if !pinned.resolved.isEmpty {
-                            VStack(alignment: .leading, spacing: 12) {
-                                SectionHeader(title: t("home.pinned"))
-                                    .pageMargins()
-                                HomeShelf(items: pinned.resolved) { content in
-                                    WithPerceptionTracking {
-                                        switch content {
-                                        case let .album(album):
-                                            AlbumTile(album: album)
-                                        case let .playlist(playlist):
-                                            PlaylistTile(playlist: playlist)
+                VStack(alignment: .leading, spacing: 0) {
+                    #if os(macOS)
+                    Text(t("sidebar.home"))
+                        .displayFont(.largeTitle)
+                        .lineLimit(1)
+                        .pageMargins()
+                        .padding(.top, 4)
+                        .padding(.bottom, 14)
+                        .accessibilityAddTraits(.isHeader)
+                    #endif
+                    LazyVStack(alignment: .leading, spacing: Layout.sectionSpacing) {
+                        OtherDevicesSection()
+                        Group {
+                            if !home.hasCarousel, isLoading {
+                                HomeSkeleton(showCarousel: true, shelfCount: 0)
+                            } else if !home.carousel.isEmpty {
+                                FeaturedCarousel(albums: home.carousel)
+                            }
+                            if !pinned.resolved.isEmpty {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    SectionHeader(title: t("home.pinned"))
+                                        .pageMargins()
+                                    HomeShelf(items: pinned.resolved) { content in
+                                        WithPerceptionTracking {
+                                            switch content {
+                                            case let .album(album):
+                                                AlbumTile(album: album)
+                                            case let .playlist(playlist):
+                                                PlaylistTile(playlist: playlist)
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
-                        ForEach(HomeSection.allCases) { section in
-                            WithPerceptionTracking {
-                                let albums = home.albums(in: section)
-                                if home.sections[section] == nil, isLoading {
-                                    HomeSkeleton(showCarousel: false, shelfCount: 1)
-                                } else if !albums.isEmpty {
-                                    VStack(alignment: .leading, spacing: 12) {
-                                        SectionHeader(
-                                            title: t(section.titleKey),
-                                            route: .albums(AlbumListQuery(filter: section.listFilter))
-                                        )
-                                        .pageMargins()
-                                        HomeShelf(items: albums) { album in
-                                            WithPerceptionTracking {
-                                                AlbumTile(album: album)
+                            ForEach(HomeSection.allCases) { section in
+                                WithPerceptionTracking {
+                                    let albums = home.albums(in: section)
+                                    if home.sections[section] == nil, isLoading {
+                                        HomeSkeleton(showCarousel: false, shelfCount: 1)
+                                    } else if !albums.isEmpty {
+                                        VStack(alignment: .leading, spacing: 12) {
+                                            SectionHeader(
+                                                title: t(section.titleKey),
+                                                route: .albums(AlbumListQuery(filter: section.listFilter))
+                                            )
+                                            .pageMargins()
+                                            HomeShelf(items: albums) { album in
+                                                WithPerceptionTracking {
+                                                    AlbumTile(album: album)
+                                                }
                                             }
                                         }
                                     }
@@ -65,8 +76,10 @@ struct HomeView: View {
                             }
                         }
                     }
+                    #if !os(macOS)
+                    .padding(.top, 8)
+                    #endif
                 }
-                .padding(.top, 8)
                 .padding(.bottom, 24)
             }
             .padSidebarPageHeading(t("sidebar.home"))

@@ -57,6 +57,7 @@ struct MacSidebar: View {
             }
             .listStyle(.sidebar)
             .appHideScrollEdgeEffects(for: .top)
+            .overlay(alignment: .top) { MacTopBarOverlay { MacWindowDragStrip() } }
             .tint(nil)
             .background { MacSidebarReclick { router.popToRoot() }.allowsHitTesting(false) }
             .appSafeAreaBar(edge: .bottom) {

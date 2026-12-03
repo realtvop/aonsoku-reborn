@@ -46,9 +46,7 @@ struct AonsokuMacApp: App {
             MacAppRoot(app: app, router: router, presentation: presentation)
         }
         .defaultSize(width: 1200, height: 780)
-        .windowToolbarStyle(.unified)
-        // Labels would make the toolbar, where pages draw their headings, taller.
-        .windowToolbarLabelStyle(fixed: .iconOnly)
+        .windowStyle(.hiddenTitleBar)
         .commands {
             MacCommands(app: app, router: router, presentation: presentation, state: commandState)
         }
@@ -100,50 +98,57 @@ private struct MacAppRoot: View {
 
     @Environment(\.openWindow) private var openWindow
     @State private var isFullScreen = false
-    @State private var toolbarHeight = MacToolbarLayout.height
     @State private var windowReference = MainWindowReference()
 
     var body: some View {
         WithPerceptionTracking {
             RootView { MacMainView() }
                 .frame(minWidth: 860, minHeight: 560)
-                .windowToolbarFullScreenVisibility(.onHover)
                 .macDesktopMigration()
                 .themeRoot()
                 .toastHost(app)
                 .background {
                     HostWindowReader { window in
                         windowReference.window = window
-                        configureChrome(window)
+                        let fullScreen = window.styleMask.contains(.fullScreen)
+                        configureChrome(window, isFullScreen: fullScreen)
                         // Saved in the user's defaults, so the frame comes
                         // back even when the system does not restore windows.
                         if window.frameAutosaveName.isEmpty {
                             window.setFrameAutosaveName("AonsokuMainWindow")
                         }
-                        if window.styleMask.contains(.fullScreen), !isFullScreen {
+                        if fullScreen != isFullScreen {
                             Task { @MainActor in isFullScreen = window.styleMask.contains(.fullScreen) }
                         }
                     }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) {
                     guard let window = mainWindow(from: $0) else { return }
-                    let height = window.frame.height - window.contentLayoutRect.maxY
-                    if height > 0 { toolbarHeight = height }
+                    isFullScreen = true
+                    configureChrome(window, isFullScreen: true)
                 }
-                .onReceive(
-                    NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)
-                        .merge(with: NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification))
-                ) {
+                .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) {
                     guard let window = mainWindow(from: $0) else { return }
-                    isFullScreen = window.styleMask.contains(.fullScreen)
-                    configureChrome(window)
+                    isFullScreen = true
+                    configureChrome(window, isFullScreen: true)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: NSWindow.willExitFullScreenNotification)) {
+                    guard let window = mainWindow(from: $0) else { return }
+                    isFullScreen = false
+                    configureChrome(window, isFullScreen: false)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) {
+                    guard let window = mainWindow(from: $0) else { return }
+                    let fullScreen = window.styleMask.contains(.fullScreen)
+                    isFullScreen = fullScreen
+                    configureChrome(window, isFullScreen: fullScreen)
                 }
                 .onAppear {
                     // The Dock brings the window back after it was closed.
                     MacAppDelegate.openMainWindow = { openWindow(id: MacWindowID.main) }
                     router.aboutWindowOpener = { openWindow(id: MacWindowID.about) }
                 }
-                .environment(\.macFullScreenToolbarHeight, isFullScreen ? toolbarHeight : nil)
+                .environment(\.macWindowFullScreen, isFullScreen)
                 .environment(presentation)
                 .appEnvironment(app, router: router)
         }
@@ -155,19 +160,25 @@ private struct MacAppRoot: View {
         return window
     }
 
-    private func configureChrome(_ window: NSWindow) {
-        let fullScreen = window.styleMask.contains(.fullScreen)
+    private func configureChrome(_ window: NSWindow, isFullScreen: Bool) {
         if !window.styleMask.contains(.fullSizeContentView) {
             window.styleMask.insert(.fullSizeContentView)
         }
-        if window.titleVisibility != .hidden { window.titleVisibility = .hidden }
-        let transparent = !fullScreen
+        if window.titleVisibility != .hidden {
+            window.titleVisibility = .hidden
+        }
+        // Transparent in windowed mode; in native full screen macOS hosts the
+        // slim empty hover title bar in its own overlay strip with system fill.
+        let transparent = !isFullScreen
         if window.titlebarAppearsTransparent != transparent {
             window.titlebarAppearsTransparent = transparent
         }
-        let style: NSWindow.ToolbarStyle = fullScreen ? .unifiedCompact : .unified
-        if window.toolbarStyle != style { window.toolbarStyle = style }
-        if window.titlebarSeparatorStyle != .none { window.titlebarSeparatorStyle = .none }
+        if window.titlebarSeparatorStyle != .none {
+            window.titlebarSeparatorStyle = .none
+        }
+        if window.toolbar != nil {
+            window.toolbar = nil
+        }
     }
 }
 

@@ -4,7 +4,7 @@ import Perception
 import SwiftUI
 
 /// The signed-in Mac window, laid out as a landscape iPad: the sidebar, each
-/// section's own navigation stack with Back in the toolbar, and
+/// section's own navigation stack with Back in the transparent top bar, and
 /// the player bar floating over the content, which opens into the
 /// full-window player.
 struct MacMainView: View {
@@ -13,7 +13,7 @@ struct MacMainView: View {
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(PinnedHomeStore.self) private var pinned
     @Environment(\.openSettings) private var openSettings
-    @Environment(\.macFullScreenToolbarHeight) private var fullScreenToolbarHeight
+    @Environment(\.macWindowFullScreen) private var isWindowFullScreen
 
     @AppStorage("mac.sidebar.section") private var storedSection = SidebarSection.home.storageKey
     @State private var chrome = PadNavigationChromeState()
@@ -27,13 +27,18 @@ struct MacMainView: View {
                     placement.windowChanged(to: frame, in: presentation)
                 }
                 .nowPlayingPresentation(presentation)
-                .overlay(alignment: .topLeading) {
-                    if fullScreenToolbarHeight != nil, isCovered {
-                        MacToolbarBand(alignment: .leading) { _ in
-                            MacCloseNowPlayingButton()
-                                .labelStyle(.iconOnly)
-                                .appGlassButtonStyle()
-                                .padding(.leading, 12)
+                .overlay(alignment: .top) {
+                    if isCovered {
+                        MacTopBarOverlay {
+                            HStack(spacing: 0) {
+                                MacCloseNowPlayingButton()
+                                    .macTopBarControlStyle()
+                                    .padding(
+                                        .leading,
+                                        isWindowFullScreen ? MacToolbarLayout.leadingMargin : MacToolbarLayout.windowControlsClearance
+                                    )
+                                MacWindowDragStrip()
+                            }
                         }
                     }
                 }
@@ -59,9 +64,6 @@ struct MacMainView: View {
 
     private var splitView: some View {
         WithPerceptionTracking {
-            // The window's toolbar stays above the full-window player.
-            let isCovered = router.isNowPlayingPresented
-            let canGoBack = router.canGoBack
             NavigationSplitView(columnVisibility: .constant(.all)) {
                 MacSidebar()
                     // The column only takes the width when it is set last.
@@ -78,72 +80,50 @@ struct MacMainView: View {
                                 .allowsHitTesting(false)
                                 .accessibilityHidden(true)
                         }
-                        .overlay(alignment: .topLeading) {
-                            if fullScreenToolbarHeight != nil, !isCovered, canGoBack {
-                                MacToolbarBand(alignment: .leading) { _ in
-                                    MacBackButton()
-                                        .labelStyle(.iconOnly)
-                                        .appGlassButtonStyle()
-                                        .padding(.leading, 12)
-                                }
-                            }
-                        }
                         .id(router.section)
                 }
                 .background {
-                    MacSplitViewChrome(fullScreenTopInset: fullScreenToolbarHeight ?? 0)
+                    MacSplitViewChrome(topSafeArea: MacToolbarLayout.height)
                         .allowsHitTesting(false)
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { leading in
                     placement.columnMoved(to: leading, in: presentation)
                 }
             }
-            .toolbar {
-                if fullScreenToolbarHeight != nil {
-                    // Keep a native toolbar for AppKit's hover reveal.
-                    ToolbarItem(placement: .navigation) {
-                        Spacer(minLength: 0)
-                            .frame(width: 1, height: 1)
-                            .accessibilityHidden(true)
-                    }
-                } else {
-                    if isCovered {
-                        ToolbarItem(placement: .navigation) { MacCloseNowPlayingButton() }
-                            .appHideSharedBackground()
-                    } else if canGoBack {
-                        ToolbarItem(placement: .navigation) { MacBackButton() }
-                    }
-                }
-            }
-            .toolbar(removing: .title)
-            .toolbarBackgroundVisibility(fullScreenToolbarHeight == nil ? .hidden : .automatic, for: .windowToolbar)
+            .toolbar(.hidden, for: .windowToolbar)
         }
     }
 }
 
-/// Keeps the sidebar open and gives both native columns full-screen top clearance.
+/// Keeps the sidebar open and gives both native columns consistent transparent
+/// top safe area in both windowed and full-screen modes.
 private struct MacSplitViewChrome: NSViewRepresentable {
-    let fullScreenTopInset: CGFloat
+    let topSafeArea: CGFloat
 
     func makeNSView(context: Context) -> SplitViewReader { SplitViewReader() }
 
     func updateNSView(_ view: SplitViewReader, context: Context) {
-        view.fullScreenTopInset = fullScreenTopInset
+        view.topSafeArea = topSafeArea
         view.updateColumns()
     }
 
     static func dismantleNSView(_ view: SplitViewReader, coordinator: ()) {
-        view.restoreTopInsets()
+        view.detach()
     }
 
     final class SplitViewReader: NSView {
-        var fullScreenTopInset: CGFloat = 0
+        var topSafeArea: CGFloat = 0
         private weak var lockedItem: NSSplitViewItem?
         private var observations: [NSKeyValueObservation] = []
+        private var safeAreaObservations: [ObjectIdentifier: NSKeyValueObservation] = [:]
+        private var windowObservers: [NSObjectProtocol] = []
+        private weak var observedWindow: NSWindow?
+        private var isUpdatingInsets = false
         private let originalTopInsets = NSMapTable<NSView, NSNumber>.weakToStrongObjects()
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            observeWindowNotifications()
             updateColumns()
             // A new window's split view is set up after this view arrives.
             DispatchQueue.main.async { [weak self] in self?.updateColumns() }
@@ -156,8 +136,18 @@ private struct MacSplitViewChrome: NSViewRepresentable {
 
         func updateColumns() {
             guard window != nil, let controller = splitController() else { return }
-            for item in controller.splitViewItems where item.viewController.isViewLoaded {
-                updateTopInset(of: item.viewController.view)
+            for item in controller.splitViewItems {
+                if item.titlebarSeparatorStyle != .none {
+                    item.titlebarSeparatorStyle = .none
+                }
+                if !item.allowsFullHeightLayout {
+                    item.allowsFullHeightLayout = true
+                }
+                if item.viewController.isViewLoaded {
+                    let view = item.viewController.view
+                    observeSafeArea(of: view)
+                    updateTopInset(of: view)
+                }
             }
             guard let sidebar = controller.splitViewItems.first(where: { $0.behavior == .sidebar }) else { return }
             Self.lock(sidebar)
@@ -172,32 +162,83 @@ private struct MacSplitViewChrome: NSViewRepresentable {
             ]
         }
 
+        func detach() {
+            restoreTopInsets()
+            observations.removeAll()
+            safeAreaObservations.removeAll()
+            removeWindowObservers()
+        }
+
+        private func observeWindowNotifications() {
+            guard observedWindow !== window else { return }
+            removeWindowObservers()
+            observedWindow = window
+            guard let window else { return }
+            let center = NotificationCenter.default
+            let names: [Notification.Name] = [
+                NSWindow.willEnterFullScreenNotification,
+                NSWindow.didEnterFullScreenNotification,
+                NSWindow.willExitFullScreenNotification,
+                NSWindow.didExitFullScreenNotification,
+            ]
+            windowObservers = names.map { name in
+                center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        self?.updateColumns()
+                    }
+                }
+            }
+        }
+
+        private func removeWindowObservers() {
+            let center = NotificationCenter.default
+            for observer in windowObservers {
+                center.removeObserver(observer)
+            }
+            windowObservers.removeAll()
+            observedWindow = nil
+        }
+
+        private func observeSafeArea(of view: NSView) {
+            let key = ObjectIdentifier(view)
+            guard safeAreaObservations[key] == nil else { return }
+            safeAreaObservations[key] = view.observe(\.safeAreaInsets) { [weak self] observed, _ in
+                MainActor.assumeIsolated {
+                    self?.updateTopInset(of: observed)
+                }
+            }
+        }
+
         func restoreTopInsets() {
-            fullScreenTopInset = 0
+            topSafeArea = 0
             for view in originalTopInsets.keyEnumerator().allObjects.compactMap({ $0 as? NSView }) {
                 updateTopInset(of: view)
             }
         }
 
         private func updateTopInset(of view: NSView) {
+            guard !isUpdatingInsets else { return }
+            isUpdatingInsets = true
+            defer { isUpdatingInsets = false }
+
             var insets = view.additionalSafeAreaInsets
             let originalTop = originalTopInsets.object(forKey: view)
-            let top: CGFloat
-            if fullScreenTopInset > 0 {
+            let target: CGFloat
+            if topSafeArea > 0 {
                 if originalTop == nil {
                     originalTopInsets.setObject(NSNumber(value: Double(insets.top)), forKey: view)
                 }
                 let original = originalTop.map { CGFloat($0.doubleValue) } ?? insets.top
                 let inherited = max(0, view.safeAreaInsets.top - insets.top)
-                top = max(original, fullScreenTopInset - inherited)
+                target = max(original, topSafeArea - inherited)
             } else if let originalTop {
-                top = CGFloat(originalTop.doubleValue)
+                target = CGFloat(originalTop.doubleValue)
                 originalTopInsets.removeObject(forKey: view)
             } else {
                 return
             }
-            if insets.top != top {
-                insets.top = top
+            if abs(insets.top - target) > 0.5 {
+                insets.top = target
                 view.additionalSafeAreaInsets = insets
             }
         }
@@ -333,7 +374,7 @@ private struct MacSectionRoot: View {
     }
 }
 
-/// Returns from the full-window player, whose grabber sits below the toolbar.
+/// Returns from the full-window player, whose grabber sits below the top bar.
 /// It is drawn as the controls of that player, which is dark in every theme.
 private struct MacCloseNowPlayingButton: View {
     @Environment(Router.self) private var router
@@ -349,24 +390,6 @@ private struct MacCloseNowPlayingButton: View {
             }
             .help(label)
             .environment(\.colorScheme, .dark)
-        }
-    }
-}
-
-/// Returns to the previous page in the selected section.
-private struct MacBackButton: View {
-    @Environment(Router.self) private var router
-    @Environment(Localizer.self) private var t
-
-    var body: some View {
-        WithPerceptionTracking {
-            let label = t("navigation.back")
-            Button {
-                router.goBack()
-            } label: {
-                Label(label, systemImage: "chevron.backward")
-            }
-            .help(label)
         }
     }
 }
