@@ -216,9 +216,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   modifiers on all systems; custom ShapeStyle conformance is limited to iOS 17+.
   Keep new screens on the `ThemeColor`, `displayFont` and `ThemedForm`
   tokens rather than system grays and fonts.
-  Album and playlist tracks use native plain `List` rows so `SongRow`'s
-  leading swipe actions can queue a song next or last. A full leading swipe
-  queues it next. On iPadOS 26+,
+  Album and playlist tracks use native plain `List` rows. On iOS and iPadOS,
+  `SongRow`'s leading swipe actions queue a song next or last, and a full
+  leading swipe queues it next. On iPadOS 26+,
   `AppList` leaves one point of clearance at each horizontal safe-area edge
   with an inset. This keeps SwiftUI's backing collection view inside the
   content column beside a docked sidebar, so native `.swipeActions` reveal
