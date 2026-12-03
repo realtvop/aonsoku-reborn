@@ -191,6 +191,14 @@ public final class PlayerStore {
     public var currentSong: Song? { remoteNowPlaying.map(\.song) ?? localSong }
     public var isPlaying: Bool { remoteNowPlaying?.isPlaying ?? localIsPlaying }
     public var clock: PlaybackClock { remoteNowPlaying?.clock ?? localClock }
+
+    /// Reads the audible position directly when placing a newly visible playback view.
+    public func samplePlaybackPosition() -> TimeInterval {
+        if let remote = remoteNowPlaying { return remote.clock.position() }
+        updateLocalClock(force: true)
+        return localClock.position()
+    }
+
     public var queue: PlayerQueue { remoteNowPlaying?.queue ?? localQueue }
     public var isShuffleActive: Bool { remoteNowPlaying?.isShuffleActive ?? localShuffle }
     public var repeatMode: AudioRepeatMode { remoteNowPlaying?.repeatMode ?? localRepeatMode }

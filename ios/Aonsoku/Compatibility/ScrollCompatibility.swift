@@ -300,7 +300,9 @@ typealias AppScrollView = UIScrollView
 extension UIScrollView {
     /// The offset from the content's own top, below the insets.
     var appOffsetY: CGFloat { contentOffset.y + adjustedContentInset.top }
-    var appContentHeight: CGFloat { contentSize.height }
+    var appMaximumOffsetY: CGFloat {
+        max(0, contentSize.height + adjustedContentInset.top + adjustedContentInset.bottom - bounds.height)
+    }
 
     func appScroll(toOffsetY y: CGFloat) {
         setContentOffset(CGPoint(x: 0, y: y - adjustedContentInset.top), animated: false)
@@ -311,7 +313,9 @@ typealias AppScrollView = NSScrollView
 
 extension NSScrollView {
     var appOffsetY: CGFloat { contentView.bounds.minY + contentInsets.top }
-    var appContentHeight: CGFloat { documentView?.frame.height ?? 0 }
+    var appMaximumOffsetY: CGFloat {
+        max(0, (documentView?.frame.height ?? 0) + contentInsets.top + contentInsets.bottom - contentView.bounds.height)
+    }
 
     func appScroll(toOffsetY y: CGFloat) {
         contentView.scroll(to: CGPoint(x: contentView.bounds.minX, y: y - contentInsets.top))
