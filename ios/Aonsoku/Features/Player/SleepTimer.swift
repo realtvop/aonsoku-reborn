@@ -6,39 +6,53 @@ import SwiftUI
 struct SleepTimerMenu<Label: View>: View {
     @ViewBuilder let label: Label
 
+    var body: some View {
+        Menu {
+            SleepTimerMenuItems()
+        } label: {
+            label
+        }
+    }
+}
+
+struct SleepTimerMenuItems: View {
+    var showsPresetTitle = true
+    var dismiss: () -> Void = {}
+
     @Environment(PlayerStore.self) private var player
     @Environment(Localizer.self) private var t
 
     var body: some View {
         WithPerceptionTracking {
-            Menu {
-                if player.sleepTimer.isActive {
-                    Button(role: .destructive) {
-                        player.cancelSleepTimer()
-                    } label: {
-                        SwiftUI.Label(t("player.sleepTimer.cancel"), systemImage: "xmark.circle")
-                    }
+            if player.sleepTimer.isActive {
+                Button(role: .destructive) {
+                    dismiss()
+                    player.cancelSleepTimer()
+                } label: {
+                    Label(t("player.sleepTimer.cancel"), systemImage: "xmark.circle")
                 }
-                Section(t("player.sleepTimer.title")) {
-                    ForEach(SleepTimerState.presetMinutes, id: \.self) { minutes in
-                        WithPerceptionTracking {
-                            Button(t("player.sleepTimer.minutes", ["count": String(minutes)])) {
-                                player.setSleepTimer(minutes: minutes)
-                            }
-                        }
-                    }
-                    Button {
-                        player.setSleepTimerEndOfTrack()
-                    } label: {
-                        if player.sleepTimer == .endOfTrack {
-                            SwiftUI.Label(t("player.sleepTimer.endOfTrack"), systemImage: "checkmark")
-                        } else {
-                            Text(t("player.sleepTimer.endOfTrack"))
+            }
+            Section {
+                ForEach(SleepTimerState.presetMinutes, id: \.self) { minutes in
+                    WithPerceptionTracking {
+                        Button(t("player.sleepTimer.minutes", ["count": String(minutes)])) {
+                            dismiss()
+                            player.setSleepTimer(minutes: minutes)
                         }
                     }
                 }
-            } label: {
-                label
+                Button {
+                    dismiss()
+                    player.setSleepTimerEndOfTrack()
+                } label: {
+                    if player.sleepTimer == .endOfTrack {
+                        Label(t("player.sleepTimer.endOfTrack"), systemImage: "checkmark")
+                    } else {
+                        Text(t("player.sleepTimer.endOfTrack"))
+                    }
+                }
+            } header: {
+                if showsPresetTitle { Text(t("player.sleepTimer.title")) }
             }
         }
     }

@@ -392,9 +392,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   including the glass, shared artwork, and playback controls. Its preview is a
   compact artwork and metadata card. The separately hosted card receives the
   app environment explicitly so it can read playback data and cached artwork.
-  The iPad bar anchors the More button's menu above its capsule and keeps its
-  glass in place. On iPadOS, the presentation host dims the compact artwork and
-  shows a Now Playing expansion icon on mouse, trackpad or Apple Pencil hover.
+  The iPad bar's More button opens a menu in the `NowPlayingPresentation`
+  overlay. The button anchors its horizontal position and the capsule's top
+  edge sets its lower limit. The menu scrolls when its content exceeds the
+  space above the bar. On iPadOS, the presentation host dims the compact
+  artwork and shows a Now Playing expansion icon on mouse, trackpad or Apple
+  Pencil hover.
   Each navigation stack overlays a layout-only `PadPlayerBarSlot` for
   window-frame measurement only, while each page inside `NavigationStack` (tab root and pushed
   destinations) applies `padPlayerBarInset()` (`safeAreaBar` on iOS 26+,

@@ -123,6 +123,7 @@ struct PlayerArtworkSlot: View {
 private struct NowPlayingPresentation: ViewModifier {
     #if os(iOS)
     @Environment(AppModel.self) private var app
+    @Environment(\.scenePhase) private var scenePhase
     #endif
     @Environment(Router.self) private var router
     @Environment(PlayerStore.self) private var player
@@ -139,6 +140,7 @@ private struct NowPlayingPresentation: ViewModifier {
     @State private var viewportCornerRadius: CGFloat = 0
     @State private var playerWindowGeometry: PlayerWindowGeometry?
     @State private var transitionProgress: CGFloat = 0
+    @State private var isPadBarMenuPresented = false
     #endif
 
     private struct ArtworkTransition {
@@ -150,8 +152,8 @@ private struct NowPlayingPresentation: ViewModifier {
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             content
-                .allowsHitTesting(!router.isNowPlayingPresented)
-                .accessibilityHidden(router.isNowPlayingPresented)
+                .allowsHitTesting(!blocksPageInteraction)
+                .accessibilityHidden(blocksPageInteraction)
                 .overlay {
                     WithPerceptionTracking {
                         GeometryReader { proxy in
@@ -172,8 +174,9 @@ private struct NowPlayingPresentation: ViewModifier {
                                 .environment(\.nowPlayingPalette, palette)
                                 #if os(iOS)
                                 .opacity(router.isNowPlayingPresented || presentation.accessory != nil ? 1 : 0)
-                                #endif
-                                #if os(iOS)
+                                .appOnChange(of: canShowPadBarMenu) { _, canShow in
+                                    if !canShow { isPadBarMenuPresented = false }
+                                }
                                 .appOnChange(of: viewport.usesWindowGeometry) { _, usesWindowGeometry in
                                     if let window = playerWindowGeometry {
                                         NativeLogger.shared.debug(
@@ -206,6 +209,14 @@ private struct NowPlayingPresentation: ViewModifier {
                 .environment(presentation)
                 .artworkPalette(coverArtId, into: $palette)
         }
+    }
+
+    private var blocksPageInteraction: Bool {
+        #if os(iOS)
+        return router.isNowPlayingPresented || (isPadBarMenuPresented && canShowPadBarMenu)
+        #else
+        return router.isNowPlayingPresented
+        #endif
     }
 
     #if os(macOS)
@@ -262,6 +273,7 @@ private struct NowPlayingPresentation: ViewModifier {
         let surface = isExpanded ? full.offsetBy(dx: 0, dy: presentation.dragOffset) : pill
         let radius = isExpanded ? expandedRadius : pill.height / 2
         let shape = PlayerSurfaceShape(frame: surface, cornerRadius: radius)
+        let showsPadBarMenu = isPadBarMenuPresented && canShowPadBarMenu
         return ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
                 NowPlayingBackground()
@@ -305,7 +317,8 @@ private struct NowPlayingPresentation: ViewModifier {
         ))
         .contentShape(shape)
         // Let the sidebar and page receive touches while the bar is covered.
-        .allowsHitTesting(!isBarCovered)
+        .allowsHitTesting(!isBarCovered && !showsPadBarMenu)
+        .accessibilityHidden(showsPadBarMenu)
         .playerDismissGesture(
             presentation: presentation,
             isEnabled: router.isNowPlayingPresented && router.sheet == nil
@@ -326,6 +339,27 @@ private struct NowPlayingPresentation: ViewModifier {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
+        .overlayPreferenceValue(PadPlayerMoreAnchor.self) { anchor in
+            if showsPadBarMenu, let anchor {
+                GeometryReader { geometry in
+                    PadPlayerMoreMenu(
+                        viewportWidth: geometry.size.width,
+                        barTop: pill.minY,
+                        buttonCenterX: geometry[anchor].midX,
+                        insets: playerViewport(in: proxy).insets
+                    ) {
+                        isPadBarMenuPresented = false
+                    }
+                }
+            }
+        }
+    }
+
+    private var canShowPadBarMenu: Bool {
+        guard let accessory = presentation.accessory else { return false }
+        return accessory.style == .bar && !accessory.isCovered && !isExpanded
+            && artworkTransition == nil && !router.isNowPlayingPresented && router.sheet == nil
+            && player.hasMedia && scenePhase == .active
     }
 
     private func surfaceMenu(for accessory: PlayerAccessoryLayout) -> PlayerSurfaceMenu.Items? {
@@ -362,7 +396,9 @@ private struct NowPlayingPresentation: ViewModifier {
                     #if os(macOS)
                     PadPlayerBar(layout: layout, allowsHover: allowsBarHover(accessory), hover: $barHover)
                     #else
-                    PadPlayerBar(layout: layout)
+                    PadPlayerBar(layout: layout) {
+                        if canShowPadBarMenu { isPadBarMenuPresented = true }
+                    }
                     #endif
                 }
                 .frame(width: layout.width, height: PadPlayerBarLayout.height)
