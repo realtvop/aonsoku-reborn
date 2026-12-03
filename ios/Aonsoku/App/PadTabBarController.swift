@@ -758,7 +758,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             if let nav = controller as? UINavigationController, nav.navigationBar === bar {
                 return nav
             }
-            return controller.children.lazy.compactMap { navigationController(for: bar, in: $0) }.first
+            return controller.children.lazy.compactMap { self.navigationController(for: bar, in: $0) }.first
         }
 
         private func reclaimLibraryToolbarSpace(
