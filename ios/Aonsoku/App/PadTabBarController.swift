@@ -85,6 +85,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private var transformedChromeViews: [WeakViewBox] = []
         private var appliedHomeScrollOffset: CGFloat = 0
         private var pendingSyncTask: Task<Void, Never>?
+        private var pendingCurrentPageRestoreTask: Task<Void, Never>?
+        private var isForcingCurrentPageRestore = false
         private var isSynchronizing = false
         private var sidebarTitleBand: ClosedRange<CGFloat>?
         private weak var observedNavigationBar: UINavigationBar?
@@ -352,6 +354,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
         }
 
         private func restoreCurrentPageHost() {
+            pendingCurrentPageRestoreTask?.cancel()
+            pendingCurrentPageRestoreTask = nil
             if let page = currentPageHost, let host = hosts[page] {
                 mount(host.content, in: host.container)
             }
@@ -490,6 +494,12 @@ struct PadTabBarController: UIViewControllerRepresentable {
             return view.subviews.lazy.compactMap { self.navigationBar(in: $0) }.first
         }
 
+        private func navigationController(in controller: UIViewController?) -> UINavigationController? {
+            guard let controller else { return nil }
+            if let nav = controller as? UINavigationController { return nav }
+            return controller.children.lazy.compactMap { self.navigationController(in: $0) }.first
+        }
+
         private func visibleSelection(_ selection: AppTab, in controller: UITabBarController) -> AppTab {
             if isCompact(in: controller) && selection.isSidebarOnly { return .library }
             if let category = LibraryCategory(selection), libraryLayout.isHidden(category) {
@@ -513,6 +523,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
             let selectedTab: UITab?
             if !showSidebar, !compact, page == selection, page == configuration.selectedTab,
                let title = configuration.currentPageTitle {
+                pendingCurrentPageRestoreTask?.cancel()
+                pendingCurrentPageRestoreTask = nil
                 if currentPageTab.title != title { currentPageTab.title = title }
                 if currentPageTab.isHidden { currentPageTab.isHidden = false }
                 if currentPageHost != page {
@@ -520,6 +532,11 @@ struct PadTabBarController: UIViewControllerRepresentable {
                     mount(host(for: page).content, in: currentPageContainer)
                     currentPageHost = page
                 }
+                selectedTab = currentPageTab
+            } else if !showSidebar, !compact, !isForcingCurrentPageRestore, currentPageHost == page,
+                      let nav = navigationController(in: hosts[page]?.content),
+                      nav.transitionCoordinator != nil || nav.viewControllers.count > 1 {
+                waitForCurrentPagePop(in: nav, controller: controller)
                 selectedTab = currentPageTab
             } else {
                 restoreCurrentPageHost()
@@ -545,6 +562,57 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 let hide = isUserHidden(previousSidebarTab) || (!showSidebar && lastSidebarTab === previousSidebarTab)
                 if previousSidebarTab.isHidden != hide { previousSidebarTab.isHidden = hide }
             }
+        }
+
+        /// Wait for the hosted navigation stack's pop transition (such as a zoom
+        /// dismissal) to finish before reparenting the host back to its root tab.
+        private func waitForCurrentPagePop(in nav: UINavigationController, controller: UITabBarController) {
+            if let coordinator = nav.transitionCoordinator {
+                pendingCurrentPageRestoreTask?.cancel()
+                pendingCurrentPageRestoreTask = nil
+                coordinator.animate(alongsideTransition: nil) { [weak self, weak controller] _ in
+                    Task { @MainActor [weak self, weak controller] in
+                        guard let self, let controller else { return }
+                        self.scheduleSynchronize(in: controller)
+                    }
+                }
+                return
+            }
+            guard pendingCurrentPageRestoreTask == nil else { return }
+            pendingCurrentPageRestoreTask = Task { @MainActor [weak self, weak nav, weak controller] in
+                defer { self?.pendingCurrentPageRestoreTask = nil }
+                // Give the separately hosted NavigationStack a few frames to start
+                // popping before falling back to a direct restore.
+                for _ in 0..<20 {
+                    try? await Task.sleep(for: .milliseconds(16))
+                    guard !Task.isCancelled, let self, let controller else { return }
+                    guard let nav else {
+                        self.scheduleSynchronize(in: controller)
+                        return
+                    }
+                    if let coordinator = nav.transitionCoordinator {
+                        coordinator.animate(alongsideTransition: nil) { [weak self, weak controller] _ in
+                            Task { @MainActor [weak self, weak controller] in
+                                guard let self, let controller else { return }
+                                self.scheduleSynchronize(in: controller)
+                            }
+                        }
+                        return
+                    }
+                    if nav.viewControllers.count <= 1 {
+                        self.scheduleSynchronize(in: controller)
+                        return
+                    }
+                }
+                guard !Task.isCancelled, let self, let controller else { return }
+                self.forceRestoreCurrentPage(in: controller)
+            }
+        }
+
+        private func forceRestoreCurrentPage(in controller: UITabBarController) {
+            isForcingCurrentPageRestore = true
+            defer { isForcingCurrentPageRestore = false }
+            synchronizeFromUIKit(in: controller, animatedHomeChrome: false)
         }
 
         private func publishSidebarStateAfterUpdate(in controller: UITabBarController) {
