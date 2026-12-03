@@ -145,13 +145,14 @@ private struct PadListNavigationChrome: ViewModifier {
     let displayMode: AppTitleDisplayMode
     let navigationBarVisibility: Visibility
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
+    @Environment(\.padPageDestination) private var destination
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
             let isPadRegular = chrome?.isPadRegular == true
             content
                 .navigationTitle(title)
-                .appTitleDisplayMode(isPadRegular ? .inline : displayMode)
+                .appTitleDisplayMode(isPadRegular || destination != nil ? .inline : displayMode)
                 .toolbar(navigationBarVisibility, for: .navigationBar)
                 .padTransparentNavigationChrome(suppressesTitle: isPadRegular)
         }
@@ -166,6 +167,7 @@ private struct PadSidebarPageHeading: ViewModifier {
     @Environment(\.themeContext) private var theme
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
     @Environment(Router.self) private var router: Router?
+    @Environment(\.padPageDestination) private var destination
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var scrollDistance: CGFloat = 0
 
@@ -193,9 +195,9 @@ private struct PadSidebarPageHeading: ViewModifier {
 
     private func heading(band: ClosedRange<CGFloat>?) -> some View {
         WithPerceptionTracking {
-            let hasBackButton = router.map {
-                !$0.currentPath.isEmpty || $0.canReturnFromSidebarTab($0.selectedTab)
-            } ?? false
+            let usesInlineTitle = destination != nil || router.map {
+                $0.canReturnFromSidebarTab($0.selectedTab)
+            } == true
             GeometryReader { geometry in
                 let frame = geometry.frame(in: .global)
                 let height = band.map { $0.upperBound - $0.lowerBound } ?? 54
@@ -205,14 +207,14 @@ private struct PadSidebarPageHeading: ViewModifier {
                 let leadingInset = max(0, geometry.safeAreaInsets.leading - frame.minX)
                 let trailingPadding = 72 + CGFloat(trailingItems - 1) * 56
                 ZStack(alignment: .topLeading) {
-                    if keepsTitle, scrollDistance > 0 {
+                    if usesInlineTitle || keepsTitle, scrollDistance > 0 {
                         fade
                             .frame(height: frame.minY + top + height + pinnedBarHeight)
                             .padding(.leading, leadingInset)
                             .offset(y: -frame.minY)
                             .opacity(min(1, scrollDistance / height))
                     }
-                    if scrollDistance < height {
+                    if !usesInlineTitle, scrollDistance < height {
                         Text(title)
                             .displayFont(.largeTitle)
                             .lineLimit(2)
@@ -221,14 +223,14 @@ private struct PadSidebarPageHeading: ViewModifier {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .frame(height: height, alignment: .leading)
                             .pageMargins()
-                            .padding(.leading, leadingInset + (hasBackButton ? 52 : 0))
+                            .padding(.leading, leadingInset)
                             .padding(.trailing, trailingPadding)
                             .offset(y: -scrollDistance)
                             .frame(height: height, alignment: .topLeading)
                             .clipped()
                             .offset(y: top + titleOffset)
                             .accessibilityAddTraits(.isHeader)
-                    } else if keepsTitle {
+                    } else if usesInlineTitle || keepsTitle {
                         Text(title)
                             .displayFont(.inline)
                             .lineLimit(1)

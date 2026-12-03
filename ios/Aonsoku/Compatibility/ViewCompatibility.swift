@@ -474,10 +474,11 @@ extension EnvironmentValues {
 private struct AppNavigationSubtitle: ViewModifier {
     let subtitle: String
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
+    @Environment(\.padPageDestination) private var destination
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
-            let visibleSubtitle = chrome?.hidesPageTitleBar == true ? "" : subtitle
+            let visibleSubtitle = chrome?.hidesPageTitleBar == true || destination != nil ? "" : subtitle
             if #available(iOS 26, *) {
                 content.navigationSubtitle(visibleSubtitle)
             } else {

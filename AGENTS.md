@@ -311,6 +311,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `padSidebarPageHeading` leaves room for `trailingItems` groups of buttons. With
   `keepsTitle`, as on every library list, a small centered title follows, over a
   fade of the page color behind the title and its pinned field or picker.
+  A list opened from another page uses the small title from the start.
   Library lists have a `libraryToolbar` (`DesignSystem/LibraryToolbar.swift`): a
   menu with the page's layout (`CollectionLayoutPicker`), orders
   (`SortMenuItem`, which turns the current order round when it is chosen again),
@@ -637,11 +638,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   account, whose menu has the server ping, Sync Now, Settings and Sign Out.
   The unified window toolbar stands in for the iPad's navigation bar.
   `padSidebarPageHeading` (`MacPageHeading` in `Mac/Shell/MacSharedChrome`) draws
-  a page's large title in the toolbar's 52-point band, after its leading items,
-  and lets it scroll away, or makes it a small title on a page with `keepsTitle`,
-  over a fade of the page color, which the system's edge effect does not give
-  it. SwiftUI content there gets no clicks and stays under
-  the toolbar's items. The toolbar's own title is removed, a `Spacer` item of each
+  large root headings below the transparent toolbar so they scroll with the
+  page. Lists with `keepsTitle` show a small centered title in the toolbar after
+  the heading scrolls away. Pushed lists start with that small title and Back.
+  The toolbar's own title is removed, a `Spacer` item of each
   page (`appStackPage`; one in the split view's toolbar is an empty button once the
   window reopens) keeps its items at the trailing end, and the toolbar can be
   neither hidden nor labeled (no `ToolbarCommands`,

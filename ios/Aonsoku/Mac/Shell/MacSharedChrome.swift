@@ -186,17 +186,15 @@ extension View {
     func padPageTitle(_ title: String?) -> some View { self }
 }
 
-/// A page's large title between the toolbar's items, where the iPad draws it
-/// beside its sidebar. It scrolls away with the page, or stays as a small title
-/// on a page that keeps it.
+/// Root headings scroll below the toolbar. Pushed pages use the same small
+/// toolbar title as a root page whose heading has scrolled out of view.
 private struct MacPageHeading: ViewModifier {
     let title: String
     let trailingItems: Int
     let keepsTitle: Bool
 
-    @Environment(Router.self) private var router
+    @Environment(\.padPageDestination) private var destination
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.themeContext) private var theme
     @Environment(\.pageSubtitle) private var pageSubtitle
     @State private var scrollDistance: CGFloat = 0
 
@@ -210,100 +208,81 @@ private struct MacPageHeading: ViewModifier {
     private static let trailingItemWidth: CGFloat = 48
 
     func body(content: Content) -> some View {
+        if #available(macOS 26, *) {
+            page(content)
+        } else {
+            // The older toolbar's background would cover the inline title.
+            page(content).toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        }
+    }
+
+    private func page(_ content: Content) -> some View {
         WithPerceptionTracking {
-            let page = content
-                .appOnScrollGeometryChange(for: CGFloat.self) { geometry in
-                    min(max(0, geometry.contentOffset.y + geometry.contentInsets.top), 120)
-                } action: { _, distance in
-                    scrollDistance = distance
-                }
-                .overlay(alignment: .topLeading) { heading }
-            if #available(macOS 26, *) {
-                page
+            if destination != nil {
+                content.overlay(alignment: .topLeading) { inlineHeading(hasBackButton: true) }
             } else {
-                // The older toolbar's background would cover the heading.
-                page.toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+                content
+                    .contentMargins(.top, Self.toolbarHeight, for: .scrollContent)
+                    .appOnScrollGeometryChange(for: CGFloat.self) { geometry in
+                        min(max(0, geometry.contentOffset.y + geometry.contentInsets.top), Self.toolbarHeight)
+                    } action: { _, distance in
+                        scrollDistance = distance
+                    }
+                    .overlay(alignment: .topLeading) {
+                        if scrollDistance < Self.toolbarHeight {
+                            largeHeading
+                        } else if keepsTitle {
+                            inlineHeading(hasBackButton: false)
+                        }
+                    }
             }
         }
     }
 
-    private var heading: some View {
-        GeometryReader { geometry in
-            WithPerceptionTracking {
-                let frame = geometry.frame(in: .global)
-                let height = Self.toolbarHeight
-                ZStack(alignment: .topLeading) {
-                    // The system's edge effect leaves a kept title on bare
-                    // artwork, so it gets the fade on macOS 26 too.
-                    if scrollDistance > 0, keepsTitle || !Self.fadesUnderToolbar {
-                        let page = ThemeColor.page.color(in: theme.palette)
-                        LinearGradient(
-                            stops: [
-                                Gradient.Stop(color: page.opacity(0.95), location: 0),
-                                Gradient.Stop(color: page.opacity(0.85), location: 0.6),
-                                Gradient.Stop(color: page.opacity(0), location: 1),
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .frame(height: height)
-                        .opacity(min(1, scrollDistance / height))
-                        .accessibilityHidden(true)
-                    }
-                    let leadingPadding = leading(columnLeading: frame.minX) - frame.minX
-                    let trailingPadding = Self.filterFieldWidth + CGFloat(trailingItems) * Self.trailingItemWidth
-                    if scrollDistance < height {
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(title)
-                                .displayFont(.largeTitle)
-                                .lineLimit(2)
-                                .minimumScaleFactor(0.5)
-                                .multilineTextAlignment(.leading)
-                            if !pageSubtitle.isEmpty {
-                                Text(pageSubtitle)
-                                    .font(.title3)
-                                    .themeForeground(.mutedForeground)
-                                    .lineLimit(1)
-                                    .fixedSize()
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .frame(height: height, alignment: .leading)
-                        .padding(.leading, leadingPadding)
-                        .padding(.trailing, trailingPadding)
-                        .offset(y: -scrollDistance)
-                        .frame(height: height, alignment: .topLeading)
-                        .clipped()
-                        .accessibilityAddTraits(.isHeader)
-                    } else if keepsTitle {
-                        Text(title)
-                            .displayFont(.inline)
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .frame(height: height)
-                            .padding(.leading, leadingPadding)
-                            .padding(.trailing, trailingPadding)
-                            .accessibilityAddTraits(.isHeader)
-                    }
-                }
-                .offset(y: -frame.minY)
+    private var largeHeading: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(title)
+                .displayFont(.largeTitle)
+                .lineLimit(2)
+                .minimumScaleFactor(0.5)
+            if !pageSubtitle.isEmpty {
+                Text(pageSubtitle)
+                    .font(.title3)
+                    .themeForeground(.mutedForeground)
+                    .lineLimit(1)
+                    .fixedSize()
             }
         }
+        .padding(.horizontal, Layout.margin(sizeClass))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: Self.toolbarHeight)
+        .offset(y: -scrollDistance)
+        .clipped()
+        .accessibilityAddTraits(.isHeader)
         .allowsHitTesting(false)
     }
 
-    /// On the page's margin, past the toolbar's leading items.
-    private func leading(columnLeading: CGFloat) -> CGFloat {
-        var itemsEnd = max(columnLeading, Self.windowControlsEnd)
-        if router.canGoBack {
-            itemsEnd += 7 + Self.backButtonWidth
+    private func inlineHeading(hasBackButton: Bool) -> some View {
+        GeometryReader { geometry in
+            let frame = geometry.frame(in: .global)
+            let controlsWidth = max(0, Self.windowControlsEnd - frame.minX)
+            let backWidth = hasBackButton ? 7 + Self.backButtonWidth : 0
+            let leading = max(Layout.margin(sizeClass), controlsWidth + backWidth + 12)
+            let trailing = Self.filterFieldWidth + CGFloat(trailingItems) * Self.trailingItemWidth
+            // Center in the page when room permits and between the controls in narrow windows.
+            let centeredPadding = max(leading, trailing)
+            let canCenter = frame.width - 2 * centeredPadding >= 120
+            Text(title)
+                .displayFont(.inline)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .padding(.leading, canCenter ? centeredPadding : leading)
+                .padding(.trailing, canCenter ? centeredPadding : trailing)
+                .frame(height: Self.toolbarHeight)
+                .offset(y: -frame.minY)
+                .accessibilityAddTraits(.isHeader)
         }
-        return max(columnLeading + Layout.margin(sizeClass), itemsEnd + 12)
-    }
-
-    /// The system fades content out under the toolbar's items.
-    private static var fadesUnderToolbar: Bool {
-        if #available(macOS 26, *) { true } else { false }
+        .allowsHitTesting(false)
     }
 }
 
