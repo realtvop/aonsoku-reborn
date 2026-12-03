@@ -91,16 +91,25 @@ struct MacSidebar: View {
 
     // MARK: Library
 
-    /// Edit arranges the categories and hides them.
     private var libraryHeader: some View {
         HStack {
             Text(t("sidebar.library"))
             Spacer()
-            Button(t(isEditing ? "native.mac.sidebar.done" : "native.mac.sidebar.edit")) {
-                isEditing.toggle()
+            if isEditing {
+                Button(t("native.mac.sidebar.done")) {
+                    isEditing = false
+                }
+                .buttonStyle(.borderless)
+                .padding(.trailing, 8)
             }
-            .buttonStyle(.borderless)
-            .padding(.trailing, 8)
+        }
+        .contentShape(.rect)
+        .contextMenu {
+            if !isEditing {
+                Button(t("native.mac.sidebar.edit")) {
+                    isEditing = true
+                }
+            }
         }
     }
 
