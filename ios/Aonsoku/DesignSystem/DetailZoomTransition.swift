@@ -135,7 +135,7 @@ private struct DetailZoomAnchor: UIViewRepresentable {
     var image: UIImage? = nil
 
     func makeUIView(context: Context) -> DetailZoomAnchorView {
-        let view = DetailZoomAnchorView()
+        let view = DetailZoomAnchorView(frame: .zero)
         if #available(iOS 18.0, *) {
             DetailZoomTransitions.shared.register(view)
         }
