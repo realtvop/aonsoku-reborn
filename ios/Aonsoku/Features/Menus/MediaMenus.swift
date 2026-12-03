@@ -359,7 +359,7 @@ struct AlbumMenuItems: View {
             Button {
                 Task { await downloads.download(albumId: album.id) }
             } label: {
-                Label(t("options.downloadAlbum"), systemImage: "arrow.down.circle")
+                Label(t("options.download"), systemImage: "arrow.down.circle")
             }
         case .downloading, .cached:
             Button(role: .destructive) {
@@ -454,7 +454,7 @@ struct PlaylistMenuItems: View {
             Button {
                 Task { await downloads.download(playlistId: playlist.id) }
             } label: {
-                Label(t("options.downloadPlaylist"), systemImage: "arrow.down.circle")
+                Label(t("options.download"), systemImage: "arrow.down.circle")
             }
         case .downloading, .cached:
             Button(role: .destructive) {
@@ -485,7 +485,7 @@ struct ArtistMenuItems: View {
                     Button {
                         Task { await downloads.download(artistId: artist.id) }
                     } label: {
-                        Label(t("options.downloadArtist"), systemImage: "arrow.down.circle")
+                        Label(t("options.download"), systemImage: "arrow.down.circle")
                     }
                 }
                 Section {
