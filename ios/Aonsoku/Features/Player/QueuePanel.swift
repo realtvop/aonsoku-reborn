@@ -370,6 +370,7 @@ private struct QueueSongRow: View {
                             if song.explicitStatus == .explicit {
                                 ExplicitBadge()
                             }
+                            FavoriteMark(songId: song.id)
                         }
                         .foregroundStyle(.white)
                         Text(song.artistLine)

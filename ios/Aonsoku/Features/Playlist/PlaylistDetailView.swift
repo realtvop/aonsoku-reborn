@@ -442,6 +442,7 @@ struct PlaylistDetailView: View {
                         song: song,
                         layout: layout,
                         showsDuration: showsDuration,
+                        marksFavorite: !isFavorites,
                         context: isEditable ? .playlist(id: playlist.id, index: index) : .standard,
                         isFirst: index == 0,
                         isLast: index == songs.count - 1,

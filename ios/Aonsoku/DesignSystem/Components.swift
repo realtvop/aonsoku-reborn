@@ -587,8 +587,8 @@ struct SongRow: View {
     var subtitle: SongRowSubtitle = .artist
     var layout = SongRowLayout.stacked
     var showsDuration = true
-    /// Shows a heart in the margin of a favorite.
-    var marksFavorite = false
+    /// Shows a heart on a favorite song.
+    var marksFavorite = true
     var context: SongMenuContext = .standard
     var isFirst = false
     var isLast = false
@@ -920,14 +920,20 @@ struct SongRow: View {
         }
     }
 
-    /// The mark hangs in the page margin, so that all covers line up.
+    /// The iOS list inset leaves space for the heart beside the cover or number.
+    private var marksFavoriteInMargin: Bool {
+        #if os(macOS)
+        false
+        #else
+        isListRow
+        #endif
+    }
+
     private var markedLeadingView: some View {
         leadingView.overlay(alignment: .leading) {
-            WithPerceptionTracking {
-                if marksFavorite {
-                    FavoriteMark(songId: song.id)
-                        .offset(x: -13)
-                }
+            if marksFavorite && marksFavoriteInMargin {
+                FavoriteMark(songId: song.id)
+                    .offset(x: -13)
             }
         }
     }
@@ -985,6 +991,9 @@ struct SongRow: View {
                 if song.explicitStatus == .explicit {
                     ExplicitBadge()
                 }
+                if marksFavorite && !marksFavoriteInMargin {
+                    FavoriteMark(songId: song.id, color: usesSelectedForeground ? .primary : .red)
+                }
             }
             if let subtitleText {
                 Text(subtitleText)
@@ -999,8 +1008,9 @@ struct SongRow: View {
 }
 
 /// A small red heart on a favorite song, as the player's.
-private struct FavoriteMark: View {
+struct FavoriteMark: View {
     let songId: String
+    var color: Color = .red
 
     @Environment(FavoritesStore.self) private var favorites
     @Environment(Localizer.self) private var t
@@ -1010,7 +1020,7 @@ private struct FavoriteMark: View {
             if favorites.isFavorite(.song, id: songId) {
                 Image(systemName: "heart.fill")
                     .font(.system(size: 8))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(color)
                     .accessibilityLabel(t("table.columns.favorite"))
             }
         }

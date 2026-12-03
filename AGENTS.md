@@ -229,7 +229,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   album headers, disc labels, loading states and recommendations hide their
   separators.
   `SongRowLayout.columns` puts the artist and the album in columns beside the
-  title, and `marksFavorite` a heart in the margin of a favorite.
+  title. `SongRow` marks favorite songs with a heart in the iOS list margin or
+  beside the title on macOS and in horizontal shelves. The Favorite Songs
+  playlist and favorites-filtered iOS lists omit the redundant mark. Queue
+  and history rows use the same mark beside the title.
   The album footer loads only other albums by the primary artist for its
   recommendation shelf. Its localized title and adjacent chevron open the
   artist detail page through the router, with the hit area limited to that label.

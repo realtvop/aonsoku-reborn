@@ -438,6 +438,7 @@ private struct MacQueueSongRow: View {
                         if song.explicitStatus == .explicit {
                             ExplicitBadge()
                         }
+                        FavoriteMark(songId: song.id, color: backgroundProminence == .increased ? .primary : .red)
                     }
                     .foregroundStyle(foreground(opacity: 1))
                     Text(song.artistLine)
