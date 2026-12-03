@@ -303,8 +303,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   sidebar draws a leading Poppins heading over the existing navigation band
   for Home and Library lists (`PadTabBarController` observes the active
   `UINavigationBar` frame and normalizes transient top-bar offsets so the
-  heading aligns on first open). The Home heading aligns visually with the
-  sidebar's top buttons. The heading follows the scroll offset
+  heading aligns on first open). Large headings align visually with the
+  sidebar's top buttons. Each heading follows the scroll offset
   out of view without changing the scroll layout when sidebar visibility changes.
   `padSidebarPageHeading` leaves room for `trailingItems` groups of buttons. With
   `keepsTitle`, as on every library list, a small centered title follows, over a

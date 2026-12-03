@@ -107,12 +107,10 @@ extension View {
     /// scrolls away with the page. `keepsTitle` then leaves a small one in the
     /// middle of the bar, where the rows below fade out.
     func padSidebarPageHeading(
-        _ title: String, trailingItems: Int = 1, keepsTitle: Bool = false,
-        alignsWithSidebarButtons: Bool = false
+        _ title: String, trailingItems: Int = 1, keepsTitle: Bool = false
     ) -> some View {
         modifier(PadSidebarPageHeading(
-            title: title, trailingItems: trailingItems, keepsTitle: keepsTitle,
-            alignsWithSidebarButtons: alignsWithSidebarButtons
+            title: title, trailingItems: trailingItems, keepsTitle: keepsTitle
         ))
     }
 
@@ -164,7 +162,6 @@ private struct PadSidebarPageHeading: ViewModifier {
     let title: String
     let trailingItems: Int
     let keepsTitle: Bool
-    let alignsWithSidebarButtons: Bool
     @Environment(\.pinnedTopBarHeight) private var pinnedBarHeight
     @Environment(\.themeContext) private var theme
     @Environment(PadNavigationChromeState.self) private var chrome: PadNavigationChromeState?
@@ -204,7 +201,7 @@ private struct PadSidebarPageHeading: ViewModifier {
                 let height = band.map { $0.upperBound - $0.lowerBound } ?? 54
                 let top = band.map { $0.lowerBound - frame.minY } ?? -height - pinnedBarHeight
                 // Poppins' visible capitals sit low beside the native sidebar buttons.
-                let titleOffset: CGFloat = alignsWithSidebarButtons && band != nil ? -6 : 0
+                let titleOffset: CGFloat = band != nil ? -6 : 0
                 let leadingInset = max(0, geometry.safeAreaInsets.leading - frame.minX)
                 let trailingPadding = 72 + CGFloat(trailingItems - 1) * 56
                 ZStack(alignment: .topLeading) {
