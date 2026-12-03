@@ -998,6 +998,57 @@ public final class AudioService: NSObject, @unchecked Sendable {
         }
     }
 
+    func debugSnapshot() -> AudioDebugSnapshot {
+        dispatchMainSync {
+            let queue = fullState()
+            let context = queue?.contextSongs ?? []
+            let currentId = queue?.currentSongId
+            let recoveryState: String
+            switch recoveryController.state {
+            case .idle: recoveryState = "idle"
+            case .level1(let attempt): recoveryState = "level1 (attempt \(attempt))"
+            case .level2(let attempt): recoveryState = "level2 (attempt \(attempt))"
+            case .gaveUp: recoveryState = "gaveUp"
+            }
+            let displayMetadata = remoteProjection?.metadata ?? metadata
+            return AudioDebugSnapshot(
+                title: displayMetadata.title,
+                artist: displayMetadata.artist,
+                album: displayMetadata.album,
+                isPlaying: playbackState == .playing,
+                currentTime: currentTime,
+                duration: duration,
+                bufferedTime: bufferedTime,
+                sourceKind: currentSourceKind,
+                bufferEmpty: playerItem?.isPlaybackBufferEmpty ?? true,
+                likelyToKeepUp: playerItem?.isPlaybackLikelyToKeepUp ?? false,
+                recoveryState: recoveryState,
+                repeatMode: queue?.loopState.rawValue ?? "off",
+                shuffleEnabled: queue?.isShuffleActive ?? false,
+                queueIndex: queue?.currentIndex ?? 0,
+                queueItemCount: context.count,
+                queue: context.map {
+                    QueueItemInfo(
+                        id: $0.id,
+                        title: $0.title,
+                        artist: $0.artist,
+                        duration: $0.duration,
+                        isCurrent: $0.id == currentId
+                    )
+                },
+                userQueue: (queue?.userQueue ?? []).map {
+                    QueueItemInfo(
+                        id: $0.id,
+                        title: $0.title,
+                        artist: $0.artist,
+                        duration: $0.duration,
+                        isCurrent: $0.id == currentId
+                    )
+                }
+            )
+        }
+    }
+
     public func pauseAndGetFullState() -> AudioQueueSnapshot? {
         dispatchMainSync {
             pause()
