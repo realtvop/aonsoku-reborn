@@ -601,11 +601,12 @@ private struct AlbumBackButton: ViewModifier {
                             Image(systemName: "chevron.backward")
                                 .font(.system(size: 17, weight: .semibold))
                                 .frame(width: 44, height: 44)
-                                .contentShape([.interaction, .hoverEffect], Circle())
+                                .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
-                        .hoverEffect(.highlight)
                         .appGlass(in: Circle(), interactive: true)
+                        .contentShape(.hoverEffect, Circle())
+                        .hoverEffect(.lift)
                         .accessibilityLabel(t("navigation.back"))
                     }
                     // Keep the glass out of the navigation bar's item-matching animation.
