@@ -1,7 +1,7 @@
 import Foundation
 
 /// The JSON encoding of Effect's Schema.Void.
-public struct RpcVoid: Codable, Sendable {
+public struct RpcVoid: Codable, Sendable, Equatable {
     public init() {}
 
     public init(from decoder: Decoder) throws {

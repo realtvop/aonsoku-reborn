@@ -1,0 +1,231 @@
+{
+  "version": 1,
+  "core": {
+    "channel": 0,
+    "schemas": {
+      "Phase0Event": [
+        {
+          "_tag": "LabelChanged",
+          "status": "ready"
+        },
+        {
+          "_tag": "LabelChanged",
+          "status": "unavailable"
+        },
+        {
+          "_tag": "LabelCleared"
+        }
+      ],
+      "Phase0Status": [
+        "ready",
+        "unavailable"
+      ],
+      "Song": [
+        {
+          "id": "Aonsoku",
+          "title": "Aonsoku",
+          "artist": "Aonsoku",
+          "album": "Aonsoku",
+          "duration": 4294967297,
+          "track": null,
+          "coverArtId": null,
+          "starred": true
+        },
+        {
+          "id": "Aonsoku",
+          "title": "Aonsoku",
+          "artist": "Aonsoku",
+          "album": "Aonsoku",
+          "duration": 4294967297,
+          "track": null,
+          "coverArtId": "Aonsoku",
+          "starred": true
+        },
+        {
+          "id": "Aonsoku",
+          "title": "Aonsoku",
+          "artist": "Aonsoku",
+          "album": "Aonsoku",
+          "duration": 4294967297,
+          "track": null,
+          "coverArtId": null,
+          "starred": false
+        },
+        {
+          "id": "Aonsoku",
+          "title": "Aonsoku",
+          "artist": "Aonsoku",
+          "album": "Aonsoku",
+          "duration": 4294967297,
+          "track": 4294967297,
+          "coverArtId": null,
+          "starred": true
+        }
+      ]
+    },
+    "groups": [
+      {
+        "name": "core",
+        "rpcs": [
+          {
+            "tag": "callHost",
+            "stream": false,
+            "payload": [
+              {
+                "text": "Aonsoku"
+              }
+            ],
+            "success": [
+              "Aonsoku"
+            ],
+            "error": [
+              {
+                "_tag": "Phase0Error",
+                "message": "Aonsoku",
+                "event": {
+                  "_tag": "LabelChanged",
+                  "status": "ready"
+                }
+              },
+              {
+                "_tag": "Phase0Error",
+                "message": "Aonsoku",
+                "event": {
+                  "_tag": "LabelChanged",
+                  "status": "unavailable"
+                }
+              },
+              {
+                "_tag": "Phase0Error",
+                "message": "Aonsoku",
+                "event": {
+                  "_tag": "LabelCleared"
+                }
+              }
+            ]
+          },
+          {
+            "tag": "cleanupCount",
+            "stream": false,
+            "payload": [
+              null
+            ],
+            "success": [
+              4294967297
+            ]
+          },
+          {
+            "tag": "echo",
+            "stream": false,
+            "payload": [
+              {
+                "text": "Aonsoku"
+              }
+            ],
+            "success": [
+              "Aonsoku"
+            ]
+          },
+          {
+            "tag": "slowCancellable",
+            "stream": false,
+            "payload": [
+              {
+                "label": "Aonsoku"
+              }
+            ],
+            "success": [
+              "Aonsoku"
+            ]
+          },
+          {
+            "tag": "streamSongs",
+            "stream": true,
+            "payload": [
+              {
+                "count": 4294967297
+              }
+            ],
+            "success": [
+              {
+                "id": "Aonsoku",
+                "title": "Aonsoku",
+                "artist": "Aonsoku",
+                "album": "Aonsoku",
+                "duration": 4294967297,
+                "track": null,
+                "coverArtId": null,
+                "starred": true
+              },
+              {
+                "id": "Aonsoku",
+                "title": "Aonsoku",
+                "artist": "Aonsoku",
+                "album": "Aonsoku",
+                "duration": 4294967297,
+                "track": null,
+                "coverArtId": "Aonsoku",
+                "starred": true
+              },
+              {
+                "id": "Aonsoku",
+                "title": "Aonsoku",
+                "artist": "Aonsoku",
+                "album": "Aonsoku",
+                "duration": 4294967297,
+                "track": null,
+                "coverArtId": null,
+                "starred": false
+              },
+              {
+                "id": "Aonsoku",
+                "title": "Aonsoku",
+                "artist": "Aonsoku",
+                "album": "Aonsoku",
+                "duration": 4294967297,
+                "track": 4294967297,
+                "coverArtId": null,
+                "starred": true
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "host": {
+    "channel": 1,
+    "schemas": {},
+    "groups": [
+      {
+        "name": "host",
+        "rpcs": [
+          {
+            "tag": "Host.awaitCancel",
+            "stream": false,
+            "payload": [
+              {
+                "label": "Aonsoku"
+              }
+            ],
+            "success": [
+              "Aonsoku"
+            ]
+          },
+          {
+            "tag": "Host.fetchLabel",
+            "stream": false,
+            "payload": [
+              {
+                "text": "Aonsoku"
+              }
+            ],
+            "success": [
+              "Aonsoku"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

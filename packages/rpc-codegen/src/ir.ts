@@ -1,9 +1,13 @@
 import type { Schema, SchemaAST } from "effect";
 import type { RpcGroup } from "effect/rpc";
 
+export type ContractGroups =
+  | RpcGroup.Any
+  | Readonly<Record<string, RpcGroup.Any>>;
+
 export interface Contract {
-  readonly core: Readonly<Record<string, RpcGroup.Any>>;
-  readonly host: Readonly<Record<string, RpcGroup.Any>>;
+  readonly core: ContractGroups;
+  readonly host: ContractGroups;
   readonly schemas?: {
     readonly core?: Readonly<Record<string, Schema.Constraint>>;
     readonly host?: Readonly<Record<string, Schema.Constraint>>;
@@ -72,6 +76,7 @@ export interface GroupIR {
 
 export interface ChannelIR {
   readonly channel: 0 | 1;
+  readonly standaloneName?: string;
   readonly groups: readonly GroupIR[];
   readonly models: readonly Model[];
   readonly schemas: Readonly<Record<string, SchemaIR>>;
