@@ -13,6 +13,11 @@ data class AudioPlaybackSnapshot(
     val bufferedTimeSeconds: Double = 0.0,
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
+    /**
+     * The player means to play. ExoPlayer turns [isPlaying] false while it
+     * waits for audio; this stays true then, until playback is paused.
+     */
+    val playWhenReady: Boolean = false,
     val volume: Double = 0.0,
     /** Set while an internet radio station is playing instead of the queue. */
     val radioId: String? = null,

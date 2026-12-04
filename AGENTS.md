@@ -964,7 +964,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   port. The media session reports local buffering as Media3's
   `STATE_BUFFERING` with Pause, and the notification it builds itself follows
   the same intent (`Util.shouldShowPlayButton`): it keeps Pause while the
-  player waits for audio, and its button pauses then.
+  player waits for audio, and its button pauses then. The playback snapshot
+  carries that intent as `playWhenReady` beside ExoPlayer's `isPlaying`,
+  which is false while the player waits, and is published again when only
+  the intent changes, as when the user pauses during a wait.
 - Android queue resolution by song/album/playlist ID, queue edits, handoff
   preparation/rollback, and sleep timers are `AudioService` commands executed
   by `PlaybackService`. Queue commands resolve local songs through
@@ -2064,7 +2067,10 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   `data/coordination/`), `state`, `progress`, and `volume` show that device
   (`PlayerState.remoteDevice`) and intents become remote commands; `local`
   is always this device's own playback. Screens call `PlayerController`;
-  they never talk to `PlaybackService` directly.
+  they never talk to `PlaybackService` directly. `PlayerState.isPlaying`
+  follows the intent: it stays true while this device waits for audio it
+  means to play (`isLoading`), so the full and mini players keep Pause, with
+  no spinner, and play history counts only the time with audio.
 - `ui/`: `AonsokuApp` is the root composable (theme, strings, session gate,
   toasts). Toasts (`Toaster` / `ToastHost`) show at the top of the screen like
   the web app's, a newer one replaces the one on screen, and a tap dismisses

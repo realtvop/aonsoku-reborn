@@ -41,7 +41,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -326,7 +325,8 @@ private fun PlayPauseButton(state: PlayerState, onClick: () -> Unit) {
         label = "playScale",
     )
     val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    // The action stays the same while a song is buffering.
+    // While a song waits for audio, Pause stays: the full player's seek bar
+    // shows the wait, as on the other players.
     val description = t(if (state.isPlaying) "player.tooltips.pause" else "player.tooltips.play")
     Box(
         modifier = Modifier
@@ -346,11 +346,7 @@ private fun PlayPauseButton(state: PlayerState, onClick: () -> Unit) {
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        val icon = when {
-            state.isLoading -> PlayIcon.Loading
-            state.isPlaying -> PlayIcon.Pause
-            else -> PlayIcon.Play
-        }
+        val icon = if (state.isPlaying) PlayIcon.Pause else PlayIcon.Play
         AnimatedContent(
             targetState = icon,
             transitionSpec = {
@@ -360,10 +356,6 @@ private fun PlayPauseButton(state: PlayerState, onClick: () -> Unit) {
             label = "playIcon",
         ) { current ->
             when (current) {
-                PlayIcon.Loading -> LoadingIndicator(
-                    modifier = Modifier.size(36.dp),
-                    color = palette.playContent,
-                )
                 PlayIcon.Pause -> Icon(
                     Icons.Rounded.Pause,
                     contentDescription = null,
@@ -381,7 +373,7 @@ private fun PlayPauseButton(state: PlayerState, onClick: () -> Unit) {
     }
 }
 
-private enum class PlayIcon { Loading, Pause, Play }
+private enum class PlayIcon { Pause, Play }
 
 /** Icon button drawn in the player palette. */
 @Composable

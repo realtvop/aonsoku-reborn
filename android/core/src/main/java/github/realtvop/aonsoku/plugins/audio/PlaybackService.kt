@@ -999,6 +999,7 @@ class PlaybackService : MediaSessionService(), AudioService {
             bufferedTimeSeconds = (currentPlayer?.bufferedPosition ?: 0L) / 1000.0,
             isPlaying = currentPlayer?.isPlaying == true,
             isBuffering = isBuffering,
+            playWhenReady = currentPlayer?.playWhenReady == true,
             volume = getSystemVolume(),
             radioId = currentRadioId,
         )
@@ -1523,6 +1524,12 @@ class PlaybackService : MediaSessionService(), AudioService {
                 emitStateEvent(AudioEvent.BufferingChanged(currentPlaybackSnapshot()))
                 emitError(code, error.localizedMessage ?: "Unknown ExoPlayer error")
                 emitPlaybackState("failed")
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                // Pausing or resuming while the player waits for audio leaves
+                // isPlaying false, so only this reports the new intent.
+                publishPlaybackSnapshot()
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {

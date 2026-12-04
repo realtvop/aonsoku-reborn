@@ -234,10 +234,13 @@ class PlayerController(
             ),
         )
         setLocalVolume(snapshot.volume)
+        val isLoading = snapshot.isBuffering || snapshot.state == "loading"
         updateLocal { state ->
             state.copy(
-                isPlaying = snapshot.isPlaying,
-                isLoading = snapshot.isBuffering || snapshot.state == "loading",
+                // ExoPlayer is not playing while it waits for audio, but the
+                // player still means to: Pause stays, as on the other players.
+                isPlaying = snapshot.isPlaying || (isLoading && snapshot.playWhenReady),
+                isLoading = isLoading,
                 mediaType = if (radioId != null) MediaType.Radio else MediaType.Song,
                 radio = if (radioId != null) {
                     state.radio?.takeIf { it.id == radioId }
@@ -897,6 +900,8 @@ class PlayerController(
         val song = current.current?.takeIf { !current.isRadio }
         val now = SystemClock.elapsedRealtime()
         val active = tracked
+        // Only time with audio counts, not the time spent waiting for it.
+        val playing = current.isPlaying && !current.isLoading
 
         if (active != null && active.song.id != song?.id) {
             finishTracking(active, now)
@@ -906,12 +911,12 @@ class PlayerController(
 
         val entry = tracked
         if (entry == null) {
-            if (current.isPlaying) tracked = TrackedPlay(song, playingSince = now)
+            if (playing) tracked = TrackedPlay(song, playingSince = now)
             return
         }
-        if (current.isPlaying && entry.playingSince == null) {
+        if (playing && entry.playingSince == null) {
             entry.playingSince = now
-        } else if (!current.isPlaying && entry.playingSince != null) {
+        } else if (!playing && entry.playingSince != null) {
             entry.accumulatedMs += now - (entry.playingSince ?: now)
             entry.playingSince = null
         }

@@ -20,7 +20,6 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -110,9 +109,10 @@ fun MiniPlayer(
                         )
                     }
                 }
+                // Pause stays while the song waits for audio, with no sign
+                // of the wait here: only the full player's seek bar shows it.
                 IconButton(onClick = player::togglePlayPause) {
                     when {
-                        state.isLoading -> LoadingIndicator(modifier = Modifier.size(28.dp))
                         state.isPlaying -> Icon(
                             Icons.Rounded.Pause,
                             contentDescription = t("player.tooltips.pause"),
