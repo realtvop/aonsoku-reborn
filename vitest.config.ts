@@ -24,6 +24,7 @@ export default defineConfig({
       "electron/**/*.test.ts",
       "scripts/**/*.test.mjs",
       "packages/core-protocol/src/duplex-protocol.test.ts",
+      "packages/rpc-codegen/src/codegen.test.ts",
     ],
   },
 });

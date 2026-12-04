@@ -74,7 +74,8 @@ function fieldDeclaration(field: Field, indent: string): string[] {
 
 function emitModel(model: Model): string[] {
   if (model.kind === "struct") {
-    if (!model.fields.length) return ["@Serializable", `class ${model.name}`];
+    if (!model.fields.length)
+      return ["@Serializable", `data object ${model.name}`];
     return [
       "@Serializable",
       `data class ${model.name}(`,

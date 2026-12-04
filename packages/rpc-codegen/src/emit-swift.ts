@@ -1,4 +1,5 @@
 import {
+  allocateName,
   type ContractIR,
   type Field,
   identifier,
@@ -64,7 +65,7 @@ function emitStruct(name: string, fields: readonly Field[]): string {
   if (fields.length === 0) {
     return [
       `public struct ${name}: Codable, Sendable, Equatable {`,
-      "    private enum CodingKeys: CodingKey {}",
+      "    private enum CodingKeys: String, CodingKey { case unused }",
       "    public init() {}",
       "    public init(from decoder: Decoder) throws {",
       "        _ = try decoder.container(keyedBy: CodingKeys.self)",
@@ -117,12 +118,14 @@ function emitStruct(name: string, fields: readonly Field[]): string {
 
 function emitModel(model: Model): string {
   if (model.kind === "struct") return emitStruct(model.name, model.fields);
+  const caseNames = new Set<string>();
+  const caseName = (name: string) =>
+    allocateName(identifier(name, false), caseNames);
   if (model.kind === "literal") {
     return [
       `public enum ${model.name}: String, Codable, Sendable, Equatable {`,
       ...model.variants.map(
-        ({ name, tag }) =>
-          `    case ${identifier(name, false)} = ${quoted(tag)}`,
+        ({ name, tag }) => `    case ${caseName(name)} = ${quoted(tag)}`,
       ),
       "}",
     ].join("\n");
@@ -139,7 +142,7 @@ function emitModel(model: Model): string {
         `${field.name}: ${fieldType(field)}${field.optional ? " = nil" : ""}`,
     );
     const values = variant.fields.map((field, index) => `value${index}`);
-    const name = identifier(variant.name, false);
+    const name = caseName(variant.name);
     return {
       declaration: `    case ${name}${fields.length ? `(${fields.join(", ")})` : ""}`,
       decode: [
@@ -326,7 +329,9 @@ export function emitSwift(
   return {
     "CoreModels.generated.swift": source([
       // The SDK's null codec also needs equality when it appears in a model.
-      "extension RpcVoid: Equatable {}",
+      "extension RpcVoid: Equatable {",
+      "    public static func == (lhs: RpcVoid, rhs: RpcVoid) -> Bool { true }",
+      "}",
       ...contract.core.models.flatMap((model) => ["", emitModel(model)]),
     ]),
     "HostModels.generated.swift": source(
