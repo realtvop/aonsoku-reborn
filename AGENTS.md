@@ -244,6 +244,14 @@ selection or a server fallback for an empty local library starts its 24-hour
 timer. Section refreshes preserve that timer. Native screens continue to use
 their existing adapters until they mount this contract.
 
+The Phase 2 coordination domain in `packages/core/src/coordination` adds
+Coordination RPCs on channel 0. It keeps device credentials in secure storage
+by coordination server and Subsonic account, and owns fresh-ticket WebSocket
+connections inside the account scope. The service coalesces playback snapshots,
+routes remote commands and acknowledgements, and handles handoff deadlines.
+Platform playback adapters apply the commands, prepare or relinquish playback,
+and restore the previous snapshot on handoff failure.
+
 ### Multi-Target Build
 
 - **Web**: Vite (`vite.config.ts`) builds `src/` as a standard SPA.

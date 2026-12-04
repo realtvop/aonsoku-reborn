@@ -4,6 +4,7 @@
   "type": "module",
   "private": true,
   "exports": {
+    "./coordination": "./src/coordination/index.ts",
     "./host": "./src/host/index.ts",
     "./library": "./src/library/index.ts",
     "./queue": "./src/queue/index.ts",

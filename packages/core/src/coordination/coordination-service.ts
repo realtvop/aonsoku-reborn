@@ -1,0 +1,1241 @@
+import {
+  Clock,
+  Context,
+  Deferred,
+  Duration,
+  Effect,
+  Fiber,
+  Layer,
+  Option,
+  PubSub,
+  Schedule,
+  Schema,
+  Scope,
+  Semaphore,
+  Stream,
+  SubscriptionRef,
+} from "effect";
+import { HostHttp, HostSecureStorage, HostWebSocket } from "../host/index.ts";
+import { normalizeServerUrl } from "../session/account.ts";
+import { SessionScope } from "../session/session-scope.ts";
+import { SUBSONIC_SALT, type SubsonicCredentials } from "../subsonic/auth.ts";
+import { hex } from "../subsonic/md5.ts";
+import {
+  COORDINATION_PROTOCOL_VERSION,
+  CoordinationCapability,
+  CoordinationDevice,
+  CoordinationError,
+  CoordinationErrorCode,
+  type CoordinationEvent,
+  CoordinationProjection,
+  type CoordinationState,
+  decodeRemoteCommand,
+  encodeRemoteCommand,
+  PlaybackSnapshot,
+  type RemoteCommand,
+} from "./models.ts";
+
+export const CoordinationConnectInput = Schema.Struct({
+  serverUrl: Schema.String,
+  deviceName: Schema.String,
+  platform: Schema.String,
+  clientVersion: Schema.optional(Schema.String),
+  capabilities: Schema.optional(Schema.Int),
+});
+export type CoordinationConnectInput = typeof CoordinationConnectInput.Type;
+
+const defaultCapabilities =
+  CoordinationCapability.HISTORY |
+  CoordinationCapability.OBSERVE |
+  CoordinationCapability.CONTROL |
+  CoordinationCapability.HANDOFF;
+const snapshotInterval = 1000;
+const handoffTimeout = 15_000;
+const backoff = Schedule.exponential("1 second").pipe(
+  Schedule.modifyDelay(({ duration }) =>
+    Effect.succeed(Duration.min(duration, Duration.seconds(30))),
+  ),
+);
+
+const TokenPair = Schema.Struct({
+  accessToken: Schema.String,
+  refreshToken: Schema.String,
+  expiresIn: Schema.Int,
+});
+const RegisterResponse = Schema.Struct({
+  ...TokenPair.fields,
+  deviceId: Schema.String,
+  accountId: Schema.String,
+});
+const Registration = Schema.Struct({
+  deviceId: Schema.String,
+  accountId: Schema.String,
+  accessToken: Schema.String,
+  refreshToken: Schema.String,
+  expiresAt: Schema.Finite,
+});
+type Registration = typeof Registration.Type;
+
+const Challenge = Schema.Struct({ challengeId: Schema.String });
+const Ticket = Schema.Struct({ ticket: Schema.String });
+const ErrorResponse = Schema.Struct({ code: CoordinationErrorCode });
+
+const optionalId = Schema.optional(Schema.NullOr(Schema.String));
+const routing = {
+  version: Schema.Int,
+  messageId: Schema.String,
+  sourceDeviceId: optionalId,
+  sessionId: optionalId,
+  seq: Schema.optional(Schema.NullOr(Schema.Int)),
+  serverTime: Schema.optional(Schema.NullOr(Schema.Int)),
+};
+const Candidate = Schema.Struct({
+  ...routing,
+  type: Schema.Literal("handoff_candidate"),
+  transactionId: Schema.String,
+  snapshot: PlaybackSnapshot,
+  generation: Schema.Int,
+  snapshotRevision: Schema.Int,
+  deadline: Schema.Int,
+});
+type Candidate = typeof Candidate.Type;
+
+const Message = Schema.Union([
+  Schema.Struct({
+    ...routing,
+    type: Schema.Literal("welcome"),
+    serverProtocolVersion: Schema.Int,
+    deviceId: Schema.String,
+  }),
+  Schema.Struct({
+    ...routing,
+    type: Schema.Literal("devices_changed"),
+    devices: Schema.Array(CoordinationDevice),
+  }),
+  Schema.Struct({
+    ...routing,
+    ...CoordinationProjection.fields,
+    type: Schema.Literal("snapshot_projection"),
+  }),
+  Schema.Struct({
+    ...routing,
+    type: Schema.Literal("command"),
+    expectedGeneration: Schema.Int,
+    command: Schema.Unknown,
+  }),
+  Schema.Struct({
+    ...routing,
+    type: Schema.Literal("command_ack"),
+    result: Schema.Struct({
+      status: Schema.Literals(["ok", "error"]),
+      code: Schema.optional(Schema.String),
+    }),
+  }),
+  Schema.Struct({
+    ...routing,
+    type: Schema.Literal("session_superseded"),
+    supersededGeneration: Schema.Int,
+    transferredToDevice: optionalId,
+  }),
+  Candidate,
+  Schema.Struct({
+    ...routing,
+    type: Schema.Literal("prepare_relinquish"),
+    transactionId: Schema.String,
+    expectedGeneration: Schema.optional(Schema.NullOr(Schema.Int)),
+    expectedSnapshotRevision: Schema.Int,
+    deadline: Schema.Int,
+  }),
+  Schema.Struct({
+    ...routing,
+    type: Schema.Literal("handoff_committed"),
+    transactionId: Schema.String,
+    newGeneration: Schema.Int,
+    snapshot: PlaybackSnapshot,
+  }),
+  Schema.Struct({
+    ...routing,
+    type: Schema.Literal("handoff_failed"),
+    transactionId: Schema.String,
+    code: CoordinationErrorCode,
+  }),
+  Schema.Struct({
+    ...routing,
+    type: Schema.Literal("error"),
+    code: CoordinationErrorCode,
+  }),
+]);
+
+interface PendingHandoff {
+  readonly role: "source" | "target";
+  readonly sourceDeviceId: string | null;
+  readonly completed: Deferred.Deferred<void>;
+  deadlineMs: number;
+  transactionId: string | null;
+  candidate?: Candidate;
+  rollbackSnapshot: PlaybackSnapshot | null;
+}
+
+const initialState: CoordinationState = {
+  connectionState: "disconnected",
+  deviceId: null,
+  accountId: null,
+  devices: [],
+  deviceSnapshots: {},
+  localSnapshot: null,
+  generation: 1,
+  snapshotRevision: 0,
+  handoffPhase: null,
+  lastError: null,
+};
+
+function decode<S extends Schema.ConstraintDecoder<unknown>>(
+  schema: S,
+  body: string,
+): S["Type"] | undefined {
+  return Option.getOrUndefined(
+    Schema.decodeUnknownOption(Schema.fromJsonString(schema))(body),
+  );
+}
+
+function failure(code: CoordinationErrorCode) {
+  return new CoordinationError({ code });
+}
+
+function storageResult<A>(effect: Effect.Effect<A, unknown>) {
+  return Effect.mapError(effect, () => failure("storage"));
+}
+
+function transportResult<A>(effect: Effect.Effect<A, unknown>) {
+  return Effect.mapError(effect, () => failure("transport"));
+}
+
+function messageId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const id = hex(bytes);
+  return `${id.slice(0, 8)}-${id.slice(8, 12)}-${id.slice(12, 16)}-${id.slice(16, 20)}-${id.slice(20)}`;
+}
+
+function makeAccountCoordination(
+  credentials: SubsonicCredentials,
+  accountScope: Scope.Scope,
+  http: HostHttp["Service"],
+  ws: HostWebSocket["Service"],
+  secure: HostSecureStorage["Service"],
+) {
+  return Effect.gen(function* () {
+    const state = yield* SubscriptionRef.make(initialState);
+    const events = yield* PubSub.sliding<CoordinationEvent>(256);
+    const closed = yield* Deferred.make<void>();
+    const lifecycle = yield* Semaphore.make(1);
+    const mutations = yield* Semaphore.make(1);
+    const current = () => SubscriptionRef.getUnsafe(state);
+    const update = (patch: Partial<CoordinationState>) =>
+      SubscriptionRef.update(state, (previous) => ({ ...previous, ...patch }));
+    const emit = (event: CoordinationEvent) => PubSub.publish(events, event);
+
+    let worker: Fiber.Fiber<void> | undefined;
+    let endpoint: string | undefined;
+    let connection: string | undefined;
+    let ready = false;
+    let lastSeq = 0;
+    let snapshotDirty = false;
+    let lastPublishedAt = -Infinity;
+    let handoff: PendingHandoff | undefined;
+    const seenCommands = new Map<string, boolean>();
+    const superseded = new Set<string>();
+    const commandReplies = new Map<
+      string,
+      Deferred.Deferred<void, CoordinationError>
+    >();
+
+    yield* Scope.addFinalizer(
+      accountScope,
+      Deferred.succeed(closed, undefined),
+    );
+
+    function post<S extends Schema.ConstraintDecoder<unknown>>(
+      server: string,
+      path: string,
+      body: object,
+      schema: S,
+      accessToken?: string,
+    ) {
+      return Effect.gen(function* () {
+        const result = yield* transportResult(
+          http.httpRequest({
+            url: server + path,
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(accessToken
+                ? { Authorization: `Bearer ${accessToken}` }
+                : {}),
+            },
+            body: JSON.stringify(body),
+            timeoutMs: 10_000,
+          }),
+        );
+        if (result.status < 200 || result.status >= 300) {
+          const code = decode(ErrorResponse, result.body)?.code;
+          return yield* failure(
+            code === "device_revoked"
+              ? code
+              : result.status === 401
+                ? "authentication_failed"
+                : (code ?? "internal"),
+          );
+        }
+        const decoded = decode(schema, result.body);
+        return decoded === undefined ? yield* failure("bad_message") : decoded;
+      });
+    }
+
+    function withExpiry(
+      identity: Pick<Registration, "deviceId" | "accountId">,
+      tokens: typeof TokenPair.Type,
+    ) {
+      return Effect.map(
+        Clock.currentTimeMillis,
+        (now): Registration => ({
+          deviceId: identity.deviceId,
+          accountId: identity.accountId,
+          accessToken: tokens.accessToken,
+          refreshToken: tokens.refreshToken,
+          expiresAt: now + tokens.expiresIn * 1000,
+        }),
+      );
+    }
+
+    function register(config: CoordinationConnectInput, key: string) {
+      return Effect.gen(function* () {
+        const { account, authType, secret } = credentials;
+        const identity = {
+          identityUrl: account.primaryServerUrl,
+          username: account.username,
+        };
+        const { challengeId } = yield* post(
+          config.serverUrl,
+          "/v1/auth/challenge",
+          identity,
+          Challenge,
+        );
+        const response = yield* post(
+          config.serverUrl,
+          "/v1/auth/register",
+          {
+            ...identity,
+            challengeId,
+            authMode: authType,
+            ...(authType === "token"
+              ? { token: secret, salt: SUBSONIC_SALT }
+              : { password: secret }),
+            deviceName: config.deviceName,
+            platform: config.platform,
+            clientVersion: config.clientVersion,
+            capabilities: config.capabilities ?? defaultCapabilities,
+          },
+          RegisterResponse,
+        );
+        const registered = yield* withExpiry(response, response);
+        yield* storageResult(secure.set(key, JSON.stringify(registered)));
+        return registered;
+      });
+    }
+
+    function refresh(
+      config: CoordinationConnectInput,
+      key: string,
+      saved: Registration,
+    ) {
+      return Effect.gen(function* () {
+        const response = yield* post(
+          config.serverUrl,
+          "/v1/auth/token",
+          {
+            deviceId: saved.deviceId,
+            refreshToken: saved.refreshToken,
+          },
+          TokenPair,
+        ).pipe(
+          Effect.catch((error) =>
+            error.code === "authentication_failed"
+              ? Effect.succeed(null)
+              : Effect.fail(error),
+          ),
+        );
+        if (!response) {
+          yield* storageResult(secure.delete(key));
+          yield* update({ deviceId: null, accountId: null });
+          return yield* register(config, key);
+        }
+        const rotated = yield* withExpiry(saved, response);
+        yield* storageResult(secure.set(key, JSON.stringify(rotated)));
+        return rotated;
+      });
+    }
+
+    function getTicket(config: CoordinationConnectInput, key: string) {
+      return Effect.gen(function* () {
+        const setIdentity = (registration: Registration) =>
+          update({
+            deviceId: registration.deviceId,
+            accountId: registration.accountId,
+          });
+        const stored = yield* storageResult(secure.get(key));
+        const saved =
+          stored === null ? undefined : decode(Registration, stored);
+        const now = yield* Clock.currentTimeMillis;
+        let registration =
+          saved === undefined
+            ? yield* register(config, key)
+            : saved.expiresAt - now <= 60_000
+              ? yield* refresh(config, key, saved)
+              : saved;
+        yield* setIdentity(registration);
+
+        function ticket(accessToken: string) {
+          return post(
+            config.serverUrl,
+            "/v1/auth/ws-ticket",
+            {},
+            Ticket,
+            accessToken,
+          );
+        }
+
+        const response = yield* ticket(registration.accessToken).pipe(
+          Effect.catch((error) => {
+            if (error.code !== "authentication_failed")
+              return Effect.fail(error);
+            return Effect.gen(function* () {
+              registration = yield* refresh(config, key, registration);
+              yield* setIdentity(registration);
+              return yield* ticket(registration.accessToken);
+            });
+          }),
+        );
+        return { ticket: response.ticket, deviceId: registration.deviceId };
+      });
+    }
+
+    function sendRaw(type: string, fields: object = {}, id = messageId()) {
+      return Effect.suspend(() =>
+        connection === undefined
+          ? Effect.fail(failure("not_connected"))
+          : transportResult(
+              ws
+                .send({
+                  connectionId: connection,
+                  payload: JSON.stringify({
+                    ...fields,
+                    version: COORDINATION_PROTOCOL_VERSION,
+                    type,
+                    messageId: id,
+                  }),
+                })
+                .pipe(Effect.timeout("5 seconds")),
+            ),
+      );
+    }
+
+    function send(type: string, fields?: object, id?: string) {
+      return Effect.suspend(() =>
+        ready
+          ? sendRaw(type, fields, id)
+          : Effect.fail(failure("not_connected")),
+      );
+    }
+
+    const flushSnapshot = Effect.gen(function* () {
+      const { localSnapshot, generation, snapshotRevision } = current();
+      if (!ready || !snapshotDirty || !localSnapshot || handoff) return;
+      const now = yield* Clock.currentTimeMillis;
+      if (now - lastPublishedAt < snapshotInterval) return;
+      const revision = snapshotRevision + 1;
+      yield* send("snapshot", {
+        sessionId: localSnapshot.sessionId,
+        generation,
+        snapshotRevision: revision,
+        snapshot: localSnapshot,
+      });
+      snapshotDirty = false;
+      lastPublishedAt = now;
+      yield* update({ snapshotRevision: revision });
+    });
+
+    function finishHandoff(transaction: PendingHandoff) {
+      return Effect.gen(function* () {
+        handoff = undefined;
+        yield* Deferred.succeed(transaction.completed, undefined);
+      });
+    }
+
+    function rollback(code: CoordinationErrorCode) {
+      return Effect.gen(function* () {
+        const transaction = handoff;
+        if (!transaction) return;
+        yield* finishHandoff(transaction);
+        yield* update({
+          handoffPhase: "failed",
+          localSnapshot: transaction.rollbackSnapshot,
+          lastError: code,
+        });
+        yield* emit({
+          _tag: "handoffFailed",
+          transactionId: transaction.transactionId,
+          rollbackSnapshot: transaction.rollbackSnapshot,
+          code,
+        });
+      });
+    }
+
+    function armDeadline(transaction: PendingHandoff, remaining: number) {
+      return Effect.forkIn(
+        Deferred.await(transaction.completed).pipe(
+          Effect.timeout(Duration.millis(Math.max(0, remaining))),
+          Effect.catchTag("TimeoutError", () =>
+            mutations.withPermit(
+              Effect.suspend(() =>
+                handoff === transaction ? rollback("timeout") : Effect.void,
+              ),
+            ),
+          ),
+        ),
+        accountScope,
+      );
+    }
+
+    function handoffExpired(transaction: PendingHandoff) {
+      return Effect.map(
+        Clock.currentTimeMillis,
+        (now) => now >= transaction.deadlineMs,
+      );
+    }
+
+    function prepare(
+      role: PendingHandoff["role"],
+      sourceDeviceId: string | null,
+      transactionId: string | null,
+      remaining = handoffTimeout,
+    ) {
+      return Effect.gen(function* () {
+        const now = yield* Clock.currentTimeMillis;
+        const transaction: PendingHandoff = {
+          role,
+          sourceDeviceId,
+          transactionId,
+          completed: yield* Deferred.make<void>(),
+          deadlineMs: now + remaining,
+          rollbackSnapshot: current().localSnapshot,
+        };
+        handoff = transaction;
+        yield* update({
+          handoffPhase: role === "target" ? "prepare" : "prepare_relinquish",
+        });
+        yield* armDeadline(transaction, remaining);
+        return transaction;
+      });
+    }
+
+    function handle(
+      json: string,
+      deviceId: string,
+      welcomed: Deferred.Deferred<void>,
+    ) {
+      return Effect.gen(function* () {
+        const message = decode(Message, json);
+        if (!message) return;
+        if (message.version !== COORDINATION_PROTOCOL_VERSION)
+          return yield* failure("protocol_incompatible");
+        if (message.type === "error") {
+          if (
+            message.code === "device_revoked" ||
+            message.code === "protocol_incompatible" ||
+            message.code === "authentication_failed" ||
+            message.code === "ticket_expired"
+          )
+            return yield* failure(message.code);
+          if (handoff?.transactionId === null || handoff?.role === "source")
+            yield* rollback(message.code);
+          yield* update({ lastError: message.code });
+          return;
+        }
+        if (message.type === "welcome") {
+          if (ready) return;
+          if (message.serverProtocolVersion !== COORDINATION_PROTOCOL_VERSION)
+            return yield* failure("protocol_incompatible");
+          if (message.deviceId !== deviceId)
+            return yield* failure("authentication_failed");
+          ready = true;
+          yield* Deferred.succeed(welcomed, undefined);
+          yield* update({ connectionState: "connected", lastError: null });
+          yield* send("request_snapshots");
+          yield* flushSnapshot;
+          return;
+        }
+        if (!ready) return;
+        if (message.seq != null) lastSeq = Math.max(message.seq, lastSeq);
+
+        switch (message.type) {
+          case "devices_changed":
+            if (
+              message.devices.some(
+                (device) => device.id === deviceId && device.revokedAt !== null,
+              )
+            )
+              return yield* failure("device_revoked");
+            yield* update({ devices: message.devices });
+            return;
+          case "snapshot_projection": {
+            const {
+              deviceId,
+              sessionId,
+              generation,
+              snapshotRevision,
+              snapshot,
+              isOnline,
+              lastConfirmedAt,
+            } = message;
+            const projections = current().deviceSnapshots;
+            yield* update({
+              deviceSnapshots: {
+                ...projections,
+                [deviceId]: {
+                  deviceId,
+                  sessionId,
+                  generation,
+                  snapshotRevision,
+                  snapshot,
+                  isOnline,
+                  lastConfirmedAt,
+                },
+              },
+            });
+            return;
+          }
+          case "command": {
+            const id = message.messageId;
+            if (seenCommands.has(id)) return;
+            const command = decodeRemoteCommand(message.command);
+            if (!command) {
+              yield* send(
+                "command_ack",
+                {
+                  result: {
+                    status: "error",
+                    code: "bad_message",
+                    reason: "Invalid command",
+                  },
+                },
+                id,
+              );
+              return;
+            }
+            if (seenCommands.size >= 256) {
+              const oldest = seenCommands.keys().next();
+              if (!oldest.done) seenCommands.delete(oldest.value);
+            }
+            seenCommands.set(id, false);
+            yield* emit({
+              _tag: "remoteCommand",
+              messageId: id,
+              command,
+              sourceDeviceId: message.sourceDeviceId ?? null,
+            });
+            return;
+          }
+          case "command_ack": {
+            const reply = commandReplies.get(message.messageId);
+            if (!reply) return;
+            if (message.result.status === "ok") {
+              yield* Deferred.succeed(reply, undefined);
+            } else {
+              const code = Option.getOrUndefined(
+                Schema.decodeUnknownOption(CoordinationErrorCode)(
+                  message.result.code,
+                ),
+              );
+              yield* Deferred.fail(reply, failure(code ?? "internal"));
+            }
+            return;
+          }
+          case "session_superseded": {
+            const local = current().localSnapshot;
+            if (
+              local &&
+              ((message.sessionId && message.sessionId !== local.sessionId) ||
+                message.supersededGeneration < current().generation)
+            )
+              return;
+            const sessionId = message.sessionId ?? local?.sessionId;
+            if (sessionId && superseded.has(sessionId)) return;
+            if (sessionId) superseded.add(sessionId);
+            snapshotDirty = false;
+            if (handoff?.role === "source") {
+              yield* finishHandoff(handoff);
+              yield* update({ handoffPhase: "committed" });
+            } else if (handoff) {
+              handoff.rollbackSnapshot = null;
+            }
+            yield* update({
+              localSnapshot: null,
+              generation: 1,
+              snapshotRevision: 0,
+            });
+            yield* emit({
+              _tag: "sessionSuperseded",
+              supersededGeneration: message.supersededGeneration,
+              transferredToDevice: message.transferredToDevice ?? null,
+            });
+            return;
+          }
+          case "handoff_candidate": {
+            if (
+              handoff?.role !== "target" ||
+              handoff.transactionId !== null ||
+              handoff.sourceDeviceId !== message.sourceDeviceId ||
+              message.snapshot.sessionId !== message.sessionId
+            )
+              return;
+            const now = yield* Clock.currentTimeMillis;
+            handoff.transactionId = message.transactionId;
+            handoff.candidate = message;
+            const remaining = Math.min(
+              handoff.deadlineMs - now,
+              remainingDeadline(message.deadline, message.serverTime, now),
+            );
+            if (remaining <= 0) return yield* rollback("timeout");
+            if (now + remaining < handoff.deadlineMs) {
+              handoff.deadlineMs = now + remaining;
+              yield* armDeadline(handoff, remaining);
+            }
+            yield* emit({
+              _tag: "handoffPrepared",
+              transactionId: message.transactionId,
+              role: "target",
+              snapshot: message.snapshot,
+              deadline: handoff.deadlineMs / 1000,
+            });
+            return;
+          }
+          case "prepare_relinquish": {
+            const { localSnapshot, snapshotRevision, generation } = current();
+            if (
+              handoff ||
+              !localSnapshot ||
+              (message.sessionId &&
+                message.sessionId !== localSnapshot.sessionId) ||
+              (message.expectedGeneration != null &&
+                message.expectedGeneration !== generation) ||
+              message.expectedSnapshotRevision > snapshotRevision
+            )
+              return;
+            const now = yield* Clock.currentTimeMillis;
+            const remaining = remainingDeadline(
+              message.deadline,
+              message.serverTime,
+              now,
+            );
+            if (remaining <= 0) return;
+            const transaction = yield* prepare(
+              "source",
+              null,
+              message.transactionId,
+              remaining,
+            );
+            yield* emit({
+              _tag: "handoffPrepared",
+              transactionId: message.transactionId,
+              role: "source",
+              snapshot: localSnapshot,
+              deadline: transaction.deadlineMs / 1000,
+            });
+            return;
+          }
+          case "handoff_committed":
+            if (
+              handoff?.role !== "target" ||
+              handoff.transactionId !== message.transactionId ||
+              current().handoffPhase !== "commit" ||
+              message.snapshot.sessionId !==
+                handoff.candidate?.snapshot.sessionId ||
+              message.newGeneration <= handoff.candidate.generation
+            )
+              return;
+            if (yield* handoffExpired(handoff))
+              return yield* rollback("timeout");
+            yield* finishHandoff(handoff);
+            superseded.delete(message.snapshot.sessionId);
+            snapshotDirty = false;
+            yield* update({
+              handoffPhase: "committed",
+              localSnapshot: message.snapshot,
+              generation: message.newGeneration,
+              snapshotRevision: 0,
+              lastError: null,
+            });
+            yield* emit({
+              _tag: "handoffCommitted",
+              transactionId: message.transactionId,
+              newGeneration: message.newGeneration,
+              snapshot: message.snapshot,
+            });
+            return;
+          case "handoff_failed":
+            if (handoff?.transactionId === message.transactionId)
+              yield* rollback(message.code);
+        }
+      });
+    }
+
+    function remainingDeadline(
+      deadline: number,
+      serverTime: number | null | undefined,
+      now: number,
+    ) {
+      return Math.min(
+        handoffTimeout,
+        (deadline - (serverTime ?? now / 1000)) * 1000,
+      );
+    }
+
+    function connectSocket(
+      config: CoordinationConnectInput,
+      key: string,
+      welcomed: Deferred.Deferred<void>,
+    ) {
+      return Effect.gen(function* () {
+        const { ticket, deviceId } = yield* getTicket(config, key);
+        const url =
+          config.serverUrl.replace(/^http/, "ws") +
+          "/v1/realtime?ticket=" +
+          encodeURIComponent(ticket);
+        const receive = ws.connect({ url, headers: {} }).pipe(
+          Stream.mapError(() => failure("transport")),
+          Stream.runForEach((event) =>
+            mutations.withPermit(
+              Effect.gen(function* () {
+                switch (event._tag) {
+                  case "open":
+                    connection = event.connectionId;
+                    yield* update({ connectionState: "authenticating" });
+                    yield* sendRaw("hello", {
+                      protocolVersion: COORDINATION_PROTOCOL_VERSION,
+                      capabilities: config.capabilities ?? defaultCapabilities,
+                      deviceId,
+                      ticket,
+                      lastSeq,
+                    });
+                    return;
+                  case "message":
+                    yield* handle(event.payload, deviceId, welcomed);
+                    return;
+                  case "closed":
+                    return yield* failure(
+                      event.code === 1008 &&
+                        (event.reason === "device revoked" ||
+                          event.reason === "device_revoked")
+                        ? "device_revoked"
+                        : "transport",
+                    );
+                  case "error":
+                    return yield* failure("transport");
+                }
+              }),
+            ),
+          ),
+          Effect.andThen(Effect.fail(failure("transport"))),
+        );
+
+        const maintain = Deferred.await(welcomed).pipe(
+          Effect.timeout("10 seconds"),
+          Effect.mapError(() => failure("timeout")),
+          Effect.andThen(
+            Effect.all(
+              [
+                Effect.forever(
+                  Effect.sleep("15 seconds").pipe(
+                    Effect.andThen(mutations.withPermit(send("heartbeat"))),
+                  ),
+                ),
+                Effect.forever(
+                  Effect.sleep(Duration.millis(snapshotInterval)).pipe(
+                    Effect.andThen(mutations.withPermit(flushSnapshot)),
+                  ),
+                ),
+              ],
+              { concurrency: "unbounded" },
+            ),
+          ),
+        );
+        return yield* Effect.raceFirst(receive, maintain);
+      }).pipe(
+        Effect.ensuring(
+          mutations.withPermit(
+            Effect.gen(function* () {
+              const id = connection;
+              ready = false;
+              connection = undefined;
+              snapshotDirty = current().localSnapshot !== null;
+              for (const reply of commandReplies.values())
+                yield* Deferred.fail(reply, failure("not_connected"));
+              commandReplies.clear();
+              if (id !== undefined) {
+                yield* ws
+                  .close({ connectionId: id, code: 1000, reason: "Closing" })
+                  .pipe(Effect.timeout("5 seconds"), Effect.ignore);
+              }
+              yield* rollback("not_connected");
+            }),
+          ),
+        ),
+      );
+    }
+
+    function run(config: CoordinationConnectInput) {
+      return Effect.gen(function* () {
+        const { primaryServerUrl, username } = credentials.account;
+        const key = `coordination.registration.v1:${JSON.stringify([config.serverUrl, primaryServerUrl, username])}`;
+        let step = yield* Schedule.toStep(backoff);
+        while (true) {
+          const welcomed = yield* Deferred.make<void>();
+          const result = yield* Effect.result(
+            connectSocket(config, key, welcomed),
+          );
+          if (result._tag !== "Failure") return;
+          const { code } = result.failure;
+          if (code === "device_revoked") {
+            const deviceId = current().deviceId;
+            const deleted = yield* Effect.result(
+              storageResult(secure.delete(key)).pipe(Effect.uninterruptible),
+            );
+            seenCommands.clear();
+            superseded.clear();
+            lastSeq = 0;
+            yield* SubscriptionRef.set(state, {
+              ...initialState,
+              connectionState: "error",
+              lastError: deleted._tag === "Failure" ? "storage" : code,
+            });
+            yield* emit({ _tag: "deviceRevoked", deviceId });
+            return;
+          }
+          if (
+            code !== "transport" &&
+            code !== "timeout" &&
+            code !== "ticket_expired" &&
+            code !== "rate_limited" &&
+            code !== "internal"
+          ) {
+            yield* update({ connectionState: "error", lastError: code });
+            return;
+          }
+          yield* update({ connectionState: "reconnecting", lastError: code });
+          if (Deferred.isDoneUnsafe(welcomed))
+            step = yield* Schedule.toStep(backoff);
+          const now = yield* Clock.currentTimeMillis;
+          const [, delay] = yield* step(now, undefined).pipe(Effect.orDie);
+          yield* Effect.sleep(delay);
+        }
+      });
+    }
+
+    return {
+      closed,
+      getState: SubscriptionRef.get(state),
+      watchState: SubscriptionRef.changes(state),
+      watchEvents: Stream.fromPubSub(events),
+      connect: (input: CoordinationConnectInput) =>
+        lifecycle.withPermit(
+          Effect.gen(function* () {
+            const serverUrl = normalizeServerUrl(input.serverUrl);
+            if (!serverUrl || /[?#]/.test(input.serverUrl))
+              return yield* failure("invalid_identity");
+            if (worker) yield* Fiber.interrupt(worker);
+            yield* mutations.withPermit(
+              Effect.gen(function* () {
+                if (serverUrl !== endpoint) {
+                  endpoint = serverUrl;
+                  seenCommands.clear();
+                  superseded.clear();
+                  snapshotDirty = false;
+                  lastPublishedAt = -Infinity;
+                  lastSeq = 0;
+                  yield* SubscriptionRef.set(state, initialState);
+                }
+                yield* update({
+                  connectionState: "connecting",
+                  lastError: null,
+                });
+              }),
+            );
+            worker = yield* Effect.forkIn(
+              run({ ...input, serverUrl }),
+              accountScope,
+            );
+          }),
+        ),
+      disconnect: lifecycle.withPermit(
+        Effect.gen(function* () {
+          if (worker) yield* Fiber.interrupt(worker);
+          worker = undefined;
+          yield* update({ connectionState: "disconnected" });
+        }),
+      ),
+      publishSnapshot: (snapshot: PlaybackSnapshot) =>
+        mutations.withPermit(
+          Effect.gen(function* () {
+            if (superseded.has(snapshot.sessionId))
+              return yield* failure("stale_epoch");
+            if (handoff) return yield* failure("handoff_conflict");
+            const local = current().localSnapshot;
+            if (local?.sessionId !== snapshot.sessionId) {
+              lastPublishedAt = -Infinity;
+              yield* update({
+                generation: 1,
+                snapshotRevision: 0,
+                handoffPhase: null,
+              });
+            }
+            snapshotDirty = true;
+            yield* update({ localSnapshot: snapshot });
+            yield* flushSnapshot;
+          }),
+        ),
+      acknowledgeCommand: (id: string, succeeded: boolean) =>
+        mutations.withPermit(
+          Effect.gen(function* () {
+            if (seenCommands.get(id) !== false) return;
+            yield* send(
+              "command_ack",
+              {
+                result: succeeded
+                  ? { status: "ok" }
+                  : {
+                      status: "error",
+                      code: "internal",
+                      reason: "Command execution failed",
+                    },
+              },
+              id,
+            );
+            seenCommands.set(id, true);
+          }),
+        ),
+      sendCommand: (
+        targetDeviceId: string,
+        expectedGeneration: number,
+        command: RemoteCommand,
+      ) =>
+        Effect.gen(function* () {
+          const id = messageId();
+          const reply = yield* Deferred.make<void, CoordinationError>();
+          yield* mutations
+            .withPermit(
+              Effect.gen(function* () {
+                commandReplies.set(id, reply);
+                yield* send(
+                  "command",
+                  {
+                    targetDeviceId,
+                    expectedGeneration,
+                    command: encodeRemoteCommand(command),
+                  },
+                  id,
+                );
+              }),
+            )
+            .pipe(
+              Effect.andThen(Deferred.await(reply)),
+              Effect.timeout("10 seconds"),
+              Effect.catchTag("TimeoutError", () =>
+                Effect.fail(failure("timeout")),
+              ),
+              Effect.ensuring(
+                Effect.sync(() => {
+                  commandReplies.delete(id);
+                }),
+              ),
+            );
+        }),
+      requestHandoff: (
+        sourceDeviceId: string,
+        expectedGeneration: number,
+        expectedSnapshotRevision: number,
+      ) =>
+        mutations.withPermit(
+          Effect.gen(function* () {
+            if (handoff) return yield* failure("handoff_conflict");
+            yield* send("handoff_candidate_request", {
+              sourceDeviceId,
+              expectedGeneration,
+              expectedSnapshotRevision,
+            });
+            yield* prepare("target", sourceDeviceId, null);
+          }),
+        ),
+      targetReady: (transactionId: string) =>
+        mutations.withPermit(
+          Effect.gen(function* () {
+            const transaction = handoff;
+            const candidate = transaction?.candidate;
+            if (
+              !transaction ||
+              !candidate ||
+              candidate.transactionId !== transactionId ||
+              current().handoffPhase !== "prepare"
+            )
+              return yield* failure("not_ready");
+            if (yield* handoffExpired(transaction)) {
+              yield* rollback("timeout");
+              return yield* failure("timeout");
+            }
+            yield* send("target_ready", {
+              transactionId,
+              generation: candidate.generation,
+              snapshotRevision: candidate.snapshotRevision,
+              sourceDeviceId: candidate.sourceDeviceId,
+              sessionId: candidate.sessionId,
+            });
+            yield* update({ handoffPhase: "commit" });
+          }),
+        ),
+      relinquish: (transactionId: string, snapshot: PlaybackSnapshot) =>
+        mutations.withPermit(
+          Effect.gen(function* () {
+            if (
+              handoff?.role !== "source" ||
+              handoff.transactionId !== transactionId ||
+              current().handoffPhase !== "prepare_relinquish" ||
+              snapshot.isPlaying ||
+              snapshot.sessionId !== handoff.rollbackSnapshot?.sessionId ||
+              snapshot.logicalPlaybackSessionId !==
+                handoff.rollbackSnapshot.logicalPlaybackSessionId
+            )
+              return yield* failure("not_ready");
+            if (yield* handoffExpired(handoff)) {
+              yield* rollback("timeout");
+              return yield* failure("timeout");
+            }
+            yield* send("relinquish_ack", { transactionId, snapshot });
+            yield* update({ handoffPhase: "relinquish" });
+          }),
+        ),
+      cancelHandoff: (transactionId: string | null) =>
+        mutations.withPermit(
+          Effect.suspend(() => {
+            if (
+              !handoff ||
+              handoff.transactionId !== transactionId ||
+              current().handoffPhase === "commit" ||
+              current().handoffPhase === "relinquish"
+            )
+              return Effect.fail(failure("not_ready"));
+            return rollback("not_ready");
+          }),
+        ),
+    };
+  });
+}
+
+type Runtime = Effect.Success<ReturnType<typeof makeAccountCoordination>>;
+
+const makeCoordinationService = Effect.gen(function* () {
+  const session = yield* SessionScope;
+  const http = yield* HostHttp;
+  const ws = yield* HostWebSocket;
+  const secure = yield* HostSecureStorage;
+  const accounts = new WeakMap<Scope.Scope, Runtime>();
+  const initialize = yield* Semaphore.make(1);
+
+  function withRuntime<A, E>(use: (runtime: Runtime) => Effect.Effect<A, E>) {
+    return session
+      .withAccount((credentials, scope) =>
+        initialize
+          .withPermit(
+            Effect.gen(function* () {
+              const existing = accounts.get(scope);
+              if (existing) return existing;
+              const runtime = yield* makeAccountCoordination(
+                credentials,
+                scope,
+                http,
+                ws,
+                secure,
+              );
+              accounts.set(scope, runtime);
+              return runtime;
+            }),
+          )
+          .pipe(Effect.flatMap(use)),
+      )
+      .pipe(
+        Effect.catchTag("SessionError", () =>
+          Effect.fail(failure("not_signed_in")),
+        ),
+      );
+  }
+
+  function watch<A>(select: (runtime: Runtime) => Stream.Stream<A>) {
+    return Stream.unwrap(
+      withRuntime((runtime) =>
+        Effect.succeed(
+          select(runtime).pipe(
+            Stream.interruptWhen(Deferred.await(runtime.closed)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  return {
+    getState: withRuntime((runtime) => runtime.getState),
+    watchState: watch((runtime) => runtime.watchState),
+    watchEvents: watch((runtime) => runtime.watchEvents),
+    connect: (input: CoordinationConnectInput) =>
+      withRuntime((runtime) => runtime.connect(input)),
+    disconnect: withRuntime((runtime) => runtime.disconnect),
+    publishSnapshot: (snapshot: PlaybackSnapshot) =>
+      withRuntime((runtime) => runtime.publishSnapshot(snapshot)),
+    acknowledgeCommand: (messageId: string, succeeded: boolean) =>
+      withRuntime((runtime) =>
+        runtime.acknowledgeCommand(messageId, succeeded),
+      ),
+    sendCommand: (
+      targetDeviceId: string,
+      expectedGeneration: number,
+      command: RemoteCommand,
+    ) =>
+      withRuntime((runtime) =>
+        runtime.sendCommand(targetDeviceId, expectedGeneration, command),
+      ),
+    requestHandoff: (
+      sourceDeviceId: string,
+      expectedGeneration: number,
+      expectedSnapshotRevision: number,
+    ) =>
+      withRuntime((runtime) =>
+        runtime.requestHandoff(
+          sourceDeviceId,
+          expectedGeneration,
+          expectedSnapshotRevision,
+        ),
+      ),
+    targetReady: (transactionId: string) =>
+      withRuntime((runtime) => runtime.targetReady(transactionId)),
+    relinquish: (transactionId: string, snapshot: PlaybackSnapshot) =>
+      withRuntime((runtime) => runtime.relinquish(transactionId, snapshot)),
+    cancelHandoff: (transactionId: string | null) =>
+      withRuntime((runtime) => runtime.cancelHandoff(transactionId)),
+  };
+});
+
+export class CoordinationService extends Context.Service<
+  CoordinationService,
+  Effect.Success<typeof makeCoordinationService>
+>()("@aonsoku/core/CoordinationService") {
+  static layer = Layer.effect(CoordinationService, makeCoordinationService);
+}

@@ -359,6 +359,18 @@ function makeSessionScope(options: SessionScopeOptions) {
           }),
         ),
       signOut: () => Effect.asVoid(locked(stopSession())),
+      withAccount: <A, E, R>(
+        use: (
+          credentials: SubsonicCredentials,
+          scope: Scope.Scope,
+        ) => Effect.Effect<A, E, R>,
+      ): Effect.Effect<A, E | SessionError, R> =>
+        Effect.suspend<A, E | SessionError, R>(() => {
+          const session = active;
+          return session
+            ? runInScope(session.scope, use(session.credentials, session.scope))
+            : Effect.fail(new SessionError({ kind: "notSignedIn" }));
+        }),
       run: <A, E, R>(
         effect: Effect.Effect<A, E, R>,
       ): Effect.Effect<A, E | SubsonicError, Exclude<R, SubsonicService>> =>
