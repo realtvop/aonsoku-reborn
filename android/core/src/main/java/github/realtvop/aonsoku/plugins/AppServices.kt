@@ -1,12 +1,16 @@
 package github.realtvop.aonsoku.plugins
 
 import android.content.Context
+import android.content.res.AssetManager
 import github.realtvop.aonsoku.plugins.audio.AudioCacheService
 import github.realtvop.aonsoku.plugins.audio.AudioService
 import github.realtvop.aonsoku.plugins.bridge.AuthenticationService
 import github.realtvop.aonsoku.plugins.coordination.CoordinationService
+import github.realtvop.aonsoku.plugins.core.CoreRuntimeBridge
 import github.realtvop.aonsoku.plugins.data.LibraryService
 import github.realtvop.aonsoku.plugins.preferences.PreferencesService
+import github.realtvop.aonsoku.sdk.generated.HostLyricsService
+import github.realtvop.aonsoku.sdk.generated.HostService
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -59,5 +63,11 @@ class AppServices internal constructor(
         }
 
         fun current(): AppServices? = instance
+
+        internal fun makeCoreBridge(
+            assets: AssetManager,
+            host: HostService,
+            hostLyrics: HostLyricsService,
+        ): CoreRuntimeBridge = CoreRuntimeBridge.fromAssets(assets, host, hostLyrics)
     }
 }

@@ -1,0 +1,62 @@
+package github.realtvop.aonsoku.plugins.core
+
+import android.content.res.AssetManager
+import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
+import github.realtvop.aonsoku.sdk.generated.HostLyricsService
+import github.realtvop.aonsoku.sdk.generated.HostRpcDispatcher
+import github.realtvop.aonsoku.sdk.generated.HostService
+import github.realtvop.aonsoku.sdk.quickjs.QuickJSHost
+import github.realtvop.aonsoku.sdk.rpc.EffectRpcSdk
+import github.realtvop.aonsoku.sdk.rpc.RpcFrameTransport
+import java.io.Closeable
+
+/** Owns both directions of a core connection for the lifetime of the bridge. */
+internal class CoreRuntimeBridge private constructor(
+    transport: RpcFrameTransport,
+    host: HostService,
+    hostLyrics: HostLyricsService,
+    private val ownedRuntime: QuickJSHost?,
+) : Closeable {
+    /** The caller owns an injected transport, including a preconfigured QuickJS host. */
+    constructor(
+        transport: RpcFrameTransport,
+        host: HostService,
+        hostLyrics: HostLyricsService,
+    ) : this(transport, host, hostLyrics, ownedRuntime = null)
+
+    private val sdk = EffectRpcSdk(transport)
+    val client = CoreRpcClient(sdk.client)
+
+    init {
+        HostRpcDispatcher.register(sdk.host, host, hostLyrics)
+    }
+
+    override fun close() {
+        try {
+            sdk.close()
+        } finally {
+            ownedRuntime?.close()
+        }
+    }
+
+    companion object {
+        private const val CORE_BUNDLE = "aonsoku-core.bundle.js"
+
+        fun fromAssets(
+            assets: AssetManager,
+            host: HostService,
+            hostLyrics: HostLyricsService,
+        ): CoreRuntimeBridge {
+            val source = assets.open(CORE_BUNDLE).bufferedReader().use { it.readText() }
+            val runtime = QuickJSHost()
+            val bridge = CoreRuntimeBridge(runtime, host, hostLyrics, ownedRuntime = runtime)
+            try {
+                runtime.evalModule(source, CORE_BUNDLE)
+                return bridge
+            } catch (failure: Throwable) {
+                bridge.close()
+                throw failure
+            }
+        }
+    }
+}
