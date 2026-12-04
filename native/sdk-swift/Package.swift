@@ -17,6 +17,11 @@ let package = Package(
         ),
         .target(name: "EffectRpcSDK"),
         .target(name: "QuickJSHost", dependencies: ["CQuickJS", "EffectRpcSDK"]),
+        .testTarget(
+            name: "EffectRpcSDKTests",
+            dependencies: ["EffectRpcSDK", "QuickJSHost"],
+            exclude: ["Fixtures"]
+        ),
     ],
     cLanguageStandard: .gnu11
 )

@@ -44,6 +44,7 @@ pnpm run test             # Cypress component tests
 pnpm --filter @aonsoku/core-protocol exec tsc --noEmit
 pnpm exec vitest run packages/core-protocol/src/duplex-protocol.test.ts
 pnpm exec node packages/core-protocol/scripts/build-bundle.mjs [entry.ts] [output.js]
+(cd native/sdk-swift && swift test) # macOS host, with Node and workspace dependencies for the Effect fixture
 
 # Coordination server
 cd coordination-server && cargo fmt --all
@@ -143,6 +144,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
 core. One framed connection carries frontend calls to the core (channel 0)
 and core calls to host services (channel 1). The QuickJS runtime shim is a
 separate export that maps standard globals to the native host primitives.
+The SPM package in `native/sdk-swift` builds the same vendored QuickJS-ng
+sources in `native/quickjs-ng`. `QuickJSHost` owns the engine, timers
+and microtask pump on a serial queue. The pure Swift `EffectRpcSDK` calls
+the core and serves native handlers through `RpcFrameTransport`.
 
 ### Multi-Target Build
 
