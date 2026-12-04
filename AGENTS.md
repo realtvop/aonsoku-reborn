@@ -48,8 +48,10 @@ node packages/rpc-codegen/src/cli.ts --contract <ts-file> --swift-out <dir> \
   --kotlin-out <dir> --vectors-out <file> # Node 22.18+
 pnpm exec vitest run packages/core-protocol/src/duplex-protocol.test.ts
 pnpm exec node packages/core-protocol/scripts/build-bundle.mjs [entry.ts] [output.js]
-(cd native/sdk-swift && swift test) # macOS host, with Node and workspace dependencies for the Effect fixture
-cd android && ./gradlew :sdk-kotlin:testDebugUnitTest # Kotlin duplex RPC tests on the host JVM
+pnpm --filter @aonsoku/core exec tsc --noEmit
+pnpm --filter @aonsoku/core build:phase0 # Writes the Phase 0 ESM bundle and source map to packages/core/dist
+(cd native/sdk-swift && swift test) # Builds the fixtures with Node and benchmarks Phase 0 on macOS
+(cd android && ./gradlew :sdk-kotlin:testDebugUnitTest :sdk-kotlin:compileDebugKotlin) # Kotlin host JVM and SDK compile
 
 # Coordination server
 cd coordination-server && cargo fmt --all
@@ -157,6 +159,9 @@ Android's `:sdk-kotlin` module builds the same QuickJS-ng sources into
 `libaonsoku_qjs.so` with CMake and the NDK. Its `QuickJSHost` pins JNI calls
 to a dedicated worker. The Kotlin `EffectRpcSdk` uses only
 `RpcFrameTransport` for coroutine calls, streams, and native handlers.
+`packages/core` owns the Phase 0 Effect contract and QuickJS bundle entry.
+Generated Phase 0 bindings and contract vectors live in the Swift and Kotlin
+SDK test targets.
 
 ### Multi-Target Build
 
