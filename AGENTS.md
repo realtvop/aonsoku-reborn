@@ -51,6 +51,12 @@ pnpm exec node packages/core-protocol/scripts/build-bundle.mjs [entry.ts] [outpu
 pnpm --filter @aonsoku/core exec tsc --noEmit
 pnpm --filter @aonsoku/core build:phase0 # Writes the Phase 0 ESM bundle and source map to packages/core/dist
 pnpm --filter @aonsoku/core build:core # Builds the production QuickJS bundle and syncs the native resources
+node packages/rpc-codegen/src/cli.ts --contract packages/core/src/contract.ts \
+  --group-by-prefix --kotlin-package github.realtvop.aonsoku.sdk.generated \
+  --swift-out native/sdk-swift/Sources/AonsokuCoreGenerated \
+  --kotlin-out native/sdk-kotlin/src/main/java/github/realtvop/aonsoku/sdk/generated \
+  --vectors-out native/sdk-swift/Tests/EffectRpcSDKTests/Fixtures/core-contract-vectors.json
+cp native/sdk-swift/Tests/EffectRpcSDKTests/Fixtures/core-contract-vectors.json native/sdk-kotlin/src/test/resources/
 (cd native/sdk-swift && swift test) # Builds the fixtures with Node and benchmarks Phase 0 on macOS
 (cd android && ./gradlew :sdk-kotlin:testDebugUnitTest :sdk-kotlin:compileDebugKotlin) # Kotlin host JVM and SDK compile
 
@@ -168,6 +174,10 @@ The production QuickJS entry in `packages/core` serves the merged Queue and
 Lyrics contract over the same frame transport as Phase 0. The build leaves its
 source map in `packages/core/dist` and copies the bundle into the Swift package's
 `AonsokuCoreGenerated` resource directory and Android SDK assets.
+The SwiftPM `AonsokuCoreGenerated` library exposes that resource as
+`AonsokuCoreBundle.url` and provides the typed clients and host dispatcher.
+Android's generated bindings live in `github.realtvop.aonsoku.sdk.generated`
+and use the domain-agnostic SDK at `github.realtvop.aonsoku.sdk.rpc`.
 
 The Phase 1 queue slice in `packages/core/src/queue` owns context and manual
 queues, shuffle and repeat, replacement confirmation, and handoff snapshots.
