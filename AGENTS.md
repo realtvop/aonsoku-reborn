@@ -163,6 +163,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
 core. One framed connection carries frontend calls to the core (channel 0)
 and core calls to host services (channel 1). The QuickJS runtime shim is a
 separate export that maps standard globals to the native host primitives.
+The core RPC server reports handler defects in the affected request’s Exit.
+The generated contract uses finite JSON numbers for Swift and Kotlin doubles.
 The SPM package in `native/sdk-swift` builds the same vendored QuickJS-ng
 sources in `native/quickjs-ng`. `QuickJSHost` owns the engine, timers
 and microtask pump on a serial queue. The pure Swift `EffectRpcSDK` calls
@@ -195,7 +197,8 @@ The Phase 1 queue slice in `packages/core/src/queue` owns context and manual
 queues, shuffle and repeat, replacement confirmation, and handoff snapshots.
 `QueueService` publishes queue state for the lifetime of its Effect layer.
 `QueueRpcs` exposes that state and returns playback actions and queue events
-for callers to execute. Electron's `DesktopQueueEngine` delegates transitions
+for callers to execute. Each queue watcher can receive the latest snapshot
+through a capacity-one sliding subscription. Electron's `DesktopQueueEngine` delegates transitions
 to `@aonsoku/core/queue` in process and adapts effects to its existing delegate.
 Its desktop behavior preserves native event delivery, queue order, and
 renderer song snapshots through `extraJson`. Swift and Kotlin playback still

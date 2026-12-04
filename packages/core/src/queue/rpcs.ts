@@ -28,7 +28,7 @@ export const QueueRpcs = RpcGroup.make(
       sourceId: Schema.optional(Schema.NullOr(QueueSourceId)),
       sourceName: Schema.optional(Schema.NullOr(Schema.String)),
       autoplay: Schema.optional(Schema.Boolean),
-      startTime: Schema.optional(Schema.Number),
+      startTime: Schema.optional(Schema.Finite),
       repeatMode: Schema.optional(LoopState),
     },
   }),
@@ -48,7 +48,7 @@ export const QueueRpcs = RpcGroup.make(
     payload: {
       index: Schema.Int,
       tier: Schema.optional(QueueTier),
-      startTime: Schema.optional(Schema.Number),
+      startTime: Schema.optional(Schema.Finite),
     },
   }),
   Rpc.make("Queue.next", {
@@ -57,7 +57,7 @@ export const QueueRpcs = RpcGroup.make(
   }),
   Rpc.make("Queue.previous", {
     ...Mutation,
-    payload: { currentTime: Schema.optional(Schema.Number) },
+    payload: { currentTime: Schema.optional(Schema.Finite) },
   }),
   Rpc.make("Queue.onTrackEnded", Mutation),
   Rpc.make("Queue.setLoopState", {
