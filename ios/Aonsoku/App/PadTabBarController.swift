@@ -85,6 +85,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private var sidebarBottomBarHost: UIHostingController<PadHostedContent<SidebarAccountBar>>?
         private var transformedChromeViews: [WeakViewBox] = []
         private var appliedHomeScrollOffset: CGFloat = 0
+        /// When Home's root last came on screen in top-bar mode.
+        private var homeTopBarSince: CFTimeInterval?
         private var pendingSyncTask: Task<Void, Never>?
         private var pendingCurrentPageRestoreTask: Task<Void, Never>?
         private var isForcingCurrentPageRestore = false
@@ -432,7 +434,16 @@ struct PadTabBarController: UIViewControllerRepresentable {
             let offset: CGFloat = isHomeTopBar
                 ? min(max(configuration.homeScrollOffset, 0), PadNavigationChromeState.homeScrollCollapseDistance)
                 : 0
+            if !isHomeTopBar {
+                homeTopBarSince = nil
+            } else if homeTopBarSince == nil {
+                homeTopBarSince = CACurrentMediaTime()
+            }
             let shouldAnimateRestore = animated || (!isHomeTopBar && appliedHomeScrollOffset > 0)
+            // Coming back to a scrolled Home root moves the bars away again
+            // rather than letting them vanish in one frame.
+            let returns = homeTopBarSince.map { CACurrentMediaTime() - $0 < 0.6 } ?? false
+            let shouldAnimateCollapse = animated || (returns && offset - appliedHomeScrollOffset > 24)
 
             let targets = offset > 0 ? homeChromeViews(in: controller) : []
             for box in transformedChromeViews {
@@ -447,9 +458,21 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 let alpha = max(0, 1 - progress)
                 let transform = CGAffineTransform(translationX: 0, y: -offset)
                 for view in targets {
-                    view.transform = transform
-                    view.alpha = alpha
                     view.isUserInteractionEnabled = progress < 0.85
+                }
+                let collapse = {
+                    for view in targets {
+                        view.transform = transform
+                        view.alpha = alpha
+                    }
+                }
+                if shouldAnimateCollapse {
+                    UIView.animate(
+                        withDuration: 0.3, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction],
+                        animations: collapse
+                    )
+                } else {
+                    collapse()
                 }
                 transformedChromeViews = targets.map { WeakViewBox(view: $0) }
             } else {

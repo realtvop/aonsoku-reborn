@@ -383,7 +383,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   (`homeScrollOffset` clamped over `0...80pt`) and translates and fades the top
   tab bar and Home navigation bar together (fading out over `64pt`) while
   keeping the navigation bar in layout. Leaving Home root, opening the sidebar
-  or entering compact width animates both bars back.
+  or entering compact width animates both bars back, and coming back to a
+  scrolled Home root animates them away again.
   On iPad in regular width (`MainTabView.usesPadBar`) the collapsed player is
   `PadPlayerBar`, a floating Liquid Glass bar after Apple Music's iPad bar
   rather than the accessory mini player: Shuffle/Previous/Play/Next/Repeat,
