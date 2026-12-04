@@ -57,7 +57,7 @@ Effect.runFork(
           ),
         cleanupCount: () => Effect.sync(() => completedCleanups),
       });
-      yield* RpcServer.make(contract.core).pipe(
+      yield* RpcServer.make(contract.core, { disableFatalDefects: true }).pipe(
         Effect.provide(handlers),
         Effect.provideService(
           RpcServer.Protocol,

@@ -392,6 +392,29 @@ it("accepts every Queue RPC schema in the code generator whitelist", () => {
   ).toBe(true);
 });
 
+it("keeps the latest snapshot for a stalled watcher and replays it to new watchers", async () => {
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const queue = yield* QueueService;
+        const pull = yield* Stream.toPull(queue.watchState);
+        expect(yield* pull).toEqual([yield* queue.getState]);
+
+        yield* queue.setLoopState("all");
+        yield* queue.setLoopState("one");
+        const latest = yield* queue.setContextQueue({
+          songs: tracks("1", "2"),
+          currentIndex: 1,
+        });
+
+        expect(yield* pull).toEqual([latest.state]);
+        const replay = yield* Stream.toPull(queue.watchState);
+        expect(yield* replay).toEqual([latest.state]);
+      }),
+    ).pipe(Effect.provide(QueueService.layer())),
+  );
+});
+
 it("serves queue actions, typed errors and replayed state over the duplex RPC transport", async () => {
   const receivers = new Map<string, (frame: string) => void>();
   function transport(side: string, peer: string): RpcFrameTransport {

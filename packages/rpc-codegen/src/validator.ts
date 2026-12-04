@@ -37,19 +37,31 @@ function unsupported(path: string, ast: AST, reason: string): never {
 
 function checkShape(ast: AST, path: string) {
   if (
-    (ast.checks && !isInt(ast)) ||
+    (ast.checks && !isInt(ast) && !isFiniteNumber(ast)) ||
     ("encodingChecks" in ast && ast.encodingChecks)
   ) {
-    unsupported(path, ast, "refinements other than Schema.Int");
+    unsupported(
+      path,
+      ast,
+      "refinements other than Schema.Int or Schema.Finite",
+    );
   }
 }
 
 function isInt(ast: AST): boolean {
+  return hasNumberCheck(ast, "effect/schema/isInt");
+}
+
+function isFiniteNumber(ast: AST): boolean {
+  return hasNumberCheck(ast, "effect/schema/isFinite");
+}
+
+function hasNumberCheck(ast: AST, id: string): boolean {
   return (
     ast._tag === "Number" &&
     ast.checks?.length === 1 &&
     ast.checks[0]._tag === "Filter" &&
-    ast.checks[0].annotations?.representation?.id === "effect/schema/isInt"
+    ast.checks[0].annotations?.representation?.id === id
   );
 }
 
@@ -303,7 +315,9 @@ class ChannelValidator {
       case "String":
         return { kind: "string" };
       case "Number":
-        return { kind: isInt(ast) ? "int" : "number" };
+        if (isInt(ast)) return { kind: "int" };
+        if (isFiniteNumber(ast)) return { kind: "number" };
+        return unsupported(path, ast, "expected Schema.Finite or Schema.Int");
       case "Boolean":
         return { kind: "boolean" };
       case "Void":
@@ -486,7 +500,9 @@ function channel(
     }
     const groupName = identifier(key, true);
     const hostName =
-      groupedByPrefix && key.startsWith("Host") ? groupName : `Host${groupName}`;
+      groupedByPrefix && key.startsWith("Host")
+        ? groupName
+        : `Host${groupName}`;
     const name = allocateName(
       standalone
         ? id === 0
@@ -513,9 +529,7 @@ function channel(
           throw new TypeError(`${path}: duplicate RPC tag on channel ${id}`);
         tags.add(tag);
         const method =
-          standalone || groupedByPrefix
-            ? tag.replace(/^[^.]+\./, "")
-            : tag;
+          standalone || groupedByPrefix ? tag.replace(/^[^.]+\./, "") : tag;
         const name = allocateName(identifier(method, false), methods);
         const hint = identifier(key, true) + identifier(method, true);
         const stream = RpcSchema.isStreamSchema(rpc.successSchema)

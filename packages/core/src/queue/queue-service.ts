@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, PubSub, Ref, Stream } from "effect";
+import { Context, Effect, Layer, PubSub, Semaphore, Stream } from "effect";
 import {
   type HandoffQueueState,
   type LoopState,
@@ -17,19 +17,26 @@ import {
 function makeQueueService(random?: () => number) {
   return Effect.gen(function* () {
     const engine = new QueueEngine(random);
-    const state = yield* Ref.make(engine.state);
-    const updates = yield* PubSub.unbounded<QueueFullState>({ replay: 1 });
+    const mutations = yield* Semaphore.make(1);
+    const updates = yield* PubSub.sliding<QueueFullState>({
+      capacity: 1,
+      replay: 1,
+    });
     yield* Effect.addFinalizer(() => PubSub.shutdown(updates));
     yield* PubSub.publish(updates, engine.state);
 
     function mutate(run: () => QueueMutationResult) {
-      // The transition, Ref write and publication run in one synchronous step.
-      return Ref.modify(state, (previous) => {
+      // Publish in mutation order even if RPC requests are interrupted.
+      return Effect.gen(function* () {
+        const previous = engine.state;
         const result = run();
-        if (result.state !== previous)
-          PubSub.publishUnsafe(updates, result.state);
-        return [result, result.state];
+        if (result.state !== previous) {
+          yield* PubSub.publish(updates, result.state);
+        }
+        return result;
       }).pipe(
+        Effect.uninterruptible,
+        mutations.withPermit,
         Effect.catchDefect((cause) =>
           Effect.fail(
             new QueueError({
@@ -41,7 +48,7 @@ function makeQueueService(random?: () => number) {
     }
 
     return {
-      getState: Ref.get(state),
+      getState: Effect.sync(() => engine.state),
       watchState: Stream.fromPubSub(updates),
       setContextQueue: (options: SetContextQueueOptions) =>
         mutate(() => engine.setContextQueue(options)),

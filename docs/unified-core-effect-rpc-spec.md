@@ -206,7 +206,7 @@ To keep the generated SDKs compact, idiomatic, and resilient across Effect updat
 
 | Effect 4.0 Schema | Wire JSON | Swift 6 (`Sendable, Codable`) | Kotlin (`@Serializable`) |
 |---|---|---|---|
-| `Schema.String` / `Number` / `Int` / `Boolean` | string / number / int / bool | `String` / `Double` / `Int64` / `Bool` | `String` / `Double` / `Long` / `Boolean` |
+| `Schema.String` / `Finite` / `Int` / `Boolean` | string / finite number / int / bool | `String` / `Double` / `Int64` / `Bool` | `String` / `Double` / `Long` / `Boolean` |
 | `Schema.Void` | `null` / omitted | `Void` | `Unit` |
 | `Schema.Uint8ArrayFromBase64` | base64 string | `Data` | `ByteArray` |
 | `Schema.NullOr(T)` / `Schema.optional(T)` | `T \| null` / optional key | `T?` | `T? = null` |

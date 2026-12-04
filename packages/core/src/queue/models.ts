@@ -35,7 +35,7 @@ export const QueueContentsReason = Schema.Literals([
 export type QueueContentsReason = typeof QueueContentsReason.Type;
 
 const OptionalString = Schema.optional(Schema.NullOr(Schema.String));
-const OptionalNumber = Schema.optional(Schema.NullOr(Schema.Number));
+const OptionalNumber = Schema.optional(Schema.NullOr(Schema.Finite));
 
 export const QueueSong = Schema.Struct({
   id: Schema.String,
@@ -44,7 +44,7 @@ export const QueueSong = Schema.Struct({
   artistId: OptionalString,
   album: Schema.String,
   albumId: OptionalString,
-  duration: Schema.Number,
+  duration: Schema.Finite,
   coverArtId: OptionalString,
   streamUrl: Schema.String,
   cachedFileUri: OptionalString,
@@ -96,7 +96,7 @@ export const QueueActionEffect = Schema.Union([
     song: QueueSong,
     // An omitted autoplay preserves the player's current intent.
     autoplay: Schema.optional(Schema.Boolean),
-    startTime: Schema.optional(Schema.Number),
+    startTime: Schema.optional(Schema.Finite),
   }),
   Schema.TaggedStruct("seekToStart", { song: QueueSong }),
   Schema.TaggedStruct("exhausted", {}),

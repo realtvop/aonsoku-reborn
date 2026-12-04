@@ -59,7 +59,7 @@ export const LyricsSongQuery = Schema.Struct({
   artist: Schema.String,
   title: Schema.String,
   album: Schema.String,
-  durationSeconds: Schema.Number,
+  durationSeconds: Schema.Finite,
   path: Schema.String,
 });
 export type LyricsSongQuery = typeof LyricsSongQuery.Type;

@@ -19,7 +19,7 @@ const Event = Schema.Union([
 class Song extends Schema.Class<Song>("Song")({
   title: Schema.String,
   count: Schema.Int,
-  gain: Schema.Number,
+  gain: Schema.Finite,
   starred: Schema.Boolean,
   bytes: Schema.Uint8ArrayFromBase64,
   subtitle: Schema.optional(Schema.String),
@@ -112,6 +112,7 @@ describe("@aonsoku/rpc-codegen", () => {
     [Schema.Date, "Declaration"],
     [Schema.Tuple([Schema.String]), "Arrays"],
     [Schema.Union([Schema.String, Schema.Number]), "Union"],
+    [Schema.Number, "Number"],
     [Schema.Number.check(Schema.isGreaterThan(0)), "Number"],
     [
       Schema.String.pipe(
@@ -143,6 +144,18 @@ describe("@aonsoku/rpc-codegen", () => {
       );
     },
   );
+
+  it("encodes finite numbers as JSON numbers and rejects non-finite values", () => {
+    const codec = Schema.toCodecJson(Schema.Finite);
+    const encode = Schema.encodeUnknownSync(codec);
+    const decode = Schema.decodeUnknownSync(codec);
+    expect(encode(1.25)).toBe(1.25);
+    expect(decode(1.25)).toBe(1.25);
+    for (const value of [Infinity, -Infinity, NaN]) {
+      expect(() => encode(value)).toThrow();
+      expect(() => decode(String(value))).toThrow();
+    }
+  });
 
   it("emits stable sources and Effect-encoded vectors", () => {
     const generate = () => {

@@ -25,9 +25,11 @@ const handlers = Layer.merge(
 
 Effect.runFork(
   Effect.scoped(
-    RpcServer.make(contract.core).pipe(
+    RpcServer.make(contract.core, { disableFatalDefects: true }).pipe(
       Effect.provide(handlers),
-      Effect.provide(layerDuplexProtocol(createQuickJsFrameTransport(), "core")),
+      Effect.provide(
+        layerDuplexProtocol(createQuickJsFrameTransport(), "core"),
+      ),
     ),
   ),
 );
