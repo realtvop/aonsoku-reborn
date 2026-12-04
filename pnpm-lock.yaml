@@ -461,6 +461,15 @@ importers:
         version: 4.144.0(@cloudflare/workers-types@5.20260930.1)(@types/node@22.19.17)(bufferutil@4.1.0)(utf-8-validate@6.0.6)
 
   packages/audio-contract: {}
+  packages/core:
+    dependencies:
+      '@aonsoku/core-protocol':
+        specifier: workspace:*
+        version: link:../core-protocol
+      effect:
+        specifier: ^4.0.0
+        version: 4.2.0
+
   packages/core-protocol:
     dependencies:
       effect:

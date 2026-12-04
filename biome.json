@@ -18,6 +18,7 @@
       "!android",
       "!capacitor-plugins/capacitor-native/.build",
       "!dist",
+      "!packages/core/dist",
       "!coordination-worker/dist",
       "!coordination-worker/.wrangler",
       "!dist-ssr",

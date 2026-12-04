@@ -1,0 +1,13 @@
+{
+  "name": "@aonsoku/core",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build:phase0": "node ../core-protocol/scripts/build-bundle.mjs src/phase0-entry.ts dist/phase0-core.bundle.js"
+  },
+  "dependencies": {
+    "@aonsoku/core-protocol": "workspace:*",
+    "effect": "^4.0.0"
+  }
+}
