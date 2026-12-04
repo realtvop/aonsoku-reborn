@@ -1,0 +1,545 @@
+import { Schema, SchemaAST } from "effect";
+import { Rpc, type RpcGroup, RpcSchema } from "effect/rpc";
+import {
+  allocateName,
+  type ChannelIR,
+  compareKeys,
+  type Contract,
+  type ContractIR,
+  type ErrorIR,
+  type Field,
+  identifier,
+  type Model,
+  type RpcIR,
+  type SchemaIR,
+  type ValueType,
+  type Variant,
+} from "./ir.ts";
+
+type AST = SchemaAST.AST;
+
+export class UnsupportedSchemaError extends TypeError {
+  constructor(
+    readonly path: string,
+    readonly astTag: AST["_tag"],
+    reason: string,
+  ) {
+    super(`${path}: unsupported schema ${astTag} (${reason})`);
+    this.name = "UnsupportedSchemaError";
+  }
+}
+
+function unsupported(path: string, ast: AST, reason: string): never {
+  throw new UnsupportedSchemaError(path, ast._tag, reason);
+}
+
+function checkShape(ast: AST, path: string): void {
+  if (
+    (ast.checks && !isInt(ast)) ||
+    ("encodingChecks" in ast && ast.encodingChecks)
+  ) {
+    unsupported(path, ast, "refinements other than Schema.Int");
+  }
+}
+
+function isInt(ast: AST): boolean {
+  return (
+    ast._tag === "Number" &&
+    ast.checks?.length === 1 &&
+    ast.checks[0]._tag === "Filter" &&
+    ast.checks[0].annotations?.representation?.id === "effect/schema/isInt"
+  );
+}
+
+const canonicalBytes = Schema.Uint8ArrayFromBase64.ast;
+
+function isBytes(ast: AST): boolean {
+  const link = ast.encoding?.[0];
+  const canonical = canonicalBytes.encoding?.[0];
+  return (
+    ast._tag === "Declaration" &&
+    ast.run === canonicalBytes.run &&
+    ast.encoding?.length === 1 &&
+    link !== undefined &&
+    link.transformation === canonical?.transformation &&
+    SchemaAST.replaceContext(link.to, undefined) === canonical?.to
+  );
+}
+
+function classShape(
+  ast: SchemaAST.Declaration,
+  path: string,
+): SchemaAST.Objects {
+  const link = ast.encoding?.[0];
+  const descriptor = SchemaAST.getConstructorDescriptor(ast);
+  if (
+    ast.encoding?.length !== 1 ||
+    ast.typeParameters.length !== 1 ||
+    !link ||
+    !descriptor ||
+    link.transformation !== descriptor.link.transformation ||
+    SchemaAST.replaceContext(link.to, undefined) !== descriptor.link.to ||
+    link.to._tag !== "Objects"
+  ) {
+    return unsupported(path, ast, "expected an untransformed Schema.Class");
+  }
+  checkShape(link.to, path);
+  if (link.to.encoding || link.to.indexSignatures.length) {
+    unsupported(path, link.to, "expected a struct");
+  }
+  return link.to;
+}
+
+function stringLiteral(
+  ast: AST,
+): ast is SchemaAST.Literal & { literal: string } {
+  return (
+    ast._tag === "Literal" &&
+    typeof ast.literal === "string" &&
+    !ast.encoding &&
+    !ast.checks &&
+    !SchemaAST.isOptional(ast)
+  );
+}
+
+function plain(ast: AST | undefined, tag: AST["_tag"]): boolean {
+  return (
+    ast?._tag === tag &&
+    !ast.encoding &&
+    !ast.checks &&
+    !SchemaAST.isOptional(ast)
+  );
+}
+
+function readField(ast: AST, path: string): { optional: boolean; ast: AST } {
+  if (!SchemaAST.isOptional(ast)) return { optional: false, ast };
+  checkShape(ast, path);
+  const value =
+    ast._tag === "Union" &&
+    !ast.encoding &&
+    ast.types.length === 2 &&
+    plain(ast.types[1], "Undefined")
+      ? ast.types[0]
+      : SchemaAST.replaceContext(ast, undefined);
+  return { optional: true, ast: value };
+}
+
+function entries<T>(record: Readonly<Record<string, T>>) {
+  return Object.entries(record).sort(([a], [b]) => compareKeys(a, b));
+}
+
+class ChannelValidator {
+  readonly models: Model[] = [];
+  private readonly references = new Map<AST, string>();
+
+  constructor(private readonly names: Set<string>) {}
+
+  private fields(
+    ast: SchemaAST.Objects,
+    path: string,
+    hint: string,
+    tagged = false,
+  ): Field[] {
+    const properties = ast.propertySignatures.map(({ name, type }) => {
+      if (typeof name !== "string") {
+        unsupported(`${path}[${String(name)}]`, type, "expected a string key");
+      }
+      return { key: name, type };
+    });
+    const used = new Set<string>();
+    return properties
+      .sort((a, b) => compareKeys(a.key, b.key))
+      .filter(({ key }) => !tagged || key !== "_tag")
+      .map(({ key, type }) => {
+        const fieldPath = `${path}.${key}`;
+        const field = readField(type, fieldPath);
+        return {
+          key,
+          name: allocateName(identifier(key, false), used),
+          optional: field.optional,
+          type: this.read(field.ast, fieldPath, hint + identifier(key, true)),
+        };
+      });
+  }
+
+  private variant(
+    ast: AST,
+    path: string,
+    hint: string,
+    error: boolean,
+  ): Variant {
+    checkShape(ast, path);
+    const shape = ast._tag === "Declaration" ? classShape(ast, path) : ast;
+    if (
+      (error && ast._tag !== "Declaration") ||
+      shape._tag !== "Objects" ||
+      shape.encoding ||
+      shape.indexSignatures.length ||
+      SchemaAST.isOptional(ast)
+    ) {
+      return unsupported(
+        path,
+        ast,
+        error ? "expected Schema.TaggedError" : "expected a tagged struct",
+      );
+    }
+    const tag = shape.propertySignatures.find(
+      ({ name }) => name === "_tag",
+    )?.type;
+    if (!tag || !stringLiteral(tag)) {
+      return unsupported(
+        `${path}._tag`,
+        tag ?? ast,
+        "expected a required string literal discriminator",
+      );
+    }
+    return {
+      tag: tag.literal,
+      name: identifier(tag.literal, true),
+      fields: this.fields(
+        shape,
+        path,
+        hint + identifier(tag.literal, true),
+        true,
+      ),
+    };
+  }
+
+  private named(
+    ast: AST,
+    hint: string,
+    build: (name: string) => Model,
+  ): ValueType {
+    const existing = this.references.get(ast);
+    if (existing) return { kind: "model", name: existing };
+    const name = allocateName(identifier(hint, true), this.names);
+    this.models.push(build(name));
+    this.references.set(ast, name);
+    return { kind: "model", name };
+  }
+
+  private variants(
+    asts: readonly AST[],
+    path: string,
+    name: string,
+    error: boolean,
+  ): Variant[] {
+    const tags = new Set<string>();
+    const names = new Set([name, "Companion", "Serializer", "CodingKeys"]);
+    return asts.map((ast, index) => {
+      const variantPath = `${path}[${index}]`;
+      const variant = this.variant(ast, variantPath, name, error);
+      if (tags.has(variant.tag)) {
+        unsupported(variantPath, ast, `duplicate discriminator ${variant.tag}`);
+      }
+      tags.add(variant.tag);
+      return { ...variant, name: allocateName(variant.name, names) };
+    });
+  }
+
+  private literals(
+    ast: AST,
+    hint: string,
+    values: readonly string[],
+  ): ValueType {
+    return this.named(ast, hint, (name) => {
+      const names = new Set(["Companion", "Serializer", "CodingKeys"]);
+      return {
+        kind: "literal",
+        name,
+        variants: [...new Set(values)].sort(compareKeys).map((tag) => ({
+          tag,
+          name: allocateName(identifier(tag, true), names),
+          fields: [],
+        })),
+      };
+    });
+  }
+
+  read(ast: AST, path: string, hint: string): ValueType {
+    checkShape(ast, path);
+    if (SchemaAST.isOptional(ast)) {
+      if (
+        ast._tag !== "Union" ||
+        ast.encoding ||
+        ast.types.length !== 2 ||
+        !plain(ast.types[1], "Undefined")
+      ) {
+        return unsupported(path, ast, "expected Schema.optional");
+      }
+      const value = this.read(ast.types[0], path, hint);
+      return value.kind === "nullable" ? value : { kind: "nullable", value };
+    }
+    if (isBytes(ast)) return { kind: "bytes" };
+    if (ast.encoding && ast._tag !== "Declaration") {
+      return unsupported(path, ast, "unexpected transformation");
+    }
+    switch (ast._tag) {
+      case "String":
+        return { kind: "string" };
+      case "Number":
+        return { kind: isInt(ast) ? "int" : "number" };
+      case "Boolean":
+        return { kind: "boolean" };
+      case "Void":
+        return { kind: "void" };
+      case "Arrays":
+        if (ast.elements.length === 0 && ast.rest.length === 1) {
+          return {
+            kind: "array",
+            value: this.read(ast.rest[0], `${path}[]`, `${hint}Item`),
+          };
+        }
+        break;
+      case "Objects":
+      case "Declaration": {
+        const shape = ast._tag === "Declaration" ? classShape(ast, path) : ast;
+        if (shape.indexSignatures.length) {
+          const index = shape.indexSignatures[0];
+          if (
+            shape.indexSignatures.length === 1 &&
+            shape.propertySignatures.length === 0
+          ) {
+            if (!plain(index.parameter, "String")) {
+              unsupported(
+                `${path}[key]`,
+                index.parameter,
+                "expected a plain string record key",
+              );
+            }
+            return {
+              kind: "record",
+              value: this.read(index.type, `${path}[value]`, `${hint}Value`),
+            };
+          }
+          break;
+        }
+        if (
+          shape.propertySignatures.some(
+            ({ name, type }) => name === "_tag" && stringLiteral(type),
+          )
+        ) {
+          return this.named(ast, hint, (name) => ({
+            kind: "tagged",
+            name,
+            variants: this.variants([ast], path, name, false),
+          }));
+        }
+        return this.named(ast, hint, (name) => ({
+          kind: "struct",
+          name,
+          fields: this.fields(shape, path, name),
+        }));
+      }
+      case "Literal":
+        if (stringLiteral(ast)) return this.literals(ast, hint, [ast.literal]);
+        break;
+      case "Union": {
+        const nonNull = ast.types.filter((type) => !plain(type, "Null"));
+        if (ast.types.length === 2 && nonNull.length === 1) {
+          const value = this.read(nonNull[0], path, hint);
+          return value.kind === "nullable"
+            ? value
+            : { kind: "nullable", value };
+        }
+        if (ast.types.length > 0 && ast.types.every(stringLiteral)) {
+          return this.literals(
+            ast,
+            hint,
+            ast.types.map(({ literal }) => literal),
+          );
+        }
+        if (
+          ast.types.length > 0 &&
+          ast.types.every(
+            (type) => type._tag === "Objects" || type._tag === "Declaration",
+          )
+        ) {
+          return this.named(ast, hint, (name) => ({
+            kind: "tagged",
+            name,
+            variants: this.variants(ast.types, path, name, false),
+          }));
+        }
+        break;
+      }
+    }
+    return unsupported(path, ast, "outside the RPC schema whitelist");
+  }
+
+  error(ast: AST, path: string, hint: string): ErrorIR | undefined {
+    checkShape(ast, path);
+    if (plain(ast, "Never")) return undefined;
+    if (
+      ast._tag !== "Declaration" &&
+      (ast._tag !== "Union" ||
+        ast.encoding ||
+        SchemaAST.isOptional(ast) ||
+        ast.types.length === 0)
+    ) {
+      return unsupported(
+        path,
+        ast,
+        "expected Schema.TaggedError or a union of tagged errors",
+      );
+    }
+    const name = allocateName(hint, this.names);
+    // Reserve the Kotlin throwable adapter's name in the same type scope.
+    const exception = allocateName(`${name}Exception`, this.names);
+    this.models.push({
+      kind: "error",
+      name,
+      variants: this.variants(
+        ast._tag === "Union" ? ast.types : [ast],
+        path,
+        name,
+        true,
+      ),
+    });
+    return { ast, type: { kind: "model", name }, exception };
+  }
+}
+
+function channel(
+  id: 0 | 1,
+  groups: Readonly<Record<string, RpcGroup.Any>>,
+  schemas: Readonly<Record<string, Schema.Constraint>>,
+  names: Set<string>,
+): ChannelIR {
+  const side = id === 0 ? "core" : "host";
+  const validator = new ChannelValidator(names);
+  const schemaIR = (ast: AST, path: string, hint: string): SchemaIR => ({
+    ast,
+    type: validator.read(ast, path, hint),
+  });
+  const named = entries(schemas).map(([name, schema]) => [
+    name,
+    schemaIR(schema.ast, `${side}.schemas.${name}`, name),
+  ]);
+  const tags = new Set<string>();
+  const members = new Set<string>();
+  const groupIR = entries(groups).map(([key, group]) => {
+    if (!("requests" in group) || !(group.requests instanceof Map)) {
+      throw new TypeError(`${side}.${key}: expected an Effect RpcGroup`);
+    }
+    const name = allocateName(
+      id === 0
+        ? `${identifier(key, true)}Client`
+        : `Host${identifier(key, true)}Service`,
+      names,
+    );
+    const methods = new Set<string>();
+    const rpcs = [...group.requests.values()]
+      .sort((a, b) => compareKeys(a._tag, b._tag))
+      .map((rpc: Rpc.AnyWithProps): RpcIR => {
+        const tag = rpc._tag;
+        const path = `${side}.${key}.${tag}`;
+        if (!Rpc.isRpc(rpc))
+          throw new TypeError(`${path}: expected an Effect Rpc`);
+        if (tags.has(tag))
+          throw new TypeError(`${path}: duplicate RPC tag on channel ${id}`);
+        tags.add(tag);
+        const name = allocateName(identifier(tag, false), methods);
+        const hint = identifier(key, true) + identifier(tag, true);
+        const stream = RpcSchema.isStreamSchema(rpc.successSchema)
+          ? rpc.successSchema
+          : undefined;
+        for (const middleware of rpc.middlewares) {
+          if (!plain(middleware.error.ast, "Never")) {
+            unsupported(
+              `${path}.middleware.error`,
+              middleware.error.ast,
+              "RPC middleware errors are outside the whitelist",
+            );
+          }
+        }
+        if (stream && !plain(rpc.errorSchema.ast, "Never")) {
+          unsupported(
+            `${path}.error`,
+            rpc.errorSchema.ast,
+            "stream errors must be declared inside RpcSchema.Stream",
+          );
+        }
+        return {
+          tag,
+          name,
+          stream: stream !== undefined,
+          payload: schemaIR(
+            rpc.payloadSchema.ast,
+            `${path}.payload`,
+            `${hint}Payload`,
+          ),
+          success: schemaIR(
+            (stream?.success ?? rpc.successSchema).ast,
+            `${path}.success`,
+            `${hint}Success`,
+          ),
+          error: validator.error(
+            (stream?.error ?? rpc.errorSchema).ast,
+            `${path}.error`,
+            `${hint}Error`,
+          ),
+        };
+      });
+    return {
+      name,
+      member: allocateName(identifier(key, false), members),
+      rpcs,
+    };
+  });
+  return {
+    channel: id,
+    groups: groupIR,
+    models: validator.models,
+    schemas: Object.fromEntries(named),
+  };
+}
+
+export function validateContract(contract: Contract): ContractIR {
+  const names = new Set([
+    "Any",
+    "Array",
+    "ArrayList",
+    "AsyncThrowingStream",
+    "Bool",
+    "Boolean",
+    "ByteArray",
+    "Codable",
+    "CodingKeys",
+    "CoreRpcClient",
+    "Data",
+    "Decodable",
+    "Decoder",
+    "DecodingError",
+    "Dictionary",
+    "Double",
+    "EffectRpcClient",
+    "Encoder",
+    "Equatable",
+    "Error",
+    "Flow",
+    "HostRpcDispatcher",
+    "HostRpcServer",
+    "Int",
+    "Int64",
+    "KSerializer",
+    "List",
+    "Long",
+    "Map",
+    "Nothing",
+    "Optional",
+    "RpcBase64Serializer",
+    "RpcVoid",
+    "RuntimeException",
+    "Self",
+    "Sendable",
+    "SerialDescriptor",
+    "String",
+    "Unit",
+    "Void",
+  ]);
+  return {
+    core: channel(0, contract.core, contract.schemas?.core ?? {}, names),
+    host: channel(1, contract.host, contract.schemas?.host ?? {}, names),
+  };
+}
