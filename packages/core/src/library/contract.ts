@@ -1,4 +1,9 @@
 import { Effect, Layer } from "effect";
+import { CoordinationService } from "../coordination/coordination-service.ts";
+import {
+  CoordinationRpcHandlers,
+  CoordinationRpcs,
+} from "../coordination/rpcs.ts";
 import { layerCoreHostBridge } from "../host/index.ts";
 import sessionContract from "../session/contract.ts";
 import { SessionError } from "../session/models.ts";
@@ -21,7 +26,7 @@ import { CoreSqlClient } from "./sql-client.ts";
 import { SyncService } from "./sync-service.ts";
 
 const contract = {
-  core: sessionContract.core.merge(LibraryRpcs, SyncRpcs),
+  core: sessionContract.core.merge(LibraryRpcs, SyncRpcs, CoordinationRpcs),
   host: sessionContract.host,
 };
 export default contract;
@@ -62,6 +67,7 @@ export function layerPhase2Handlers(options: SessionScopeOptions) {
     SubsonicRpcHandlers,
     LibraryRpcHandlers,
     SyncRpcHandlers,
+    CoordinationRpcHandlers.pipe(Layer.provide(CoordinationService.layer)),
   ).pipe(Layer.provide(session), Layer.provide(layerLibrary));
 }
 
