@@ -58,7 +58,8 @@ sleep timer events.
 - `duration` -> `durationChanged` and `progress`
 - `pause` -> `playbackStateChanged`
 - `paused-for-cache` -> `bufferingChanged`
-- `cache-buffering-state` -> `bufferingChanged`
+- `cache-buffering-state` -> `bufferingChanged` (buffering below 100%,
+  including 0% while nothing has arrived)
 
 libmpv file events map to existing contract semantics:
 

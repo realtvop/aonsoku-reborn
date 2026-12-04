@@ -410,10 +410,12 @@ export class LibMpvAudioEngine implements DesktopAudioEngine {
         }
         break;
       case "cache-buffering-state":
+        // libmpv reports 100 unless it is paused for the cache, and 0 while
+        // nothing has arrived yet, as on a dead connection.
         if (typeof event.data === "number") {
           this.#emit({
             type: "bufferingChanged",
-            isBuffering: event.data > 0 && event.data < 100,
+            isBuffering: event.data < 100,
           });
         }
         break;
