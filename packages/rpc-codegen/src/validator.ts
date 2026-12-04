@@ -3,9 +3,10 @@ import { Rpc, type RpcGroup, RpcSchema } from "effect/rpc";
 import {
   allocateName,
   type ChannelIR,
-  compareKeys,
   type Contract,
+  type ContractGroups,
   type ContractIR,
+  compareKeys,
   type ErrorIR,
   type Field,
   identifier,
@@ -425,13 +426,21 @@ class ChannelValidator {
   }
 }
 
+function isRpcGroup(groups: ContractGroups): groups is RpcGroup.Any {
+  return "requests" in groups && groups.requests instanceof Map;
+}
+
 function channel(
   id: 0 | 1,
-  groups: Readonly<Record<string, RpcGroup.Any>>,
+  input: ContractGroups,
   schemas: Readonly<Record<string, Schema.Constraint>>,
   names: Set<string>,
+  prefix: string,
 ): ChannelIR {
   const side = id === 0 ? "core" : "host";
+  const standalone = isRpcGroup(input);
+  const groups = standalone ? { [side]: input } : input;
+  const standaloneName = standalone ? prefix : undefined;
   const validator = new ChannelValidator(names);
   const schemaIR = (ast: AST, path: string, hint: string): SchemaIR => ({
     ast,
@@ -448,9 +457,13 @@ function channel(
       throw new TypeError(`${side}.${key}: expected an Effect RpcGroup`);
     }
     const name = allocateName(
-      id === 0
-        ? `${identifier(key, true)}Client`
-        : `Host${identifier(key, true)}Service`,
+      standalone
+        ? id === 0
+          ? `${prefix}CoreClient`
+          : `${prefix}HostService`
+        : id === 0
+          ? `${identifier(key, true)}Client`
+          : `Host${identifier(key, true)}Service`,
       names,
     );
     const methods = new Set<string>();
@@ -468,8 +481,9 @@ function channel(
         if (tags.has(tag))
           throw new TypeError(`${path}: duplicate RPC tag on channel ${id}`);
         tags.add(tag);
-        const name = allocateName(identifier(tag, false), methods);
-        const hint = identifier(key, true) + identifier(tag, true);
+        const method = standalone ? tag.replace(/^[^.]+\./, "") : tag;
+        const name = allocateName(identifier(method, false), methods);
+        const hint = identifier(key, true) + identifier(method, true);
         const stream = RpcSchema.isStreamSchema(rpc.successSchema)
           ? rpc.successSchema
           : undefined;
@@ -518,13 +532,18 @@ function channel(
   });
   return {
     channel: id,
+    standaloneName,
     groups: groupIR,
     models: validator.models,
     schemas: Object.fromEntries(named),
   };
 }
 
-export function validateContract(contract: Contract): ContractIR {
+export function validateContract(
+  contract: Contract,
+  name?: string,
+): ContractIR {
+  const prefix = name === undefined ? "" : identifier(name, true);
   const names = new Set([
     "Any",
     "Array",
@@ -567,9 +586,22 @@ export function validateContract(contract: Contract): ContractIR {
     "String",
     "Unit",
     "Void",
+    `${prefix}HostDispatcher`,
   ]);
   return {
-    core: channel(0, contract.core, contract.schemas?.core ?? {}, names),
-    host: channel(1, contract.host, contract.schemas?.host ?? {}, names),
+    core: channel(
+      0,
+      contract.core,
+      contract.schemas?.core ?? {},
+      names,
+      prefix,
+    ),
+    host: channel(
+      1,
+      contract.host,
+      contract.schemas?.host ?? {},
+      names,
+      prefix,
+    ),
   };
 }

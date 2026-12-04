@@ -1,6 +1,6 @@
 import type { ContractIR, Field, Model, RpcIR, ValueType } from "./ir.ts";
 
-const packageName = "github.realtvop.aonsoku.sdk.rpc";
+const sdkPackage = "github.realtvop.aonsoku.sdk.rpc";
 
 function quoted(value: string): string {
   const escaped = Array.from(value, (character) => {
@@ -17,11 +17,11 @@ function quoted(value: string): string {
   return `"${escaped}"`;
 }
 
-function kotlinType(type: ValueType, model = false): string {
+function kotlinType(type: ValueType, modelPackage?: string): string {
   // Qualify types inside models so a nested variant cannot shadow another type.
-  const kotlin = model ? "kotlin." : "";
-  const collections = model ? "kotlin.collections." : "";
-  const rpc = model ? `${packageName}.` : "";
+  const kotlin = modelPackage ? "kotlin." : "";
+  const collections = modelPackage ? "kotlin.collections." : "";
+  const rpc = modelPackage ? `${modelPackage}.` : "";
   switch (type.kind) {
     case "string":
       return `${kotlin}String`;
@@ -32,17 +32,17 @@ function kotlinType(type: ValueType, model = false): string {
     case "boolean":
       return `${kotlin}Boolean`;
     case "void":
-      return `${rpc}RpcVoid`;
+      return modelPackage ? `${sdkPackage}.RpcVoid` : "RpcVoid";
     case "bytes":
-      return model
+      return modelPackage
         ? `@Serializable(with = ${rpc}RpcBase64Serializer::class) kotlin.ByteArray`
         : "ByteArray";
     case "nullable":
-      return `${kotlinType(type.value, model)}?`;
+      return `${kotlinType(type.value, modelPackage)}?`;
     case "array":
-      return `${collections}List<${kotlinType(type.value, model)}>`;
+      return `${collections}List<${kotlinType(type.value, modelPackage)}>`;
     case "record":
-      return `${collections}Map<${kotlin}String, ${kotlinType(type.value, model)}>`;
+      return `${collections}Map<${kotlin}String, ${kotlinType(type.value, modelPackage)}>`;
     case "model":
       return `${rpc}${type.name}`;
   }
@@ -63,8 +63,12 @@ function serializer(type: ValueType): string {
   }
 }
 
-function fieldDeclaration(field: Field, indent: string): string[] {
-  const type = kotlinType(field.type, true);
+function fieldDeclaration(
+  field: Field,
+  indent: string,
+  modelPackage: string,
+): string[] {
+  const type = kotlinType(field.type, modelPackage);
   const optional = field.optional && field.type.kind !== "nullable" ? "?" : "";
   return [
     `${indent}@SerialName(${quoted(field.key)})`,
@@ -72,14 +76,16 @@ function fieldDeclaration(field: Field, indent: string): string[] {
   ];
 }
 
-function emitModel(model: Model): string[] {
+function emitModel(model: Model, modelPackage: string): string[] {
   if (model.kind === "struct") {
     if (!model.fields.length)
       return ["@Serializable", `data object ${model.name}`];
     return [
       "@Serializable",
       `data class ${model.name}(`,
-      ...model.fields.flatMap((field) => fieldDeclaration(field, "    ")),
+      ...model.fields.flatMap((field) =>
+        fieldDeclaration(field, "    ", modelPackage),
+      ),
       ")",
     ];
   }
@@ -104,7 +110,9 @@ function emitModel(model: Model): string[] {
       ...(fields.length
         ? [
             `    data class ${name}(`,
-            ...fields.flatMap((field) => fieldDeclaration(field, "        ")),
+            ...fields.flatMap((field) =>
+              fieldDeclaration(field, "        ", modelPackage),
+            ),
             `    ) : ${model.name}`,
           ]
         : [`    data object ${name} : ${model.name}`]),
@@ -165,12 +173,17 @@ function emitClientMethod(rpc: RpcIR): string[] {
 }
 
 function emitCoreClient(core: ContractIR["core"]): string[] {
+  const grouped = core.standaloneName === undefined;
   return [
-    "class CoreRpcClient(client: EffectRpcClient) {",
-    ...core.groups.map(
-      ({ name, member }) => `    val ${member} = ${name}(client)`,
-    ),
-    "}",
+    ...(grouped
+      ? [
+          "class CoreRpcClient(client: EffectRpcClient) {",
+          ...core.groups.map(
+            ({ name, member }) => `    val ${member} = ${name}(client)`,
+          ),
+          "}",
+        ]
+      : []),
     ...core.groups.flatMap(({ name, rpcs }) => [
       "",
       `class ${name}(private val client: EffectRpcClient) {`,
@@ -216,7 +229,7 @@ function emitHostDispatcher(host: ContractIR["host"]): string[] {
       "}",
       "",
     ]),
-    "object HostRpcDispatcher {",
+    `object ${host.standaloneName === undefined ? "HostRpcDispatcher" : `${host.standaloneName}HostDispatcher`} {`,
     "    fun register(",
     "        server: HostRpcServer,",
     ...host.groups.map(({ name }) => `        service${name}: ${name},`),
@@ -259,17 +272,24 @@ const base64Serializer = [
   "",
 ];
 
-function emitModels(channel: ContractIR["core"]): string[] {
+function emitModels(
+  channel: ContractIR["core"],
+  modelPackage: string,
+): string[] {
   const errors = channel.groups.flatMap(({ rpcs }) =>
     rpcs.flatMap(({ error }) => (error ? emitException(error) : [])),
   );
   return [
-    ...channel.models.flatMap((model) => [...emitModel(model), ""]),
+    ...channel.models.flatMap((model) => [
+      ...emitModel(model, modelPackage),
+      "",
+    ]),
     ...errors,
   ];
 }
 
 function source(
+  packageName: string,
   imports: readonly string[],
   lines: readonly string[],
   models = false,
@@ -296,24 +316,40 @@ function source(
 
 export function emitKotlin(
   contract: ContractIR,
+  packageName = sdkPackage,
 ): Readonly<Record<string, string>> {
+  if (!/^[a-zA-Z_]\w*(\.[a-zA-Z_]\w*)*$/.test(packageName)) {
+    throw new TypeError("Expected a dot-separated Kotlin package name");
+  }
+  const sdkImports = (types: string[]) =>
+    packageName === sdkPackage
+      ? []
+      : types.map((type) => `${sdkPackage}.${type}`);
   return {
     "CoreModels.generated.kt": source(
+      packageName,
       ["kotlin.io.encoding.Base64", ...modelImports],
-      [...base64Serializer, ...emitModels(contract.core)],
+      [...base64Serializer, ...emitModels(contract.core, packageName)],
       true,
     ),
     "HostModels.generated.kt": source(
+      packageName,
       modelImports,
-      emitModels(contract.host),
+      emitModels(contract.host, packageName),
       true,
     ),
     "CoreRpcClient.generated.kt": source(
-      ["kotlinx.coroutines.flow.Flow", ...serializerImports],
+      packageName,
+      [
+        ...sdkImports(["EffectRpcClient", "RpcVoid"]),
+        "kotlinx.coroutines.flow.Flow",
+        ...serializerImports,
+      ],
       emitCoreClient(contract.core),
     ),
     "HostRpcDispatcher.generated.kt": source(
-      serializerImports,
+      packageName,
+      [...sdkImports(["HostRpcServer", "RpcVoid"]), ...serializerImports],
       emitHostDispatcher(contract.host),
     ),
   };
