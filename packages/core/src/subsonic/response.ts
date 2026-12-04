@@ -140,6 +140,8 @@ export function artist(value: JsonObject): SubsonicArtist | null {
     coverArt: text(value.coverArt),
     albumCount: integer(value.albumCount) ?? 0,
     artistImageUrl: text(value.artistImageUrl),
+    musicBrainzId: text(value.musicBrainzId),
+    sortName: text(value.sortName),
     starred: text(value.starred),
   };
 }
@@ -169,6 +171,21 @@ export function song(value: JsonObject): SubsonicSong | null {
     created: text(value.created),
     played: text(value.played),
     starred: text(value.starred),
+    parent: text(value.parent),
+    playedAt:
+      integer(value.playedAt) ??
+      timestamp(text(value.playedAt) ?? text(value.played)),
+    bpm: integer(value.bpm),
+    comment: text(value.comment),
+    sortName: text(value.sortName),
+    mediaType: text(value.mediaType),
+    musicBrainzId: text(value.musicBrainzId),
+    genresJson: Array.isArray(value.genres)
+      ? JSON.stringify(value.genres)
+      : text(value.genresJson),
+    replayGainJson: Object.keys(object(value.replayGain)).length
+      ? JSON.stringify(value.replayGain)
+      : text(value.replayGainJson),
   };
 }
 
@@ -206,4 +223,13 @@ export function searchResult(value: JsonObject): SubsonicSearchResult {
     albums: items(value.album, album),
     songs: items(value.song, song),
   };
+}
+
+export function timestamp(value: string | null): number | null {
+  if (!value) return null;
+  const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(value)
+    ? value + "Z"
+    : value;
+  const parsed = Date.parse(iso);
+  return Number.isSafeInteger(parsed) ? parsed : null;
 }

@@ -13,6 +13,7 @@ import {
   artist,
   genre,
   items,
+  type JsonObject,
   object,
   playlist,
   searchResult,
@@ -68,11 +69,31 @@ function makeSubsonicService(routing: SessionRouting) {
         : Effect.void;
     }
 
+    function playlistDetail(payload: JsonObject) {
+      const summary = playlist(payload);
+      return summary
+        ? { playlist: summary, songs: items(payload.entry, song) }
+        : null;
+    }
+
+    function readContainer<A>(
+      response: JsonObject,
+      key: string,
+      read: (payload: JsonObject) => A,
+    ) {
+      const payload = response[key];
+      return payload && typeof payload === "object" && !Array.isArray(payload)
+        ? Effect.succeed(read(object(payload)))
+        : Effect.fail(new SubsonicError({ kind: "invalidResponse" }));
+    }
+
     return {
+      getAccount: () => routing.credentials().account,
+      getServerInfo: () => routing.credentials().server,
       ping: () => Effect.map(send("ping"), serverInfo),
       getStarred2: () =>
-        Effect.map(send("getStarred2"), (response) =>
-          searchResult(object(response.starred2)),
+        Effect.flatMap(send("getStarred2"), (response) =>
+          readContainer(response, "starred2", searchResult),
         ),
       getAlbums: ({
         type,
@@ -82,7 +103,7 @@ function makeSubsonicService(routing: SessionRouting) {
         toYear,
         genre,
       }: AlbumListOptions) =>
-        Effect.map(
+        Effect.flatMap(
           send(
             "getAlbumList2",
             queryParams({
@@ -94,7 +115,10 @@ function makeSubsonicService(routing: SessionRouting) {
               genre: type === "byGenre" ? genre : undefined,
             }),
           ),
-          (response) => items(object(response.albumList2).album, album),
+          (response) =>
+            readContainer(response, "albumList2", (list) =>
+              items(list.album, album),
+            ),
         ),
       getAlbum: (id: string) =>
         Effect.flatMap(send("getAlbum", [["id", id]]), (response) => {
@@ -108,10 +132,10 @@ function makeSubsonicService(routing: SessionRouting) {
             : Effect.fail(new SubsonicError({ kind: "invalidResponse" }));
         }),
       getArtists: () =>
-        Effect.map(send("getArtists"), (response) =>
-          items(object(response.artists).index, (index) =>
-            items(index.artist, artist),
-          ).flat(),
+        Effect.flatMap(send("getArtists"), (response) =>
+          readContainer(response, "artists", (artists) =>
+            items(artists.index, (index) => items(index.artist, artist)).flat(),
+          ),
         ),
       getArtist: (id: string) =>
         Effect.flatMap(send("getArtist", [["id", id]]), (response) => {
@@ -125,27 +149,67 @@ function makeSubsonicService(routing: SessionRouting) {
             : Effect.fail(new SubsonicError({ kind: "invalidResponse" }));
         }),
       getPlaylists: () =>
-        Effect.map(send("getPlaylists"), (response) =>
-          items(object(response.playlists).playlist, playlist),
+        Effect.flatMap(send("getPlaylists"), (response) =>
+          readContainer(response, "playlists", (playlists) =>
+            items(playlists.playlist, playlist),
+          ),
         ),
       getPlaylist: (id: string) =>
         Effect.flatMap(send("getPlaylist", [["id", id]]), (response) => {
-          const payload = object(response.playlist);
-          const summary = playlist(payload);
-          return summary
-            ? Effect.succeed({
-                playlist: summary,
-                songs: items(payload.entry, song),
-              })
+          const detail = playlistDetail(object(response.playlist));
+          return detail && detail.playlist.id === id
+            ? Effect.succeed(detail)
             : Effect.fail(new SubsonicError({ kind: "invalidResponse" }));
         }),
+      createPlaylist: (name: string, songIds: readonly string[]) =>
+        Effect.map(
+          send(
+            "createPlaylist",
+            [["name", name], ...songIds.map((id) => ["songId", id] as const)],
+            false,
+          ),
+          (response) => playlistDetail(object(response.playlist)),
+        ),
+      updatePlaylist: (
+        id: string,
+        changes: {
+          readonly name?: string;
+          readonly comment?: string;
+          readonly isPublic?: boolean;
+          readonly songIdsToAdd?: readonly string[];
+          readonly songIndexesToRemove?: readonly number[];
+        },
+      ) => {
+        const query: Query = [
+          ...queryParams({
+            name: changes.name,
+            comment: changes.comment,
+            public: changes.isPublic,
+          }),
+          ...(changes.songIdsToAdd ?? []).map(
+            (id) => ["songIdToAdd", id] as const,
+          ),
+          ...(changes.songIndexesToRemove ?? []).map(
+            (index) => ["songIndexToRemove", String(index)] as const,
+          ),
+        ];
+        return query.length
+          ? Effect.asVoid(
+              send("updatePlaylist", [["playlistId", id], ...query], false),
+            )
+          : Effect.void;
+      },
+      deletePlaylist: (id: string) =>
+        Effect.asVoid(send("deletePlaylist", [["id", id]], false)),
       getGenres: () =>
-        Effect.map(send("getGenres"), (response) =>
-          items(object(response.genres).genre, genre),
+        Effect.flatMap(send("getGenres"), (response) =>
+          readContainer(response, "genres", (genres) =>
+            items(genres.genre, genre),
+          ),
         ),
       search3: (options: SearchOptions) =>
-        Effect.map(send("search3", queryParams(options)), (response) =>
-          searchResult(object(response.searchResult3)),
+        Effect.flatMap(send("search3", queryParams(options)), (response) =>
+          readContainer(response, "searchResult3", searchResult),
         ),
       star: (target: StarTarget) => annotate("star", target),
       unstar: (target: StarTarget) => annotate("unstar", target),

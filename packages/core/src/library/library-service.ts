@@ -1,0 +1,499 @@
+import { Context, Effect, Layer, Schema, Semaphore } from "effect";
+import type { AccountScope } from "../session/account.ts";
+import type { SubsonicPlaylistDetail } from "../subsonic/models.ts";
+import { object, song, timestamp } from "../subsonic/response.ts";
+import type { SubsonicService } from "../subsonic/subsonic-service.ts";
+import { libraryLetter } from "./letter-index.ts";
+import {
+  type AlbumQuery,
+  AlbumRow,
+  type ArtistQuery,
+  ArtistRow,
+  FAVORITE_SONGS_ID,
+  FAVORITE_SONGS_NAME,
+  type GenreQuery,
+  GenreRow,
+  LibraryError,
+  type LibrarySearch,
+  type PlaylistCreate,
+  type PlaylistQuery,
+  PlaylistRow,
+  type PlaylistSongsQuery,
+  type PlaylistUpdate,
+  type SongQuery,
+  SongRow,
+} from "./models.ts";
+import { CoreSqlClient, statement } from "./sql-client.ts";
+import { removePlaylist, savePlaylistDetail } from "./writes.ts";
+
+type Options = typeof ArtistQuery.Type;
+type Filter = readonly [
+  condition: string,
+  ...params: readonly (string | number)[],
+];
+
+function searchFilters(
+  query: string | undefined,
+  columns: readonly string[],
+): Filter[] {
+  return (query ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((token) => {
+      const pattern = "%" + token.replace(/[\\%_]/g, "\\$&") + "%";
+      return [
+        "(" +
+          columns.map((column) => column + " LIKE ? ESCAPE '\\'").join(" OR ") +
+          ")",
+        ...columns.map(() => pattern),
+      ];
+    });
+}
+
+function page({ wholeList, limit, offset }: Options) {
+  return wholeList
+    ? [-1, 0]
+    : [limit === undefined ? -1 : Math.max(0, limit), Math.max(0, offset ?? 0)];
+}
+
+function select(
+  source: string,
+  filters: readonly Filter[],
+  order: string,
+  options: Options,
+) {
+  const where = filters.length
+    ? " WHERE " + filters.map(([clause]) => clause).join(" AND ")
+    : "";
+  return statement(
+    source + where + " ORDER BY " + order + " LIMIT ? OFFSET ?",
+    ...filters.flatMap(([, ...params]) => params),
+    ...page(options),
+  );
+}
+
+function orderBy(column: string, ascending: boolean, secondary: string) {
+  return column + (ascending ? " ASC, " : " DESC, ") + secondary;
+}
+
+function withLetter<A>(item: A, name: string): A & { readonly letter: string } {
+  return { ...item, letter: libraryLetter(name) };
+}
+
+export function libraryAlbum(album: typeof AlbumRow.Type) {
+  return withLetter(album, album.name);
+}
+
+function grouped<A extends { readonly letter: string }>(
+  rows: A[],
+  options: Options,
+  byName: boolean,
+  ascending: boolean,
+) {
+  if (
+    !byName ||
+    options.search?.trim() ||
+    (!options.wholeList && (options.limit !== undefined || options.offset))
+  )
+    return rows;
+  const rank = (letter: string) => (letter === "#" ? 91 : letter.charCodeAt(0));
+  return rows.sort(
+    (a, b) => (rank(a.letter) - rank(b.letter)) * (ascending ? 1 : -1),
+  );
+}
+
+const albumOrders = {
+  name: ["name COLLATE NOCASE", true],
+  artist: ["artist COLLATE NOCASE", true],
+  recentlyAdded: ["created", false],
+  recentlyPlayed: ["played", false],
+  mostPlayed: ["COALESCE(playCount, 0)", false],
+  starred: ["starredAt", false],
+  yearNewest: ["COALESCE(year, 0)", false],
+  yearOldest: ["COALESCE(year, 0)", true],
+  random: ["RANDOM()", true],
+} as const;
+
+const songOrders = {
+  title: ["title COLLATE NOCASE", true, "artist COLLATE NOCASE ASC, id ASC"],
+  artist: ["artist COLLATE NOCASE", true, "title COLLATE NOCASE ASC, id ASC"],
+  album: ["album COLLATE NOCASE", true, "discNumber ASC, track ASC, id ASC"],
+  genre: [
+    "genre COLLATE NOCASE",
+    true,
+    "artist COLLATE NOCASE ASC, title COLLATE NOCASE ASC, id ASC",
+  ],
+  lastAdded: ["created", false, "title COLLATE NOCASE ASC, id ASC"],
+  duration: ["duration", true, "title COLLATE NOCASE ASC, id ASC"],
+  playCount: [
+    "COALESCE(playCount, 0)",
+    false,
+    "title COLLATE NOCASE ASC, id ASC",
+  ],
+  starred: ["starredAt", false, "id ASC"],
+  albumOrder: [
+    "COALESCE(discNumber, 0)",
+    true,
+    "COALESCE(track, 0) ASC, id ASC",
+  ],
+} as const;
+
+const playlistOrders = {
+  name: ["name COLLATE NOCASE", true],
+  created: ["created", false],
+  changed: ["changed", false],
+  songCount: ["songCount", false],
+  duration: ["duration", false],
+  starred: ["starredAt", false],
+} as const;
+
+const genreOrders = {
+  name: ["value COLLATE NOCASE", true],
+  songCount: ["songCount", false],
+  albumCount: ["albumCount", false],
+} as const;
+
+function sqlError<A, E, R>(effect: Effect.Effect<A, E, R>) {
+  return Effect.mapError(effect, () => new LibraryError({ kind: "storage" }));
+}
+
+const makeLibrary = Effect.gen(function* () {
+  const sql = yield* CoreSqlClient;
+  const writeLock = yield* Semaphore.make(1);
+
+  function queryAlbums(options: typeof AlbumQuery.Type = {}) {
+    const sort = options.sort ?? "name";
+    const [column, defaultAscending] = albumOrders[sort];
+    const ascending = options.ascending ?? defaultAscending;
+    const filters = searchFilters(options.search, ["name", "artist", "genre"]);
+    if (options.artistId !== undefined)
+      filters.push(["artistId = ?", options.artistId]);
+    if (options.genre !== undefined) filters.push(["genre = ?", options.genre]);
+    if (options.favoritesOnly || sort === "starred")
+      filters.push(["starredAt IS NOT NULL"]);
+    if (options.playedOnly || sort === "recentlyPlayed")
+      filters.push(["played IS NOT NULL AND played != ''"]);
+    if (sort === "mostPlayed") filters.push(["COALESCE(playCount, 0) > 0"]);
+
+    return sqlError(
+      sql.query(
+        select(
+          "SELECT * FROM albums",
+          filters,
+          orderBy(column, ascending, "name COLLATE NOCASE ASC, id ASC"),
+          options,
+        ),
+        AlbumRow,
+      ),
+    ).pipe(
+      Effect.map((rows) =>
+        grouped(
+          rows.map((album) =>
+            withLetter(album, sort === "artist" ? album.artist : album.name),
+          ),
+          options,
+          sort === "name" || sort === "artist",
+          ascending,
+        ),
+      ),
+    );
+  }
+
+  function queryArtists(options: typeof ArtistQuery.Type = {}) {
+    const ascending = options.ascending ?? true;
+    const filters = searchFilters(options.search, ["name"]);
+    if (options.favoritesOnly) filters.push(["starredAt IS NOT NULL"]);
+    return sqlError(
+      sql.query(
+        select(
+          "SELECT * FROM artists",
+          filters,
+          orderBy("name COLLATE NOCASE", ascending, "id ASC"),
+          options,
+        ),
+        ArtistRow,
+      ),
+    ).pipe(
+      Effect.map((rows) =>
+        grouped(
+          rows.map((artist) => withLetter(artist, artist.name)),
+          options,
+          true,
+          ascending,
+        ),
+      ),
+    );
+  }
+
+  function querySongs(options: typeof SongQuery.Type = {}) {
+    const sort = options.sort ?? "title";
+    const [column, defaultAscending, secondary] = songOrders[sort];
+    const ascending = options.ascending ?? defaultAscending;
+    const filters = searchFilters(options.search, ["title", "artist", "album"]);
+    if (options.artistId !== undefined)
+      filters.push(["artistId = ?", options.artistId]);
+    if (options.albumId !== undefined)
+      filters.push(["albumId = ?", options.albumId]);
+    if (options.genre !== undefined) filters.push(["genre = ?", options.genre]);
+    if (options.favoritesOnly || sort === "starred")
+      filters.push(["starredAt IS NOT NULL"]);
+    return sqlError(
+      sql.query(
+        select(
+          "SELECT * FROM songs",
+          filters,
+          orderBy(column, ascending, secondary),
+          options,
+        ),
+        SongRow,
+      ),
+    ).pipe(
+      Effect.map((rows) =>
+        grouped(
+          rows.map((song) =>
+            withLetter(
+              song,
+              (sort === "artist" || sort === "album" || sort === "genre"
+                ? song[sort]
+                : song.title) ?? "",
+            ),
+          ),
+          options,
+          sort === "title" ||
+            sort === "artist" ||
+            sort === "album" ||
+            sort === "genre",
+          ascending,
+        ),
+      ),
+    );
+  }
+
+  function queryPlaylists(options: typeof PlaylistQuery.Type = {}) {
+    const sort = options.sort ?? "name";
+    const [column, defaultAscending] = playlistOrders[sort];
+    const filters = searchFilters(options.search, ["name"]);
+    if (options.favoritesOnly || sort === "starred")
+      filters.push(["(pinned = 1 OR starredAt IS NOT NULL)"]);
+    const list = select(
+      "SELECT * FROM available",
+      filters,
+      "pinned DESC, " +
+        orderBy(
+          column,
+          options.ascending ?? defaultAscending,
+          "name COLLATE NOCASE ASC, id ASC",
+        ),
+      options,
+    );
+    return sqlError(
+      sql.query(
+        {
+          sql:
+            `WITH available AS (
+        SELECT id, name, comment, songCount, duration, isPublic, owner, created, changed,
+          coverArt, starred, starredAt, 0 AS pinned FROM playlists WHERE id != ?
+        UNION ALL SELECT ?, ?, NULL, COUNT(*), COALESCE(SUM(duration), 0), 0,
+          NULL, NULL, NULL, NULL, NULL, NULL, 1 FROM songs WHERE starredAt IS NOT NULL
+       ) ` + list.sql,
+          params: [
+            ...statement(
+              "",
+              FAVORITE_SONGS_ID,
+              FAVORITE_SONGS_ID,
+              FAVORITE_SONGS_NAME,
+            ).params,
+            ...list.params,
+          ],
+        },
+        PlaylistRow,
+      ),
+    ).pipe(
+      Effect.map((rows) =>
+        rows.map((playlist) =>
+          withLetter(
+            { ...playlist, isPublic: playlist.isPublic !== 0 },
+            playlist.name,
+          ),
+        ),
+      ),
+    );
+  }
+
+  function queryPlaylistSongs(options: typeof PlaylistSongsQuery.Type) {
+    if (options.id === FAVORITE_SONGS_ID) {
+      return querySongs({ ...options, sort: "starred", ascending: false });
+    }
+    return sqlError(
+      sql
+        .query(
+          statement(
+            "SELECT songJson FROM playlist_songs WHERE playlistId = ? ORDER BY position LIMIT ? OFFSET ?",
+            options.id,
+            ...page(options),
+          ),
+          Schema.Struct({ songJson: Schema.String }),
+        )
+        .pipe(
+          Effect.flatMap((rows) =>
+            Effect.try(() =>
+              rows.flatMap(({ songJson }) => {
+                const parsed = song(object(JSON.parse(songJson)));
+                return parsed
+                  ? [
+                      withLetter(
+                        { ...parsed, starredAt: timestamp(parsed.starred) },
+                        parsed.title,
+                      ),
+                    ]
+                  : [];
+              }),
+            ),
+          ),
+        ),
+    );
+  }
+
+  function queryGenres(options: typeof GenreQuery.Type = {}) {
+    const [column, defaultAscending] = genreOrders[options.sort ?? "name"];
+    const filters = searchFilters(options.search, ["value"]);
+    if (options.favoritesOnly)
+      filters.push([
+        `(
+      EXISTS (SELECT 1 FROM songs WHERE songs.genre = genres.value AND songs.starredAt IS NOT NULL)
+      OR EXISTS (SELECT 1 FROM albums WHERE albums.genre = genres.value AND albums.starredAt IS NOT NULL)
+    )`,
+      ]);
+    return sqlError(
+      sql.query(
+        select(
+          "SELECT * FROM genres",
+          filters,
+          orderBy(
+            column,
+            options.ascending ?? defaultAscending,
+            "value COLLATE NOCASE ASC",
+          ),
+          options,
+        ),
+        GenreRow,
+      ),
+    ).pipe(
+      Effect.map((rows) => rows.map((genre) => withLetter(genre, genre.value))),
+    );
+  }
+
+  function search({ query, ...options }: typeof LibrarySearch.Type) {
+    const filters = { ...options, search: query };
+    return Effect.all({
+      albums: queryAlbums(filters),
+      artists: queryArtists(filters),
+      songs: querySongs(filters),
+    });
+  }
+
+  function writable(id: string) {
+    return id === FAVORITE_SONGS_ID
+      ? Effect.fail(new LibraryError({ kind: "readOnlyPlaylist" }))
+      : Effect.void;
+  }
+
+  function putPlaylist(detail: SubsonicPlaylistDetail) {
+    return sqlError(Effect.asVoid(sql.transaction(savePlaylistDetail(detail))));
+  }
+
+  function createPlaylist(
+    client: SubsonicService["Service"],
+    options: typeof PlaylistCreate.Type,
+  ) {
+    return writeLock.withPermit(
+      Effect.gen(function* () {
+        const detail = yield* client.createPlaylist(
+          options.name,
+          options.songIds ?? [],
+        );
+        if (!detail) return null;
+        yield* writable(detail.playlist.id);
+        yield* putPlaylist(detail);
+        return detail.playlist.id;
+      }),
+    );
+  }
+
+  function updatePlaylist(
+    client: SubsonicService["Service"],
+    options: typeof PlaylistUpdate.Type,
+  ) {
+    return writeLock.withPermit(
+      Effect.gen(function* () {
+        yield* writable(options.id);
+        yield* client.updatePlaylist(options.id, options);
+        yield* putPlaylist(yield* client.getPlaylist(options.id));
+      }),
+    );
+  }
+
+  function deletePlaylist(client: SubsonicService["Service"], id: string) {
+    return writeLock.withPermit(
+      Effect.gen(function* () {
+        yield* writable(id);
+        yield* client.deletePlaylist(id);
+        yield* sqlError(sql.transaction(removePlaylist(id)));
+      }),
+    );
+  }
+
+  return {
+    queryAlbums,
+    queryArtists,
+    querySongs,
+    queryPlaylists,
+    queryPlaylistSongs,
+    queryGenres,
+    search,
+    createPlaylist,
+    updatePlaylist,
+    deletePlaylist,
+    withWriteLock: writeLock.withPermit,
+  };
+});
+
+export class LibraryService extends Context.Service<
+  LibraryService,
+  Effect.Success<typeof makeLibrary>
+>()("@aonsoku/core/LibraryService") {
+  static readonly layer = Layer.effect(LibraryService, makeLibrary);
+}
+
+export const HOME_SNAPSHOT_KEY = "home.snapshot.v1";
+export const LEGACY_HOME_SNAPSHOT_KEY = "home.snapshot.v1.legacy";
+
+export function eraseLibraryAccount(account: AccountScope) {
+  return Effect.gen(function* () {
+    const sql = yield* CoreSqlClient;
+    yield* sqlError(
+      sql.transaction([
+        statement("DELETE FROM playlist_songs"),
+        statement("DELETE FROM playlists"),
+        statement("DELETE FROM songs"),
+        statement("DELETE FROM albums"),
+        statement("DELETE FROM artists"),
+        statement("DELETE FROM genres"),
+        statement("DELETE FROM lyrics"),
+        statement("DELETE FROM cache_meta"),
+        statement("DELETE FROM sync_state"),
+        statement(
+          "DELETE FROM kv_snapshots WHERE key = ? AND primaryServerUrl = ? AND username = ?",
+          HOME_SNAPSHOT_KEY,
+          account.primaryServerUrl,
+          account.username,
+        ),
+        statement(
+          "DELETE FROM kv_snapshots WHERE key = ? AND primaryServerUrl = '' AND username = ''",
+          LEGACY_HOME_SNAPSHOT_KEY,
+        ),
+      ]),
+    );
+  });
+}

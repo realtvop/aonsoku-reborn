@@ -64,6 +64,8 @@ export const SubsonicArtist = Schema.Struct({
   name: Schema.String,
   albumCount: Schema.Int,
   artistImageUrl: Text,
+  musicBrainzId: Schema.optional(Text),
+  sortName: Schema.optional(Text),
 });
 export type SubsonicArtist = typeof SubsonicArtist.Type;
 
@@ -89,6 +91,15 @@ export const SubsonicSong = Schema.Struct({
   playCount: Integer,
   created: Text,
   played: Text,
+  parent: Schema.optional(Text),
+  playedAt: Schema.optional(Integer),
+  bpm: Schema.optional(Integer),
+  comment: Schema.optional(Text),
+  sortName: Schema.optional(Text),
+  mediaType: Schema.optional(Text),
+  musicBrainzId: Schema.optional(Text),
+  genresJson: Schema.optional(Text),
+  replayGainJson: Schema.optional(Text),
 });
 export type SubsonicSong = typeof SubsonicSong.Type;
 
