@@ -2343,7 +2343,10 @@ spinner, and the mini player, the player bars and picture-in-picture show no
 buffering sign. On Web and Electron,
 `FullscreenProgress` decides it and passes `showsBuffering` to the shared
 `Slider`, whose `BufferingStripes` (`.buffer-stripes` in `src/themes.css`)
-stays mounted only while shown or fading out.
+stays mounted only while shown or fading out. On Android, `PlayerProgress`
+decides it from `PlayerState` and passes `waiting` to `PlayerSlider`, which
+draws the stripes on its canvas and runs their animation only while they
+show; with animations removed in the system settings they stand still.
 The system's media controls keep the playing state, and with it Pause, from
 the moment playback waits, but their clock stands still until audio plays
 again. The Media Session API refuses a rate of 0 and stops the clock only for

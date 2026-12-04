@@ -23,7 +23,9 @@ screen listed below against fake servers.
   go to artist or album, and song info.
 - **Player**: mini player; full player with the playing view, lyrics, the
   per-song lyrics page, and the queue; sleep timer, color intensity, like,
-  shuffle, repeat, volume, and ReplayGain.
+  shuffle, repeat, volume, and ReplayGain. While a song waits for audio,
+  Pause stays and, after 800ms, moving stripes cover the rest of the full
+  player's seek bar.
 - **Lyrics**: source priority, LRCLIB, a custom lyrics server, per-song
   choices and offsets, translations and romanization, and dots during long
   pauses.
@@ -85,6 +87,10 @@ cross-device use.
 - The notification tap, the volume keys in the player, and predictive back
   (Android 14 and later).
 - Scrolling and lyric blur performance (blur needs Android 12 or later).
+- Waiting for audio on a slow connection: Pause in both players, the
+  notification and the lock screen, the stripes on the seek bar, their
+  standstill with animations removed, and a lock screen clock that stops
+  until audio plays.
 - Downloads and smart downloads against a real server, on Wi-Fi and on a
   metered connection.
 - Cross-device playback with a coordination server and a second client.
