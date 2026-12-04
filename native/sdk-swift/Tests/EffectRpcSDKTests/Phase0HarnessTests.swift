@@ -166,7 +166,7 @@ private func residentMiB() throws -> Double {
     return Double(info.resident_size) / (1024 * 1024)
 }
 
-private struct ContractVectors: Decodable {
+struct ContractVectors: Decodable {
     struct Channel: Decodable {
         let channel: Int
         let schemas: [String: [RpcJSON]]
