@@ -170,6 +170,14 @@ queues, shuffle and repeat, replacement confirmation, and handoff snapshots.
 for callers to execute. The existing platform playback adapters still use
 their own engines until the queue slice is mounted.
 
+The Phase 1 lyrics slice in `packages/core/src/lyrics` resolves structured
+OpenSubsonic lyrics and text sources, parses translations and romanization,
+and keeps an in-memory five-minute miss cache. `LyricsRpcs` serves channel 0.
+`layerLyricsHostBridge` uses channel 1 for HTTP and account-scoped lyrics
+storage. The caller supplies Subsonic session parameters. The storage adapter
+keeps the newest 50 per-song choices when it saves a choice. Platform players
+continue to use their existing adapters until the lyrics slice is mounted.
+
 ### Multi-Target Build
 
 - **Web**: Vite (`vite.config.ts`) builds `src/` as a standard SPA.
