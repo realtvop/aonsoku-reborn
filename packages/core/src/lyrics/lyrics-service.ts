@@ -135,8 +135,8 @@ function requestUrl(
   return params.length ? `${endpoint}?${params.join("&")}` : endpoint;
 }
 
-function subsonicUrl(params: SubsonicLyricsParams, endpoint: string): string {
-  return `${params.baseUrl.trim().split(/[?#]/, 1)[0].replace(/\/+$/, "")}/rest/${endpoint}`;
+function subsonicServerKey(baseUrl: string): string {
+  return baseUrl.trim().split(/[?#]/, 1)[0].replace(/\/+$/, "");
 }
 
 function candidateKey(index: number, artist: string, title: string): string {
@@ -230,7 +230,7 @@ function makeLyricsService() {
       query: Readonly<Record<string, string>>,
     ) {
       if (!params) return Effect.succeed(undefined);
-      return fetch(subsonicUrl(params, endpoint), {
+      return fetch(`${subsonicServerKey(params.baseUrl)}/rest/${endpoint}`, {
         ...params.query,
         ...query,
         f: "json",
@@ -388,6 +388,9 @@ function makeLyricsService() {
         if (choice?.disabled) return { result: none, offsetMs };
 
         const songId = { songId: song.id };
+        const accountScope = subsonic
+          ? [subsonicServerKey(subsonic.baseUrl), subsonic.query.u ?? null]
+          : null;
         const resolve = (
           structured: readonly StructuredLyricsTrack[],
           text: LyricsText | null,
@@ -398,7 +401,7 @@ function makeLyricsService() {
             durationMillis(song),
           );
         const structured = yield* lookup(
-          JSON.stringify(["structured", subsonic?.baseUrl, song.id]),
+          JSON.stringify(["structured", accountScope, song.id]),
           storage.getStructured(songId),
           fetchSubsonic(subsonic, "getLyricsBySongId", { id: song.id }).pipe(
             Effect.map((data) =>
@@ -444,7 +447,7 @@ function makeLyricsService() {
             cacheKey,
             selectedKey,
             source === "custom" ? settings.customServerAuth : null,
-            source === "subsonic" ? subsonic?.baseUrl : null,
+            accountScope,
           ]);
           const text = yield* lookup(
             missKey,
