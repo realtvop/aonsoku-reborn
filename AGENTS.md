@@ -42,6 +42,10 @@ pnpm run test             # Cypress component tests
 
 # Unified core protocol
 pnpm --filter @aonsoku/core-protocol exec tsc --noEmit
+pnpm --filter @aonsoku/rpc-codegen exec tsc --noEmit
+pnpm exec vitest run packages/rpc-codegen/src/codegen.test.ts
+node packages/rpc-codegen/src/cli.ts --contract <ts-file> --swift-out <dir> \
+  --kotlin-out <dir> --vectors-out <file> # Node 22.18+
 pnpm exec vitest run packages/core-protocol/src/duplex-protocol.test.ts
 pnpm exec node packages/core-protocol/scripts/build-bundle.mjs [entry.ts] [output.js]
 (cd native/sdk-swift && swift test) # macOS host, with Node and workspace dependencies for the Effect fixture

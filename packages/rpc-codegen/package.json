@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "type": "module",
   "private": true,
+  "exports": "./src/index.ts",
   "dependencies": {
     "effect": "^4.0.0"
   }

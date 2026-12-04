@@ -87,10 +87,10 @@ const reserved = new Set(
     "actor any as associatedtype async await break by case catch class companion " +
     "const constructor continue convenience data default defer deinit do dynamic " +
     "else enum explicit extension false fallthrough fileprivate final finally for " +
-    "fun func get guard if implements import in indirect infix init inline inout " +
+    "fun func guard if implements import in indirect infix init inline inout " +
     "interface internal is it lateinit let mutating new nil nonisolated null " +
     "object open operator out override package postfix prefix private protected " +
-    "protocol public repeat rethrows return sealed self set static struct subscript " +
+    "protocol public repeat rethrows return sealed self static struct subscript " +
     "super suspend switch then this throw throws true try typealias typeof var " +
     "when where while willSet with yield rawValue allCases entries name ordinal " +
     "serializer copy component1 client encode hashValue description register"

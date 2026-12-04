@@ -19,13 +19,14 @@ import {
 type AST = SchemaAST.AST;
 
 export class UnsupportedSchemaError extends TypeError {
-  constructor(
-    readonly path: string,
-    readonly astTag: AST["_tag"],
-    reason: string,
-  ) {
+  readonly path: string;
+  readonly astTag: AST["_tag"];
+
+  constructor(path: string, astTag: AST["_tag"], reason: string) {
     super(`${path}: unsupported schema ${astTag} (${reason})`);
     this.name = "UnsupportedSchemaError";
+    this.path = path;
+    this.astTag = astTag;
   }
 }
 
@@ -33,7 +34,7 @@ function unsupported(path: string, ast: AST, reason: string): never {
   throw new UnsupportedSchemaError(path, ast._tag, reason);
 }
 
-function checkShape(ast: AST, path: string): void {
+function checkShape(ast: AST, path: string) {
   if (
     (ast.checks && !isInt(ast)) ||
     ("encodingChecks" in ast && ast.encodingChecks)
@@ -61,8 +62,11 @@ function isBytes(ast: AST): boolean {
     ast.run === canonicalBytes.run &&
     ast.encoding?.length === 1 &&
     link !== undefined &&
-    link.transformation === canonical?.transformation &&
-    SchemaAST.replaceContext(link.to, undefined) === canonical?.to
+    canonical !== undefined &&
+    link.transformation === canonical.transformation &&
+    link.to._tag === "String" &&
+    link.to.checks === canonical.to.checks &&
+    link.to.encoding === canonical.to.encoding
   );
 }
 
@@ -71,15 +75,24 @@ function classShape(
   path: string,
 ): SchemaAST.Objects {
   const link = ast.encoding?.[0];
-  const descriptor = SchemaAST.getConstructorDescriptor(ast);
+  // Schema.Class carries its original constructor link in this annotation.
+  const constructorAnnotation = ast.annotations?.["~constructor"];
+  const descriptor =
+    typeof constructorAnnotation === "function"
+      ? (constructorAnnotation(ast.typeParameters) as {
+          readonly link: SchemaAST.Link;
+        })
+      : undefined;
   if (
     ast.encoding?.length !== 1 ||
     ast.typeParameters.length !== 1 ||
     !link ||
     !descriptor ||
     link.transformation !== descriptor.link.transformation ||
-    SchemaAST.replaceContext(link.to, undefined) !== descriptor.link.to ||
-    link.to._tag !== "Objects"
+    link.to._tag !== "Objects" ||
+    descriptor.link.to._tag !== "Objects" ||
+    link.to.propertySignatures !== descriptor.link.to.propertySignatures ||
+    link.to.indexSignatures !== descriptor.link.to.indexSignatures
   ) {
     return unsupported(path, ast, "expected an untransformed Schema.Class");
   }
@@ -120,7 +133,7 @@ function readField(ast: AST, path: string): { optional: boolean; ast: AST } {
     ast.types.length === 2 &&
     plain(ast.types[1], "Undefined")
       ? ast.types[0]
-      : SchemaAST.replaceContext(ast, undefined);
+      : ast;
   return { optional: true, ast: value };
 }
 
@@ -132,7 +145,11 @@ class ChannelValidator {
   readonly models: Model[] = [];
   private readonly references = new Map<AST, string>();
 
-  constructor(private readonly names: Set<string>) {}
+  private readonly names: Set<string>;
+
+  constructor(names: Set<string>) {
+    this.names = names;
+  }
 
   private fields(
     ast: SchemaAST.Objects,
@@ -157,7 +174,12 @@ class ChannelValidator {
           key,
           name: allocateName(identifier(key, false), used),
           optional: field.optional,
-          type: this.read(field.ast, fieldPath, hint + identifier(key, true)),
+          type: this.read(
+            field.ast,
+            fieldPath,
+            hint + identifier(key, true),
+            field.optional && field.ast === type,
+          ),
         };
       });
   }
@@ -167,6 +189,7 @@ class ChannelValidator {
     path: string,
     hint: string,
     error: boolean,
+    optionalKey: boolean,
   ): Variant {
     checkShape(ast, path);
     const shape = ast._tag === "Declaration" ? classShape(ast, path) : ast;
@@ -175,7 +198,7 @@ class ChannelValidator {
       shape._tag !== "Objects" ||
       shape.encoding ||
       shape.indexSignatures.length ||
-      SchemaAST.isOptional(ast)
+      (!optionalKey && SchemaAST.isOptional(ast))
     ) {
       return unsupported(
         path,
@@ -223,12 +246,13 @@ class ChannelValidator {
     path: string,
     name: string,
     error: boolean,
+    optionalKey = false,
   ): Variant[] {
     const tags = new Set<string>();
     const names = new Set([name, "Companion", "Serializer", "CodingKeys"]);
     return asts.map((ast, index) => {
       const variantPath = `${path}[${index}]`;
-      const variant = this.variant(ast, variantPath, name, error);
+      const variant = this.variant(ast, variantPath, name, error, optionalKey);
       if (tags.has(variant.tag)) {
         unsupported(variantPath, ast, `duplicate discriminator ${variant.tag}`);
       }
@@ -256,9 +280,9 @@ class ChannelValidator {
     });
   }
 
-  read(ast: AST, path: string, hint: string): ValueType {
+  read(ast: AST, path: string, hint: string, optionalKey = false): ValueType {
     checkShape(ast, path);
-    if (SchemaAST.isOptional(ast)) {
+    if (!optionalKey && SchemaAST.isOptional(ast)) {
       if (
         ast._tag !== "Union" ||
         ast.encoding ||
@@ -322,7 +346,7 @@ class ChannelValidator {
           return this.named(ast, hint, (name) => ({
             kind: "tagged",
             name,
-            variants: this.variants([ast], path, name, false),
+            variants: this.variants([ast], path, name, false, optionalKey),
           }));
         }
         return this.named(ast, hint, (name) => ({
@@ -332,7 +356,8 @@ class ChannelValidator {
         }));
       }
       case "Literal":
-        if (stringLiteral(ast)) return this.literals(ast, hint, [ast.literal]);
+        if (typeof ast.literal === "string")
+          return this.literals(ast, hint, [ast.literal]);
         break;
       case "Union": {
         const nonNull = ast.types.filter((type) => !plain(type, "Null"));
@@ -429,13 +454,17 @@ function channel(
       names,
     );
     const methods = new Set<string>();
-    const rpcs = [...group.requests.values()]
-      .sort((a, b) => compareKeys(a._tag, b._tag))
-      .map((rpc: Rpc.AnyWithProps): RpcIR => {
-        const tag = rpc._tag;
+    const requests: ReadonlyMap<string, unknown> = group.requests;
+    const rpcs = [...requests]
+      .sort(([a], [b]) => compareKeys(a, b))
+      .map(([tag, candidate]): RpcIR => {
         const path = `${side}.${key}.${tag}`;
-        if (!Rpc.isRpc(rpc))
-          throw new TypeError(`${path}: expected an Effect Rpc`);
+        if (!Rpc.isRpc(candidate) || candidate._tag !== tag) {
+          throw new TypeError(
+            `${path}: expected an Effect Rpc with tag ${tag}`,
+          );
+        }
+        const rpc = candidate as Rpc.AnyWithProps;
         if (tags.has(tag))
           throw new TypeError(`${path}: duplicate RPC tag on channel ${id}`);
         tags.add(tag);
@@ -505,6 +534,7 @@ export function validateContract(contract: Contract): ContractIR {
     "Boolean",
     "ByteArray",
     "Codable",
+    "CodingKey",
     "CodingKeys",
     "CoreRpcClient",
     "Data",
