@@ -1,46 +1,49 @@
 @tailwind base;
 
+/* The full player's sign that playback waits for audio, as on iOS: bands
+   6px across at 45° that move toward the end of the track, one period every
+   0.6s, and stand still under reduced motion. They lie over the track's own
+   color: the light bands brighten it and the others dim it. */
 @keyframes buffer-stripes {
-  0% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(-24px);
+  to {
+    transform: translateX(calc(12px * 1.41421356));
   }
 }
 
-.buffer-track {
-  position: relative;
-  overflow: hidden;
-  background-color: transparent !important;
+@keyframes buffer-stripes-in {
+  from {
+    opacity: 0;
+  }
 }
 
-.buffer-track::before {
-  content: "";
+.buffer-stripes {
   position: absolute;
   inset: 0;
-  width: calc(100% + 24px);
-  --buffer-a: hsl(var(--secondary));
-  --buffer-b: hsl(var(--secondary) / 0.4);
+  overflow: hidden;
+  pointer-events: none;
+  animation: buffer-stripes-in 0.25s ease-in-out;
+  transition: opacity 0.25s ease-in-out;
+}
+
+.buffer-stripes[data-hidden] {
+  opacity: 0;
+}
+
+.buffer-stripes::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 calc(-12px * 1.41421356);
   background-image: repeating-linear-gradient(
     -45deg,
-    var(--buffer-a) 0px,
-    var(--buffer-a) 8px,
-    var(--buffer-b) 8px,
-    var(--buffer-b) 16px
+    rgb(255 255 255 / 0.26) 0 6px,
+    rgb(0 0 0 / 0.3) 6px 12px
   );
-  background-size: 24px 100%;
   animation: buffer-stripes 0.6s linear infinite;
   will-change: transform;
 }
 
-.buffer-secondary {
-  --buffer-a: hsl(var(--muted-foreground) / 0.7);
-  --buffer-b: hsl(var(--muted-foreground) / 0.35);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .buffer-track::before {
+  .buffer-stripes::before {
     animation: none;
   }
 }

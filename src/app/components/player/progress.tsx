@@ -7,7 +7,6 @@ import {
   useIsRemoteControlActive,
   usePlayerBufferedProgress,
   usePlayerDuration,
-  usePlayerIsBuffering,
   usePlayerMediaType,
   usePlayerProgress,
 } from "@/store/player.store";
@@ -21,7 +20,6 @@ export function PlayerProgress({ audioRef }: PlayerProgressProps) {
   const progress = usePlayerProgress();
   const bufferedProgress = usePlayerBufferedProgress();
   const currentDuration = usePlayerDuration();
-  const isBuffering = usePlayerIsBuffering();
   const hasQueueSongs = useHasQueueSongs();
   const { isSong } = usePlayerMediaType();
   const isRemoteActive = useIsRemoteControlActive();
@@ -71,7 +69,6 @@ export function PlayerProgress({ audioRef }: PlayerProgressProps) {
           max={currentDuration ?? 0}
           step={1}
           className="cursor-pointer w-[32rem] before:-top-1.5 before:-bottom-1.5"
-          isBuffering={isBuffering}
           bufferedProgress={isRemoteActive ? 0 : bufferedProgress}
           onValueChange={([value]) => handleSeeking(value)}
           onValueCommit={([value]) => handleSeeked(value)}

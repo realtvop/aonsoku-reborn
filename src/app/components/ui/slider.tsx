@@ -22,7 +22,11 @@ type SliderBaseProps = {
   onValueCommit?: (value: number[]) => void;
   disabled?: boolean;
   variant?: Variant;
-  isBuffering?: boolean;
+  /**
+   * Covers the part of the track still to play with moving stripes, as the
+   * full player does while playback waits for audio.
+   */
+  showsBuffering?: boolean;
   bufferedProgress?: number;
   contrast?: FullscreenContrast;
   hideThumb?: boolean;
@@ -263,7 +267,7 @@ const Slider = React.forwardRef<HTMLDivElement, SliderBaseProps>(
     {
       className,
       variant = "default",
-      isBuffering = false,
+      showsBuffering = false,
       bufferedProgress = 0,
       contrast,
       hideThumb,
@@ -304,7 +308,6 @@ const Slider = React.forwardRef<HTMLDivElement, SliderBaseProps>(
     return (
       <div
         ref={ref}
-        aria-busy={isBuffering || undefined}
         className={cn(
           "group relative h-3 flex w-full touch-none select-none items-center cursor-pointer [-webkit-touch-callout:none]",
           "before:absolute before:-top-5 before:-bottom-5 before:left-0 before:right-0 before:content-['']",
@@ -326,11 +329,8 @@ const Slider = React.forwardRef<HTMLDivElement, SliderBaseProps>(
               : Capacitor.isNativePlatform()
                 ? "h-1.5"
                 : "h-1",
-            !isBuffering && variant === "default" && "bg-secondary",
-            isBuffering && "buffer-track",
-            isBuffering && variant === "secondary" && "buffer-secondary",
-            !isBuffering &&
-              variant === "secondary" &&
+            variant === "default" && "bg-secondary",
+            variant === "secondary" &&
               (contrast?.sliderTrackColor ?? "bg-muted-foreground/70"),
           )}
           onContextMenu={(e) => e.preventDefault()}
@@ -339,6 +339,7 @@ const Slider = React.forwardRef<HTMLDivElement, SliderBaseProps>(
             bufferedProgress={bufferedProgress}
             max={max ?? 100}
           />
+          <BufferingStripes isShown={showsBuffering} from={percentage} />
           <div
             className={clsx(
               "absolute h-full select-none rounded-full",
@@ -391,6 +392,45 @@ function BufferedProgressIndicator({
       style={{ width: `${percentage}%` }}
       aria-hidden="true"
       data-buffered-progress
+    />
+  );
+}
+
+/** The duration of the stripes' fade, as in `.buffer-stripes`. */
+const BUFFERING_FADE_MS = 250;
+
+/**
+ * Moving stripes over the part of the track still to play. They fade in and
+ * out, and stay mounted only while shown or fading out.
+ */
+function BufferingStripes({
+  isShown,
+  from,
+}: {
+  isShown: boolean;
+  /** The percentage of the track already played, which keeps its color. */
+  from: number;
+}) {
+  const [isMounted, setIsMounted] = React.useState(isShown);
+  if (isShown && !isMounted) setIsMounted(true);
+
+  React.useEffect(() => {
+    if (isShown) return;
+    const timer = window.setTimeout(
+      () => setIsMounted(false),
+      BUFFERING_FADE_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [isShown]);
+
+  if (!isMounted) return null;
+
+  return (
+    <div
+      className="buffer-stripes"
+      data-hidden={isShown ? undefined : ""}
+      style={{ clipPath: `inset(0 0 0 ${from}%)` }}
+      aria-hidden="true"
     />
   );
 }

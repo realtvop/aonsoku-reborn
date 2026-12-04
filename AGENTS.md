@@ -1166,8 +1166,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   including while paused or buffering. Starting playback from the library
   still requests autoplay.
   After 800ms of buffering while meant to play, the full player's progress
-  track shows the web player's moving stripes over the part still to play
-  (`BufferingTrackStripes`, standing still under Reduce Motion and hidden
+  track shows the moving stripes every player shares over the part still to
+  play (`BufferingTrackStripes`, standing still under Reduce Motion and hidden
   while the track is dragged); the pause action stays. The mini player and
   the iPad and Mac player bars show no buffering sign.
   `PlaybackSettings.estimateContentLength` defaults to true and can be disabled
@@ -2326,6 +2326,17 @@ In repeat-one, natural track endings play pending user-queued songs once and
 then resume the same context song from its start. The context index is held
 while the user queue plays. With no context song, the last user-queued song
 repeats.
+
+Waiting for audio looks the same on every stack, after the native iOS player.
+Once this device's song has waited 800ms for audio while meant to play, the
+full player's progress track shows moving stripes over the part still to play:
+bands 6px across at 45° that move toward the end, one period every 0.6s,
+fading in and out over 0.25s. They stand still under reduced motion and leave
+while the track is dragged. The mini player, the player bars and
+picture-in-picture show no buffering sign. On Web and Electron,
+`FullscreenProgress` decides it and passes `showsBuffering` to the shared
+`Slider`, whose `BufferingStripes` (`.buffer-stripes` in `src/themes.css`)
+stays mounted only while shown or fading out.
 
 Key files:
 
