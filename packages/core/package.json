@@ -5,7 +5,9 @@
   "private": true,
   "exports": {
     "./host": "./src/host/index.ts",
-    "./queue": "./src/queue/index.ts"
+    "./queue": "./src/queue/index.ts",
+    "./session": "./src/session/index.ts",
+    "./subsonic": "./src/subsonic/index.ts"
   },
   "scripts": {
     "build:core": "node ../core-protocol/scripts/build-bundle.mjs src/quickjs-entry.ts dist/aonsoku-core.bundle.js && node scripts/sync-native-bundle.mjs",

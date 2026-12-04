@@ -219,6 +219,17 @@ connection commands, secure storage, and parameterized SQL with atomic
 transactions. The Phase 1 lyrics bridge shares the HTTP request and response
 schemas and retains its native `LyricsError` wire contract.
 
+The Phase 2 session contract serves Session and Subsonic RPCs on channel 0.
+`SessionScope` owns one closeable scope per admitted account. Closing it
+interrupts the account's calls through channel 1. The secure-storage session
+record retains the library owner across sign-out and restores a pending
+switch before opening another account's services. The library adapter supplies
+the previous owner's data erase operation. Subsonic negotiates authentication
+on sign-in and uses the configured alternate address when the active one
+fails. Only a confirmed pre-dispatch connection failure can retry a write
+at the alternate address. The Phase 2 contract has its own entry point for
+hosts that implement the four new ports.
+
 ### Multi-Target Build
 
 - **Web**: Vite (`vite.config.ts`) builds `src/` as a standard SPA.
