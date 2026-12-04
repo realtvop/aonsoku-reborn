@@ -59,6 +59,11 @@ node packages/rpc-codegen/src/cli.ts --contract packages/core/src/contract.ts \
 cp native/sdk-swift/Tests/EffectRpcSDKTests/Fixtures/core-contract-vectors.json native/sdk-kotlin/src/test/resources/
 (cd native/sdk-swift && swift test) # Builds the fixtures with Node and benchmarks Phase 0 on macOS
 (cd android && ./gradlew :sdk-kotlin:testDebugUnitTest :sdk-kotlin:compileDebugKotlin) # Kotlin host JVM and SDK compile
+# Phase 1 platform integration checks
+pnpm exec vitest run electron/main/native/audio/queue-engine.test.ts
+pnpm exec tsc -p tsconfig.node.json --noEmit
+(cd ios/AonsokuKit && swift test --filter CoreBridgeTests) # macOS host with CTailscale XCFramework prepared
+(cd android && ./gradlew :core:testDebugUnitTest --tests '*CoreBridgeTest*') # JVM, JDK 21
 
 # Coordination server
 cd coordination-server && cargo fmt --all
@@ -166,9 +171,10 @@ Android's `:sdk-kotlin` module builds the same QuickJS-ng sources into
 `libaonsoku_qjs.so` with CMake and the NDK. Its `QuickJSHost` pins JNI calls
 to a dedicated worker. The Kotlin `EffectRpcSdk` uses only
 `RpcFrameTransport` for coroutine calls, streams, and native handlers.
-`packages/core` owns the Phase 0 Effect contract and QuickJS bundle entry.
-Generated Phase 0 bindings and contract vectors live in the Swift and Kotlin
-SDK test targets.
+`packages/core` owns the Effect contracts and QuickJS bundle entry points.
+`packages/rpc-codegen` generates the typed clients, host dispatchers, and
+contract vectors from the contracts. Phase 0 bindings live in the
+`native/sdk-swift` and `native/sdk-kotlin` test targets.
 
 The production QuickJS entry in `packages/core` serves the merged Queue and
 Lyrics contract over the same frame transport as Phase 0. The build leaves its
@@ -177,14 +183,23 @@ source map in `packages/core/dist` and copies the bundle into the Swift package'
 The SwiftPM `AonsokuCoreGenerated` library exposes that resource as
 `AonsokuCoreBundle.url` and provides the typed clients and host dispatcher.
 Android's generated bindings live in `github.realtvop.aonsoku.sdk.generated`
-and use the domain-agnostic SDK at `github.realtvop.aonsoku.sdk.rpc`.
+and use the domain-agnostic SDK at `github.realtvop.aonsoku.sdk.rpc`. Its
+`src/main/assets/aonsoku-core.bundle.js` ships as a library asset in `:sdk-kotlin`.
+AonsokuKit links the generated Swift clients and QuickJS host from
+`native/sdk-swift`. Android's `:core` depends on `:sdk-kotlin`. Both
+`AppServices` expose an opt-in `CoreRuntimeBridge` factory with generated
+Queue and Lyrics clients and injectable reverse HTTP and lyrics storage
+handlers. Android's bridge can also attach to a caller-owned frame transport.
 
 The Phase 1 queue slice in `packages/core/src/queue` owns context and manual
 queues, shuffle and repeat, replacement confirmation, and handoff snapshots.
 `QueueService` publishes queue state for the lifetime of its Effect layer.
 `QueueRpcs` exposes that state and returns playback actions and queue events
-for callers to execute. The existing platform playback adapters still use
-their own engines until the queue slice is mounted.
+for callers to execute. Electron's `DesktopQueueEngine` delegates transitions
+to `@aonsoku/core/queue` in process and adapts effects to its existing delegate.
+Its desktop behavior preserves native event delivery, queue order, and
+renderer song snapshots through `extraJson`. Swift and Kotlin playback still
+use their native queue engines.
 
 The Phase 1 lyrics slice in `packages/core/src/lyrics` resolves structured
 OpenSubsonic lyrics and text sources, parses translations and romanization,
@@ -208,13 +223,15 @@ continue to use their existing adapters until the lyrics slice is mounted.
   the player store. Portrait continues to use the router's player tab.
 - **Android (native)**: `android/` is a standalone Gradle project (Kotlin DSL,
   version catalog in `android/gradle/libs.versions.toml`, AGP 9 with built-in
-  Kotlin) with two modules. It does not use Capacitor, a WebView, or the web
+  Kotlin) with three modules. It does not use Capacitor, a WebView, or the web
   bundle. See "Android Native App" below.
   - `android/core` (`:core`, namespace `github.realtvop.aonsoku.plugins`) holds
     the long-lived native services: authentication, preferences, library/Room,
     playback, downloads, scrobbling, and the coordination socket runtime.
   - `android/app` (`:app`, namespace `github.realtvop.aonsoku`) is the Jetpack
     Compose / Material 3 Expressive UI.
+  - `native/sdk-kotlin` (`:sdk-kotlin`) builds QuickJS-ng and packages the
+    generated RPC bindings and core bundle.
 - **Native iOS**: `ios/Aonsoku.xcodeproj` builds the iOS 16+ SwiftUI app and
   links the local `ios/AonsokuKit` Swift package. The app does not load the
   shared `src/` SPA or Capacitor. SwiftUI owns presentation; `AonsokuKit` owns
