@@ -5,6 +5,7 @@ import {
 import { Context, Effect, Layer, Queue, Stream } from "effect";
 import { RpcClient, RpcGroup, RpcServer } from "effect/rpc";
 import { describe, expect, it } from "vitest";
+import { DesktopQueueEngine } from "../../../../electron/main/native/audio/queue-engine";
 import { validateContract } from "../../../rpc-codegen/src/index.ts";
 import type { QueueSong } from "./models.ts";
 import { QueueEngine } from "./queue-engine.ts";
@@ -12,7 +13,7 @@ import { QueueService } from "./queue-service.ts";
 import { QueueRpcHandlers, QueueRpcs } from "./rpcs.ts";
 import { ShuffleEngine } from "./shuffle-engine.ts";
 
-function song(id: string): QueueSong {
+function song(id: string) {
   return {
     id,
     title: `Title ${id}`,
@@ -20,7 +21,7 @@ function song(id: string): QueueSong {
     album: "Album",
     duration: 100,
     streamUrl: `https://server.example/rest/stream?id=${id}`,
-  };
+  } satisfies QueueSong;
 }
 
 const ids = (songs: readonly QueueSong[]) => songs.map((item) => item.id);
@@ -273,6 +274,65 @@ describe("QueueEngine", () => {
     expect(engine.state.currentSongId).toBe("3");
   });
 
+  it("keeps added context songs and the active duplicate occurrence when unshuffling", () => {
+    const engine = new QueueEngine(() => 0);
+    const [head, first, removed, addition] = tracks("A", "B", "B", "C");
+    const second = { ...first, title: "Second occurrence" };
+    engine.setContextQueue({
+      songs: [head, first, second, removed],
+      currentIndex: 0,
+    });
+    engine.setShuffle(true);
+    expect(engine.state.contextQueue.songs).toEqual([
+      head,
+      second,
+      removed,
+      first,
+    ]);
+
+    engine.updateContextQueue([second, addition, first, head], 0);
+    const refreshed = { ...second, title: "Updated second occurrence" };
+    engine.updateContextQueue([refreshed, addition, first, head], 0);
+    expect(engine.state.originalContextSongs).toEqual([
+      head,
+      first,
+      refreshed,
+      addition,
+    ]);
+
+    const result = engine.setShuffle(false);
+    expect(result.state.contextQueue.songs).toEqual([
+      head,
+      first,
+      refreshed,
+      addition,
+    ]);
+    expect(result.state.contextQueue.currentIndex).toBe(2);
+    expect(engine.currentSong).toBe(refreshed);
+    expect(result.action).toBeNull();
+  });
+
+  it("exhausts after the last manual song ends at the final context song", () => {
+    const engine = context("1", "2");
+    engine.playAtIndex({ index: 1 });
+    engine.addToUserQueue(tracks("A", "B"), "last");
+    expect(engine.onTrackEnded().state.currentSongId).toBe("A");
+    expect(engine.onTrackEnded().state.currentSongId).toBe("B");
+    expect(engine.peekNextDeterministic()).toBeNull();
+
+    const result = engine.onTrackEnded();
+    expect(result.action).toEqual({ _tag: "exhausted" });
+    expect(result.events).toEqual([
+      { _tag: "queueContentsChanged", reason: "user-queue-consumed" },
+    ]);
+    expect(result.state).toMatchObject({
+      contextQueue: { currentIndex: 1 },
+      isInUserQueue: false,
+      userQueue: [],
+      playedUserQueueHistory: tracks("A", "B"),
+    });
+  });
+
   it("peeks without changing state for repeat-one, user songs and context wraps", () => {
     const engine = context("1", "2");
     const initial = engine.state;
@@ -392,6 +452,39 @@ it("accepts every Queue RPC schema in the code generator whitelist", () => {
   ).toBe(true);
 });
 
+it("preserves distinct Electron snapshots through state restore and queue transitions", async () => {
+  const first = { timestamp: new Date(0), field: undefined, value: 10n };
+  const second = { timestamp: new Date(1), field: undefined, value: 20n };
+  const engine = new DesktopQueueEngine();
+  await engine.setContextQueue({
+    songs: [
+      { ...song("1"), song: first },
+      { ...song("1"), song: second },
+    ],
+    currentIndex: 0,
+  });
+  engine.addToUserQueue([{ ...song("1"), song: second }], "last");
+
+  const restored = new DesktopQueueEngine();
+  restored.restoreState(
+    engine.getFullState({
+      currentTime: 0,
+      duration: 100,
+      isPlaying: false,
+    }),
+  );
+  expect(restored.contextSongs.map((entry) => entry.song)).toEqual([
+    first,
+    second,
+  ]);
+  expect(restored.currentSong?.song).toBe(first);
+  await restored.skipToNext();
+  expect(restored.currentSong?.song).toBe(second);
+  expect(restored.currentSong?.song).toHaveProperty("field", undefined);
+  await restored.skipToNext();
+  expect(restored.playedUserQueueHistory[0].song).toBe(second);
+});
+
 it("keeps the latest snapshot for a stalled watcher and replays it to new watchers", async () => {
   await Effect.runPromise(
     Effect.scoped(
@@ -504,6 +597,26 @@ it("serves queue actions, typed errors and replayed state over the duplex RPC tr
           song: queued.state.userQueue[0],
         });
         expect(yield* Queue.take(updates)).toEqual(advanced.state);
+
+        const protectedHead = yield* rpc["Queue.removeFromUserQueue"]({
+          indices: [0],
+        });
+        expect(protectedHead).toEqual({
+          state: advanced.state,
+          action: null,
+          events: [],
+        });
+        yield* rpc["Queue.addToUserQueue"]({
+          songs: tracks("B"),
+          position: "last",
+        });
+        const removed = yield* rpc["Queue.removeFromUserQueue"]({
+          indices: [0, 1],
+        });
+        expect(removed.state).toEqual(advanced.state);
+        expect(removed.events).toEqual([
+          { _tag: "queueContentsChanged", reason: "queue-edit" },
+        ]);
 
         const replayed = yield* rpc["Queue.watchState"]().pipe(
           Stream.take(1),

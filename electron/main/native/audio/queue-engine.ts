@@ -73,6 +73,7 @@ export class DesktopQueueEngine {
   isRestored = false;
 
   readonly #engine: QueueEngine;
+  readonly #nativeSongs = new WeakMap<QueueSong, NativeQueueSong>();
 
   constructor(options: DesktopQueueEngineOptions = {}) {
     this.#engine = new QueueEngine(options.random, "desktop");
@@ -109,7 +110,7 @@ export class DesktopQueueEngine {
       "queue-engine",
     );
     await this.#dispatch(
-      this.#mutate((engine) =>
+      this.#mutate((engine, toCoreSong) =>
         engine.setContextQueue({
           ...options,
           songs: options.songs.map(toCoreSong),
@@ -124,7 +125,7 @@ export class DesktopQueueEngine {
     currentIndex: number,
   ): Promise<void> {
     await this.#dispatch(
-      this.#mutate((engine) =>
+      this.#mutate((engine, toCoreSong) =>
         engine.updateContextQueue(songs.map(toCoreSong), currentIndex),
       ),
       true,
@@ -143,7 +144,7 @@ export class DesktopQueueEngine {
       "queue-engine",
     );
     this.#notifyContents(
-      this.#mutate((engine) =>
+      this.#mutate((engine, toCoreSong) =>
         engine.addToUserQueue(songs.map(toCoreSong), position),
       ),
     );
@@ -193,7 +194,7 @@ export class DesktopQueueEngine {
   }
 
   markAsShuffled(originalSongs: NativeQueueSong[]): void {
-    this.#mutate((engine) =>
+    this.#mutate((engine, toCoreSong) =>
       engine.markAsShuffled(originalSongs.map(toCoreSong)),
     );
   }
@@ -229,39 +230,58 @@ export class DesktopQueueEngine {
   }
 
   restoreState(state: NativeFullState): void {
-    this.#mutate((engine) => engine.restoreState(toCoreState(state)));
+    this.#mutate((engine, toCoreSong) =>
+      engine.restoreState(toCoreState(state, toCoreSong)),
+    );
   }
 
   #mutate(
-    change: (engine: QueueEngine) => QueueMutationResult,
+    change: (
+      engine: QueueEngine,
+      toCoreSong: ToCoreSong,
+    ) => QueueMutationResult,
   ): QueueMutationResult {
+    const coreSongs = new WeakMap<NativeQueueSong, QueueSong>();
+    const toCoreSong = (song: NativeQueueSong): QueueSong => {
+      const existing = coreSongs.get(song);
+      if (existing) return existing;
+
+      // Keep the renderer snapshot with its in-process entry across transitions.
+      const { song: _snapshot, ...track } = song;
+      coreSongs.set(song, track);
+      this.#nativeSongs.set(track, song);
+      return track;
+    };
     // The native interface exposes mutable fields, including for state restoration.
     this.#engine.replaceState({
-      ...toCoreState({
-        contextQueue: {
-          songs: this.contextSongs,
-          currentIndex: this.currentIndex,
-          sourceId: this.sourceId,
-          sourceName: this.sourceName,
+      ...toCoreState(
+        {
+          contextQueue: {
+            songs: this.contextSongs,
+            currentIndex: this.currentIndex,
+            sourceId: this.sourceId,
+            sourceName: this.sourceName,
+          },
+          userQueue: this.userQueue,
+          originalContextSongs: this.originalContextSongs,
+          originalUserSongs: this.originalUserSongs,
+          shuffleHistory: this.shuffleHistory,
+          shuffleStartHistory: this.shuffleStartHistory,
+          playedUserQueueHistory: this.playedUserQueueHistory,
+          isInUserQueue: this.isInUserQueue,
+          isShuffleActive: this.isShuffleActive,
+          loopState: this.loopState,
         },
-        userQueue: this.userQueue,
-        originalContextSongs: this.originalContextSongs,
-        originalUserSongs: this.originalUserSongs,
-        shuffleHistory: this.shuffleHistory,
-        shuffleStartHistory: this.shuffleStartHistory,
-        playedUserQueueHistory: this.playedUserQueueHistory,
-        isInUserQueue: this.isInUserQueue,
-        isShuffleActive: this.isShuffleActive,
-        loopState: this.loopState,
-      }),
+        toCoreSong,
+      ),
       isRestored: this.isRestored,
     });
     const before = this.#engine.state;
-    const result = change(this.#engine);
+    const result = change(this.#engine, toCoreSong);
     const { state } = result;
 
     if (state.contextQueue.songs !== before.contextQueue.songs) {
-      this.contextSongs = state.contextQueue.songs.map(toNativeSong);
+      this.contextSongs = state.contextQueue.songs.map(this.#toNativeSong);
     }
     this.currentIndex = state.contextQueue.currentIndex;
     if (state.contextQueue.sourceId !== before.contextQueue.sourceId) {
@@ -270,17 +290,20 @@ export class DesktopQueueEngine {
     }
     this.sourceName = state.contextQueue.sourceName;
     if (state.userQueue !== before.userQueue) {
-      this.userQueue = state.userQueue.map(toNativeSong);
+      this.userQueue = state.userQueue.map(this.#toNativeSong);
     }
     if (state.originalContextSongs !== before.originalContextSongs) {
-      this.originalContextSongs = state.originalContextSongs.map(toNativeSong);
+      this.originalContextSongs = state.originalContextSongs.map(
+        this.#toNativeSong,
+      );
     }
     if (state.originalUserSongs !== before.originalUserSongs) {
-      this.originalUserSongs = state.originalUserSongs.map(toNativeSong);
+      this.originalUserSongs = state.originalUserSongs.map(this.#toNativeSong);
     }
     if (state.playedUserQueueHistory !== before.playedUserQueueHistory) {
-      this.playedUserQueueHistory =
-        state.playedUserQueueHistory.map(toNativeSong);
+      this.playedUserQueueHistory = state.playedUserQueueHistory.map(
+        this.#toNativeSong,
+      );
     }
     if (state.shuffleHistory !== before.shuffleHistory) {
       this.shuffleHistory = [...state.shuffleHistory];
@@ -294,6 +317,12 @@ export class DesktopQueueEngine {
     this.isRestored = state.isRestored;
     return result;
   }
+
+  #toNativeSong = (song: QueueSong): NativeQueueSong => {
+    const native = this.#nativeSongs.get(song);
+    if (!native) throw new Error("Missing native queue entry");
+    return native;
+  };
 
   #notifyContents({ events }: QueueMutationResult): void | Promise<void> {
     const event = events.find((event) => event._tag === "queueContentsChanged");
@@ -312,7 +341,7 @@ export class DesktopQueueEngine {
     }
 
     if (action) {
-      const song = this.currentSong ?? toNativeSong(action.song);
+      const song = this.currentSong ?? this.#toNativeSong(action.song);
       if (action._tag === "seekToStart") {
         await this.delegate?.queueEngineSeekToStart(this, song);
         return;
@@ -352,7 +381,12 @@ type NativeQueueState = Omit<
   keyof DesktopQueueFullStateOptions | "isRestored" | "currentSongId"
 >;
 
-function toCoreState(state: NativeQueueState): HandoffQueueState {
+type ToCoreSong = (song: NativeQueueSong) => QueueSong;
+
+function toCoreState(
+  state: NativeQueueState,
+  toCoreSong: ToCoreSong,
+): HandoffQueueState {
   return {
     contextQueue: {
       ...state.contextQueue,
@@ -375,35 +409,6 @@ function toCoreSource(
   source: NativeQueueSourceId | null | undefined,
 ): HandoffQueueState["contextQueue"]["sourceId"] {
   return source ? { _tag: source.type, id: source.id } : null;
-}
-
-function toCoreSong({ song, ...track }: NativeQueueSong): QueueSong {
-  if (song === undefined) return track;
-  return {
-    ...track,
-    // Only serialize snapshots that a transition actually returns to the adapter.
-    get extraJson() {
-      return JSON.stringify(song);
-    },
-  };
-}
-
-function toNativeSong({
-  extraJson,
-  artistId,
-  albumId,
-  coverArtId,
-  cachedFileUri,
-  ...track
-}: QueueSong): NativeQueueSong {
-  return {
-    ...track,
-    ...(artistId != null && { artistId }),
-    ...(albumId != null && { albumId }),
-    ...(coverArtId != null && { coverArtId }),
-    ...(cachedFileUri != null && { cachedFileUri }),
-    ...(extraJson != null && { song: JSON.parse(extraJson) }),
-  };
 }
 
 function copySongs(songs: NativeQueueSong[]): NativeQueueSong[] {

@@ -201,7 +201,7 @@ for callers to execute. Each queue watcher can receive the latest snapshot
 through a capacity-one sliding subscription. Electron's `DesktopQueueEngine` delegates transitions
 to `@aonsoku/core/queue` in process and adapts effects to its existing delegate.
 Its desktop behavior preserves native event delivery, queue order, and
-renderer song snapshots through `extraJson`. Swift and Kotlin playback still
+renderer song snapshots in memory alongside their queue entries. Swift and Kotlin playback still
 use their native queue engines.
 
 The Phase 1 lyrics slice in `packages/core/src/lyrics` resolves structured
