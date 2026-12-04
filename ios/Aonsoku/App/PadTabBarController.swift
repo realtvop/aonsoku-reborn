@@ -47,7 +47,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, UITabBarControllerDelegate, UITabBarController.Sidebar.Delegate {
+    final class Coordinator: NSObject, UITabBarControllerDelegate, UITabBarController.Sidebar.Delegate,
+        TabPathObserver {
         private var configuration: PadTabBarController
         private var tabs: [AppTab: UITab] = [:]
         private typealias TabHost = (container: UIViewController, content: UIViewController)
@@ -141,6 +142,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 libraryLayout = configuration.libraryLayout
             }
             self.configuration = configuration
+            if router.tabPathObserver !== self { router.tabPathObserver = self }
             isSynchronizing = true
             defer { isSynchronizing = false }
 
@@ -173,7 +175,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
             refreshChangedPlaylistCovers(in: controller.sidebar, previous: previousPlaylists)
             updateAccessory(in: controller)
             updateHomeChrome(in: controller)
-            synchronizeSelection(in: controller, from: configuration.selectedTab)
+            synchronizeSelection(
+                in: controller, from: configuration.selectedTab, currentPageTitle: configuration.currentPageTitle
+            )
             updateLibraryToolbar(in: controller)
             publishSidebarStateAfterUpdate(in: controller)
             Task { @MainActor [weak self, weak controller] in
@@ -513,7 +517,37 @@ struct PadTabBarController: UIViewControllerRepresentable {
             return .home
         }
 
-        private func synchronizeSelection(in controller: UITabBarController, from selection: AppTab) {
+        /// A link or `navigate(to:)` changed `tab`'s stack. Switching between
+        /// the tab and the page's title tab before SwiftUI pushes or pops the
+        /// page moves the stack between containers while no transition runs,
+        /// and the top bar changes along with the transition, not after it.
+        func tabPathDidChange(_ tab: AppTab, to path: [AppRoute]) {
+            guard let controller, !isSynchronizing, tab == router.selectedTab, tab == configuration.selectedTab,
+                  !isCompact(in: controller), !isSidebarShown(in: controller),
+                  visibleSelection(tab, in: controller) == tab,
+                  let nav = navigationController(in: hosts[tab]?.content),
+                  nav.transitionCoordinator == nil,
+                  // A stack that already shows `path` popped itself, as a swipe back does.
+                  nav.viewControllers.count != path.count + 1
+            else { return }
+            isSynchronizing = true
+            isForcingCurrentPageRestore = true
+            defer {
+                isForcingCurrentPageRestore = false
+                isSynchronizing = false
+            }
+            synchronizeSelection(in: controller, from: tab, currentPageTitle: path.last.map(pageTitle(for:)))
+        }
+
+        /// The title tab's title, as MainTabView gives it.
+        private func pageTitle(for route: AppRoute) -> String {
+            configuration.padChrome.pageTitle(for: route)
+                ?? route.padPageTitle(t, playlists: configuration.playlists)
+        }
+
+        private func synchronizeSelection(
+            in controller: UITabBarController, from selection: AppTab, currentPageTitle: String?
+        ) {
             let compact = isCompact(in: controller)
             let showSidebar = isSidebarShown(in: controller)
             let page = visibleSelection(selection, in: controller)
@@ -522,7 +556,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
 
             let selectedTab: UITab?
             if !showSidebar, !compact, page == selection, page == configuration.selectedTab,
-               let title = configuration.currentPageTitle {
+               let title = currentPageTitle {
                 pendingCurrentPageRestoreTask?.cancel()
                 pendingCurrentPageRestoreTask = nil
                 if currentPageTab.title != title { currentPageTab.title = title }
@@ -835,7 +869,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             let selection = router.selectedTab
             updateAccessory(in: controller)
             updateHomeChrome(in: controller, animated: animatedHomeChrome)
-            synchronizeSelection(in: controller, from: selection)
+            synchronizeSelection(in: controller, from: selection, currentPageTitle: configuration.currentPageTitle)
             publishSidebarState(in: controller)
             updateLibraryToolbar(in: controller)
             // MainTabView transfers the path when entering compact width.
@@ -860,7 +894,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 // Reveal top-bar tabs synchronously before UIKit lays out the
                 // collapsing floating tab bar, avoiding mid-transition clipping.
                 isSynchronizing = true
-                synchronizeSelection(in: tabBarController, from: router.selectedTab)
+                synchronizeSelection(
+                    in: tabBarController, from: router.selectedTab, currentPageTitle: configuration.currentPageTitle
+                )
                 isSynchronizing = false
             }
             updateHomeChrome(in: tabBarController, animated: true)
@@ -872,6 +908,12 @@ struct PadTabBarController: UIViewControllerRepresentable {
             if tab === currentPageTab { return false }
             if let page = tab.userInfo as? AppTab, router.selectedTab == page {
                 router.select(page, resetPaths: !isCompact(in: tabBarController))
+                if tabBarController.selectedTab === currentPageTab, currentPageHost == page {
+                    // The title tab shows this tab's pages. Return the stack
+                    // to the tab, which UIKit selects while the stack pops.
+                    restoreCurrentPageHost()
+                    return true
+                }
                 return false
             }
             return true

@@ -256,7 +256,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   stay in the top bar and in compact windows. In top-bar
   mode, the active sidebar category or playlist appears immediately before
   Search. A pushed page uses that slot for a temporary title tab with the
-  existing stack.
+  existing stack. A link, `dismiss()`, `navigate(to:)` or a tap on the stack's
+  own tab moves the stack between the two tabs before SwiftUI pushes or pops
+  (`Router.tabPathObserver`), so the bar changes along with the page; pops
+  the stack makes itself, as the swipe back, switch once they are done.
   The open sidebar starts with Search and Home, followed by Library categories
   and Playlists, including Create Playlist, playlist context menus and swipe
   actions for owned playlists. It hides the Library overview row. The sidebar's
