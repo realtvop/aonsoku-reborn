@@ -56,9 +56,11 @@ const EMPTY_STATE: QueueFullState = {
 export class QueueEngine {
   #state = EMPTY_STATE;
   readonly #shuffle: ShuffleEngine;
+  readonly #desktop: boolean;
 
-  constructor(random?: () => number) {
+  constructor(random?: () => number, behavior: "core" | "desktop" = "core") {
     this.#shuffle = new ShuffleEngine(random);
+    this.#desktop = behavior === "desktop";
   }
 
   get state(): QueueFullState {
@@ -69,14 +71,21 @@ export class QueueEngine {
     return currentSongOf(this.#state);
   }
 
+  /** Import the adapter's live state without applying handoff normalization. */
+  replaceState(
+    state: HandoffQueueState & { readonly isRestored: boolean },
+  ): void {
+    this.#update(state);
+  }
+
   setContextQueue(options: SetContextQueueOptions): QueueMutationResult {
     const songs = [...options.songs];
     this.#update({
       ...EMPTY_STATE,
       contextQueue: {
         songs,
-        currentIndex: normalizeIndex(options.currentIndex, songs.length),
-        sourceId: shareableSource(options.sourceId),
+        currentIndex: this.#normalizeIndex(options.currentIndex, songs.length),
+        sourceId: this.#source(options.sourceId),
         sourceName: options.sourceName ?? null,
       },
       loopState: options.repeatMode ?? this.#state.loopState,
@@ -91,8 +100,8 @@ export class QueueEngine {
     songs: readonly QueueSong[],
     position: UserQueuePosition,
   ): QueueMutationResult {
-    if (songs.length === 0) return this.#result();
-    if (!this.currentSong) {
+    if (!this.#desktop && songs.length === 0) return this.#result();
+    if (!this.#desktop && !this.currentSong) {
       this.#update({
         ...EMPTY_STATE,
         userQueue: [...songs],
@@ -119,12 +128,30 @@ export class QueueEngine {
 
   removeFromUserQueue(indices: readonly number[]): QueueMutationResult {
     const { userQueue, isInUserQueue } = this.#state;
-    const removed = new Set(indices);
-    const remaining = userQueue.filter((_, index) => !removed.has(index));
-    if (remaining.length === userQueue.length) return this.#result();
+    let remaining: QueueSong[];
+    if (this.#desktop) {
+      remaining = [...userQueue];
+      for (const index of [...indices].sort((a, b) => b - a)) {
+        if (isValidIndex(index, remaining.length)) remaining.splice(index, 1);
+      }
+    } else {
+      const removed = new Set(indices);
+      remaining = userQueue.filter((_, index) => !removed.has(index));
+      if (remaining.length === userQueue.length) return this.#result();
+    }
     this.#update({
       userQueue: remaining,
       isInUserQueue: isInUserQueue && remaining.length > 0,
+    });
+    return this.#result(null, [contentsChanged("queue-edit")]);
+  }
+
+  clearUserQueue(): QueueMutationResult {
+    this.#update({
+      userQueue: [],
+      originalUserSongs: [],
+      playedUserQueueHistory: [],
+      isInUserQueue: false,
     });
     return this.#result(null, [contentsChanged("queue-edit")]);
   }
@@ -147,11 +174,13 @@ export class QueueEngine {
 
     // Follow the exact occurrence, even when multiple entries share a song ID.
     let { currentIndex } = contextQueue;
-    if (fromIndex === currentIndex) currentIndex = toIndex;
-    else if (fromIndex < currentIndex && toIndex >= currentIndex)
-      currentIndex--;
-    else if (fromIndex > currentIndex && toIndex <= currentIndex)
-      currentIndex++;
+    if (!this.#desktop) {
+      if (fromIndex === currentIndex) currentIndex = toIndex;
+      else if (fromIndex < currentIndex && toIndex >= currentIndex)
+        currentIndex--;
+      else if (fromIndex > currentIndex && toIndex <= currentIndex)
+        currentIndex++;
+    }
 
     this.#update({ contextQueue: { ...contextQueue, songs, currentIndex } });
     return this.#result(null, [contentsChanged("queue-edit")]);
@@ -167,7 +196,7 @@ export class QueueEngine {
       contextQueue: {
         ...this.#state.contextQueue,
         songs: [...songs],
-        currentIndex: normalizeIndex(currentIndex, songs.length),
+        currentIndex: this.#normalizeIndex(currentIndex, songs.length),
       },
       originalContextSongs: this.#state.originalContextSongs.filter((song) =>
         availableIds.has(song.id),
@@ -227,8 +256,8 @@ export class QueueEngine {
       currentTime > PREVIOUS_SEEK_THRESHOLD_SECONDS ||
       (!restored &&
         (isInUserQueue
-          ? !contextQueue.songs.length
-          : contextQueue.currentIndex === 0))
+          ? !contextQueue.songs[contextQueue.currentIndex]
+          : contextQueue.currentIndex <= 0))
     ) {
       return this.#seekToStart();
     }
@@ -272,34 +301,49 @@ export class QueueEngine {
   }
 
   setShuffle(active: boolean): QueueMutationResult {
-    if (active === this.#state.isShuffleActive) return this.#result();
+    if (!this.#desktop && active === this.#state.isShuffleActive) {
+      return this.#result();
+    }
     if (!active) return this.#unshuffle();
 
     const { contextQueue, userQueue, isInUserQueue, shuffleHistory } =
       this.#state;
+    if (this.#desktop && contextQueue.songs.length <= 1) return this.#result();
+
     const upcomingIndex = contextQueue.currentIndex + 1;
-    const headLength = Number(isInUserQueue);
+    const headLength = Number(!this.#desktop && isInUserQueue);
     const pendingUserSongs = userQueue.slice(headLength);
+    const rememberUserOrder = pendingUserSongs.length > (this.#desktop ? 0 : 1);
     this.#update({
       contextQueue: {
         ...contextQueue,
-        songs: [
-          ...contextQueue.songs.slice(0, upcomingIndex),
-          ...this.#shuffle.shuffleWithGapAvoidance(
-            contextQueue.songs.slice(upcomingIndex),
-            shuffleHistory,
-          ),
-        ],
+        songs:
+          this.#desktop && upcomingIndex >= contextQueue.songs.length
+            ? contextQueue.songs
+            : [
+                ...contextQueue.songs.slice(0, upcomingIndex),
+                ...this.#shuffle.shuffleWithGapAvoidance(
+                  contextQueue.songs.slice(upcomingIndex),
+                  shuffleHistory,
+                ),
+              ],
       },
       originalContextSongs: contextQueue.songs,
-      userQueue: [
-        ...userQueue.slice(0, headLength),
-        ...this.#shuffle.shuffleWithGapAvoidance(
-          pendingUserSongs,
-          shuffleHistory,
-        ),
-      ],
-      originalUserSongs: pendingUserSongs.length > 1 ? pendingUserSongs : [],
+      userQueue:
+        this.#desktop && userQueue.length === 0
+          ? userQueue
+          : [
+              ...userQueue.slice(0, headLength),
+              ...this.#shuffle.shuffleWithGapAvoidance(
+                pendingUserSongs,
+                shuffleHistory,
+              ),
+            ],
+      originalUserSongs: rememberUserOrder
+        ? pendingUserSongs
+        : this.#desktop
+          ? this.#state.originalUserSongs
+          : [],
       shuffleStartHistory: this.#recordShuffleStart(),
       isShuffleActive: true,
     });
@@ -309,7 +353,9 @@ export class QueueEngine {
   markAsShuffled(originalSongs: readonly QueueSong[]): QueueMutationResult {
     this.#update({
       originalContextSongs: [...originalSongs],
-      shuffleStartHistory: this.#recordShuffleStart(),
+      ...(!this.#desktop && {
+        shuffleStartHistory: this.#recordShuffleStart(),
+      }),
       isShuffleActive: true,
     });
     return this.#result();
@@ -356,11 +402,11 @@ export class QueueEngine {
       contextQueue: {
         ...contextQueue,
         songs: [...contextQueue.songs],
-        currentIndex: normalizeIndex(
+        currentIndex: this.#normalizeIndex(
           contextQueue.currentIndex,
           contextQueue.songs.length,
         ),
-        sourceId: shareableSource(contextQueue.sourceId),
+        sourceId: this.#source(contextQueue.sourceId),
       },
       userQueue: [...state.userQueue],
       originalContextSongs: [...state.originalContextSongs],
@@ -369,7 +415,7 @@ export class QueueEngine {
       shuffleStartHistory: [...state.shuffleStartHistory],
       playedUserQueueHistory: [...state.playedUserQueueHistory],
       isInUserQueue: state.isInUserQueue && state.userQueue.length > 0,
-      isRestored: true,
+      isRestored: !this.#desktop || contextQueue.songs.length > 0,
     });
     return this.#result();
   }
@@ -391,7 +437,9 @@ export class QueueEngine {
       loopState,
     } = this.#state;
     const [head, ...remaining] = userQueue;
-    const shuffleHistory = this.#recordPlayed(this.currentSong);
+    const shuffleHistory = this.#recordPlayed(
+      this.#desktop && isInUserQueue ? (head ?? null) : this.currentSong,
+    );
     if (head && !isInUserQueue) {
       this.#update({ isInUserQueue: true, shuffleHistory });
       return this.#advanceResult(reason, autoplay);
@@ -407,7 +455,10 @@ export class QueueEngine {
           ...contextQueue,
           currentIndex: contextQueue.currentIndex + 1,
         };
-      } else if (loopState === "all" && contextQueue.songs.length > 0) {
+      } else if (
+        loopState === "all" &&
+        (this.#desktop || contextQueue.songs.length > 0)
+      ) {
         nextContext = this.#wrappedContext(shuffleHistory);
       }
     }
@@ -425,9 +476,10 @@ export class QueueEngine {
           reason,
           autoplay,
           undefined,
-          "user-queue-consumed",
+          this.#desktop ? undefined : "user-queue-consumed",
         );
       }
+      if (this.#desktop) return this.#result();
       return this.#result({ _tag: "exhausted" }, [
         contentsChanged("user-queue-consumed"),
       ]);
@@ -435,10 +487,17 @@ export class QueueEngine {
 
     if (
       shuffleHistory !== this.#state.shuffleHistory ||
-      nextContext !== contextQueue
+      nextContext !== contextQueue ||
+      (this.#desktop && isInUserQueue)
     ) {
-      this.#update({ contextQueue: nextContext, shuffleHistory });
+      this.#update({
+        contextQueue: nextContext,
+        shuffleHistory,
+        isInUserQueue: false,
+      });
     }
+    if (this.#desktop && isInUserQueue)
+      return this.#advanceResult(reason, autoplay);
     return nextContext === contextQueue
       ? this.#result({ _tag: "exhausted" })
       : this.#advanceResult(reason, autoplay);
@@ -465,7 +524,13 @@ export class QueueEngine {
 
   #unshuffle(): QueueMutationResult {
     const { originalContextSongs, contextQueue } = this.#state;
-    const activeId = contextQueue.songs[contextQueue.currentIndex]?.id;
+    if (this.#desktop && originalContextSongs.length === 0) {
+      this.#update({ isShuffleActive: false });
+      return this.#result();
+    }
+    const activeId = this.#desktop
+      ? this.currentSong?.id
+      : contextQueue.songs[contextQueue.currentIndex]?.id;
     const restoredIndex = originalContextSongs.findIndex(
       (song) => song.id === activeId,
     );
@@ -476,7 +541,7 @@ export class QueueEngine {
             songs: originalContextSongs,
             currentIndex:
               restoredIndex === -1
-                ? normalizeIndex(
+                ? this.#normalizeIndex(
                     contextQueue.currentIndex,
                     originalContextSongs.length,
                   )
@@ -486,7 +551,11 @@ export class QueueEngine {
 
     this.#update({
       contextQueue: restoredContext,
-      userQueue: restoreUserQueueOrder(this.#state),
+      userQueue: this.#desktop
+        ? this.#state.originalUserSongs.length > 0
+          ? [...this.#state.originalUserSongs]
+          : this.#state.userQueue
+        : restoreUserQueueOrder(this.#state),
       originalUserSongs: [],
       originalContextSongs: [],
       playedUserQueueHistory: [],
@@ -523,6 +592,16 @@ export class QueueEngine {
   #update(patch: Partial<QueueFullState>): void {
     const state = { ...this.#state, ...patch };
     this.#state = { ...state, currentSongId: currentSongOf(state)?.id ?? null };
+  }
+
+  #normalizeIndex(index: number, length: number): number {
+    if (this.#desktop)
+      return length === 0 ? 0 : Math.max(0, Math.min(index, length - 1));
+    return normalizeIndex(index, length);
+  }
+
+  #source(source: QueueSourceId | null | undefined): QueueSourceId | null {
+    return this.#desktop ? (source ?? null) : shareableSource(source);
   }
 
   #loadSong(

@@ -4,7 +4,7 @@ import { resolveDesktopSystemArtworkUrl } from "./artwork-url";
 function resolvers(isLinux: boolean) {
   return {
     isLinux,
-    resolveCachedFile: vi.fn((id: string) =>
+    resolveCachedFile: vi.fn((id: string): string | undefined =>
       id === "cached-cover"
         ? "file:///home/user/.config/Aonsoku/CoverCache/cached-cover.jpg"
         : undefined,

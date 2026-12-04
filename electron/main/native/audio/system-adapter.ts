@@ -14,7 +14,7 @@ export function createDesktopSystemAudioAdapter(
   options: DesktopSystemAudioAdapterOptions = {},
 ): DesktopSystemAudioAdapter {
   if ((options.platform ?? platform) === "darwin") {
-    return new MacOsSystemAudioAdapter(options);
+    return new MacOsSystemAudioAdapter();
   }
 
   return new MemorySystemAudioAdapter();

@@ -1,9 +1,9 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "electron-vite";
+import { defineConfig, type ElectronViteConfig } from "electron-vite";
 import { resolve } from "path";
 import { createManualChunks } from "./manual-chunks";
 
-export default defineConfig(() => {
+export default defineConfig((): ElectronViteConfig => {
   const buildTimestamp = Date.now();
   return {
     main: {
