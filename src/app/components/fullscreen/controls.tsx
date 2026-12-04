@@ -1,7 +1,6 @@
 import clsx from "clsx";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Loader2,
   Pause,
   Play,
   Repeat,
@@ -19,8 +18,6 @@ import { LoopState } from "@/types/playerContext";
 function FullscreenControls() {
   const {
     isPlaying,
-    isBuffering,
-    isTransitioning,
     isShuffleActive,
     loopState,
     cannotSkipNext,
@@ -50,8 +47,6 @@ function FullscreenControls() {
       : "data-[state=active]:text-primary hover-supported:data-[state=active]:text-primary",
     "hover-supported:bg-transparent hover-supported:scale-110 transition-transform will-change-transform",
   );
-
-  const isLoading = isBuffering || isTransitioning;
 
   return (
     <>
@@ -90,23 +85,11 @@ function FullscreenControls() {
         )}
         style={{ backfaceVisibility: "hidden" }}
         onClick={() => togglePlayPause()}
-        aria-label={isLoading ? "Loading" : isPlaying ? "Pause" : "Play"}
+        aria-label={isPlaying ? "Pause" : "Play"}
         type="button"
       >
         <AnimatePresence mode="wait">
-          {isLoading ? (
-            <motion.div
-              key="loading"
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.8, opacity: 0 }}
-              transition={{ duration: 0.1 }}
-            >
-              <Loader2
-                className={clsx("w-6 h-6 animate-spin", playButtonIconColor)}
-              />
-            </motion.div>
-          ) : isPlaying ? (
+          {isPlaying ? (
             <motion.div
               key="pause"
               initial={{ scale: 0.8, opacity: 0 }}

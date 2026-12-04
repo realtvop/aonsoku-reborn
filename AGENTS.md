@@ -2332,8 +2332,9 @@ Once this device's song has waited 800ms for audio while meant to play, the
 full player's progress track shows moving stripes over the part still to play:
 bands 6px across at 45° that move toward the end, one period every 0.6s,
 fading in and out over 0.25s. They stand still under reduced motion and leave
-while the track is dragged. The mini player, the player bars and
-picture-in-picture show no buffering sign. On Web and Electron,
+while the track is dragged. Play/Pause keeps showing Pause, never a
+spinner, and the mini player, the player bars and picture-in-picture show no
+buffering sign. On Web and Electron,
 `FullscreenProgress` decides it and passes `showsBuffering` to the shared
 `Slider`, whose `BufferingStripes` (`.buffer-stripes` in `src/themes.css`)
 stays mounted only while shown or fading out.
