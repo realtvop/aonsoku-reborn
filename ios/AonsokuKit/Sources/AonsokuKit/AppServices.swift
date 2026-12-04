@@ -11,6 +11,12 @@ public final class AppServices: @unchecked Sendable {
     public let coordination: CoordinationService
     public let network: NetworkService
 
+    public static func makeCoreBridge(
+        host: (any CoreRuntimeBridge.HostServices)? = nil
+    ) throws -> CoreRuntimeBridge {
+        try CoreRuntimeBridge(host: host)
+    }
+
     @available(iOS 18.1, *)
     public var tailscale: TailscaleService { .shared }
 
