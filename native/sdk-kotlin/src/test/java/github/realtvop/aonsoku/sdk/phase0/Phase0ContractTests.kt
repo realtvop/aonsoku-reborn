@@ -208,10 +208,10 @@ class Phase0ContractTests {
 }
 
 @Serializable
-private data class ContractVectors(val version: Int, val core: VectorChannel, val host: VectorChannel)
+internal data class ContractVectors(val version: Int, val core: VectorChannel, val host: VectorChannel)
 
 @Serializable
-private data class VectorChannel(
+internal data class VectorChannel(
     val channel: Int,
     val schemas: Map<String, List<JsonElement>>,
     val groups: List<VectorGroup>,
@@ -221,10 +221,10 @@ private data class VectorChannel(
 }
 
 @Serializable
-private data class VectorGroup(val rpcs: List<RpcVector>)
+internal data class VectorGroup(val rpcs: List<RpcVector>)
 
 @Serializable
-private data class RpcVector(
+internal data class RpcVector(
     val tag: String,
     val stream: Boolean,
     val payload: List<JsonElement>,

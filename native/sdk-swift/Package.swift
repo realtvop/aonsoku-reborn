@@ -25,9 +25,12 @@ let package = Package(
         ),
         .testTarget(
             name: "EffectRpcSDKTests",
-            dependencies: ["EffectRpcSDK", "QuickJSHost"],
-            exclude: ["Fixtures"],
-            resources: [.copy("Generated/contract-vectors.json")]
+            dependencies: ["AonsokuCoreGenerated", "EffectRpcSDK", "QuickJSHost"],
+            exclude: ["Fixtures/duplex.ts"],
+            resources: [
+                .copy("Generated/contract-vectors.json"),
+                .copy("Fixtures/core-contract-vectors.json"),
+            ]
         ),
     ],
     cLanguageStandard: .gnu11
