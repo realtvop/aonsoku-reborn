@@ -1,0 +1,9 @@
+{
+  "name": "@aonsoku/rpc-codegen",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "effect": "^4.0.0"
+  }
+}
