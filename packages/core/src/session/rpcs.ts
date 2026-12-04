@@ -1,0 +1,47 @@
+import { Effect, Schema } from "effect";
+import { Rpc, RpcGroup } from "effect/rpc";
+import { SubsonicError } from "../subsonic/models.ts";
+import {
+  AccountSwitchDecision,
+  SessionError,
+  SessionState,
+  SignInInput,
+} from "./models.ts";
+import { SessionScope } from "./session-scope.ts";
+
+export const SessionRpcs = RpcGroup.make(
+  Rpc.make("Session.getState", { success: SessionState }),
+  Rpc.make("Session.watchState", { success: SessionState, stream: true }),
+  Rpc.make("Session.signIn", {
+    payload: SignInInput,
+    success: SessionState,
+    error: Schema.Union([SessionError, SubsonicError]),
+  }),
+  Rpc.make("Session.resolveAccountSwitch", {
+    payload: { decision: AccountSwitchDecision },
+    success: SessionState,
+    error: SessionError,
+  }),
+  Rpc.make("Session.updateFallbackUrl", {
+    payload: { fallbackUrl: Schema.NullOr(Schema.String) },
+    success: SessionState,
+    error: SessionError,
+  }),
+  Rpc.make("Session.signOut", { error: SessionError }),
+);
+
+export const SessionRpcHandlers = SessionRpcs.toLayer(
+  Effect.gen(function* () {
+    const session = yield* SessionScope;
+    return {
+      "Session.getState": () => session.getState,
+      "Session.watchState": () => session.watchState,
+      "Session.signIn": (input) => session.signIn(input),
+      "Session.resolveAccountSwitch": ({ decision }) =>
+        session.resolveAccountSwitch(decision),
+      "Session.updateFallbackUrl": ({ fallbackUrl }) =>
+        session.updateFallbackUrl(fallbackUrl),
+      "Session.signOut": () => session.signOut(),
+    };
+  }),
+);

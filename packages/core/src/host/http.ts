@@ -1,6 +1,8 @@
 import { Context, type Effect, Schema, type Stream } from "effect";
 import { Rpc } from "effect/rpc";
 
+// "connection" means the request could not be dispatched (for example DNS or
+// connect failed). Use "network" if a request may already have reached the server.
 export const HostErrorKind = Schema.Literals([
   "connection",
   "timeout",
