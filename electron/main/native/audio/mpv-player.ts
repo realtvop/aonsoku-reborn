@@ -62,6 +62,8 @@ export interface MpvPlayer {
       state: "playing" | "paused" | "stopped";
       position: number;
       duration: number;
+      /** Playing, but waiting for audio: the system's clock stands still. */
+      waiting?: boolean;
     },
   ): Promise<void> | void;
   clearSystemMediaSession(): Promise<void> | void;

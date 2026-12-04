@@ -49,9 +49,11 @@ PlayerState* g_system_media_session_owner = nullptr;
 
 void PublishOwnedSystemMediaSession(
     PlayerState* state, const SystemMediaSessionMetadata& metadata,
-    SystemMediaSessionPlaybackState playback_state, double position) {
+    SystemMediaSessionPlaybackState playback_state, double position,
+    bool waiting_for_audio) {
   std::lock_guard<std::mutex> lock(g_system_media_session_owner_mutex);
-  UpdateSystemMediaSession(metadata, playback_state, position);
+  UpdateSystemMediaSession(metadata, playback_state, position,
+                           waiting_for_audio);
   g_system_media_session_owner = state;
 }
 
@@ -783,8 +785,11 @@ napi_value UpdateSystemMediaSession(napi_env env, napi_callback_info info) {
 
   std::string state_name;
   double position = 0;
+  bool waiting_for_audio = false;
   if (!ReadOptionalStringProperty(env, argv[1], "state", &state_name) ||
-      !ReadOptionalNumberProperty(env, argv[1], "position", &position)) {
+      !ReadOptionalNumberProperty(env, argv[1], "position", &position) ||
+      !ReadOptionalBooleanProperty(env, argv[1], "waiting", false,
+                                   &waiting_for_audio)) {
     ThrowError(env, "libmpv-invalid-system-media-session",
                "System media session state is invalid.");
     return nullptr;
@@ -798,7 +803,10 @@ napi_value UpdateSystemMediaSession(napi_env env, napi_callback_info info) {
     playback_state = SystemMediaSessionPlaybackState::kStopped;
   }
 
-  PublishOwnedSystemMediaSession(state, metadata, playback_state, position);
+  PublishOwnedSystemMediaSession(
+      state, metadata, playback_state, position,
+      waiting_for_audio &&
+          playback_state == SystemMediaSessionPlaybackState::kPlaying);
   return Undefined(env);
 }
 

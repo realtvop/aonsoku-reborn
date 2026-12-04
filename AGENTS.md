@@ -2342,7 +2342,12 @@ The system's media controls keep the playing state, and with it Pause, from
 the moment playback waits, but their clock stands still until audio plays
 again. The Media Session API refuses a rate of 0 and stops the clock only for
 a declared "paused" state, so `MediaSessionObserver` reports a rate of 1e-6
-while the browser's audio waits.
+while the browser's audio waits. Electron's native audio passes `waiting` with
+the system media session while libmpv waits for audio it means to play
+(`LibMpvAudioEngine` publishes again when a wait begins or ends): macOS
+publishes a rate of 0, Windows sets the SMTC `PlaybackRate` to 0, and Linux,
+where MPRIS forbids a `Rate` of 0, stops advancing `Position` and emits
+`Seeked` when the wait ends.
 
 Key files:
 
@@ -2449,7 +2454,7 @@ Key files:
   command handler (queue-bound next/previous remain false), exposes a fixed
   playback rate of 1.0, validates `SetPosition` track ids and bounds, and emits
   `Seeked` only after the async seek is reflected back into the native media
-  state. It answers `Get`/`GetAll` for both the Player and Root interfaces with
+  state or when a wait for audio ends. It answers `Get`/`GetAll` for both the Player and Root interfaces with
   a full introspection XML. MPRIS `Stop` dispatches the shared native stop
   command, which clears local playback; `OpenUri` is unsupported. The addon
   reads `artworkUrl` from

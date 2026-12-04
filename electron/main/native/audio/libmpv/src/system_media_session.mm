@@ -29,6 +29,7 @@ NSString* g_artwork_url = nil;
 SystemMediaSessionMetadata g_last_metadata;
 SystemMediaSessionPlaybackState g_last_state = SystemMediaSessionPlaybackState::kStopped;
 double g_last_position = 0;
+bool g_last_waiting_for_audio = false;
 
 void ApplyNowPlayingInfo();
 void DownloadArtwork(NSString* url_string);
@@ -130,8 +131,13 @@ void ApplyNowPlayingInfo() {
       now_playing[MPMediaItemPropertyPlaybackDuration] = @(g_last_metadata.duration);
     }
     now_playing[MPNowPlayingInfoPropertyElapsedPlaybackTime] = @(g_last_position);
+    // While the player waits for audio, the entry keeps the playing state,
+    // and with it Pause, but its clock stands still.
     now_playing[MPNowPlayingInfoPropertyPlaybackRate] =
-        @(g_last_state == SystemMediaSessionPlaybackState::kPlaying ? 1.0 : 0.0);
+        @(g_last_state == SystemMediaSessionPlaybackState::kPlaying &&
+                  !g_last_waiting_for_audio
+              ? 1.0
+              : 0.0);
 
     if (g_artwork_image != nil) {
       NSImage* image = g_artwork_image;
@@ -198,7 +204,7 @@ void ClearSystemMediaCommandHandler(void* context) {
 
 void UpdateSystemMediaSession(const SystemMediaSessionMetadata& metadata,
                               SystemMediaSessionPlaybackState state,
-                              double position) {
+                              double position, bool waiting_for_audio) {
   @autoreleasepool {
     EnsureRemoteCommandCenter();
     SetRemoteCommandsEnabled(true);
@@ -206,6 +212,7 @@ void UpdateSystemMediaSession(const SystemMediaSessionMetadata& metadata,
     g_last_metadata = metadata;
     g_last_state = state;
     g_last_position = position;
+    g_last_waiting_for_audio = waiting_for_audio;
 
     NSString* new_url = nil;
     if (!metadata.artwork_url.empty()) {
@@ -235,6 +242,7 @@ void ClearSystemMediaSession() {
     g_last_metadata = SystemMediaSessionMetadata{};
     g_last_state = SystemMediaSessionPlaybackState::kStopped;
     g_last_position = 0;
+    g_last_waiting_for_audio = false;
 
     MPNowPlayingInfoCenter* center = [MPNowPlayingInfoCenter defaultCenter];
     center.nowPlayingInfo = nil;

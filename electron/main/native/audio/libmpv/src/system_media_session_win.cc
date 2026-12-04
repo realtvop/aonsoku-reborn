@@ -248,7 +248,7 @@ void ClearSystemMediaCommandHandler(void* context) {
 
 void UpdateSystemMediaSession(const SystemMediaSessionMetadata& metadata,
                               SystemMediaSessionPlaybackState state,
-                              double position) try {
+                              double position, bool waiting_for_audio) try {
   std::lock_guard<std::mutex> lock(g_mutex);
   if (!EnsureControls()) return;
 
@@ -288,6 +288,13 @@ void UpdateSystemMediaSession(const SystemMediaSessionMetadata& metadata,
     timeline.EndTime(
         Windows::Foundation::TimeSpan{SecondsToTicks(duration)});
     g_controls.UpdateTimelineProperties(timeline);
+    try {
+      // While the player waits for audio, the session keeps the playing
+      // state, and with it Pause, but its timeline stands still.
+      g_controls.PlaybackRate(waiting_for_audio ? 0.0 : 1.0);
+    } catch (...) {
+      // The rate only tells consumers how to advance the timeline.
+    }
 
     const bool has_track = !metadata.title.empty() ||
                            !metadata.artist.empty() || duration > 0;

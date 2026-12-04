@@ -40,6 +40,8 @@ struct MprisState {
   double position = 0;
   std::chrono::steady_clock::time_point position_updated_at =
       std::chrono::steady_clock::now();
+  // Playing, but waiting for audio: the position stands still.
+  bool waiting_for_audio = false;
   bool seek_pending = false;
   std::string pending_seek_track_id;
 };
@@ -76,7 +78,8 @@ bool IsSafeArtworkUrl(const std::string& artwork_url) {
 // Caller must hold g_state.mutex.
 double CurrentPosition() {
   double position = g_state.position;
-  if (g_state.playback_state == SystemMediaSessionPlaybackState::kPlaying) {
+  if (g_state.playback_state == SystemMediaSessionPlaybackState::kPlaying &&
+      !g_state.waiting_for_audio) {
     position += std::chrono::duration<double>(
                     std::chrono::steady_clock::now() -
                     g_state.position_updated_at)
@@ -943,7 +946,7 @@ void ClearSystemMediaCommandHandler(void* context) {
 
 void UpdateSystemMediaSession(const SystemMediaSessionMetadata& metadata,
                               SystemMediaSessionPlaybackState state,
-                              double position) {
+                              double position, bool waiting_for_audio) {
   std::lock_guard<std::mutex> lock(g_state.mutex);
   if (!EnsureConnection()) return;
   const double previous_position = CurrentPosition();
@@ -955,18 +958,24 @@ void UpdateSystemMediaSession(const SystemMediaSessionMetadata& metadata,
   const bool restarted_same_track =
       same_metadata && !g_state.seek_pending && previous_position > 1.0 &&
       bounded_position < 0.25;
-  if (g_state.track_id == kNoTrackId || !same_metadata ||
-      restarted_same_track) {
+  const bool is_new_track = g_state.track_id == kNoTrackId || !same_metadata ||
+                            restarted_same_track;
+  if (is_new_track) {
     g_state.track_id = "/org/mpris/MediaPlayer2/track/" +
                        std::to_string(g_state.next_track_id++);
   }
+  // MPRIS forbids a Rate of 0, so clients went on advancing the position
+  // while the player waited for audio. Seeked takes them back to it.
+  const bool wait_ended =
+      g_state.waiting_for_audio && !waiting_for_audio && !is_new_track;
   g_state.metadata = metadata;
   g_state.playback_state = state;
   g_state.position = bounded_position;
   g_state.position_updated_at = std::chrono::steady_clock::now();
+  g_state.waiting_for_audio = waiting_for_audio;
   EmitPropertiesChanged();
-  if (g_state.seek_pending &&
-      g_state.pending_seek_track_id == g_state.track_id) {
+  if (wait_ended || (g_state.seek_pending &&
+                     g_state.pending_seek_track_id == g_state.track_id)) {
     EmitSeeked(g_state.connection, g_state.position);
   }
   g_state.seek_pending = false;
@@ -988,6 +997,7 @@ void ClearSystemMediaSession() {
     g_state.playback_state = SystemMediaSessionPlaybackState::kStopped;
     g_state.position = 0;
     g_state.position_updated_at = std::chrono::steady_clock::now();
+    g_state.waiting_for_audio = false;
     g_state.seek_pending = false;
     g_state.pending_seek_track_id.clear();
   }

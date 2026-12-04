@@ -6,6 +6,6 @@ void SetSystemMediaCommandHandler(SystemMediaCommandHandler, void*) {}
 void ClearSystemMediaCommandHandler(void* /*context*/) {}
 
 void UpdateSystemMediaSession(const SystemMediaSessionMetadata&,
-                              SystemMediaSessionPlaybackState, double) {}
+                              SystemMediaSessionPlaybackState, double, bool) {}
 
 void ClearSystemMediaSession() {}

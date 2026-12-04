@@ -44,7 +44,10 @@ void SetSystemMediaCommandHandler(SystemMediaCommandHandler handler,
 // instance has already claimed.
 void ClearSystemMediaCommandHandler(void* context);
 
+// `waiting_for_audio` is set only with kPlaying, while the player means to play
+// but waits for audio. The system keeps the playing state, and with it Pause,
+// but its clock stands still at `position` where the platform allows it.
 void UpdateSystemMediaSession(const SystemMediaSessionMetadata& metadata,
                               SystemMediaSessionPlaybackState state,
-                              double position);
+                              double position, bool waiting_for_audio = false);
 void ClearSystemMediaSession();

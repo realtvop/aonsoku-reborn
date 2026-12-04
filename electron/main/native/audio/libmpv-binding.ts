@@ -41,6 +41,8 @@ export interface NativeMpvPlayerBinding {
       state: "playing" | "paused" | "stopped";
       position: number;
       duration: number;
+      /** Playing, but waiting for audio: the system's clock stands still. */
+      waiting?: boolean;
     },
   ): void;
   clearSystemMediaSession?(): void;
@@ -237,6 +239,8 @@ class NativeMpvPlayerAdapter implements MpvPlayer {
       state: "playing" | "paused" | "stopped";
       position: number;
       duration: number;
+      /** Playing, but waiting for audio: the system's clock stands still. */
+      waiting?: boolean;
     },
   ): void {
     this.#native.updateSystemMediaSession?.(metadata, options);

@@ -65,6 +65,8 @@ export class LibMpvAudioEngine implements DesktopAudioEngine {
   #metadata: NativeAudioMetadata = {};
   #isPaused = true;
   #hasLoadedSource = false;
+  /** The last `bufferingChanged` this engine reported. */
+  #isBuffering = false;
   #destroyed = false;
   #remoteProjectionActive = false;
 
@@ -85,7 +87,7 @@ export class LibMpvAudioEngine implements DesktopAudioEngine {
     this.#metadata = options.metadata ?? {};
     this.#isPaused = options.autoplay !== true;
     this.#emit({ type: "playbackStateChanged", state: "loading" });
-    this.#emit({ type: "bufferingChanged", isBuffering: true });
+    this.#setBuffering(true);
 
     await this.#setProperty(player, "pause", this.#isPaused);
     await this.updateMetadata(options.metadata ?? {});
@@ -161,7 +163,7 @@ export class LibMpvAudioEngine implements DesktopAudioEngine {
     if (!this.#remoteProjectionActive) {
       await this.#player?.clearSystemMediaSession();
     }
-    this.#emit({ type: "bufferingChanged", isBuffering: false });
+    this.#setBuffering(false);
     this.#emit({ type: "playbackStateChanged", state: "idle" });
   }
 
@@ -302,11 +304,13 @@ export class LibMpvAudioEngine implements DesktopAudioEngine {
     switch (event.type) {
       case "start-file":
         this.#emit({ type: "playbackStateChanged", state: "loading" });
-        this.#emit({ type: "bufferingChanged", isBuffering: true });
+        this.#setBuffering(true);
         break;
       case "file-loaded":
+        // Before the source counts as loaded, so that the session is
+        // published once, below.
+        this.#setBuffering(false);
         this.#hasLoadedSource = true;
-        this.#emit({ type: "bufferingChanged", isBuffering: false });
         this.#emit({
           type: "playbackStateChanged",
           state: this.#isPaused ? "paused" : "playing",
@@ -315,7 +319,7 @@ export class LibMpvAudioEngine implements DesktopAudioEngine {
         this.#emitProgress();
         break;
       case "playback-restart":
-        this.#emit({ type: "bufferingChanged", isBuffering: false });
+        this.#setBuffering(false);
         break;
       case "end-file":
         this.#handleEndFile(event);
@@ -348,7 +352,7 @@ export class LibMpvAudioEngine implements DesktopAudioEngine {
     if (event.reason === "stop") return;
 
     this.#hasLoadedSource = false;
-    this.#emit({ type: "bufferingChanged", isBuffering: false });
+    this.#setBuffering(false);
 
     if (event.reason === "eof") {
       this.#emit({ type: "playbackStateChanged", state: "ended" });
@@ -403,20 +407,14 @@ export class LibMpvAudioEngine implements DesktopAudioEngine {
         break;
       case "paused-for-cache":
         if (typeof event.data === "boolean") {
-          this.#emit({
-            type: "bufferingChanged",
-            isBuffering: event.data,
-          });
+          this.#setBuffering(event.data);
         }
         break;
       case "cache-buffering-state":
         // libmpv reports 100 unless it is paused for the cache, and 0 while
         // nothing has arrived yet, as on a dead connection.
         if (typeof event.data === "number") {
-          this.#emit({
-            type: "bufferingChanged",
-            isBuffering: event.data < 100,
-          });
+          this.#setBuffering(event.data < 100);
         }
         break;
     }
@@ -483,7 +481,21 @@ export class LibMpvAudioEngine implements DesktopAudioEngine {
     this.#hasLoadedSource = false;
     this.#isPaused = true;
     this.#clearSystemMediaSession();
-    this.#emit({ type: "bufferingChanged", isBuffering: false });
+    this.#setBuffering(false);
+  }
+
+  /**
+   * Reports whether this device waits for audio. While it waits for audio it
+   * means to play, the system's media controls keep the playing state, and
+   * with it Pause, but their clock stands still, as on iOS, so the session
+   * is published again when such a wait begins or ends.
+   */
+  #setBuffering(isBuffering: boolean): void {
+    this.#emit({ type: "bufferingChanged", isBuffering });
+    if (isBuffering === this.#isBuffering) return;
+
+    this.#isBuffering = isBuffering;
+    if (!this.#isPaused) this.#syncSystemMediaSession("playing");
   }
 
   #emit(event: DesktopAudioEngineEvent): void {
@@ -505,6 +517,7 @@ export class LibMpvAudioEngine implements DesktopAudioEngine {
       state,
       position: this.#currentTime,
       duration: this.#duration,
+      waiting: state === "playing" && this.#isBuffering,
     });
   }
 

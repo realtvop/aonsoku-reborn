@@ -248,6 +248,7 @@ describe("LibMpvAudioEngine", () => {
         state: "playing",
         position: 12,
         duration: 123,
+        waiting: false,
       },
     );
 
