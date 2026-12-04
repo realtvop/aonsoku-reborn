@@ -19,6 +19,7 @@
       "!capacitor-plugins/capacitor-native/.build",
       "!dist",
       "!packages/core/dist",
+      "!**/aonsoku-core.bundle.js",
       "!coordination-worker/dist",
       "!coordination-worker/.wrangler",
       "!dist-ssr",
