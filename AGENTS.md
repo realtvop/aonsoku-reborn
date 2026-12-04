@@ -50,6 +50,7 @@ pnpm exec vitest run packages/core-protocol/src/duplex-protocol.test.ts
 pnpm exec node packages/core-protocol/scripts/build-bundle.mjs [entry.ts] [output.js]
 pnpm --filter @aonsoku/core exec tsc --noEmit
 pnpm --filter @aonsoku/core build:phase0 # Writes the Phase 0 ESM bundle and source map to packages/core/dist
+pnpm --filter @aonsoku/core build:core # Builds the production QuickJS bundle and syncs the native resources
 (cd native/sdk-swift && swift test) # Builds the fixtures with Node and benchmarks Phase 0 on macOS
 (cd android && ./gradlew :sdk-kotlin:testDebugUnitTest :sdk-kotlin:compileDebugKotlin) # Kotlin host JVM and SDK compile
 
@@ -162,6 +163,11 @@ to a dedicated worker. The Kotlin `EffectRpcSdk` uses only
 `packages/core` owns the Phase 0 Effect contract and QuickJS bundle entry.
 Generated Phase 0 bindings and contract vectors live in the Swift and Kotlin
 SDK test targets.
+
+The production QuickJS entry in `packages/core` serves the merged Queue and
+Lyrics contract over the same frame transport as Phase 0. The build leaves its
+source map in `packages/core/dist` and copies the bundle into the Swift package's
+`AonsokuCoreGenerated` resource directory and Android SDK assets.
 
 The Phase 1 queue slice in `packages/core/src/queue` owns context and manual
 queues, shuffle and repeat, replacement confirmation, and handoff snapshots.

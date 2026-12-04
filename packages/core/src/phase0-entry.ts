@@ -1,28 +1,8 @@
-import {
-  layerDuplexProtocol,
-  type RpcFrameTransport,
-} from "@aonsoku/core-protocol";
+import { layerDuplexProtocol } from "@aonsoku/core-protocol";
 import { Context, Effect, Layer, Schema, Stream } from "effect";
 import { RpcClient, RpcServer } from "effect/rpc";
 import { contract, Phase0Error } from "./phase0-contract.ts";
-
-type QuickJsGlobal = typeof globalThis & {
-  __host_post_frame(frame: string): void;
-  __qjs_on_frame?: (frame: string) => void;
-};
-
-function createQuickJsFrameTransport(): RpcFrameTransport {
-  const globals = globalThis as QuickJsGlobal;
-  return {
-    sendFrame: (frame) => globals.__host_post_frame(frame),
-    onFrame(handler) {
-      globals.__qjs_on_frame = handler;
-      return () => {
-        delete globals.__qjs_on_frame;
-      };
-    },
-  };
-}
+import { createQuickJsFrameTransport } from "./quickjs-transport.ts";
 
 // Derive the nested domain error before Effect builds its Exit codec on the RPC fiber.
 Schema.toCodecJson(Phase0Error);
