@@ -1,0 +1,66 @@
+import { Context, Effect, Layer, Schema } from "effect";
+import { HostSql, type SqlStatement, type SqlValue } from "../host/index.ts";
+
+type SqlParameter = string | number | boolean | null;
+
+export function sqlValue(value: SqlParameter): SqlValue {
+  if (value === null) return { _tag: "null" };
+  if (typeof value === "string") return { _tag: "text", value };
+  if (typeof value === "boolean") return { _tag: "int", value: Number(value) };
+  return Number.isSafeInteger(value)
+    ? { _tag: "int", value }
+    : { _tag: "real", value };
+}
+
+export function statement(
+  sql: string,
+  ...params: readonly SqlParameter[]
+): SqlStatement {
+  return { sql, params: params.map(sqlValue) };
+}
+
+class SqlDecodeError extends Schema.TaggedError<SqlDecodeError>()(
+  "SqlDecodeError",
+  {},
+) {}
+
+function makeSqlClient(host: HostSql["Service"]) {
+  return {
+    query: <S extends Schema.Decoder<unknown, never>>(
+      request: SqlStatement,
+      row: S,
+    ) =>
+      host.query(request).pipe(
+        Effect.flatMap(({ columns, rows }) =>
+          Effect.try({
+            try: () => {
+              const decode = Schema.decodeUnknownSync(row);
+              return rows.map((values) =>
+                decode(
+                  Object.fromEntries(
+                    columns.map((column, i) => {
+                      const cell = values[i];
+                      return [column, cell._tag === "null" ? null : cell.value];
+                    }),
+                  ),
+                ),
+              );
+            },
+            catch: () => new SqlDecodeError(),
+          }),
+        ),
+      ),
+    execute: host.execute,
+    transaction: host.withTransaction,
+  };
+}
+
+export class CoreSqlClient extends Context.Service<
+  CoreSqlClient,
+  ReturnType<typeof makeSqlClient>
+>()("@aonsoku/core/CoreSqlClient") {
+  static readonly layer = Layer.effect(
+    CoreSqlClient,
+    Effect.map(HostSql, makeSqlClient),
+  );
+}
