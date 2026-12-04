@@ -40,6 +40,11 @@ pnpm run lint:format      # Format files
 pnpm run test:unit        # Vitest unit tests
 pnpm run test             # Cypress component tests
 
+# Unified core protocol
+pnpm --filter @aonsoku/core-protocol exec tsc --noEmit
+pnpm exec vitest run packages/core-protocol/src/duplex-protocol.test.ts
+pnpm exec node packages/core-protocol/scripts/build-bundle.mjs [entry.ts] [output.js]
+
 # Coordination server
 cd coordination-server && cargo fmt --all
 cd coordination-server && cargo clippy --all-targets -- -D warnings

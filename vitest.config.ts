@@ -19,6 +19,11 @@ export default defineConfig({
     environment: "node",
     setupFiles: ["./vitest.setup.ts"],
     globals: false,
-    include: ["src/**/*.test.{ts,tsx}", "electron/**/*.test.ts", "scripts/**/*.test.mjs"],
+    include: [
+      "src/**/*.test.{ts,tsx}",
+      "electron/**/*.test.ts",
+      "scripts/**/*.test.mjs",
+      "packages/core-protocol/src/duplex-protocol.test.ts",
+    ],
   },
 });
