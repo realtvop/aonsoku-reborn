@@ -50,8 +50,11 @@ function makeSqlClient(host: HostSql["Service"]) {
           }),
         ),
       ),
-    execute: host.execute,
-    transaction: host.withTransaction,
+    // Once dispatched, writes must finish before the session can erase its DB.
+    execute: (request: SqlStatement) =>
+      Effect.uninterruptible(host.execute(request)),
+    transaction: (requests: readonly SqlStatement[]) =>
+      Effect.uninterruptible(host.withTransaction(requests)),
   };
 }
 

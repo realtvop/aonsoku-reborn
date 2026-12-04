@@ -5,6 +5,7 @@
   "private": true,
   "exports": {
     "./host": "./src/host/index.ts",
+    "./library": "./src/library/index.ts",
     "./queue": "./src/queue/index.ts",
     "./session": "./src/session/index.ts",
     "./subsonic": "./src/subsonic/index.ts"

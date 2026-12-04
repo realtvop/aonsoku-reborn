@@ -230,6 +230,20 @@ fails. Only a confirmed pre-dispatch connection failure can retry a write
 at the alternate address. The Phase 2 contract has its own entry point for
 hosts that implement the four new ports.
 
+The Phase 2 library domain in `packages/core/src/library` uses bound SQL on
+channel 1. Its migration preserves native Room/GRDB tables and imports their
+rows once into the unified tables, including ordered playlist entries. Hosts
+opening a preexisting database must restore its account owner into Session
+before admission. The Phase 2 contract exposes Library and Sync on channel 0
+alongside Session and Subsonic. SessionScope interrupts pending calls before
+account erasure, which clears the unified library and the owner's Home snapshot
+before invoking the host's existing erase adapter. Metadata sync stages persist
+tier checkpoints and report progress through a cancellable stream. Home scopes
+`home.snapshot.v1` to the primary address and username. Only a local carousel
+selection or a server fallback for an empty local library starts its 24-hour
+timer. Section refreshes preserve that timer. Native screens continue to use
+their existing adapters until they mount this contract.
+
 ### Multi-Target Build
 
 - **Web**: Vite (`vite.config.ts`) builds `src/` as a standard SPA.
