@@ -161,6 +161,37 @@ function run<A, E>(
 }
 
 describe("LyricsParser", () => {
+  it("applies the last valid file offset and matches independently offset romanization", () => {
+    const value = [
+      "[offset:500]",
+      "[00:01]月",
+      "[00:01.000]Moon",
+      "[OFFSET:+1500]",
+      "[offset:invalid]",
+    ].join("\n");
+    const romaji = "[offset:-500]\n[00:03.000]tsuki";
+
+    expect(
+      LyricsParser.resolve({ structured: [], text: { value, romaji } }),
+    ).toMatchObject({
+      _tag: "synced",
+      hasRoman: true,
+      lines: [
+        { startMs: 2500, text: "月", translation: "Moon", roman: "tsuki" },
+      ],
+    });
+  });
+
+  it("clamps negative timestamps and preserves separate blank cues", () => {
+    const value = "[00:01]  \n[00:02]Moon\n[00:04]Stars\n[offset:-2500]";
+    expect(LyricsParser.parseLrc(value)).toMatchObject([
+      { startMs: 0, endMs: 0, text: "", translation: "" },
+      { startMs: 0, endMs: 1500, text: "Moon", translation: "" },
+      { startMs: 1500, text: "Stars", translation: "" },
+    ]);
+    expect(LyricsParser.parseLrc("[00:01] \n[00:02]<00:02.001> ")).toBeNull();
+  });
+
   it("orders all LRC timestamp forms and matches translation and romanization", () => {
     const value = [
       "[ti:Title]",
@@ -565,6 +596,74 @@ describe("LyricsService", () => {
         expect(
           host.choices.get(songKey({ ...song, path: "0" }))?.updatedAtMs,
         ).toBe(1);
+      }),
+    );
+  });
+
+  it("continues to the next source when an LRC body contains only blank cues", async () => {
+    const host = mockHost(({ url }) => {
+      if (url.includes("/getLyrics?")) {
+        return subsonicJson({
+          lyrics: { value: "[ti:Track]\n[00:01]\n[00:02]<00:02.001> " },
+        });
+      }
+      if (url.startsWith("https://lrclib.net")) {
+        return json({ plainLyrics: "Fallback" });
+      }
+      return missing;
+    });
+
+    await run(
+      host,
+      Effect.gen(function* () {
+        const lyrics = yield* LyricsService;
+        const options = { song, settings, subsonic };
+        expect((yield* lyrics.load(options)).result).toEqual(plain("Fallback"));
+        expect((yield* lyrics.load(options)).result).toEqual(plain("Fallback"));
+        expect(host.requests).toHaveLength(3);
+      }),
+    );
+  });
+
+  it("scopes both Subsonic misses to the normalized server and username", async () => {
+    const host = mockHost(({ url }) => {
+      const request = new URL(url);
+      return request.searchParams.get("u") === "second user" &&
+        request.pathname.endsWith("/getLyrics")
+        ? subsonicJson({ lyrics: { value: "Second account" } })
+        : missing;
+    });
+
+    await run(
+      host,
+      Effect.gen(function* () {
+        const lyrics = yield* LyricsService;
+        const options = {
+          song,
+          settings: { ...settings, sourcePriority: ["subsonic"] as const },
+          subsonic,
+        };
+        expect((yield* lyrics.load(options)).result).toEqual({ _tag: "none" });
+        const refreshed = {
+          baseUrl: " https://music.example/library ",
+          query: { ...subsonic.query, t: "refreshed-token", s: "new-salt" },
+        };
+        yield* lyrics.load({ ...options, subsonic: refreshed });
+        expect(host.requests).toHaveLength(2);
+
+        const second = {
+          ...refreshed,
+          query: { ...refreshed.query, u: "second user" },
+        };
+        expect(
+          (yield* lyrics.load({ ...options, subsonic: second })).result,
+        ).toEqual(plain("Second account"));
+        expect(
+          host.requests.slice(2).map(({ url }) => new URL(url).pathname),
+        ).toEqual([
+          "/library/rest/getLyricsBySongId",
+          "/library/rest/getLyrics",
+        ]);
       }),
     );
   });

@@ -7,6 +7,7 @@ import type {
 
 const timestamp = /\[(\d+):(\d+)(?:[.:](\d+))?\]/g;
 const leadingTimestamps = /^(?:\[\d+:\d+(?:[.:]\d+)?\])+/;
+const offsetTag = /^\[offset:([+-]?\d+)\]$/i;
 const metadata = /^\[(ti|ar|al|by|offset|re|ve|length):/i;
 const wordTimestamp = /<\d+:\d+(?:[.:]\d+)?>/g;
 const lastLineMs = 5_000;
@@ -26,23 +27,37 @@ function isSynced(text: string): boolean {
     .some((line) => leadingTimestamps.test(line));
 }
 
-function timedLines(text: string): TimedLine[] {
-  const lines: TimedLine[] = [];
-  for (const line of splitLines(text)) {
+function timedLines(text: string): (TimedLine & { sourceMs: number })[] {
+  const source = splitLines(text);
+  let offsetMs = 0;
+  for (const line of source) {
+    const offset = Number(offsetTag.exec(line)?.[1]);
+    if (Number.isSafeInteger(offset)) offsetMs = offset;
+  }
+
+  const lines: (TimedLine & { sourceMs: number })[] = [];
+  for (const line of source) {
     const stamps = leadingTimestamps.exec(line)?.[0];
     if (!stamps) continue;
     const content = line.slice(stamps.length).replace(wordTimestamp, "").trim();
     for (const [, minutes, seconds, fraction = ""] of stamps.matchAll(
       timestamp,
     )) {
-      const startMs =
+      const sourceMs =
         Number(minutes) * 60_000 +
         Number(seconds) * 1_000 +
         Number(fraction.slice(0, 3).padEnd(3, "0"));
-      if (Number.isSafeInteger(startMs)) lines.push({ startMs, text: content });
+      const shiftedMs = sourceMs + offsetMs;
+      if (Number.isSafeInteger(sourceMs) && Number.isSafeInteger(shiftedMs)) {
+        lines.push({
+          sourceMs,
+          startMs: Math.max(0, shiftedMs),
+          text: content,
+        });
+      }
     }
   }
-  return lines.sort((a, b) => a.startMs - b.startMs);
+  return lines.sort((a, b) => a.sourceMs - b.sourceMs);
 }
 
 function endOf(
@@ -62,8 +77,10 @@ function parseLrc(
   text: string,
   durationMs: number | null = null,
   romaji: string | null = null,
-): LyricLine[] {
+): LyricLine[] | null {
   const timed = timedLines(text);
+  if (!timed.some(({ text }) => text.length > 0)) return null;
+
   const roman = new Map(
     timedLines(romaji ?? "")
       .filter((line) => line.text.length > 0)
@@ -72,10 +89,10 @@ function parseLrc(
 
   const main: Array<TimedLine & { translation: string }> = [];
   for (let index = 0; index < timed.length; index++) {
-    const line = timed[index];
+    const { sourceMs, ...line } = timed[index];
     const next = timed[index + 1];
-    const translation =
-      next?.startMs === line.startMs ? timed[++index].text : "";
+    // Distinct cues can both clamp to zero after applying a negative offset.
+    const translation = next?.sourceMs === sourceMs ? timed[++index].text : "";
     main.push({ ...line, translation });
   }
 
@@ -168,7 +185,7 @@ function resolve(
     const lines = primary
       ? fromStructured(primary, translation, durationMs)
       : parseLrc(data.text?.value ?? "", durationMs, data.text?.romaji);
-    if (lines.length > 0) {
+    if (lines?.length) {
       return {
         _tag: "synced",
         lines: showTranslation
@@ -177,6 +194,7 @@ function resolve(
         hasRoman: lines.some(({ roman }) => roman.length > 0),
       };
     }
+    return { _tag: "none" };
   }
 
   const lines = plainLines(data.text?.value ?? "");

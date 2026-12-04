@@ -198,15 +198,16 @@ queues, shuffle and repeat, replacement confirmation, and handoff snapshots.
 `QueueService` publishes queue state for the lifetime of its Effect layer.
 `QueueRpcs` exposes that state and returns playback actions and queue events
 for callers to execute. Each queue watcher can receive the latest snapshot
-through a capacity-one sliding subscription. Electron's `DesktopQueueEngine` delegates transitions
-to `@aonsoku/core/queue` in process and adapts effects to its existing delegate.
-Its desktop behavior preserves native event delivery, queue order, and
-renderer song snapshots in memory alongside their queue entries. Swift and Kotlin playback still
-use their native queue engines.
+through a capacity-one sliding subscription. Electron's `DesktopQueueEngine`
+delegates transitions to `@aonsoku/core/queue` in process and adapts effects to
+its existing delegate. Its desktop behavior preserves native event delivery,
+queue order, and renderer song snapshots in memory alongside their queue
+entries. Swift and Kotlin playback still use their native queue engines.
 
 The Phase 1 lyrics slice in `packages/core/src/lyrics` resolves structured
-OpenSubsonic lyrics and text sources, parses translations and romanization,
-and keeps an in-memory five-minute miss cache. `LyricsRpcs` serves channel 0.
+OpenSubsonic lyrics and text sources, applies file-level LRC offsets, and parses
+translations and romanization. Its in-memory five-minute miss cache scopes
+lookups to the caller's Subsonic account and server. `LyricsRpcs` serves channel 0.
 `layerLyricsHostBridge` uses channel 1 for HTTP and account-scoped lyrics
 storage. The caller supplies Subsonic session parameters. The storage adapter
 keeps the newest 50 per-song choices when it saves a choice. Platform players
