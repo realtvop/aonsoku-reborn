@@ -1,0 +1,13 @@
+{
+  "name": "@aonsoku/core-protocol",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./runtime-shim": "./src/runtime-shim.ts"
+  },
+  "dependencies": {
+    "effect": "^4.0.0"
+  }
+}
