@@ -12,6 +12,7 @@ import {
   usePlayerCurrentSong,
   usePlayerCurrentSongIndex,
   usePlayerDuration,
+  usePlayerIsBuffering,
   usePlayerIsPlaying,
   usePlayerIsTransitioning,
   usePlayerMediaType,
@@ -29,6 +30,14 @@ import { manageMediaSession } from "@/utils/setMediaSession";
 
 const NATIVE_REMOTE_COVER_SIZE = "800";
 
+/**
+ * The rate reported while this device waits for audio. As on iOS, the system
+ * keeps the playing state, and with it Pause, but its clock stands still. The
+ * Media Session API refuses a rate of 0, and only a declared "paused" state
+ * stops the clock, so the rate is one the clock cannot show.
+ */
+const WAITING_PLAYBACK_RATE = 1e-6;
+
 export async function syncNativeRemotePlaybackProjection(
   plugin: AonsokuAudioBridge,
   options: NativeRemotePlaybackStateOptions | null,
@@ -44,6 +53,7 @@ export function MediaSessionObserver() {
   const { t } = useTranslation();
   useBackgroundPlayback();
   const isPlaying = usePlayerIsPlaying();
+  const isBuffering = usePlayerIsBuffering();
   const isTransitioning = usePlayerIsTransitioning();
   const { isRadio, isSong } = usePlayerMediaType();
   const storeCurrentSong = usePlayerCurrentSong();
@@ -164,6 +174,7 @@ export function MediaSessionObserver() {
     progress: -1,
     timestamp: 0,
     isPlaying: false,
+    isWaiting: false,
     songId: "",
   });
 
@@ -171,6 +182,7 @@ export function MediaSessionObserver() {
     const effectiveIsPlaying = isRemoteActive
       ? remoteProjection.isPlaying
       : isPlaying;
+    const isWaiting = !isRemoteActive && isPlaying && isBuffering;
 
     if (hasNothingPlaying || !song) {
       return;
@@ -197,13 +209,17 @@ export function MediaSessionObserver() {
 
     if (songId !== lastState.songId) {
       shouldUpdate = true;
-    } else if (effectiveIsPlaying !== lastState.isPlaying) {
+    } else if (
+      effectiveIsPlaying !== lastState.isPlaying ||
+      isWaiting !== lastState.isWaiting
+    ) {
       shouldUpdate = true;
     } else {
       const elapsedSeconds = (now - lastState.timestamp) / 1000;
-      const expectedProgress = lastState.isPlaying
-        ? lastState.progress + elapsedSeconds
-        : lastState.progress;
+      const expectedProgress =
+        lastState.isPlaying && !lastState.isWaiting
+          ? lastState.progress + elapsedSeconds
+          : lastState.progress;
 
       if (Math.abs(effectiveProgress - expectedProgress) > 2) {
         shouldUpdate = true;
@@ -213,20 +229,26 @@ export function MediaSessionObserver() {
     if (shouldUpdate) {
       const clampedProgress = clampProgress(effectiveProgress, duration);
       logger.info(
-        `[MediaSessionObserver.positionState] songId=${songId} | duration=${duration} | position=${effectiveProgress} | isPlaying=${effectiveIsPlaying} | updateReason=${songId !== lastState.songId ? "songChanged" : effectiveIsPlaying !== lastState.isPlaying ? "playStateChanged" : "drift>2s"}`,
+        `[MediaSessionObserver.positionState] songId=${songId} | duration=${duration} | position=${effectiveProgress} | isPlaying=${effectiveIsPlaying} | isWaiting=${isWaiting} | updateReason=${songId !== lastState.songId ? "songChanged" : effectiveIsPlaying !== lastState.isPlaying ? "playStateChanged" : isWaiting !== lastState.isWaiting ? "waitingChanged" : "drift>2s"}`,
       );
-      manageMediaSession.setPositionState(duration, clampedProgress);
+      manageMediaSession.setPositionState(
+        duration,
+        clampedProgress,
+        isWaiting ? WAITING_PLAYBACK_RATE : 1,
+      );
 
       lastPositionStateRef.current = {
         progress: effectiveProgress,
         timestamp: now,
         isPlaying: effectiveIsPlaying,
+        isWaiting,
         songId,
       };
     }
   }, [
     progress,
     isPlaying,
+    isBuffering,
     isRemoteActive,
     hasNothingPlaying,
     song,
