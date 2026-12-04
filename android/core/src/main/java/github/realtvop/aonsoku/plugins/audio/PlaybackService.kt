@@ -32,6 +32,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.SilenceMediaSource
@@ -369,6 +370,18 @@ class PlaybackService : MediaSessionService(), AudioService {
     private fun resume(player: Player) {
         if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
         player.play()
+    }
+
+    /**
+     * Whether the notification offers Pause: the player means to play, while it waits for audio
+     * too, as the media session reports it (buffering, with Pause). `isPlaying` turns false
+     * while buffering, which showed Play and made the button resume instead of pausing.
+     */
+    @OptIn(UnstableApi::class)
+    private fun showsPauseAction(): Boolean {
+        if (isRemotePlaybackProjectionActive) return remotePlaybackIsPlaying
+        val current = player ?: return false
+        return !Util.shouldShowPlayButton(current)
     }
 
     private fun forceSnapshotProgress(songId: String?, seconds: Double) {
@@ -1976,9 +1989,7 @@ class PlaybackService : MediaSessionService(), AudioService {
     private var isForegroundStarted = false
 
     private fun showNotification() {
-        val isPlaying =
-            if (isRemotePlaybackProjectionActive) remotePlaybackIsPlaying else player?.isPlaying ?: false
-        val notification = buildNotification(isPlaying)
+        val notification = buildNotification(showsPauseAction())
         if (!isForegroundStarted) {
             try {
                 startForeground(NOTIFICATION_ID, notification)
@@ -2002,8 +2013,7 @@ class PlaybackService : MediaSessionService(), AudioService {
     fun tryStartForeground(): Boolean {
         if (isForegroundStarted) return true
         if (!hasNotificationPermission()) return false
-        val isPlaying = player?.isPlaying ?: false
-        val notification = buildNotification(isPlaying)
+        val notification = buildNotification(showsPauseAction())
         try {
             startForeground(NOTIFICATION_ID, notification)
             isForegroundStarted = true
@@ -2033,8 +2043,7 @@ class PlaybackService : MediaSessionService(), AudioService {
 
     @OptIn(UnstableApi::class)
     override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
-        val isPlaying = player?.isPlaying ?: false
-        val notification = buildNotification(isPlaying)
+        val notification = buildNotification(showsPauseAction())
         if (startInForegroundRequired || !isForegroundStarted) {
             try {
                 startForeground(NOTIFICATION_ID, notification)
@@ -2112,7 +2121,8 @@ class PlaybackService : MediaSessionService(), AudioService {
                     return START_STICKY
                 }
                 val currentPlayer = player ?: return START_STICKY
-                if (currentPlayer.isPlaying) {
+                // As the button showed it: Pause while waiting for audio too.
+                if (showsPauseAction()) {
                     currentPlayer.pause()
                 } else {
                     resume(currentPlayer)

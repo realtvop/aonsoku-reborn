@@ -961,7 +961,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `PlaybackService`. It also maps ExoPlayer errors to `AudioEvent.Error`,
   publishes coordination snapshots on playback/queue changes, and forwards
   system-media commands issued during remote projection to the coordination
-  port.
+  port. The media session reports local buffering as Media3's
+  `STATE_BUFFERING` with Pause, and the notification it builds itself follows
+  the same intent (`Util.shouldShowPlayButton`): it keeps Pause while the
+  player waits for audio, and its button pauses then.
 - Android queue resolution by song/album/playlist ID, queue edits, handoff
   preparation/rollback, and sleep timers are `AudioService` commands executed
   by `PlaybackService`. Queue commands resolve local songs through
