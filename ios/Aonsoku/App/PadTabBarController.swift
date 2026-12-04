@@ -94,6 +94,12 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private var navigationBarObservations: [NSKeyValueObservation] = []
         private weak var liftedLibraryBar: UINavigationBar?
         private var liftedContentControllers: [WeakControllerBox] = []
+        /// The stack and the page the Library toolbar was last placed for.
+        private weak var toolbarNavigation: UINavigationController?
+        private weak var toolbarTopController: UIViewController?
+        /// The push or pop the Library toolbar moves along with.
+        private var followedToolbarTransition: ObjectIdentifier?
+        private var pendingLibraryToolbarTask: Task<Void, Never>?
         private weak var controller: UITabBarController?
         private var sidebarToggleObserver: NSObjectProtocol?
 
@@ -738,16 +744,29 @@ struct PadTabBarController: UIViewControllerRepresentable {
             updateLibraryToolbar(in: controller)
         }
 
-        private func updateLibraryToolbar(in controller: UITabBarController) {
+        /// Lifts a top-bar Library list's navigation bar into the tab bar's row
+        /// and gives the list the space below it. Both follow the stack itself:
+        /// they move with its push or pop, not when the router changes the path.
+        private func updateLibraryToolbar(in controller: UITabBarController, waitsForStack: Bool = true) {
             let page = (controller.selectedTab?.userInfo as? AppTab) ?? currentPageHost
+            let host = page.flatMap { hosts[$0]?.content }
+            let nav = navigationController(in: host)
+            let isTopBar = !isCompact(in: controller) && controller.sidebar.isHidden
+            if waitsForStack, isTopBar, let page, let nav, stackLags(nav, behind: page) {
+                // SwiftUI has yet to push or pop what the router changed: the
+                // page on screen keeps the bar and the space until it goes.
+                waitForLibraryToolbarTransition(of: page, in: nav, controller: controller)
+                return
+            }
+            pendingLibraryToolbarTask?.cancel()
+            pendingLibraryToolbarTask = nil
             var bar: UINavigationBar?
             var lift: CGFloat = 0
             var reclaimedTopVC: UIViewController?
             var reclaim: CGFloat = 0
-            let isTopBar = !isCompact(in: controller) && controller.sidebar.isHidden
             if isTopBar,
-               let page, isLibraryList(in: page), let window = controller.view.window,
-               let host = hosts[page]?.content,
+               let page, let nav, isLibraryList(in: page, at: nav.viewControllers.count - 1),
+               let window = controller.view.window, let host,
                let candidate = navigationBar(in: host.viewIfLoaded),
                !candidate.isHidden, candidate.bounds.height > 0,
                let parent = candidate.superview, candidate.window === window {
@@ -776,7 +795,46 @@ struct PadTabBarController: UIViewControllerRepresentable {
                     }
                 }
             }
-            if let previous = liftedLibraryBar, previous !== bar,
+            let target = (bar: bar, lift: lift, previous: liftedLibraryBar)
+            let top = nav?.topViewController
+            let pageChanged = nav != nil && nav === toolbarNavigation && top !== toolbarTopController
+            toolbarNavigation = nav
+            toolbarTopController = top
+            if let nav, let coordinator = nav.transitionCoordinator {
+                let transition = ObjectIdentifier(coordinator as AnyObject)
+                if followedToolbarTransition != transition {
+                    followedToolbarTransition = transition
+                    let queued = coordinator.animate(alongsideTransition: { [weak self] _ in
+                        self?.liftLibraryBar(target.bar, by: target.lift, replacing: target.previous)
+                    }, completion: { [weak self, weak nav, weak controller] _ in
+                        guard let self, followedToolbarTransition == transition else { return }
+                        followedToolbarTransition = nil
+                        // Settle where the stack ended, also after a cancelled swipe back.
+                        toolbarTopController = nav?.topViewController
+                        if let controller { updateLibraryToolbar(in: controller) }
+                    })
+                    if !queued {
+                        followedToolbarTransition = nil
+                        liftLibraryBar(target.bar, by: target.lift, replacing: target.previous)
+                    }
+                }
+            } else if pageChanged {
+                // The stack changed pages without a transition to follow, as
+                // when the router learns of a swipe back once it is done.
+                UIView.animate(
+                    withDuration: 0.3, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]
+                ) { [weak self] in
+                    self?.liftLibraryBar(target.bar, by: target.lift, replacing: target.previous)
+                }
+            } else {
+                liftLibraryBar(target.bar, by: target.lift, replacing: target.previous)
+            }
+            liftedLibraryBar = bar
+            reclaimLibraryToolbarSpace(for: reclaimedTopVC, reclaim: reclaim, isTopBar: isTopBar)
+        }
+
+        private func liftLibraryBar(_ bar: UINavigationBar?, by lift: CGFloat, replacing previous: UINavigationBar?) {
+            if let previous, previous !== bar,
                !transformedChromeViews.contains(where: { $0.view === previous }) {
                 previous.transform = .identity
             }
@@ -784,8 +842,30 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 let transform = CGAffineTransform(translationX: 0, y: -lift)
                 if bar.transform != transform { bar.transform = transform }
             }
-            liftedLibraryBar = bar
-            reclaimLibraryToolbarSpace(for: reclaimedTopVC, reclaim: reclaim, isTopBar: isTopBar)
+        }
+
+        /// Whether the router changed `page`'s path and its stack has yet to
+        /// push or pop the pages.
+        private func stackLags(_ nav: UINavigationController, behind page: AppTab) -> Bool {
+            nav.transitionCoordinator == nil && nav.viewControllers.count != router.path(for: page).count + 1
+        }
+
+        /// Waits a few frames for the push or pop the router asked for, then
+        /// places the Library toolbar along with it, or on its own if none starts.
+        private func waitForLibraryToolbarTransition(
+            of page: AppTab, in nav: UINavigationController, controller: UITabBarController
+        ) {
+            guard pendingLibraryToolbarTask == nil else { return }
+            pendingLibraryToolbarTask = Task { @MainActor [weak self, weak nav, weak controller] in
+                for attempt in 0..<20 {
+                    if attempt > 0 { try? await Task.sleep(for: .milliseconds(16)) }
+                    guard !Task.isCancelled, let self else { return }
+                    guard let nav, stackLags(nav, behind: page) else { break }
+                }
+                guard !Task.isCancelled, let self, let controller else { return }
+                pendingLibraryToolbarTask = nil
+                updateLibraryToolbar(in: controller, waitsForStack: false)
+            }
         }
 
         private func navigationController(for bar: UINavigationBar, in controller: UIViewController) -> UINavigationController? {
@@ -821,9 +901,14 @@ struct PadTabBarController: UIViewControllerRepresentable {
             }
         }
 
-        private func isLibraryList(in page: AppTab) -> Bool {
-            guard let route = router.path(for: page).last else { return LibraryCategory(page) != nil }
-            switch route {
+        /// Whether the page at `index` of `page`'s stack, 0 being the tab's own
+        /// root, is a Library list. The index, not the path's last route, names
+        /// the page: the path changes before a push or pop, and after a swipe back.
+        private func isLibraryList(in page: AppTab, at index: Int) -> Bool {
+            guard index > 0 else { return LibraryCategory(page) != nil }
+            let path = router.path(for: page)
+            guard index <= path.count else { return false }
+            switch path[index - 1] {
             case .albums, .songs, .artists, .playlists, .genres, .radios, .downloads: return true
             case .album, .artist, .playlist: return false
             }

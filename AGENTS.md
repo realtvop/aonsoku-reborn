@@ -310,6 +310,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   have a transparent bar background. On iPadOS 26+, top-bar Library lists align
   their native navigation buttons with the tab bar and reclaim that vertical
   space on the navigation stack's top view controller (`additionalSafeAreaInsets.top`).
+  Both follow the stack's own push or pop, not the router's path: the bar moves
+  along with the transition, and only the page that comes gets the space.
   The player retains its bottom scroll edge effect.
   `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
