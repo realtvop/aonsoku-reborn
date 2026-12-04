@@ -23,6 +23,7 @@ export default defineConfig({
       "src/**/*.test.{ts,tsx}",
       "electron/**/*.test.ts",
       "scripts/**/*.test.mjs",
+      "packages/core/src/**/*.test.ts",
       "packages/core-protocol/src/duplex-protocol.test.ts",
       "packages/rpc-codegen/src/codegen.test.ts",
     ],
