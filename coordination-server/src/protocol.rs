@@ -85,6 +85,10 @@ pub struct PlaybackSnapshot {
     pub progress_seconds: f64,
     pub duration_seconds: f64,
     pub is_playing: bool,
+    /// The device means to play but waits for audio: controllers keep showing
+    /// Pause and stop their clock meanwhile. Older clients leave it out.
+    #[serde(default)]
+    pub is_waiting: bool,
     /// Server-side sample timestamp (Unix epoch seconds, design §9.2).
     pub sampled_at: f64,
 
@@ -579,6 +583,7 @@ mod tests {
             progress_seconds: 10.0,
             duration_seconds: 180.0,
             is_playing: true,
+            is_waiting: false,
             sampled_at: 1_700_000_000.0,
             context_queue: vec!["song-1".into()],
             context_index: Some(0),

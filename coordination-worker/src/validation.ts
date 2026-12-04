@@ -50,6 +50,8 @@ export function snapshot(value: unknown): PlaybackSnapshot {
     songs(s.contextQueue) + songs(s.userQueue) + songs(s.restorePrevious);
   if (total > 2000)
     fail("payload_too_large", "snapshot exceeds song count limit");
+  s.isWaiting ??= false;
+  boolean(s.isWaiting);
   s.contextIndex ??= null;
   s.volume ??= null;
   s.sourceId ??= null;
