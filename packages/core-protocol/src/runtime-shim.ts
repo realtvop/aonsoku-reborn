@@ -45,7 +45,7 @@ export function installRuntimeShim(): void {
     });
   }
 
-  if (now) {
+  if (now && typeof globals.performance?.now !== "function") {
     const perf = (globals.performance ??= {} as Performance);
     Object.defineProperty(perf, "now", { configurable: true, value: now });
   }
