@@ -132,6 +132,13 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
 
 ## Architecture
 
+### Unified Core Protocol
+
+`packages/core-protocol` provides the Effect RPC transport for the unified
+core. One framed connection carries frontend calls to the core (channel 0)
+and core calls to host services (channel 1). The QuickJS runtime shim is a
+separate export that maps standard globals to the native host primitives.
+
 ### Multi-Target Build
 
 - **Web**: Vite (`vite.config.ts`) builds `src/` as a standard SPA.
