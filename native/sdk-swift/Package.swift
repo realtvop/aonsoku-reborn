@@ -20,7 +20,8 @@ let package = Package(
         .testTarget(
             name: "EffectRpcSDKTests",
             dependencies: ["EffectRpcSDK", "QuickJSHost"],
-            exclude: ["Fixtures"]
+            exclude: ["Fixtures"],
+            resources: [.copy("Generated/contract-vectors.json")]
         ),
     ],
     cLanguageStandard: .gnu11

@@ -2,7 +2,7 @@ import {
   layerDuplexProtocol,
   type RpcFrameTransport,
 } from "@aonsoku/core-protocol";
-import { Context, Effect, Layer, Stream } from "effect";
+import { Context, Effect, Layer, Schema, Stream } from "effect";
 import { RpcClient, RpcServer } from "effect/rpc";
 import { contract, Phase0Error } from "./phase0-contract.ts";
 
@@ -23,6 +23,9 @@ function createQuickJsFrameTransport(): RpcFrameTransport {
     },
   };
 }
+
+// Derive the nested domain error before Effect builds its Exit codec on the RPC fiber.
+Schema.toCodecJson(Phase0Error);
 
 Effect.runFork(
   Effect.scoped(

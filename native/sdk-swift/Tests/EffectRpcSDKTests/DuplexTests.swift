@@ -113,7 +113,7 @@ final class DuplexTests: XCTestCase {
     }
 
     func testBundledEffectThroughQuickJS() async throws {
-        let bundle = try makeBundle()
+        let bundle = try makeBundle(entry: "native/sdk-swift/Tests/EffectRpcSDKTests/Fixtures/duplex.ts")
         try await withDeadline {
             let host = try QuickJSHost()
             XCTAssertThrowsError(try host.evalModule(
@@ -159,11 +159,14 @@ final class DuplexTests: XCTestCase {
 private enum TestError: Error { case timeout, bundleFailed(Int32), unexpectedResponse }
 private enum DomainError: String, Codable, Error { case blocked }
 
-private func withDeadline(_ operation: @escaping @Sendable () async throws -> Void) async throws {
+func withDeadline(
+    seconds: UInt64 = 5,
+    _ operation: @escaping @Sendable () async throws -> Void
+) async throws {
     try await withThrowingTaskGroup(of: Void.self) { group in
         group.addTask(operation: operation)
         group.addTask {
-            try await Task.sleep(nanoseconds: 5_000_000_000)
+            try await Task.sleep(nanoseconds: seconds * 1_000_000_000)
             throw TestError.timeout
         }
         defer { group.cancelAll() }
@@ -192,19 +195,19 @@ private func registerWait(on server: HostRpcServer) -> AsyncStream<String> {
     return events
 }
 
-private func makeBundle() throws -> String {
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
-    defer { try? FileManager.default.removeItem(at: directory) }
+func makeBundle(entry: String) throws -> String {
     let suite = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
     let root = (0..<4).reduce(suite) { url, _ in url.deletingLastPathComponent() }
-    let bundle = directory.appendingPathComponent("duplex.mjs")
+    let directory = root.appendingPathComponent("native/sdk-swift/.build/\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let bundle = directory.appendingPathComponent("fixture.bundle.js")
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
     process.currentDirectoryURL = root
     process.arguments = [
         "node", "packages/core-protocol/scripts/build-bundle.mjs",
-        suite.appendingPathComponent("Fixtures/duplex.ts").path, bundle.path,
+        entry, bundle.path,
     ]
     try process.run()
     process.waitUntilExit()
@@ -212,7 +215,7 @@ private func makeBundle() throws -> String {
     return try String(contentsOf: bundle, encoding: .utf8)
 }
 
-private final class FrameLog: @unchecked Sendable {
+final class FrameLog: @unchecked Sendable {
     private let lock = NSLock()
     private var frames: [String] = []
 

@@ -323,3 +323,37 @@ When delegating tasks from this specification to `codex`:
 1. **Quota & Credit Discipline:** Always verify CLI availability and remaining quota before dispatching work; never consume paid credits unnecessarily and **never create new tasks once quota is exhausted**.
 2. **High-Frequency Atomic Commits:** Each `P0.x` / feature step must be scoped to a single reviewable unit and committed atomically immediately upon completion.
 3. **Minimal Targeted Verification:** Run only lightweight, targeted checks per atomic unit (type-check, unit contract test, or single-module compile); do not run full heavyweight mobile simulator/Robolectric suites on every micro-step.
+
+---
+
+## Phase 0 Empirical Results
+
+Measured on macOS 27.3 arm64 (Mac15,12) with the Debug Swift XCTest process,
+using the raw Effect 4.2.0 ESM bundle and vendored QuickJS-ng.
+
+```text
+[PHASE0_BENCH] bundleKB=1218.83 coldStartMs=224.83 idleRssMB=89.23 stream10kMs=700.58 peakRssMB=90.39 postGcRssMB=90.39
+```
+
+Bundle size excludes the source map. Cold start covers QuickJS initialization,
+module evaluation, and the first echo. The timed stream decodes and checks
+10,000 songs in order. Sizes use KiB and MiB. RSS is the whole test process's
+Mach resident size. `peakRssMB` is the sample immediately after the transfer,
+and `postGcRssMB` follows explicit GC and an echo on the same worker.
+
+```bash
+pnpm --filter @aonsoku/core exec tsc --noEmit
+(cd native/sdk-swift && swift test)
+(cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
+  ./gradlew :sdk-kotlin:testDebugUnitTest :sdk-kotlin:compileDebugKotlin)
+```
+
+Swift passed 4 tests, covering live unary and reverse calls, 200-item wire
+chunks, golden vectors, and cancellation with one Effect finalizer and zero
+active native host handlers. Kotlin passed 9 host JVM tests, including golden
+vectors, 50 chunk acknowledgments, and both interrupt directions over a test
+transport. Gradle reported the SDK Kotlin compile task up-to-date.
+
+The mobile Go/No-Go remains open. These commands did not execute the Android
+JNI bridge or collect measurements on iOS or Android devices. The JSON versus
+binary framing decision still needs mobile streaming and memory measurements.
