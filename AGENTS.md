@@ -964,8 +964,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   port. The media session reports local buffering as Media3's
   `STATE_BUFFERING` with Pause, and the notification it builds itself follows
   the same intent (`Util.shouldShowPlayButton`): it keeps Pause while the
-  player waits for audio, and its button pauses then. The playback snapshot
-  carries that intent as `playWhenReady` beside ExoPlayer's `isPlaying`,
+  player waits for audio, and its button pauses then. From Android 13 the
+  system draws the notification's and the lock screen's media controls from
+  the session instead and shows its own loading spinner for
+  `STATE_BUFFERING`, which is kept as the platform's own look. The playback
+  snapshot carries that intent as `playWhenReady` beside ExoPlayer's
+  `isPlaying`,
   which is false while the player waits, and is published again when only
   the intent changes, as when the user pauses during a wait. The
   coordination snapshot's `isPlaying` is that intent too
@@ -2351,7 +2355,9 @@ draws the stripes on its canvas and runs their animation only while they
 show; with animations removed in the system settings they stand still.
 The system's media controls keep the playing state, and with it Pause, from
 the moment playback waits, but their clock stands still until audio plays
-again. The Media Session API refuses a rate of 0 and stops the clock only for
+again. Android 13 and later are the exception: the system draws a buffering
+session with its own loading spinner there, and that stays as the platform
+draws it. The Media Session API refuses a rate of 0 and stops the clock only for
 a declared "paused" state, so `MediaSessionObserver` reports a rate of 1e-6
 while the browser's audio waits. Electron's native audio passes `waiting` with
 the system media session while libmpv waits for audio it means to play

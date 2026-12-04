@@ -60,6 +60,10 @@ screen listed below against fake servers.
   picker is not connected to it.
 - **Release builds** are shrunk with R8, so a release build can behave
   differently from a debug build where reflection is involved.
+- **The system's media controls** on Android 13 and later show the system's
+  own loading spinner while playback waits for audio, where the browser's
+  controls and iOS keep Pause. Android draws them from the media session's
+  `STATE_BUFFERING`, and the app leaves that look to the platform.
 
 These match the web app on purpose, although they may look like gaps: while
 another device is controlled, queue rows cannot be reordered or removed and
@@ -87,10 +91,12 @@ cross-device use.
 - The notification tap, the volume keys in the player, and predictive back
   (Android 14 and later).
 - Scrolling and lyric blur performance (blur needs Android 12 or later).
-- Waiting for audio on a slow connection: Pause in both players, the
-  notification and the lock screen, the stripes on the seek bar, their
-  standstill with animations removed, and a lock screen clock that stops
-  until audio plays. A device controlling this one shows Pause meanwhile.
+- Waiting for audio on a slow connection: Pause in both players, Pause in
+  the notification up to Android 12 and the system's loading spinner in the
+  notification and on the lock screen from Android 13, the stripes on the
+  seek bar, their standstill with animations removed, and a lock screen
+  clock that stops until audio plays. A device controlling this one shows
+  Pause meanwhile.
 - Downloads and smart downloads against a real server, on Wi-Fi and on a
   metered connection.
 - Cross-device playback with a coordination server and a second client.
