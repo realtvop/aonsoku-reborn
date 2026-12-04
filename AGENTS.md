@@ -45,6 +45,7 @@ pnpm --filter @aonsoku/core-protocol exec tsc --noEmit
 pnpm exec vitest run packages/core-protocol/src/duplex-protocol.test.ts
 pnpm exec node packages/core-protocol/scripts/build-bundle.mjs [entry.ts] [output.js]
 (cd native/sdk-swift && swift test) # macOS host, with Node and workspace dependencies for the Effect fixture
+cd android && ./gradlew :sdk-kotlin:testDebugUnitTest # Kotlin duplex RPC tests on the host JVM
 
 # Coordination server
 cd coordination-server && cargo fmt --all
@@ -148,6 +149,10 @@ The SPM package in `native/sdk-swift` builds the same vendored QuickJS-ng
 sources in `native/quickjs-ng`. `QuickJSHost` owns the engine, timers
 and microtask pump on a serial queue. The pure Swift `EffectRpcSDK` calls
 the core and serves native handlers through `RpcFrameTransport`.
+Android's `:sdk-kotlin` module builds the same QuickJS-ng sources into
+`libaonsoku_qjs.so` with CMake and the NDK. Its `QuickJSHost` pins JNI calls
+to a dedicated worker. The Kotlin `EffectRpcSdk` uses only
+`RpcFrameTransport` for coroutine calls, streams, and native handlers.
 
 ### Multi-Target Build
 
