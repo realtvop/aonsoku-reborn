@@ -1,0 +1,643 @@
+import type {
+  HandoffQueueState,
+  LoopState,
+  QueueActionEffect,
+  QueueAdvanceReason,
+  QueueContentsReason,
+  QueueContextState,
+  QueueEvent,
+  QueueFullState,
+  QueueMutationResult,
+  QueueSong,
+  QueueSourceId,
+  QueueTier,
+  UserQueuePosition,
+} from "./models.ts";
+import { ShuffleEngine } from "./shuffle-engine.ts";
+
+export const PREVIOUS_SEEK_THRESHOLD_SECONDS = 3;
+
+export interface SetContextQueueOptions {
+  readonly songs: readonly QueueSong[];
+  readonly currentIndex: number;
+  readonly sourceId?: QueueSourceId | null;
+  readonly sourceName?: string | null;
+  readonly autoplay?: boolean;
+  readonly startTime?: number;
+  readonly repeatMode?: LoopState;
+}
+
+export interface PlayAtIndexOptions {
+  readonly index: number;
+  readonly tier?: QueueTier;
+  readonly startTime?: number;
+}
+
+const EMPTY_STATE: QueueFullState = {
+  contextQueue: {
+    songs: [],
+    currentIndex: 0,
+    sourceId: null,
+    sourceName: null,
+  },
+  userQueue: [],
+  originalContextSongs: [],
+  originalUserSongs: [],
+  shuffleHistory: [],
+  shuffleStartHistory: [],
+  playedUserQueueHistory: [],
+  isInUserQueue: false,
+  isShuffleActive: false,
+  loopState: "off",
+  currentSongId: null,
+  isRestored: false,
+};
+
+export class QueueEngine {
+  #state = EMPTY_STATE;
+  readonly #shuffle: ShuffleEngine;
+
+  constructor(random?: () => number) {
+    this.#shuffle = new ShuffleEngine(random);
+  }
+
+  get state(): QueueFullState {
+    return this.#state;
+  }
+
+  get currentSong(): QueueSong | null {
+    return currentSongOf(this.#state);
+  }
+
+  setContextQueue(options: SetContextQueueOptions): QueueMutationResult {
+    const songs = [...options.songs];
+    this.#update({
+      ...EMPTY_STATE,
+      contextQueue: {
+        songs,
+        currentIndex: normalizeIndex(options.currentIndex, songs.length),
+        sourceId: shareableSource(options.sourceId),
+        sourceName: options.sourceName ?? null,
+      },
+      loopState: options.repeatMode ?? this.#state.loopState,
+      shuffleStartHistory: this.#state.shuffleStartHistory,
+    });
+    return this.#result(
+      this.#loadSong(options.autoplay ?? true, options.startTime),
+    );
+  }
+
+  addToUserQueue(
+    songs: readonly QueueSong[],
+    position: UserQueuePosition,
+  ): QueueMutationResult {
+    if (songs.length === 0) return this.#result();
+    if (!this.currentSong) {
+      this.#update({
+        ...EMPTY_STATE,
+        userQueue: [...songs],
+        isInUserQueue: true,
+        loopState: this.#state.loopState,
+      });
+      return this.#result(this.#loadSong(false), [
+        contentsChanged("queue-edit"),
+      ]);
+    }
+
+    const { userQueue, isInUserQueue } = this.#state;
+    const index =
+      position === "last" ? userQueue.length : Number(isInUserQueue);
+    this.#update({
+      userQueue: [
+        ...userQueue.slice(0, index),
+        ...songs,
+        ...userQueue.slice(index),
+      ],
+    });
+    return this.#result(null, [contentsChanged("queue-edit")]);
+  }
+
+  removeFromUserQueue(indices: readonly number[]): QueueMutationResult {
+    const { userQueue, isInUserQueue } = this.#state;
+    const removed = new Set(indices);
+    const remaining = userQueue.filter((_, index) => !removed.has(index));
+    if (remaining.length === userQueue.length) return this.#result();
+    this.#update({
+      userQueue: remaining,
+      isInUserQueue: isInUserQueue && remaining.length > 0,
+    });
+    return this.#result(null, [contentsChanged("queue-edit")]);
+  }
+
+  reorderUserQueue(fromIndex: number, toIndex: number): QueueMutationResult {
+    const { userQueue, isInUserQueue } = this.#state;
+    if (isInUserQueue && (fromIndex === 0 || toIndex === 0)) {
+      return this.#result();
+    }
+    const reordered = moveSong(userQueue, fromIndex, toIndex);
+    if (!reordered) return this.#result();
+    this.#update({ userQueue: reordered });
+    return this.#result(null, [contentsChanged("queue-edit")]);
+  }
+
+  reorderContextQueue(fromIndex: number, toIndex: number): QueueMutationResult {
+    const { contextQueue } = this.#state;
+    const songs = moveSong(contextQueue.songs, fromIndex, toIndex);
+    if (!songs) return this.#result();
+
+    // Follow the exact occurrence, even when multiple entries share a song ID.
+    let { currentIndex } = contextQueue;
+    if (fromIndex === currentIndex) currentIndex = toIndex;
+    else if (fromIndex < currentIndex && toIndex >= currentIndex)
+      currentIndex--;
+    else if (fromIndex > currentIndex && toIndex <= currentIndex)
+      currentIndex++;
+
+    this.#update({ contextQueue: { ...contextQueue, songs, currentIndex } });
+    return this.#result(null, [contentsChanged("queue-edit")]);
+  }
+
+  updateContextQueue(
+    songs: readonly QueueSong[],
+    currentIndex: number,
+  ): QueueMutationResult {
+    const previousSongId = this.#state.currentSongId;
+    const availableIds = new Set(songs.map((song) => song.id));
+    this.#update({
+      contextQueue: {
+        ...this.#state.contextQueue,
+        songs: [...songs],
+        currentIndex: normalizeIndex(currentIndex, songs.length),
+      },
+      originalContextSongs: this.#state.originalContextSongs.filter((song) =>
+        availableIds.has(song.id),
+      ),
+    });
+    if (previousSongId === this.#state.currentSongId) {
+      return this.#result(null, [contentsChanged("queue-edit")]);
+    }
+    return this.#advanceResult("skip");
+  }
+
+  playAtIndex({
+    index,
+    tier = "context",
+    startTime,
+  }: PlayAtIndexOptions): QueueMutationResult {
+    const { contextQueue, userQueue, isInUserQueue, playedUserQueueHistory } =
+      this.#state;
+    if (tier === "context") {
+      if (!isValidIndex(index, contextQueue.songs.length))
+        return this.#result();
+      this.#update({
+        contextQueue: { ...contextQueue, currentIndex: index },
+        isInUserQueue: false,
+      });
+      return this.#advanceResult("skip", undefined, startTime);
+    }
+
+    if (!isValidIndex(index, userQueue.length)) return this.#result();
+    if (isInUserQueue && index === 0 && startTime === undefined) {
+      return this.#result();
+    }
+    const skipped = userQueue.slice(0, index);
+    let shuffleHistory = this.#state.shuffleHistory;
+    if (!isInUserQueue) shuffleHistory = this.#recordPlayed(this.currentSong);
+    for (const song of skipped) {
+      shuffleHistory = this.#recordPlayed(song, shuffleHistory);
+    }
+    this.#update({
+      userQueue: userQueue.slice(index),
+      isInUserQueue: true,
+      playedUserQueueHistory: [...playedUserQueueHistory, ...skipped],
+      shuffleHistory,
+    });
+    return this.#advanceResult("skip", undefined, startTime, "queue-edit");
+  }
+
+  next(autoplay?: boolean): QueueMutationResult {
+    return this.#advanceToNext("next", autoplay);
+  }
+
+  previous(currentTime = 0): QueueMutationResult {
+    const { contextQueue, playedUserQueueHistory, isInUserQueue, userQueue } =
+      this.#state;
+    const restored = playedUserQueueHistory.at(-1);
+    if (
+      currentTime > PREVIOUS_SEEK_THRESHOLD_SECONDS ||
+      (!restored &&
+        (isInUserQueue
+          ? !contextQueue.songs.length
+          : contextQueue.currentIndex === 0))
+    ) {
+      return this.#seekToStart();
+    }
+
+    if (restored) {
+      this.#update({
+        playedUserQueueHistory: playedUserQueueHistory.slice(0, -1),
+        userQueue: [restored, ...userQueue],
+        isInUserQueue: true,
+        contextQueue: {
+          ...contextQueue,
+          currentIndex: Math.max(
+            0,
+            contextQueue.currentIndex - Number(!isInUserQueue),
+          ),
+        },
+      });
+    } else if (isInUserQueue) {
+      this.#update({ isInUserQueue: false });
+    } else {
+      this.#update({
+        contextQueue: {
+          ...contextQueue,
+          currentIndex: contextQueue.currentIndex - 1,
+        },
+      });
+    }
+    return this.#advanceResult("previous");
+  }
+
+  onTrackEnded(): QueueMutationResult {
+    if (this.#state.loopState === "one" && !this.peekNextDeterministic()) {
+      return this.#seekToStart();
+    }
+    return this.#advanceToNext("ended");
+  }
+
+  setLoopState(loopState: LoopState): QueueMutationResult {
+    if (this.#state.loopState !== loopState) this.#update({ loopState });
+    return this.#result();
+  }
+
+  setShuffle(active: boolean): QueueMutationResult {
+    if (active === this.#state.isShuffleActive) return this.#result();
+    if (!active) return this.#unshuffle();
+
+    const { contextQueue, userQueue, isInUserQueue, shuffleHistory } =
+      this.#state;
+    const upcomingIndex = contextQueue.currentIndex + 1;
+    const headLength = Number(isInUserQueue);
+    const pendingUserSongs = userQueue.slice(headLength);
+    this.#update({
+      contextQueue: {
+        ...contextQueue,
+        songs: [
+          ...contextQueue.songs.slice(0, upcomingIndex),
+          ...this.#shuffle.shuffleWithGapAvoidance(
+            contextQueue.songs.slice(upcomingIndex),
+            shuffleHistory,
+          ),
+        ],
+      },
+      originalContextSongs: contextQueue.songs,
+      userQueue: [
+        ...userQueue.slice(0, headLength),
+        ...this.#shuffle.shuffleWithGapAvoidance(
+          pendingUserSongs,
+          shuffleHistory,
+        ),
+      ],
+      originalUserSongs: pendingUserSongs.length > 1 ? pendingUserSongs : [],
+      shuffleStartHistory: this.#recordShuffleStart(),
+      isShuffleActive: true,
+    });
+    return this.#result(null, [contentsChanged("shuffle")]);
+  }
+
+  markAsShuffled(originalSongs: readonly QueueSong[]): QueueMutationResult {
+    this.#update({
+      originalContextSongs: [...originalSongs],
+      shuffleStartHistory: this.#recordShuffleStart(),
+      isShuffleActive: true,
+    });
+    return this.#result();
+  }
+
+  /** Preload a forward transition. Repeat-one seeks and shuffled wraps are skipped. */
+  peekNextDeterministic(): QueueSong | null {
+    const {
+      contextQueue,
+      isInUserQueue,
+      userQueue,
+      loopState,
+      isShuffleActive,
+    } = this.#state;
+    const pending = userQueue[Number(isInUserQueue)];
+    if (pending) return pending;
+    const { songs, currentIndex } = contextQueue;
+
+    if (loopState === "one")
+      return isInUserQueue ? (songs[currentIndex] ?? null) : null;
+    return (
+      songs[currentIndex + 1] ??
+      (loopState === "all" && !isShuffleActive ? (songs[0] ?? null) : null)
+    );
+  }
+
+  needsReplacementConfirmation(): boolean {
+    return this.#state.userQueue.length > Number(this.#state.isInUserQueue);
+  }
+
+  exportHandoffState(): HandoffQueueState {
+    const {
+      currentSongId: _currentSongId,
+      isRestored: _isRestored,
+      ...handoff
+    } = this.#state;
+    return handoff;
+  }
+
+  restoreState(state: HandoffQueueState): QueueMutationResult {
+    const { contextQueue } = state;
+    this.#update({
+      ...state,
+      contextQueue: {
+        ...contextQueue,
+        songs: [...contextQueue.songs],
+        currentIndex: normalizeIndex(
+          contextQueue.currentIndex,
+          contextQueue.songs.length,
+        ),
+        sourceId: shareableSource(contextQueue.sourceId),
+      },
+      userQueue: [...state.userQueue],
+      originalContextSongs: [...state.originalContextSongs],
+      originalUserSongs: [...state.originalUserSongs],
+      shuffleHistory: [...state.shuffleHistory],
+      shuffleStartHistory: [...state.shuffleStartHistory],
+      playedUserQueueHistory: [...state.playedUserQueueHistory],
+      isInUserQueue: state.isInUserQueue && state.userQueue.length > 0,
+      isRestored: true,
+    });
+    return this.#result();
+  }
+
+  clear(): QueueMutationResult {
+    this.#state = EMPTY_STATE;
+    return this.#result();
+  }
+
+  #advanceToNext(
+    reason: "next" | "ended",
+    autoplay?: boolean,
+  ): QueueMutationResult {
+    const {
+      contextQueue,
+      isInUserQueue,
+      userQueue,
+      playedUserQueueHistory,
+      loopState,
+    } = this.#state;
+    const [head, ...remaining] = userQueue;
+    const shuffleHistory = this.#recordPlayed(this.currentSong);
+    if (head && !isInUserQueue) {
+      this.#update({ isInUserQueue: true, shuffleHistory });
+      return this.#advanceResult(reason, autoplay);
+    }
+
+    let nextContext = contextQueue;
+    if (
+      remaining.length === 0 &&
+      !(isInUserQueue && reason === "ended" && loopState === "one")
+    ) {
+      if (contextQueue.currentIndex < contextQueue.songs.length - 1) {
+        nextContext = {
+          ...contextQueue,
+          currentIndex: contextQueue.currentIndex + 1,
+        };
+      } else if (loopState === "all" && contextQueue.songs.length > 0) {
+        nextContext = this.#wrappedContext(shuffleHistory);
+      }
+    }
+
+    if (head) {
+      this.#update({
+        contextQueue: nextContext,
+        userQueue: remaining,
+        isInUserQueue: remaining.length > 0,
+        playedUserQueueHistory: [...playedUserQueueHistory, head],
+        shuffleHistory,
+      });
+      if (this.currentSong) {
+        return this.#advanceResult(
+          reason,
+          autoplay,
+          undefined,
+          "user-queue-consumed",
+        );
+      }
+      return this.#result({ _tag: "exhausted" }, [
+        contentsChanged("user-queue-consumed"),
+      ]);
+    }
+
+    if (
+      shuffleHistory !== this.#state.shuffleHistory ||
+      nextContext !== contextQueue
+    ) {
+      this.#update({ contextQueue: nextContext, shuffleHistory });
+    }
+    return nextContext === contextQueue
+      ? this.#result({ _tag: "exhausted" })
+      : this.#advanceResult(reason, autoplay);
+  }
+
+  #wrappedContext(shuffleHistory: readonly string[]): QueueContextState {
+    const { contextQueue, isShuffleActive } = this.#state;
+    const [first, ...upcoming] = contextQueue.songs;
+    if (!isShuffleActive || !first || upcoming.length === 0) {
+      return { ...contextQueue, currentIndex: 0 };
+    }
+    const reshuffled = this.#shuffle.shuffleWithGapAvoidance(
+      upcoming,
+      shuffleHistory,
+    );
+    const lastId = contextQueue.songs[contextQueue.currentIndex]?.id;
+    const lastIndex = reshuffled.findIndex((song) => song.id === lastId);
+    if (lastIndex !== -1) {
+      const [last] = reshuffled.splice(lastIndex, 1);
+      reshuffled.push(last);
+    }
+    return { ...contextQueue, currentIndex: 0, songs: [first, ...reshuffled] };
+  }
+
+  #unshuffle(): QueueMutationResult {
+    const { originalContextSongs, contextQueue } = this.#state;
+    const activeId = contextQueue.songs[contextQueue.currentIndex]?.id;
+    const restoredIndex = originalContextSongs.findIndex(
+      (song) => song.id === activeId,
+    );
+    const restoredContext =
+      originalContextSongs.length > 0
+        ? {
+            ...contextQueue,
+            songs: originalContextSongs,
+            currentIndex:
+              restoredIndex === -1
+                ? normalizeIndex(
+                    contextQueue.currentIndex,
+                    originalContextSongs.length,
+                  )
+                : restoredIndex,
+          }
+        : contextQueue;
+
+    this.#update({
+      contextQueue: restoredContext,
+      userQueue: restoreUserQueueOrder(this.#state),
+      originalUserSongs: [],
+      originalContextSongs: [],
+      playedUserQueueHistory: [],
+      isShuffleActive: false,
+      shuffleHistory: [],
+    });
+    return this.#result(null, [contentsChanged("unshuffle")]);
+  }
+
+  #recordPlayed(
+    song: QueueSong | null,
+    history = this.#state.shuffleHistory,
+  ): readonly string[] {
+    return song
+      ? this.#shuffle.pushShuffleHistory(
+          history,
+          song.id,
+          this.#state.contextQueue.songs.length,
+        )
+      : history;
+  }
+
+  #recordShuffleStart(): readonly string[] {
+    const { shuffleStartHistory, contextQueue } = this.#state;
+    return this.currentSong
+      ? this.#shuffle.pushShuffleStartHistory(
+          shuffleStartHistory,
+          this.currentSong.id,
+          contextQueue.songs.length,
+        )
+      : shuffleStartHistory;
+  }
+
+  #update(patch: Partial<QueueFullState>): void {
+    const state = { ...this.#state, ...patch };
+    this.#state = { ...state, currentSongId: currentSongOf(state)?.id ?? null };
+  }
+
+  #loadSong(
+    autoplay?: boolean,
+    startTime?: number,
+  ): Extract<QueueActionEffect, { _tag: "loadSong" }> | null {
+    const song = this.currentSong;
+    if (!song) return null;
+    return {
+      _tag: "loadSong",
+      song,
+      ...(autoplay === undefined ? {} : { autoplay }),
+      ...(startTime === undefined ? {} : { startTime }),
+    };
+  }
+
+  #seekToStart(): QueueMutationResult {
+    const song = this.currentSong;
+    return this.#result(song ? { _tag: "seekToStart", song } : null);
+  }
+
+  #advanceResult(
+    reason: QueueAdvanceReason,
+    autoplay?: boolean,
+    startTime?: number,
+    contentsReason?: QueueContentsReason,
+  ): QueueMutationResult {
+    const action = this.#loadSong(autoplay, startTime);
+    if (!action) return this.#result();
+    const { contextQueue, isInUserQueue } = this.#state;
+    const events: QueueEvent[] = [
+      {
+        _tag: "queueStateChanged",
+        currentIndex: contextQueue.currentIndex,
+        songId: action.song.id,
+        reason,
+        isInUserQueue,
+      },
+    ];
+    if (contentsReason) events.push(contentsChanged(contentsReason));
+    return this.#result(action, events);
+  }
+
+  #result(
+    action: QueueActionEffect | null = null,
+    events: readonly QueueEvent[] = [],
+  ): QueueMutationResult {
+    return { state: this.#state, action, events };
+  }
+}
+
+function currentSongOf(state: HandoffQueueState): QueueSong | null {
+  return (
+    (state.isInUserQueue ? state.userQueue[0] : undefined) ??
+    state.contextQueue.songs[state.contextQueue.currentIndex] ??
+    null
+  );
+}
+
+function contentsChanged(reason: QueueContentsReason): QueueEvent {
+  return { _tag: "queueContentsChanged", reason };
+}
+
+function normalizeIndex(index: number, length: number): number {
+  if (!Number.isFinite(index)) return 0;
+  return Math.max(0, Math.min(Math.trunc(index), length - 1));
+}
+
+function isValidIndex(index: number, length: number): boolean {
+  return Number.isInteger(index) && index >= 0 && index < length;
+}
+
+function moveSong(
+  songs: readonly QueueSong[],
+  fromIndex: number,
+  toIndex: number,
+): QueueSong[] | null {
+  if (
+    fromIndex === toIndex ||
+    !isValidIndex(fromIndex, songs.length) ||
+    !isValidIndex(toIndex, songs.length)
+  )
+    return null;
+  const reordered = [...songs];
+  const [song] = reordered.splice(fromIndex, 1);
+  reordered.splice(toIndex, 0, song);
+  return reordered;
+}
+
+function shareableSource(
+  source: QueueSourceId | null | undefined,
+): QueueSourceId | null {
+  return source?._tag === "playlist" && source.id === "__aonsoku_favorites__"
+    ? null
+    : (source ?? null);
+}
+
+function restoreUserQueueOrder(state: HandoffQueueState): readonly QueueSong[] {
+  const { originalUserSongs, userQueue, isInUserQueue } = state;
+  if (originalUserSongs.length === 0) return userQueue;
+  const headLength = Number(isInUserQueue);
+  const originalIds = new Set(originalUserSongs.map((song) => song.id));
+  const pending = userQueue.slice(headLength);
+  const restored = userQueue.slice(0, headLength);
+  const firstOriginal = pending.findIndex((song) => originalIds.has(song.id));
+  if (firstOriginal === -1) return userQueue;
+  restored.push(...pending.splice(0, firstOriginal));
+
+  // Restore only occurrences still pending, keeping new Play Next items first.
+  for (const original of originalUserSongs) {
+    const index = pending.findIndex((song) => song.id === original.id);
+    if (index !== -1) {
+      const [song] = pending.splice(index, 1);
+      restored.push(song);
+    }
+  }
+  return [...restored, ...pending];
+}

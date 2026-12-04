@@ -163,6 +163,13 @@ to a dedicated worker. The Kotlin `EffectRpcSdk` uses only
 Generated Phase 0 bindings and contract vectors live in the Swift and Kotlin
 SDK test targets.
 
+The Phase 1 queue slice in `packages/core/src/queue` owns context and manual
+queues, shuffle and repeat, replacement confirmation, and handoff snapshots.
+`QueueService` publishes queue state for the lifetime of its Effect layer.
+`QueueRpcs` exposes that state and returns playback actions and queue events
+for callers to execute. The existing platform playback adapters still use
+their own engines until the queue slice is mounted.
+
 ### Multi-Target Build
 
 - **Web**: Vite (`vite.config.ts`) builds `src/` as a standard SPA.
