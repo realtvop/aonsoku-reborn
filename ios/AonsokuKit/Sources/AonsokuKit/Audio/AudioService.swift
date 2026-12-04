@@ -124,7 +124,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
     /// Whether this device waits for audio, as the last buffering event or
     /// state change said. The app's clock stands still meanwhile, and so does
     /// the one Now Playing shows. Main thread only.
-    private var isWaitingForAudio = false
+    private(set) var isWaitingForAudio = false
     private var currentRequestId: String?
     private var currentSource: AudioSource?
     private var currentSourceURL: URL?
@@ -3320,7 +3320,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         if let projection = remoteProjection {
             info.duration = projection.duration > 0 ? projection.duration : nil
             info.elapsed = projection.position
-            info.rate = projection.isPlaying ? 1 : 0
+            info.rate = projection.isPlaying && !projection.isWaiting ? 1 : 0
             return
         }
 
@@ -3411,12 +3411,15 @@ public final class AudioService: NSObject, @unchecked Sendable {
     /// while this device waits for audio, as `PlayerStore` counts it, and runs
     /// on from the current position after. A recovery's stall changes no state
     /// while the player may still report playing, so a buffering event
-    /// republishes the entry, when that starts or stops its clock.
+    /// republishes the entry, when that starts or stops its clock, and
+    /// tells coordination, so that a device controlling this one does too.
     private func noteWaitingForAudio(_ isWaiting: Bool, republishes: Bool) {
         dispatchMain { [weak self] in
             guard let self, self.isWaitingForAudio != isWaiting else { return }
             self.isWaitingForAudio = isWaiting
-            guard republishes, var info = self.nowPlaying else { return }
+            guard republishes else { return }
+            NotificationCenter.default.post(name: .aonsokuAudioStateDidChange, object: self)
+            guard var info = self.nowPlaying else { return }
             let rate = info.rate
             self.applyNowPlayingPlaybackFields(to: &info)
             if info.rate != rate { self.publishNowPlaying(info) }

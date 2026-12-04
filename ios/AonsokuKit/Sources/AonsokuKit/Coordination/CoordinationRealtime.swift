@@ -263,6 +263,7 @@ final class CoordinationRealtime: NSObject, URLSessionWebSocketDelegate, URLSess
             "progressSeconds": max(number(audioState["currentTime"]) ?? 0, 0),
             "durationSeconds": max(number(audioState["duration"]) ?? 0, 0),
             "isPlaying": audioState["isPlaying"] as? Bool ?? false,
+            "isWaiting": audioState["isWaiting"] as? Bool ?? false,
             "sampledAt": sampledAtSeconds,
             "contextQueue": songIds(contextQueue["songs"]),
             "contextIndex": max(int(contextQueue["currentIndex"]) ?? 0, 0),

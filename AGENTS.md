@@ -2370,8 +2370,13 @@ does not stay, its clock running, until `file-loaded`.
 Other devices see the same intent: a coordination snapshot reports
 `isPlaying` while its device waits for audio it means to play (on iOS
 `AudioService.makeQueueSnapshot` counts `.loading`), so a controlling device
-shows Pause and its toggle pauses. The controller's clock runs on through
-such a wait, and the device's next snapshot sets it right.
+shows Pause and its toggle pauses. The snapshot's `isWaiting` says that such
+a wait is under way (republished when it begins and ends; the Rust server and
+the Worker carry it, and older clients leave it out, which counts as false).
+While it is set, a controlling device's clock stands still: its progress and
+lyrics, and the system's Now Playing clock of the projected remote on iOS,
+macOS and in the browser. Android's and Electron's projections of a remote
+device into the system media session still let their clock run.
 
 Key files:
 

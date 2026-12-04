@@ -352,7 +352,8 @@ public final class CoordinationStore: RemotePlaybackSource {
             clock: PlaybackClock(
                 position: snapshot.progressSeconds,
                 duration: snapshot.durationSeconds,
-                rate: snapshot.isPlaying ? 1 : 0,
+                // A device that waits for audio stands still until it reports.
+                rate: snapshot.isPlaying && !snapshot.isWaiting ? 1 : 0,
                 sampledAt: sampledAt
             ),
             isShuffleActive: snapshot.shuffle,

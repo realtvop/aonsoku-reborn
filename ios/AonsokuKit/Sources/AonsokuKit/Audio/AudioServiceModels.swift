@@ -113,6 +113,8 @@ public struct AudioPlaybackSnapshot: Equatable, Sendable {
 public struct AudioRemotePlaybackProjection: Equatable, Sendable {
     public let metadata: AudioMetadata
     public let isPlaying: Bool
+    /// The controlled device waits for audio: its clock stands still.
+    public var isWaiting = false
     public let position: Double
     public let duration: Double
     public let isShuffleActive: Bool

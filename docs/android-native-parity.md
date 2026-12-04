@@ -96,7 +96,7 @@ cross-device use.
   notification and on the lock screen from Android 13, the stripes on the
   seek bar, their standstill with animations removed, and a lock screen
   clock that stops until audio plays. A device controlling this one shows
-  Pause meanwhile.
+  Pause meanwhile, and its clock stands still.
 - Downloads and smart downloads against a real server, on Wi-Fi and on a
   metered connection.
 - Cross-device playback with a coordination server and a second client.
