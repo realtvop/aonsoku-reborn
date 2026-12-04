@@ -25,7 +25,11 @@
       "!coverage",
       "!.build",
       "!.swiftpm",
-      "!**/.gradle"
+      "!**/.gradle",
+      "!native/quickjs-ng",
+      "!native/sdk-swift/.build",
+      "!native/sdk-kotlin/build",
+      "!native/sdk-kotlin/.cxx"
     ]
   },
   "javascript": {
