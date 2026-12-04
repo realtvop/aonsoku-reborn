@@ -43,7 +43,7 @@ Effect.runFork(
               const cleared = setTimeout(() => reject(new Error("Cleared timer fired")), 0);
               clearTimeout(cleared);
               setTimeout(() => {
-                void Promise.resolve().then(() => {
+                Promise.resolve().then(() => {
                   const bytes = crypto.getRandomValues(new Uint8Array(16));
                   if (performance.now() < start || bytes.length !== 16) {
                     throw new Error("Invalid native clock or RNG result");
