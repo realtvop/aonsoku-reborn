@@ -360,6 +360,7 @@ function SyncedLyrics({ lyricLines, offsetMs, hasRomaji }: SyncedLyricsProps) {
   const smoothRemoteProgress = useSmoothRemoteProgress({
     active: remoteProjection.active,
     isPlaying: remoteProjection.isPlaying,
+    isWaiting: remoteProjection.isWaiting,
     progress: remoteProjection.progress,
     duration: remoteProjection.duration,
   });

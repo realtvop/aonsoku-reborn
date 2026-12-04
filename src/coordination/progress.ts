@@ -3,7 +3,7 @@ import type { PlaybackSnapshot } from "./types";
 export interface PlaybackProgressAnchor {
   snapshot: Pick<
     PlaybackSnapshot,
-    "progressSeconds" | "durationSeconds" | "isPlaying"
+    "progressSeconds" | "durationSeconds" | "isPlaying" | "isWaiting"
   >;
   serverTime: number;
   lastConfirmedAt: number;
@@ -21,7 +21,8 @@ export function projectPlaybackProgress(
   const duration = finiteNonNegative(anchor.snapshot.durationSeconds);
   const progress = finiteNonNegative(anchor.snapshot.progressSeconds);
 
-  if (!anchor.snapshot.isPlaying) {
+  // A device waiting for audio stands still until its next snapshot.
+  if (!anchor.snapshot.isPlaying || anchor.snapshot.isWaiting) {
     return Math.min(progress, duration);
   }
 

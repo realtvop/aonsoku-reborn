@@ -182,7 +182,9 @@ export function MediaSessionObserver() {
     const effectiveIsPlaying = isRemoteActive
       ? remoteProjection.isPlaying
       : isPlaying;
-    const isWaiting = !isRemoteActive && isPlaying && isBuffering;
+    const isWaiting = isRemoteActive
+      ? remoteProjection.isWaiting
+      : isPlaying && isBuffering;
 
     if (hasNothingPlaying || !song) {
       return;
@@ -255,6 +257,7 @@ export function MediaSessionObserver() {
     currentDuration,
     remoteProjection.duration,
     remoteProjection.isPlaying,
+    remoteProjection.isWaiting,
     remoteProjection.progress,
   ]);
 

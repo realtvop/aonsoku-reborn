@@ -598,15 +598,19 @@ export class NativeAudioService implements AonsokuAudioApi {
   }
 
   getFullState(): Promise<NativeFullState> {
-    return Promise.resolve(
-      this.#queueEngine.getFullState({
+    const isPlaying =
+      this.#playbackState === "playing" ||
+      (this.#playbackState === "loading" && this.#wantsPlayback);
+    return Promise.resolve({
+      ...this.#queueEngine.getFullState({
         currentTime: this.#currentTime,
         duration: this.#duration,
-        isPlaying:
-          this.#playbackState === "playing" ||
-          (this.#playbackState === "loading" && this.#wantsPlayback),
+        isPlaying,
       }),
-    );
+      // A device controlling this one stops its clock while this one waits.
+      isWaiting:
+        isPlaying && (this.#isBuffering || this.#playbackState === "loading"),
+    });
   }
 
   pauseAndGetFullState(): Promise<NativeFullState> {

@@ -34,6 +34,7 @@ export function buildPlaybackSnapshotFromNativeFullState(
     progressSeconds: Math.max(0, state.currentTime),
     durationSeconds: Math.max(0, duration),
     isPlaying: state.isPlaying,
+    isWaiting: state.isPlaying && state.isWaiting === true,
     sampledAt: options.sampledAt ?? Date.now() / 1000,
     contextQueue: state.contextQueue.songs.map((song) => song.id),
     contextIndex:

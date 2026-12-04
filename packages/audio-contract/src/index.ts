@@ -194,6 +194,8 @@ export interface NativeFullState {
   isShuffleActive: boolean;
   loopState: "off" | "one" | "all";
   isPlaying: boolean;
+  /** Meant to play but waiting for audio. */
+  isWaiting?: boolean;
   currentTime: number;
   duration: number;
   currentSongId: string | null;

@@ -40,6 +40,7 @@ describe("buildPlaybackSnapshotFromNativeFullState", () => {
       progressSeconds: 42,
       durationSeconds: 200,
       isPlaying: true,
+      isWaiting: false,
       sampledAt: 123,
       contextQueue: ["song-1", "song-2"],
       contextIndex: 1,
