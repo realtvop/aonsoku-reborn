@@ -19,13 +19,89 @@ public struct QuickJSHostError: Error, CustomStringConvertible {
     }
 }
 
-/// Owns one QuickJS runtime. Engine state is accessed only on its serial queue.
+/// Owns one QuickJS runtime. Engine state is accessed only on its dedicated thread.
 public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
     public typealias LogHandler = @Sendable (_ level: Int, _ source: String, _ message: String) -> Void
     private typealias FrameHandler = @Sendable (String) -> Void
 
-    private let queue = DispatchQueue(label: "aonsoku.qjs", qos: .userInitiated)
-    private let queueKey = DispatchSpecificKey<Void>()
+    private final class WorkerThread: Thread, @unchecked Sendable {
+        private let condition = NSCondition()
+        private var jobs: [() -> Void] = []
+        private var stopped = false
+
+        override init() {
+            super.init()
+            name = "aonsoku.qjs"
+            qualityOfService = .userInitiated
+            stackSize = 4 * 1024 * 1024
+        }
+
+        override func main() {
+            while true {
+                let batch: [() -> Void]
+                condition.lock()
+                while jobs.isEmpty && !stopped {
+                    condition.wait()
+                }
+                if jobs.isEmpty && stopped {
+                    condition.unlock()
+                    return
+                }
+                batch = jobs
+                jobs.removeAll(keepingCapacity: true)
+                condition.unlock()
+                for job in batch { job() }
+            }
+        }
+
+        func async(_ work: @escaping () -> Void) {
+            condition.lock()
+            guard !stopped else {
+                condition.unlock()
+                return
+            }
+            jobs.append(work)
+            condition.signal()
+            condition.unlock()
+        }
+
+        func sync<T>(_ work: @escaping () throws -> T) throws -> T {
+            if Thread.current === self {
+                return try work()
+            }
+            let semaphore = DispatchSemaphore(value: 0)
+            var result: Result<T, Error>!
+            async {
+                result = Result { try work() }
+                semaphore.signal()
+            }
+            semaphore.wait()
+            return try result.get()
+        }
+
+        func sync(_ work: @escaping () -> Void) {
+            if Thread.current === self {
+                work()
+                return
+            }
+            let semaphore = DispatchSemaphore(value: 0)
+            async {
+                work()
+                semaphore.signal()
+            }
+            semaphore.wait()
+        }
+
+        func stop() {
+            condition.lock()
+            stopped = true
+            condition.signal()
+            condition.unlock()
+        }
+    }
+
+    private let worker = WorkerThread()
+    private let timerQueue = DispatchQueue(label: "aonsoku.qjs.timers", qos: .userInitiated)
     private let log: LogHandler
     private let subscriberLock = NSLock()
     private var subscribers: [UUID: FrameHandler] = [:]
@@ -44,34 +120,47 @@ public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
         guard memoryLimit >= 0 else {
             throw QuickJSHostError("QuickJS memory limit must be nonnegative")
         }
-        queue.setSpecific(key: queueKey, value: ())
-        try queue.sync {
-            guard let rt = JS_NewRuntime() else { throw QuickJSHostError("Could not create QuickJS runtime") }
-            runtime = rt
-            JS_SetMemoryLimit(rt, memoryLimit)
-            JS_SetMaxStackSize(rt, 1024 * 1024)
-            guard let ctx = JS_NewContext(rt) else { throw QuickJSHostError("Could not create QuickJS context") }
-            context = ctx
-            JS_SetContextOpaque(ctx, Unmanaged.passUnretained(self).toOpaque())
-            try installHooks(ctx)
+        worker.start()
+        do {
+            try worker.sync { [self] in
+                guard let rt = JS_NewRuntime() else { throw QuickJSHostError("Could not create QuickJS runtime") }
+                runtime = rt
+                JS_SetMemoryLimit(rt, memoryLimit)
+                JS_SetMaxStackSize(rt, 1024 * 1024)
+                guard let ctx = JS_NewContext(rt) else { throw QuickJSHostError("Could not create QuickJS context") }
+                context = ctx
+                JS_SetContextOpaque(ctx, Unmanaged.passUnretained(self).toOpaque())
+                try installHooks(ctx)
+            }
+        } catch {
+            worker.sync { [rt = runtime, ctx = context, ts = timers, mods = pendingModules] in
+                Self.tearDown(runtime: rt, context: ctx, timers: ts, pendingModules: mods)
+            }
+            runtime = nil
+            context = nil
+            worker.stop()
+            throw error
         }
     }
 
     deinit {
-        if DispatchQueue.getSpecific(key: queueKey) != nil {
-            tearDown()
-        } else {
-            queue.sync { tearDown() }
+        let rt = runtime
+        let ctx = context
+        let ts = timers
+        let mods = pendingModules
+        worker.sync {
+            Self.tearDown(runtime: rt, context: ctx, timers: ts, pendingModules: mods)
         }
+        worker.stop()
     }
 
     /// Throws on evaluation errors and rejections reached while draining microtasks.
     /// If top-level await suspends on a host callback, subsequent rejections go to the logger.
     public func evalModule(_ source: String, filename: String) throws {
-        guard DispatchQueue.getSpecific(key: queueKey) == nil else {
+        guard Thread.current !== worker else {
             throw QuickJSHostError("Cannot evaluate a module from a QuickJS callback")
         }
-        try queue.sync {
+        try worker.sync { [self] in
             JS_UpdateStackTop(runtime)
             let result = source.utf8CString.withUnsafeBufferPointer {
                 JS_Eval(context, $0.baseAddress, $0.count - 1, filename, Int32(JS_EVAL_TYPE_MODULE))
@@ -81,14 +170,14 @@ public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
     }
 
     public func runGC() {
-        queue.async { [self] in
+        worker.async { [self] in
             JS_UpdateStackTop(runtime)
             JS_RunGC(runtime)
         }
     }
 
     public func sendFrame(_ utf8Json: String) {
-        queue.async { [self] in
+        worker.async { [self] in
             JS_UpdateStackTop(runtime)
             let arg = utf8Json.utf8CString.withUnsafeBufferPointer {
                 JS_NewStringLen(context, $0.baseAddress, $0.count - 1)
@@ -107,7 +196,12 @@ public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
         }
     }
 
-    private func tearDown() {
+    private static func tearDown(
+        runtime: OpaquePointer?,
+        context: OpaquePointer?,
+        timers: [Double: (generation: UUID, source: DispatchSourceTimer)],
+        pendingModules: [JSValue]
+    ) {
         guard let runtime else { return }
         JS_UpdateStackTop(runtime)
         for timer in timers.values { timer.source.cancel() }
@@ -215,15 +309,17 @@ public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
     private func setTimer(id: Double, delayMs: Double) {
         timers.removeValue(forKey: id)?.source.cancel()
         let generation = UUID()
-        let source = DispatchSource.makeTimerSource(queue: queue)
+        let source = DispatchSource.makeTimerSource(queue: timerQueue)
         // Clamp to the longest delay supported by JavaScript's usual timer API.
         let nanoseconds = Int(min(max(0, delayMs), Double(Int32.max)) * 1_000_000)
         source.schedule(deadline: .now() + .nanoseconds(nanoseconds))
         source.setEventHandler { [weak self] in
-            guard let self, timers[id]?.generation == generation else { return }
-            timers.removeValue(forKey: id)?.source.cancel()
-            JS_UpdateStackTop(runtime)
-            invoke("__qjs_on_timer", argument: JS_NewFloat64(context, id))
+            self?.worker.async { [weak self] in
+                guard let self, self.timers[id]?.generation == generation else { return }
+                self.timers.removeValue(forKey: id)?.source.cancel()
+                JS_UpdateStackTop(self.runtime)
+                self.invoke("__qjs_on_timer", argument: JS_NewFloat64(self.context, id))
+            }
         }
         timers[id] = (generation, source)
         source.activate()
@@ -233,7 +329,11 @@ public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
         let global = JS_GetGlobalObject(ctx)
         defer { JS_FreeValue(ctx, global) }
 
-        func bind(_ name: String, _ length: Int32, _ fn: @escaping JSCFunction) throws {
+        func bind(
+            _ name: String,
+            _ length: Int32,
+            _ fn: @convention(c) (OpaquePointer?, JSValue, Int32, UnsafeMutablePointer<JSValue>?) -> JSValue
+        ) throws {
             let function = JS_NewCFunction(ctx, fn, name, length)
             guard !JS_IsException(function), JS_SetPropertyStr(ctx, global, name, function) >= 0 else {
                 throw Self.takeException(ctx)
