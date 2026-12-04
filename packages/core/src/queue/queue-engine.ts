@@ -136,6 +136,7 @@ export class QueueEngine {
       }
     } else {
       const removed = new Set(indices);
+      if (isInUserQueue) removed.delete(0);
       remaining = userQueue.filter((_, index) => !removed.has(index));
       if (remaining.length === userQueue.length) return this.#result();
     }
@@ -190,19 +191,28 @@ export class QueueEngine {
     songs: readonly QueueSong[],
     currentIndex: number,
   ): QueueMutationResult {
-    const previousSongId = this.#state.currentSongId;
-    const availableIds = new Set(songs.map((song) => song.id));
+    const {
+      contextQueue,
+      currentSongId,
+      isShuffleActive,
+      originalContextSongs,
+    } = this.#state;
+    const updated = [...songs];
     this.#update({
       contextQueue: {
-        ...this.#state.contextQueue,
-        songs: [...songs],
+        ...contextQueue,
+        songs: updated,
         currentIndex: this.#normalizeIndex(currentIndex, songs.length),
       },
-      originalContextSongs: this.#state.originalContextSongs.filter((song) =>
-        availableIds.has(song.id),
-      ),
+      originalContextSongs: isShuffleActive
+        ? reconcileContextOrder(
+            originalContextSongs,
+            contextQueue.songs,
+            updated,
+          )
+        : originalContextSongs,
     });
-    if (previousSongId === this.#state.currentSongId) {
+    if (currentSongId === this.#state.currentSongId) {
       return this.#result(null, [contentsChanged("queue-edit")]);
     }
     return this.#advanceResult("skip");
@@ -471,7 +481,13 @@ export class QueueEngine {
         playedUserQueueHistory: [...playedUserQueueHistory, head],
         shuffleHistory,
       });
-      if (this.currentSong) {
+      const exhausted =
+        !this.#desktop &&
+        reason === "ended" &&
+        loopState === "off" &&
+        remaining.length === 0 &&
+        nextContext === contextQueue;
+      if (!exhausted && this.currentSong) {
         return this.#advanceResult(
           reason,
           autoplay,
@@ -528,12 +544,15 @@ export class QueueEngine {
       this.#update({ isShuffleActive: false });
       return this.#result();
     }
-    const activeId = this.#desktop
-      ? this.currentSong?.id
-      : contextQueue.songs[contextQueue.currentIndex]?.id;
-    const restoredIndex = originalContextSongs.findIndex(
-      (song) => song.id === activeId,
-    );
+    const restoredIndex =
+      this.#desktop && this.#state.isInUserQueue
+        ? originalContextSongs.findIndex(
+            (song) => song.id === this.currentSong?.id,
+          )
+        : matchSongOccurrences(
+            originalContextSongs,
+            contextQueue.songs,
+          ).indexOf(contextQueue.currentIndex);
     const restoredContext =
       originalContextSongs.length > 0
         ? {
@@ -697,6 +716,53 @@ function shareableSource(
   return source?._tag === "playlist" && source.id === "__aonsoku_favorites__"
     ? null
     : (source ?? null);
+}
+
+function matchSongOccurrences(
+  reference: readonly QueueSong[],
+  songs: readonly QueueSong[],
+): (number | undefined)[] {
+  const byEntry = new Map<QueueSong, number[]>();
+  for (let index = songs.length - 1; index >= 0; index--) {
+    const song = songs[index];
+    const positions = byEntry.get(song) ?? [];
+    positions.push(index);
+    byEntry.set(song, positions);
+  }
+  const matches = reference.map((song) => byEntry.get(song)?.pop());
+  const matched = new Set(matches);
+
+  // Independently decoded RPC entries fall back to their order within each ID.
+  const byId = new Map<string, number[]>();
+  for (let index = songs.length - 1; index >= 0; index--) {
+    if (matched.has(index)) continue;
+    const { id } = songs[index];
+    const positions = byId.get(id) ?? [];
+    positions.push(index);
+    byId.set(id, positions);
+  }
+  return matches.map(
+    (index, position) => index ?? byId.get(reference[position].id)?.pop(),
+  );
+}
+
+function reconcileContextOrder(
+  original: readonly QueueSong[],
+  previous: readonly QueueSong[],
+  updated: readonly QueueSong[],
+): readonly QueueSong[] {
+  if (original.length === 0) return updated;
+
+  const updatedIndices = matchSongOccurrences(previous, updated);
+  const retained = new Set<number>();
+  for (const index of matchSongOccurrences(original, previous)) {
+    const nextIndex = index === undefined ? undefined : updatedIndices[index];
+    if (nextIndex !== undefined) retained.add(nextIndex);
+  }
+  return [
+    ...Array.from(retained, (index) => updated[index]),
+    ...updated.filter((_, index) => !retained.has(index)),
+  ];
 }
 
 function restoreUserQueueOrder(state: HandoffQueueState): readonly QueueSong[] {
