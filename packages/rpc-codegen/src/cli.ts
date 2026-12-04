@@ -13,7 +13,7 @@ import {
 const usage =
   "Usage: node packages/rpc-codegen/src/cli.ts --contract <ts-file> " +
   "--swift-out <dir> --kotlin-out <dir> --vectors-out <file> " +
-  "[--name <binding-prefix>] [--kotlin-package <package>]";
+  "[--name <binding-prefix>] [--kotlin-package <package>] [--group-by-prefix]";
 
 async function main() {
   const { values } = parseArgs({
@@ -24,6 +24,7 @@ async function main() {
       "vectors-out": { type: "string" },
       name: { type: "string" },
       "kotlin-package": { type: "string" },
+      "group-by-prefix": { type: "boolean" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -45,7 +46,7 @@ async function main() {
     throw new TypeError("Export a contract with core and host RpcGroups");
   }
 
-  const ir = validateContract(contract, values.name);
+  const ir = validateContract(contract, values.name, values["group-by-prefix"]);
   const swift = emitSwift(ir);
   const kotlin = emitKotlin(ir, values["kotlin-package"]);
   const vectors = emitVectors(ir);

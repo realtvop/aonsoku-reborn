@@ -1,7 +1,11 @@
 import type { QueueSong } from "./models.ts";
 
 export class ShuffleEngine {
-  constructor(private readonly random: () => number = Math.random) {}
+  private readonly random: () => number;
+
+  constructor(random: () => number = Math.random) {
+    this.random = random;
+  }
 
   shuffleWithGapAvoidance(
     songs: readonly QueueSong[],

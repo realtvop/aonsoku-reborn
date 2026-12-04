@@ -37140,6 +37140,7 @@ var QueueError = class extends Schema_exports.TaggedError()("QueueError", {
 
 // src/queue/shuffle-engine.ts
 var ShuffleEngine = class {
+  random;
   constructor(random3 = Math.random) {
     this.random = random3;
   }
@@ -37837,6 +37838,21 @@ var QueueRpcHandlers = QueueRpcs.toLayer(
 var contract = {
   core: QueueRpcs.merge(LyricsRpcs),
   host: HostLyricsRpcs
+};
+var contract_default = {
+  ...contract,
+  schemas: {
+    core: {
+      LyricsData,
+      LyricsResult,
+      LyricsSettingsInput,
+      LyricsSongQuery,
+      QueueSong,
+      QueueSourceId,
+      SubsonicLyricsParams
+    },
+    host: { HostHttpRequest, HostHttpResponse }
+  }
 };
 
 // src/quickjs-transport.ts

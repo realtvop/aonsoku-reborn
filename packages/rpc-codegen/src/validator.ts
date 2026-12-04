@@ -1,5 +1,5 @@
 import { Schema, SchemaAST } from "effect";
-import { Rpc, type RpcGroup, RpcSchema } from "effect/rpc";
+import { Rpc, RpcGroup, RpcSchema } from "effect/rpc";
 import {
   allocateName,
   type ChannelIR,
@@ -430,16 +430,44 @@ function isRpcGroup(groups: ContractGroups): groups is RpcGroup.Any {
   return "requests" in groups && groups.requests instanceof Map;
 }
 
+function groupByTagPrefix(
+  input: RpcGroup.Any,
+): Readonly<Record<string, RpcGroup.Any>> {
+  if (!("requests" in input) || !(input.requests instanceof Map)) {
+    throw new TypeError("Expected an Effect RpcGroup");
+  }
+  const requests: ReadonlyMap<string, unknown> = input.requests;
+  const groups = new Map<string, Rpc.Any[]>();
+  for (const [tag, rpc] of requests) {
+    const separator = tag.indexOf(".");
+    if (separator < 1 || separator === tag.length - 1 || !Rpc.isRpc(rpc)) {
+      throw new TypeError(`${tag}: expected a qualified RPC tag`);
+    }
+    const prefix = tag.slice(0, separator);
+    const group = groups.get(prefix);
+    if (group) group.push(rpc);
+    else groups.set(prefix, [rpc]);
+  }
+  return Object.fromEntries(
+    [...groups].map(([prefix, rpcs]) => [prefix, RpcGroup.make(...rpcs)]),
+  );
+}
+
 function channel(
   id: 0 | 1,
   input: ContractGroups,
   schemas: Readonly<Record<string, Schema.Constraint>>,
   names: Set<string>,
   prefix: string,
+  groupedByPrefix: boolean,
 ): ChannelIR {
   const side = id === 0 ? "core" : "host";
-  const standalone = isRpcGroup(input);
-  const groups = standalone ? { [side]: input } : input;
+  const standalone = isRpcGroup(input) && !groupedByPrefix;
+  const groups = isRpcGroup(input)
+    ? groupedByPrefix
+      ? groupByTagPrefix(input)
+      : { [side]: input }
+    : input;
   const standaloneName = standalone ? prefix : undefined;
   const validator = new ChannelValidator(names);
   const schemaIR = (ast: AST, path: string, hint: string): SchemaIR => ({
@@ -456,14 +484,17 @@ function channel(
     if (!("requests" in group) || !(group.requests instanceof Map)) {
       throw new TypeError(`${side}.${key}: expected an Effect RpcGroup`);
     }
+    const groupName = identifier(key, true);
+    const hostName =
+      groupedByPrefix && key.startsWith("Host") ? groupName : `Host${groupName}`;
     const name = allocateName(
       standalone
         ? id === 0
           ? `${prefix}CoreClient`
           : `${prefix}HostService`
         : id === 0
-          ? `${identifier(key, true)}Client`
-          : `Host${identifier(key, true)}Service`,
+          ? `${groupName}Client`
+          : `${hostName}Service`,
       names,
     );
     const methods = new Set<string>();
@@ -481,7 +512,10 @@ function channel(
         if (tags.has(tag))
           throw new TypeError(`${path}: duplicate RPC tag on channel ${id}`);
         tags.add(tag);
-        const method = standalone ? tag.replace(/^[^.]+\./, "") : tag;
+        const method =
+          standalone || groupedByPrefix
+            ? tag.replace(/^[^.]+\./, "")
+            : tag;
         const name = allocateName(identifier(method, false), methods);
         const hint = identifier(key, true) + identifier(method, true);
         const stream = RpcSchema.isStreamSchema(rpc.successSchema)
@@ -542,6 +576,7 @@ function channel(
 export function validateContract(
   contract: Contract,
   name?: string,
+  groupByPrefix = false,
 ): ContractIR {
   const prefix = name === undefined ? "" : identifier(name, true);
   const names = new Set([
@@ -595,6 +630,7 @@ export function validateContract(
       contract.schemas?.core ?? {},
       names,
       prefix,
+      groupByPrefix && isRpcGroup(contract.core),
     ),
     host: channel(
       1,
@@ -602,6 +638,7 @@ export function validateContract(
       contract.schemas?.host ?? {},
       names,
       prefix,
+      groupByPrefix && isRpcGroup(contract.host),
     ),
   };
 }
