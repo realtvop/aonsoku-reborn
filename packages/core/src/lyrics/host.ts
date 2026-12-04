@@ -1,29 +1,20 @@
 import { Context, Effect, Layer, Schema } from "effect";
 import { Rpc, RpcClient, RpcGroup } from "effect/rpc";
 import {
+  type HostHttpRequest,
+  HostHttpRequestRpc,
+  type HostHttpResponse,
+} from "../host/http.ts";
+import {
   LyricsChoice,
   LyricsError,
   LyricsText,
   StructuredLyricsTrack,
 } from "./models.ts";
 
-const Headers = Schema.Record(Schema.String, Schema.String);
-export const HostHttpRequest = Schema.Struct({
-  method: Schema.String,
-  url: Schema.String,
-  headers: Headers,
-  body: Schema.NullOr(Schema.String),
-  timeoutMs: Schema.Int,
-});
-export type HostHttpRequest = typeof HostHttpRequest.Type;
+export { HostHttpRequest, HostHttpResponse } from "../host/http.ts";
 
-export const HostHttpResponse = Schema.Struct({
-  status: Schema.Int,
-  headers: Headers,
-  body: Schema.String,
-});
-export type HostHttpResponse = typeof HostHttpResponse.Type;
-
+// The Phase 1 native adapters still speak the LyricsError HTTP contract.
 export class HostHttp extends Context.Service<
   HostHttp,
   {
@@ -31,18 +22,14 @@ export class HostHttp extends Context.Service<
       request: HostHttpRequest,
     ) => Effect.Effect<HostHttpResponse, LyricsError>;
   }
->()("@aonsoku/core/HostHttp") {}
+>()("@aonsoku/core/HostLyricsHttp") {}
 
 const SongId = { songId: Schema.String };
 const SongKey = { songKey: Schema.String };
 const TextCacheKey = { ...SongKey, cacheKey: Schema.String };
 
 export const HostLyricsRpcs = RpcGroup.make(
-  Rpc.make("Host.httpRequest", {
-    payload: HostHttpRequest,
-    success: HostHttpResponse,
-    error: LyricsError,
-  }),
+  HostHttpRequestRpc.setError(LyricsError),
   Rpc.make("HostLyrics.getStructured", {
     payload: SongId,
     success: Schema.Array(StructuredLyricsTrack),
