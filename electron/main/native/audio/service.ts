@@ -1130,6 +1130,10 @@ export class NativeAudioService implements AonsokuAudioApi {
   // Normalize the artwork reference into an authenticated Subsonic HTTP URL
   // before handing metadata to the playback engine so the system media session
   // can fetch it. Falls back to the original value when no resolver is wired.
+  #normalizeMetadata(metadata: NativeAudioMetadata): NativeAudioMetadata;
+  #normalizeMetadata(
+    metadata: NativeAudioMetadata | undefined,
+  ): NativeAudioMetadata | undefined;
   #normalizeMetadata(
     metadata: NativeAudioMetadata | undefined,
   ): NativeAudioMetadata | undefined {

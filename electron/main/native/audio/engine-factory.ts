@@ -58,7 +58,7 @@ export function createDesktopAudioEngine(): DesktopAudioEngine {
 
 function toUnavailableDiagnostics(
   error: unknown,
-): DesktopAudioEngineDiagnostics {
+): Extract<DesktopAudioEngineDiagnostics, { status: "unavailable" }> {
   if (error instanceof LibMpvBindingLoadError) {
     return {
       backend: "libmpv",

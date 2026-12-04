@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "type": "module",
   "private": true,
+  "exports": {
+    "./queue": "./src/queue/index.ts"
+  },
   "scripts": {
     "build:core": "node ../core-protocol/scripts/build-bundle.mjs src/quickjs-entry.ts dist/aonsoku-core.bundle.js && node scripts/sync-native-bundle.mjs",
     "build:phase0": "node ../core-protocol/scripts/build-bundle.mjs src/phase0-entry.ts dist/phase0-core.bundle.js"

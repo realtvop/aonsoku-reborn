@@ -102,6 +102,43 @@ describe("DesktopQueueEngine", () => {
     );
   });
 
+  it("round-trips distinct renderer snapshots for duplicate song IDs", async () => {
+    const first = { ...song("1"), song: { id: "1", custom: ["first"] } };
+    const second = { ...song("1"), song: { id: "1", custom: ["second"] } };
+    await engine.setContextQueue({ songs: [first, second], currentIndex: 0 });
+    engine.addToUserQueue([second], "last");
+
+    const restored = new DesktopQueueEngine();
+    restored.delegate = delegate;
+    restored.restoreState(engine.getFullState(fullStateOptions()));
+    expect(restored.contextSongs).toEqual([first, second]);
+    expect(restored.userQueue).toEqual([second]);
+
+    await restored.skipToNext();
+    expect(delegate.queueEngineLoadSong).toHaveBeenLastCalledWith(
+      restored,
+      second,
+      undefined,
+      undefined,
+    );
+    await restored.skipToNext();
+    expect(restored.playedUserQueueHistory).toEqual([second]);
+  });
+
+  it("queues manual songs without loading until advance, and drains silently", async () => {
+    engine.addToUserQueue([song("A")], "last");
+    expect(engine.currentSong).toBeNull();
+    expect(engine.isInUserQueue).toBe(false);
+    expect(delegate.queueEngineLoadSong).not.toHaveBeenCalled();
+
+    await engine.skipToNext();
+    expect(engine.currentSong?.id).toBe("A");
+    await engine.skipToNext();
+    expect(engine.currentSong).toBeNull();
+    expect(delegate.queueEngineDidChangeContents).toHaveBeenCalledTimes(1);
+    expect(delegate.queueEngineDidExhaustQueue).not.toHaveBeenCalled();
+  });
+
   it("updates context queue contents or advances when the current song changes", async () => {
     await engine.setContextQueue({
       songs: [song("1"), song("2")],
@@ -264,6 +301,7 @@ describe("DesktopQueueEngine", () => {
 
     engine.reorderContextQueue(0, 2);
     expect(engine.contextSongs.map((item) => item.id)).toEqual(["2", "3", "1"]);
+    expect(engine.currentIndex).toBe(0);
 
     engine.addToUserQueue([song("A"), song("B")], "last");
     engine.removeFromUserQueue([0, 99]);

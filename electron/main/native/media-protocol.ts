@@ -77,7 +77,7 @@ export function setupDesktopMediaProtocol(): void {
         query.id ?? "",
       );
       return cached
-        ? new Response(cached.data, {
+        ? new Response(Uint8Array.from(cached.data), {
             headers: { "Content-Type": cached.contentType },
           })
         : new Response("Cached media not found", { status: 404 });
