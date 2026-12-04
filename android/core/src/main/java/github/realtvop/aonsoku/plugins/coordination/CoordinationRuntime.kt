@@ -222,6 +222,7 @@ class CoordinationRuntime internal constructor(
             snapshot.put("progressSeconds", audioState.optDouble("currentTime", 0.0).coerceAtLeast(0.0))
             snapshot.put("durationSeconds", audioState.optDouble("duration", 0.0).coerceAtLeast(0.0))
             snapshot.put("isPlaying", audioState.optBoolean("isPlaying", false))
+            snapshot.put("isWaiting", audioState.optBoolean("isWaiting", false))
             snapshot.put("sampledAt", sampledAtSeconds)
             snapshot.put("contextQueue", songIds(contextQueue.optJSONArray("songs")))
             snapshot.put("contextIndex", contextQueue.optInt("currentIndex", 0).coerceAtLeast(0))

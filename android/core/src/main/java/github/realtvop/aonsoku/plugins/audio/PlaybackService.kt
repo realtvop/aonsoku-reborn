@@ -644,7 +644,11 @@ class PlaybackService : MediaSessionService(), AudioService {
         // toggle would pause this one instead of starting it.
         val meansToPlay = currentPlayer?.isPlaying == true ||
             (isWaitingForAudio() && currentPlayer?.playWhenReady == true)
+        // Meant to play but waiting for audio: a device controlling this one
+        // stops its clock meanwhile.
+        val isWaiting = meansToPlay && currentPlayer?.isPlaying != true
         return queueEngine.getFullState(currentTime, duration, meansToPlay)
+            .put("isWaiting", isWaiting)
     }
 
     /** Waiting for audio, as the playback snapshot reports it to the app. */
