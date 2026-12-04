@@ -2358,7 +2358,9 @@ the system media session while libmpv waits for audio it means to play
 (`LibMpvAudioEngine` publishes again when a wait begins or ends): macOS
 publishes a rate of 0, Windows sets the SMTC `PlaybackRate` to 0, and Linux,
 where MPRIS forbids a `Rate` of 0, stops advancing `Position` and emits
-`Seeked` when the wait ends.
+`Seeked` when the wait ends. A load publishes its song at once, as iOS does,
+and a file libmpv has yet to open counts as a wait, so the last song's entry
+does not stay, its clock running, until `file-loaded`.
 Other devices see the same intent: a coordination snapshot reports
 `isPlaying` while its device waits for audio it means to play (on iOS
 `AudioService.makeQueueSnapshot` counts `.loading`), so a controlling device

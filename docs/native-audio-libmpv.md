@@ -71,6 +71,10 @@ libmpv file events map to existing contract semantics:
 - explicit `stop`/`clear` suppress libmpv's internal stop event when the
   service already emitted the intended Aonsoku event
 
+The system media session shows the song a `load` opens at once, waiting
+(its clock standing still) while it is meant to play, and `file-loaded`
+publishes it again as opened.
+
 `load`, `play`, `pause`, `stop`, `seek`, `clear`, duration/position updates,
 buffering, ended, errors, metadata title updates, native-file playback,
 Subsonic streams, radio URLs, queue transitions, system-volume parity, and

@@ -300,6 +300,52 @@ describe("LibMpvAudioEngine", () => {
     );
   });
 
+  it("shows a song in the system media session while libmpv opens it", async () => {
+    const { engine, player } = createHarness();
+    const metadata = { title: "Next", duration: 200 };
+
+    await engine.load({
+      source: {
+        kind: "stream",
+        target: "https://server/rest/stream?id=song-2",
+      },
+      metadata,
+      autoplay: true,
+      startTime: 5,
+    });
+
+    // Playing, with its clock standing still until audio arrives.
+    expect(player.updateSystemMediaSession).toHaveBeenLastCalledWith(metadata, {
+      state: "playing",
+      position: 5,
+      duration: 200,
+      waiting: true,
+    });
+
+    // The cache may report itself full before the file opens.
+    player.emit({
+      type: "property-change",
+      name: "cache-buffering-state",
+      data: 100,
+    });
+    await engine.pause();
+    expect(player.updateSystemMediaSession).toHaveBeenLastCalledWith(
+      metadata,
+      expect.objectContaining({ state: "paused", waiting: false }),
+    );
+    await engine.play();
+    expect(player.updateSystemMediaSession).toHaveBeenLastCalledWith(
+      metadata,
+      expect.objectContaining({ state: "playing", waiting: true }),
+    );
+
+    player.emit({ type: "file-loaded" });
+    expect(player.updateSystemMediaSession).toHaveBeenLastCalledWith(
+      metadata,
+      expect.objectContaining({ state: "playing", waiting: false }),
+    );
+  });
+
   it("reports system media update failures without emitting playback errors", async () => {
     const { engine, events, player } = createHarness();
 
