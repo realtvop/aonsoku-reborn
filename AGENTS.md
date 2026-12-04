@@ -2374,9 +2374,11 @@ shows Pause and its toggle pauses. The snapshot's `isWaiting` says that such
 a wait is under way (republished when it begins and ends; the Rust server and
 the Worker carry it, and older clients leave it out, which counts as false).
 While it is set, a controlling device's clock stands still: its progress and
-lyrics, and the system's Now Playing clock of the projected remote on iOS,
-macOS and in the browser. Android's and Electron's projections of a remote
-device into the system media session still let their clock run.
+lyrics, and the system media session's clock of the projected remote on iOS,
+macOS, Android and in the browser. Android projects such a remote as
+buffering, which keeps Pause up to Android 12 and shows the system's loading
+spinner from Android 13. Electron's projection of a remote device into the
+system media session still lets its clock run.
 
 Key files:
 

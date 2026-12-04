@@ -890,6 +890,7 @@ class CoordinationRuntime internal constructor(
         songId = optString("songId", "").takeIf { it.isNotEmpty() },
         sourceName = optString("sourceName", "").takeIf { it.isNotEmpty() },
         isPlaying = optBoolean("isPlaying", false),
+        isWaiting = optBoolean("isWaiting", false),
         progressSeconds = optDouble("progressSeconds", 0.0),
         durationSeconds = optDouble("durationSeconds", 0.0),
         isShuffleActive = optBoolean("shuffle", false),

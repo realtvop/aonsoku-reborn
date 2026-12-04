@@ -57,6 +57,8 @@ data class AudioRemotePlaybackSnapshot(
     val volume: Double?,
     val targetDeviceId: String,
     val expectedGeneration: Int,
+    /** Meant to play but waiting for audio: its clock stands still. */
+    val isWaiting: Boolean = false,
 )
 
 sealed interface AudioCommand {
