@@ -967,7 +967,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   player waits for audio, and its button pauses then. The playback snapshot
   carries that intent as `playWhenReady` beside ExoPlayer's `isPlaying`,
   which is false while the player waits, and is published again when only
-  the intent changes, as when the user pauses during a wait.
+  the intent changes, as when the user pauses during a wait. The
+  coordination snapshot's `isPlaying` is that intent too
+  (`getFullStateOnMain`), and such a change republishes it.
 - Android queue resolution by song/album/playlist ID, queue edits, handoff
   preparation/rollback, and sleep timers are `AudioService` commands executed
   by `PlaybackService`. Queue commands resolve local songs through
@@ -2357,6 +2359,11 @@ the system media session while libmpv waits for audio it means to play
 publishes a rate of 0, Windows sets the SMTC `PlaybackRate` to 0, and Linux,
 where MPRIS forbids a `Rate` of 0, stops advancing `Position` and emits
 `Seeked` when the wait ends.
+Other devices see the same intent: a coordination snapshot reports
+`isPlaying` while its device waits for audio it means to play (on iOS
+`AudioService.makeQueueSnapshot` counts `.loading`), so a controlling device
+shows Pause and its toggle pauses. The controller's clock runs on through
+such a wait, and the device's next snapshot sets it right.
 
 Key files:
 

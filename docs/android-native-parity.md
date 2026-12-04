@@ -90,7 +90,7 @@ cross-device use.
 - Waiting for audio on a slow connection: Pause in both players, the
   notification and the lock screen, the stripes on the seek bar, their
   standstill with animations removed, and a lock screen clock that stops
-  until audio plays.
+  until audio plays. A device controlling this one shows Pause meanwhile.
 - Downloads and smart downloads against a real server, on Wi-Fi and on a
   metered connection.
 - Cross-device playback with a coordination server and a second client.

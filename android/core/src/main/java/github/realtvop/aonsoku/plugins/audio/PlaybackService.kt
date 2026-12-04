@@ -638,8 +638,18 @@ class PlaybackService : MediaSessionService(), AudioService {
         } else {
             0.0
         }
-        return queueEngine.getFullState(currentTime, duration, currentPlayer?.isPlaying == true)
+        // The intent, as this device's own controls show it: ExoPlayer's
+        // isPlaying is false while it waits for audio it means to play. A
+        // device controlling this one would otherwise show Play, and its
+        // toggle would pause this one instead of starting it.
+        val meansToPlay = currentPlayer?.isPlaying == true ||
+            (isWaitingForAudio() && currentPlayer?.playWhenReady == true)
+        return queueEngine.getFullState(currentTime, duration, meansToPlay)
     }
+
+    /** Waiting for audio, as the playback snapshot reports it to the app. */
+    private fun isWaitingForAudio(): Boolean =
+        isBuffering || lastPlaybackState == "loading"
 
     private fun <T> runOnMainBlocking(block: () -> T): T? {
         if (Looper.myLooper() == Looper.getMainLooper()) return block()
@@ -1530,6 +1540,9 @@ class PlaybackService : MediaSessionService(), AudioService {
                 // Pausing or resuming while the player waits for audio leaves
                 // isPlaying false, so only this reports the new intent.
                 publishPlaybackSnapshot()
+                // Other devices see that intent too (getFullStateOnMain).
+                // Otherwise isPlaying changes, and onIsPlayingChanged tells them.
+                if (isWaitingForAudio()) publishCoordinationSnapshot()
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {

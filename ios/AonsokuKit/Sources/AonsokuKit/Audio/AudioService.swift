@@ -2474,7 +2474,11 @@ public final class AudioService: NSObject, @unchecked Sendable {
             isInUserQueue: queueEngine.isInUserQueue,
             isShuffleActive: queueEngine.isShuffleActive,
             loopState: AudioRepeatMode(rawValue: queueEngine.loopState.rawValue) ?? .off,
-            isPlaying: player?.timeControlStatus == .playing,
+            // The intent, as this device's own controls show it: a song that
+            // waits for audio it means to play counts as playing. A device
+            // controlling this one would otherwise show Play, and its toggle
+            // would pause this one instead of starting it.
+            isPlaying: playbackState == .playing || playbackState == .loading,
             currentTime: currentTime,
             duration: duration,
             currentSongId: queueEngine.currentSong?.id,
