@@ -19,6 +19,9 @@ type ListenerMap = {
 
 type DomListenerCleanup = () => void;
 
+/** `HTMLMediaElement.HAVE_FUTURE_DATA`: data for the playback position on. */
+const HAVE_FUTURE_DATA = 3;
+
 export interface WebAudioPlaybackBackendOptions {
   createPreloadElement?: () => HTMLAudioElement;
 }
@@ -30,6 +33,8 @@ export class WebAudioPlaybackBackend implements PlaybackBackend {
   readonly #domListenerCleanups: DomListenerCleanup[] = [];
   #preloadAudio: HTMLAudioElement | null = null;
   #disposed = false;
+  /** Whether the last buffering event said that playback waits for audio. */
+  #isBuffering = false;
 
   constructor(
     audio: HTMLAudioElement,
@@ -156,6 +161,15 @@ export class WebAudioPlaybackBackend implements PlaybackBackend {
   #wireAudioEvents() {
     this.#addDomListener("timeupdate", () => {
       this.#emit("progress", this.#getProgressEvent());
+      // `stalled` also fires while audio still plays from the buffer, and no
+      // `playing` follows then: time moving on with data ahead ends the wait.
+      if (
+        this.#isBuffering &&
+        !this.#audio.paused &&
+        this.#audio.readyState >= HAVE_FUTURE_DATA
+      ) {
+        this.#emitBuffering(false);
+      }
     });
     this.#addDomListener("progress", () => {
       this.#emit("progress", this.#getProgressEvent());
@@ -167,16 +181,16 @@ export class WebAudioPlaybackBackend implements PlaybackBackend {
       this.#emit("duration", { duration: this.#safeDuration() });
     });
     this.#addDomListener("waiting", () => {
-      this.#emit("buffering", { isBuffering: true });
+      this.#emitBuffering(true);
     });
     this.#addDomListener("stalled", () => {
-      this.#emit("buffering", { isBuffering: true });
+      this.#emitBuffering(true);
     });
     this.#addDomListener("playing", () => {
-      this.#emit("buffering", { isBuffering: false });
+      this.#emitBuffering(false);
     });
     this.#addDomListener("canplay", () => {
-      this.#emit("buffering", { isBuffering: false });
+      this.#emitBuffering(false);
     });
     this.#addDomListener("ended", () => {
       this.#emit("ended", undefined);
@@ -190,6 +204,11 @@ export class WebAudioPlaybackBackend implements PlaybackBackend {
     this.#addDomListener("error", () => {
       this.#emit("error", this.#getErrorEvent());
     });
+  }
+
+  #emitBuffering(isBuffering: boolean) {
+    this.#isBuffering = isBuffering;
+    this.#emit("buffering", { isBuffering });
   }
 
   #addDomListener(type: string, listener: EventListener) {
