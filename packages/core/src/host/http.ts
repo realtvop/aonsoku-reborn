@@ -1,0 +1,64 @@
+import { Context, type Effect, Schema, type Stream } from "effect";
+import { Rpc } from "effect/rpc";
+
+export const HostErrorKind = Schema.Literals([
+  "connection",
+  "timeout",
+  "network",
+  "cancelled",
+  "other",
+]);
+
+export class HostError extends Schema.TaggedError<HostError>()("HostError", {
+  kind: HostErrorKind,
+}) {}
+
+export const HostHeaders = Schema.Record(Schema.String, Schema.String);
+export const HostHttpRequest = Schema.Struct({
+  method: Schema.String,
+  url: Schema.String,
+  headers: HostHeaders,
+  body: Schema.NullOr(Schema.String),
+  timeoutMs: Schema.Int,
+});
+export type HostHttpRequest = typeof HostHttpRequest.Type;
+
+export const HostHttpResponse = Schema.Struct({
+  status: Schema.Int,
+  headers: HostHeaders,
+  body: Schema.String,
+});
+export type HostHttpResponse = typeof HostHttpResponse.Type;
+
+export const HostDownloadRequest = Schema.Struct({
+  request: HostHttpRequest,
+  destPath: Schema.String,
+});
+export type HostDownloadRequest = typeof HostDownloadRequest.Type;
+
+export const HostDownloadEvent = Schema.Union([
+  Schema.TaggedStruct("progress", {
+    bytesReceived: Schema.Int,
+    totalBytes: Schema.NullOr(Schema.Int),
+  }),
+  Schema.TaggedStruct("completed", { path: Schema.String }),
+]);
+export type HostDownloadEvent = typeof HostDownloadEvent.Type;
+
+export class HostHttp extends Context.Service<
+  HostHttp,
+  {
+    readonly httpRequest: (
+      request: HostHttpRequest,
+    ) => Effect.Effect<HostHttpResponse, HostError>;
+    readonly downloadToFile: (
+      request: HostDownloadRequest,
+    ) => Stream.Stream<HostDownloadEvent, HostError>;
+  }
+>()("@aonsoku/core/HostHttp") {}
+
+export const HostHttpRequestRpc = Rpc.make("Host.httpRequest", {
+  payload: HostHttpRequest,
+  success: HostHttpResponse,
+  error: HostError,
+});

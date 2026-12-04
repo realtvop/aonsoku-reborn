@@ -213,6 +213,12 @@ storage. The caller supplies Subsonic session parameters. The storage adapter
 keeps the newest 50 per-song choices when it saves a choice. Platform players
 continue to use their existing adapters until the lyrics slice is mounted.
 
+The Phase 2 host contract lives in `packages/core/src/host`. Its channel 1
+bridge provides HTTP requests and streamed downloads, WebSocket streams and
+connection commands, secure storage, and parameterized SQL with atomic
+transactions. The Phase 1 lyrics bridge shares the HTTP request and response
+schemas and retains its native `LyricsError` wire contract.
+
 ### Multi-Target Build
 
 - **Web**: Vite (`vite.config.ts`) builds `src/` as a standard SPA.

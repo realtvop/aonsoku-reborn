@@ -4,6 +4,7 @@
   "type": "module",
   "private": true,
   "exports": {
+    "./host": "./src/host/index.ts",
     "./queue": "./src/queue/index.ts"
   },
   "scripts": {
