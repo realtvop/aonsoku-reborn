@@ -114,12 +114,6 @@ struct MiniPlayer: View {
                     .contentShape([.interaction, .hoverEffect], Circle())
             }
             .hoverEffect(.highlight)
-            .overlay(alignment: .topTrailing) {
-                WithPerceptionTracking {
-                    PlayerBufferingIndicator()
-                        .offset(x: 2, y: -2)
-                }
-            }
             .accessibilityLabel(t(player.isPlaying ? "player.tooltips.pause" : "player.tooltips.play"))
             Button {
                 player.next()

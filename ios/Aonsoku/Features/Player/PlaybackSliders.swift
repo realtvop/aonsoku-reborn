@@ -79,6 +79,13 @@ struct PlaybackScrubber: View {
                     .lineLimit(1)
             }
         }
+        .overlay(alignment: .top) {
+            // The control's 7-point track sits in the middle of its top 24
+            // points. It grows while dragged, so the stripes leave then.
+            BufferingTrackStripes(progress: progress, isEnabled: dragProgress == nil)
+                .frame(height: 7)
+                .frame(height: 24)
+        }
         .disabled(duration <= 0)
         .playerSliderRegion(.progress)
         .accessibilityElement()

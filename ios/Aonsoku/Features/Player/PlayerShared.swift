@@ -86,12 +86,19 @@ enum NowPlayingText {
 
 // MARK: - Buffering
 
-/// Keep Pause available while showing only sustained local buffering.
-struct PlayerBufferingIndicator: View {
-    var tint: Color = .white
+/// The full player's sign that this device waits for audio, as in the web
+/// player: once it has waited for 800ms while meant to play, moving stripes
+/// cover the part of the progress track still to play. Lay it over the
+/// track at the track's size. Pause stays available, and the mini player
+/// and the player bars show nothing.
+struct BufferingTrackStripes: View {
+    /// 0...1 of the track already played, which keeps its own color.
+    let progress: Double
+    /// False hides the stripes, as while the track is dragged.
+    var isEnabled = true
 
     @Environment(PlayerStore.self) private var player
-    @State private var isVisible = false
+    @State private var hasWaited = false
 
     private var isBuffering: Bool {
         player.remoteNowPlaying == nil && player.isPlaying && player.isBuffering
@@ -99,24 +106,82 @@ struct PlayerBufferingIndicator: View {
 
     var body: some View {
         WithPerceptionTracking {
-            ProgressView()
-                .controlSize(.mini)
-                .tint(tint)
-                .opacity(isVisible && isBuffering ? 1 : 0)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-                .task(id: isBuffering) {
-                    isVisible = false
-                    guard isBuffering else { return }
-                    do {
-                        try await Task.sleep(for: .milliseconds(800))
-                        try Task.checkCancellation()
-                        isVisible = true
-                    } catch {
-                        // Pausing, finishing the load or changing targets cancels it.
-                    }
+            let isShown = hasWaited && isBuffering && isEnabled
+            ZStack {
+                Color.clear
+                if isShown {
+                    BufferingStripes()
+                        .mask(alignment: .trailing) {
+                            GeometryReader { proxy in
+                                Rectangle()
+                                    .frame(width: proxy.size.width * (1 - min(max(progress, 0), 1)))
+                                    .frame(maxWidth: .infinity, alignment: .trailing)
+                            }
+                        }
+                        .transition(.opacity)
                 }
+            }
+            .clipShape(Capsule())
+            .animation(.easeInOut(duration: 0.25), value: isShown)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .task(id: isBuffering) {
+                hasWaited = false
+                guard isBuffering else { return }
+                do {
+                    try await Task.sleep(for: .milliseconds(800))
+                    try Task.checkCancellation()
+                    hasWaited = true
+                } catch {
+                    // Pausing, finishing the load or changing targets cancels it.
+                }
+            }
         }
+    }
+}
+
+/// The web player's buffering pattern: bands 6 points across at 45° that
+/// move toward the end of the track, and stand still under Reduce Motion.
+/// It is laid over the track's own color: the light bands brighten it and
+/// the others dim it.
+struct BufferingStripes: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// One light and one dark band, measured along the track.
+    private static let period: CGFloat = 12 * CGFloat(2).squareRoot()
+    /// The time one period takes to pass.
+    private static let cycle: TimeInterval = 0.6
+
+    var body: some View {
+        TimelineView(.animation(paused: reduceMotion)) { timeline in
+            Canvas { context, size in
+                let elapsed = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
+                let phase = CGFloat(elapsed.truncatingRemainder(dividingBy: Self.cycle) / Self.cycle) * Self.period
+                let half = Self.period / 2
+                var light = Path()
+                var dark = Path()
+                var x = phase - Self.period - size.height
+                while x < size.width {
+                    light.addPath(Self.band(at: x, width: half, height: size.height))
+                    dark.addPath(Self.band(at: x + half, width: half, height: size.height))
+                    x += Self.period
+                }
+                context.fill(dark, with: .color(.black.opacity(0.3)))
+                context.fill(light, with: .color(.white.opacity(0.26)))
+            }
+        }
+        .flipsForRightToLeftLayoutDirection(true)
+    }
+
+    /// A band leaning forward, like "/", starting at `x` along the bottom.
+    private static func band(at x: CGFloat, width: CGFloat, height: CGFloat) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: x, y: height))
+        path.addLine(to: CGPoint(x: x + width, y: height))
+        path.addLine(to: CGPoint(x: x + width + height, y: 0))
+        path.addLine(to: CGPoint(x: x + height, y: 0))
+        path.closeSubpath()
+        return path
     }
 }
 

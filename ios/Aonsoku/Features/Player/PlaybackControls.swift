@@ -33,12 +33,6 @@ struct TransportControls: View {
                 ) {
                     player.togglePlayPause()
                 }
-                .overlay(alignment: .topTrailing) {
-                    WithPerceptionTracking {
-                        PlayerBufferingIndicator()
-                            .offset(x: 6, y: -4)
-                    }
-                }
                 Spacer(minLength: 0)
                 TransportButton(
                     symbol: "forward.fill",

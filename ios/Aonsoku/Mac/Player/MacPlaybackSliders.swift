@@ -142,7 +142,7 @@ struct PlaybackScrubber: View {
 
     private func scrubber(position: TimeInterval, duration: TimeInterval) -> some View {
         VStack(spacing: 0) {
-            PlayerCapsuleSlider(value: duration > 0 ? position / duration : 0) { progress in
+            PlayerCapsuleSlider(value: duration > 0 ? position / duration : 0, showsBuffering: true) { progress in
                 dragProgress = progress
             } onEnd: {
                 if let dragProgress, duration > 0 {
@@ -284,11 +284,19 @@ private struct PlayerCapsuleSlider: View {
 
     /// 0...1.
     let value: Double
+    /// Whether the part still to play shows the stripes of buffering.
+    let showsBuffering: Bool
     let onChange: (Double) -> Void
     let onEnd: () -> Void
 
-    init(value: Double, onChange: @escaping (Double) -> Void, onEnd: @escaping () -> Void) {
+    init(
+        value: Double,
+        showsBuffering: Bool = false,
+        onChange: @escaping (Double) -> Void,
+        onEnd: @escaping () -> Void
+    ) {
         self.value = min(max(value, 0), 1)
+        self.showsBuffering = showsBuffering
         self.onChange = onChange
         self.onEnd = onEnd
     }
@@ -306,6 +314,10 @@ private struct PlayerCapsuleSlider: View {
                     ZStack(alignment: .leading) {
                         Rectangle()
                             .fill(.white.opacity(0.22))
+                        if showsBuffering {
+                            // Inside the track, so it grows with it.
+                            BufferingTrackStripes(progress: value)
+                        }
                         Rectangle()
                             .fill(.white.opacity(isLarge ? 1 : 0.8))
                             .frame(width: width * value)

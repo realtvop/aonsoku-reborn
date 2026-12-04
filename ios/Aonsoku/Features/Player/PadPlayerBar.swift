@@ -262,12 +262,6 @@ struct PadPlayerBar: View {
         }
         .buttonStyle(PadBarButtonStyle(pressedScale: 0.9))
         .hoverEffect(.highlight)
-        .overlay(alignment: .topTrailing) {
-            WithPerceptionTracking {
-                PlayerBufferingIndicator()
-                    .offset(x: -1, y: 1)
-            }
-        }
         .accessibilityLabel(t(player.isPlaying ? "player.tooltips.pause" : "player.tooltips.play"))
         .help(t(player.isPlaying ? "player.tooltips.pause" : "player.tooltips.play"))
     }

@@ -788,7 +788,7 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   The volume, in the full player and the menus, is `PlayerStore.setVolume`, which
   reaches `AppVolumeControl` (`audio.appVolume.v1`) locally or the controlled
   device remotely. There are no haptics on a Mac. The pieces both players draw
-  (`PlayerArtwork`, `NowPlayingText`, `PlayerBufferingIndicator`,
+  (`PlayerArtwork`, `NowPlayingText`, `BufferingTrackStripes`,
   `NowPlayingBackground` and the `nowPlayingPalette` environment value) live in
   the shared `Features/Player/PlayerShared.swift`, the queue's headers and mode
   buttons in `QueuePieces.swift`.
@@ -1162,8 +1162,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   Switching tracks in the active queue keeps the current playback intent,
   including while paused or buffering. Starting playback from the library
   still requests autoplay.
-  Both player sizes show a buffering indicator after 800ms without replacing
-  the pause action.
+  After 800ms of buffering while meant to play, the full player's progress
+  track shows the web player's moving stripes over the part still to play
+  (`BufferingTrackStripes`, standing still under Reduce Motion and hidden
+  while the track is dragged); the pause action stays. The mini player and
+  the iPad and Mac player bars show no buffering sign.
   `PlaybackSettings.estimateContentLength` defaults to true and can be disabled
   in native Playback settings. Authentication stream URLs, queued/restored
   Subsonic URLs, recovery loads and downloads read the persisted setting for
