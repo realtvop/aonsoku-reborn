@@ -1461,7 +1461,11 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   - *Now Playing and media keys.* Only `SystemMediaSession` touches the system's
     media surface. A load creates the Now Playing entry; position and rate
     refreshes only update an existing one, and late artwork republishes the
-    current elapsed time. `playbackState` is set explicitly, and `.stopped` with
+    current elapsed time. While the app counts this device as buffering (its
+    last `bufferingChanged` event or a `.loading` state), the entry keeps the
+    playing state, and with it Pause, but has a rate of 0, so the system's clock
+    stands still with the app's; a recovery's stall republishes it although no
+    state changes. `playbackState` is set explicitly, and `.stopped` with
     no entry is reported when nothing is loaded, so the app stops being the
     target of the media keys. A restored, paused queue publishes nothing until
     the first load or play, so launching does not take the keys from another

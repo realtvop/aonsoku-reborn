@@ -121,6 +121,10 @@ public final class AudioService: NSObject, @unchecked Sendable {
     private var playbackState: AudioPlaybackSnapshot.State = .idle
     /// Remains true while an automatic load or recovery waits for audio.
     private var wantsPlayback = false
+    /// Whether this device waits for audio, as the last buffering event or
+    /// state change said. The app's clock stands still meanwhile, and so does
+    /// the one Now Playing shows. Main thread only.
+    private var isWaitingForAudio = false
     private var currentRequestId: String?
     private var currentSource: AudioSource?
     private var currentSourceURL: URL?
@@ -3318,7 +3322,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
 
         info.duration = duration > 0 ? duration : nil
         info.elapsed = currentTime
-        info.rate = player?.timeControlStatus == .playing ? 1 : 0
+        info.rate = player?.timeControlStatus == .playing && !isWaitingForAudio ? 1 : 0
     }
 
     private func emitPlaybackState(
@@ -3386,8 +3390,33 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     private func emit(_ event: AudioServiceEvent) {
+        switch event {
+        case let .bufferingChanged(isBuffering, _):
+            noteWaitingForAudio(isBuffering, republishes: true)
+        case let .playbackStateChanged(state, _):
+            // The state change republishes the entry itself.
+            noteWaitingForAudio(state == .loading, republishes: false)
+        default:
+            break
+        }
         let handlers = listenerQueue.sync { Array(listeners.values) }
         for handler in handlers { handler(event) }
+    }
+
+    /// Keeps the Now Playing clock in step with the app's, which stands still
+    /// while this device waits for audio, as `PlayerStore` counts it, and runs
+    /// on from the current position after. A recovery's stall changes no state
+    /// while the player may still report playing, so a buffering event
+    /// republishes the entry, when that starts or stops its clock.
+    private func noteWaitingForAudio(_ isWaiting: Bool, republishes: Bool) {
+        dispatchMain { [weak self] in
+            guard let self, self.isWaitingForAudio != isWaiting else { return }
+            self.isWaitingForAudio = isWaiting
+            guard republishes, var info = self.nowPlaying else { return }
+            let rate = info.rate
+            self.applyNowPlayingPlaybackFields(to: &info)
+            if info.rate != rate { self.publishNowPlaying(info) }
+        }
     }
 
     private func publishStateUpdate() {
