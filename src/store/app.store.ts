@@ -255,6 +255,12 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
                 state.pages.artistsPageViewType = type;
               });
             },
+            albumsPageViewType: "grid",
+            setAlbumsPageViewType: (type) => {
+              set((state) => {
+                state.pages.albumsPageViewType = type;
+              });
+            },
           },
           desktop: {
             data: {
@@ -578,6 +584,7 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
                 state.pages.showInfoPanel = true;
                 state.pages.hideRadiosSection = HIDE_RADIOS_SECTION ?? true;
                 state.pages.artistsPageViewType = "table";
+                state.pages.albumsPageViewType = "grid";
               });
               await markAccountReset();
             },
@@ -720,6 +727,17 @@ export const useAppDesktopActions = () =>
 export const useAppActions = () => useAppStore((state) => state.actions);
 export const useAppUpdate = () => useAppStore((state) => state.update);
 export const useAppSettings = () => useAppStore((state) => state.settings);
+/** Albums show as tiles or rows, like the native apps' album pages. */
+export const useAppAlbumsViewType = () =>
+  useAppStore((state) => {
+    const { albumsPageViewType, setAlbumsPageViewType } = state.pages;
+
+    return {
+      albumsPageViewType,
+      setAlbumsPageViewType,
+      isListView: albumsPageViewType === "table",
+    };
+  });
 export const useAppArtistsViewType = () =>
   useAppStore((state) => {
     const { artistsPageViewType, setArtistsPageViewType } = state.pages;

@@ -30,6 +30,8 @@ interface IAppPages {
   setHideRadiosSection: (value: boolean) => void;
   artistsPageViewType: PageViewType;
   setArtistsPageViewType: (type: PageViewType) => void;
+  albumsPageViewType: PageViewType;
+  setAlbumsPageViewType: (type: PageViewType) => void;
 }
 
 export interface IAppData extends IServerConfig {

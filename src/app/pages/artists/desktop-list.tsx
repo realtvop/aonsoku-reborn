@@ -93,6 +93,7 @@ export default function DesktopArtistsList() {
           <MemoViewTypeSelector
             viewType={artistsPageViewType}
             setViewType={setArtistsPageViewType}
+            betaMode="grid"
           />
         </div>
       </MemoShadowHeader>

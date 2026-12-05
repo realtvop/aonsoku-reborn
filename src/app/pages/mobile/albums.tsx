@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlbumGridCard } from "@/app/components/albums/album-grid-card";
+import { AlbumRows } from "@/app/components/albums/album-list-row";
 import { CardSkeleton } from "@/app/components/fallbacks/ui-fallbacks";
 import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
 import { InfiniteScroll } from "@/app/components/infinite-scroll";
@@ -11,6 +12,7 @@ import { MobileSearchBar } from "@/app/components/mobile/search-bar";
 import { Button } from "@/app/components/ui/button";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { ROUTES } from "@/routes/routesList";
+import { useAppAlbumsViewType } from "@/store/app.store";
 import { getPreferenceValue } from "@/store/native-storage";
 import {
   AlbumsFilters,
@@ -64,6 +66,7 @@ export default function MobileAlbumsList() {
     hasNextPage,
     isFetchingNextPage,
   } = useAlbumsListModel();
+  const { isListView } = useAppAlbumsViewType();
 
   useEffect(() => {
     if (
@@ -152,6 +155,11 @@ export default function MobileAlbumsList() {
             <p className="text-sm text-muted-foreground">
               {t(favoritesOnly ? "favorites.noAlbums" : "common.noResults")}
             </p>
+          </div>
+        ) : isListView ? (
+          // The rows pad themselves, so the covers line up with the title.
+          <div className="-mx-2">
+            <AlbumRows albums={albums} />
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-x-4 gap-y-6">
