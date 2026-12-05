@@ -501,7 +501,11 @@ pub enum Payload {
         snapshot: PlaybackSnapshot,
     },
     /// Client → server: retrieve the authoritative outcome after loss of a reply.
-    HandoffStatusRequest { transaction_id: Uuid },
+    HandoffStatusRequest {
+        transaction_id: Uuid,
+        source_session_id: Option<SessionId>,
+        source_generation: Option<SessionGeneration>,
+    },
     /// Server → participant: the relinquish phase has its own deadline.
     HandoffRelinquishPending { transaction_id: Uuid, deadline: i64 },
     /// Server → A: relinquish is durable and A no longer owns playback.

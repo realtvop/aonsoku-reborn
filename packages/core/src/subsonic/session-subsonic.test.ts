@@ -86,6 +86,7 @@ function mockHost(
   send: (
     request: HostHttpRequest,
   ) => Effect.Effect<HostHttpResponse, HostError> = () => ok(),
+  allowWrite: (key: string) => boolean = () => true,
 ) {
   const values = new Map<string, string>();
   const requests: HostHttpRequest[] = [];
@@ -101,8 +102,11 @@ function mockHost(
   const storage: HostSecureStorage["Service"] = {
     get: (key) => Effect.sync(() => values.get(key) ?? null),
     set: (key, value) =>
-      Effect.sync(() => {
+      Effect.suspend(() => {
+        if (!allowWrite(key))
+          return Effect.fail(new HostError({ kind: "other" }));
         values.set(key, value);
+        return Effect.void;
       }),
     delete: (key) =>
       Effect.sync(() => {
@@ -444,6 +448,49 @@ describe("ServerURLFallback", () => {
       }),
     );
   });
+});
+
+it("keeps a failed sign-out retryable until the credential-free state is durable", async () => {
+  let failWrite = false;
+  const host = mockHost(
+    undefined,
+    (key) => !failWrite || key !== SESSION_STORAGE_KEY,
+  );
+
+  await runSession(
+    host,
+    Effect.gen(function* () {
+      const session = yield* SessionScope;
+      yield* session.signIn(login);
+      failWrite = true;
+      expect(yield* Effect.flip(session.signOut())).toMatchObject({
+        kind: "storage",
+      });
+      expect(yield* Effect.flip(session.getState)).toMatchObject({
+        kind: "storage",
+      });
+      expect(yield* Effect.flip(session.run(ping))).toMatchObject({
+        kind: "storage",
+      });
+      failWrite = false;
+      yield* session.signOut();
+      expect(yield* session.getState).toEqual({ _tag: "signedOut" });
+      expect(
+        JSON.parse(host.values.get(SESSION_STORAGE_KEY) ?? "null"),
+      ).toEqual({
+        _tag: "signedOut",
+        owner: { primaryServerUrl: primary, username: login.username },
+      });
+    }),
+  );
+  await runSession(
+    host,
+    Effect.gen(function* () {
+      expect(yield* (yield* SessionScope).getState).toEqual({
+        _tag: "signedOut",
+      });
+    }),
+  );
 });
 
 describe("Subsonic authentication and contract", () => {

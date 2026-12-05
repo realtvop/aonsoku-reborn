@@ -717,6 +717,100 @@ describe("Library sync", () => {
     },
   );
 
+  it("keeps cached albums and the prior checkpoint after a malformed page", async () => {
+    using db = new DatabaseSync(":memory:");
+    let malformed = false;
+    const mock = server((endpoint) =>
+      malformed && endpoint === "getAlbumList2.view"
+        ? ok({
+            albumList2: { album: [sampleAlbums[0], { name: "missing ID" }] },
+          })
+        : undefined,
+    );
+    await runDomain(
+      db,
+      mock,
+      Effect.gen(function* () {
+        const session = yield* SessionScope;
+        const library = yield* LibraryService;
+        yield* session.signIn(login);
+        yield* Stream.runDrain(sync("full"));
+        malformed = true;
+        yield* TestClock.adjust(1_800_000);
+        expect(
+          yield* Effect.flip(Stream.runDrain(sync("incremental"))),
+        ).toMatchObject({
+          kind: "invalidResponse",
+        });
+        expect((yield* library.queryAlbums({})).map(({ id }) => id)).toEqual(
+          expect.arrayContaining(["a1", "a2"]),
+        );
+        expect(
+          db
+            .prepare(
+              "SELECT lastSyncedAt FROM sync_state WHERE key = 'tier:t2'",
+            )
+            .get(),
+        ).toEqual({ lastSyncedAt: 0 });
+      }),
+    );
+  });
+
+  it("emits cancellation behind a full progress buffer after sign-out", async () => {
+    using db = new DatabaseSync(":memory:");
+    await runDomain(
+      db,
+      server(),
+      Effect.scoped(
+        Effect.gen(function* () {
+          const session = yield* SessionScope;
+          const consumed = yield* Deferred.make<void>();
+          const resume = yield* Deferred.make<void>();
+          const full = yield* Deferred.make<void>();
+          const progress = {
+            phase: "albums",
+            tier: "t2",
+            processedItems: 0,
+            totalItems: 0,
+            isSyncing: true,
+            progress: 0,
+          } as const;
+          yield* session.signIn(login);
+          const events = syncProgressStream((emit) =>
+            session.run(
+              Effect.gen(function* () {
+                yield* emit(progress);
+                yield* Deferred.await(consumed);
+                for (let i = 0; i < 16; ++i) yield* emit(progress);
+                yield* Deferred.succeed(full, undefined);
+                yield* emit(progress);
+              }),
+            ),
+          );
+          const consumer = yield* Effect.forkChild(
+            Stream.runCollect(
+              events.pipe(
+                Stream.tap(() =>
+                  Effect.andThen(
+                    Deferred.succeed(consumed, undefined),
+                    Deferred.await(resume),
+                  ),
+                ),
+              ),
+            ),
+          );
+          yield* Deferred.await(full);
+          yield* session.signOut();
+          yield* Deferred.succeed(resume, undefined);
+          expect((yield* Fiber.join(consumer)).at(-1)).toMatchObject({
+            phase: "cancelled",
+            isSyncing: false,
+          });
+        }),
+      ),
+    );
+  });
+
   it("interrupts in-flight sync on sign-out before another request can start", async () => {
     using db = new DatabaseSync(":memory:");
     await Effect.runPromise(
@@ -963,6 +1057,15 @@ describe("Phase 2 library contract", () => {
               id: FAVORITE_SONGS_ID,
             }),
           ).toMatchObject([{ id: "s2" }, { id: "s1" }]);
+          yield* client["Subsonic.unstar"]({ songIds: ["s1"] });
+          yield* client["Subsonic.star"]({ songIds: ["s3"] });
+          expect(
+            (yield* client["Library.queryPlaylistSongs"]({
+              id: FAVORITE_SONGS_ID,
+            }))
+              .map(({ id }) => id)
+              .sort(),
+          ).toEqual(["s2", "s3"]);
           expect(
             yield* Effect.flip(
               client["Library.deletePlaylist"]({ id: FAVORITE_SONGS_ID }),

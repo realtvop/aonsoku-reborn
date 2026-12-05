@@ -39792,7 +39792,11 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure) {
     }
     function requestOutcome(transaction) {
       return send("handoff_status_request", {
-        transactionId: transaction.transactionId
+        transactionId: transaction.transactionId,
+        ...transaction.role === "source" && transaction.rollbackSnapshot ? {
+          sourceSessionId: transaction.rollbackSnapshot.sessionId,
+          sourceGeneration: current().generation
+        } : {}
       }).pipe(Effect_exports.ignore);
     }
     function armDeadline(transaction, remaining2) {
@@ -45410,11 +45414,25 @@ var makeSyncService = Effect_exports.gen(function* () {
     ).pipe(Effect_exports.map((rows) => rows[0]));
   }
   function stale(query, seen2) {
-    return readError(sql.query(statement(query), IdRow)).pipe(
-      Effect_exports.map(
-        (rows) => rows.map(({ id: id2 }) => id2).filter((id2) => !seen2.has(id2))
-      )
-    );
+    return Effect_exports.gen(function* () {
+      const removed = [];
+      let after = null;
+      for (; ; ) {
+        const page2 = yield* readError(
+          sql.query(
+            after === null ? statement(`${query} ORDER BY id LIMIT ?`, PAGE_SIZE) : statement(
+              `SELECT id FROM (${query}) WHERE id > ? ORDER BY id LIMIT ?`,
+              after,
+              PAGE_SIZE
+            ),
+            IdRow
+          )
+        );
+        for (const { id: id2 } of page2) if (!seen2.has(id2)) removed.push(id2);
+        if (page2.length < PAGE_SIZE) return removed;
+        after = page2[page2.length - 1].id;
+      }
+    });
   }
   function run4(mode, emit) {
     return library.withWriteLock(

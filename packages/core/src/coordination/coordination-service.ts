@@ -526,6 +526,12 @@ function makeAccountCoordination(
     function requestOutcome(transaction: PendingHandoff) {
       return send("handoff_status_request", {
         transactionId: transaction.transactionId,
+        ...(transaction.role === "source" && transaction.rollbackSnapshot
+          ? {
+              sourceSessionId: transaction.rollbackSnapshot.sessionId,
+              sourceGeneration: current().generation,
+            }
+          : {}),
       }).pipe(Effect.ignore);
     }
 
