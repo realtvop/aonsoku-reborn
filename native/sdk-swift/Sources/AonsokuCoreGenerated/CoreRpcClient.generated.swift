@@ -248,7 +248,7 @@ public struct SessionClient: Sendable {
     public init(client: EffectRpcClient) { self.client = client }
 
     public func getState() async throws -> SessionState {
-        return try await client.callUnary(tag: "Session.getState", payload: RpcVoid())
+        return try await client.callUnary(tag: "Session.getState", payload: RpcVoid(), errorType: SessionGetStateError.self)
     }
 
     public func resolveAccountSwitch(_ payload: SessionResolveAccountSwitchPayload) async throws -> SessionState {
@@ -268,7 +268,7 @@ public struct SessionClient: Sendable {
     }
 
     public func watchState() -> AsyncThrowingStream<SessionState, Error> {
-        return client.callStream(tag: "Session.watchState", payload: RpcVoid())
+        return client.callStream(tag: "Session.watchState", payload: RpcVoid(), errorType: SessionWatchStateError.self)
     }
 }
 

@@ -2470,23 +2470,7 @@ sealed interface QueueUpdateContextQueueError {
 }
 
 @Serializable
-enum class SessionResolveAccountSwitchPayloadDecision {
-    @SerialName("cancel")
-    Cancel,
-    @SerialName("erase")
-    Erase,
-    @SerialName("keep")
-    Keep,
-}
-
-@Serializable
-data class SessionResolveAccountSwitchPayload(
-    @SerialName("decision")
-    val decision: github.realtvop.aonsoku.sdk.generated.SessionResolveAccountSwitchPayloadDecision,
-)
-
-@Serializable
-enum class SessionResolveAccountSwitchErrorSessionErrorKind {
+enum class SessionGetStateErrorSessionErrorKind {
     @SerialName("accountDataEraseFailed")
     AccountDataEraseFailed,
     @SerialName("decisionPending")
@@ -2505,12 +2489,39 @@ enum class SessionResolveAccountSwitchErrorSessionErrorKind {
 
 @Serializable
 @JsonClassDiscriminator("_tag")
+sealed interface SessionGetStateError {
+    @Serializable
+    @SerialName("SessionError")
+    data class SessionError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionGetStateErrorSessionErrorKind,
+    ) : SessionGetStateError
+}
+
+@Serializable
+enum class SessionResolveAccountSwitchPayloadDecision {
+    @SerialName("cancel")
+    Cancel,
+    @SerialName("erase")
+    Erase,
+    @SerialName("keep")
+    Keep,
+}
+
+@Serializable
+data class SessionResolveAccountSwitchPayload(
+    @SerialName("decision")
+    val decision: github.realtvop.aonsoku.sdk.generated.SessionResolveAccountSwitchPayloadDecision,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
 sealed interface SessionResolveAccountSwitchError {
     @Serializable
     @SerialName("SessionError")
     data class SessionError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.SessionResolveAccountSwitchErrorSessionErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionGetStateErrorSessionErrorKind,
     ) : SessionResolveAccountSwitchError
 }
 
@@ -2521,7 +2532,7 @@ sealed interface SessionSignInError {
     @SerialName("SessionError")
     data class SessionError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.SessionResolveAccountSwitchErrorSessionErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionGetStateErrorSessionErrorKind,
     ) : SessionSignInError
     @Serializable
     @SerialName("SubsonicError")
@@ -2542,7 +2553,7 @@ sealed interface SessionSignOutError {
     @SerialName("SessionError")
     data class SessionError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.SessionResolveAccountSwitchErrorSessionErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionGetStateErrorSessionErrorKind,
     ) : SessionSignOutError
 }
 
@@ -2559,8 +2570,19 @@ sealed interface SessionUpdateFallbackUrlError {
     @SerialName("SessionError")
     data class SessionError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.SessionResolveAccountSwitchErrorSessionErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionGetStateErrorSessionErrorKind,
     ) : SessionUpdateFallbackUrlError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SessionWatchStateError {
+    @Serializable
+    @SerialName("SessionError")
+    data class SessionError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionGetStateErrorSessionErrorKind,
+    ) : SessionWatchStateError
 }
 
 @Serializable
@@ -3241,6 +3263,18 @@ class QueueUpdateContextQueueErrorException(val error: QueueUpdateContextQueueEr
     }
 }
 
+@Serializable(with = SessionGetStateErrorException.Serializer::class)
+class SessionGetStateErrorException(val error: SessionGetStateError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SessionGetStateErrorException> {
+        private val delegate = SessionGetStateError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SessionGetStateErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SessionGetStateErrorException =
+            SessionGetStateErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = SessionResolveAccountSwitchErrorException.Serializer::class)
 class SessionResolveAccountSwitchErrorException(val error: SessionResolveAccountSwitchError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<SessionResolveAccountSwitchErrorException> {
@@ -3286,6 +3320,18 @@ class SessionUpdateFallbackUrlErrorException(val error: SessionUpdateFallbackUrl
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): SessionUpdateFallbackUrlErrorException =
             SessionUpdateFallbackUrlErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SessionWatchStateErrorException.Serializer::class)
+class SessionWatchStateErrorException(val error: SessionWatchStateError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SessionWatchStateErrorException> {
+        private val delegate = SessionWatchStateError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SessionWatchStateErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SessionWatchStateErrorException =
+            SessionWatchStateErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 

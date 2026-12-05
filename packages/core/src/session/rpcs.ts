@@ -10,8 +10,12 @@ import {
 import { SessionScope } from "./session-scope.ts";
 
 export const SessionRpcs = RpcGroup.make(
-  Rpc.make("Session.getState", { success: SessionState }),
-  Rpc.make("Session.watchState", { success: SessionState, stream: true }),
+  Rpc.make("Session.getState", { success: SessionState, error: SessionError }),
+  Rpc.make("Session.watchState", {
+    success: SessionState,
+    error: SessionError,
+    stream: true,
+  }),
   Rpc.make("Session.signIn", {
     payload: SignInInput,
     success: SessionState,

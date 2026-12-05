@@ -47,7 +47,7 @@ final class CoreBridgeTests: XCTestCase {
         let initial = try await bridge.client.library.querySongs(.init())
         XCTAssertEqual(initial, [])
         _ = try await host.sqlExecute(.init(
-            params: [.text(value: "track"), .text(value: "Stars 🌟"), .int(value: 42)],
+            params: [.text(value: "track"), .text(value: "Stars 🌟"), .int(value: "42")],
             sql: "INSERT INTO songs(id, title, duration) VALUES (?, ?, ?)"
         ))
         let songs = try await bridge.client.library.querySongs(.init(search: "Stars"))
@@ -70,13 +70,13 @@ final class CoreBridgeTests: XCTestCase {
         ))
         XCTAssertEqual(create, .init(lastInsertRowId: nil, rowsAffected: 0))
         let values: [SqlValue] = [
-            .rpcNull, .int(value: 4_294_967_297), .real(value: 1.25),
-            .text(value: "'; DROP TABLE typed; --"), .blobBase64(value: "AAH+/w=="),
+            .rpcNull, .int(value: "4294967297"), .real(value: 1.25),
+            .text(value: "a\u{0000}b"), .blobBase64(value: "AAH+/w=="),
         ]
         let insert = SqlStatement(params: values, sql: "INSERT INTO typed(n,i,r,t,b) VALUES (?, ?, ?, ?, ?)")
         let inserted = try await adapter.sqlExecute(insert)
-        XCTAssertEqual(inserted, .init(lastInsertRowId: 1, rowsAffected: 1))
-        let update = try await adapter.sqlExecute(.init(params: [.int(value: 1)], sql: "UPDATE typed SET n = NULL WHERE id = ?"))
+        XCTAssertEqual(inserted, .init(lastInsertRowId: "1", rowsAffected: 1))
+        let update = try await adapter.sqlExecute(.init(params: [.int(value: "1")], sql: "UPDATE typed SET n = NULL WHERE id = ?"))
         XCTAssertEqual(update, .init(lastInsertRowId: nil, rowsAffected: 1))
 
         do {
@@ -87,6 +87,14 @@ final class CoreBridgeTests: XCTestCase {
         } catch let error as HostSqlTransactionError {
             XCTAssertEqual(error, .hostError(kind: .other))
         }
+        for control in ["; /* statement */ COMMIT", "-- comment\nEND", "SAVEPOINT x", "ROLLBACK"] {
+            do {
+                _ = try await adapter.sqlTransaction(.init(statements: [insert, .init(params: [], sql: control)]))
+                XCTFail("Expected a transaction control error")
+            } catch let error as HostSqlTransactionError {
+                XCTAssertEqual(error, .hostError(kind: .other))
+            }
+        }
         let result = try await adapter.sqlQuery(.init(
             params: [.blobBase64(value: "AAH+/w==")], sql: "SELECT n,i,r,t,b FROM typed WHERE b = ?"
         ))
@@ -94,6 +102,13 @@ final class CoreBridgeTests: XCTestCase {
         XCTAssertEqual(result.rows, [values])
         let empty = try await adapter.sqlQuery(.init(params: [], sql: "SELECT t,b FROM typed WHERE 0"))
         XCTAssertEqual(empty, .init(columns: ["t", "b"], rows: []))
+        for integer in [String(Int64.min), String(Int64.max)] {
+            let values: [SqlValue] = [.int(value: integer)]
+            let result = try await adapter.sqlExecute(.init(params: values, sql: "INSERT INTO typed(id) VALUES (?)"))
+            XCTAssertEqual(result.lastInsertRowId, integer)
+            let selected = try await adapter.sqlQuery(.init(params: values, sql: "SELECT id FROM typed WHERE id = ?"))
+            XCTAssertEqual(selected.rows, [values])
+        }
     }
 
     func testSecureStorageAndHttpWireEncoding() async throws {
@@ -130,6 +145,14 @@ final class CoreBridgeTests: XCTestCase {
         let host = TestCoreHost()
         let bridge = try AppServices.makeCoreBridge(host: host)
         defer { withExtendedLifetime(bridge) {} }
+
+        await host.setSecureReadFailure(true)
+        do {
+            _ = try await bridge.client.session.getState()
+            XCTFail("Expected a typed secure storage error")
+        } catch let error as SessionGetStateError {
+            XCTAssertEqual(error, .sessionError(kind: .storage))
+        }
 
         let track = QueueSong(
             album: "Album", artist: "Artist", duration: 4, id: "track",
@@ -169,6 +192,9 @@ final class CoreBridgeTests: XCTestCase {
         let writes = await host.writes
         XCTAssertEqual(writes.count, 1)
         XCTAssertEqual(writes.first?.text.value, "[00:01.00]From host")
+        await host.setSecureReadFailure(false)
+        let recovered = try await bridge.client.session.getState()
+        XCTAssertEqual(recovered, .signedOut)
     }
 }
 
@@ -178,7 +204,12 @@ private actor TestCoreHost: CoreRuntimeBridge.HostServices {
 
     func downloadToFile(_ payload: HostDownloadRequest, emit: @escaping @Sendable ([HostDownloadEvent]) async throws -> Void) async throws { throw HostDownloadToFileError.hostError(kind: .other) }
     func secureDelete(_ payload: HostSecureDeletePayload) async throws { throw HostSecureDeleteError.hostError(kind: .other) }
-    func secureGet(_ payload: HostSecureGetPayload) async throws -> String? { nil }
+    private var secureReadFailure = false
+    func setSecureReadFailure(_ enabled: Bool) { secureReadFailure = enabled }
+    func secureGet(_ payload: HostSecureGetPayload) async throws -> String? {
+        if secureReadFailure { throw HostSecureGetError.hostError(kind: .other) }
+        return nil
+    }
     func secureSet(_ payload: HostSecureSetPayload) async throws { throw HostSecureSetError.hostError(kind: .other) }
     func sqlExecute(_ payload: SqlStatement) async throws -> SqlExecuteResult { throw HostSqlExecuteError.hostError(kind: .other) }
     func sqlQuery(_ payload: SqlStatement) async throws -> SqlQueryResult { throw HostSqlQueryError.hostError(kind: .other) }

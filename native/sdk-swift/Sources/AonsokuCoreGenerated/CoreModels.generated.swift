@@ -5893,6 +5893,49 @@ public enum QueueUpdateContextQueueError: Error, Codable, Sendable, Equatable {
     }
 }
 
+public enum SessionGetStateErrorSessionErrorKind: String, Codable, Sendable, Equatable {
+    case accountDataEraseFailed = "accountDataEraseFailed"
+    case decisionPending = "decisionPending"
+    case invalidAccount = "invalidAccount"
+    case invalidServerUrl = "invalidServerUrl"
+    case libraryBelongsToAnotherAccount = "libraryBelongsToAnotherAccount"
+    case notSignedIn = "notSignedIn"
+    case storage = "storage"
+}
+
+public enum SessionGetStateError: Error, Codable, Sendable, Equatable {
+    case sessionError(kind: SessionGetStateErrorSessionErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "SessionError":
+            self = .sessionError(
+                kind: try container.decode(SessionGetStateErrorSessionErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .sessionError(value0):
+            try container.encode("SessionError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
 public enum SessionResolveAccountSwitchPayloadDecision: String, Codable, Sendable, Equatable {
     case cancel = "cancel"
     case erase = "erase"
@@ -5921,18 +5964,8 @@ public struct SessionResolveAccountSwitchPayload: Codable, Sendable, Equatable {
     }
 }
 
-public enum SessionResolveAccountSwitchErrorSessionErrorKind: String, Codable, Sendable, Equatable {
-    case accountDataEraseFailed = "accountDataEraseFailed"
-    case decisionPending = "decisionPending"
-    case invalidAccount = "invalidAccount"
-    case invalidServerUrl = "invalidServerUrl"
-    case libraryBelongsToAnotherAccount = "libraryBelongsToAnotherAccount"
-    case notSignedIn = "notSignedIn"
-    case storage = "storage"
-}
-
 public enum SessionResolveAccountSwitchError: Error, Codable, Sendable, Equatable {
-    case sessionError(kind: SessionResolveAccountSwitchErrorSessionErrorKind)
+    case sessionError(kind: SessionGetStateErrorSessionErrorKind)
 
     private enum CodingKeys: String, CodingKey {
         case tag = "_tag"
@@ -5945,7 +5978,7 @@ public enum SessionResolveAccountSwitchError: Error, Codable, Sendable, Equatabl
         switch tag {
         case "SessionError":
             self = .sessionError(
-                kind: try container.decode(SessionResolveAccountSwitchErrorSessionErrorKind.self, forKey: .field0)
+                kind: try container.decode(SessionGetStateErrorSessionErrorKind.self, forKey: .field0)
             )
         default:
             throw DecodingError.dataCorruptedError(
@@ -5965,7 +5998,7 @@ public enum SessionResolveAccountSwitchError: Error, Codable, Sendable, Equatabl
 }
 
 public enum SessionSignInError: Error, Codable, Sendable, Equatable {
-    case sessionError(kind: SessionResolveAccountSwitchErrorSessionErrorKind)
+    case sessionError(kind: SessionGetStateErrorSessionErrorKind)
     case subsonicError(code: Int64? = nil, kind: LibraryCreatePlaylistErrorSubsonicErrorKind, protocolVersion: String? = nil)
 
     private enum CodingKeys: String, CodingKey {
@@ -5981,7 +6014,7 @@ public enum SessionSignInError: Error, Codable, Sendable, Equatable {
         switch tag {
         case "SessionError":
             self = .sessionError(
-                kind: try container.decode(SessionResolveAccountSwitchErrorSessionErrorKind.self, forKey: .field0)
+                kind: try container.decode(SessionGetStateErrorSessionErrorKind.self, forKey: .field0)
             )
         case "SubsonicError":
             self = .subsonicError(
@@ -6012,7 +6045,7 @@ public enum SessionSignInError: Error, Codable, Sendable, Equatable {
 }
 
 public enum SessionSignOutError: Error, Codable, Sendable, Equatable {
-    case sessionError(kind: SessionResolveAccountSwitchErrorSessionErrorKind)
+    case sessionError(kind: SessionGetStateErrorSessionErrorKind)
 
     private enum CodingKeys: String, CodingKey {
         case tag = "_tag"
@@ -6025,7 +6058,7 @@ public enum SessionSignOutError: Error, Codable, Sendable, Equatable {
         switch tag {
         case "SessionError":
             self = .sessionError(
-                kind: try container.decode(SessionResolveAccountSwitchErrorSessionErrorKind.self, forKey: .field0)
+                kind: try container.decode(SessionGetStateErrorSessionErrorKind.self, forKey: .field0)
             )
         default:
             throw DecodingError.dataCorruptedError(
@@ -6067,7 +6100,7 @@ public struct SessionUpdateFallbackUrlPayload: Codable, Sendable, Equatable {
 }
 
 public enum SessionUpdateFallbackUrlError: Error, Codable, Sendable, Equatable {
-    case sessionError(kind: SessionResolveAccountSwitchErrorSessionErrorKind)
+    case sessionError(kind: SessionGetStateErrorSessionErrorKind)
 
     private enum CodingKeys: String, CodingKey {
         case tag = "_tag"
@@ -6080,7 +6113,40 @@ public enum SessionUpdateFallbackUrlError: Error, Codable, Sendable, Equatable {
         switch tag {
         case "SessionError":
             self = .sessionError(
-                kind: try container.decode(SessionResolveAccountSwitchErrorSessionErrorKind.self, forKey: .field0)
+                kind: try container.decode(SessionGetStateErrorSessionErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .sessionError(value0):
+            try container.encode("SessionError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum SessionWatchStateError: Error, Codable, Sendable, Equatable {
+    case sessionError(kind: SessionGetStateErrorSessionErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "SessionError":
+            self = .sessionError(
+                kind: try container.decode(SessionGetStateErrorSessionErrorKind.self, forKey: .field0)
             )
         default:
             throw DecodingError.dataCorruptedError(

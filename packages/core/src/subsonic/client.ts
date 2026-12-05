@@ -29,6 +29,7 @@ export function request(
   signed: Readonly<Record<string, string>>,
   query: Query,
   timeoutMs: number,
+  idempotent = true,
 ) {
   return Effect.try({
     try: () => {
@@ -50,6 +51,7 @@ export function request(
           headers: { Accept: "application/json" },
           body: null,
           timeoutMs,
+          idempotent,
         }),
       ).pipe(
         Effect.catch(({ kind }) => {

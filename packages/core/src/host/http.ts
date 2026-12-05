@@ -22,6 +22,7 @@ export const HostHttpRequest = Schema.Struct({
   headers: HostHeaders,
   body: Schema.NullOr(Schema.String),
   timeoutMs: Schema.Int,
+  idempotent: Schema.optional(Schema.Boolean),
 });
 export type HostHttpRequest = typeof HostHttpRequest.Type;
 

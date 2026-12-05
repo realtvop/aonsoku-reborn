@@ -74,9 +74,21 @@ export class HostSecureStorage extends Context.Service<
   }
 >()("@aonsoku/core/HostSecureStorage") {}
 
+// Swift and Kotlin verify the same canonical representation at the SQLite boundary.
+const sqlInt64Pattern = /^(?:0|-?[1-9][0-9]{0,18})$/;
+export function isSqlInt64(value: string): boolean {
+  if (!sqlInt64Pattern.test(value)) return false;
+  const negative = value.startsWith("-");
+  const digits = negative ? value.slice(1) : value;
+  return (
+    digits.length < 19 ||
+    digits <= (negative ? "9223372036854775808" : "9223372036854775807")
+  );
+}
+
 export const SqlValue = Schema.Union([
   Schema.TaggedStruct("null", {}),
-  Schema.TaggedStruct("int", { value: Schema.Int }),
+  Schema.TaggedStruct("int", { value: Schema.String }),
   Schema.TaggedStruct("real", { value: Schema.Finite }),
   Schema.TaggedStruct("text", { value: Schema.String }),
   Schema.TaggedStruct("blobBase64", { value: Schema.String }),
@@ -91,7 +103,7 @@ export type SqlStatement = typeof SqlStatement.Type;
 
 export const SqlExecuteResult = Schema.Struct({
   rowsAffected: Schema.Int,
-  lastInsertRowId: Schema.NullOr(Schema.Int),
+  lastInsertRowId: Schema.NullOr(Schema.String),
 });
 export type SqlExecuteResult = typeof SqlExecuteResult.Type;
 
@@ -167,6 +179,27 @@ function hostError(error: unknown): HostError {
   return error instanceof HostError ? error : new HostError({ kind: "other" });
 }
 
+function validateSql<A>(
+  value: A,
+  valid: (value: A) => boolean,
+): Effect.Effect<A, HostError> {
+  return valid(value)
+    ? Effect.succeed(value)
+    : Effect.fail(new HostError({ kind: "other" }));
+}
+
+function validSqlValue(value: SqlValue) {
+  return value._tag !== "int" || isSqlInt64(value.value);
+}
+
+function validSqlStatement(statement: SqlStatement) {
+  return statement.params.every(validSqlValue);
+}
+
+function validExecuteResult(result: SqlExecuteResult) {
+  return result.lastInsertRowId === null || isSqlInt64(result.lastInsertRowId);
+}
+
 // The core endpoint of the duplex protocol supplies the channel 1 client.
 export const layerCoreHostBridge = Layer.effectContext(
   Effect.gen(function* () {
@@ -195,13 +228,32 @@ export const layerCoreHostBridge = Layer.effectContext(
       }),
       Context.add(HostSql, {
         execute: (statement) =>
-          Effect.mapError(host["Host.sqlExecute"](statement), hostError),
+          validateSql(statement, validSqlStatement).pipe(
+            Effect.flatMap(host["Host.sqlExecute"]),
+            Effect.flatMap((result) => validateSql(result, validExecuteResult)),
+            Effect.mapError(hostError),
+          ),
         query: (statement) =>
-          Effect.mapError(host["Host.sqlQuery"](statement), hostError),
+          validateSql(statement, validSqlStatement).pipe(
+            Effect.flatMap(host["Host.sqlQuery"]),
+            Effect.flatMap((result) =>
+              validateSql(result, ({ rows }) =>
+                rows.every((row) => row.every(validSqlValue)),
+              ),
+            ),
+            Effect.mapError(hostError),
+          ),
         withTransaction: (statements) =>
-          Effect.mapError(
-            host["Host.sqlTransaction"]({ statements }),
-            hostError,
+          validateSql(statements, (batch) =>
+            batch.every(validSqlStatement),
+          ).pipe(
+            Effect.flatMap((batch) =>
+              host["Host.sqlTransaction"]({ statements: batch }),
+            ),
+            Effect.flatMap((results) =>
+              validateSql(results, (batch) => batch.every(validExecuteResult)),
+            ),
+            Effect.mapError(hostError),
           ),
       }),
     );

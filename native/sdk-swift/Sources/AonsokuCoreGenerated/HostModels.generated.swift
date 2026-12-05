@@ -50,13 +50,15 @@ public enum HostDownloadEvent: Codable, Sendable, Equatable {
 public struct HostHttpRequest: Codable, Sendable, Equatable {
     public let body: String?
     public let headers: [String: String]
+    public let idempotent: Bool?
     public let method: String
     public let timeoutMs: Int64
     public let url: String
 
-    public init(body: String?, headers: [String: String], method: String, timeoutMs: Int64, url: String) {
+    public init(body: String?, headers: [String: String], idempotent: Bool? = nil, method: String, timeoutMs: Int64, url: String) {
         self.body = body
         self.headers = headers
+        self.idempotent = idempotent
         self.method = method
         self.timeoutMs = timeoutMs
         self.url = url
@@ -65,27 +67,30 @@ public struct HostHttpRequest: Codable, Sendable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case field0 = "body"
         case field1 = "headers"
-        case field2 = "method"
-        case field3 = "timeoutMs"
-        case field4 = "url"
+        case field2 = "idempotent"
+        case field3 = "method"
+        case field4 = "timeoutMs"
+        case field5 = "url"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.body = try container.decode(String?.self, forKey: .field0)
         self.headers = try container.decode([String: String].self, forKey: .field1)
-        self.method = try container.decode(String.self, forKey: .field2)
-        self.timeoutMs = try container.decode(Int64.self, forKey: .field3)
-        self.url = try container.decode(String.self, forKey: .field4)
+        self.idempotent = try container.decodeIfPresent(Bool.self, forKey: .field2)
+        self.method = try container.decode(String.self, forKey: .field3)
+        self.timeoutMs = try container.decode(Int64.self, forKey: .field4)
+        self.url = try container.decode(String.self, forKey: .field5)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(self.body, forKey: .field0)
         try container.encode(self.headers, forKey: .field1)
-        try container.encode(self.method, forKey: .field2)
-        try container.encode(self.timeoutMs, forKey: .field3)
-        try container.encode(self.url, forKey: .field4)
+        try container.encodeIfPresent(self.idempotent, forKey: .field2)
+        try container.encode(self.method, forKey: .field3)
+        try container.encode(self.timeoutMs, forKey: .field4)
+        try container.encode(self.url, forKey: .field5)
     }
 }
 
@@ -247,10 +252,10 @@ public struct HostWebSocketRequest: Codable, Sendable, Equatable {
 }
 
 public struct SqlExecuteResult: Codable, Sendable, Equatable {
-    public let lastInsertRowId: Int64?
+    public let lastInsertRowId: String?
     public let rowsAffected: Int64
 
-    public init(lastInsertRowId: Int64?, rowsAffected: Int64) {
+    public init(lastInsertRowId: String?, rowsAffected: Int64) {
         self.lastInsertRowId = lastInsertRowId
         self.rowsAffected = rowsAffected
     }
@@ -262,7 +267,7 @@ public struct SqlExecuteResult: Codable, Sendable, Equatable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.lastInsertRowId = try container.decode(Int64?.self, forKey: .field0)
+        self.lastInsertRowId = try container.decode(String?.self, forKey: .field0)
         self.rowsAffected = try container.decode(Int64.self, forKey: .field1)
     }
 
@@ -275,7 +280,7 @@ public struct SqlExecuteResult: Codable, Sendable, Equatable {
 
 public enum SqlValue: Codable, Sendable, Equatable {
     case rpcNull
-    case int(value: Int64)
+    case int(value: String)
     case real(value: Double)
     case text(value: String)
     case blobBase64(value: String)
@@ -293,7 +298,7 @@ public enum SqlValue: Codable, Sendable, Equatable {
             self = .rpcNull
         case "int":
             self = .int(
-                value: try container.decode(Int64.self, forKey: .field0)
+                value: try container.decode(String.self, forKey: .field0)
             )
         case "real":
             self = .real(
