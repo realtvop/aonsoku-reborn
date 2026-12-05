@@ -6,6 +6,7 @@ import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
 import github.realtvop.aonsoku.sdk.generated.HostLyricsService
 import github.realtvop.aonsoku.sdk.generated.HostRpcDispatcher
 import github.realtvop.aonsoku.sdk.generated.HostService
+import github.realtvop.aonsoku.sdk.generated.UnconfiguredPhase3Ports
 import github.realtvop.aonsoku.sdk.quickjs.QuickJSHost
 import github.realtvop.aonsoku.sdk.rpc.EffectRpcSdk
 import github.realtvop.aonsoku.sdk.rpc.RpcFrameTransport
@@ -37,7 +38,10 @@ internal class CoreRuntimeBridge private constructor(
     val client = CoreRpcClient(sdk.client)
 
     init {
-        HostRpcDispatcher.register(sdk.host, host, hostLyrics)
+        val ports = UnconfiguredPhase3Ports
+        HostRpcDispatcher.register(
+            sdk.host, host, ports.audioPlayer, ports.fileSystem, ports.lifecycle, hostLyrics, ports.systemMedia,
+        )
     }
 
     @Synchronized

@@ -16,6 +16,31 @@ public protocol HostService: Sendable {
     func wsSend(_ payload: HostWsSendPayload) async throws -> Void
 }
 
+public protocol HostAudioPlayerService: Sendable {
+    func events(emit: @escaping @Sendable ([HostAudioPlayerEvent]) async throws -> Void) async throws
+    func load(_ payload: HostAudioLoadRequest) async throws -> Void
+    func pause() async throws -> Void
+    func play() async throws -> Void
+    func preloadNext(_ payload: HostAudioSource) async throws -> Void
+    func seek(_ payload: HostAudioSeekRequest) async throws -> Void
+    func setGain(_ payload: HostAudioGainRequest) async throws -> Void
+    func stop() async throws -> Void
+}
+
+public protocol HostFileSystemService: Sendable {
+    func atomicMove(_ payload: HostFileTransferRequest) async throws -> Void
+    func copyFile(_ payload: HostFileTransferRequest) async throws -> Void
+    func delete(_ payload: HostFileDeleteRequest) async throws -> Void
+    func exists(_ payload: HostFilePath) async throws -> Bool
+    func freeBytes(_ payload: HostFilePath) async throws -> String
+    func stat(_ payload: HostFilePath) async throws -> HostFileStat
+    func storagePaths() async throws -> HostStoragePaths
+}
+
+public protocol HostLifecycleService: Sendable {
+    func events(emit: @escaping @Sendable ([HostLifecycleEvent]) async throws -> Void) async throws
+}
+
 public protocol HostLyricsService: Sendable {
     func clearSongData(_ payload: HostLyricsClearSongDataPayload) async throws -> Void
     func getCachedText(_ payload: HostLyricsGetCachedTextPayload) async throws -> HostLyricsGetCachedTextSuccess?
@@ -26,11 +51,21 @@ public protocol HostLyricsService: Sendable {
     func saveStructured(_ payload: HostLyricsSaveStructuredPayload) async throws -> Void
 }
 
+public protocol HostSystemMediaService: Sendable {
+    func clear() async throws -> Void
+    func commands(emit: @escaping @Sendable ([HostSystemMediaCommand]) async throws -> Void) async throws
+    func publishNowPlaying(_ payload: HostNowPlayingInfo) async throws -> Void
+}
+
 public enum HostRpcDispatcher {
     public static func register(
         on server: HostRpcServer,
         host serviceHostService: any HostService,
-        hostLyrics serviceHostLyricsService: any HostLyricsService
+        hostAudioPlayer serviceHostAudioPlayerService: any HostAudioPlayerService,
+        hostFileSystem serviceHostFileSystemService: any HostFileSystemService,
+        hostLifecycle serviceHostLifecycleService: any HostLifecycleService,
+        hostLyrics serviceHostLyricsService: any HostLyricsService,
+        hostSystemMedia serviceHostSystemMediaService: any HostSystemMediaService
     ) {
         server.registerStream(
             tag: "Host.downloadToFile",
@@ -113,6 +148,128 @@ public enum HostRpcDispatcher {
             try await serviceHostService.wsSend(payload)
             return RpcVoid()
         }
+        server.registerStream(
+            tag: "HostAudioPlayer.events",
+            payloadType: RpcVoid.self,
+            errorType: HostAudioPlayerEventsError.self
+        ) { _, emit in
+            try await serviceHostAudioPlayerService.events(emit: emit)
+        }
+        server.registerUnary(
+            tag: "HostAudioPlayer.load",
+            payloadType: HostAudioLoadRequest.self,
+            errorType: HostAudioPlayerLoadError.self
+        ) { payload in
+            try await serviceHostAudioPlayerService.load(payload)
+            return RpcVoid()
+        }
+        server.registerUnary(
+            tag: "HostAudioPlayer.pause",
+            payloadType: RpcVoid.self,
+            errorType: HostAudioPlayerPauseError.self
+        ) { _ in
+            try await serviceHostAudioPlayerService.pause()
+            return RpcVoid()
+        }
+        server.registerUnary(
+            tag: "HostAudioPlayer.play",
+            payloadType: RpcVoid.self,
+            errorType: HostAudioPlayerPlayError.self
+        ) { _ in
+            try await serviceHostAudioPlayerService.play()
+            return RpcVoid()
+        }
+        server.registerUnary(
+            tag: "HostAudioPlayer.preloadNext",
+            payloadType: HostAudioSource.self,
+            errorType: HostAudioPlayerPreloadNextError.self
+        ) { payload in
+            try await serviceHostAudioPlayerService.preloadNext(payload)
+            return RpcVoid()
+        }
+        server.registerUnary(
+            tag: "HostAudioPlayer.seek",
+            payloadType: HostAudioSeekRequest.self,
+            errorType: HostAudioPlayerSeekError.self
+        ) { payload in
+            try await serviceHostAudioPlayerService.seek(payload)
+            return RpcVoid()
+        }
+        server.registerUnary(
+            tag: "HostAudioPlayer.setGain",
+            payloadType: HostAudioGainRequest.self,
+            errorType: HostAudioPlayerSetGainError.self
+        ) { payload in
+            try await serviceHostAudioPlayerService.setGain(payload)
+            return RpcVoid()
+        }
+        server.registerUnary(
+            tag: "HostAudioPlayer.stop",
+            payloadType: RpcVoid.self,
+            errorType: HostAudioPlayerStopError.self
+        ) { _ in
+            try await serviceHostAudioPlayerService.stop()
+            return RpcVoid()
+        }
+        server.registerUnary(
+            tag: "HostFileSystem.atomicMove",
+            payloadType: HostFileTransferRequest.self,
+            errorType: HostFileSystemAtomicMoveError.self
+        ) { payload in
+            try await serviceHostFileSystemService.atomicMove(payload)
+            return RpcVoid()
+        }
+        server.registerUnary(
+            tag: "HostFileSystem.copyFile",
+            payloadType: HostFileTransferRequest.self,
+            errorType: HostFileSystemCopyFileError.self
+        ) { payload in
+            try await serviceHostFileSystemService.copyFile(payload)
+            return RpcVoid()
+        }
+        server.registerUnary(
+            tag: "HostFileSystem.delete",
+            payloadType: HostFileDeleteRequest.self,
+            errorType: HostFileSystemDeleteError.self
+        ) { payload in
+            try await serviceHostFileSystemService.delete(payload)
+            return RpcVoid()
+        }
+        server.registerUnary(
+            tag: "HostFileSystem.exists",
+            payloadType: HostFilePath.self,
+            errorType: HostFileSystemExistsError.self
+        ) { payload in
+            return try await serviceHostFileSystemService.exists(payload)
+        }
+        server.registerUnary(
+            tag: "HostFileSystem.freeBytes",
+            payloadType: HostFilePath.self,
+            errorType: HostFileSystemFreeBytesError.self
+        ) { payload in
+            return try await serviceHostFileSystemService.freeBytes(payload)
+        }
+        server.registerUnary(
+            tag: "HostFileSystem.stat",
+            payloadType: HostFilePath.self,
+            errorType: HostFileSystemStatError.self
+        ) { payload in
+            return try await serviceHostFileSystemService.stat(payload)
+        }
+        server.registerUnary(
+            tag: "HostFileSystem.storagePaths",
+            payloadType: RpcVoid.self,
+            errorType: HostFileSystemStoragePathsError.self
+        ) { _ in
+            return try await serviceHostFileSystemService.storagePaths()
+        }
+        server.registerStream(
+            tag: "HostLifecycle.events",
+            payloadType: RpcVoid.self,
+            errorType: HostLifecycleEventsError.self
+        ) { _, emit in
+            try await serviceHostLifecycleService.events(emit: emit)
+        }
         server.registerUnary(
             tag: "HostLyrics.clearSongData",
             payloadType: HostLyricsClearSongDataPayload.self,
@@ -164,6 +321,29 @@ public enum HostRpcDispatcher {
             errorType: HostLyricsSaveStructuredError.self
         ) { payload in
             try await serviceHostLyricsService.saveStructured(payload)
+            return RpcVoid()
+        }
+        server.registerUnary(
+            tag: "HostSystemMedia.clear",
+            payloadType: RpcVoid.self,
+            errorType: HostSystemMediaClearError.self
+        ) { _ in
+            try await serviceHostSystemMediaService.clear()
+            return RpcVoid()
+        }
+        server.registerStream(
+            tag: "HostSystemMedia.commands",
+            payloadType: RpcVoid.self,
+            errorType: HostSystemMediaCommandsError.self
+        ) { _, emit in
+            try await serviceHostSystemMediaService.commands(emit: emit)
+        }
+        server.registerUnary(
+            tag: "HostSystemMedia.publishNowPlaying",
+            payloadType: HostNowPlayingInfo.self,
+            errorType: HostSystemMediaPublishNowPlayingError.self
+        ) { payload in
+            try await serviceHostSystemMediaService.publishNowPlaying(payload)
             return RpcVoid()
         }
     }

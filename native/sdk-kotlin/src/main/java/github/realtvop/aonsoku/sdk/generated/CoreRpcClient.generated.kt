@@ -13,6 +13,8 @@ class CoreRpcClient(client: EffectRpcClient) {
     val coordination = CoordinationClient(client)
     val library = LibraryClient(client)
     val lyrics = LyricsClient(client)
+    val offline = OfflineClient(client)
+    val playback = PlaybackClient(client)
     val queue = QueueClient(client)
     val session = SessionClient(client)
     val subsonic = SubsonicClient(client)
@@ -297,6 +299,264 @@ class LyricsClient(private val client: EffectRpcClient) {
             errorSerializer = LyricsSetChoiceErrorException.Serializer,
         )
     }
+
+}
+
+class OfflineClient(private val client: EffectRpcClient) {
+    suspend fun cancel(payload: OfflineCancelPayload): Unit {
+        client.callUnary(
+            tag = "Offline.cancel",
+            payload = payload,
+            payloadSerializer = OfflineCancelPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = OfflineCancelErrorException.Serializer,
+        )
+    }
+
+    suspend fun cancelAll(): Unit {
+        client.callUnary(
+            tag = "Offline.cancelAll",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = OfflineCancelAllErrorException.Serializer,
+        )
+    }
+
+    suspend fun clearCache(): Unit {
+        client.callUnary(
+            tag = "Offline.clearCache",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = OfflineClearCacheErrorException.Serializer,
+        )
+    }
+
+    suspend fun enqueue(payload: OfflineEnqueueRequest): OfflineDownloadEntry =
+        client.callUnary(
+            tag = "Offline.enqueue",
+            payload = payload,
+            payloadSerializer = OfflineEnqueueRequest.serializer(),
+            successSerializer = OfflineDownloadEntry.serializer(),
+            errorSerializer = OfflineEnqueueErrorException.Serializer,
+        )
+
+    suspend fun evict(payload: OfflineEvictPayload): Unit {
+        client.callUnary(
+            tag = "Offline.evict",
+            payload = payload,
+            payloadSerializer = OfflineEvictPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = OfflineEvictErrorException.Serializer,
+        )
+    }
+
+    suspend fun getCachedSong(payload: OfflineGetCachedSongPayload): CachedSongFile? =
+        client.callUnary(
+            tag = "Offline.getCachedSong",
+            payload = payload,
+            payloadSerializer = OfflineGetCachedSongPayload.serializer(),
+            successSerializer = CachedSongFile.serializer().nullable,
+            errorSerializer = OfflineGetCachedSongErrorException.Serializer,
+        )
+
+    suspend fun getState(): OfflineStateSnapshot =
+        client.callUnary(
+            tag = "Offline.getState",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = OfflineStateSnapshot.serializer(),
+            errorSerializer = OfflineGetStateErrorException.Serializer,
+        )
+
+    suspend fun setPolicy(payload: OfflinePolicy): Unit {
+        client.callUnary(
+            tag = "Offline.setPolicy",
+            payload = payload,
+            payloadSerializer = OfflinePolicy.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = OfflineSetPolicyErrorException.Serializer,
+        )
+    }
+
+    fun watchState(): Flow<OfflineStateSnapshot> =
+        client.callStream(
+            tag = "Offline.watchState",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            itemSerializer = OfflineStateSnapshot.serializer(),
+            errorSerializer = OfflineWatchStateErrorException.Serializer,
+        )
+
+}
+
+class PlaybackClient(private val client: EffectRpcClient) {
+    suspend fun applyHandoffSnapshot(payload: PlaybackApplyHandoffSnapshotPayload): Unit {
+        client.callUnary(
+            tag = "Playback.applyHandoffSnapshot",
+            payload = payload,
+            payloadSerializer = PlaybackApplyHandoffSnapshotPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = PlaybackApplyHandoffSnapshotErrorException.Serializer,
+        )
+    }
+
+    suspend fun clearSleepTimer(): Unit {
+        client.callUnary(
+            tag = "Playback.clearSleepTimer",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = PlaybackClearSleepTimerErrorException.Serializer,
+        )
+    }
+
+    suspend fun exportHandoffSnapshot(): PlaybackSnapshot? =
+        client.callUnary(
+            tag = "Playback.exportHandoffSnapshot",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = PlaybackSnapshot.serializer().nullable,
+            errorSerializer = PlaybackExportHandoffSnapshotErrorException.Serializer,
+        )
+
+    suspend fun getState(): PlaybackState =
+        client.callUnary(
+            tag = "Playback.getState",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = PlaybackState.serializer(),
+            errorSerializer = PlaybackGetStateErrorException.Serializer,
+        )
+
+    suspend fun next(): Unit {
+        client.callUnary(
+            tag = "Playback.next",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = PlaybackNextErrorException.Serializer,
+        )
+    }
+
+    suspend fun pause(): Unit {
+        client.callUnary(
+            tag = "Playback.pause",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = PlaybackPauseErrorException.Serializer,
+        )
+    }
+
+    suspend fun play(payload: PlaybackPlayPayload): Unit {
+        client.callUnary(
+            tag = "Playback.play",
+            payload = payload,
+            payloadSerializer = PlaybackPlayPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = PlaybackPlayErrorException.Serializer,
+        )
+    }
+
+    suspend fun playAtIndex(payload: PlaybackPlayAtIndexPayload): Unit {
+        client.callUnary(
+            tag = "Playback.playAtIndex",
+            payload = payload,
+            payloadSerializer = PlaybackPlayAtIndexPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = PlaybackPlayAtIndexErrorException.Serializer,
+        )
+    }
+
+    suspend fun previous(): Unit {
+        client.callUnary(
+            tag = "Playback.previous",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = PlaybackPreviousErrorException.Serializer,
+        )
+    }
+
+    suspend fun restorePersistedState(): PlaybackState =
+        client.callUnary(
+            tag = "Playback.restorePersistedState",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = PlaybackState.serializer(),
+            errorSerializer = PlaybackRestorePersistedStateErrorException.Serializer,
+        )
+
+    suspend fun seek(payload: PlaybackSeekPayload): Unit {
+        client.callUnary(
+            tag = "Playback.seek",
+            payload = payload,
+            payloadSerializer = PlaybackSeekPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = PlaybackSeekErrorException.Serializer,
+        )
+    }
+
+    suspend fun setReplayGainConfig(payload: ReplayGainSettings): Unit {
+        client.callUnary(
+            tag = "Playback.setReplayGainConfig",
+            payload = payload,
+            payloadSerializer = ReplayGainSettings.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = PlaybackSetReplayGainConfigErrorException.Serializer,
+        )
+    }
+
+    suspend fun setSleepTimer(payload: PlaybackSetSleepTimerPayload): Unit {
+        client.callUnary(
+            tag = "Playback.setSleepTimer",
+            payload = payload,
+            payloadSerializer = PlaybackSetSleepTimerPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = PlaybackSetSleepTimerErrorException.Serializer,
+        )
+    }
+
+    suspend fun setVolume(payload: PlaybackSetVolumePayload): Unit {
+        client.callUnary(
+            tag = "Playback.setVolume",
+            payload = payload,
+            payloadSerializer = PlaybackSetVolumePayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = PlaybackSetVolumeErrorException.Serializer,
+        )
+    }
+
+    suspend fun stop(): Unit {
+        client.callUnary(
+            tag = "Playback.stop",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = PlaybackStopErrorException.Serializer,
+        )
+    }
+
+    suspend fun togglePlayPause(): Unit {
+        client.callUnary(
+            tag = "Playback.togglePlayPause",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = PlaybackTogglePlayPauseErrorException.Serializer,
+        )
+    }
+
+    fun watchState(): Flow<PlaybackState> =
+        client.callStream(
+            tag = "Playback.watchState",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            itemSerializer = PlaybackState.serializer(),
+            errorSerializer = PlaybackWatchStateErrorException.Serializer,
+        )
 
 }
 

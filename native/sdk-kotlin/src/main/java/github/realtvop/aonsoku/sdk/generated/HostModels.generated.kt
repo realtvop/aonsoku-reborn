@@ -14,6 +14,128 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonClassDiscriminator
 
 @Serializable
+data class HostAudioGainRequest(
+    @SerialName("linearGain")
+    val linearGain: kotlin.Double,
+)
+
+@Serializable
+data class HostAudioSource(
+    @SerialName("headers")
+    val headers: kotlin.collections.Map<kotlin.String, kotlin.String>,
+    @SerialName("mimeType")
+    val mimeType: kotlin.String?,
+    @SerialName("songId")
+    val songId: kotlin.String,
+    @SerialName("urlOrPath")
+    val urlOrPath: kotlin.String,
+)
+
+@Serializable
+data class HostAudioLoadRequest(
+    @SerialName("autoplay")
+    val autoplay: kotlin.Boolean,
+    @SerialName("source")
+    val source: github.realtvop.aonsoku.sdk.generated.HostAudioSource,
+    @SerialName("startTimeSec")
+    val startTimeSec: kotlin.Double,
+)
+
+@Serializable
+enum class HostAudioPlaybackStatus {
+    @SerialName("buffering")
+    Buffering,
+    @SerialName("ended")
+    Ended,
+    @SerialName("failed")
+    Failed,
+    @SerialName("idle")
+    Idle,
+    @SerialName("loading")
+    Loading,
+    @SerialName("paused")
+    Paused,
+    @SerialName("playing")
+    Playing,
+}
+
+@Serializable
+data class HostPlaybackClockAnchor(
+    @SerialName("anchorMonotonicMs")
+    val anchorMonotonicMs: kotlin.String,
+    @SerialName("baseTimeSec")
+    val baseTimeSec: kotlin.Double,
+    @SerialName("isPlaying")
+    val isPlaying: kotlin.Boolean,
+    @SerialName("outputLatencyMs")
+    val outputLatencyMs: kotlin.Double,
+    @SerialName("rate")
+    val rate: kotlin.Double,
+)
+
+@Serializable
+enum class HostErrorKind {
+    @SerialName("approvalRequired")
+    ApprovalRequired,
+    @SerialName("cancelled")
+    Cancelled,
+    @SerialName("connection")
+    Connection,
+    @SerialName("loginRequired")
+    LoginRequired,
+    @SerialName("network")
+    Network,
+    @SerialName("other")
+    Other,
+    @SerialName("timeout")
+    Timeout,
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostAudioPlayerEvent {
+    @Serializable
+    @SerialName("stateChanged")
+    data class StateChanged(
+        @SerialName("durationSec")
+        val durationSec: kotlin.Double?,
+        @SerialName("status")
+        val status: github.realtvop.aonsoku.sdk.generated.HostAudioPlaybackStatus,
+    ) : HostAudioPlayerEvent
+    @Serializable
+    @SerialName("clockAnchor")
+    data class ClockAnchor(
+        @SerialName("anchor")
+        val anchor: github.realtvop.aonsoku.sdk.generated.HostPlaybackClockAnchor,
+    ) : HostAudioPlayerEvent
+    @Serializable
+    @SerialName("buffering")
+    data class Buffering(
+        @SerialName("bufferedSec")
+        val bufferedSec: kotlin.Double?,
+        @SerialName("isBuffering")
+        val isBuffering: kotlin.Boolean,
+    ) : HostAudioPlayerEvent
+    @Serializable
+    @SerialName("ended")
+    data object Ended : HostAudioPlayerEvent
+    @Serializable
+    @SerialName("error")
+    data class Error(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+        @SerialName("message")
+        val message: kotlin.String,
+    ) : HostAudioPlayerEvent
+}
+
+@Serializable
+data class HostAudioSeekRequest(
+    @SerialName("positionSec")
+    val positionSec: kotlin.Double,
+)
+
+@Serializable
 @JsonClassDiscriminator("_tag")
 sealed interface HostDownloadEvent {
     @Serializable
@@ -57,22 +179,38 @@ data class HostDownloadRequest(
 )
 
 @Serializable
-enum class HostErrorKind {
-    @SerialName("approvalRequired")
-    ApprovalRequired,
-    @SerialName("cancelled")
-    Cancelled,
-    @SerialName("connection")
-    Connection,
-    @SerialName("loginRequired")
-    LoginRequired,
-    @SerialName("network")
-    Network,
-    @SerialName("other")
-    Other,
-    @SerialName("timeout")
-    Timeout,
-}
+data class HostFileDeleteRequest(
+    @SerialName("path")
+    val path: kotlin.String,
+    @SerialName("recursive")
+    val recursive: kotlin.Boolean? = null,
+)
+
+@Serializable
+data class HostFilePath(
+    @SerialName("path")
+    val path: kotlin.String,
+)
+
+@Serializable
+data class HostFileStat(
+    @SerialName("exists")
+    val exists: kotlin.Boolean,
+    @SerialName("isDirectory")
+    val isDirectory: kotlin.Boolean,
+    @SerialName("modifiedAtMs")
+    val modifiedAtMs: kotlin.String?,
+    @SerialName("sizeBytes")
+    val sizeBytes: kotlin.String,
+)
+
+@Serializable
+data class HostFileTransferRequest(
+    @SerialName("fromPath")
+    val fromPath: kotlin.String,
+    @SerialName("toPath")
+    val toPath: kotlin.String,
+)
 
 @Serializable
 data class HostHttpResponse(
@@ -83,6 +221,134 @@ data class HostHttpResponse(
     @SerialName("status")
     val status: kotlin.Long,
 )
+
+@Serializable
+enum class HostInterruptionPhase {
+    @SerialName("began")
+    Began,
+    @SerialName("ended")
+    Ended,
+}
+
+@Serializable
+enum class HostLifecycleEventPowerEvent {
+    @SerialName("sleep")
+    Sleep,
+    @SerialName("wake")
+    Wake,
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostLifecycleEvent {
+    @Serializable
+    @SerialName("appState")
+    data class AppState(
+        @SerialName("foreground")
+        val foreground: kotlin.Boolean,
+    ) : HostLifecycleEvent
+    @Serializable
+    @SerialName("power")
+    data class Power(
+        @SerialName("event")
+        val event: github.realtvop.aonsoku.sdk.generated.HostLifecycleEventPowerEvent,
+    ) : HostLifecycleEvent
+    @Serializable
+    @SerialName("networkChanged")
+    data class NetworkChanged(
+        @SerialName("metered")
+        val metered: kotlin.Boolean,
+        @SerialName("online")
+        val online: kotlin.Boolean,
+    ) : HostLifecycleEvent
+    @Serializable
+    @SerialName("audioRouteChanged")
+    data class AudioRouteChanged(
+        @SerialName("outputUnavailable")
+        val outputUnavailable: kotlin.Boolean,
+    ) : HostLifecycleEvent
+    @Serializable
+    @SerialName("audioInterruption")
+    data class AudioInterruption(
+        @SerialName("phase")
+        val phase: github.realtvop.aonsoku.sdk.generated.HostInterruptionPhase,
+        @SerialName("shouldResume")
+        val shouldResume: kotlin.Boolean,
+    ) : HostLifecycleEvent
+}
+
+@Serializable
+data class HostNowPlayingInfo(
+    @SerialName("album")
+    val album: kotlin.String,
+    @SerialName("artist")
+    val artist: kotlin.String,
+    @SerialName("artworkUrl")
+    val artworkUrl: kotlin.String?,
+    @SerialName("canNext")
+    val canNext: kotlin.Boolean,
+    @SerialName("canPause")
+    val canPause: kotlin.Boolean,
+    @SerialName("canPlay")
+    val canPlay: kotlin.Boolean,
+    @SerialName("canPrevious")
+    val canPrevious: kotlin.Boolean,
+    @SerialName("canSeek")
+    val canSeek: kotlin.Boolean,
+    @SerialName("durationSec")
+    val durationSec: kotlin.Double,
+    @SerialName("isPlaying")
+    val isPlaying: kotlin.Boolean,
+    @SerialName("playbackRate")
+    val playbackRate: kotlin.Double,
+    @SerialName("positionSec")
+    val positionSec: kotlin.Double,
+    @SerialName("songId")
+    val songId: kotlin.String,
+    @SerialName("title")
+    val title: kotlin.String,
+)
+
+@Serializable
+data class HostStoragePaths(
+    @SerialName("cacheDir")
+    val cacheDir: kotlin.String,
+    @SerialName("databaseDir")
+    val databaseDir: kotlin.String,
+    @SerialName("downloadsDir")
+    val downloadsDir: kotlin.String,
+    @SerialName("tempDir")
+    val tempDir: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostSystemMediaCommand {
+    @Serializable
+    @SerialName("play")
+    data object Play : HostSystemMediaCommand
+    @Serializable
+    @SerialName("pause")
+    data object Pause : HostSystemMediaCommand
+    @Serializable
+    @SerialName("togglePlayPause")
+    data object TogglePlayPause : HostSystemMediaCommand
+    @Serializable
+    @SerialName("next")
+    data object Next : HostSystemMediaCommand
+    @Serializable
+    @SerialName("previous")
+    data object Previous : HostSystemMediaCommand
+    @Serializable
+    @SerialName("stop")
+    data object Stop : HostSystemMediaCommand
+    @Serializable
+    @SerialName("seek")
+    data class Seek(
+        @SerialName("positionSec")
+        val positionSec: kotlin.Double,
+    ) : HostSystemMediaCommand
+}
 
 @Serializable
 @JsonClassDiscriminator("_tag")
@@ -345,6 +611,182 @@ sealed interface HostWsSendError {
 }
 
 @Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostAudioPlayerEventsError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostAudioPlayerEventsError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostAudioPlayerLoadError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostAudioPlayerLoadError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostAudioPlayerPauseError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostAudioPlayerPauseError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostAudioPlayerPlayError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostAudioPlayerPlayError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostAudioPlayerPreloadNextError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostAudioPlayerPreloadNextError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostAudioPlayerSeekError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostAudioPlayerSeekError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostAudioPlayerSetGainError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostAudioPlayerSetGainError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostAudioPlayerStopError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostAudioPlayerStopError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostFileSystemAtomicMoveError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostFileSystemAtomicMoveError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostFileSystemCopyFileError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostFileSystemCopyFileError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostFileSystemDeleteError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostFileSystemDeleteError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostFileSystemExistsError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostFileSystemExistsError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostFileSystemFreeBytesError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostFileSystemFreeBytesError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostFileSystemStatError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostFileSystemStatError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostFileSystemStoragePathsError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostFileSystemStoragePathsError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostLifecycleEventsError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostLifecycleEventsError
+}
+
+@Serializable
 data class HostLyricsClearSongDataPayload(
     @SerialName("songId")
     val songId: kotlin.String,
@@ -517,6 +959,39 @@ sealed interface HostLyricsSaveStructuredError {
     ) : HostLyricsSaveStructuredError
 }
 
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostSystemMediaClearError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostSystemMediaClearError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostSystemMediaCommandsError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostSystemMediaCommandsError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostSystemMediaPublishNowPlayingError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostSystemMediaPublishNowPlayingError
+}
+
 
 @Serializable(with = HostDownloadToFileErrorException.Serializer::class)
 class HostDownloadToFileErrorException(val error: HostDownloadToFileError) : RuntimeException(error.toString()) {
@@ -650,6 +1125,198 @@ class HostWsSendErrorException(val error: HostWsSendError) : RuntimeException(er
     }
 }
 
+@Serializable(with = HostAudioPlayerEventsErrorException.Serializer::class)
+class HostAudioPlayerEventsErrorException(val error: HostAudioPlayerEventsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostAudioPlayerEventsErrorException> {
+        private val delegate = HostAudioPlayerEventsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostAudioPlayerEventsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostAudioPlayerEventsErrorException =
+            HostAudioPlayerEventsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostAudioPlayerLoadErrorException.Serializer::class)
+class HostAudioPlayerLoadErrorException(val error: HostAudioPlayerLoadError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostAudioPlayerLoadErrorException> {
+        private val delegate = HostAudioPlayerLoadError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostAudioPlayerLoadErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostAudioPlayerLoadErrorException =
+            HostAudioPlayerLoadErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostAudioPlayerPauseErrorException.Serializer::class)
+class HostAudioPlayerPauseErrorException(val error: HostAudioPlayerPauseError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostAudioPlayerPauseErrorException> {
+        private val delegate = HostAudioPlayerPauseError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostAudioPlayerPauseErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostAudioPlayerPauseErrorException =
+            HostAudioPlayerPauseErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostAudioPlayerPlayErrorException.Serializer::class)
+class HostAudioPlayerPlayErrorException(val error: HostAudioPlayerPlayError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostAudioPlayerPlayErrorException> {
+        private val delegate = HostAudioPlayerPlayError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostAudioPlayerPlayErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostAudioPlayerPlayErrorException =
+            HostAudioPlayerPlayErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostAudioPlayerPreloadNextErrorException.Serializer::class)
+class HostAudioPlayerPreloadNextErrorException(val error: HostAudioPlayerPreloadNextError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostAudioPlayerPreloadNextErrorException> {
+        private val delegate = HostAudioPlayerPreloadNextError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostAudioPlayerPreloadNextErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostAudioPlayerPreloadNextErrorException =
+            HostAudioPlayerPreloadNextErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostAudioPlayerSeekErrorException.Serializer::class)
+class HostAudioPlayerSeekErrorException(val error: HostAudioPlayerSeekError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostAudioPlayerSeekErrorException> {
+        private val delegate = HostAudioPlayerSeekError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostAudioPlayerSeekErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostAudioPlayerSeekErrorException =
+            HostAudioPlayerSeekErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostAudioPlayerSetGainErrorException.Serializer::class)
+class HostAudioPlayerSetGainErrorException(val error: HostAudioPlayerSetGainError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostAudioPlayerSetGainErrorException> {
+        private val delegate = HostAudioPlayerSetGainError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostAudioPlayerSetGainErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostAudioPlayerSetGainErrorException =
+            HostAudioPlayerSetGainErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostAudioPlayerStopErrorException.Serializer::class)
+class HostAudioPlayerStopErrorException(val error: HostAudioPlayerStopError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostAudioPlayerStopErrorException> {
+        private val delegate = HostAudioPlayerStopError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostAudioPlayerStopErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostAudioPlayerStopErrorException =
+            HostAudioPlayerStopErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostFileSystemAtomicMoveErrorException.Serializer::class)
+class HostFileSystemAtomicMoveErrorException(val error: HostFileSystemAtomicMoveError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostFileSystemAtomicMoveErrorException> {
+        private val delegate = HostFileSystemAtomicMoveError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostFileSystemAtomicMoveErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostFileSystemAtomicMoveErrorException =
+            HostFileSystemAtomicMoveErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostFileSystemCopyFileErrorException.Serializer::class)
+class HostFileSystemCopyFileErrorException(val error: HostFileSystemCopyFileError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostFileSystemCopyFileErrorException> {
+        private val delegate = HostFileSystemCopyFileError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostFileSystemCopyFileErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostFileSystemCopyFileErrorException =
+            HostFileSystemCopyFileErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostFileSystemDeleteErrorException.Serializer::class)
+class HostFileSystemDeleteErrorException(val error: HostFileSystemDeleteError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostFileSystemDeleteErrorException> {
+        private val delegate = HostFileSystemDeleteError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostFileSystemDeleteErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostFileSystemDeleteErrorException =
+            HostFileSystemDeleteErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostFileSystemExistsErrorException.Serializer::class)
+class HostFileSystemExistsErrorException(val error: HostFileSystemExistsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostFileSystemExistsErrorException> {
+        private val delegate = HostFileSystemExistsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostFileSystemExistsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostFileSystemExistsErrorException =
+            HostFileSystemExistsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostFileSystemFreeBytesErrorException.Serializer::class)
+class HostFileSystemFreeBytesErrorException(val error: HostFileSystemFreeBytesError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostFileSystemFreeBytesErrorException> {
+        private val delegate = HostFileSystemFreeBytesError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostFileSystemFreeBytesErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostFileSystemFreeBytesErrorException =
+            HostFileSystemFreeBytesErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostFileSystemStatErrorException.Serializer::class)
+class HostFileSystemStatErrorException(val error: HostFileSystemStatError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostFileSystemStatErrorException> {
+        private val delegate = HostFileSystemStatError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostFileSystemStatErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostFileSystemStatErrorException =
+            HostFileSystemStatErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostFileSystemStoragePathsErrorException.Serializer::class)
+class HostFileSystemStoragePathsErrorException(val error: HostFileSystemStoragePathsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostFileSystemStoragePathsErrorException> {
+        private val delegate = HostFileSystemStoragePathsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostFileSystemStoragePathsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostFileSystemStoragePathsErrorException =
+            HostFileSystemStoragePathsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostLifecycleEventsErrorException.Serializer::class)
+class HostLifecycleEventsErrorException(val error: HostLifecycleEventsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostLifecycleEventsErrorException> {
+        private val delegate = HostLifecycleEventsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostLifecycleEventsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostLifecycleEventsErrorException =
+            HostLifecycleEventsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = HostLyricsClearSongDataErrorException.Serializer::class)
 class HostLyricsClearSongDataErrorException(val error: HostLyricsClearSongDataError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<HostLyricsClearSongDataErrorException> {
@@ -731,5 +1398,41 @@ class HostLyricsSaveStructuredErrorException(val error: HostLyricsSaveStructured
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): HostLyricsSaveStructuredErrorException =
             HostLyricsSaveStructuredErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostSystemMediaClearErrorException.Serializer::class)
+class HostSystemMediaClearErrorException(val error: HostSystemMediaClearError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostSystemMediaClearErrorException> {
+        private val delegate = HostSystemMediaClearError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostSystemMediaClearErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostSystemMediaClearErrorException =
+            HostSystemMediaClearErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostSystemMediaCommandsErrorException.Serializer::class)
+class HostSystemMediaCommandsErrorException(val error: HostSystemMediaCommandsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostSystemMediaCommandsErrorException> {
+        private val delegate = HostSystemMediaCommandsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostSystemMediaCommandsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostSystemMediaCommandsErrorException =
+            HostSystemMediaCommandsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostSystemMediaPublishNowPlayingErrorException.Serializer::class)
+class HostSystemMediaPublishNowPlayingErrorException(val error: HostSystemMediaPublishNowPlayingError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostSystemMediaPublishNowPlayingErrorException> {
+        private val delegate = HostSystemMediaPublishNowPlayingError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostSystemMediaPublishNowPlayingErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostSystemMediaPublishNowPlayingErrorException =
+            HostSystemMediaPublishNowPlayingErrorException(decoder.decodeSerializableValue(delegate))
     }
 }

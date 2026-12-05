@@ -6,6 +6,8 @@ public struct CoreRpcClient: Sendable {
     public let coordination: CoordinationClient
     public let library: LibraryClient
     public let lyrics: LyricsClient
+    public let offline: OfflineClient
+    public let playback: PlaybackClient
     public let queue: QueueClient
     public let session: SessionClient
     public let subsonic: SubsonicClient
@@ -15,6 +17,8 @@ public struct CoreRpcClient: Sendable {
         self.coordination = CoordinationClient(client: client)
         self.library = LibraryClient(client: client)
         self.lyrics = LyricsClient(client: client)
+        self.offline = OfflineClient(client: client)
+        self.playback = PlaybackClient(client: client)
         self.queue = QueueClient(client: client)
         self.session = SessionClient(client: client)
         self.subsonic = SubsonicClient(client: client)
@@ -153,6 +157,122 @@ public struct LyricsClient: Sendable {
 
     public func setChoice(_ payload: LyricsSetChoicePayload) async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Lyrics.setChoice", payload: payload, errorType: LyricsSetChoiceError.self)
+    }
+}
+
+public struct OfflineClient: Sendable {
+    private let client: EffectRpcClient
+
+    public init(client: EffectRpcClient) { self.client = client }
+
+    public func cancel(_ payload: OfflineCancelPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Offline.cancel", payload: payload, errorType: OfflineCancelError.self)
+    }
+
+    public func cancelAll() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Offline.cancelAll", payload: RpcVoid(), errorType: OfflineCancelAllError.self)
+    }
+
+    public func clearCache() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Offline.clearCache", payload: RpcVoid(), errorType: OfflineClearCacheError.self)
+    }
+
+    public func enqueue(_ payload: OfflineEnqueueRequest) async throws -> OfflineDownloadEntry {
+        return try await client.callUnary(tag: "Offline.enqueue", payload: payload, errorType: OfflineEnqueueError.self)
+    }
+
+    public func evict(_ payload: OfflineEvictPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Offline.evict", payload: payload, errorType: OfflineEvictError.self)
+    }
+
+    public func getCachedSong(_ payload: OfflineGetCachedSongPayload) async throws -> CachedSongFile? {
+        return try await client.callUnary(tag: "Offline.getCachedSong", payload: payload, errorType: OfflineGetCachedSongError.self)
+    }
+
+    public func getState() async throws -> OfflineStateSnapshot {
+        return try await client.callUnary(tag: "Offline.getState", payload: RpcVoid(), errorType: OfflineGetStateError.self)
+    }
+
+    public func setPolicy(_ payload: OfflinePolicy) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Offline.setPolicy", payload: payload, errorType: OfflineSetPolicyError.self)
+    }
+
+    public func watchState() -> AsyncThrowingStream<OfflineStateSnapshot, Error> {
+        return client.callStream(tag: "Offline.watchState", payload: RpcVoid(), errorType: OfflineWatchStateError.self)
+    }
+}
+
+public struct PlaybackClient: Sendable {
+    private let client: EffectRpcClient
+
+    public init(client: EffectRpcClient) { self.client = client }
+
+    public func applyHandoffSnapshot(_ payload: PlaybackApplyHandoffSnapshotPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Playback.applyHandoffSnapshot", payload: payload, errorType: PlaybackApplyHandoffSnapshotError.self)
+    }
+
+    public func clearSleepTimer() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Playback.clearSleepTimer", payload: RpcVoid(), errorType: PlaybackClearSleepTimerError.self)
+    }
+
+    public func exportHandoffSnapshot() async throws -> PlaybackSnapshot? {
+        return try await client.callUnary(tag: "Playback.exportHandoffSnapshot", payload: RpcVoid(), errorType: PlaybackExportHandoffSnapshotError.self)
+    }
+
+    public func getState() async throws -> PlaybackState {
+        return try await client.callUnary(tag: "Playback.getState", payload: RpcVoid(), errorType: PlaybackGetStateError.self)
+    }
+
+    public func next() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Playback.next", payload: RpcVoid(), errorType: PlaybackNextError.self)
+    }
+
+    public func pause() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Playback.pause", payload: RpcVoid(), errorType: PlaybackPauseError.self)
+    }
+
+    public func play(_ payload: PlaybackPlayPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Playback.play", payload: payload, errorType: PlaybackPlayError.self)
+    }
+
+    public func playAtIndex(_ payload: PlaybackPlayAtIndexPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Playback.playAtIndex", payload: payload, errorType: PlaybackPlayAtIndexError.self)
+    }
+
+    public func previous() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Playback.previous", payload: RpcVoid(), errorType: PlaybackPreviousError.self)
+    }
+
+    public func restorePersistedState() async throws -> PlaybackState {
+        return try await client.callUnary(tag: "Playback.restorePersistedState", payload: RpcVoid(), errorType: PlaybackRestorePersistedStateError.self)
+    }
+
+    public func seek(_ payload: PlaybackSeekPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Playback.seek", payload: payload, errorType: PlaybackSeekError.self)
+    }
+
+    public func setReplayGainConfig(_ payload: ReplayGainSettings) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Playback.setReplayGainConfig", payload: payload, errorType: PlaybackSetReplayGainConfigError.self)
+    }
+
+    public func setSleepTimer(_ payload: PlaybackSetSleepTimerPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Playback.setSleepTimer", payload: payload, errorType: PlaybackSetSleepTimerError.self)
+    }
+
+    public func setVolume(_ payload: PlaybackSetVolumePayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Playback.setVolume", payload: payload, errorType: PlaybackSetVolumeError.self)
+    }
+
+    public func stop() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Playback.stop", payload: RpcVoid(), errorType: PlaybackStopError.self)
+    }
+
+    public func togglePlayPause() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Playback.togglePlayPause", payload: RpcVoid(), errorType: PlaybackTogglePlayPauseError.self)
+    }
+
+    public func watchState() -> AsyncThrowingStream<PlaybackState, Error> {
+        return client.callStream(tag: "Playback.watchState", payload: RpcVoid(), errorType: PlaybackWatchStateError.self)
     }
 }
 

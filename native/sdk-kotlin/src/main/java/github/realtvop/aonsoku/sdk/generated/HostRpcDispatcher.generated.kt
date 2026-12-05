@@ -22,6 +22,31 @@ interface HostService {
     suspend fun wsSend(payload: HostWsSendPayload): Unit
 }
 
+interface HostAudioPlayerService {
+    suspend fun events(emit: suspend (List<HostAudioPlayerEvent>) -> Unit): Unit
+    suspend fun load(payload: HostAudioLoadRequest): Unit
+    suspend fun pause(): Unit
+    suspend fun play(): Unit
+    suspend fun preloadNext(payload: HostAudioSource): Unit
+    suspend fun seek(payload: HostAudioSeekRequest): Unit
+    suspend fun setGain(payload: HostAudioGainRequest): Unit
+    suspend fun stop(): Unit
+}
+
+interface HostFileSystemService {
+    suspend fun atomicMove(payload: HostFileTransferRequest): Unit
+    suspend fun copyFile(payload: HostFileTransferRequest): Unit
+    suspend fun delete(payload: HostFileDeleteRequest): Unit
+    suspend fun exists(payload: HostFilePath): Boolean
+    suspend fun freeBytes(payload: HostFilePath): String
+    suspend fun stat(payload: HostFilePath): HostFileStat
+    suspend fun storagePaths(): HostStoragePaths
+}
+
+interface HostLifecycleService {
+    suspend fun events(emit: suspend (List<HostLifecycleEvent>) -> Unit): Unit
+}
+
 interface HostLyricsService {
     suspend fun clearSongData(payload: HostLyricsClearSongDataPayload): Unit
     suspend fun getCachedText(payload: HostLyricsGetCachedTextPayload): HostLyricsGetCachedTextSuccess?
@@ -32,11 +57,21 @@ interface HostLyricsService {
     suspend fun saveStructured(payload: HostLyricsSaveStructuredPayload): Unit
 }
 
+interface HostSystemMediaService {
+    suspend fun clear(): Unit
+    suspend fun commands(emit: suspend (List<HostSystemMediaCommand>) -> Unit): Unit
+    suspend fun publishNowPlaying(payload: HostNowPlayingInfo): Unit
+}
+
 object HostRpcDispatcher {
     fun register(
         server: HostRpcServer,
         serviceHostService: HostService,
+        serviceHostAudioPlayerService: HostAudioPlayerService,
+        serviceHostFileSystemService: HostFileSystemService,
+        serviceHostLifecycleService: HostLifecycleService,
         serviceHostLyricsService: HostLyricsService,
+        serviceHostSystemMediaService: HostSystemMediaService,
     ) {
         server.registerStream(
             tag = "Host.downloadToFile",
@@ -141,6 +176,160 @@ object HostRpcDispatcher {
             serviceHostService.wsSend(payload)
             RpcVoid
         }
+        server.registerStream(
+            tag = "HostAudioPlayer.events",
+            payloadSerializer = RpcVoid.serializer(),
+            itemSerializer = HostAudioPlayerEvent.serializer(),
+            errorType = HostAudioPlayerEventsErrorException::class.java,
+            errorSerializer = HostAudioPlayerEventsErrorException.Serializer,
+        ) { _, emit ->
+            serviceHostAudioPlayerService.events(emit)
+        }
+        server.registerUnary(
+            tag = "HostAudioPlayer.load",
+            payloadSerializer = HostAudioLoadRequest.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorType = HostAudioPlayerLoadErrorException::class.java,
+            errorSerializer = HostAudioPlayerLoadErrorException.Serializer,
+        ) { payload ->
+            serviceHostAudioPlayerService.load(payload)
+            RpcVoid
+        }
+        server.registerUnary(
+            tag = "HostAudioPlayer.pause",
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorType = HostAudioPlayerPauseErrorException::class.java,
+            errorSerializer = HostAudioPlayerPauseErrorException.Serializer,
+        ) { _ ->
+            serviceHostAudioPlayerService.pause()
+            RpcVoid
+        }
+        server.registerUnary(
+            tag = "HostAudioPlayer.play",
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorType = HostAudioPlayerPlayErrorException::class.java,
+            errorSerializer = HostAudioPlayerPlayErrorException.Serializer,
+        ) { _ ->
+            serviceHostAudioPlayerService.play()
+            RpcVoid
+        }
+        server.registerUnary(
+            tag = "HostAudioPlayer.preloadNext",
+            payloadSerializer = HostAudioSource.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorType = HostAudioPlayerPreloadNextErrorException::class.java,
+            errorSerializer = HostAudioPlayerPreloadNextErrorException.Serializer,
+        ) { payload ->
+            serviceHostAudioPlayerService.preloadNext(payload)
+            RpcVoid
+        }
+        server.registerUnary(
+            tag = "HostAudioPlayer.seek",
+            payloadSerializer = HostAudioSeekRequest.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorType = HostAudioPlayerSeekErrorException::class.java,
+            errorSerializer = HostAudioPlayerSeekErrorException.Serializer,
+        ) { payload ->
+            serviceHostAudioPlayerService.seek(payload)
+            RpcVoid
+        }
+        server.registerUnary(
+            tag = "HostAudioPlayer.setGain",
+            payloadSerializer = HostAudioGainRequest.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorType = HostAudioPlayerSetGainErrorException::class.java,
+            errorSerializer = HostAudioPlayerSetGainErrorException.Serializer,
+        ) { payload ->
+            serviceHostAudioPlayerService.setGain(payload)
+            RpcVoid
+        }
+        server.registerUnary(
+            tag = "HostAudioPlayer.stop",
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorType = HostAudioPlayerStopErrorException::class.java,
+            errorSerializer = HostAudioPlayerStopErrorException.Serializer,
+        ) { _ ->
+            serviceHostAudioPlayerService.stop()
+            RpcVoid
+        }
+        server.registerUnary(
+            tag = "HostFileSystem.atomicMove",
+            payloadSerializer = HostFileTransferRequest.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorType = HostFileSystemAtomicMoveErrorException::class.java,
+            errorSerializer = HostFileSystemAtomicMoveErrorException.Serializer,
+        ) { payload ->
+            serviceHostFileSystemService.atomicMove(payload)
+            RpcVoid
+        }
+        server.registerUnary(
+            tag = "HostFileSystem.copyFile",
+            payloadSerializer = HostFileTransferRequest.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorType = HostFileSystemCopyFileErrorException::class.java,
+            errorSerializer = HostFileSystemCopyFileErrorException.Serializer,
+        ) { payload ->
+            serviceHostFileSystemService.copyFile(payload)
+            RpcVoid
+        }
+        server.registerUnary(
+            tag = "HostFileSystem.delete",
+            payloadSerializer = HostFileDeleteRequest.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorType = HostFileSystemDeleteErrorException::class.java,
+            errorSerializer = HostFileSystemDeleteErrorException.Serializer,
+        ) { payload ->
+            serviceHostFileSystemService.delete(payload)
+            RpcVoid
+        }
+        server.registerUnary(
+            tag = "HostFileSystem.exists",
+            payloadSerializer = HostFilePath.serializer(),
+            successSerializer = Boolean.serializer(),
+            errorType = HostFileSystemExistsErrorException::class.java,
+            errorSerializer = HostFileSystemExistsErrorException.Serializer,
+        ) { payload ->
+            serviceHostFileSystemService.exists(payload)
+        }
+        server.registerUnary(
+            tag = "HostFileSystem.freeBytes",
+            payloadSerializer = HostFilePath.serializer(),
+            successSerializer = String.serializer(),
+            errorType = HostFileSystemFreeBytesErrorException::class.java,
+            errorSerializer = HostFileSystemFreeBytesErrorException.Serializer,
+        ) { payload ->
+            serviceHostFileSystemService.freeBytes(payload)
+        }
+        server.registerUnary(
+            tag = "HostFileSystem.stat",
+            payloadSerializer = HostFilePath.serializer(),
+            successSerializer = HostFileStat.serializer(),
+            errorType = HostFileSystemStatErrorException::class.java,
+            errorSerializer = HostFileSystemStatErrorException.Serializer,
+        ) { payload ->
+            serviceHostFileSystemService.stat(payload)
+        }
+        server.registerUnary(
+            tag = "HostFileSystem.storagePaths",
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = HostStoragePaths.serializer(),
+            errorType = HostFileSystemStoragePathsErrorException::class.java,
+            errorSerializer = HostFileSystemStoragePathsErrorException.Serializer,
+        ) { _ ->
+            serviceHostFileSystemService.storagePaths()
+        }
+        server.registerStream(
+            tag = "HostLifecycle.events",
+            payloadSerializer = RpcVoid.serializer(),
+            itemSerializer = HostLifecycleEvent.serializer(),
+            errorType = HostLifecycleEventsErrorException::class.java,
+            errorSerializer = HostLifecycleEventsErrorException.Serializer,
+        ) { _, emit ->
+            serviceHostLifecycleService.events(emit)
+        }
         server.registerUnary(
             tag = "HostLyrics.clearSongData",
             payloadSerializer = HostLyricsClearSongDataPayload.serializer(),
@@ -206,6 +395,35 @@ object HostRpcDispatcher {
             errorSerializer = HostLyricsSaveStructuredErrorException.Serializer,
         ) { payload ->
             serviceHostLyricsService.saveStructured(payload)
+            RpcVoid
+        }
+        server.registerUnary(
+            tag = "HostSystemMedia.clear",
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorType = HostSystemMediaClearErrorException::class.java,
+            errorSerializer = HostSystemMediaClearErrorException.Serializer,
+        ) { _ ->
+            serviceHostSystemMediaService.clear()
+            RpcVoid
+        }
+        server.registerStream(
+            tag = "HostSystemMedia.commands",
+            payloadSerializer = RpcVoid.serializer(),
+            itemSerializer = HostSystemMediaCommand.serializer(),
+            errorType = HostSystemMediaCommandsErrorException::class.java,
+            errorSerializer = HostSystemMediaCommandsErrorException.Serializer,
+        ) { _, emit ->
+            serviceHostSystemMediaService.commands(emit)
+        }
+        server.registerUnary(
+            tag = "HostSystemMedia.publishNowPlaying",
+            payloadSerializer = HostNowPlayingInfo.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorType = HostSystemMediaPublishNowPlayingErrorException::class.java,
+            errorSerializer = HostSystemMediaPublishNowPlayingErrorException.Serializer,
+        ) { payload ->
+            serviceHostSystemMediaService.publishNowPlaying(payload)
             RpcVoid
         }
     }
