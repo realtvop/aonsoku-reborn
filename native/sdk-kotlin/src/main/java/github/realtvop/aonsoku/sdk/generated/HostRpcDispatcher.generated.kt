@@ -9,6 +9,7 @@ import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 
 interface HostService {
+    suspend fun cancelDownload(payload: HostCancelDownloadPayload): Unit
     suspend fun downloadToFile(payload: HostDownloadRequest, emit: suspend (List<HostDownloadEvent>) -> Unit): Unit
     suspend fun httpRequest(payload: HostHttpRequest): HostHttpResponse
     suspend fun secureDelete(payload: HostSecureDeletePayload): Unit
@@ -27,7 +28,7 @@ interface HostAudioPlayerService {
     suspend fun load(payload: HostAudioLoadRequest): Unit
     suspend fun pause(): Unit
     suspend fun play(): Unit
-    suspend fun preloadNext(payload: HostAudioSource): Unit
+    suspend fun preloadNext(payload: HostAudioPreloadRequest): Unit
     suspend fun seek(payload: HostAudioSeekRequest): Unit
     suspend fun setGain(payload: HostAudioGainRequest): Unit
     suspend fun stop(): Unit
@@ -73,6 +74,16 @@ object HostRpcDispatcher {
         serviceHostLyricsService: HostLyricsService,
         serviceHostSystemMediaService: HostSystemMediaService,
     ) {
+        server.registerUnary(
+            tag = "Host.cancelDownload",
+            payloadSerializer = HostCancelDownloadPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorType = HostCancelDownloadErrorException::class.java,
+            errorSerializer = HostCancelDownloadErrorException.Serializer,
+        ) { payload ->
+            serviceHostService.cancelDownload(payload)
+            RpcVoid
+        }
         server.registerStream(
             tag = "Host.downloadToFile",
             payloadSerializer = HostDownloadRequest.serializer(),
@@ -217,7 +228,7 @@ object HostRpcDispatcher {
         }
         server.registerUnary(
             tag = "HostAudioPlayer.preloadNext",
-            payloadSerializer = HostAudioSource.serializer(),
+            payloadSerializer = HostAudioPreloadRequest.serializer(),
             successSerializer = RpcVoid.serializer(),
             errorType = HostAudioPlayerPreloadNextErrorException::class.java,
             errorSerializer = HostAudioPlayerPreloadNextErrorException.Serializer,

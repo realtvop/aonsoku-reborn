@@ -80,21 +80,20 @@ public struct NativeCoreHost: CoreRuntimeBridge.HostServices {
     public func downloadToFile(
         _ payload: HostDownloadRequest, emit: @escaping @Sendable ([HostDownloadEvent]) async throws -> Void
     ) async throws {
-        guard let fileSystem else {
-            try await http.downloadToFile(payload, emit: emit)
-            return
-        }
-        let path: String
-        do {
-            path = try await fileSystem.checkedPath(payload.destPath, mutating: true)
-        } catch {
-            throw HostDownloadToFileError.hostError(kind: CoreHostFailure.kind(for: error))
-        }
-        try await http.downloadToFile(.init(destPath: path, request: payload.request)) { events in
-            try await emit(events.map { event in
-                if case .completed = event { return .completed(path: payload.destPath) }
-                return event
-            })
+        guard let fileSystem else { throw HostDownloadToFileError.hostError(kind: .other) }
+        try await http.downloadToFile(payload, fileSystem: fileSystem, emit: emit)
+    }
+
+    public func cancelDownload(_ payload: HostCancelDownloadPayload) async throws {
+        guard let fileSystem else { throw HostCancelDownloadError.hostError(kind: .other) }
+        try await http.cancelDownload(payload, fileSystem: fileSystem)
+    }
+
+    func makeTeardown() -> @Sendable () async -> Void {
+        { [http, audioPlayer, systemMedia] in
+            await http.shutdown()
+            await (audioPlayer as? HostAudioPlayerAdapter)?.shutdown()
+            await (systemMedia as? HostSystemMediaAdapter)?.shutdown()
         }
     }
 

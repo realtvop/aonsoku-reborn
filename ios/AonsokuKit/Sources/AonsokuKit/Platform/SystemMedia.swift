@@ -117,15 +117,16 @@ enum PlatformSystemMedia {
     ///   to, so it gets a session that shows and receives nothing. The iOS
     ///   Simulator has a media center of its own, which tests may use.
     static func makeSession(
-        isTestProcess: Bool = PlatformStorage.isRunningUnderXCTest
+        isTestProcess: Bool = PlatformStorage.isRunningUnderXCTest,
+        isCore: Bool = false
     ) -> SystemMediaSession {
         #if os(macOS)
         if isTestProcess { return DetachedSystemMedia() }
         // A Mac has no audio session to tell the system what plays, so the
         // state is reported explicitly, `.stopped` included.
-        return MediaPlayerSystemMedia(reportsStoppedState: true)
+        return MediaPlayerSystemMedia(reportsStoppedState: true, isCore: isCore)
         #else
-        return MediaPlayerSystemMedia(reportsStoppedState: false)
+        return MediaPlayerSystemMedia(reportsStoppedState: false, isCore: isCore)
         #endif
     }
 
@@ -156,7 +157,9 @@ final class DetachedSystemMedia: SystemMediaSession {
 
 /// `MPNowPlayingInfoCenter` and `MPRemoteCommandCenter`, on iOS and macOS.
 final class MediaPlayerSystemMedia: SystemMediaSession, @unchecked Sendable {
+    private let id = UUID()
     private let reportsStoppedState: Bool
+    private let isCore: Bool
     /// The system object for the artwork last published, so republishing the
     /// entry (every seek and pause does) does not hand it a new image.
     private var publishedArtwork: (image: PlatformImage, item: MPMediaItemArtwork)?
@@ -166,96 +169,41 @@ final class MediaPlayerSystemMedia: SystemMediaSession, @unchecked Sendable {
     ///   sets `playbackState` to `.stopped`. A Mac needs it, since the state
     ///   is what makes the system stop sending media keys to the app. iOS
     ///   follows its audio session, and keeps the state it always published.
-    init(reportsStoppedState: Bool) {
+    init(reportsStoppedState: Bool, isCore: Bool = false) {
         self.reportsStoppedState = reportsStoppedState
+        self.isCore = isCore
     }
 
+    deinit { RemoteMediaCoordinator.shared.remove(id, reportsStoppedState: reportsStoppedState) }
+
     func publish(_ info: SystemNowPlayingInfo?, state: SystemPlaybackState) {
-        let center = MPNowPlayingInfoCenter.default()
         guard let info else {
             publishedArtwork = nil
             publishedAnimatedArtwork.removeAll()
-            center.nowPlayingInfo = nil
-            if reportsStoppedState { center.playbackState = .stopped }
+            RemoteMediaCoordinator.shared.clear(id, reportsStoppedState: reportsStoppedState)
             return
         }
-        var entry = Self.dictionary(
-            for: info,
-            artwork: artwork(for: info.artwork)
-        )
+        var entry = Self.dictionary(for: info, artwork: artwork(for: info.artwork))
         addAnimatedArtwork(info.animatedArtwork, to: &entry)
-        center.nowPlayingInfo = entry
-        // The state is what the system picks the app for the media keys by,
-        // so it follows an entry that is already complete.
-        center.playbackState = Self.playbackState(for: state)
+        RemoteMediaCoordinator.shared.publish(id, info: entry, state: state)
     }
 
     func setLikeActive(_ active: Bool) {
-        MPRemoteCommandCenter.shared().likeCommand.isActive = active
+        RemoteMediaCoordinator.shared.setLikeActive(id, active: active)
     }
 
-    func startReceivingCommands(
-        _ handler: @escaping SystemMediaCommandHandler
-    ) -> ObservationToken {
-        startReceivingCommands(includeCoreCommands: false, handler)
+    func startReceivingCommands(_ handler: @escaping SystemMediaCommandHandler) -> ObservationToken {
+        RemoteMediaCoordinator.shared.register(id, isCore: isCore, handler: handler)
     }
 
     func startReceivingCoreCommands(_ handler: @escaping SystemMediaCommandHandler) -> ObservationToken {
-        startReceivingCommands(includeCoreCommands: true, handler)
+        RemoteMediaCoordinator.shared.register(id, isCore: true, handler: handler)
     }
 
     func setTransportAvailability(play: Bool, pause: Bool, next: Bool, previous: Bool, seek: Bool) {
-        let center = MPRemoteCommandCenter.shared()
-        center.playCommand.isEnabled = play
-        center.pauseCommand.isEnabled = pause
-        center.togglePlayPauseCommand.isEnabled = play || pause
-        center.nextTrackCommand.isEnabled = next
-        center.previousTrackCommand.isEnabled = previous
-        center.changePlaybackPositionCommand.isEnabled = seek
-    }
-
-    private func startReceivingCommands(
-        includeCoreCommands: Bool, _ handler: @escaping SystemMediaCommandHandler
-    ) -> ObservationToken {
-        let center = MPRemoteCommandCenter.shared()
-        var registrations: [(command: MPRemoteCommand, target: Any)] = []
-
-        func add(
-            _ command: MPRemoteCommand,
-            _ translate: @escaping (MPRemoteCommandEvent) -> SystemMediaCommand?
-        ) {
-            command.isEnabled = true
-            let target = command.addTarget { event in
-                guard let translated = translate(event) else { return .commandFailed }
-                return handler(translated) == .success ? .success : .commandFailed
-            }
-            registrations.append((command, target))
-        }
-
-        add(center.playCommand) { _ in .play }
-        add(center.pauseCommand) { _ in .pause }
-        add(center.togglePlayPauseCommand) { _ in .togglePlayPause }
-        add(center.nextTrackCommand) { _ in .nextTrack }
-        add(center.previousTrackCommand) { _ in .previousTrack }
-        add(center.changePlaybackPositionCommand) { event in
-            (event as? MPChangePlaybackPositionCommandEvent).map {
-                .changePlaybackPosition($0.positionTime)
-            }
-        }
-        if includeCoreCommands {
-            add(center.stopCommand) { _ in .stop }
-        } else {
-            add(center.likeCommand) { _ in .toggleLike }
-        }
-
-        let registered = registrations
-        return ObservationToken {
-            for (command, target) in registered {
-                command.removeTarget(target)
-                // Nothing answers it any more, so the system should not offer it.
-                command.isEnabled = false
-            }
-        }
+        RemoteMediaCoordinator.shared.setAvailability(
+            id, .init(play: play, pause: pause, next: next, previous: previous, seek: seek)
+        )
     }
 
     // MARK: Translation
@@ -365,5 +313,158 @@ final class MediaPlayerSystemMedia: SystemMediaSession, @unchecked Sendable {
         let item = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
         publishedArtwork = (image, item)
         return item
+    }
+}
+
+
+/// The process has one set of MediaPlayer targets. A command subscription only
+/// becomes eligible for core playback when that session owns Now Playing.
+private final class RemoteMediaCoordinator: @unchecked Sendable {
+    struct Availability {
+        var play = true
+        var pause = true
+        var next = true
+        var previous = true
+        var seek = true
+    }
+
+    private struct Registration {
+        let token: UUID
+        let isCore: Bool
+        let handler: SystemMediaCommandHandler
+    }
+
+    private struct Publication {
+        let info: [String: Any]
+        let state: SystemPlaybackState
+    }
+
+    static let shared = RemoteMediaCoordinator()
+    private let lock = NSLock()
+    private var owner: UUID?
+    private var registrations: [UUID: Registration] = [:]
+    private var publications: [UUID: Publication] = [:]
+    private var availability: [UUID: Availability] = [:]
+    private var likes: [UUID: Bool] = [:]
+    private var installed = false
+    private var commandsWereEnabled = false
+
+    func register(_ id: UUID, isCore: Bool, handler: @escaping SystemMediaCommandHandler) -> ObservationToken {
+        let token = UUID()
+        lock.withLock {
+            registrations[id] = Registration(token: token, isCore: isCore, handler: handler)
+            updateCommands()
+        }
+        return ObservationToken {
+            self.lock.withLock {
+                guard self.registrations[id]?.token == token else { return }
+                self.registrations[id] = nil
+                self.updateCommands()
+            }
+        }
+    }
+
+    func publish(_ id: UUID, info: [String: Any], state: SystemPlaybackState) {
+        lock.withLock {
+            let beganPlaying = state == .playing && publications[id]?.state != .playing
+            publications[id] = Publication(info: info, state: state)
+            if owner == nil || beganPlaying { owner = id }
+            guard owner == id else { return }
+            updateNowPlaying(reportsStoppedState: false)
+            updateCommands()
+        }
+    }
+
+    func clear(_ id: UUID, reportsStoppedState: Bool) {
+        lock.withLock { clearPublication(id, reportsStoppedState: reportsStoppedState) }
+    }
+
+    func remove(_ id: UUID, reportsStoppedState: Bool) {
+        lock.withLock {
+            registrations[id] = nil
+            availability[id] = nil
+            likes[id] = nil
+            clearPublication(id, reportsStoppedState: reportsStoppedState)
+            updateCommands()
+        }
+    }
+
+    func setLikeActive(_ id: UUID, active: Bool) {
+        lock.withLock {
+            likes[id] = active
+            updateCommands()
+        }
+    }
+
+    func setAvailability(_ id: UUID, _ commands: Availability) {
+        lock.withLock {
+            availability[id] = commands
+            updateCommands()
+        }
+    }
+
+    private func clearPublication(_ id: UUID, reportsStoppedState: Bool) {
+        publications[id] = nil
+        guard owner == id else { return }
+        owner = publications.first(where: { $0.value.state == .playing })?.key ?? publications.keys.first
+        updateNowPlaying(reportsStoppedState: reportsStoppedState)
+        updateCommands()
+    }
+
+    private func updateNowPlaying(reportsStoppedState: Bool) {
+        let center = MPNowPlayingInfoCenter.default()
+        if let owner, let publication = publications[owner] {
+            center.nowPlayingInfo = publication.info
+            center.playbackState = MediaPlayerSystemMedia.playbackState(for: publication.state)
+        } else {
+            center.nowPlayingInfo = nil
+            if reportsStoppedState { center.playbackState = .stopped }
+        }
+    }
+
+    private var commandOwner: UUID? {
+        if let owner { return registrations[owner] == nil ? nil : owner }
+        return registrations.first(where: { !$0.value.isCore })?.key
+    }
+
+    private func updateCommands() {
+        let activeID = commandOwner
+        guard activeID != nil || commandsWereEnabled else { return }
+        if !installed { installTargets() }
+        commandsWereEnabled = activeID != nil
+        let registration = activeID.flatMap { registrations[$0] }
+        let enabled = activeID.map { availability[$0] ?? Availability() }
+        let center = MPRemoteCommandCenter.shared()
+        center.playCommand.isEnabled = enabled?.play == true
+        center.pauseCommand.isEnabled = enabled?.pause == true
+        center.togglePlayPauseCommand.isEnabled = enabled?.play == true || enabled?.pause == true
+        center.nextTrackCommand.isEnabled = enabled?.next == true
+        center.previousTrackCommand.isEnabled = enabled?.previous == true
+        center.changePlaybackPositionCommand.isEnabled = enabled?.seek == true
+        center.stopCommand.isEnabled = registration?.isCore == true
+        center.likeCommand.isEnabled = registration?.isCore == false
+        center.likeCommand.isActive = activeID.flatMap { likes[$0] } == true
+    }
+
+    private func installTargets() {
+        let center = MPRemoteCommandCenter.shared()
+        func add(_ command: MPRemoteCommand, _ translate: @escaping (MPRemoteCommandEvent) -> SystemMediaCommand?) {
+            command.addTarget { [weak self] event in
+                guard let self, let translated = translate(event) else { return .commandFailed }
+                let handler = self.lock.withLock { self.commandOwner.flatMap { self.registrations[$0]?.handler } }
+                return handler?(translated) == .success ? .success : .commandFailed
+            }
+        }
+        add(center.playCommand) { _ in .play }
+        add(center.pauseCommand) { _ in .pause }
+        add(center.togglePlayPauseCommand) { _ in .togglePlayPause }
+        add(center.nextTrackCommand) { _ in .nextTrack }
+        add(center.previousTrackCommand) { _ in .previousTrack }
+        add(center.changePlaybackPositionCommand) { event in
+            (event as? MPChangePlaybackPositionCommandEvent).map { .changePlaybackPosition($0.positionTime) }
+        }
+        add(center.stopCommand) { _ in .stop }
+        add(center.likeCommand) { _ in .toggleLike }
+        installed = true
     }
 }

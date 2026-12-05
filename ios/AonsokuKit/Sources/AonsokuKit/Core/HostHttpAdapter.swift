@@ -1,4 +1,5 @@
 import AonsokuCoreGenerated
+import Darwin
 import Foundation
 
 struct CoreHostFailure: Error {
@@ -31,6 +32,7 @@ struct CoreHostFailure: Error {
 
 public struct HostHttpAdapter: Sendable {
     private let network: NetworkService
+    private let downloads = CoreDownloads()
 
     public init(network: NetworkService = .shared) {
         self.network = network
@@ -66,49 +68,73 @@ public struct HostHttpAdapter: Sendable {
         }
     }
 
-    public func downloadToFile(
-        _ payload: HostDownloadRequest,
+    func downloadToFile(
+        _ payload: HostDownloadRequest, fileSystem: HostFileSystemAdapter,
         emit: @escaping @Sendable ([HostDownloadEvent]) async throws -> Void
     ) async throws {
         do {
+            let key = try fileSystem.downloadKey(payload.destPath)
             let request = try Self.request(payload.request)
-            try await Self.withDeadline(payload.request.timeoutMs) {
-                try await download(request, to: payload.destPath, idempotent: Self.isIdempotent(payload.request), emit: emit)
+            let (events, continuation) = AsyncThrowingStream<HostDownloadEvent, Error>
+                .makeStream(bufferingPolicy: .bufferingNewest(1))
+            let delegate = try downloads.start(key) {
+                CoreDownloadDelegate(
+                    path: payload.destPath, destination: try fileSystem.downloadDestination(key, createParents: true),
+                    fileSystem: fileSystem, events: continuation, allowsRedirects: Self.isIdempotent(payload.request)
+                )
+            }
+            defer { downloads.remove(key) }
+            do {
+                try await Self.withDeadline(payload.request.timeoutMs) {
+                    try await download(request, delegate: delegate, events: events, emit: emit)
+                }
+            } catch {
+                delegate.cancel()
+                await delegate.waitUntilFinished()
+                throw error
             }
         } catch {
             throw HostDownloadToFileError.hostError(kind: CoreHostFailure.kind(for: NetworkService.coreRouteError(error)))
         }
     }
 
+    func cancelDownload(_ payload: HostCancelDownloadPayload, fileSystem: HostFileSystemAdapter) async throws {
+        do {
+            let key = try fileSystem.downloadKey(payload.destPath)
+            if let transfer = downloads.transfer(key) {
+                transfer.cancel()
+                await transfer.waitUntilFinished()
+            }
+        } catch {
+            throw HostCancelDownloadError.hostError(kind: CoreHostFailure.kind(for: error))
+        }
+    }
+
+    func shutdown() async {
+        let transfers = downloads.close()
+        for transfer in transfers { transfer.cancel() }
+        for transfer in transfers { await transfer.waitUntilFinished() }
+    }
+
     private func download(
-        _ request: URLRequest, to path: String, idempotent: Bool, emit: @escaping @Sendable ([HostDownloadEvent]) async throws -> Void
+        _ request: URLRequest, delegate: CoreDownloadDelegate, events: AsyncThrowingStream<HostDownloadEvent, Error>,
+        emit: @escaping @Sendable ([HostDownloadEvent]) async throws -> Void
     ) async throws {
-        guard path.hasPrefix("/") else { throw CoreHostFailure(.other) }
-        let destination = URL(fileURLWithPath: path)
-        let (events, continuation) = AsyncThrowingStream<HostDownloadEvent, Error>
-            .makeStream(bufferingPolicy: .bufferingNewest(1))
-        let delegate = CoreDownloadDelegate(destination: destination, events: continuation, allowsRedirects: idempotent)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = request.timeoutInterval
         configuration.timeoutIntervalForResource = request.timeoutInterval
         guard let url = request.url else { throw CoreHostFailure(.other) }
-        let session = try await network.makeStreamingSession(
-            url, delegate, configuration
-        )
-        defer {
-            delegate.cancel()
-            session.invalidateAndCancel()
-        }
+        let session = try await network.makeStreamingSession(url, delegate, configuration)
+        defer { session.invalidateAndCancel() }
         try Task.checkCancellation()
         let task = session.downloadTask(with: request)
         try await withTaskCancellationHandler {
-            task.resume()
+            try delegate.start(task)
             for try await event in events { try await emit([event]) }
+            await delegate.waitUntilFinished()
             try Task.checkCancellation()
         } onCancel: {
             delegate.cancel()
-            task.cancel()
-            continuation.finish()
         }
     }
 
@@ -150,20 +176,93 @@ public struct HostHttpAdapter: Sendable {
     }
 }
 
-private final class CoreDownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-    let destination: URL
-    let events: AsyncThrowingStream<HostDownloadEvent, Error>.Continuation
-    private let allowsRedirects: Bool
-    private let publicationLock = NSLock()
-    private var cancelled = false
+private final class CoreDownloads: @unchecked Sendable {
+    private let lock = NSLock()
+    private var active: [String: CoreDownloadDelegate] = [:]
+    private var closed = false
 
-    init(destination: URL, events: AsyncThrowingStream<HostDownloadEvent, Error>.Continuation, allowsRedirects: Bool) {
+    func start(_ key: String, create: () throws -> CoreDownloadDelegate) throws -> CoreDownloadDelegate {
+        try lock.withLock {
+            try Task.checkCancellation()
+            guard !closed, active[key] == nil else { throw CoreHostFailure(.cancelled) }
+            let transfer = try create()
+            active[key] = transfer
+            return transfer
+        }
+    }
+
+    func transfer(_ key: String) -> CoreDownloadDelegate? { lock.withLock { active[key] } }
+    func remove(_ key: String) { lock.withLock { _ = active.removeValue(forKey: key) } }
+
+    func close() -> [CoreDownloadDelegate] {
+        lock.withLock {
+            closed = true
+            return Array(active.values)
+        }
+    }
+}
+
+private final class CoreDownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    private let path: String
+    private let destination: CoreFileEntry
+    private let fileSystem: HostFileSystemAdapter
+    private let events: AsyncThrowingStream<HostDownloadEvent, Error>.Continuation
+    private let allowsRedirects: Bool
+    private let lock = NSLock()
+    private var task: URLSessionDownloadTask?
+    private var cancelled = false
+    private var finished = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    init(
+        path: String, destination: CoreFileEntry, fileSystem: HostFileSystemAdapter,
+        events: AsyncThrowingStream<HostDownloadEvent, Error>.Continuation, allowsRedirects: Bool
+    ) {
+        self.path = path
         self.destination = destination
+        self.fileSystem = fileSystem
         self.events = events
         self.allowsRedirects = allowsRedirects
     }
 
-    func cancel() { publicationLock.withLock { cancelled = true } }
+    func start(_ task: URLSessionDownloadTask) throws {
+        try lock.withLock {
+            guard !cancelled else { throw CancellationError() }
+            self.task = task
+            task.resume()
+        }
+    }
+
+    func cancel() {
+        let active = lock.withLock {
+            cancelled = true
+            return task
+        }
+        active?.cancel()
+        events.finish(throwing: CancellationError())
+        if active == nil { finish() }
+    }
+
+    func waitUntilFinished() async {
+        await withCheckedContinuation { waiter in
+            let alreadyFinished = lock.withLock {
+                if !finished { waiters.append(waiter) }
+                return finished
+            }
+            if alreadyFinished { waiter.resume() }
+        }
+    }
+
+    private func finish() {
+        let waiting = lock.withLock {
+            task = nil
+            finished = true
+            let waiting = waiters
+            waiters.removeAll()
+            return waiting
+        }
+        for waiter in waiting { waiter.resume() }
+    }
 
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
@@ -191,21 +290,22 @@ private final class CoreDownloadDelegate: NSObject, URLSessionDownloadDelegate, 
             return
         }
         do {
-            let files = FileManager.default
-            let directory = destination.deletingLastPathComponent()
-            try files.createDirectory(at: directory, withIntermediateDirectories: true)
-            let staging = directory.appendingPathComponent(".\(UUID().uuidString).partial")
-            defer { try? files.removeItem(at: staging) }
-            try files.copyItem(at: location, to: staging)
-            try publicationLock.withLock {
-                guard !cancelled else { throw CancellationError() }
-                if files.fileExists(atPath: destination.path) {
-                    _ = try files.replaceItemAt(destination, withItemAt: staging)
-                } else {
-                    try files.moveItem(at: staging, to: destination)
+            let source = try CoreFileDescriptor(open(location.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW))
+            let mime = try Self.mediaType(response.mimeType, file: source)
+            if lock.withLock({ cancelled }) { throw CancellationError() }
+            try destination.copy(from: source, replacing: true) { publish in
+                try lock.withLock {
+                    guard !cancelled else { throw CancellationError() }
+                    let current = try fileSystem.downloadDestination(path)
+                    let expected = try destination.parent.attributes()
+                    let actual = try current.parent.attributes()
+                    guard expected.st_dev == actual.st_dev, expected.st_ino == actual.st_ino else {
+                        throw CoreHostFailure(.other)
+                    }
+                    try publish()
                 }
             }
-            events.yield(.completed(path: destination.path))
+            events.yield(.completed(mimeType: mime, path: path))
             events.finish()
         } catch {
             events.finish(throwing: error)
@@ -213,6 +313,42 @@ private final class CoreDownloadDelegate: NSObject, URLSessionDownloadDelegate, 
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        if let error { events.finish(throwing: error) }
+        events.finish(throwing: error ?? CoreHostFailure(.network))
+        finish()
+    }
+
+    private static func mediaType(_ contentType: String?, file: CoreFileDescriptor) throws -> String {
+        var bytes = [UInt8](repeating: 0, count: 512)
+        let count = bytes.withUnsafeMutableBytes { pread(file.fd, $0.baseAddress, $0.count, 0) }
+        guard count > 0 else { throw CoreHostFailure(.network) }
+        let prefix = bytes.prefix(count)
+        let mime = contentType?.lowercased()
+        let declared = mime?.range(of: "^(audio/[a-z0-9.+-]+|application/ogg)$", options: .regularExpression) != nil
+        guard declared || mime == nil || mime == "application/octet-stream" else { throw CoreHostFailure(.network) }
+        if let detected = sniffMedia(prefix) { return mime.flatMap { declared ? $0 : nil } ?? detected }
+
+        let text = String(bytes: prefix, encoding: .utf8)
+        let isText = text?.unicodeScalars.allSatisfy {
+            !CharacterSet.controlCharacters.contains($0) || CharacterSet.whitespacesAndNewlines.contains($0)
+        } ?? false
+        let leading = String(decoding: prefix, as: UTF8.self)
+            .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.init(charactersIn: "\u{feff}")))
+        guard !isText, !["<", "{", "["].contains(where: { leading.hasPrefix($0) }),
+              !prefix.starts(with: [0xff, 0xfe]), !prefix.starts(with: [0xfe, 0xff]),
+              let mime, declared else { throw CoreHostFailure(.network) }
+        return mime
+    }
+
+    private static func sniffMedia(_ prefix: ArraySlice<UInt8>) -> String? {
+        if prefix.starts(with: "fLaC".utf8) { return "audio/flac" }
+        if prefix.starts(with: "OggS".utf8) { return "application/ogg" }
+        if prefix.starts(with: "ID3".utf8) { return "audio/mpeg" }
+        if prefix.starts(with: "RIFF".utf8), prefix.dropFirst(8).starts(with: "WAVE".utf8) { return "audio/wav" }
+        if prefix.dropFirst(4).starts(with: "ftyp".utf8) { return "audio/mp4" }
+        if prefix.count >= 2, prefix[0] == 0xff, prefix[1] & 0xe0 == 0xe0, prefix[1] & 0x18 != 0x08,
+           !prefix.starts(with: [0xff, 0xfe]) {
+            return prefix[1] & 0x06 == 0 ? "audio/aac" : "audio/mpeg"
+        }
+        return nil
     }
 }

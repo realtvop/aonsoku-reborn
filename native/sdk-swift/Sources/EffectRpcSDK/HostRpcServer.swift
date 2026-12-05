@@ -16,6 +16,7 @@ public final class HostRpcServer: @unchecked Sendable {
     private let transport: any RpcFrameTransport
     private let queue = DispatchQueue(label: "aonsoku.rpc.host")
     private let handlerLock = NSLock()
+    private let running = DispatchGroup()
     private var handlers: [String: Handler] = [:]
     private var active: [RpcRequestID: Active] = [:]
     private var ending = false
@@ -41,6 +42,16 @@ public final class HostRpcServer: @unchecked Sendable {
         for request in active.values {
             request.task.cancel()
             request.ack?.resume(throwing: CancellationError())
+        }
+    }
+
+    /// Stops accepting requests, cancels handlers, and waits for their cleanup.
+    public func shutdown() async {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                self.transportFailed()
+                self.running.notify(queue: self.queue) { continuation.resume() }
+            }
         }
     }
 
@@ -173,7 +184,9 @@ public final class HostRpcServer: @unchecked Sendable {
             return
         }
         let generation = UUID()
-        let task = Task { [weak self] in
+        running.enter()
+        let task = Task { [weak self, running] in
+            defer { running.leave() }
             let emit: Emit = { [weak self] values in
                 try Task.checkCancellation()
                 if notification || discard { return }

@@ -9,12 +9,15 @@ public enum CoreRuntimeBridgeError: Error {
 
 /// Owns a QuickJS runtime and both directions of its RPC connection.
 /// Keep the bridge alive for the lifetime of requests issued through its client.
-public final class CoreRuntimeBridge: Sendable {
+public final class CoreRuntimeBridge: @unchecked Sendable {
     public typealias HostServices = HostService & HostLyricsService
 
     public let client: CoreRpcClient
     private let hostServer: HostRpcServer
     private let engine: QuickJSHost
+    private let teardown: (@Sendable () async -> Void)?
+    private let shutdownLock = NSLock()
+    private var shutdownTask: Task<Void, Error>?
 
     public convenience init(
         lyrics: any HostLyricsService, audioBackend: (any CoreAudioPlayerBackend)? = nil
@@ -44,13 +47,46 @@ public final class CoreRuntimeBridge: Sendable {
         self.engine = engine
         self.hostServer = server
         self.client = client
+        self.teardown = native?.makeTeardown()
     }
 
-    deinit { engine.invalidate() }
+    /// Finishes the account scope while reverse RPCs are available, then releases the runtime.
+    public func shutdown() async throws {
+        let task = shutdownLock.withLock {
+            if let shutdownTask { return shutdownTask }
+            let task = Task { [client, hostServer, engine, teardown] in
+                let outcome: Result<Void, Error>
+                do {
+                    try await client.session.shutdown()
+                    outcome = .success(())
+                } catch {
+                    outcome = .failure(error)
+                }
+                await hostServer.shutdown()
+                await teardown?()
+                await engine.shutdown()
+                try outcome.get()
+            }
+            shutdownTask = task
+            return task
+        }
+        try await task.value
+    }
+
+    deinit {
+        guard shutdownLock.withLock({ shutdownTask == nil }) else { return }
+        engine.invalidate()
+        Task { [hostServer, engine, teardown] in
+            await hostServer.shutdown()
+            await teardown?()
+            await engine.shutdown()
+        }
+    }
 }
 
 /// The opt-in bridge can run pure queue and lyrics parsing without platform ports.
 private struct UnconfiguredCoreHost: CoreRuntimeBridge.HostServices {
+    func cancelDownload(_ payload: HostCancelDownloadPayload) async throws { throw HostCancelDownloadError.hostError(kind: .other) }
     func downloadToFile(_ payload: HostDownloadRequest, emit: @escaping @Sendable ([HostDownloadEvent]) async throws -> Void) async throws { throw HostDownloadToFileError.hostError(kind: .other) }
     func secureDelete(_ payload: HostSecureDeletePayload) async throws { throw HostSecureDeleteError.hostError(kind: .other) }
     func secureGet(_ payload: HostSecureGetPayload) async throws -> String? { nil }

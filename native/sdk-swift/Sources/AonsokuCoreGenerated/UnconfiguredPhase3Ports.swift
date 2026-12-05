@@ -14,7 +14,7 @@ public struct UnconfiguredPhase3Ports: HostAudioPlayerService, HostFileSystemSer
     public func play() async throws -> Void {
         throw HostAudioPlayerPlayError.hostError(kind: .other)
     }
-    public func preloadNext(_ payload: HostAudioSource) async throws -> Void {
+    public func preloadNext(_ payload: HostAudioPreloadRequest) async throws -> Void {
         throw HostAudioPlayerPreloadNextError.hostError(kind: .other)
     }
     public func seek(_ payload: HostAudioSeekRequest) async throws -> Void {

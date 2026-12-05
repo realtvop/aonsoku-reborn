@@ -392,6 +392,16 @@ class OfflineClient(private val client: EffectRpcClient) {
 }
 
 class PlaybackClient(private val client: EffectRpcClient) {
+    suspend fun applyCommittedHandoffSnapshot(payload: CommittedHandoffInput): Unit {
+        client.callUnary(
+            tag = "Playback.applyCommittedHandoffSnapshot",
+            payload = payload,
+            payloadSerializer = CommittedHandoffInput.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = PlaybackApplyCommittedHandoffSnapshotErrorException.Serializer,
+        )
+    }
+
     suspend fun applyHandoffSnapshot(payload: PlaybackApplyHandoffSnapshotPayload): Unit {
         client.callUnary(
             tag = "Playback.applyHandoffSnapshot",
@@ -756,6 +766,15 @@ class SessionClient(private val client: EffectRpcClient) {
             successSerializer = SessionState.serializer(),
             errorSerializer = SessionResolveAccountSwitchErrorException.Serializer,
         )
+
+    suspend fun shutdown(): Unit {
+        client.callUnary(
+            tag = "Session.shutdown",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+        )
+    }
 
     suspend fun signIn(payload: SignInInput): SessionState =
         client.callUnary(

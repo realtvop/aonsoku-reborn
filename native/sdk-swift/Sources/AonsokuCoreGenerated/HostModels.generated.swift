@@ -63,33 +63,38 @@ public struct HostAudioSource: Codable, Sendable, Equatable {
 
 public struct HostAudioLoadRequest: Codable, Sendable, Equatable {
     public let autoplay: Bool
+    public let loadGeneration: Int64
     public let source: HostAudioSource
     public let startTimeSec: Double
 
-    public init(autoplay: Bool, source: HostAudioSource, startTimeSec: Double) {
+    public init(autoplay: Bool, loadGeneration: Int64, source: HostAudioSource, startTimeSec: Double) {
         self.autoplay = autoplay
+        self.loadGeneration = loadGeneration
         self.source = source
         self.startTimeSec = startTimeSec
     }
 
     private enum CodingKeys: String, CodingKey {
         case field0 = "autoplay"
-        case field1 = "source"
-        case field2 = "startTimeSec"
+        case field1 = "loadGeneration"
+        case field2 = "source"
+        case field3 = "startTimeSec"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.autoplay = try container.decode(Bool.self, forKey: .field0)
-        self.source = try container.decode(HostAudioSource.self, forKey: .field1)
-        self.startTimeSec = try container.decode(Double.self, forKey: .field2)
+        self.loadGeneration = try container.decode(Int64.self, forKey: .field1)
+        self.source = try container.decode(HostAudioSource.self, forKey: .field2)
+        self.startTimeSec = try container.decode(Double.self, forKey: .field3)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(self.autoplay, forKey: .field0)
-        try container.encode(self.source, forKey: .field1)
-        try container.encode(self.startTimeSec, forKey: .field2)
+        try container.encode(self.loadGeneration, forKey: .field1)
+        try container.encode(self.source, forKey: .field2)
+        try container.encode(self.startTimeSec, forKey: .field3)
     }
 }
 
@@ -156,21 +161,21 @@ public enum HostErrorKind: String, Codable, Sendable, Equatable {
 }
 
 public enum HostAudioPlayerEvent: Codable, Sendable, Equatable {
-    case stateChanged(durationSec: Double?, status: HostAudioPlaybackStatus)
-    case clockAnchor(anchor: HostPlaybackClockAnchor)
-    case buffering(bufferedSec: Double?, isBuffering: Bool)
-    case ended
-    case error(kind: HostErrorKind, message: String)
+    case stateChanged(durationSec: Double?, loadGeneration: Int64, status: HostAudioPlaybackStatus)
+    case clockAnchor(anchor: HostPlaybackClockAnchor, loadGeneration: Int64)
+    case buffering(bufferedSec: Double?, isBuffering: Bool, loadGeneration: Int64)
+    case ended(loadGeneration: Int64)
+    case error(kind: HostErrorKind, loadGeneration: Int64)
 
     private enum CodingKeys: String, CodingKey {
         case tag = "_tag"
         case field0 = "durationSec"
-        case field1 = "status"
-        case field2 = "anchor"
-        case field3 = "bufferedSec"
-        case field4 = "isBuffering"
-        case field5 = "kind"
-        case field6 = "message"
+        case field1 = "loadGeneration"
+        case field2 = "status"
+        case field3 = "anchor"
+        case field4 = "bufferedSec"
+        case field5 = "isBuffering"
+        case field6 = "kind"
     }
 
     public init(from decoder: Decoder) throws {
@@ -180,23 +185,28 @@ public enum HostAudioPlayerEvent: Codable, Sendable, Equatable {
         case "stateChanged":
             self = .stateChanged(
                 durationSec: try container.decode(Double?.self, forKey: .field0),
-                status: try container.decode(HostAudioPlaybackStatus.self, forKey: .field1)
+                loadGeneration: try container.decode(Int64.self, forKey: .field1),
+                status: try container.decode(HostAudioPlaybackStatus.self, forKey: .field2)
             )
         case "clockAnchor":
             self = .clockAnchor(
-                anchor: try container.decode(HostPlaybackClockAnchor.self, forKey: .field2)
+                anchor: try container.decode(HostPlaybackClockAnchor.self, forKey: .field3),
+                loadGeneration: try container.decode(Int64.self, forKey: .field1)
             )
         case "buffering":
             self = .buffering(
-                bufferedSec: try container.decode(Double?.self, forKey: .field3),
-                isBuffering: try container.decode(Bool.self, forKey: .field4)
+                bufferedSec: try container.decode(Double?.self, forKey: .field4),
+                isBuffering: try container.decode(Bool.self, forKey: .field5),
+                loadGeneration: try container.decode(Int64.self, forKey: .field1)
             )
         case "ended":
-            self = .ended
+            self = .ended(
+                loadGeneration: try container.decode(Int64.self, forKey: .field1)
+            )
         case "error":
             self = .error(
-                kind: try container.decode(HostErrorKind.self, forKey: .field5),
-                message: try container.decode(String.self, forKey: .field6)
+                kind: try container.decode(HostErrorKind.self, forKey: .field6),
+                loadGeneration: try container.decode(Int64.self, forKey: .field1)
             )
         default:
             throw DecodingError.dataCorruptedError(
@@ -208,24 +218,55 @@ public enum HostAudioPlayerEvent: Codable, Sendable, Equatable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         switch self {
-        case let .stateChanged(value0, value1):
+        case let .stateChanged(value0, value1, value2):
             try container.encode("stateChanged", forKey: .tag)
             try container.encode(value0, forKey: .field0)
             try container.encode(value1, forKey: .field1)
-        case let .clockAnchor(value0):
+            try container.encode(value2, forKey: .field2)
+        case let .clockAnchor(value0, value1):
             try container.encode("clockAnchor", forKey: .tag)
-            try container.encode(value0, forKey: .field2)
-        case let .buffering(value0, value1):
-            try container.encode("buffering", forKey: .tag)
             try container.encode(value0, forKey: .field3)
-            try container.encode(value1, forKey: .field4)
-        case .ended:
+            try container.encode(value1, forKey: .field1)
+        case let .buffering(value0, value1, value2):
+            try container.encode("buffering", forKey: .tag)
+            try container.encode(value0, forKey: .field4)
+            try container.encode(value1, forKey: .field5)
+            try container.encode(value2, forKey: .field1)
+        case let .ended(value0):
             try container.encode("ended", forKey: .tag)
+            try container.encode(value0, forKey: .field1)
         case let .error(value0, value1):
             try container.encode("error", forKey: .tag)
-            try container.encode(value0, forKey: .field5)
-            try container.encode(value1, forKey: .field6)
+            try container.encode(value0, forKey: .field6)
+            try container.encode(value1, forKey: .field1)
         }
+    }
+}
+
+public struct HostAudioPreloadRequest: Codable, Sendable, Equatable {
+    public let loadGeneration: Int64
+    public let source: HostAudioSource?
+
+    public init(loadGeneration: Int64, source: HostAudioSource?) {
+        self.loadGeneration = loadGeneration
+        self.source = source
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "loadGeneration"
+        case field1 = "source"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.loadGeneration = try container.decode(Int64.self, forKey: .field0)
+        self.source = try container.decode(HostAudioSource?.self, forKey: .field1)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.loadGeneration, forKey: .field0)
+        try container.encode(self.source, forKey: .field1)
     }
 }
 
@@ -253,13 +294,14 @@ public struct HostAudioSeekRequest: Codable, Sendable, Equatable {
 
 public enum HostDownloadEvent: Codable, Sendable, Equatable {
     case progress(bytesReceived: Int64, totalBytes: Int64?)
-    case completed(path: String)
+    case completed(mimeType: String?, path: String)
 
     private enum CodingKeys: String, CodingKey {
         case tag = "_tag"
         case field0 = "bytesReceived"
         case field1 = "totalBytes"
-        case field2 = "path"
+        case field2 = "mimeType"
+        case field3 = "path"
     }
 
     public init(from decoder: Decoder) throws {
@@ -273,7 +315,8 @@ public enum HostDownloadEvent: Codable, Sendable, Equatable {
             )
         case "completed":
             self = .completed(
-                path: try container.decode(String.self, forKey: .field2)
+                mimeType: try container.decode(String?.self, forKey: .field2),
+                path: try container.decode(String.self, forKey: .field3)
             )
         default:
             throw DecodingError.dataCorruptedError(
@@ -289,9 +332,10 @@ public enum HostDownloadEvent: Codable, Sendable, Equatable {
             try container.encode("progress", forKey: .tag)
             try container.encode(value0, forKey: .field0)
             try container.encode(value1, forKey: .field1)
-        case let .completed(value0):
+        case let .completed(value0, value1):
             try container.encode("completed", forKey: .tag)
             try container.encode(value0, forKey: .field2)
+            try container.encode(value1, forKey: .field3)
         }
     }
 }
@@ -518,6 +562,7 @@ public struct HostHttpResponse: Codable, Sendable, Equatable {
 public enum HostInterruptionPhase: String, Codable, Sendable, Equatable {
     case began = "began"
     case ended = "ended"
+    case lost = "lost"
 }
 
 public enum HostLifecycleEventPowerEvent: String, Codable, Sendable, Equatable {
@@ -1017,6 +1062,61 @@ public struct SqlStatement: Codable, Sendable, Equatable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(self.params, forKey: .field0)
         try container.encode(self.sql, forKey: .field1)
+    }
+}
+
+public struct HostCancelDownloadPayload: Codable, Sendable, Equatable {
+    public let destPath: String
+
+    public init(destPath: String) {
+        self.destPath = destPath
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "destPath"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.destPath = try container.decode(String.self, forKey: .field0)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.destPath, forKey: .field0)
+    }
+}
+
+public enum HostCancelDownloadError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
     }
 }
 

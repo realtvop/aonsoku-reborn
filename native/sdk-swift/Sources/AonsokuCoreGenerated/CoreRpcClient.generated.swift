@@ -207,6 +207,10 @@ public struct PlaybackClient: Sendable {
 
     public init(client: EffectRpcClient) { self.client = client }
 
+    public func applyCommittedHandoffSnapshot(_ payload: CommittedHandoffInput) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Playback.applyCommittedHandoffSnapshot", payload: payload, errorType: PlaybackApplyCommittedHandoffSnapshotError.self)
+    }
+
     public func applyHandoffSnapshot(_ payload: PlaybackApplyHandoffSnapshotPayload) async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Playback.applyHandoffSnapshot", payload: payload, errorType: PlaybackApplyHandoffSnapshotError.self)
     }
@@ -373,6 +377,10 @@ public struct SessionClient: Sendable {
 
     public func resolveAccountSwitch(_ payload: SessionResolveAccountSwitchPayload) async throws -> SessionState {
         return try await client.callUnary(tag: "Session.resolveAccountSwitch", payload: payload, errorType: SessionResolveAccountSwitchError.self)
+    }
+
+    public func shutdown() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Session.shutdown", payload: RpcVoid())
     }
 
     public func signIn(_ payload: SignInInput) async throws -> SessionState {

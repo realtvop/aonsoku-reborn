@@ -175,6 +175,973 @@
           "pinned": false
         }
       ],
+      "CommittedHandoffInput": [
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [],
+          "generation": 4294967297,
+          "autoplay": false
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [
+              "Aonsoku"
+            ],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "generation": 4294967297,
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": false,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": false,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": false,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": false,
+            "scrobbleSent": true
+          },
+          "songs": [],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "off",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "one",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [
+              "Aonsoku"
+            ],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": false
+          },
+          "songs": [],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": false,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": "Aonsoku",
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": "Aonsoku",
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [
+              "Aonsoku"
+            ],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": 1.25,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "albumId": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "artistId": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "cachedFileUri": "Aonsoku"
+            }
+          ],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "coverArtId": "Aonsoku",
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "extraJson": "Aonsoku"
+            }
+          ],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {}
+            }
+          ],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "albumGain": 1.25
+              }
+            }
+          ],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "albumPeak": 1.25
+              }
+            }
+          ],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "trackGain": 1.25
+              }
+            }
+          ],
+          "generation": 4294967297,
+          "autoplay": true
+        },
+        {
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "trackPeak": 1.25
+              }
+            }
+          ],
+          "generation": 4294967297,
+          "autoplay": true
+        }
+      ],
       "CoordinationConnectInput": [
         {
           "serverUrl": "Aonsoku",
@@ -727,6 +1694,37 @@
           "role": "source",
           "snapshot": {
             "sessionId": "Aonsoku",
+            "generation": 4294967297,
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "deadline": 1.25
+        },
+        {
+          "_tag": "handoffPrepared",
+          "transactionId": "Aonsoku",
+          "role": "source",
+          "snapshot": {
+            "sessionId": "Aonsoku",
             "logicalPlaybackSessionId": "Aonsoku",
             "mediaKind": "song",
             "songId": "Aonsoku",
@@ -1119,6 +2117,7 @@
           "_tag": "handoffCommitted",
           "transactionId": "Aonsoku",
           "newGeneration": 4294967297,
+          "autoplay": true,
           "snapshot": {
             "sessionId": "Aonsoku",
             "logicalPlaybackSessionId": "Aonsoku",
@@ -1148,6 +2147,37 @@
           "_tag": "handoffCommitted",
           "transactionId": "Aonsoku",
           "newGeneration": 4294967297,
+          "autoplay": false,
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          }
+        },
+        {
+          "_tag": "handoffCommitted",
+          "transactionId": "Aonsoku",
+          "newGeneration": 4294967297,
+          "autoplay": true,
           "snapshot": {
             "sessionId": "Aonsoku",
             "logicalPlaybackSessionId": "Aonsoku",
@@ -1177,6 +2207,7 @@
           "_tag": "handoffCommitted",
           "transactionId": "Aonsoku",
           "newGeneration": 4294967297,
+          "autoplay": true,
           "snapshot": {
             "sessionId": "Aonsoku",
             "logicalPlaybackSessionId": "Aonsoku",
@@ -1208,6 +2239,38 @@
           "_tag": "handoffCommitted",
           "transactionId": "Aonsoku",
           "newGeneration": 4294967297,
+          "autoplay": true,
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "generation": 4294967297,
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          }
+        },
+        {
+          "_tag": "handoffCommitted",
+          "transactionId": "Aonsoku",
+          "newGeneration": 4294967297,
+          "autoplay": true,
           "snapshot": {
             "sessionId": "Aonsoku",
             "logicalPlaybackSessionId": "Aonsoku",
@@ -1237,6 +2300,7 @@
           "_tag": "handoffCommitted",
           "transactionId": "Aonsoku",
           "newGeneration": 4294967297,
+          "autoplay": true,
           "snapshot": {
             "sessionId": "Aonsoku",
             "logicalPlaybackSessionId": "Aonsoku",
@@ -1266,6 +2330,7 @@
           "_tag": "handoffCommitted",
           "transactionId": "Aonsoku",
           "newGeneration": 4294967297,
+          "autoplay": true,
           "snapshot": {
             "sessionId": "Aonsoku",
             "logicalPlaybackSessionId": "Aonsoku",
@@ -1295,6 +2360,7 @@
           "_tag": "handoffCommitted",
           "transactionId": "Aonsoku",
           "newGeneration": 4294967297,
+          "autoplay": true,
           "snapshot": {
             "sessionId": "Aonsoku",
             "logicalPlaybackSessionId": "Aonsoku",
@@ -1324,6 +2390,7 @@
           "_tag": "handoffCommitted",
           "transactionId": "Aonsoku",
           "newGeneration": 4294967297,
+          "autoplay": true,
           "snapshot": {
             "sessionId": "Aonsoku",
             "logicalPlaybackSessionId": "Aonsoku",
@@ -1353,6 +2420,7 @@
           "_tag": "handoffCommitted",
           "transactionId": "Aonsoku",
           "newGeneration": 4294967297,
+          "autoplay": true,
           "snapshot": {
             "sessionId": "Aonsoku",
             "logicalPlaybackSessionId": "Aonsoku",
@@ -1382,6 +2450,7 @@
           "_tag": "handoffCommitted",
           "transactionId": "Aonsoku",
           "newGeneration": 4294967297,
+          "autoplay": true,
           "snapshot": {
             "sessionId": "Aonsoku",
             "logicalPlaybackSessionId": "Aonsoku",
@@ -1413,6 +2482,7 @@
           "_tag": "handoffCommitted",
           "transactionId": "Aonsoku",
           "newGeneration": 4294967297,
+          "autoplay": true,
           "snapshot": {
             "sessionId": "Aonsoku",
             "logicalPlaybackSessionId": "Aonsoku",
@@ -1442,6 +2512,7 @@
           "_tag": "handoffCommitted",
           "transactionId": "Aonsoku",
           "newGeneration": 4294967297,
+          "autoplay": true,
           "snapshot": {
             "sessionId": "Aonsoku",
             "logicalPlaybackSessionId": "Aonsoku",
@@ -1471,6 +2542,7 @@
           "_tag": "handoffCommitted",
           "transactionId": "Aonsoku",
           "newGeneration": 4294967297,
+          "autoplay": true,
           "snapshot": {
             "sessionId": "Aonsoku",
             "logicalPlaybackSessionId": "Aonsoku",
@@ -1500,6 +2572,7 @@
           "_tag": "handoffCommitted",
           "transactionId": "Aonsoku",
           "newGeneration": 4294967297,
+          "autoplay": true,
           "snapshot": {
             "sessionId": "Aonsoku",
             "logicalPlaybackSessionId": "Aonsoku",
@@ -1529,6 +2602,7 @@
           "_tag": "handoffCommitted",
           "transactionId": "Aonsoku",
           "newGeneration": 4294967297,
+          "autoplay": true,
           "snapshot": {
             "sessionId": "Aonsoku",
             "logicalPlaybackSessionId": "Aonsoku",
@@ -1560,6 +2634,7 @@
           "_tag": "handoffCommitted",
           "transactionId": "Aonsoku",
           "newGeneration": 4294967297,
+          "autoplay": true,
           "snapshot": {
             "sessionId": "Aonsoku",
             "logicalPlaybackSessionId": "Aonsoku",
@@ -1821,6 +2896,36 @@
             "contextQueue": [
               "Aonsoku"
             ],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          }
+        },
+        {
+          "_tag": "handoffFailed",
+          "transactionId": null,
+          "code": "authentication_failed",
+          "rollbackSnapshot": {
+            "sessionId": "Aonsoku",
+            "generation": 4294967297,
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
             "contextIndex": null,
             "sourceId": null,
             "sourceName": null,
@@ -2346,6 +3451,39 @@
             "contextQueue": [
               "Aonsoku"
             ],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "isOnline": true,
+          "lastConfirmedAt": 1.25
+        },
+        {
+          "deviceId": "Aonsoku",
+          "sessionId": "Aonsoku",
+          "generation": 4294967297,
+          "snapshotRevision": 4294967297,
+          "snapshot": {
+            "sessionId": "Aonsoku",
+            "generation": 4294967297,
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
             "contextIndex": null,
             "sourceId": null,
             "sourceName": null,
@@ -3039,6 +4177,52 @@
                 "contextQueue": [
                   "Aonsoku"
                 ],
+                "contextIndex": null,
+                "sourceId": null,
+                "sourceName": null,
+                "userQueue": [],
+                "inUserQueue": true,
+                "restorePrevious": [],
+                "shuffle": true,
+                "repeat": "all",
+                "volume": null,
+                "accumulatedPlaySeconds": 1.25,
+                "historyWritten": true,
+                "nowPlayingSent": true,
+                "scrobbleSent": true
+              },
+              "isOnline": true,
+              "lastConfirmedAt": 1.25
+            }
+          },
+          "localSnapshot": null,
+          "generation": 4294967297,
+          "snapshotRevision": 4294967297,
+          "handoffPhase": null,
+          "lastError": null
+        },
+        {
+          "connectionState": "authenticating",
+          "deviceId": null,
+          "accountId": null,
+          "devices": [],
+          "deviceSnapshots": {
+            "sample": {
+              "deviceId": "Aonsoku",
+              "sessionId": "Aonsoku",
+              "generation": 4294967297,
+              "snapshotRevision": 4294967297,
+              "snapshot": {
+                "sessionId": "Aonsoku",
+                "generation": 4294967297,
+                "logicalPlaybackSessionId": "Aonsoku",
+                "mediaKind": "song",
+                "songId": "Aonsoku",
+                "progressSeconds": 1.25,
+                "durationSeconds": 1.25,
+                "isPlaying": true,
+                "sampledAt": 1.25,
+                "contextQueue": [],
                 "contextIndex": null,
                 "sourceId": null,
                 "sourceName": null,
@@ -4313,6 +5497,42 @@
             "contextQueue": [
               "Aonsoku"
             ],
+            "contextIndex": null,
+            "sourceId": null,
+            "sourceName": null,
+            "userQueue": [],
+            "inUserQueue": true,
+            "restorePrevious": [],
+            "shuffle": true,
+            "repeat": "all",
+            "volume": null,
+            "accumulatedPlaySeconds": 1.25,
+            "historyWritten": true,
+            "nowPlayingSent": true,
+            "scrobbleSent": true
+          },
+          "generation": 4294967297,
+          "snapshotRevision": 4294967297,
+          "handoffPhase": null,
+          "lastError": null
+        },
+        {
+          "connectionState": "authenticating",
+          "deviceId": null,
+          "accountId": null,
+          "devices": [],
+          "deviceSnapshots": {},
+          "localSnapshot": {
+            "sessionId": "Aonsoku",
+            "generation": 4294967297,
+            "logicalPlaybackSessionId": "Aonsoku",
+            "mediaKind": "song",
+            "songId": "Aonsoku",
+            "progressSeconds": 1.25,
+            "durationSeconds": 1.25,
+            "isPlaying": true,
+            "sampledAt": 1.25,
+            "contextQueue": [],
             "contextIndex": null,
             "sourceId": null,
             "sourceName": null,
@@ -8834,6 +10054,31 @@
           "contextQueue": [
             "Aonsoku"
           ],
+          "contextIndex": null,
+          "sourceId": null,
+          "sourceName": null,
+          "userQueue": [],
+          "inUserQueue": true,
+          "restorePrevious": [],
+          "shuffle": true,
+          "repeat": "all",
+          "volume": null,
+          "accumulatedPlaySeconds": 1.25,
+          "historyWritten": true,
+          "nowPlayingSent": true,
+          "scrobbleSent": true
+        },
+        {
+          "sessionId": "Aonsoku",
+          "generation": 4294967297,
+          "logicalPlaybackSessionId": "Aonsoku",
+          "mediaKind": "song",
+          "songId": "Aonsoku",
+          "progressSeconds": 1.25,
+          "durationSeconds": 1.25,
+          "isPlaying": true,
+          "sampledAt": 1.25,
+          "contextQueue": [],
           "contextIndex": null,
           "sourceId": null,
           "sourceName": null,
@@ -16078,6 +17323,52 @@
                     "snapshotRevision": 4294967297,
                     "snapshot": {
                       "sessionId": "Aonsoku",
+                      "generation": 4294967297,
+                      "logicalPlaybackSessionId": "Aonsoku",
+                      "mediaKind": "song",
+                      "songId": "Aonsoku",
+                      "progressSeconds": 1.25,
+                      "durationSeconds": 1.25,
+                      "isPlaying": true,
+                      "sampledAt": 1.25,
+                      "contextQueue": [],
+                      "contextIndex": null,
+                      "sourceId": null,
+                      "sourceName": null,
+                      "userQueue": [],
+                      "inUserQueue": true,
+                      "restorePrevious": [],
+                      "shuffle": true,
+                      "repeat": "all",
+                      "volume": null,
+                      "accumulatedPlaySeconds": 1.25,
+                      "historyWritten": true,
+                      "nowPlayingSent": true,
+                      "scrobbleSent": true
+                    },
+                    "isOnline": true,
+                    "lastConfirmedAt": 1.25
+                  }
+                },
+                "localSnapshot": null,
+                "generation": 4294967297,
+                "snapshotRevision": 4294967297,
+                "handoffPhase": null,
+                "lastError": null
+              },
+              {
+                "connectionState": "authenticating",
+                "deviceId": null,
+                "accountId": null,
+                "devices": [],
+                "deviceSnapshots": {
+                  "sample": {
+                    "deviceId": "Aonsoku",
+                    "sessionId": "Aonsoku",
+                    "generation": 4294967297,
+                    "snapshotRevision": 4294967297,
+                    "snapshot": {
+                      "sessionId": "Aonsoku",
                       "logicalPlaybackSessionId": "Aonsoku",
                       "mediaKind": "song",
                       "songId": "Aonsoku",
@@ -17342,6 +18633,42 @@
                 "deviceSnapshots": {},
                 "localSnapshot": {
                   "sessionId": "Aonsoku",
+                  "generation": 4294967297,
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "generation": 4294967297,
+                "snapshotRevision": 4294967297,
+                "handoffPhase": null,
+                "lastError": null
+              },
+              {
+                "connectionState": "authenticating",
+                "deviceId": null,
+                "accountId": null,
+                "devices": [],
+                "deviceSnapshots": {},
+                "localSnapshot": {
+                  "sessionId": "Aonsoku",
                   "logicalPlaybackSessionId": "Aonsoku",
                   "mediaKind": "song",
                   "songId": "Aonsoku",
@@ -17985,6 +19312,31 @@
               },
               {
                 "sessionId": "Aonsoku",
+                "generation": 4294967297,
+                "logicalPlaybackSessionId": "Aonsoku",
+                "mediaKind": "song",
+                "songId": "Aonsoku",
+                "progressSeconds": 1.25,
+                "durationSeconds": 1.25,
+                "isPlaying": true,
+                "sampledAt": 1.25,
+                "contextQueue": [],
+                "contextIndex": null,
+                "sourceId": null,
+                "sourceName": null,
+                "userQueue": [],
+                "inUserQueue": true,
+                "restorePrevious": [],
+                "shuffle": true,
+                "repeat": "all",
+                "volume": null,
+                "accumulatedPlaySeconds": 1.25,
+                "historyWritten": true,
+                "nowPlayingSent": true,
+                "scrobbleSent": true
+              },
+              {
+                "sessionId": "Aonsoku",
                 "logicalPlaybackSessionId": "Aonsoku",
                 "mediaKind": "song",
                 "songId": "Aonsoku",
@@ -18486,6 +19838,34 @@
                   "contextQueue": [
                     "Aonsoku"
                   ],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                }
+              },
+              {
+                "transactionId": "Aonsoku",
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "generation": 4294967297,
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
                   "contextIndex": null,
                   "sourceId": null,
                   "sourceName": null,
@@ -19486,6 +20866,14 @@
             "payload": [
               {
                 "transactionId": "Aonsoku"
+              },
+              {
+                "transactionId": "Aonsoku",
+                "autoplay": true
+              },
+              {
+                "transactionId": "Aonsoku",
+                "autoplay": false
               }
             ],
             "success": [
@@ -20053,6 +21441,37 @@
                 "role": "source",
                 "snapshot": {
                   "sessionId": "Aonsoku",
+                  "generation": 4294967297,
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "deadline": 1.25
+              },
+              {
+                "_tag": "handoffPrepared",
+                "transactionId": "Aonsoku",
+                "role": "source",
+                "snapshot": {
+                  "sessionId": "Aonsoku",
                   "logicalPlaybackSessionId": "Aonsoku",
                   "mediaKind": "song",
                   "songId": "Aonsoku",
@@ -20445,6 +21864,7 @@
                 "_tag": "handoffCommitted",
                 "transactionId": "Aonsoku",
                 "newGeneration": 4294967297,
+                "autoplay": true,
                 "snapshot": {
                   "sessionId": "Aonsoku",
                   "logicalPlaybackSessionId": "Aonsoku",
@@ -20474,6 +21894,37 @@
                 "_tag": "handoffCommitted",
                 "transactionId": "Aonsoku",
                 "newGeneration": 4294967297,
+                "autoplay": false,
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                }
+              },
+              {
+                "_tag": "handoffCommitted",
+                "transactionId": "Aonsoku",
+                "newGeneration": 4294967297,
+                "autoplay": true,
                 "snapshot": {
                   "sessionId": "Aonsoku",
                   "logicalPlaybackSessionId": "Aonsoku",
@@ -20503,6 +21954,7 @@
                 "_tag": "handoffCommitted",
                 "transactionId": "Aonsoku",
                 "newGeneration": 4294967297,
+                "autoplay": true,
                 "snapshot": {
                   "sessionId": "Aonsoku",
                   "logicalPlaybackSessionId": "Aonsoku",
@@ -20534,6 +21986,38 @@
                 "_tag": "handoffCommitted",
                 "transactionId": "Aonsoku",
                 "newGeneration": 4294967297,
+                "autoplay": true,
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "generation": 4294967297,
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                }
+              },
+              {
+                "_tag": "handoffCommitted",
+                "transactionId": "Aonsoku",
+                "newGeneration": 4294967297,
+                "autoplay": true,
                 "snapshot": {
                   "sessionId": "Aonsoku",
                   "logicalPlaybackSessionId": "Aonsoku",
@@ -20563,6 +22047,7 @@
                 "_tag": "handoffCommitted",
                 "transactionId": "Aonsoku",
                 "newGeneration": 4294967297,
+                "autoplay": true,
                 "snapshot": {
                   "sessionId": "Aonsoku",
                   "logicalPlaybackSessionId": "Aonsoku",
@@ -20592,6 +22077,7 @@
                 "_tag": "handoffCommitted",
                 "transactionId": "Aonsoku",
                 "newGeneration": 4294967297,
+                "autoplay": true,
                 "snapshot": {
                   "sessionId": "Aonsoku",
                   "logicalPlaybackSessionId": "Aonsoku",
@@ -20621,6 +22107,7 @@
                 "_tag": "handoffCommitted",
                 "transactionId": "Aonsoku",
                 "newGeneration": 4294967297,
+                "autoplay": true,
                 "snapshot": {
                   "sessionId": "Aonsoku",
                   "logicalPlaybackSessionId": "Aonsoku",
@@ -20650,6 +22137,7 @@
                 "_tag": "handoffCommitted",
                 "transactionId": "Aonsoku",
                 "newGeneration": 4294967297,
+                "autoplay": true,
                 "snapshot": {
                   "sessionId": "Aonsoku",
                   "logicalPlaybackSessionId": "Aonsoku",
@@ -20679,6 +22167,7 @@
                 "_tag": "handoffCommitted",
                 "transactionId": "Aonsoku",
                 "newGeneration": 4294967297,
+                "autoplay": true,
                 "snapshot": {
                   "sessionId": "Aonsoku",
                   "logicalPlaybackSessionId": "Aonsoku",
@@ -20708,6 +22197,7 @@
                 "_tag": "handoffCommitted",
                 "transactionId": "Aonsoku",
                 "newGeneration": 4294967297,
+                "autoplay": true,
                 "snapshot": {
                   "sessionId": "Aonsoku",
                   "logicalPlaybackSessionId": "Aonsoku",
@@ -20739,6 +22229,7 @@
                 "_tag": "handoffCommitted",
                 "transactionId": "Aonsoku",
                 "newGeneration": 4294967297,
+                "autoplay": true,
                 "snapshot": {
                   "sessionId": "Aonsoku",
                   "logicalPlaybackSessionId": "Aonsoku",
@@ -20768,6 +22259,7 @@
                 "_tag": "handoffCommitted",
                 "transactionId": "Aonsoku",
                 "newGeneration": 4294967297,
+                "autoplay": true,
                 "snapshot": {
                   "sessionId": "Aonsoku",
                   "logicalPlaybackSessionId": "Aonsoku",
@@ -20797,6 +22289,7 @@
                 "_tag": "handoffCommitted",
                 "transactionId": "Aonsoku",
                 "newGeneration": 4294967297,
+                "autoplay": true,
                 "snapshot": {
                   "sessionId": "Aonsoku",
                   "logicalPlaybackSessionId": "Aonsoku",
@@ -20826,6 +22319,7 @@
                 "_tag": "handoffCommitted",
                 "transactionId": "Aonsoku",
                 "newGeneration": 4294967297,
+                "autoplay": true,
                 "snapshot": {
                   "sessionId": "Aonsoku",
                   "logicalPlaybackSessionId": "Aonsoku",
@@ -20855,6 +22349,7 @@
                 "_tag": "handoffCommitted",
                 "transactionId": "Aonsoku",
                 "newGeneration": 4294967297,
+                "autoplay": true,
                 "snapshot": {
                   "sessionId": "Aonsoku",
                   "logicalPlaybackSessionId": "Aonsoku",
@@ -20886,6 +22381,7 @@
                 "_tag": "handoffCommitted",
                 "transactionId": "Aonsoku",
                 "newGeneration": 4294967297,
+                "autoplay": true,
                 "snapshot": {
                   "sessionId": "Aonsoku",
                   "logicalPlaybackSessionId": "Aonsoku",
@@ -21147,6 +22643,36 @@
                   "contextQueue": [
                     "Aonsoku"
                   ],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                }
+              },
+              {
+                "_tag": "handoffFailed",
+                "transactionId": null,
+                "code": "authentication_failed",
+                "rollbackSnapshot": {
+                  "sessionId": "Aonsoku",
+                  "generation": 4294967297,
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
                   "contextIndex": null,
                   "sourceId": null,
                   "sourceName": null,
@@ -21930,6 +23456,52 @@
                       "contextQueue": [
                         "Aonsoku"
                       ],
+                      "contextIndex": null,
+                      "sourceId": null,
+                      "sourceName": null,
+                      "userQueue": [],
+                      "inUserQueue": true,
+                      "restorePrevious": [],
+                      "shuffle": true,
+                      "repeat": "all",
+                      "volume": null,
+                      "accumulatedPlaySeconds": 1.25,
+                      "historyWritten": true,
+                      "nowPlayingSent": true,
+                      "scrobbleSent": true
+                    },
+                    "isOnline": true,
+                    "lastConfirmedAt": 1.25
+                  }
+                },
+                "localSnapshot": null,
+                "generation": 4294967297,
+                "snapshotRevision": 4294967297,
+                "handoffPhase": null,
+                "lastError": null
+              },
+              {
+                "connectionState": "authenticating",
+                "deviceId": null,
+                "accountId": null,
+                "devices": [],
+                "deviceSnapshots": {
+                  "sample": {
+                    "deviceId": "Aonsoku",
+                    "sessionId": "Aonsoku",
+                    "generation": 4294967297,
+                    "snapshotRevision": 4294967297,
+                    "snapshot": {
+                      "sessionId": "Aonsoku",
+                      "generation": 4294967297,
+                      "logicalPlaybackSessionId": "Aonsoku",
+                      "mediaKind": "song",
+                      "songId": "Aonsoku",
+                      "progressSeconds": 1.25,
+                      "durationSeconds": 1.25,
+                      "isPlaying": true,
+                      "sampledAt": 1.25,
+                      "contextQueue": [],
                       "contextIndex": null,
                       "sourceId": null,
                       "sourceName": null,
@@ -23204,6 +24776,42 @@
                   "contextQueue": [
                     "Aonsoku"
                   ],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "generation": 4294967297,
+                "snapshotRevision": 4294967297,
+                "handoffPhase": null,
+                "lastError": null
+              },
+              {
+                "connectionState": "authenticating",
+                "deviceId": null,
+                "accountId": null,
+                "devices": [],
+                "deviceSnapshots": {},
+                "localSnapshot": {
+                  "sessionId": "Aonsoku",
+                  "generation": 4294967297,
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
                   "contextIndex": null,
                   "sourceId": null,
                   "sourceName": null,
@@ -31504,6 +33112,1006 @@
         "name": "playback",
         "rpcs": [
           {
+            "tag": "Playback.applyCommittedHandoffSnapshot",
+            "stream": false,
+            "payload": [
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "generation": 4294967297,
+                "autoplay": false
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": 4294967297,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [
+                    "Aonsoku"
+                  ],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "generation": 4294967297,
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": false,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": false,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": false,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": false,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "off",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "one",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [
+                    "Aonsoku"
+                  ],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": false
+                },
+                "songs": [],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": false,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": "Aonsoku",
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": "Aonsoku",
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [
+                    "Aonsoku"
+                  ],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": 1.25,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [
+                  {
+                    "id": "Aonsoku",
+                    "title": "Aonsoku",
+                    "artist": "Aonsoku",
+                    "album": "Aonsoku",
+                    "duration": 1.25,
+                    "streamUrl": "Aonsoku"
+                  }
+                ],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [
+                  {
+                    "id": "Aonsoku",
+                    "title": "Aonsoku",
+                    "artist": "Aonsoku",
+                    "album": "Aonsoku",
+                    "albumId": "Aonsoku",
+                    "duration": 1.25,
+                    "streamUrl": "Aonsoku"
+                  }
+                ],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [
+                  {
+                    "id": "Aonsoku",
+                    "title": "Aonsoku",
+                    "artist": "Aonsoku",
+                    "artistId": "Aonsoku",
+                    "album": "Aonsoku",
+                    "duration": 1.25,
+                    "streamUrl": "Aonsoku"
+                  }
+                ],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [
+                  {
+                    "id": "Aonsoku",
+                    "title": "Aonsoku",
+                    "artist": "Aonsoku",
+                    "album": "Aonsoku",
+                    "duration": 1.25,
+                    "streamUrl": "Aonsoku",
+                    "cachedFileUri": "Aonsoku"
+                  }
+                ],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [
+                  {
+                    "id": "Aonsoku",
+                    "title": "Aonsoku",
+                    "artist": "Aonsoku",
+                    "album": "Aonsoku",
+                    "duration": 1.25,
+                    "coverArtId": "Aonsoku",
+                    "streamUrl": "Aonsoku"
+                  }
+                ],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [
+                  {
+                    "id": "Aonsoku",
+                    "title": "Aonsoku",
+                    "artist": "Aonsoku",
+                    "album": "Aonsoku",
+                    "duration": 1.25,
+                    "streamUrl": "Aonsoku",
+                    "extraJson": "Aonsoku"
+                  }
+                ],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [
+                  {
+                    "id": "Aonsoku",
+                    "title": "Aonsoku",
+                    "artist": "Aonsoku",
+                    "album": "Aonsoku",
+                    "duration": 1.25,
+                    "streamUrl": "Aonsoku",
+                    "replayGain": {}
+                  }
+                ],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [
+                  {
+                    "id": "Aonsoku",
+                    "title": "Aonsoku",
+                    "artist": "Aonsoku",
+                    "album": "Aonsoku",
+                    "duration": 1.25,
+                    "streamUrl": "Aonsoku",
+                    "replayGain": {
+                      "albumGain": 1.25
+                    }
+                  }
+                ],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [
+                  {
+                    "id": "Aonsoku",
+                    "title": "Aonsoku",
+                    "artist": "Aonsoku",
+                    "album": "Aonsoku",
+                    "duration": 1.25,
+                    "streamUrl": "Aonsoku",
+                    "replayGain": {
+                      "albumPeak": 1.25
+                    }
+                  }
+                ],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [
+                  {
+                    "id": "Aonsoku",
+                    "title": "Aonsoku",
+                    "artist": "Aonsoku",
+                    "album": "Aonsoku",
+                    "duration": 1.25,
+                    "streamUrl": "Aonsoku",
+                    "replayGain": {
+                      "trackGain": 1.25
+                    }
+                  }
+                ],
+                "generation": 4294967297,
+                "autoplay": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [
+                  {
+                    "id": "Aonsoku",
+                    "title": "Aonsoku",
+                    "artist": "Aonsoku",
+                    "album": "Aonsoku",
+                    "duration": 1.25,
+                    "streamUrl": "Aonsoku",
+                    "replayGain": {
+                      "trackPeak": 1.25
+                    }
+                  }
+                ],
+                "generation": 4294967297,
+                "autoplay": true
+              }
+            ],
+            "success": [
+              null
+            ],
+            "error": [
+              {
+                "_tag": "PlaybackError",
+                "kind": "cancelled"
+              },
+              {
+                "_tag": "PlaybackError",
+                "kind": "invalidInput"
+              },
+              {
+                "_tag": "PlaybackError",
+                "kind": "network"
+              },
+              {
+                "_tag": "PlaybackError",
+                "kind": "notSignedIn"
+              },
+              {
+                "_tag": "PlaybackError",
+                "kind": "player"
+              },
+              {
+                "_tag": "PlaybackError",
+                "kind": "storage"
+              }
+            ]
+          },
+          {
             "tag": "Playback.applyHandoffSnapshot",
             "stream": false,
             "payload": [
@@ -31545,6 +34153,62 @@
                   "isPlaying": true,
                   "sampledAt": 1.25,
                   "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "prepare": true
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": [],
+                "prepare": false
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
                   "contextIndex": 4294967297,
                   "sourceId": null,
                   "sourceName": null,
@@ -31574,6 +34238,34 @@
                   "contextQueue": [
                     "Aonsoku"
                   ],
+                  "contextIndex": null,
+                  "sourceId": null,
+                  "sourceName": null,
+                  "userQueue": [],
+                  "inUserQueue": true,
+                  "restorePrevious": [],
+                  "shuffle": true,
+                  "repeat": "all",
+                  "volume": null,
+                  "accumulatedPlaySeconds": 1.25,
+                  "historyWritten": true,
+                  "nowPlayingSent": true,
+                  "scrobbleSent": true
+                },
+                "songs": []
+              },
+              {
+                "snapshot": {
+                  "sessionId": "Aonsoku",
+                  "generation": 4294967297,
+                  "logicalPlaybackSessionId": "Aonsoku",
+                  "mediaKind": "song",
+                  "songId": "Aonsoku",
+                  "progressSeconds": 1.25,
+                  "durationSeconds": 1.25,
+                  "isPlaying": true,
+                  "sampledAt": 1.25,
+                  "contextQueue": [],
                   "contextIndex": null,
                   "sourceId": null,
                   "sourceName": null,
@@ -32494,6 +35186,31 @@
                 "contextQueue": [
                   "Aonsoku"
                 ],
+                "contextIndex": null,
+                "sourceId": null,
+                "sourceName": null,
+                "userQueue": [],
+                "inUserQueue": true,
+                "restorePrevious": [],
+                "shuffle": true,
+                "repeat": "all",
+                "volume": null,
+                "accumulatedPlaySeconds": 1.25,
+                "historyWritten": true,
+                "nowPlayingSent": true,
+                "scrobbleSent": true
+              },
+              {
+                "sessionId": "Aonsoku",
+                "generation": 4294967297,
+                "logicalPlaybackSessionId": "Aonsoku",
+                "mediaKind": "song",
+                "songId": "Aonsoku",
+                "progressSeconds": 1.25,
+                "durationSeconds": 1.25,
+                "isPlaying": true,
+                "sampledAt": 1.25,
+                "contextQueue": [],
                 "contextIndex": null,
                 "sourceId": null,
                 "sourceName": null,
@@ -94366,6 +97083,16 @@
             ]
           },
           {
+            "tag": "Session.shutdown",
+            "stream": false,
+            "payload": [
+              null
+            ],
+            "success": [
+              null
+            ]
+          },
+          {
             "tag": "Session.signIn",
             "stream": false,
             "payload": [
@@ -99842,6 +102569,7 @@
             "mimeType": null,
             "songId": "Aonsoku"
           },
+          "loadGeneration": 4294967297,
           "startTimeSec": 1.25,
           "autoplay": true
         },
@@ -99852,6 +102580,7 @@
             "mimeType": null,
             "songId": "Aonsoku"
           },
+          "loadGeneration": 4294967297,
           "startTimeSec": 1.25,
           "autoplay": false
         },
@@ -99864,6 +102593,7 @@
             "mimeType": null,
             "songId": "Aonsoku"
           },
+          "loadGeneration": 4294967297,
           "startTimeSec": 1.25,
           "autoplay": true
         },
@@ -99874,6 +102604,7 @@
             "mimeType": "Aonsoku",
             "songId": "Aonsoku"
           },
+          "loadGeneration": 4294967297,
           "startTimeSec": 1.25,
           "autoplay": true
         }
@@ -99890,46 +102621,55 @@
       "HostAudioPlayerEvent": [
         {
           "_tag": "stateChanged",
+          "loadGeneration": 4294967297,
           "status": "buffering",
           "durationSec": null
         },
         {
           "_tag": "stateChanged",
+          "loadGeneration": 4294967297,
           "status": "buffering",
           "durationSec": 1.25
         },
         {
           "_tag": "stateChanged",
+          "loadGeneration": 4294967297,
           "status": "ended",
           "durationSec": null
         },
         {
           "_tag": "stateChanged",
+          "loadGeneration": 4294967297,
           "status": "failed",
           "durationSec": null
         },
         {
           "_tag": "stateChanged",
+          "loadGeneration": 4294967297,
           "status": "idle",
           "durationSec": null
         },
         {
           "_tag": "stateChanged",
+          "loadGeneration": 4294967297,
           "status": "loading",
           "durationSec": null
         },
         {
           "_tag": "stateChanged",
+          "loadGeneration": 4294967297,
           "status": "paused",
           "durationSec": null
         },
         {
           "_tag": "stateChanged",
+          "loadGeneration": 4294967297,
           "status": "playing",
           "durationSec": null
         },
         {
           "_tag": "clockAnchor",
+          "loadGeneration": 4294967297,
           "anchor": {
             "baseTimeSec": 1.25,
             "anchorMonotonicMs": "Aonsoku",
@@ -99940,6 +102680,7 @@
         },
         {
           "_tag": "clockAnchor",
+          "loadGeneration": 4294967297,
           "anchor": {
             "baseTimeSec": 1.25,
             "anchorMonotonicMs": "Aonsoku",
@@ -99950,56 +102691,95 @@
         },
         {
           "_tag": "buffering",
+          "loadGeneration": 4294967297,
           "isBuffering": true,
           "bufferedSec": null
         },
         {
           "_tag": "buffering",
+          "loadGeneration": 4294967297,
           "isBuffering": true,
           "bufferedSec": 1.25
         },
         {
           "_tag": "buffering",
+          "loadGeneration": 4294967297,
           "isBuffering": false,
           "bufferedSec": null
         },
         {
-          "_tag": "ended"
+          "_tag": "ended",
+          "loadGeneration": 4294967297
         },
         {
           "_tag": "error",
-          "kind": "approvalRequired",
-          "message": "Aonsoku"
+          "loadGeneration": 4294967297,
+          "kind": "approvalRequired"
         },
         {
           "_tag": "error",
-          "kind": "cancelled",
-          "message": "Aonsoku"
+          "loadGeneration": 4294967297,
+          "kind": "cancelled"
         },
         {
           "_tag": "error",
-          "kind": "connection",
-          "message": "Aonsoku"
+          "loadGeneration": 4294967297,
+          "kind": "connection"
         },
         {
           "_tag": "error",
-          "kind": "loginRequired",
-          "message": "Aonsoku"
+          "loadGeneration": 4294967297,
+          "kind": "loginRequired"
         },
         {
           "_tag": "error",
-          "kind": "network",
-          "message": "Aonsoku"
+          "loadGeneration": 4294967297,
+          "kind": "network"
         },
         {
           "_tag": "error",
-          "kind": "other",
-          "message": "Aonsoku"
+          "loadGeneration": 4294967297,
+          "kind": "other"
         },
         {
           "_tag": "error",
-          "kind": "timeout",
-          "message": "Aonsoku"
+          "loadGeneration": 4294967297,
+          "kind": "timeout"
+        }
+      ],
+      "HostAudioPreloadRequest": [
+        {
+          "source": null,
+          "loadGeneration": 4294967297
+        },
+        {
+          "source": {
+            "urlOrPath": "Aonsoku",
+            "headers": {},
+            "mimeType": null,
+            "songId": "Aonsoku"
+          },
+          "loadGeneration": 4294967297
+        },
+        {
+          "source": {
+            "urlOrPath": "Aonsoku",
+            "headers": {
+              "sample": "Aonsoku"
+            },
+            "mimeType": null,
+            "songId": "Aonsoku"
+          },
+          "loadGeneration": 4294967297
+        },
+        {
+          "source": {
+            "urlOrPath": "Aonsoku",
+            "headers": {},
+            "mimeType": "Aonsoku",
+            "songId": "Aonsoku"
+          },
+          "loadGeneration": 4294967297
         }
       ],
       "HostAudioSeekRequest": [
@@ -100042,7 +102822,13 @@
         },
         {
           "_tag": "completed",
-          "path": "Aonsoku"
+          "path": "Aonsoku",
+          "mimeType": null
+        },
+        {
+          "_tag": "completed",
+          "path": "Aonsoku",
+          "mimeType": "Aonsoku"
         }
       ],
       "HostDownloadRequest": [
@@ -100217,7 +103003,8 @@
       ],
       "HostInterruptionPhase": [
         "began",
-        "ended"
+        "ended",
+        "lost"
       ],
       "HostLifecycleEvent": [
         {
@@ -100267,6 +103054,11 @@
         {
           "_tag": "audioInterruption",
           "phase": "ended",
+          "shouldResume": true
+        },
+        {
+          "_tag": "audioInterruption",
+          "phase": "lost",
           "shouldResume": true
         },
         {
@@ -100667,6 +103459,48 @@
         "name": "host",
         "rpcs": [
           {
+            "tag": "Host.cancelDownload",
+            "stream": false,
+            "payload": [
+              {
+                "destPath": "Aonsoku"
+              }
+            ],
+            "success": [
+              null
+            ],
+            "error": [
+              {
+                "_tag": "HostError",
+                "kind": "approvalRequired"
+              },
+              {
+                "_tag": "HostError",
+                "kind": "cancelled"
+              },
+              {
+                "_tag": "HostError",
+                "kind": "connection"
+              },
+              {
+                "_tag": "HostError",
+                "kind": "loginRequired"
+              },
+              {
+                "_tag": "HostError",
+                "kind": "network"
+              },
+              {
+                "_tag": "HostError",
+                "kind": "other"
+              },
+              {
+                "_tag": "HostError",
+                "kind": "timeout"
+              }
+            ]
+          },
+          {
             "tag": "Host.downloadToFile",
             "stream": true,
             "payload": [
@@ -100738,7 +103572,13 @@
               },
               {
                 "_tag": "completed",
-                "path": "Aonsoku"
+                "path": "Aonsoku",
+                "mimeType": null
+              },
+              {
+                "_tag": "completed",
+                "path": "Aonsoku",
+                "mimeType": "Aonsoku"
               }
             ],
             "error": [
@@ -101555,46 +104395,55 @@
             "success": [
               {
                 "_tag": "stateChanged",
+                "loadGeneration": 4294967297,
                 "status": "buffering",
                 "durationSec": null
               },
               {
                 "_tag": "stateChanged",
+                "loadGeneration": 4294967297,
                 "status": "buffering",
                 "durationSec": 1.25
               },
               {
                 "_tag": "stateChanged",
+                "loadGeneration": 4294967297,
                 "status": "ended",
                 "durationSec": null
               },
               {
                 "_tag": "stateChanged",
+                "loadGeneration": 4294967297,
                 "status": "failed",
                 "durationSec": null
               },
               {
                 "_tag": "stateChanged",
+                "loadGeneration": 4294967297,
                 "status": "idle",
                 "durationSec": null
               },
               {
                 "_tag": "stateChanged",
+                "loadGeneration": 4294967297,
                 "status": "loading",
                 "durationSec": null
               },
               {
                 "_tag": "stateChanged",
+                "loadGeneration": 4294967297,
                 "status": "paused",
                 "durationSec": null
               },
               {
                 "_tag": "stateChanged",
+                "loadGeneration": 4294967297,
                 "status": "playing",
                 "durationSec": null
               },
               {
                 "_tag": "clockAnchor",
+                "loadGeneration": 4294967297,
                 "anchor": {
                   "baseTimeSec": 1.25,
                   "anchorMonotonicMs": "Aonsoku",
@@ -101605,6 +104454,7 @@
               },
               {
                 "_tag": "clockAnchor",
+                "loadGeneration": 4294967297,
                 "anchor": {
                   "baseTimeSec": 1.25,
                   "anchorMonotonicMs": "Aonsoku",
@@ -101615,56 +104465,60 @@
               },
               {
                 "_tag": "buffering",
+                "loadGeneration": 4294967297,
                 "isBuffering": true,
                 "bufferedSec": null
               },
               {
                 "_tag": "buffering",
+                "loadGeneration": 4294967297,
                 "isBuffering": true,
                 "bufferedSec": 1.25
               },
               {
                 "_tag": "buffering",
+                "loadGeneration": 4294967297,
                 "isBuffering": false,
                 "bufferedSec": null
               },
               {
-                "_tag": "ended"
+                "_tag": "ended",
+                "loadGeneration": 4294967297
               },
               {
                 "_tag": "error",
-                "kind": "approvalRequired",
-                "message": "Aonsoku"
+                "loadGeneration": 4294967297,
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "error",
-                "kind": "cancelled",
-                "message": "Aonsoku"
+                "loadGeneration": 4294967297,
+                "kind": "cancelled"
               },
               {
                 "_tag": "error",
-                "kind": "connection",
-                "message": "Aonsoku"
+                "loadGeneration": 4294967297,
+                "kind": "connection"
               },
               {
                 "_tag": "error",
-                "kind": "loginRequired",
-                "message": "Aonsoku"
+                "loadGeneration": 4294967297,
+                "kind": "loginRequired"
               },
               {
                 "_tag": "error",
-                "kind": "network",
-                "message": "Aonsoku"
+                "loadGeneration": 4294967297,
+                "kind": "network"
               },
               {
                 "_tag": "error",
-                "kind": "other",
-                "message": "Aonsoku"
+                "loadGeneration": 4294967297,
+                "kind": "other"
               },
               {
                 "_tag": "error",
-                "kind": "timeout",
-                "message": "Aonsoku"
+                "loadGeneration": 4294967297,
+                "kind": "timeout"
               }
             ],
             "error": [
@@ -101709,6 +104563,7 @@
                   "mimeType": null,
                   "songId": "Aonsoku"
                 },
+                "loadGeneration": 4294967297,
                 "startTimeSec": 1.25,
                 "autoplay": true
               },
@@ -101719,6 +104574,7 @@
                   "mimeType": null,
                   "songId": "Aonsoku"
                 },
+                "loadGeneration": 4294967297,
                 "startTimeSec": 1.25,
                 "autoplay": false
               },
@@ -101731,6 +104587,7 @@
                   "mimeType": null,
                   "songId": "Aonsoku"
                 },
+                "loadGeneration": 4294967297,
                 "startTimeSec": 1.25,
                 "autoplay": true
               },
@@ -101741,6 +104598,7 @@
                   "mimeType": "Aonsoku",
                   "songId": "Aonsoku"
                 },
+                "loadGeneration": 4294967297,
                 "startTimeSec": 1.25,
                 "autoplay": true
               }
@@ -101864,24 +104722,37 @@
             "stream": false,
             "payload": [
               {
-                "urlOrPath": "Aonsoku",
-                "headers": {},
-                "mimeType": null,
-                "songId": "Aonsoku"
+                "source": null,
+                "loadGeneration": 4294967297
               },
               {
-                "urlOrPath": "Aonsoku",
-                "headers": {
-                  "sample": "Aonsoku"
+                "source": {
+                  "urlOrPath": "Aonsoku",
+                  "headers": {},
+                  "mimeType": null,
+                  "songId": "Aonsoku"
                 },
-                "mimeType": null,
-                "songId": "Aonsoku"
+                "loadGeneration": 4294967297
               },
               {
-                "urlOrPath": "Aonsoku",
-                "headers": {},
-                "mimeType": "Aonsoku",
-                "songId": "Aonsoku"
+                "source": {
+                  "urlOrPath": "Aonsoku",
+                  "headers": {
+                    "sample": "Aonsoku"
+                  },
+                  "mimeType": null,
+                  "songId": "Aonsoku"
+                },
+                "loadGeneration": 4294967297
+              },
+              {
+                "source": {
+                  "urlOrPath": "Aonsoku",
+                  "headers": {},
+                  "mimeType": "Aonsoku",
+                  "songId": "Aonsoku"
+                },
+                "loadGeneration": 4294967297
               }
             ],
             "success": [
@@ -102437,6 +105308,11 @@
               {
                 "_tag": "audioInterruption",
                 "phase": "ended",
+                "shouldResume": true
+              },
+              {
+                "_tag": "audioInterruption",
+                "phase": "lost",
                 "shouldResume": true
               },
               {

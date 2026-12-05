@@ -5217,8 +5217,8 @@ var OnSuccessAndFailureImpl = function(self, onSuccess, onFailure) {
 };
 OnSuccessAndFailureImpl.prototype = OnSuccessAndFailureProto;
 var matchSuccess = function(value3, fiber3) {
-  const handlers2 = this.payload;
-  return fiber3.succeedWith(continuationMarksStack ? handlers2.onSuccess(value3) : internalCall(() => handlers2.onSuccess(value3)));
+  const handlers3 = this.payload;
+  return fiber3.succeedWith(continuationMarksStack ? handlers3.onSuccess(value3) : internalCall(() => handlers3.onSuccess(value3)));
 };
 var makeMatch = (op, onFailure) => {
   const Proto15 = makePrimitiveProto({
@@ -5227,9 +5227,9 @@ var makeMatch = (op, onFailure) => {
     [contA]: matchSuccess,
     [contE]: onFailure
   });
-  const MatchImpl2 = function(self, handlers2) {
+  const MatchImpl2 = function(self, handlers3) {
     this[args] = self;
-    this.payload = handlers2;
+    this.payload = handlers3;
   };
   MatchImpl2.prototype = Proto15;
   return MatchImpl2;
@@ -5237,12 +5237,12 @@ var makeMatch = (op, onFailure) => {
 var MatchImpl = /* @__PURE__ */ makeMatch("Match", function(cause, fiber3) {
   const error6 = findRecoverableError(cause);
   if (isFailure2(error6)) return failCause(error6.failure);
-  const handlers2 = this.payload;
-  return fiber3.succeedWith(continuationMarksStack ? handlers2.onFailure(error6.success) : internalCall(() => handlers2.onFailure(error6.success)));
+  const handlers3 = this.payload;
+  return fiber3.succeedWith(continuationMarksStack ? handlers3.onFailure(error6.success) : internalCall(() => handlers3.onFailure(error6.success)));
 });
 var MatchCauseImpl = /* @__PURE__ */ makeMatch("MatchCause", function(cause, fiber3) {
-  const handlers2 = this.payload;
-  return fiber3.succeedWith(continuationMarksStack ? handlers2.onFailure(cause) : internalCall(() => handlers2.onFailure(cause)));
+  const handlers3 = this.payload;
+  return fiber3.succeedWith(continuationMarksStack ? handlers3.onFailure(cause) : internalCall(() => handlers3.onFailure(cause)));
 });
 var matchCause = /* @__PURE__ */ dual(2, (self, options) => new MatchCauseImpl(self, options));
 var matchEffect = /* @__PURE__ */ dual(2, (self, options) => matchCauseEffect(self, {
@@ -30660,13 +30660,13 @@ var catchTags3 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, case
 });
 var catchReason4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, errorTag, reasonTag, f, orElse2) => fromChannel2(catchReason3(toChannel2(self), errorTag, reasonTag, (reason, error6) => f(reason, error6).channel, orElse2 && ((reason, error6) => orElse2(reason, error6).channel))));
 var catchReasons4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, errorTag, cases, orElse2) => {
-  const handlers2 = /* @__PURE__ */ Object.create(null);
+  const handlers3 = /* @__PURE__ */ Object.create(null);
   for (const key5 of Object.keys(cases)) {
     const handler = cases[key5];
-    handlers2[key5] = (reason, error6) => handler(reason, error6).channel;
+    handlers3[key5] = (reason, error6) => handler(reason, error6).channel;
   }
   const orElseHandler = orElse2 && ((reason, error6) => orElse2(reason, error6).channel);
-  return fromChannel2(catchReasons3(self.channel, errorTag, handlers2, orElseHandler));
+  return fromChannel2(catchReasons3(self.channel, errorTag, handlers3, orElseHandler));
 });
 var unwrapReason3 = /* @__PURE__ */ dual(2, (self, errorTag) => catchFilter4(self, (e) => {
   if (isTagged(e, errorTag) && hasProperty2(e, "reason")) {
@@ -34754,12 +34754,12 @@ var RpcGroupProto = {
     const self = this;
     return gen3(function* () {
       const services = yield* context2();
-      const handlers2 = isEffect2(build2) ? yield* build2 : build2;
+      const handlers3 = isEffect2(build2) ? yield* build2 : build2;
       const contextMap = /* @__PURE__ */ new Map();
       self.requests.forEach((rpc, tag2) => {
         contextMap.set(rpc.key, {
           tag: rpc._tag,
-          handler: handlers2[tag2],
+          handler: handlers3[tag2],
           context: services
         });
       });
@@ -37846,7 +37846,10 @@ var HostDownloadEvent = Schema_exports.Union([
     bytesReceived: Schema_exports.Int,
     totalBytes: Schema_exports.NullOr(Schema_exports.Int)
   }),
-  Schema_exports.TaggedStruct("completed", { path: Schema_exports.String })
+  Schema_exports.TaggedStruct("completed", {
+    path: Schema_exports.String,
+    mimeType: Schema_exports.NullOr(Schema_exports.String)
+  })
 ]);
 var HostHttp = class extends Context_exports.Service()("@aonsoku/core/HostHttp") {
 };
@@ -37865,8 +37868,13 @@ var HostAudioSource = Schema_exports.Struct({
 });
 var HostAudioLoadRequest = Schema_exports.Struct({
   source: HostAudioSource,
+  loadGeneration: Schema_exports.Int,
   startTimeSec: Schema_exports.Finite,
   autoplay: Schema_exports.Boolean
+});
+var HostAudioPreloadRequest = Schema_exports.Struct({
+  source: Schema_exports.NullOr(HostAudioSource),
+  loadGeneration: Schema_exports.Int
 });
 var HostPlaybackClockAnchor = Schema_exports.Struct({
   // Media position before accounting for output latency.
@@ -37888,19 +37896,24 @@ var HostAudioPlaybackStatus = Schema_exports.Literals([
 ]);
 var HostAudioPlayerEvent = Schema_exports.Union([
   Schema_exports.TaggedStruct("stateChanged", {
+    loadGeneration: Schema_exports.Int,
     status: HostAudioPlaybackStatus,
     durationSec: Schema_exports.NullOr(Schema_exports.Finite)
   }),
-  Schema_exports.TaggedStruct("clockAnchor", { anchor: HostPlaybackClockAnchor }),
+  Schema_exports.TaggedStruct("clockAnchor", {
+    loadGeneration: Schema_exports.Int,
+    anchor: HostPlaybackClockAnchor
+  }),
   Schema_exports.TaggedStruct("buffering", {
+    loadGeneration: Schema_exports.Int,
     isBuffering: Schema_exports.Boolean,
     // Buffered position on the media timeline, when known.
     bufferedSec: Schema_exports.NullOr(Schema_exports.Finite)
   }),
-  Schema_exports.TaggedStruct("ended", {}),
+  Schema_exports.TaggedStruct("ended", { loadGeneration: Schema_exports.Int }),
   Schema_exports.TaggedStruct("error", {
-    kind: HostErrorKind,
-    message: Schema_exports.String
+    loadGeneration: Schema_exports.Int,
+    kind: HostErrorKind
   })
 ]);
 var HostAudioSeekRequest = Schema_exports.Struct({
@@ -37917,7 +37930,7 @@ var HostAudioPlayerRpcs = RpcGroup_exports.make(
     error: HostError
   }),
   Rpc_exports.make("HostAudioPlayer.preloadNext", {
-    payload: HostAudioSource,
+    payload: HostAudioPreloadRequest,
     error: HostError
   }),
   Rpc_exports.make("HostAudioPlayer.play", { error: HostError }),
@@ -37998,7 +38011,7 @@ var HostFileSystemRpcs = RpcGroup_exports.make(
 );
 
 // src/host/lifecycle.ts
-var HostInterruptionPhase = Schema_exports.Literals(["began", "ended"]);
+var HostInterruptionPhase = Schema_exports.Literals(["began", "ended", "lost"]);
 var HostLifecycleEvent = Schema_exports.Union([
   Schema_exports.TaggedStruct("appState", { foreground: Schema_exports.Boolean }),
   Schema_exports.TaggedStruct("power", { event: Schema_exports.Literals(["sleep", "wake"]) }),
@@ -38128,6 +38141,10 @@ var HostPhase2Rpcs = RpcGroup_exports.make(
     error: HostError,
     stream: true
   }),
+  Rpc_exports.make("Host.cancelDownload", {
+    payload: { destPath: Schema_exports.String },
+    error: HostError
+  }),
   Rpc_exports.make("Host.wsConnect", {
     payload: HostWebSocketRequest,
     success: HostWebSocketEvent,
@@ -38197,7 +38214,8 @@ var layerCoreHostBridge = Layer_exports.effectContext(
     const host = yield* RpcClient_exports.make(HostCoreRpcs);
     return Context_exports.make(HostHttp, {
       httpRequest: (request4) => Effect_exports.mapError(host["Host.httpRequest"](request4), hostError2),
-      downloadToFile: (request4) => Stream_exports.mapError(host["Host.downloadToFile"](request4), hostError2)
+      downloadToFile: (request4) => Stream_exports.mapError(host["Host.downloadToFile"](request4), hostError2),
+      cancelDownload: (destPath) => Effect_exports.mapError(host["Host.cancelDownload"]({ destPath }), hostError2)
     }).pipe(
       Context_exports.add(HostWebSocket, {
         connect: (request4) => Stream_exports.mapError(host["Host.wsConnect"](request4), hostError2),
@@ -38269,12 +38287,7 @@ var layerCoreHostBridge = Layer_exports.effectContext(
         stop: () => Effect_exports.mapError(host["HostAudioPlayer.stop"](), hostError2),
         setGain: (request4) => Effect_exports.mapError(host["HostAudioPlayer.setGain"](request4), hostError2),
         events: () => host["HostAudioPlayer.events"]().pipe(
-          Stream_exports.mapEffect(
-            (event) => validateHostValue(
-              event,
-              (item) => item._tag !== "clockAnchor" || isNonNegativeInt64(item.anchor.anchorMonotonicMs)
-            )
-          ),
+          Stream_exports.filter((event) => event._tag !== "clockAnchor" || isNonNegativeInt64(event.anchor.anchorMonotonicMs)),
           Stream_exports.mapError(hostError2)
         )
       }),
@@ -38314,6 +38327,811 @@ function normalizeServerUrl(value3) {
 function sameAccount(left, right) {
   return left.primaryServerUrl === right.primaryServerUrl && left.username === right.username;
 }
+
+// src/queue/models.ts
+var QueueSourceId = Schema_exports.Union([
+  Schema_exports.TaggedStruct("album", { id: Schema_exports.String }),
+  Schema_exports.TaggedStruct("playlist", { id: Schema_exports.String }),
+  Schema_exports.TaggedStruct("radio", { id: Schema_exports.String }),
+  Schema_exports.TaggedStruct("artist", { id: Schema_exports.String }),
+  Schema_exports.TaggedStruct("genre", { id: Schema_exports.String })
+]);
+var LoopState = Schema_exports.Literals(["off", "one", "all"]);
+var UserQueuePosition = Schema_exports.Literals(["next", "last"]);
+var QueueTier = Schema_exports.Literals(["context", "user"]);
+var QueueAdvanceReason = Schema_exports.Literals([
+  "next",
+  "previous",
+  "ended",
+  "skip"
+]);
+var QueueContentsReason = Schema_exports.Literals([
+  "shuffle",
+  "unshuffle",
+  "user-queue-consumed",
+  "queue-edit"
+]);
+var OptionalString = Schema_exports.optional(Schema_exports.NullOr(Schema_exports.String));
+var OptionalNumber = Schema_exports.optional(Schema_exports.NullOr(Schema_exports.Finite));
+var QueueSongReplayGain = Schema_exports.Struct({
+  trackGain: OptionalNumber,
+  trackPeak: OptionalNumber,
+  albumGain: OptionalNumber,
+  albumPeak: OptionalNumber
+});
+var QueueSong = Schema_exports.Struct({
+  id: Schema_exports.String,
+  title: Schema_exports.String,
+  artist: Schema_exports.String,
+  artistId: OptionalString,
+  album: Schema_exports.String,
+  albumId: OptionalString,
+  duration: Schema_exports.Finite,
+  coverArtId: OptionalString,
+  streamUrl: Schema_exports.String,
+  cachedFileUri: OptionalString,
+  replayGain: Schema_exports.optional(Schema_exports.NullOr(QueueSongReplayGain)),
+  extraJson: OptionalString
+});
+var QueueContextState = Schema_exports.Struct({
+  songs: Schema_exports.Array(QueueSong),
+  currentIndex: Schema_exports.Int,
+  sourceId: Schema_exports.NullOr(QueueSourceId),
+  sourceName: Schema_exports.NullOr(Schema_exports.String)
+});
+var HandoffQueueState = Schema_exports.Struct({
+  contextQueue: QueueContextState,
+  userQueue: Schema_exports.Array(QueueSong),
+  originalContextSongs: Schema_exports.Array(QueueSong),
+  originalUserSongs: Schema_exports.Array(QueueSong),
+  shuffleHistory: Schema_exports.Array(Schema_exports.String),
+  shuffleStartHistory: Schema_exports.Array(Schema_exports.String),
+  playedUserQueueHistory: Schema_exports.Array(QueueSong),
+  isInUserQueue: Schema_exports.Boolean,
+  isShuffleActive: Schema_exports.Boolean,
+  loopState: LoopState
+});
+var QueueFullState = Schema_exports.Struct({
+  ...HandoffQueueState.fields,
+  currentSongId: Schema_exports.NullOr(Schema_exports.String),
+  isRestored: Schema_exports.Boolean
+});
+var QueueActionEffect = Schema_exports.Union([
+  Schema_exports.TaggedStruct("loadSong", {
+    song: QueueSong,
+    // An omitted autoplay preserves the player's current intent.
+    autoplay: Schema_exports.optional(Schema_exports.Boolean),
+    startTime: Schema_exports.optional(Schema_exports.Finite)
+  }),
+  Schema_exports.TaggedStruct("seekToStart", { song: QueueSong }),
+  Schema_exports.TaggedStruct("exhausted", {})
+]);
+var QueueEvent = Schema_exports.Union([
+  Schema_exports.TaggedStruct("queueStateChanged", {
+    currentIndex: Schema_exports.Int,
+    songId: Schema_exports.String,
+    reason: QueueAdvanceReason,
+    isInUserQueue: Schema_exports.Boolean
+  }),
+  Schema_exports.TaggedStruct("queueContentsChanged", { reason: QueueContentsReason })
+]);
+var QueueMutationResult = Schema_exports.Struct({
+  state: QueueFullState,
+  action: Schema_exports.NullOr(QueueActionEffect),
+  events: Schema_exports.Array(QueueEvent)
+});
+var QueueError = class extends Schema_exports.TaggedError()("QueueError", {
+  message: Schema_exports.String
+}) {
+};
+
+// src/queue/shuffle-engine.ts
+var ShuffleEngine = class {
+  random;
+  constructor(random3 = Math.random) {
+    this.random = random3;
+  }
+  shuffleWithGapAvoidance(songs, history) {
+    const historyIndex = new Map(history.map((id2, index2) => [id2, index2]));
+    const fresh2 = [];
+    const recent = [];
+    for (const song3 of songs) {
+      (historyIndex.has(song3.id) ? recent : fresh2).push(song3);
+    }
+    for (let index2 = fresh2.length - 1; index2 > 0; index2--) {
+      const swapIndex = Math.floor(this.random() * (index2 + 1));
+      [fresh2[index2], fresh2[swapIndex]] = [fresh2[swapIndex], fresh2[index2]];
+    }
+    recent.sort(
+      (a, b) => (historyIndex.get(a.id) ?? 0) - (historyIndex.get(b.id) ?? 0)
+    );
+    return [...fresh2, ...recent];
+  }
+  pickRandomStartIndex(count, startHistory, getId) {
+    if (count <= 0) return 0;
+    const recent = new Set(startHistory);
+    const attempts = Math.min(count, startHistory.length + 10);
+    for (let attempt2 = 0; attempt2 < attempts; attempt2++) {
+      const index2 = Math.floor(this.random() * count);
+      if (!recent.has(getId(index2))) return index2;
+    }
+    for (let index2 = 0; index2 < count; index2++) {
+      if (!recent.has(getId(index2))) return index2;
+    }
+    return Math.floor(this.random() * count);
+  }
+  pushShuffleHistory(history, id2, contextLength) {
+    return pushToHistory(
+      history,
+      id2,
+      Math.max(20, Math.min(Math.floor(contextLength / 2), 200))
+    );
+  }
+  pushShuffleStartHistory(history, id2, contextLength) {
+    return pushToHistory(
+      history,
+      id2,
+      Math.max(10, Math.min(Math.floor(contextLength / 4), 50))
+    );
+  }
+};
+function pushToHistory(history, id2, limit) {
+  return [...history.filter((item) => item !== id2), id2].slice(-limit);
+}
+
+// src/queue/queue-engine.ts
+var PREVIOUS_SEEK_THRESHOLD_SECONDS = 3;
+var EMPTY_STATE = {
+  contextQueue: {
+    songs: [],
+    currentIndex: 0,
+    sourceId: null,
+    sourceName: null
+  },
+  userQueue: [],
+  originalContextSongs: [],
+  originalUserSongs: [],
+  shuffleHistory: [],
+  shuffleStartHistory: [],
+  playedUserQueueHistory: [],
+  isInUserQueue: false,
+  isShuffleActive: false,
+  loopState: "off",
+  currentSongId: null,
+  isRestored: false
+};
+var QueueEngine = class {
+  #state = EMPTY_STATE;
+  #shuffle;
+  #desktop;
+  constructor(random3, behavior = "core") {
+    this.#shuffle = new ShuffleEngine(random3);
+    this.#desktop = behavior === "desktop";
+  }
+  get state() {
+    return this.#state;
+  }
+  get currentSong() {
+    return currentSongOf(this.#state);
+  }
+  /** Import the adapter's live state without applying handoff normalization. */
+  replaceState(state) {
+    this.#update(state);
+  }
+  setContextQueue(options) {
+    const songs = [...options.songs];
+    this.#update({
+      ...EMPTY_STATE,
+      contextQueue: {
+        songs,
+        currentIndex: this.#normalizeIndex(options.currentIndex, songs.length),
+        sourceId: this.#source(options.sourceId),
+        sourceName: options.sourceName ?? null
+      },
+      loopState: options.repeatMode ?? this.#state.loopState,
+      shuffleStartHistory: this.#state.shuffleStartHistory
+    });
+    return this.#result(
+      this.#loadSong(options.autoplay ?? true, options.startTime)
+    );
+  }
+  addToUserQueue(songs, position) {
+    if (!this.#desktop && songs.length === 0) return this.#result();
+    if (!this.#desktop && !this.currentSong) {
+      this.#update({
+        ...EMPTY_STATE,
+        userQueue: [...songs],
+        isInUserQueue: true,
+        loopState: this.#state.loopState
+      });
+      return this.#result(this.#loadSong(false), [
+        contentsChanged("queue-edit")
+      ]);
+    }
+    const { userQueue, isInUserQueue } = this.#state;
+    const index2 = position === "last" ? userQueue.length : Number(isInUserQueue);
+    this.#update({
+      userQueue: [
+        ...userQueue.slice(0, index2),
+        ...songs,
+        ...userQueue.slice(index2)
+      ]
+    });
+    return this.#result(null, [contentsChanged("queue-edit")]);
+  }
+  removeFromUserQueue(indices) {
+    const { userQueue, isInUserQueue } = this.#state;
+    let remaining2;
+    if (this.#desktop) {
+      remaining2 = [...userQueue];
+      for (const index2 of [...indices].sort((a, b) => b - a)) {
+        if (isValidIndex(index2, remaining2.length)) remaining2.splice(index2, 1);
+      }
+    } else {
+      const removed = new Set(indices);
+      if (isInUserQueue) removed.delete(0);
+      remaining2 = userQueue.filter((_, index2) => !removed.has(index2));
+      if (remaining2.length === userQueue.length) return this.#result();
+    }
+    this.#update({
+      userQueue: remaining2,
+      isInUserQueue: isInUserQueue && remaining2.length > 0
+    });
+    return this.#result(null, [contentsChanged("queue-edit")]);
+  }
+  clearUserQueue() {
+    this.#update({
+      userQueue: [],
+      originalUserSongs: [],
+      playedUserQueueHistory: [],
+      isInUserQueue: false
+    });
+    return this.#result(null, [contentsChanged("queue-edit")]);
+  }
+  reorderUserQueue(fromIndex, toIndex) {
+    const { userQueue, isInUserQueue } = this.#state;
+    if (isInUserQueue && (fromIndex === 0 || toIndex === 0)) {
+      return this.#result();
+    }
+    const reordered = moveSong(userQueue, fromIndex, toIndex);
+    if (!reordered) return this.#result();
+    this.#update({ userQueue: reordered });
+    return this.#result(null, [contentsChanged("queue-edit")]);
+  }
+  reorderContextQueue(fromIndex, toIndex) {
+    const { contextQueue } = this.#state;
+    const songs = moveSong(contextQueue.songs, fromIndex, toIndex);
+    if (!songs) return this.#result();
+    let { currentIndex } = contextQueue;
+    if (!this.#desktop) {
+      if (fromIndex === currentIndex) currentIndex = toIndex;
+      else if (fromIndex < currentIndex && toIndex >= currentIndex)
+        currentIndex--;
+      else if (fromIndex > currentIndex && toIndex <= currentIndex)
+        currentIndex++;
+    }
+    this.#update({ contextQueue: { ...contextQueue, songs, currentIndex } });
+    return this.#result(null, [contentsChanged("queue-edit")]);
+  }
+  updateContextQueue(songs, currentIndex) {
+    const {
+      contextQueue,
+      currentSongId,
+      isShuffleActive,
+      originalContextSongs
+    } = this.#state;
+    const updated = [...songs];
+    this.#update({
+      contextQueue: {
+        ...contextQueue,
+        songs: updated,
+        currentIndex: this.#normalizeIndex(currentIndex, songs.length)
+      },
+      originalContextSongs: isShuffleActive ? reconcileContextOrder(
+        originalContextSongs,
+        contextQueue.songs,
+        updated
+      ) : originalContextSongs
+    });
+    if (currentSongId === this.#state.currentSongId) {
+      return this.#result(null, [contentsChanged("queue-edit")]);
+    }
+    return this.#advanceResult("skip");
+  }
+  playAtIndex({
+    index: index2,
+    tier = "context",
+    startTime
+  }) {
+    const { contextQueue, userQueue, isInUserQueue, playedUserQueueHistory } = this.#state;
+    if (tier === "context") {
+      if (!isValidIndex(index2, contextQueue.songs.length))
+        return this.#result();
+      this.#update({
+        contextQueue: { ...contextQueue, currentIndex: index2 },
+        isInUserQueue: false
+      });
+      return this.#advanceResult("skip", void 0, startTime);
+    }
+    if (!isValidIndex(index2, userQueue.length)) return this.#result();
+    if (isInUserQueue && index2 === 0 && startTime === void 0) {
+      return this.#result();
+    }
+    const skipped = userQueue.slice(0, index2);
+    let shuffleHistory = this.#state.shuffleHistory;
+    if (!isInUserQueue) shuffleHistory = this.#recordPlayed(this.currentSong);
+    for (const song3 of skipped) {
+      shuffleHistory = this.#recordPlayed(song3, shuffleHistory);
+    }
+    this.#update({
+      userQueue: userQueue.slice(index2),
+      isInUserQueue: true,
+      playedUserQueueHistory: [...playedUserQueueHistory, ...skipped],
+      shuffleHistory
+    });
+    return this.#advanceResult("skip", void 0, startTime, "queue-edit");
+  }
+  next(autoplay) {
+    return this.#advanceToNext("next", autoplay);
+  }
+  previous(currentTime = 0) {
+    const { contextQueue, playedUserQueueHistory, isInUserQueue, userQueue } = this.#state;
+    const restored = playedUserQueueHistory.at(-1);
+    if (currentTime > PREVIOUS_SEEK_THRESHOLD_SECONDS || !restored && (isInUserQueue ? !contextQueue.songs[contextQueue.currentIndex] : contextQueue.currentIndex <= 0)) {
+      return this.#seekToStart();
+    }
+    if (restored) {
+      this.#update({
+        playedUserQueueHistory: playedUserQueueHistory.slice(0, -1),
+        userQueue: [restored, ...userQueue],
+        isInUserQueue: true,
+        contextQueue: {
+          ...contextQueue,
+          currentIndex: Math.max(
+            0,
+            contextQueue.currentIndex - Number(!isInUserQueue)
+          )
+        }
+      });
+    } else if (isInUserQueue) {
+      this.#update({ isInUserQueue: false });
+    } else {
+      this.#update({
+        contextQueue: {
+          ...contextQueue,
+          currentIndex: contextQueue.currentIndex - 1
+        }
+      });
+    }
+    return this.#advanceResult("previous");
+  }
+  onTrackEnded() {
+    if (this.#state.loopState === "one" && !this.peekNextDeterministic()) {
+      return this.#seekToStart();
+    }
+    return this.#advanceToNext("ended");
+  }
+  setLoopState(loopState) {
+    if (this.#state.loopState !== loopState) this.#update({ loopState });
+    return this.#result();
+  }
+  setShuffle(active) {
+    if (!this.#desktop && active === this.#state.isShuffleActive) {
+      return this.#result();
+    }
+    if (!active) return this.#unshuffle();
+    const { contextQueue, userQueue, isInUserQueue, shuffleHistory } = this.#state;
+    if (this.#desktop && contextQueue.songs.length <= 1) return this.#result();
+    const upcomingIndex = contextQueue.currentIndex + 1;
+    const headLength = Number(!this.#desktop && isInUserQueue);
+    const pendingUserSongs = userQueue.slice(headLength);
+    const rememberUserOrder = pendingUserSongs.length > (this.#desktop ? 0 : 1);
+    this.#update({
+      contextQueue: {
+        ...contextQueue,
+        songs: this.#desktop && upcomingIndex >= contextQueue.songs.length ? contextQueue.songs : [
+          ...contextQueue.songs.slice(0, upcomingIndex),
+          ...this.#shuffle.shuffleWithGapAvoidance(
+            contextQueue.songs.slice(upcomingIndex),
+            shuffleHistory
+          )
+        ]
+      },
+      originalContextSongs: contextQueue.songs,
+      userQueue: this.#desktop && userQueue.length === 0 ? userQueue : [
+        ...userQueue.slice(0, headLength),
+        ...this.#shuffle.shuffleWithGapAvoidance(
+          pendingUserSongs,
+          shuffleHistory
+        )
+      ],
+      originalUserSongs: rememberUserOrder ? pendingUserSongs : this.#desktop ? this.#state.originalUserSongs : [],
+      shuffleStartHistory: this.#recordShuffleStart(),
+      isShuffleActive: true
+    });
+    return this.#result(null, [contentsChanged("shuffle")]);
+  }
+  markAsShuffled(originalSongs) {
+    this.#update({
+      originalContextSongs: [...originalSongs],
+      ...!this.#desktop && {
+        shuffleStartHistory: this.#recordShuffleStart()
+      },
+      isShuffleActive: true
+    });
+    return this.#result();
+  }
+  canNextManual() {
+    const { contextQueue, isInUserQueue, userQueue, loopState } = this.#state;
+    return userQueue.length > Number(isInUserQueue) || contextQueue.currentIndex + 1 < contextQueue.songs.length || loopState === "all" && contextQueue.songs.length > 0 || isInUserQueue && contextQueue.songs[contextQueue.currentIndex] !== void 0;
+  }
+  /** Preload a forward transition. Repeat-one seeks and shuffled wraps are skipped. */
+  peekNextDeterministic() {
+    const {
+      contextQueue,
+      isInUserQueue,
+      userQueue,
+      loopState,
+      isShuffleActive
+    } = this.#state;
+    const pending = userQueue[Number(isInUserQueue)];
+    if (pending) return pending;
+    const { songs, currentIndex } = contextQueue;
+    if (loopState === "one")
+      return isInUserQueue ? songs[currentIndex] ?? null : null;
+    return songs[currentIndex + 1] ?? (loopState === "all" && !isShuffleActive ? songs[0] ?? null : null);
+  }
+  needsReplacementConfirmation() {
+    return this.#state.userQueue.length > Number(this.#state.isInUserQueue);
+  }
+  exportHandoffState() {
+    const {
+      currentSongId: _currentSongId,
+      isRestored: _isRestored,
+      ...handoff
+    } = this.#state;
+    return handoff;
+  }
+  restoreState(state) {
+    const { contextQueue } = state;
+    this.#update({
+      ...state,
+      contextQueue: {
+        ...contextQueue,
+        songs: [...contextQueue.songs],
+        currentIndex: this.#normalizeIndex(
+          contextQueue.currentIndex,
+          contextQueue.songs.length
+        ),
+        sourceId: this.#source(contextQueue.sourceId)
+      },
+      userQueue: [...state.userQueue],
+      originalContextSongs: [...state.originalContextSongs],
+      originalUserSongs: [...state.originalUserSongs],
+      shuffleHistory: [...state.shuffleHistory],
+      shuffleStartHistory: [...state.shuffleStartHistory],
+      playedUserQueueHistory: [...state.playedUserQueueHistory],
+      isInUserQueue: state.isInUserQueue && state.userQueue.length > 0,
+      isRestored: !this.#desktop || contextQueue.songs.length > 0
+    });
+    return this.#result();
+  }
+  clear() {
+    this.#state = EMPTY_STATE;
+    return this.#result();
+  }
+  #advanceToNext(reason, autoplay) {
+    const {
+      contextQueue,
+      isInUserQueue,
+      userQueue,
+      playedUserQueueHistory,
+      loopState
+    } = this.#state;
+    const [head3, ...remaining2] = userQueue;
+    const shuffleHistory = this.#recordPlayed(
+      this.#desktop && isInUserQueue ? head3 ?? null : this.currentSong
+    );
+    if (head3 && !isInUserQueue) {
+      this.#update({ isInUserQueue: true, shuffleHistory });
+      return this.#advanceResult(reason, autoplay);
+    }
+    let nextContext = contextQueue;
+    if (remaining2.length === 0 && !(isInUserQueue && reason === "ended" && loopState === "one")) {
+      if (contextQueue.currentIndex < contextQueue.songs.length - 1) {
+        nextContext = {
+          ...contextQueue,
+          currentIndex: contextQueue.currentIndex + 1
+        };
+      } else if (loopState === "all" && (this.#desktop || contextQueue.songs.length > 0)) {
+        nextContext = this.#wrappedContext(shuffleHistory);
+      }
+    }
+    if (head3) {
+      this.#update({
+        contextQueue: nextContext,
+        userQueue: remaining2,
+        isInUserQueue: remaining2.length > 0,
+        playedUserQueueHistory: [...playedUserQueueHistory, head3],
+        shuffleHistory
+      });
+      const exhausted = !this.#desktop && reason === "ended" && loopState === "off" && remaining2.length === 0 && nextContext === contextQueue;
+      if (!exhausted && this.currentSong) {
+        return this.#advanceResult(
+          reason,
+          autoplay,
+          void 0,
+          this.#desktop ? void 0 : "user-queue-consumed"
+        );
+      }
+      if (this.#desktop) return this.#result();
+      return this.#result({ _tag: "exhausted" }, [
+        contentsChanged("user-queue-consumed")
+      ]);
+    }
+    if (shuffleHistory !== this.#state.shuffleHistory || nextContext !== contextQueue || this.#desktop && isInUserQueue) {
+      this.#update({
+        contextQueue: nextContext,
+        shuffleHistory,
+        isInUserQueue: false
+      });
+    }
+    if (this.#desktop && isInUserQueue)
+      return this.#advanceResult(reason, autoplay);
+    return nextContext === contextQueue ? this.#result({ _tag: "exhausted" }) : this.#advanceResult(reason, autoplay);
+  }
+  #wrappedContext(shuffleHistory) {
+    const { contextQueue, isShuffleActive } = this.#state;
+    const [first, ...upcoming] = contextQueue.songs;
+    if (!isShuffleActive || !first || upcoming.length === 0) {
+      return { ...contextQueue, currentIndex: 0 };
+    }
+    const reshuffled = this.#shuffle.shuffleWithGapAvoidance(
+      upcoming,
+      shuffleHistory
+    );
+    const lastId = contextQueue.songs[contextQueue.currentIndex]?.id;
+    const lastIndex = reshuffled.findIndex((song3) => song3.id === lastId);
+    if (lastIndex !== -1) {
+      const [last] = reshuffled.splice(lastIndex, 1);
+      reshuffled.push(last);
+    }
+    return { ...contextQueue, currentIndex: 0, songs: [first, ...reshuffled] };
+  }
+  #unshuffle() {
+    const { originalContextSongs, contextQueue } = this.#state;
+    if (this.#desktop && originalContextSongs.length === 0) {
+      this.#update({ isShuffleActive: false });
+      return this.#result();
+    }
+    const restoredIndex = this.#desktop && this.#state.isInUserQueue ? originalContextSongs.findIndex(
+      (song3) => song3.id === this.currentSong?.id
+    ) : matchSongOccurrences(
+      originalContextSongs,
+      contextQueue.songs
+    ).indexOf(contextQueue.currentIndex);
+    const restoredContext = originalContextSongs.length > 0 ? {
+      ...contextQueue,
+      songs: originalContextSongs,
+      currentIndex: restoredIndex === -1 ? this.#normalizeIndex(
+        contextQueue.currentIndex,
+        originalContextSongs.length
+      ) : restoredIndex
+    } : contextQueue;
+    this.#update({
+      contextQueue: restoredContext,
+      userQueue: this.#desktop ? this.#state.originalUserSongs.length > 0 ? [...this.#state.originalUserSongs] : this.#state.userQueue : restoreUserQueueOrder(this.#state),
+      originalUserSongs: [],
+      originalContextSongs: [],
+      playedUserQueueHistory: [],
+      isShuffleActive: false,
+      shuffleHistory: []
+    });
+    return this.#result(null, [contentsChanged("unshuffle")]);
+  }
+  #recordPlayed(song3, history = this.#state.shuffleHistory) {
+    return song3 ? this.#shuffle.pushShuffleHistory(
+      history,
+      song3.id,
+      this.#state.contextQueue.songs.length
+    ) : history;
+  }
+  #recordShuffleStart() {
+    const { shuffleStartHistory, contextQueue } = this.#state;
+    return this.currentSong ? this.#shuffle.pushShuffleStartHistory(
+      shuffleStartHistory,
+      this.currentSong.id,
+      contextQueue.songs.length
+    ) : shuffleStartHistory;
+  }
+  #update(patch) {
+    const state = { ...this.#state, ...patch };
+    this.#state = { ...state, currentSongId: currentSongOf(state)?.id ?? null };
+  }
+  #normalizeIndex(index2, length2) {
+    if (this.#desktop)
+      return length2 === 0 ? 0 : Math.max(0, Math.min(index2, length2 - 1));
+    return normalizeIndex(index2, length2);
+  }
+  #source(source) {
+    return this.#desktop ? source ?? null : shareableSource(source);
+  }
+  #loadSong(autoplay, startTime) {
+    const song3 = this.currentSong;
+    if (!song3) return null;
+    return {
+      _tag: "loadSong",
+      song: song3,
+      ...autoplay === void 0 ? {} : { autoplay },
+      ...startTime === void 0 ? {} : { startTime }
+    };
+  }
+  #seekToStart() {
+    const song3 = this.currentSong;
+    return this.#result(song3 ? { _tag: "seekToStart", song: song3 } : null);
+  }
+  #advanceResult(reason, autoplay, startTime, contentsReason) {
+    const action = this.#loadSong(autoplay, startTime);
+    if (!action) return this.#result();
+    const { contextQueue, isInUserQueue } = this.#state;
+    const events = [
+      {
+        _tag: "queueStateChanged",
+        currentIndex: contextQueue.currentIndex,
+        songId: action.song.id,
+        reason,
+        isInUserQueue
+      }
+    ];
+    if (contentsReason) events.push(contentsChanged(contentsReason));
+    return this.#result(action, events);
+  }
+  #result(action = null, events = []) {
+    return { state: this.#state, action, events };
+  }
+};
+function currentSongOf(state) {
+  return (state.isInUserQueue ? state.userQueue[0] : void 0) ?? state.contextQueue.songs[state.contextQueue.currentIndex] ?? null;
+}
+function contentsChanged(reason) {
+  return { _tag: "queueContentsChanged", reason };
+}
+function normalizeIndex(index2, length2) {
+  if (!Number.isFinite(index2)) return 0;
+  return Math.max(0, Math.min(Math.trunc(index2), length2 - 1));
+}
+function isValidIndex(index2, length2) {
+  return Number.isInteger(index2) && index2 >= 0 && index2 < length2;
+}
+function moveSong(songs, fromIndex, toIndex) {
+  if (fromIndex === toIndex || !isValidIndex(fromIndex, songs.length) || !isValidIndex(toIndex, songs.length))
+    return null;
+  const reordered = [...songs];
+  const [song3] = reordered.splice(fromIndex, 1);
+  reordered.splice(toIndex, 0, song3);
+  return reordered;
+}
+function shareableSource(source) {
+  return source?._tag === "playlist" && source.id === "__aonsoku_favorites__" ? null : source ?? null;
+}
+function matchSongOccurrences(reference, songs) {
+  const byEntry = /* @__PURE__ */ new Map();
+  for (let index2 = songs.length - 1; index2 >= 0; index2--) {
+    const song3 = songs[index2];
+    const positions = byEntry.get(song3) ?? [];
+    positions.push(index2);
+    byEntry.set(song3, positions);
+  }
+  const matches = reference.map((song3) => byEntry.get(song3)?.pop());
+  const matched = new Set(matches);
+  const byId = /* @__PURE__ */ new Map();
+  for (let index2 = songs.length - 1; index2 >= 0; index2--) {
+    if (matched.has(index2)) continue;
+    const { id: id2 } = songs[index2];
+    const positions = byId.get(id2) ?? [];
+    positions.push(index2);
+    byId.set(id2, positions);
+  }
+  return matches.map(
+    (index2, position) => index2 ?? byId.get(reference[position].id)?.pop()
+  );
+}
+function reconcileContextOrder(original, previous, updated) {
+  if (original.length === 0) return updated;
+  const updatedIndices = matchSongOccurrences(previous, updated);
+  const retained = /* @__PURE__ */ new Set();
+  for (const index2 of matchSongOccurrences(original, previous)) {
+    const nextIndex = index2 === void 0 ? void 0 : updatedIndices[index2];
+    if (nextIndex !== void 0) retained.add(nextIndex);
+  }
+  return [
+    ...Array.from(retained, (index2) => updated[index2]),
+    ...updated.filter((_, index2) => !retained.has(index2))
+  ];
+}
+function restoreUserQueueOrder(state) {
+  const { originalUserSongs, userQueue, isInUserQueue } = state;
+  if (originalUserSongs.length === 0) return userQueue;
+  const headLength = Number(isInUserQueue);
+  const originalIds = new Set(originalUserSongs.map((song3) => song3.id));
+  const pending = userQueue.slice(headLength);
+  const restored = userQueue.slice(0, headLength);
+  const firstOriginal = pending.findIndex((song3) => originalIds.has(song3.id));
+  if (firstOriginal === -1) return userQueue;
+  restored.push(...pending.splice(0, firstOriginal));
+  for (const original of originalUserSongs) {
+    const index2 = pending.findIndex((song3) => song3.id === original.id);
+    if (index2 !== -1) {
+      const [song3] = pending.splice(index2, 1);
+      restored.push(song3);
+    }
+  }
+  return [...restored, ...pending];
+}
+
+// src/queue/queue-service.ts
+function makeQueueService(random3) {
+  return Effect_exports.gen(function* () {
+    const engine = new QueueEngine(random3);
+    const mutations = yield* Semaphore_exports.make(1);
+    const updates = yield* PubSub_exports.sliding({
+      capacity: 1,
+      replay: 1
+    });
+    yield* Effect_exports.addFinalizer(() => PubSub_exports.shutdown(updates));
+    yield* PubSub_exports.publish(updates, engine.state);
+    function mutate3(run4) {
+      return Effect_exports.gen(function* () {
+        const previous = engine.state;
+        const result4 = run4();
+        if (result4.state !== previous) {
+          yield* PubSub_exports.publish(updates, result4.state);
+        }
+        return result4;
+      }).pipe(
+        Effect_exports.uninterruptible,
+        mutations.withPermit,
+        Effect_exports.catchDefect(
+          (cause) => Effect_exports.fail(
+            new QueueError({
+              message: cause instanceof Error ? cause.message : String(cause)
+            })
+          )
+        )
+      );
+    }
+    return {
+      getState: Effect_exports.sync(() => engine.state),
+      watchState: Stream_exports.fromPubSub(updates),
+      setContextQueue: (options) => mutate3(() => engine.setContextQueue(options)),
+      addToUserQueue: (songs, position) => mutate3(() => engine.addToUserQueue(songs, position)),
+      removeFromUserQueue: (indices) => mutate3(() => engine.removeFromUserQueue(indices)),
+      reorderUserQueue: (fromIndex, toIndex) => mutate3(() => engine.reorderUserQueue(fromIndex, toIndex)),
+      reorderContextQueue: (fromIndex, toIndex) => mutate3(() => engine.reorderContextQueue(fromIndex, toIndex)),
+      updateContextQueue: (songs, currentIndex) => mutate3(() => engine.updateContextQueue(songs, currentIndex)),
+      playAtIndex: (options) => mutate3(() => engine.playAtIndex(options)),
+      next: (autoplay) => mutate3(() => engine.next(autoplay)),
+      previous: (currentTime) => mutate3(() => engine.previous(currentTime)),
+      onTrackEnded: mutate3(() => engine.onTrackEnded()),
+      setLoopState: (loopState) => mutate3(() => engine.setLoopState(loopState)),
+      setShuffle: (active) => mutate3(() => engine.setShuffle(active)),
+      markAsShuffled: (originalSongs) => mutate3(() => engine.markAsShuffled(originalSongs)),
+      peekNextDeterministic: Effect_exports.sync(() => engine.peekNextDeterministic()),
+      canNextManual: Effect_exports.sync(() => engine.canNextManual()),
+      needsReplacementConfirmation: Effect_exports.sync(
+        () => engine.needsReplacementConfirmation()
+      ),
+      exportHandoffState: Effect_exports.sync(() => engine.exportHandoffState()),
+      restoreState: (handoff) => mutate3(() => engine.restoreState(handoff)),
+      clear: mutate3(() => engine.clear())
+    };
+  });
+}
+var QueueService = class _QueueService extends Context_exports.Service()("@aonsoku/core/QueueService") {
+  static layer(random3) {
+    return Layer_exports.effect(_QueueService, makeQueueService(random3));
+  }
+};
 
 // src/subsonic/md5.ts
 var shifts = [
@@ -39227,7 +40045,10 @@ function makeSessionScope(options) {
     let record3 = { ...signedOut, owner: null };
     let restored = false;
     let stopPending = false;
+    let shuttingDown = false;
     const state = yield* SubscriptionRef_exports.make(publicState(record3));
+    const signedOutQueue = yield* makeQueueService();
+    const visibleQueue = yield* SubscriptionRef_exports.make(signedOutQueue);
     let active;
     let attempt2;
     function persist(next2) {
@@ -39253,6 +40074,7 @@ function makeSessionScope(options) {
         const signingIn = attempt2;
         active = void 0;
         attempt2 = void 0;
+        if (running) yield* SubscriptionRef_exports.set(visibleQueue, signedOutQueue);
         yield* closeScope(running);
         yield* closeScope(signingIn);
       });
@@ -39280,21 +40102,23 @@ function makeSessionScope(options) {
     }
     function startSession(credentials, restore2 = false) {
       return Effect_exports.gen(function* () {
-        const scope3 = yield* Scope_exports.make("parallel");
+        const scope3 = yield* Scope_exports.make();
         return yield* Effect_exports.gen(function* () {
           const routing2 = {
             credentials: () => current.credentials,
-            activate: (url, original) => locked(
-              Effect_exports.gen(function* () {
-                if (active !== current || current.credentials !== original)
-                  return;
-                yield* setActiveCredentials(current, {
-                  ...original,
-                  activeUrl: url
-                });
-              })
-            ).pipe(
-              Effect_exports.mapError(() => new SubsonicError({ kind: "storage" }))
+            activate: (url, original) => Effect_exports.suspend(
+              () => active !== current ? Effect_exports.void : semaphore.withPermit(
+                Effect_exports.gen(function* () {
+                  if (active !== current || current.credentials !== original)
+                    return;
+                  yield* setActiveCredentials(current, {
+                    ...original,
+                    activeUrl: url
+                  });
+                })
+              ).pipe(
+                Effect_exports.mapError(() => new SubsonicError({ kind: "storage" }))
+              )
             )
           };
           const context3 = yield* Layer_exports.buildWithScope(
@@ -39304,10 +40128,14 @@ function makeSessionScope(options) {
           const current = {
             scope: scope3,
             service: Context_exports.get(context3, SubsonicService),
+            queue: yield* makeQueueService().pipe(Effect_exports.provideService(Scope_exports.Scope, scope3)),
             credentials
           };
+          yield* Scope_exports.addFinalizer(scope3, Effect_exports.ignore(current.queue.clear));
           if (!restore2) yield* persist({ _tag: "signedIn", credentials });
+          yield* Effect_exports.ignore(signedOutQueue.clear);
           active = current;
+          yield* SubscriptionRef_exports.set(visibleQueue, current.queue);
           return yield* publish2({ _tag: "signedIn", credentials });
         }).pipe(
           Effect_exports.onExit(
@@ -39317,6 +40145,7 @@ function makeSessionScope(options) {
       });
     }
     const restore = Effect_exports.gen(function* () {
+      if (shuttingDown) return yield* new SessionError({ kind: "notSignedIn" });
       if (restored) return;
       const saved = yield* storage3(secureStorage.get(SESSION_STORAGE_KEY));
       const next2 = saved === null ? { ...signedOut, owner: null } : yield* Effect_exports.try({
@@ -39333,7 +40162,14 @@ function makeSessionScope(options) {
         () => stopPending ? Effect_exports.fail(new SessionError({ kind: "storage" })) : Effect_exports.void
       )
     );
-    yield* Effect_exports.addFinalizer(() => locked(closeSessions()));
+    const shutdown4 = locked(Effect_exports.gen(function* () {
+      shuttingDown = true;
+      yield* closeSessions();
+      yield* Effect_exports.ignore(signedOutQueue.clear);
+      yield* SubscriptionRef_exports.set(state, signedOut);
+    }));
+    yield* Effect_exports.addFinalizer(() => shutdown4);
+    const restoreQueue = Effect_exports.ignore(ready);
     return {
       getState: locked(Effect_exports.andThen(ready, SubscriptionRef_exports.get(state))),
       watchState: Stream_exports.unwrap(
@@ -39442,13 +40278,23 @@ function makeSessionScope(options) {
         })
       ),
       signOut: () => Effect_exports.asVoid(locked(Effect_exports.andThen(restore, stopSession()))),
+      shutdown: shutdown4,
+      withQueue: (use2) => locked(Effect_exports.andThen(restoreQueue, Effect_exports.suspend(
+        () => use2(active?.queue ?? signedOutQueue)
+      ))),
+      watchQueue: Stream_exports.unwrap(Effect_exports.as(
+        locked(restoreQueue),
+        SubscriptionRef_exports.changes(visibleQueue).pipe(
+          Stream_exports.switchMap((queue) => queue.watchState)
+        )
+      )),
       withAccount: (use2) => Effect_exports.andThen(
         locked(ready),
         Effect_exports.suspend(() => {
           const session = active;
           return session ? runInScope(
             session.scope,
-            use2(session.credentials, session.scope, session.service)
+            use2(session.credentials, session.scope, session.service, session.queue)
           ) : Effect_exports.fail(new SessionError({ kind: "notSignedIn" }));
         })
       ),
@@ -39499,6 +40345,7 @@ var HandoffPhase = Schema_exports.Literals([
 ]);
 var PlaybackSnapshot = Schema_exports.Struct({
   sessionId: Schema_exports.String,
+  generation: Schema_exports.optional(Schema_exports.Int),
   logicalPlaybackSessionId: Schema_exports.String,
   mediaKind: Schema_exports.Literal("song"),
   songId: Schema_exports.String,
@@ -39682,6 +40529,7 @@ var CoordinationEvent = Schema_exports.Union([
   Schema_exports.TaggedStruct("handoffCommitted", {
     transactionId: Schema_exports.String,
     newGeneration: Schema_exports.Int,
+    autoplay: Schema_exports.Boolean,
     snapshot: PlaybackSnapshot
   }),
   Schema_exports.TaggedStruct("handoffFailed", {
@@ -39860,7 +40708,7 @@ function messageId() {
   const id2 = hex(bytes2);
   return `${id2.slice(0, 8)}-${id2.slice(8, 12)}-${id2.slice(12, 16)}-${id2.slice(16, 20)}-${id2.slice(20)}`;
 }
-function makeAccountCoordination(credentials, accountScope, http, ws, secure) {
+function makeAccountCoordination(credentials, accountScope, http, ws, secure, setEpisodeOwnership) {
   return Effect_exports.gen(function* () {
     const state = yield* SubscriptionRef_exports.make(initialState);
     const events = yield* PubSub_exports.sliding(256);
@@ -40069,6 +40917,9 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure) {
       return Effect_exports.gen(function* () {
         const transaction = handoff;
         if (!transaction) return;
+        if (transaction.relinquishedSnapshot) {
+          yield* Effect_exports.ignore(setEpisodeOwnership(accountScope, transaction.relinquishedSnapshot, "local"));
+        }
         yield* finishHandoff(transaction);
         yield* update3({
           handoffPhase: "failed",
@@ -40152,6 +41003,8 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure) {
         if (sessionId) superseded.add(sessionId);
         snapshotDirty = false;
         if (handoff?.role === "source") {
+          const snapshot2 = handoff.relinquishedSnapshot ?? handoff.rollbackSnapshot;
+          if (snapshot2) yield* Effect_exports.ignore(setEpisodeOwnership(accountScope, snapshot2, "transferred"));
           yield* finishHandoff(handoff);
           yield* update3({ handoffPhase: "committed" });
         } else if (handoff) {
@@ -40374,15 +41227,18 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure) {
             yield* setDeadline(handoff, Math.max(1e3, remaining2));
             return;
           }
-          case "handoff_committed":
+          case "handoff_committed": {
             if (handoff?.role !== "target" || handoff.transactionId !== message.transactionId || current().handoffPhase !== "commit" || message.snapshot.sessionId !== handoff.candidate?.snapshot.sessionId || message.newGeneration <= handoff.candidate.generation)
               return;
+            const autoplay = handoff.autoplay ?? handoff.candidate.snapshot.isPlaying;
             yield* finishHandoff(handoff);
             superseded.delete(message.snapshot.sessionId);
             snapshotDirty = false;
+            lastPublishedAt = -Infinity;
+            const snapshot2 = { ...message.snapshot, generation: message.newGeneration };
             yield* update3({
               handoffPhase: "committed",
-              localSnapshot: message.snapshot,
+              localSnapshot: snapshot2,
               generation: message.newGeneration,
               snapshotRevision: 0,
               lastError: null
@@ -40391,9 +41247,11 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure) {
               _tag: "handoffCommitted",
               transactionId: message.transactionId,
               newGeneration: message.newGeneration,
-              snapshot: message.snapshot
+              autoplay,
+              snapshot: snapshot2
             });
             return;
+          }
           case "handoff_failed":
             if (handoff?.transactionId === message.transactionId)
               yield* rollback(message.code);
@@ -40647,7 +41505,7 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure) {
           transaction.requestId = id2;
         })
       ),
-      targetReady: (transactionId) => mutations.withPermit(
+      targetReady: (transactionId, autoplay) => mutations.withPermit(
         Effect_exports.gen(function* () {
           const transaction = handoff;
           const candidate = transaction?.candidate;
@@ -40660,6 +41518,7 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure) {
           if (!ready) return yield* failure("not_connected");
           transaction.requestId = messageId();
           transaction.awaitingOutcome = true;
+          transaction.autoplay = autoplay ?? candidate.snapshot.isPlaying;
           yield* update3({ handoffPhase: "commit" });
           yield* setDeadline(transaction, handoffTimeout);
           yield* send(
@@ -40684,12 +41543,16 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure) {
             return yield* failure("timeout");
           }
           if (!ready) return yield* failure("not_connected");
+          const relinquished = yield* setEpisodeOwnership(accountScope, snapshot2, "relinquishing").pipe(
+            Effect_exports.mapError(() => failure("not_ready"))
+          );
+          handoff.relinquishedSnapshot = relinquished;
           handoff.requestId = messageId();
           handoff.awaitingOutcome = true;
           yield* update3({ handoffPhase: "relinquish" });
           yield* send(
             "relinquish_ack",
-            { transactionId, snapshot: snapshot2 },
+            { transactionId, snapshot: relinquished },
             handoff.requestId
           ).pipe(Effect_exports.ignore);
         })
@@ -40704,7 +41567,7 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure) {
     };
   });
 }
-var makeCoordinationService = Effect_exports.gen(function* () {
+var makeCoordinationService = (setEpisodeOwnership) => Effect_exports.gen(function* () {
   const session = yield* SessionScope;
   const http = yield* HostHttp;
   const ws = yield* HostWebSocket;
@@ -40722,7 +41585,8 @@ var makeCoordinationService = Effect_exports.gen(function* () {
             scope3,
             http,
             ws,
-            secure
+            secure,
+            setEpisodeOwnership
           );
           accounts.set(scope3, runtime);
           return runtime;
@@ -40766,13 +41630,16 @@ var makeCoordinationService = Effect_exports.gen(function* () {
         expectedSnapshotRevision
       )
     ),
-    targetReady: (transactionId) => withRuntime((runtime) => runtime.targetReady(transactionId)),
+    targetReady: (transactionId, autoplay) => withRuntime((runtime) => runtime.targetReady(transactionId, autoplay)),
     relinquish: (transactionId, snapshot2) => withRuntime((runtime) => runtime.relinquish(transactionId, snapshot2)),
     cancelHandoff: (transactionId) => withRuntime((runtime) => runtime.cancelHandoff(transactionId))
   };
 });
 var CoordinationService = class _CoordinationService extends Context_exports.Service()("@aonsoku/core/CoordinationService") {
-  static layer = Layer_exports.effect(_CoordinationService, makeCoordinationService);
+  static layer = Layer_exports.effect(_CoordinationService, makeCoordinationService((_, snapshot2) => Effect_exports.succeed(snapshot2)));
+  static layerWithEpisodeOwnership(setEpisodeOwnership) {
+    return Layer_exports.effect(_CoordinationService, makeCoordinationService(setEpisodeOwnership));
+  }
 };
 
 // src/coordination/rpcs.ts
@@ -40819,7 +41686,7 @@ var CoordinationRpcs = RpcGroup_exports.make(
     error
   }),
   Rpc_exports.make("Coordination.targetReady", {
-    payload: { transactionId: Schema_exports.String },
+    payload: { transactionId: Schema_exports.String, autoplay: Schema_exports.optional(Schema_exports.Boolean) },
     error
   }),
   Rpc_exports.make("Coordination.relinquish", {
@@ -40856,7 +41723,7 @@ var CoordinationRpcHandlers = CoordinationRpcs.toLayer(
         expectedGeneration,
         expectedSnapshotRevision
       ),
-      "Coordination.targetReady": ({ transactionId }) => coordination.targetReady(transactionId),
+      "Coordination.targetReady": ({ transactionId, autoplay }) => coordination.targetReady(transactionId, autoplay),
       "Coordination.relinquish": ({ transactionId, snapshot: snapshot2 }) => coordination.relinquish(transactionId, snapshot2),
       "Coordination.cancelHandoff": ({ transactionId }) => coordination.cancelHandoff(transactionId)
     };
@@ -46840,6 +47707,11 @@ var migrateOfflineSchema = Effect_exports.gen(function* () {
       maxCacheBytes INTEGER NOT NULL, allowMeteredSmartDownloads INTEGER NOT NULL,
       allowMeteredExplicitDownloads INTEGER NOT NULL,
       PRIMARY KEY (primaryServerUrl, username)
+    )`),
+    statement(`CREATE TABLE IF NOT EXISTS offline_staging_files (
+      primaryServerUrl TEXT NOT NULL, username TEXT NOT NULL, path TEXT NOT NULL,
+      originalPath TEXT, needsDrain INTEGER NOT NULL,
+      PRIMARY KEY (primaryServerUrl, username, path)
     )`)
   ]);
 });
@@ -46854,6 +47726,11 @@ var policyRow = Schema_exports.Struct({
   allowMeteredExplicitDownloads: Schema_exports.Int
 });
 var queueRow = Schema_exports.Struct({ entryJson: Schema_exports.String });
+var stagingRow = Schema_exports.Struct({
+  path: Schema_exports.String,
+  originalPath: Schema_exports.NullOr(Schema_exports.String),
+  needsDrain: Schema_exports.Int
+});
 var decodeEntry = Schema_exports.decodeUnknownSync(OfflineDownloadEntry);
 function storage2(effect2) {
   return Effect_exports.mapError(effect2, () => new OfflineError({ kind: "storage" }));
@@ -46959,6 +47836,19 @@ function offlineStore(sql, account) {
     },
     deleteFile: (songId) => statement(`DELETE FROM offline_cached_songs WHERE ${songKey2}`, ...key5, songId),
     deleteQueue: (songId) => statement(`DELETE FROM offline_download_queue WHERE ${songKey2}`, ...key5, songId),
+    stagedFiles: storage2(sql.query(
+      statement(`SELECT path, originalPath, needsDrain FROM offline_staging_files WHERE ${accountKey}`, ...key5),
+      stagingRow
+    )),
+    trackFile: ({ path, originalPath, needsDrain }) => statement(
+      `INSERT OR IGNORE INTO offline_staging_files
+        (primaryServerUrl, username, path, originalPath, needsDrain) VALUES (?, ?, ?, ?, ?)`,
+      ...key5,
+      path,
+      originalPath,
+      needsDrain
+    ),
+    forgetFile: (path) => statement(`DELETE FROM offline_staging_files WHERE ${accountKey} AND path = ?`, ...key5, path),
     erase: [
       statement(`DELETE FROM offline_download_queue WHERE ${accountKey}`, ...key5),
       statement(`DELETE FROM offline_policy WHERE ${accountKey}`, ...key5),
@@ -46966,12 +47856,30 @@ function offlineStore(sql, account) {
     ]
   };
 }
-function eraseOfflineAccount(owner, fs) {
+function recoverStagedFile(sql, store, fs, http, file2, committedPaths) {
+  return Effect_exports.gen(function* () {
+    if (file2.needsDrain && http.cancelDownload) {
+      yield* storage2(Effect_exports.interruptible(http.cancelDownload(file2.path)).pipe(Effect_exports.timeout("5 seconds")));
+    }
+    if (file2.originalPath && committedPaths.has(file2.originalPath)) {
+      if (yield* storage2(fs.exists({ path: file2.path }))) {
+        yield* storage2(fs.atomicMove({ fromPath: file2.path, toPath: file2.originalPath }));
+      }
+    } else if (!committedPaths.has(file2.path)) {
+      yield* storage2(fs.delete({ path: file2.path }));
+    }
+    yield* storage2(sql.execute(store.forgetFile(file2.path)));
+  });
+}
+function eraseOfflineAccount(owner, fs, http) {
   return Effect_exports.gen(function* () {
     const sql = yield* CoreSqlClient;
     const store = offlineStore(sql, owner);
     yield* store.migrate;
     const files = yield* store.cachedFiles;
+    for (const staging of yield* store.stagedFiles) {
+      yield* recoverStagedFile(sql, store, fs, http, staging, /* @__PURE__ */ new Set());
+    }
     for (const { localPath } of files) {
       yield* storage2(fs.delete({ path: localPath }));
     }
@@ -47027,12 +47935,18 @@ function makeAccountOffline(scope3, owner, subsonic, sql, fs, http, lifecycle) {
     const store = offlineStore(sql, owner);
     yield* store.migrate;
     const cached3 = new Map((yield* store.cachedFiles).map((file2) => [file2.songId, file2]));
+    const committedPaths = () => new Set([...cached3.values()].map((file2) => file2.localPath));
+    const recover = (file2, paths2) => recoverStagedFile(sql, store, fs, http, file2, paths2);
+    for (const file2 of yield* store.stagedFiles) {
+      yield* recover(file2, committedPaths());
+    }
     const downloads = new Map((yield* store.queue).map((entry) => [entry.songId, entry]));
     let policy = (yield* store.policy) ?? defaultPolicy;
     let online = false;
     let metered = false;
     let freeDiskBytes = null;
     const transfers = /* @__PURE__ */ new Map();
+    const leases = /* @__PURE__ */ new Map();
     const gate = yield* Semaphore_exports.make(1);
     const locked = (effect2) => gate.withPermit(Effect_exports.uninterruptible(effect2));
     const totalCachedBytes = () => [...cached3.values()].reduce((total, file2) => total + BigInt(file2.sizeBytes), 0n);
@@ -47075,44 +47989,86 @@ function makeAccountOffline(scope3, owner, subsonic, sql, fs, http, lifecycle) {
       transfer.stopReason = reason;
       return Effect_exports.asVoid(Deferred_exports.succeed(transfer.stop, void 0));
     }
-    function removeCached(file2, deleteDisk) {
-      return Effect_exports.gen(function* () {
-        if (deleteDisk) yield* storage2(fs.delete({ path: file2.localPath }));
-        const completed = downloads.get(file2.songId)?.status === "completed";
-        yield* storage2(sql.transaction([
-          store.deleteFile(file2.songId),
-          ...completed ? [store.deleteQueue(file2.songId)] : []
-        ]));
-        cached3.delete(file2.songId);
-        if (completed) downloads.delete(file2.songId);
-      });
+    function forgetCached(file2) {
+      cached3.delete(file2.songId);
+      if (downloads.get(file2.songId)?.status === "completed") downloads.delete(file2.songId);
     }
-    function trimToQuota(maxCacheBytes, incoming = 0n) {
+    function deleteCachedStatements(file2) {
+      return [
+        store.deleteFile(file2.songId),
+        ...downloads.get(file2.songId)?.status === "completed" ? [store.deleteQueue(file2.songId)] : []
+      ];
+    }
+    function quotaVictims(maxCacheBytes, incoming = 0n) {
+      let excess = totalCachedBytes() + incoming - BigInt(maxCacheBytes);
+      if (excess <= 0n) return Effect_exports.succeed([]);
+      const victims = [];
+      const oldestFirst = [...cached3.values()].filter((file2) => !file2.pinned && !leases.has(file2.localPath)).sort((left, right) => {
+        const a = BigInt(left.lastAccessedAtMs);
+        const b = BigInt(right.lastAccessedAtMs);
+        return a < b ? -1 : a > b ? 1 : 0;
+      });
+      for (const file2 of oldestFirst) {
+        victims.push(file2);
+        excess -= BigInt(file2.sizeBytes);
+        if (excess <= 0n) return Effect_exports.succeed(victims);
+      }
+      return Effect_exports.fail(insufficientSpace);
+    }
+    const logCleanupFailure = () => Effect_exports.logWarning("Offline file cleanup failed");
+    const cleanup = (file2, paths2) => recover(file2, paths2).pipe(Effect_exports.catch(logCleanupFailure));
+    function commitFiles(victims, statements, incoming) {
       return Effect_exports.gen(function* () {
-        let excess = totalCachedBytes() + incoming - BigInt(maxCacheBytes);
-        if (excess <= 0n) return;
-        const victims = [];
-        const oldestFirst = [...cached3.values()].filter((file2) => !file2.pinned).sort((left, right) => {
-          const a = BigInt(left.lastAccessedAtMs);
-          const b = BigInt(right.lastAccessedAtMs);
-          return a < b ? -1 : a > b ? 1 : 0;
-        });
-        for (const file2 of oldestFirst) {
-          victims.push(file2);
-          excess -= BigInt(file2.sizeBytes);
-          if (excess <= 0n) break;
+        const quarantined = victims.map(({ localPath }) => ({
+          originalPath: localPath,
+          path: `${localPath}.${newFileName()}.evict`,
+          needsDrain: 0
+        }));
+        const journal = incoming ? [...quarantined, { path: incoming.path, originalPath: null, needsDrain: 0 }] : quarantined;
+        if (journal.length) yield* storage2(sql.transaction(journal.map(store.trackFile)));
+        const result4 = yield* Effect_exports.result(Effect_exports.gen(function* () {
+          for (const { originalPath, path } of quarantined) {
+            if (yield* storage2(fs.exists({ path: originalPath }))) {
+              yield* storage2(fs.atomicMove({ fromPath: originalPath, toPath: path }));
+            }
+          }
+          if (incoming) {
+            yield* storage2(fs.atomicMove({ fromPath: incoming.staging, toPath: incoming.path }));
+          }
+          yield* storage2(sql.transaction([...victims.flatMap(deleteCachedStatements), ...statements]));
+        }));
+        if (result4._tag === "Failure") {
+          const files = yield* store.cachedFiles;
+          const paths3 = new Set(files.map((file2) => file2.localPath));
+          for (const file2 of journal) yield* cleanup(file2, paths3);
+          for (const file2 of victims) {
+            if (!paths3.has(file2.localPath)) forgetCached(file2);
+          }
+          if (incoming && paths3.has(incoming.path)) {
+            for (const file2 of files) cached3.set(file2.songId, file2);
+            for (const entry of yield* store.queue) downloads.set(entry.songId, entry);
+            return;
+          }
+          return yield* result4.failure;
         }
-        if (excess > 0n) return yield* insufficientSpace;
-        for (const file2 of victims) yield* removeCached(file2, true);
+        for (const file2 of victims) forgetCached(file2);
+        const paths2 = committedPaths();
+        if (incoming) paths2.add(incoming.path);
+        for (const file2 of journal) yield* cleanup(file2, paths2);
       });
     }
-    function commitFile(entry, staging, baseName, sizeBytes) {
+    function removeCached(file2, deleteDisk) {
+      return deleteDisk ? commitFiles([file2], []) : Effect_exports.gen(function* () {
+        yield* storage2(sql.transaction(deleteCachedStatements(file2)));
+        forgetCached(file2);
+      });
+    }
+    function commitFile(entry, staging, baseName, sizeBytes, mimeType) {
       return Effect_exports.gen(function* () {
         const directory = isPinned(entry.priority) ? paths.downloadsDir : paths.cacheDir;
-        const mimeType = entry.mimeType ?? audioTypes.get(entry.format?.toLowerCase() ?? "") ?? "application/octet-stream";
         const localPath = joinPath(directory, `${baseName}.${fileExtension(mimeType)}`);
         yield* freeBytes(directory);
-        yield* trimToQuota(policy.maxCacheBytes, BigInt(sizeBytes));
+        const victims = yield* quotaVictims(policy.maxCacheBytes, BigInt(sizeBytes));
         const lastAccessedAtMs = String(yield* Clock_exports.currentTimeMillis);
         const file2 = {
           songId: entry.songId,
@@ -47123,21 +48079,13 @@ function makeAccountOffline(scope3, owner, subsonic, sql, fs, http, lifecycle) {
           pinned: isPinned(entry.priority)
         };
         const completed = { ...entry, status: "completed", errorKind: null };
-        yield* storage2(fs.atomicMove({ fromPath: staging, toPath: localPath })).pipe(
-          Effect_exports.andThen(storage2(sql.transaction([
-            ...store.saveFile(file2),
-            ...store.saveQueue(completed)
-          ]))),
-          Effect_exports.onError(() => removePartial(localPath))
-        );
+        yield* commitFiles(victims, [
+          ...store.saveFile(file2),
+          ...store.saveQueue(completed)
+        ], { staging, path: localPath });
         cached3.set(entry.songId, file2);
         downloads.set(entry.songId, completed);
       });
-    }
-    function removePartial(path) {
-      return fs.delete({ path }).pipe(
-        Effect_exports.catch(() => Effect_exports.logWarning("Offline file cleanup failed"))
-      );
     }
     function download(entry, staging) {
       return Effect_exports.gen(function* () {
@@ -47146,7 +48094,7 @@ function makeAccountOffline(scope3, owner, subsonic, sql, fs, http, lifecycle) {
         const url = yield* subsonic.buildStreamUrl(entry.songId, entry).pipe(
           Effect_exports.mapError(() => new OfflineError({ kind: "invalidInput" }))
         );
-        const completed = yield* http.downloadToFile({
+        const reportedMime = yield* http.downloadToFile({
           request: {
             method: "GET",
             url,
@@ -47157,14 +48105,16 @@ function makeAccountOffline(scope3, owner, subsonic, sql, fs, http, lifecycle) {
           },
           destPath: staging
         }).pipe(
-          Stream_exports.runFold(() => false, (received, event) => received || event._tag === "completed" && event.path === staging),
+          Stream_exports.runFold(() => null, (mime, event) => event._tag === "completed" && event.path === staging ? event.mimeType : mime),
           Effect_exports.mapError(({ kind }) => kind === "cancelled" ? cancelled : new OfflineError({ kind: "network" }))
         );
-        if (!completed) return yield* new OfflineError({ kind: "network" });
+        const mimeType = reportedMime?.split(";", 1)[0]?.trim().toLowerCase();
+        if (!mimeType || !/^(?:audio\/[a-z0-9.+-]+|application\/ogg)$/.test(mimeType))
+          return yield* new OfflineError({ kind: "network" });
         const { exists: exists2, isDirectory, sizeBytes } = yield* storage2(fs.stat({ path: staging }));
         if (!exists2 || isDirectory || !isByteCount(sizeBytes) || sizeBytes === "0")
           return yield* new OfflineError({ kind: "storage" });
-        return sizeBytes;
+        return { sizeBytes, mimeType };
       });
     }
     function runTransfer(entry, work) {
@@ -47173,18 +48123,34 @@ function makeAccountOffline(scope3, owner, subsonic, sql, fs, http, lifecycle) {
         const result4 = yield* Effect_exports.result(Effect_exports.gen(function* () {
           const baseName = yield* storage2(Effect_exports.try(newFileName));
           const staging = joinPath(paths.tempDir, `${baseName}.partial`);
-          yield* Effect_exports.gen(function* () {
-            const sizeBytes = yield* Effect_exports.raceFirst(
-              download(entry, staging),
-              Effect_exports.andThen(Deferred_exports.await(work.stop), Effect_exports.fail(cancelled))
-            );
-            yield* locked(Effect_exports.gen(function* () {
-              const current = downloads.get(songId);
-              if (work.stopReason || scope3.state._tag === "Closed" || !current)
-                return yield* cancelled;
-              yield* commitFile(current, staging, baseName, sizeBytes);
-            }));
-          }).pipe(Effect_exports.onError(() => removePartial(staging)));
+          const tracked = { path: staging, originalPath: null, needsDrain: 1 };
+          let completed = false;
+          const drain3 = Effect_exports.suspend(() => completed || !http.cancelDownload ? Effect_exports.void : storage2(Effect_exports.interruptible(http.cancelDownload(staging)).pipe(Effect_exports.timeout("5 seconds"))));
+          const removeStaging = cleanup({ ...tracked, needsDrain: 0 }, /* @__PURE__ */ new Set());
+          yield* Effect_exports.uninterruptibleMask((restore) => Effect_exports.gen(function* () {
+            yield* storage2(sql.execute(store.trackFile(tracked)));
+            return yield* restore(Effect_exports.gen(function* () {
+              const { sizeBytes, mimeType } = yield* Effect_exports.raceFirst(
+                download(entry, staging),
+                Effect_exports.andThen(Deferred_exports.await(work.stop), Effect_exports.fail(cancelled))
+              );
+              completed = true;
+              yield* locked(Effect_exports.gen(function* () {
+                const current = downloads.get(songId);
+                if (work.stopReason || scope3.state._tag === "Closed" || !current)
+                  return yield* cancelled;
+                yield* commitFile(current, staging, baseName, sizeBytes, mimeType);
+              }));
+            }).pipe(
+              Effect_exports.onExit((exit3) => Exit_exports.hasInterrupts(exit3) ? Effect_exports.void : restore(drain3.pipe(Effect_exports.retry({ schedule: Schedule_exports.spaced("1 second") }))).pipe(
+                Effect_exports.andThen(removeStaging)
+              )),
+              Effect_exports.onInterrupt(() => drain3.pipe(
+                Effect_exports.andThen(removeStaging),
+                Effect_exports.catch(logCleanupFailure)
+              ))
+            ));
+          }));
         }).pipe(
           Effect_exports.catchDefect(() => Effect_exports.fail(new OfflineError({ kind: "storage" })))
         ));
@@ -47192,7 +48158,7 @@ function makeAccountOffline(scope3, owner, subsonic, sql, fs, http, lifecycle) {
           transfers.delete(songId);
           const current = downloads.get(songId);
           if (scope3.state._tag === "Closed") return;
-          if (current && result4._tag === "Failure") {
+          if (current && current.status !== "completed" && result4._tag === "Failure") {
             const status = work.stopReason === "cancelled" ? "cancelled" : work.stopReason ? queueStatus(current) : "failed";
             const updated = {
               ...current,
@@ -47356,11 +48322,30 @@ function makeAccountOffline(scope3, owner, subsonic, sql, fs, http, lifecycle) {
       })),
       watchState: SubscriptionRef_exports.changes(state),
       getCachedSong: (songId) => locked(lookup3(songId).pipe(Effect_exports.ensuring(publish2))),
+      acquireCacheLease: (songId) => locked(Effect_exports.gen(function* () {
+        const file2 = yield* lookup3(songId);
+        if (!file2) return null;
+        const { localPath } = file2;
+        leases.set(localPath, (leases.get(localPath) ?? 0) + 1);
+        let released = false;
+        const release4 = locked(Effect_exports.sync(() => {
+          if (released) return;
+          released = true;
+          const count = leases.get(localPath) ?? 0;
+          if (count <= 1) leases.delete(localPath);
+          else leases.set(localPath, count - 1);
+        }));
+        const invalidate2 = locked(Effect_exports.gen(function* () {
+          const current = cached3.get(songId);
+          if (current?.localPath === localPath) yield* removeCached(current, true);
+        }).pipe(Effect_exports.ensuring(publish2)));
+        return { file: file2, release: release4, invalidate: invalidate2 };
+      }).pipe(Effect_exports.ensuring(publish2))),
       clear: clear4,
       setPolicy: (next2) => locked(Effect_exports.gen(function* () {
         if (!isByteCount(next2.maxCacheBytes)) return yield* new OfflineError({ kind: "invalidInput" });
-        yield* trimToQuota(next2.maxCacheBytes);
-        yield* storage2(sql.transaction(store.savePolicy(next2)));
+        const victims = yield* quotaVictims(next2.maxCacheBytes);
+        yield* commitFiles(victims, store.savePolicy(next2));
         policy = next2;
         yield* refreshFree;
         yield* reconcile();
@@ -47376,21 +48361,28 @@ var makeOffline = Effect_exports.gen(function* () {
   const lifecycle = yield* HostLifecycle;
   const initialize = yield* Semaphore_exports.make(1);
   const accounts = /* @__PURE__ */ new WeakMap();
+  function forAccount(scope3, owner, subsonic) {
+    return initialize.withPermit(Effect_exports.gen(function* () {
+      const current = accounts.get(scope3);
+      if (current) return current;
+      const offlineScope = yield* Scope_exports.fork(scope3, "parallel");
+      const account = yield* makeAccountOffline(offlineScope, owner, subsonic, sql, fs, http, lifecycle).pipe(
+        Effect_exports.onExit((exit3) => Exit_exports.isFailure(exit3) ? Scope_exports.close(offlineScope, exit3) : Effect_exports.void)
+      );
+      yield* Effect_exports.uninterruptible(Effect_exports.gen(function* () {
+        accounts.set(scope3, account);
+        yield* account.start;
+      }));
+      return account;
+    }));
+  }
   function withAccount(use2) {
     return session.withAccount(
-      (credentials, scope3, subsonic) => initialize.withPermit(Effect_exports.gen(function* () {
-        const current = accounts.get(scope3);
-        if (current) return current;
-        const account = yield* makeAccountOffline(scope3, credentials.account, subsonic, sql, fs, http, lifecycle);
-        yield* Effect_exports.uninterruptible(Effect_exports.gen(function* () {
-          accounts.set(scope3, account);
-          yield* account.start;
-        }));
-        return account;
-      })).pipe(Effect_exports.flatMap(use2))
+      (credentials, scope3, subsonic) => forAccount(scope3, credentials.account, subsonic).pipe(Effect_exports.flatMap(use2))
     ).pipe(Effect_exports.mapError((error6) => error6 instanceof SessionError ? new OfflineError({ kind: error6.kind === "notSignedIn" ? "notSignedIn" : "storage" }) : error6));
   }
   return {
+    forAccount,
     enqueue: (request4) => withAccount((account) => account.enqueue(request4)),
     cancel: (songId) => withAccount((account) => account.cancel(songId)),
     cancelAll: () => withAccount((account) => account.cancel()),
@@ -47402,6 +48394,7 @@ var makeOffline = Effect_exports.gen(function* () {
       { bufferSize: 1, strategy: "sliding" }
     ),
     getCachedSong: (songId) => withAccount((account) => account.getCachedSong(songId)),
+    acquireCacheLease: (songId) => withAccount((account) => account.acquireCacheLease(songId)),
     evict: (songId) => withAccount((account) => account.clear(songId)),
     clearCache: () => withAccount((account) => account.clear()),
     setPolicy: (policy) => withAccount((account) => account.setPolicy(policy))
@@ -47454,103 +48447,6 @@ var OfflineRpcHandlers = OfflineRpcs.toLayer(
   })
 );
 
-// src/queue/models.ts
-var QueueSourceId = Schema_exports.Union([
-  Schema_exports.TaggedStruct("album", { id: Schema_exports.String }),
-  Schema_exports.TaggedStruct("playlist", { id: Schema_exports.String }),
-  Schema_exports.TaggedStruct("radio", { id: Schema_exports.String }),
-  Schema_exports.TaggedStruct("artist", { id: Schema_exports.String }),
-  Schema_exports.TaggedStruct("genre", { id: Schema_exports.String })
-]);
-var LoopState = Schema_exports.Literals(["off", "one", "all"]);
-var UserQueuePosition = Schema_exports.Literals(["next", "last"]);
-var QueueTier = Schema_exports.Literals(["context", "user"]);
-var QueueAdvanceReason = Schema_exports.Literals([
-  "next",
-  "previous",
-  "ended",
-  "skip"
-]);
-var QueueContentsReason = Schema_exports.Literals([
-  "shuffle",
-  "unshuffle",
-  "user-queue-consumed",
-  "queue-edit"
-]);
-var OptionalString = Schema_exports.optional(Schema_exports.NullOr(Schema_exports.String));
-var OptionalNumber = Schema_exports.optional(Schema_exports.NullOr(Schema_exports.Finite));
-var QueueSongReplayGain = Schema_exports.Struct({
-  trackGain: OptionalNumber,
-  trackPeak: OptionalNumber,
-  albumGain: OptionalNumber,
-  albumPeak: OptionalNumber
-});
-var QueueSong = Schema_exports.Struct({
-  id: Schema_exports.String,
-  title: Schema_exports.String,
-  artist: Schema_exports.String,
-  artistId: OptionalString,
-  album: Schema_exports.String,
-  albumId: OptionalString,
-  duration: Schema_exports.Finite,
-  coverArtId: OptionalString,
-  streamUrl: Schema_exports.String,
-  cachedFileUri: OptionalString,
-  replayGain: Schema_exports.optional(Schema_exports.NullOr(QueueSongReplayGain)),
-  extraJson: OptionalString
-});
-var QueueContextState = Schema_exports.Struct({
-  songs: Schema_exports.Array(QueueSong),
-  currentIndex: Schema_exports.Int,
-  sourceId: Schema_exports.NullOr(QueueSourceId),
-  sourceName: Schema_exports.NullOr(Schema_exports.String)
-});
-var HandoffQueueState = Schema_exports.Struct({
-  contextQueue: QueueContextState,
-  userQueue: Schema_exports.Array(QueueSong),
-  originalContextSongs: Schema_exports.Array(QueueSong),
-  originalUserSongs: Schema_exports.Array(QueueSong),
-  shuffleHistory: Schema_exports.Array(Schema_exports.String),
-  shuffleStartHistory: Schema_exports.Array(Schema_exports.String),
-  playedUserQueueHistory: Schema_exports.Array(QueueSong),
-  isInUserQueue: Schema_exports.Boolean,
-  isShuffleActive: Schema_exports.Boolean,
-  loopState: LoopState
-});
-var QueueFullState = Schema_exports.Struct({
-  ...HandoffQueueState.fields,
-  currentSongId: Schema_exports.NullOr(Schema_exports.String),
-  isRestored: Schema_exports.Boolean
-});
-var QueueActionEffect = Schema_exports.Union([
-  Schema_exports.TaggedStruct("loadSong", {
-    song: QueueSong,
-    // An omitted autoplay preserves the player's current intent.
-    autoplay: Schema_exports.optional(Schema_exports.Boolean),
-    startTime: Schema_exports.optional(Schema_exports.Finite)
-  }),
-  Schema_exports.TaggedStruct("seekToStart", { song: QueueSong }),
-  Schema_exports.TaggedStruct("exhausted", {})
-]);
-var QueueEvent = Schema_exports.Union([
-  Schema_exports.TaggedStruct("queueStateChanged", {
-    currentIndex: Schema_exports.Int,
-    songId: Schema_exports.String,
-    reason: QueueAdvanceReason,
-    isInUserQueue: Schema_exports.Boolean
-  }),
-  Schema_exports.TaggedStruct("queueContentsChanged", { reason: QueueContentsReason })
-]);
-var QueueMutationResult = Schema_exports.Struct({
-  state: QueueFullState,
-  action: Schema_exports.NullOr(QueueActionEffect),
-  events: Schema_exports.Array(QueueEvent)
-});
-var QueueError = class extends Schema_exports.TaggedError()("QueueError", {
-  message: Schema_exports.String
-}) {
-};
-
 // src/playback/models.ts
 var PlaybackErrorKind = Schema_exports.Literals([
   "player",
@@ -47598,13 +48494,21 @@ var PlaybackState = Schema_exports.Struct({
   sourceMode: PlaybackSourceMode,
   errorMessage: Schema_exports.NullOr(Schema_exports.String)
 });
+var CommittedHandoffInput = Schema_exports.Struct({
+  snapshot: PlaybackSnapshot,
+  songs: Schema_exports.Array(QueueSong),
+  generation: Schema_exports.Int,
+  autoplay: Schema_exports.Boolean
+});
 var PlaybackEpisodeRecord = Schema_exports.Struct({
   id: Schema_exports.String,
   startedAtMs: Schema_exports.String,
   accumulatedPlaySeconds: Schema_exports.Finite,
   historyWritten: Schema_exports.Boolean,
   nowPlayingSent: Schema_exports.Boolean,
-  scrobbleSent: Schema_exports.Boolean
+  scrobbleSent: Schema_exports.Boolean,
+  nowPlayingOutcome: Schema_exports.optional(Schema_exports.Literals(["pending", "acknowledged", "uncertain", "rejected"])),
+  ownership: Schema_exports.optional(Schema_exports.Literals(["local", "preparing", "relinquishing", "transferred"]))
 });
 var PlaybackPersistRecord = Schema_exports.Struct({
   queue: HandoffQueueState,
@@ -47614,714 +48518,13 @@ var PlaybackPersistRecord = Schema_exports.Struct({
   volume: Schema_exports.Finite,
   sourceMode: PlaybackSourceMode,
   replayGain: ReplayGainSettings,
-  episode: Schema_exports.NullOr(PlaybackEpisodeRecord)
+  episode: Schema_exports.NullOr(PlaybackEpisodeRecord),
+  sessionId: Schema_exports.optional(Schema_exports.String),
+  generation: Schema_exports.optional(Schema_exports.Int)
 });
 function isPlaybackTimestamp(value3) {
   return !value3.startsWith("-") && isSqlInt64(value3);
 }
-
-// src/queue/shuffle-engine.ts
-var ShuffleEngine = class {
-  random;
-  constructor(random3 = Math.random) {
-    this.random = random3;
-  }
-  shuffleWithGapAvoidance(songs, history) {
-    const historyIndex = new Map(history.map((id2, index2) => [id2, index2]));
-    const fresh2 = [];
-    const recent = [];
-    for (const song3 of songs) {
-      (historyIndex.has(song3.id) ? recent : fresh2).push(song3);
-    }
-    for (let index2 = fresh2.length - 1; index2 > 0; index2--) {
-      const swapIndex = Math.floor(this.random() * (index2 + 1));
-      [fresh2[index2], fresh2[swapIndex]] = [fresh2[swapIndex], fresh2[index2]];
-    }
-    recent.sort(
-      (a, b) => (historyIndex.get(a.id) ?? 0) - (historyIndex.get(b.id) ?? 0)
-    );
-    return [...fresh2, ...recent];
-  }
-  pickRandomStartIndex(count, startHistory, getId) {
-    if (count <= 0) return 0;
-    const recent = new Set(startHistory);
-    const attempts = Math.min(count, startHistory.length + 10);
-    for (let attempt2 = 0; attempt2 < attempts; attempt2++) {
-      const index2 = Math.floor(this.random() * count);
-      if (!recent.has(getId(index2))) return index2;
-    }
-    for (let index2 = 0; index2 < count; index2++) {
-      if (!recent.has(getId(index2))) return index2;
-    }
-    return Math.floor(this.random() * count);
-  }
-  pushShuffleHistory(history, id2, contextLength) {
-    return pushToHistory(
-      history,
-      id2,
-      Math.max(20, Math.min(Math.floor(contextLength / 2), 200))
-    );
-  }
-  pushShuffleStartHistory(history, id2, contextLength) {
-    return pushToHistory(
-      history,
-      id2,
-      Math.max(10, Math.min(Math.floor(contextLength / 4), 50))
-    );
-  }
-};
-function pushToHistory(history, id2, limit) {
-  return [...history.filter((item) => item !== id2), id2].slice(-limit);
-}
-
-// src/queue/queue-engine.ts
-var PREVIOUS_SEEK_THRESHOLD_SECONDS = 3;
-var EMPTY_STATE = {
-  contextQueue: {
-    songs: [],
-    currentIndex: 0,
-    sourceId: null,
-    sourceName: null
-  },
-  userQueue: [],
-  originalContextSongs: [],
-  originalUserSongs: [],
-  shuffleHistory: [],
-  shuffleStartHistory: [],
-  playedUserQueueHistory: [],
-  isInUserQueue: false,
-  isShuffleActive: false,
-  loopState: "off",
-  currentSongId: null,
-  isRestored: false
-};
-var QueueEngine = class {
-  #state = EMPTY_STATE;
-  #shuffle;
-  #desktop;
-  constructor(random3, behavior = "core") {
-    this.#shuffle = new ShuffleEngine(random3);
-    this.#desktop = behavior === "desktop";
-  }
-  get state() {
-    return this.#state;
-  }
-  get currentSong() {
-    return currentSongOf(this.#state);
-  }
-  /** Import the adapter's live state without applying handoff normalization. */
-  replaceState(state) {
-    this.#update(state);
-  }
-  setContextQueue(options) {
-    const songs = [...options.songs];
-    this.#update({
-      ...EMPTY_STATE,
-      contextQueue: {
-        songs,
-        currentIndex: this.#normalizeIndex(options.currentIndex, songs.length),
-        sourceId: this.#source(options.sourceId),
-        sourceName: options.sourceName ?? null
-      },
-      loopState: options.repeatMode ?? this.#state.loopState,
-      shuffleStartHistory: this.#state.shuffleStartHistory
-    });
-    return this.#result(
-      this.#loadSong(options.autoplay ?? true, options.startTime)
-    );
-  }
-  addToUserQueue(songs, position) {
-    if (!this.#desktop && songs.length === 0) return this.#result();
-    if (!this.#desktop && !this.currentSong) {
-      this.#update({
-        ...EMPTY_STATE,
-        userQueue: [...songs],
-        isInUserQueue: true,
-        loopState: this.#state.loopState
-      });
-      return this.#result(this.#loadSong(false), [
-        contentsChanged("queue-edit")
-      ]);
-    }
-    const { userQueue, isInUserQueue } = this.#state;
-    const index2 = position === "last" ? userQueue.length : Number(isInUserQueue);
-    this.#update({
-      userQueue: [
-        ...userQueue.slice(0, index2),
-        ...songs,
-        ...userQueue.slice(index2)
-      ]
-    });
-    return this.#result(null, [contentsChanged("queue-edit")]);
-  }
-  removeFromUserQueue(indices) {
-    const { userQueue, isInUserQueue } = this.#state;
-    let remaining2;
-    if (this.#desktop) {
-      remaining2 = [...userQueue];
-      for (const index2 of [...indices].sort((a, b) => b - a)) {
-        if (isValidIndex(index2, remaining2.length)) remaining2.splice(index2, 1);
-      }
-    } else {
-      const removed = new Set(indices);
-      if (isInUserQueue) removed.delete(0);
-      remaining2 = userQueue.filter((_, index2) => !removed.has(index2));
-      if (remaining2.length === userQueue.length) return this.#result();
-    }
-    this.#update({
-      userQueue: remaining2,
-      isInUserQueue: isInUserQueue && remaining2.length > 0
-    });
-    return this.#result(null, [contentsChanged("queue-edit")]);
-  }
-  clearUserQueue() {
-    this.#update({
-      userQueue: [],
-      originalUserSongs: [],
-      playedUserQueueHistory: [],
-      isInUserQueue: false
-    });
-    return this.#result(null, [contentsChanged("queue-edit")]);
-  }
-  reorderUserQueue(fromIndex, toIndex) {
-    const { userQueue, isInUserQueue } = this.#state;
-    if (isInUserQueue && (fromIndex === 0 || toIndex === 0)) {
-      return this.#result();
-    }
-    const reordered = moveSong(userQueue, fromIndex, toIndex);
-    if (!reordered) return this.#result();
-    this.#update({ userQueue: reordered });
-    return this.#result(null, [contentsChanged("queue-edit")]);
-  }
-  reorderContextQueue(fromIndex, toIndex) {
-    const { contextQueue } = this.#state;
-    const songs = moveSong(contextQueue.songs, fromIndex, toIndex);
-    if (!songs) return this.#result();
-    let { currentIndex } = contextQueue;
-    if (!this.#desktop) {
-      if (fromIndex === currentIndex) currentIndex = toIndex;
-      else if (fromIndex < currentIndex && toIndex >= currentIndex)
-        currentIndex--;
-      else if (fromIndex > currentIndex && toIndex <= currentIndex)
-        currentIndex++;
-    }
-    this.#update({ contextQueue: { ...contextQueue, songs, currentIndex } });
-    return this.#result(null, [contentsChanged("queue-edit")]);
-  }
-  updateContextQueue(songs, currentIndex) {
-    const {
-      contextQueue,
-      currentSongId,
-      isShuffleActive,
-      originalContextSongs
-    } = this.#state;
-    const updated = [...songs];
-    this.#update({
-      contextQueue: {
-        ...contextQueue,
-        songs: updated,
-        currentIndex: this.#normalizeIndex(currentIndex, songs.length)
-      },
-      originalContextSongs: isShuffleActive ? reconcileContextOrder(
-        originalContextSongs,
-        contextQueue.songs,
-        updated
-      ) : originalContextSongs
-    });
-    if (currentSongId === this.#state.currentSongId) {
-      return this.#result(null, [contentsChanged("queue-edit")]);
-    }
-    return this.#advanceResult("skip");
-  }
-  playAtIndex({
-    index: index2,
-    tier = "context",
-    startTime
-  }) {
-    const { contextQueue, userQueue, isInUserQueue, playedUserQueueHistory } = this.#state;
-    if (tier === "context") {
-      if (!isValidIndex(index2, contextQueue.songs.length))
-        return this.#result();
-      this.#update({
-        contextQueue: { ...contextQueue, currentIndex: index2 },
-        isInUserQueue: false
-      });
-      return this.#advanceResult("skip", void 0, startTime);
-    }
-    if (!isValidIndex(index2, userQueue.length)) return this.#result();
-    if (isInUserQueue && index2 === 0 && startTime === void 0) {
-      return this.#result();
-    }
-    const skipped = userQueue.slice(0, index2);
-    let shuffleHistory = this.#state.shuffleHistory;
-    if (!isInUserQueue) shuffleHistory = this.#recordPlayed(this.currentSong);
-    for (const song3 of skipped) {
-      shuffleHistory = this.#recordPlayed(song3, shuffleHistory);
-    }
-    this.#update({
-      userQueue: userQueue.slice(index2),
-      isInUserQueue: true,
-      playedUserQueueHistory: [...playedUserQueueHistory, ...skipped],
-      shuffleHistory
-    });
-    return this.#advanceResult("skip", void 0, startTime, "queue-edit");
-  }
-  next(autoplay) {
-    return this.#advanceToNext("next", autoplay);
-  }
-  previous(currentTime = 0) {
-    const { contextQueue, playedUserQueueHistory, isInUserQueue, userQueue } = this.#state;
-    const restored = playedUserQueueHistory.at(-1);
-    if (currentTime > PREVIOUS_SEEK_THRESHOLD_SECONDS || !restored && (isInUserQueue ? !contextQueue.songs[contextQueue.currentIndex] : contextQueue.currentIndex <= 0)) {
-      return this.#seekToStart();
-    }
-    if (restored) {
-      this.#update({
-        playedUserQueueHistory: playedUserQueueHistory.slice(0, -1),
-        userQueue: [restored, ...userQueue],
-        isInUserQueue: true,
-        contextQueue: {
-          ...contextQueue,
-          currentIndex: Math.max(
-            0,
-            contextQueue.currentIndex - Number(!isInUserQueue)
-          )
-        }
-      });
-    } else if (isInUserQueue) {
-      this.#update({ isInUserQueue: false });
-    } else {
-      this.#update({
-        contextQueue: {
-          ...contextQueue,
-          currentIndex: contextQueue.currentIndex - 1
-        }
-      });
-    }
-    return this.#advanceResult("previous");
-  }
-  onTrackEnded() {
-    if (this.#state.loopState === "one" && !this.peekNextDeterministic()) {
-      return this.#seekToStart();
-    }
-    return this.#advanceToNext("ended");
-  }
-  setLoopState(loopState) {
-    if (this.#state.loopState !== loopState) this.#update({ loopState });
-    return this.#result();
-  }
-  setShuffle(active) {
-    if (!this.#desktop && active === this.#state.isShuffleActive) {
-      return this.#result();
-    }
-    if (!active) return this.#unshuffle();
-    const { contextQueue, userQueue, isInUserQueue, shuffleHistory } = this.#state;
-    if (this.#desktop && contextQueue.songs.length <= 1) return this.#result();
-    const upcomingIndex = contextQueue.currentIndex + 1;
-    const headLength = Number(!this.#desktop && isInUserQueue);
-    const pendingUserSongs = userQueue.slice(headLength);
-    const rememberUserOrder = pendingUserSongs.length > (this.#desktop ? 0 : 1);
-    this.#update({
-      contextQueue: {
-        ...contextQueue,
-        songs: this.#desktop && upcomingIndex >= contextQueue.songs.length ? contextQueue.songs : [
-          ...contextQueue.songs.slice(0, upcomingIndex),
-          ...this.#shuffle.shuffleWithGapAvoidance(
-            contextQueue.songs.slice(upcomingIndex),
-            shuffleHistory
-          )
-        ]
-      },
-      originalContextSongs: contextQueue.songs,
-      userQueue: this.#desktop && userQueue.length === 0 ? userQueue : [
-        ...userQueue.slice(0, headLength),
-        ...this.#shuffle.shuffleWithGapAvoidance(
-          pendingUserSongs,
-          shuffleHistory
-        )
-      ],
-      originalUserSongs: rememberUserOrder ? pendingUserSongs : this.#desktop ? this.#state.originalUserSongs : [],
-      shuffleStartHistory: this.#recordShuffleStart(),
-      isShuffleActive: true
-    });
-    return this.#result(null, [contentsChanged("shuffle")]);
-  }
-  markAsShuffled(originalSongs) {
-    this.#update({
-      originalContextSongs: [...originalSongs],
-      ...!this.#desktop && {
-        shuffleStartHistory: this.#recordShuffleStart()
-      },
-      isShuffleActive: true
-    });
-    return this.#result();
-  }
-  /** Preload a forward transition. Repeat-one seeks and shuffled wraps are skipped. */
-  peekNextDeterministic() {
-    const {
-      contextQueue,
-      isInUserQueue,
-      userQueue,
-      loopState,
-      isShuffleActive
-    } = this.#state;
-    const pending = userQueue[Number(isInUserQueue)];
-    if (pending) return pending;
-    const { songs, currentIndex } = contextQueue;
-    if (loopState === "one")
-      return isInUserQueue ? songs[currentIndex] ?? null : null;
-    return songs[currentIndex + 1] ?? (loopState === "all" && !isShuffleActive ? songs[0] ?? null : null);
-  }
-  needsReplacementConfirmation() {
-    return this.#state.userQueue.length > Number(this.#state.isInUserQueue);
-  }
-  exportHandoffState() {
-    const {
-      currentSongId: _currentSongId,
-      isRestored: _isRestored,
-      ...handoff
-    } = this.#state;
-    return handoff;
-  }
-  restoreState(state) {
-    const { contextQueue } = state;
-    this.#update({
-      ...state,
-      contextQueue: {
-        ...contextQueue,
-        songs: [...contextQueue.songs],
-        currentIndex: this.#normalizeIndex(
-          contextQueue.currentIndex,
-          contextQueue.songs.length
-        ),
-        sourceId: this.#source(contextQueue.sourceId)
-      },
-      userQueue: [...state.userQueue],
-      originalContextSongs: [...state.originalContextSongs],
-      originalUserSongs: [...state.originalUserSongs],
-      shuffleHistory: [...state.shuffleHistory],
-      shuffleStartHistory: [...state.shuffleStartHistory],
-      playedUserQueueHistory: [...state.playedUserQueueHistory],
-      isInUserQueue: state.isInUserQueue && state.userQueue.length > 0,
-      isRestored: !this.#desktop || contextQueue.songs.length > 0
-    });
-    return this.#result();
-  }
-  clear() {
-    this.#state = EMPTY_STATE;
-    return this.#result();
-  }
-  #advanceToNext(reason, autoplay) {
-    const {
-      contextQueue,
-      isInUserQueue,
-      userQueue,
-      playedUserQueueHistory,
-      loopState
-    } = this.#state;
-    const [head3, ...remaining2] = userQueue;
-    const shuffleHistory = this.#recordPlayed(
-      this.#desktop && isInUserQueue ? head3 ?? null : this.currentSong
-    );
-    if (head3 && !isInUserQueue) {
-      this.#update({ isInUserQueue: true, shuffleHistory });
-      return this.#advanceResult(reason, autoplay);
-    }
-    let nextContext = contextQueue;
-    if (remaining2.length === 0 && !(isInUserQueue && reason === "ended" && loopState === "one")) {
-      if (contextQueue.currentIndex < contextQueue.songs.length - 1) {
-        nextContext = {
-          ...contextQueue,
-          currentIndex: contextQueue.currentIndex + 1
-        };
-      } else if (loopState === "all" && (this.#desktop || contextQueue.songs.length > 0)) {
-        nextContext = this.#wrappedContext(shuffleHistory);
-      }
-    }
-    if (head3) {
-      this.#update({
-        contextQueue: nextContext,
-        userQueue: remaining2,
-        isInUserQueue: remaining2.length > 0,
-        playedUserQueueHistory: [...playedUserQueueHistory, head3],
-        shuffleHistory
-      });
-      const exhausted = !this.#desktop && reason === "ended" && loopState === "off" && remaining2.length === 0 && nextContext === contextQueue;
-      if (!exhausted && this.currentSong) {
-        return this.#advanceResult(
-          reason,
-          autoplay,
-          void 0,
-          this.#desktop ? void 0 : "user-queue-consumed"
-        );
-      }
-      if (this.#desktop) return this.#result();
-      return this.#result({ _tag: "exhausted" }, [
-        contentsChanged("user-queue-consumed")
-      ]);
-    }
-    if (shuffleHistory !== this.#state.shuffleHistory || nextContext !== contextQueue || this.#desktop && isInUserQueue) {
-      this.#update({
-        contextQueue: nextContext,
-        shuffleHistory,
-        isInUserQueue: false
-      });
-    }
-    if (this.#desktop && isInUserQueue)
-      return this.#advanceResult(reason, autoplay);
-    return nextContext === contextQueue ? this.#result({ _tag: "exhausted" }) : this.#advanceResult(reason, autoplay);
-  }
-  #wrappedContext(shuffleHistory) {
-    const { contextQueue, isShuffleActive } = this.#state;
-    const [first, ...upcoming] = contextQueue.songs;
-    if (!isShuffleActive || !first || upcoming.length === 0) {
-      return { ...contextQueue, currentIndex: 0 };
-    }
-    const reshuffled = this.#shuffle.shuffleWithGapAvoidance(
-      upcoming,
-      shuffleHistory
-    );
-    const lastId = contextQueue.songs[contextQueue.currentIndex]?.id;
-    const lastIndex = reshuffled.findIndex((song3) => song3.id === lastId);
-    if (lastIndex !== -1) {
-      const [last] = reshuffled.splice(lastIndex, 1);
-      reshuffled.push(last);
-    }
-    return { ...contextQueue, currentIndex: 0, songs: [first, ...reshuffled] };
-  }
-  #unshuffle() {
-    const { originalContextSongs, contextQueue } = this.#state;
-    if (this.#desktop && originalContextSongs.length === 0) {
-      this.#update({ isShuffleActive: false });
-      return this.#result();
-    }
-    const restoredIndex = this.#desktop && this.#state.isInUserQueue ? originalContextSongs.findIndex(
-      (song3) => song3.id === this.currentSong?.id
-    ) : matchSongOccurrences(
-      originalContextSongs,
-      contextQueue.songs
-    ).indexOf(contextQueue.currentIndex);
-    const restoredContext = originalContextSongs.length > 0 ? {
-      ...contextQueue,
-      songs: originalContextSongs,
-      currentIndex: restoredIndex === -1 ? this.#normalizeIndex(
-        contextQueue.currentIndex,
-        originalContextSongs.length
-      ) : restoredIndex
-    } : contextQueue;
-    this.#update({
-      contextQueue: restoredContext,
-      userQueue: this.#desktop ? this.#state.originalUserSongs.length > 0 ? [...this.#state.originalUserSongs] : this.#state.userQueue : restoreUserQueueOrder(this.#state),
-      originalUserSongs: [],
-      originalContextSongs: [],
-      playedUserQueueHistory: [],
-      isShuffleActive: false,
-      shuffleHistory: []
-    });
-    return this.#result(null, [contentsChanged("unshuffle")]);
-  }
-  #recordPlayed(song3, history = this.#state.shuffleHistory) {
-    return song3 ? this.#shuffle.pushShuffleHistory(
-      history,
-      song3.id,
-      this.#state.contextQueue.songs.length
-    ) : history;
-  }
-  #recordShuffleStart() {
-    const { shuffleStartHistory, contextQueue } = this.#state;
-    return this.currentSong ? this.#shuffle.pushShuffleStartHistory(
-      shuffleStartHistory,
-      this.currentSong.id,
-      contextQueue.songs.length
-    ) : shuffleStartHistory;
-  }
-  #update(patch) {
-    const state = { ...this.#state, ...patch };
-    this.#state = { ...state, currentSongId: currentSongOf(state)?.id ?? null };
-  }
-  #normalizeIndex(index2, length2) {
-    if (this.#desktop)
-      return length2 === 0 ? 0 : Math.max(0, Math.min(index2, length2 - 1));
-    return normalizeIndex(index2, length2);
-  }
-  #source(source) {
-    return this.#desktop ? source ?? null : shareableSource(source);
-  }
-  #loadSong(autoplay, startTime) {
-    const song3 = this.currentSong;
-    if (!song3) return null;
-    return {
-      _tag: "loadSong",
-      song: song3,
-      ...autoplay === void 0 ? {} : { autoplay },
-      ...startTime === void 0 ? {} : { startTime }
-    };
-  }
-  #seekToStart() {
-    const song3 = this.currentSong;
-    return this.#result(song3 ? { _tag: "seekToStart", song: song3 } : null);
-  }
-  #advanceResult(reason, autoplay, startTime, contentsReason) {
-    const action = this.#loadSong(autoplay, startTime);
-    if (!action) return this.#result();
-    const { contextQueue, isInUserQueue } = this.#state;
-    const events = [
-      {
-        _tag: "queueStateChanged",
-        currentIndex: contextQueue.currentIndex,
-        songId: action.song.id,
-        reason,
-        isInUserQueue
-      }
-    ];
-    if (contentsReason) events.push(contentsChanged(contentsReason));
-    return this.#result(action, events);
-  }
-  #result(action = null, events = []) {
-    return { state: this.#state, action, events };
-  }
-};
-function currentSongOf(state) {
-  return (state.isInUserQueue ? state.userQueue[0] : void 0) ?? state.contextQueue.songs[state.contextQueue.currentIndex] ?? null;
-}
-function contentsChanged(reason) {
-  return { _tag: "queueContentsChanged", reason };
-}
-function normalizeIndex(index2, length2) {
-  if (!Number.isFinite(index2)) return 0;
-  return Math.max(0, Math.min(Math.trunc(index2), length2 - 1));
-}
-function isValidIndex(index2, length2) {
-  return Number.isInteger(index2) && index2 >= 0 && index2 < length2;
-}
-function moveSong(songs, fromIndex, toIndex) {
-  if (fromIndex === toIndex || !isValidIndex(fromIndex, songs.length) || !isValidIndex(toIndex, songs.length))
-    return null;
-  const reordered = [...songs];
-  const [song3] = reordered.splice(fromIndex, 1);
-  reordered.splice(toIndex, 0, song3);
-  return reordered;
-}
-function shareableSource(source) {
-  return source?._tag === "playlist" && source.id === "__aonsoku_favorites__" ? null : source ?? null;
-}
-function matchSongOccurrences(reference, songs) {
-  const byEntry = /* @__PURE__ */ new Map();
-  for (let index2 = songs.length - 1; index2 >= 0; index2--) {
-    const song3 = songs[index2];
-    const positions = byEntry.get(song3) ?? [];
-    positions.push(index2);
-    byEntry.set(song3, positions);
-  }
-  const matches = reference.map((song3) => byEntry.get(song3)?.pop());
-  const matched = new Set(matches);
-  const byId = /* @__PURE__ */ new Map();
-  for (let index2 = songs.length - 1; index2 >= 0; index2--) {
-    if (matched.has(index2)) continue;
-    const { id: id2 } = songs[index2];
-    const positions = byId.get(id2) ?? [];
-    positions.push(index2);
-    byId.set(id2, positions);
-  }
-  return matches.map(
-    (index2, position) => index2 ?? byId.get(reference[position].id)?.pop()
-  );
-}
-function reconcileContextOrder(original, previous, updated) {
-  if (original.length === 0) return updated;
-  const updatedIndices = matchSongOccurrences(previous, updated);
-  const retained = /* @__PURE__ */ new Set();
-  for (const index2 of matchSongOccurrences(original, previous)) {
-    const nextIndex = index2 === void 0 ? void 0 : updatedIndices[index2];
-    if (nextIndex !== void 0) retained.add(nextIndex);
-  }
-  return [
-    ...Array.from(retained, (index2) => updated[index2]),
-    ...updated.filter((_, index2) => !retained.has(index2))
-  ];
-}
-function restoreUserQueueOrder(state) {
-  const { originalUserSongs, userQueue, isInUserQueue } = state;
-  if (originalUserSongs.length === 0) return userQueue;
-  const headLength = Number(isInUserQueue);
-  const originalIds = new Set(originalUserSongs.map((song3) => song3.id));
-  const pending = userQueue.slice(headLength);
-  const restored = userQueue.slice(0, headLength);
-  const firstOriginal = pending.findIndex((song3) => originalIds.has(song3.id));
-  if (firstOriginal === -1) return userQueue;
-  restored.push(...pending.splice(0, firstOriginal));
-  for (const original of originalUserSongs) {
-    const index2 = pending.findIndex((song3) => song3.id === original.id);
-    if (index2 !== -1) {
-      const [song3] = pending.splice(index2, 1);
-      restored.push(song3);
-    }
-  }
-  return [...restored, ...pending];
-}
-
-// src/queue/queue-service.ts
-function makeQueueService(random3) {
-  return Effect_exports.gen(function* () {
-    const engine = new QueueEngine(random3);
-    const mutations = yield* Semaphore_exports.make(1);
-    const updates = yield* PubSub_exports.sliding({
-      capacity: 1,
-      replay: 1
-    });
-    yield* Effect_exports.addFinalizer(() => PubSub_exports.shutdown(updates));
-    yield* PubSub_exports.publish(updates, engine.state);
-    function mutate3(run4) {
-      return Effect_exports.gen(function* () {
-        const previous = engine.state;
-        const result4 = run4();
-        if (result4.state !== previous) {
-          yield* PubSub_exports.publish(updates, result4.state);
-        }
-        return result4;
-      }).pipe(
-        Effect_exports.uninterruptible,
-        mutations.withPermit,
-        Effect_exports.catchDefect(
-          (cause) => Effect_exports.fail(
-            new QueueError({
-              message: cause instanceof Error ? cause.message : String(cause)
-            })
-          )
-        )
-      );
-    }
-    return {
-      getState: Effect_exports.sync(() => engine.state),
-      watchState: Stream_exports.fromPubSub(updates),
-      setContextQueue: (options) => mutate3(() => engine.setContextQueue(options)),
-      addToUserQueue: (songs, position) => mutate3(() => engine.addToUserQueue(songs, position)),
-      removeFromUserQueue: (indices) => mutate3(() => engine.removeFromUserQueue(indices)),
-      reorderUserQueue: (fromIndex, toIndex) => mutate3(() => engine.reorderUserQueue(fromIndex, toIndex)),
-      reorderContextQueue: (fromIndex, toIndex) => mutate3(() => engine.reorderContextQueue(fromIndex, toIndex)),
-      updateContextQueue: (songs, currentIndex) => mutate3(() => engine.updateContextQueue(songs, currentIndex)),
-      playAtIndex: (options) => mutate3(() => engine.playAtIndex(options)),
-      next: (autoplay) => mutate3(() => engine.next(autoplay)),
-      previous: (currentTime) => mutate3(() => engine.previous(currentTime)),
-      onTrackEnded: mutate3(() => engine.onTrackEnded()),
-      setLoopState: (loopState) => mutate3(() => engine.setLoopState(loopState)),
-      setShuffle: (active) => mutate3(() => engine.setShuffle(active)),
-      markAsShuffled: (originalSongs) => mutate3(() => engine.markAsShuffled(originalSongs)),
-      peekNextDeterministic: Effect_exports.sync(() => engine.peekNextDeterministic()),
-      needsReplacementConfirmation: Effect_exports.sync(
-        () => engine.needsReplacementConfirmation()
-      ),
-      exportHandoffState: Effect_exports.sync(() => engine.exportHandoffState()),
-      restoreState: (handoff) => mutate3(() => engine.restoreState(handoff)),
-      clear: mutate3(() => engine.clear())
-    };
-  });
-}
-var QueueService = class _QueueService extends Context_exports.Service()("@aonsoku/core/QueueService") {
-  static layer(random3) {
-    return Layer_exports.effect(_QueueService, makeQueueService(random3));
-  }
-};
 
 // src/playback/migrations.ts
 var migratePlaybackSchema = Effect_exports.gen(function* () {
@@ -48337,6 +48540,19 @@ var migratePlaybackSchema = Effect_exports.gen(function* () {
       PRIMARY KEY (primaryServerUrl, username, episodeId)
     )`)
   ]);
+  const columns = yield* sql.query(
+    statement("PRAGMA table_info(playback_scrobble_queue)"),
+    Schema_exports.Struct({ name: Schema_exports.String })
+  );
+  const existing = new Set(columns.map(({ name }) => name));
+  const missing2 = [
+    ["outcome", "TEXT NOT NULL DEFAULT 'pending'"],
+    ["attempts", "INTEGER NOT NULL DEFAULT 0"],
+    ["retryAtMs", "INTEGER NOT NULL DEFAULT 0"]
+  ].filter(([name]) => !existing.has(name));
+  if (missing2.length) {
+    yield* sql.transaction(missing2.map(([name, definition]) => statement(`ALTER TABLE playback_scrobble_queue ADD COLUMN ${name} ${definition}`)));
+  }
 });
 
 // src/playback/timing.ts
@@ -48527,7 +48743,9 @@ function handoffEpisode(snapshot2, nowMs) {
 
 // src/playback/replay-gain.ts
 function calculateReplayGainMultiplier({ gain, peak, preAmp }) {
-  return Math.min(10 ** ((gain + preAmp) / 20), 1 / peak);
+  const base = 10 ** ((gain + preAmp) / 20);
+  const normalizedPeak = finite2(peak, 1);
+  return normalizedPeak > 0 ? Math.min(base, 1 / normalizedPeak) : base;
 }
 var defaultReplayGain = {
   mode: "off",
@@ -48538,7 +48756,7 @@ function finite2(value3, fallback) {
   return typeof value3 === "number" && Number.isFinite(value3) ? value3 : fallback;
 }
 function clampLinearGain(gain) {
-  return Math.max(0, Math.min(1, gain));
+  return Number.isNaN(gain) ? 0 : Math.max(0, Math.min(1, gain));
 }
 function normalizeReplayGain(settings) {
   return {
@@ -48555,19 +48773,26 @@ function calculateReplayGain(settings, metadata2) {
     finite2(settings.defaultGainDb, defaultReplayGain.defaultGainDb)
   );
   const peak = finite2(album2 ? metadata2?.albumPeak : metadata2?.trackPeak, 1);
-  return clampLinearGain(calculateReplayGainMultiplier({
+  return calculateReplayGainMultiplier({
     gain,
-    peak: peak > 0 ? peak : 0,
+    peak,
     preAmp: finite2(settings.preAmpDb, 0)
-  }));
+  });
 }
 
 // src/playback/scrobble.ts
 var rowSchema = Schema_exports.Struct({
   episodeId: Schema_exports.String,
   songId: Schema_exports.String,
-  startedAtMs: Schema_exports.String
+  startedAtMs: Schema_exports.String,
+  attempts: Schema_exports.Int
 });
+var outcomeRow = Schema_exports.Struct({ outcome: Schema_exports.String });
+function failedDelivery({ kind, code }) {
+  if (kind === "connection" || kind === "loginRequired" || kind === "approvalRequired" || kind === "http" && code === 429) return "pending";
+  if (kind === "timeout" || kind === "network" || kind === "transport" || kind === "invalidResponse" || kind === "storage" || kind === "http" && (code === 408 || (code ?? 0) >= 500)) return "uncertain";
+  return "rejected";
+}
 function playbackId() {
   const bytes2 = crypto.getRandomValues(new Uint8Array(16));
   return Array.from(bytes2, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -48580,12 +48805,14 @@ var PlaybackEpisode = class {
       (start, now2) => Number(now2 - start) / 1e9,
       record3.accumulatedPlaySeconds
     );
-    this.nowPlayingSent = record3.nowPlayingSent;
+    this.nowPlayingOutcome = record3.nowPlayingSent ? "acknowledged" : record3.nowPlayingOutcome ?? "pending";
     this.scrobbleSent = record3.scrobbleSent;
+    this.ownership = record3.ownership ?? "local";
   }
   time;
-  nowPlayingSent;
+  nowPlayingOutcome;
   scrobbleSent;
+  ownership;
   get id() {
     return this.record.id;
   }
@@ -48596,79 +48823,119 @@ var PlaybackEpisode = class {
     return {
       ...this.record,
       accumulatedPlaySeconds: this.time.total(now2),
-      nowPlayingSent: this.nowPlayingSent,
-      scrobbleSent: this.scrobbleSent
+      nowPlayingSent: this.nowPlayingOutcome === "acknowledged",
+      nowPlayingOutcome: this.nowPlayingOutcome,
+      scrobbleSent: this.scrobbleSent,
+      ownership: this.ownership
     };
   }
 };
 function makeScrobbleQueue(sql, owner, subsonic) {
   return Effect_exports.gen(function* () {
     const gate = yield* Semaphore_exports.make(1);
+    const flushing = yield* Semaphore_exports.make(1);
     const key5 = [owner.primaryServerUrl, owner.username];
+    const episodeKey = `${playbackAccountKey} AND episodeId = ?`;
     const pendingWrites = /* @__PURE__ */ new Map();
+    const outcomeOf = (id2) => playbackStorage(sql.query(
+      statement(`SELECT outcome FROM playback_scrobble_queue WHERE ${episodeKey}`, ...key5, id2),
+      outcomeRow
+    )).pipe(Effect_exports.map(([row]) => row?.outcome));
     const writePending = Effect_exports.gen(function* () {
-      for (const { episodeId, songId, startedAtMs } of pendingWrites.values()) {
-        const time = BigInt(startedAtMs);
-        yield* playbackStorage(sql.transaction([
-          statement(
-            `INSERT OR IGNORE INTO playback_scrobble_queue
+      for (const [id2, { episode, startedAtMs }] of pendingWrites) {
+        if (episode.ownership !== "local") continue;
+        yield* playbackStorage(sql.execute(statement(
+          `INSERT OR IGNORE INTO playback_scrobble_queue
             (primaryServerUrl, username, episodeId, songId, startedAtMs) VALUES (?, ?, ?, ?, ?)`,
-            ...key5,
-            episodeId,
-            songId,
-            time
-          ),
-          statement(`UPDATE playback_scrobble_queue SET songId = ?, startedAtMs = ?
-            WHERE ${playbackAccountKey} AND episodeId = ?`, songId, time, ...key5, episodeId)
-        ]));
-        pendingWrites.delete(episodeId);
+          ...key5,
+          id2,
+          episode.songId,
+          BigInt(startedAtMs)
+        )));
+        pendingWrites.delete(id2);
       }
     }).pipe(gate.withPermit);
+    const sendNowPlaying = (episode) => Effect_exports.gen(function* () {
+      if (episode.nowPlayingOutcome !== "pending" || episode.ownership !== "local") return;
+      episode.nowPlayingOutcome = "uncertain";
+      const result4 = yield* Effect_exports.result(subsonic.scrobble({
+        songId: episode.songId,
+        timeMs: yield* Clock_exports.currentTimeMillis,
+        submission: false
+      }));
+      episode.nowPlayingOutcome = result4._tag === "Success" ? "acknowledged" : failedDelivery(result4.failure);
+    });
+    const deliver = (entry) => Effect_exports.uninterruptibleMask(
+      (restore) => Effect_exports.gen(function* () {
+        const { episodeId, songId, startedAtMs } = entry;
+        const timeMs = Number(startedAtMs);
+        const valid = isPlaybackTimestamp(startedAtMs) && Number.isSafeInteger(timeMs);
+        const claimed = yield* gate.withPermit(playbackStorage(sql.execute(statement(
+          `UPDATE playback_scrobble_queue SET outcome = ?, attempts = attempts + 1
+            WHERE ${episodeKey} AND outcome = 'pending'`,
+          valid ? "uncertain" : "rejected",
+          ...key5,
+          episodeId
+        ))));
+        if (!valid || claimed.rowsAffected === 0) return;
+        const result4 = yield* restore(Effect_exports.result(subsonic.scrobble({ songId, timeMs, submission: true })));
+        const outcome = result4._tag === "Success" ? "acknowledged" : failedDelivery(result4.failure);
+        const retryAt = outcome === "pending" ? (yield* Clock_exports.currentTimeMillis) + Math.min(3e5, 5e3 * 2 ** Math.min(entry.attempts, 6)) : 0;
+        yield* playbackStorage(sql.execute(statement(
+          `UPDATE playback_scrobble_queue SET outcome = ?, retryAtMs = ? WHERE ${episodeKey}`,
+          outcome,
+          BigInt(retryAt),
+          ...key5,
+          episodeId
+        )));
+      })
+    );
     return {
       finish: (episode, durationSec) => Effect_exports.gen(function* () {
         const now2 = yield* Clock_exports.monotonicTimeNanos;
         episode.setPlaying(false, now2);
         const record3 = episode.snapshot(now2);
-        if (!record3.scrobbleSent && meetsScrobbleThreshold(record3.accumulatedPlaySeconds, durationSec)) {
-          pendingWrites.set(record3.id, {
-            episodeId: record3.id,
-            songId: episode.songId,
-            startedAtMs: record3.startedAtMs
-          });
-          episode.scrobbleSent = true;
+        if (episode.ownership === "local" && !record3.scrobbleSent && meetsScrobbleThreshold(record3.accumulatedPlaySeconds, durationSec)) {
+          pendingWrites.set(record3.id, { episode, startedAtMs: record3.startedAtMs });
         }
         yield* writePending;
       }),
-      sendNowPlaying: (songId) => Clock_exports.currentTimeMillis.pipe(
-        Effect_exports.flatMap((timeMs) => subsonic.scrobble({ songId, timeMs, submission: false }))
-      ),
-      flush: (online) => Effect_exports.gen(function* () {
+      reconcileDelivery: (episode) => Effect_exports.gen(function* () {
+        if (!episode.scrobbleSent && (yield* outcomeOf(episode.id)) === "acknowledged")
+          episode.scrobbleSent = true;
+      }),
+      setOwnership: (episode, ownership) => gate.withPermit(Effect_exports.uninterruptible(Effect_exports.gen(function* () {
+        const outcome = yield* outcomeOf(episode.id);
+        if (ownership === "relinquishing" && outcome === "uncertain")
+          return yield* new PlaybackError({ kind: "invalidInput" });
+        if (outcome === "acknowledged") episode.scrobbleSent = true;
+        yield* playbackStorage(sql.execute(statement(
+          `UPDATE playback_scrobble_queue SET outcome = ? WHERE ${episodeKey} AND outcome IN ('pending', 'held')`,
+          ownership === "local" ? "pending" : ownership === "relinquishing" ? "held" : "transferred",
+          ...key5,
+          episode.id
+        )));
+        episode.ownership = ownership;
+        if (ownership === "transferred") pendingWrites.delete(episode.id);
+      }))),
+      sendNowPlaying,
+      flush: (online) => flushing.withPermit(Effect_exports.gen(function* () {
         yield* writePending;
         while (online()) {
+          const now2 = yield* Clock_exports.currentTimeMillis;
           const entries3 = yield* playbackStorage(sql.query(
-            statement(`SELECT episodeId, songId, CAST(startedAtMs AS TEXT) AS startedAtMs
-              FROM playback_scrobble_queue WHERE ${playbackAccountKey} ORDER BY rowid LIMIT 64`, ...key5),
+            statement(`SELECT episodeId, songId, CAST(startedAtMs AS TEXT) AS startedAtMs, attempts
+              FROM playback_scrobble_queue WHERE ${playbackAccountKey} AND outcome = 'pending'
+              AND retryAtMs <= ? ORDER BY rowid LIMIT 64`, ...key5, BigInt(now2)),
             rowSchema
           ));
           if (!entries3.length) return;
           for (const entry of entries3) {
             if (!online()) return;
-            const timeMs = Number(entry.startedAtMs);
-            if (!isPlaybackTimestamp(entry.startedAtMs) || !Number.isSafeInteger(timeMs)) {
-              return yield* new PlaybackError({ kind: "storage" });
-            }
-            yield* Effect_exports.uninterruptibleMask(
-              (restore) => restore(subsonic.scrobble({ songId: entry.songId, timeMs, submission: true })).pipe(
-                Effect_exports.andThen(playbackStorage(sql.execute(statement(
-                  `DELETE FROM playback_scrobble_queue WHERE ${playbackAccountKey} AND episodeId = ?`,
-                  ...key5,
-                  entry.episodeId
-                ))))
-              )
-            );
+            yield* deliver(entry);
           }
         }
-      })
+      }))
     };
   });
 }
@@ -48676,6 +48943,7 @@ function makeScrobbleQueue(sql, owner, subsonic) {
 // src/playback/playback-orchestrator.ts
 var persistDelayMs = 500;
 var maxPersistDelayMs = 5e3;
+var checkpointIntervalMs = 15e3;
 var idle = {
   status: "idle",
   currentSong: null,
@@ -48700,12 +48968,12 @@ var makePlayback = Effect_exports.gen(function* () {
   const player = yield* HostAudioPlayer;
   const media = yield* HostSystemMedia;
   const lifecycle = yield* HostLifecycle;
-  const queue = yield* QueueService;
   const offline = yield* OfflineService;
   const sql = yield* CoreSqlClient;
   const initialize = yield* Semaphore_exports.make(1);
+  let nextLoadGeneration = 0;
   const accounts = /* @__PURE__ */ new WeakMap();
-  function makeAccount(scope3, owner, subsonic) {
+  function makeAccount(scope3, accountScope, owner, subsonic, queue) {
     return Effect_exports.gen(function* () {
       const persistence = playbackPersistence(sql, owner);
       yield* persistence.migrate;
@@ -48716,7 +48984,9 @@ var makePlayback = Effect_exports.gen(function* () {
       const preloads = yield* Queue_exports.sliding(1);
       const flushes = yield* Queue_exports.sliding(1);
       const nowPlaying = yield* Queue_exports.sliding(1);
-      const sessionId = playbackId();
+      let sessionId = playbackId();
+      let generation;
+      let loadGeneration = null;
       let current = idle;
       let replayGain = defaultReplayGain;
       let episode = null;
@@ -48731,21 +49001,23 @@ var makePlayback = Effect_exports.gen(function* () {
       let touched = false;
       let anchorReceivedAt = null;
       let timerFiber;
-      let preloaded;
+      let activeLease = null;
+      let preloaded = null;
+      const retainedLeases = /* @__PURE__ */ new Set();
       const locked = (effect2) => gate.withPermit(Effect_exports.suspend(
         () => closed ? Effect_exports.fail(cancelled2) : effect2
       ));
       const canPlay = () => wantsPlay && !interrupting && !sleeping;
       const update3 = (patch) => Effect_exports.gen(function* () {
         const now2 = yield* Clock_exports.monotonicTimeNanos;
+        const wasPlaying = current.status === "playing";
         current = { ...current, ...patch };
         if (patch.clockAnchor !== void 0) {
           anchorReceivedAt = patch.clockAnchor ? now2 : null;
         }
         if (episode) {
           episode.setPlaying(current.status === "playing", now2);
-          if (current.status === "playing" && !episode.nowPlayingSent) {
-            episode.nowPlayingSent = true;
+          if (!wasPlaying && current.status === "playing" && episode.nowPlayingOutcome === "pending") {
             yield* Queue_exports.offer(nowPlaying, episode);
           }
         }
@@ -48781,7 +49053,7 @@ var makePlayback = Effect_exports.gen(function* () {
             isPlaying: active,
             canPlay: !canPlay(),
             canPause: canPlay(),
-            canNext: (yield* queue.peekNextDeterministic) !== null,
+            canNext: yield* queue.canNextManual,
             canPrevious: true,
             canSeek: current.durationSec > 0
           }));
@@ -48790,8 +49062,9 @@ var makePlayback = Effect_exports.gen(function* () {
       function change(patch) {
         return update3(patch).pipe(Effect_exports.andThen(Effect_exports.suspend(publishMedia)));
       }
-      const persist = Effect_exports.gen(function* () {
-        if (dirtySinceMs === null) return;
+      const persist = (force = false) => Effect_exports.gen(function* () {
+        if (dirtySinceMs === null && !(force && current.currentSong)) return;
+        if (episode) yield* ignoreFailure(scrobble.reconcileDelivery(episode));
         yield* persistence.save({
           queue: queueForPlayback(yield* queue.exportHandoffState, current.currentSong),
           currentSong: current.currentSong,
@@ -48800,6 +49073,8 @@ var makePlayback = Effect_exports.gen(function* () {
           volume: current.volume,
           sourceMode: current.sourceMode,
           replayGain,
+          sessionId,
+          generation,
           episode: episode?.snapshot(yield* Clock_exports.monotonicTimeNanos) ?? null
         });
         dirtySinceMs = null;
@@ -48810,7 +49085,7 @@ var makePlayback = Effect_exports.gen(function* () {
         const deadline = Math.min(lastChangeMs + persistDelayMs, dirtySinceMs + maxPersistDelayMs);
         const remaining2 = Math.ceil(deadline - now2);
         if (remaining2 > 0) return remaining2;
-        yield* persist;
+        yield* persist();
         return 0;
       }));
       const persistWhenQuiet = Effect_exports.gen(function* () {
@@ -48820,35 +49095,59 @@ var makePlayback = Effect_exports.gen(function* () {
           delay3 = yield* saveDue;
         }
       });
-      function resolve4(song3) {
+      function resolve4(song3, forceRemote = false) {
         return Effect_exports.gen(function* () {
-          const cached3 = yield* offline.getCachedSong(song3.id).pipe(Effect_exports.orElseSucceed(() => null));
-          if (cached3?.localPath) {
+          const lease = forceRemote ? null : yield* offline.forAccount(accountScope, owner, subsonic).pipe(
+            Effect_exports.flatMap((account) => account.acquireCacheLease(song3.id)),
+            Effect_exports.orElseSucceed(() => null)
+          );
+          if (lease) {
+            const { localPath, mimeType } = lease.file;
+            const existing = [...retainedLeases].find((held) => held.file.localPath === localPath);
+            if (existing) yield* lease.release;
             return {
               mode: "localFile",
-              source: { urlOrPath: cached3.localPath, mimeType: cached3.mimeType, headers: {}, songId: song3.id }
+              lease: existing ?? lease,
+              source: { urlOrPath: localPath, mimeType, headers: {}, songId: song3.id }
             };
           }
           const url = yield* subsonic.buildStreamUrl(song3.id, { format: null, maxBitRate: null }).pipe(Effect_exports.mapError(() => networkError));
           return {
             mode: "remoteStream",
+            lease: null,
             source: { urlOrPath: url, mimeType: null, headers: {}, songId: song3.id }
           };
         });
       }
-      const preload = Effect_exports.gen(function* () {
-        if (!current.currentSong) return;
-        const song3 = yield* queue.peekNextDeterministic;
-        if (!song3) {
-          preloaded = void 0;
-          return;
-        }
-        const next3 = yield* resolve4(song3);
-        const localPath = next3.mode === "localFile" ? next3.source.urlOrPath : null;
-        if (preloaded?.songId === song3.id && preloaded.localPath === localPath) return;
-        yield* player.preloadNext(next3.source);
-        preloaded = { songId: song3.id, localPath };
+      function releaseObsoleteLeases(active, prepared = null) {
+        return Effect_exports.gen(function* () {
+          for (const lease of retainedLeases) {
+            if (lease === active || lease === prepared) continue;
+            yield* lease.release;
+            retainedLeases.delete(lease);
+          }
+        });
+      }
+      const stopHost = Effect_exports.gen(function* () {
+        yield* player.stop().pipe(Effect_exports.mapError(() => playerError));
+        loadGeneration = null;
+        yield* releaseObsoleteLeases(null);
+        activeLease = null;
+        preloaded = null;
       });
+      const preload = Effect_exports.uninterruptible(Effect_exports.gen(function* () {
+        if (loadGeneration === null || !current.currentSong || current.status === "failed") return;
+        const song3 = yield* queue.peekNextDeterministic;
+        const next3 = song3 ? yield* resolve4(song3) : null;
+        if (next3 === null && preloaded === null) return;
+        if (next3 && preloaded?.songId === next3.source.songId && preloaded.urlOrPath === next3.source.urlOrPath) return;
+        const lease = next3?.lease ?? null;
+        if (lease) retainedLeases.add(lease);
+        preloaded = void 0;
+        yield* player.preloadNext({ source: next3?.source ?? null, loadGeneration });
+        yield* releaseObsoleteLeases(activeLease, lease);
+        preloaded = next3?.source ?? null;
+      }));
       function finishEpisode() {
         return Effect_exports.gen(function* () {
           if (!episode) return;
@@ -48865,7 +49164,8 @@ var makePlayback = Effect_exports.gen(function* () {
               accumulatedPlaySeconds: Math.max(local.accumulatedPlaySeconds, tracking.accumulatedPlaySeconds),
               historyWritten: local.historyWritten || tracking.historyWritten,
               nowPlayingSent: local.nowPlayingSent || tracking.nowPlayingSent,
-              scrobbleSent: local.scrobbleSent || tracking.scrobbleSent
+              scrobbleSent: local.scrobbleSent || tracking.scrobbleSent,
+              ownership: tracking.ownership ?? local.ownership
             });
             return;
           }
@@ -48887,11 +49187,12 @@ var makePlayback = Effect_exports.gen(function* () {
           Effect_exports.as(effectiveGain)
         );
       }
-      function load(song3, startTime, autoplay, tracking, keepEpisode = false) {
-        return Effect_exports.gen(function* () {
+      function load(song3, startTime, autoplay, tracking, keepEpisode = false, forceRemote = false) {
+        return Effect_exports.uninterruptible(Effect_exports.gen(function* () {
           if (!song3.id.trim() || song3.id.includes("\0")) return yield* invalidInput;
           const selection = playbackSong(song3);
-          const { mode, source } = yield* resolve4(selection);
+          const { mode, source, lease } = yield* resolve4(selection, forceRemote);
+          if (lease) retainedLeases.add(lease);
           if (!keepEpisode) yield* startEpisode(song3.id, tracking);
           wantsPlay = autoplay;
           playingBeforeBuffering = false;
@@ -48909,19 +49210,30 @@ var makePlayback = Effect_exports.gen(function* () {
             errorMessage: null,
             effectiveGain
           };
+          const issuedGeneration = ++nextLoadGeneration;
+          loadGeneration = issuedGeneration;
           yield* update3(loading);
-          yield* applyGain(current.volume, replayGain, selection).pipe(
-            Effect_exports.andThen(player.load({ source, startTimeSec, autoplay: canPlay() })),
-            Effect_exports.mapError(() => playerError),
-            Effect_exports.tapError(() => ignoreFailure(player.stop()).pipe(
-              Effect_exports.andThen(change({ status: "failed", errorMessage: "Could not load audio." }))
-            ))
+          const gain = yield* Effect_exports.result(applyGain(current.volume, replayGain, selection));
+          const loaded = gain._tag === "Failure" ? gain : yield* Effect_exports.result(
+            player.load({ source, startTimeSec, autoplay: canPlay(), loadGeneration: issuedGeneration })
           );
-          preloaded = void 0;
+          if (loaded._tag === "Failure") {
+            yield* ignoreFailure(stopHost);
+            loadGeneration = null;
+            if (loaded.failure.kind === "other" && lease && !retainedLeases.has(lease)) {
+              yield* ignoreFailure(lease.invalidate);
+              return yield* load(song3, startTimeSec, autoplay, void 0, true, true);
+            }
+            yield* change({ status: "failed", errorMessage: "Could not load audio." });
+            return yield* playerError;
+          }
+          yield* releaseObsoleteLeases(lease);
+          activeLease = lease;
+          preloaded = null;
           if (!canPlay()) yield* update3({ status: "paused" });
           yield* publishMedia();
           yield* Queue_exports.offer(preloads, void 0);
-        });
+        }));
       }
       function pausePlayer() {
         return Effect_exports.gen(function* () {
@@ -48932,6 +49244,8 @@ var makePlayback = Effect_exports.gen(function* () {
         });
       }
       const play = (songId) => Effect_exports.gen(function* () {
+        if (episode?.ownership === "preparing" || episode?.ownership === "relinquishing")
+          return yield* invalidInput;
         const queueState = yield* queue.getState;
         const selected = currentSongOf(queueState);
         if (songId !== void 0 && songId !== selected?.id) {
@@ -48939,10 +49253,12 @@ var makePlayback = Effect_exports.gen(function* () {
           const userIndex = queueState.userQueue.findIndex(({ id: id2 }) => id2 === songId);
           if (index2 < 0 && userIndex < 0) return yield* invalidInput;
           const { action } = yield* queue.playAtIndex(index2 >= 0 ? { index: index2 } : { index: userIndex, tier: "user" }).pipe(Effect_exports.mapError(() => invalidInput));
+          interrupting = false;
           return yield* executeAction(action, true);
         }
         const song3 = selected ?? current.currentSong;
         if (!song3) return yield* invalidInput;
+        interrupting = false;
         if (song3.id !== current.currentSong?.id || current.status === "ended") {
           return yield* load(song3, 0, true);
         }
@@ -48957,7 +49273,7 @@ var makePlayback = Effect_exports.gen(function* () {
         wantsPlay = false;
         yield* pausePlayer();
       });
-      const togglePlayPause = Effect_exports.suspend(() => wantsPlay ? pause : play());
+      const togglePlayPause = Effect_exports.suspend(() => wantsPlay && !interrupting ? pause : play());
       function seek(seconds2) {
         return Effect_exports.gen(function* () {
           if (!current.currentSong || !Number.isFinite(seconds2)) return yield* invalidInput;
@@ -48968,12 +49284,21 @@ var makePlayback = Effect_exports.gen(function* () {
       }
       const stop = Effect_exports.gen(function* () {
         wantsPlay = false;
-        yield* player.stop().pipe(Effect_exports.mapError(() => playerError));
+        interrupting = false;
+        const positionSec = yield* position;
+        const stopped = yield* Effect_exports.result(stopHost);
+        yield* update3({
+          positionSec,
+          clockAnchor: null,
+          ...current.currentSong && { status: "paused" }
+        });
         yield* finishEpisode();
+        yield* ignoreFailure(persist(true));
+        if (stopped._tag === "Failure") return yield* stopped.failure;
         episode = null;
-        preloaded = void 0;
         yield* clearSleepTimer;
         yield* change({ ...idle, volume: current.volume, effectiveGain: current.volume });
+        dirtySinceMs = null;
       });
       function executeAction(action, autoplay) {
         return Effect_exports.gen(function* () {
@@ -49027,6 +49352,7 @@ var makePlayback = Effect_exports.gen(function* () {
         timerFiber = void 0;
         yield* update3({ sleepTimer: { _tag: "inactive" } });
         yield* pause;
+        yield* persist(true);
       });
       function setSleepTimer(input) {
         return Effect_exports.gen(function* () {
@@ -49062,6 +49388,7 @@ var makePlayback = Effect_exports.gen(function* () {
             clockAnchor: null,
             sleepTimer: { _tag: "inactive" }
           });
+          yield* persist(true);
           return;
         }
         const { action } = yield* queue.onTrackEnded.pipe(Effect_exports.mapError(() => invalidInput));
@@ -49082,7 +49409,7 @@ var makePlayback = Effect_exports.gen(function* () {
       });
       function handleAudio(event) {
         return Effect_exports.gen(function* () {
-          if (!current.currentSong || current.status === "ended") return;
+          if (event.loadGeneration !== loadGeneration || !current.currentSong || current.status === "ended") return;
           switch (event._tag) {
             case "clockAnchor":
               if (!isPlaybackTimestamp(event.anchor.anchorMonotonicMs) || event.anchor.isPlaying && !canPlay()) return;
@@ -49092,6 +49419,7 @@ var makePlayback = Effect_exports.gen(function* () {
               });
               break;
             case "stateChanged": {
+              if (event.status === "failed") return yield* audioFailure();
               if (event.status === "ended" || event.status === "idle" || !canPlay() && event.status === "playing") return;
               const status = !canPlay() && event.status === "buffering" ? "paused" : event.status;
               if (status === "buffering" && current.status !== "buffering") {
@@ -49102,7 +49430,6 @@ var makePlayback = Effect_exports.gen(function* () {
                 durationSec: Math.max(0, event.durationSec ?? current.durationSec),
                 positionSec: yield* position,
                 ...status !== "playing" && { clockAnchor: null },
-                ...status === "failed" && { errorMessage: "Audio playback failed." },
                 ...status === "playing" && { errorMessage: null }
               });
               break;
@@ -49130,14 +49457,24 @@ var makePlayback = Effect_exports.gen(function* () {
               if (canPlay() || current.status === "playing") yield* ended;
               break;
             case "error":
-              yield* change({
-                status: "failed",
-                positionSec: yield* position,
-                clockAnchor: null,
-                errorMessage: "Audio playback failed."
-              });
+              yield* audioFailure(event.kind === "other");
               break;
           }
+        });
+      }
+      function audioFailure(unreadable = true) {
+        return Effect_exports.gen(function* () {
+          const positionSec = yield* position;
+          const song3 = current.currentSong;
+          const lease = activeLease;
+          if (unreadable && song3 && lease) {
+            const stopped = yield* Effect_exports.result(stopHost);
+            if (stopped._tag === "Success") {
+              yield* ignoreFailure(lease.invalidate);
+              return yield* load(song3, positionSec, wantsPlay, void 0, true, true);
+            }
+          }
+          yield* change({ status: "failed", positionSec, clockAnchor: null, errorMessage: "Audio playback failed." });
         });
       }
       function handleCommand(command) {
@@ -49172,13 +49509,12 @@ var makePlayback = Effect_exports.gen(function* () {
         return Effect_exports.gen(function* () {
           switch (event._tag) {
             case "appState":
-              if (!event.foreground) yield* persist;
+              if (!event.foreground) yield* persist(true);
               break;
             case "networkChanged":
               online = event.online;
               if (online) {
                 yield* Queue_exports.offer(flushes, void 0);
-                preloaded = void 0;
                 yield* Queue_exports.offer(preloads, void 0);
                 if (current.sourceMode === "remoteStream" && (current.status === "buffering" || current.status === "failed")) {
                   yield* recover(true);
@@ -49192,6 +49528,9 @@ var makePlayback = Effect_exports.gen(function* () {
               if (event.phase === "began") {
                 interrupting = true;
                 yield* pausePlayer();
+              } else if (event.phase === "lost") {
+                interrupting = false;
+                yield* pause;
               } else if (interrupting) {
                 interrupting = false;
                 if (event.shouldResume) yield* recover(false);
@@ -49201,8 +49540,9 @@ var makePlayback = Effect_exports.gen(function* () {
             case "power":
               if (event.event === "sleep") {
                 sleeping = true;
-                yield* pausePlayer();
-                yield* persist;
+                const paused = yield* Effect_exports.result(pausePlayer());
+                yield* persist(true);
+                if (paused._tag === "Failure") return yield* paused.failure;
               } else if (sleeping) {
                 sleeping = false;
                 const timer = current.sleepTimer;
@@ -49221,28 +49561,66 @@ var makePlayback = Effect_exports.gen(function* () {
           startImmediately: true
         });
       }
+      function observeHost(subscribe2, handle, reconnect = Effect_exports.void) {
+        return Effect_exports.forkIn(Effect_exports.gen(function* () {
+          let backoff2 = 250;
+          while (!closed) {
+            const startedAt = yield* Clock_exports.monotonicTimeNanos;
+            yield* Effect_exports.ignoreCause(Stream_exports.runForEach(
+              Stream_exports.suspend(subscribe2),
+              (value3) => ignoreFailure(handle(value3))
+            ));
+            yield* ignoreFailure(reconnect);
+            if ((yield* Clock_exports.monotonicTimeNanos) - startedAt >= 10000000000n) backoff2 = 250;
+            yield* Effect_exports.sleep(backoff2);
+            backoff2 = Math.min(5e3, backoff2 * 2);
+          }
+        }), scope3, { startImmediately: true });
+      }
       yield* Scope_exports.addFinalizer(scope3, Effect_exports.suspend(() => {
         closed = true;
         return gate.withPermit(Effect_exports.gen(function* () {
           if (current.currentSong) {
             current = { ...current, positionSec: yield* position, clockAnchor: null };
-            yield* ignoreFailure(player.stop());
+            episode?.setPlaying(false, yield* Clock_exports.monotonicTimeNanos);
+            yield* ignoreFailure(stopHost);
           }
           yield* finishEpisode();
-          yield* ignoreFailure(persist);
+          yield* ignoreFailure(Effect_exports.interruptible(scrobble.flush(() => online)).pipe(Effect_exports.timeout("5 seconds")));
+          yield* persist(true).pipe(Effect_exports.catch(() => Effect_exports.logWarning("Final playback checkpoint failed")));
           if (touched) yield* ignoreFailure(media.clear());
-          yield* queue.clear.pipe(Effect_exports.ignore);
         }));
       }));
       yield* startLoop(Stream_exports.fromQueue(saves), () => persistWhenQuiet);
       yield* startLoop(Stream_exports.fromQueue(preloads), () => locked(preload));
       yield* startLoop(Stream_exports.fromQueue(flushes), () => scrobble.flush(() => online));
       yield* startLoop(Stream_exports.fromQueue(nowPlaying), (playing) => Effect_exports.suspend(
-        () => playing === episode ? scrobble.sendNowPlaying(playing.songId) : Effect_exports.void
+        () => playing === episode && current.status === "playing" ? scrobble.sendNowPlaying(playing).pipe(
+          Effect_exports.andThen(ignoreFailure(locked(update3({}))))
+        ) : Effect_exports.void
       ));
-      yield* startLoop(player.events(), (event) => locked(handleAudio(event)));
-      yield* startLoop(media.commands(), (command) => locked(handleCommand(command)));
-      yield* startLoop(lifecycle.events(), (event) => locked(handleLifecycle(event)));
+      yield* Effect_exports.forkIn(Effect_exports.forever(Effect_exports.sleep(checkpointIntervalMs).pipe(
+        Effect_exports.andThen(ignoreFailure(locked(Effect_exports.gen(function* () {
+          if (current.status === "playing") {
+            yield* persist(true);
+            if (episode?.nowPlayingOutcome === "pending") yield* Queue_exports.offer(nowPlaying, episode);
+          }
+          yield* Queue_exports.offer(flushes, void 0);
+        }))))
+      )), scope3);
+      yield* observeHost(() => player.events(), (event) => locked(handleAudio(event)));
+      yield* observeHost(
+        () => media.commands(),
+        (command) => locked(handleCommand(command)),
+        locked(Effect_exports.suspend(() => touched ? publishMedia() : Effect_exports.void))
+      );
+      yield* observeHost(
+        () => lifecycle.events(),
+        (event) => locked(handleLifecycle(event)),
+        locked(Effect_exports.sync(() => {
+          online = false;
+        }))
+      );
       yield* startLoop(queue.watchState, () => locked(Effect_exports.gen(function* () {
         if (!touched) return;
         const selected = currentSongOf(yield* queue.getState);
@@ -49256,6 +49634,22 @@ var makePlayback = Effect_exports.gen(function* () {
         }
         yield* Queue_exports.offer(preloads, void 0);
       })));
+      function applyHandoff(snapshot2, songs, autoplay, incoming, prepare = false) {
+        return Effect_exports.gen(function* () {
+          const decoded = yield* Effect_exports.try({ try: () => decodeHandoff(snapshot2, songs), catch: () => invalidInput });
+          yield* queue.restoreState(decoded.queue).pipe(Effect_exports.mapError(() => invalidInput));
+          if (snapshot2.volume !== null) yield* update3({ volume: clampLinearGain(snapshot2.volume) });
+          const tracking = {
+            ...handoffEpisode(snapshot2, yield* Clock_exports.currentTimeMillis),
+            ownership: prepare ? "preparing" : "local"
+          };
+          if (incoming !== void 0) {
+            sessionId = snapshot2.sessionId;
+            generation = incoming;
+          }
+          yield* load(decoded.song, snapshot2.progressSeconds, autoplay, tracking);
+        });
+      }
       return {
         getState: SubscriptionRef_exports.get(state),
         watchState: SubscriptionRef_exports.changes(state),
@@ -49284,7 +49678,9 @@ var makePlayback = Effect_exports.gen(function* () {
         restorePersistedState: locked(Effect_exports.gen(function* () {
           if (current.currentSong) return current;
           const record3 = yield* persistence.restore;
-          if (!record3) return current;
+          if (!record3 || record3.episode?.ownership && record3.episode.ownership !== "local") return current;
+          sessionId = record3.sessionId ?? sessionId;
+          generation = record3.generation;
           yield* queue.restoreState(record3.queue).pipe(Effect_exports.mapError(() => invalidInput));
           const volume = clampLinearGain(record3.volume);
           replayGain = normalizeReplayGain(record3.replayGain);
@@ -49297,12 +49693,14 @@ var makePlayback = Effect_exports.gen(function* () {
           return current;
         })),
         exportHandoffSnapshot: locked(Effect_exports.gen(function* () {
-          if (!current.currentSong || !episode) return null;
+          if (!current.currentSong || !episode || episode.ownership === "preparing") return null;
           const queueState = queueForPlayback(yield* queue.exportHandoffState, current.currentSong);
           const context3 = queueState.contextQueue;
+          yield* ignoreFailure(scrobble.reconcileDelivery(episode));
           const tracking = episode.snapshot(yield* Clock_exports.monotonicTimeNanos);
           return {
             sessionId,
+            generation,
             logicalPlaybackSessionId: tracking.id,
             mediaKind: "song",
             songId: current.currentSong.id,
@@ -49326,24 +49724,42 @@ var makePlayback = Effect_exports.gen(function* () {
             scrobbleSent: tracking.scrobbleSent
           };
         })),
-        applyHandoffSnapshot: (snapshot2, songs) => locked(Effect_exports.gen(function* () {
-          const decoded = yield* Effect_exports.try({ try: () => decodeHandoff(snapshot2, songs), catch: () => invalidInput });
-          yield* queue.restoreState(decoded.queue).pipe(Effect_exports.mapError(() => invalidInput));
-          if (snapshot2.volume !== null) yield* update3({ volume: clampLinearGain(snapshot2.volume) });
-          const tracking = handoffEpisode(snapshot2, yield* Clock_exports.currentTimeMillis);
-          yield* load(decoded.song, snapshot2.progressSeconds, snapshot2.isPlaying, tracking);
+        applyHandoffSnapshot: (snapshot2, songs, prepare = false) => locked(applyHandoff(snapshot2, songs, !prepare && snapshot2.isPlaying, void 0, prepare)),
+        applyCommittedHandoffSnapshot: ({ snapshot: snapshot2, songs, generation: incoming, autoplay }) => locked(Effect_exports.gen(function* () {
+          if (!Number.isSafeInteger(incoming) || incoming < 1 || sessionId === snapshot2.sessionId && generation !== void 0 && incoming < generation)
+            return yield* invalidInput;
+          if (sessionId === snapshot2.sessionId && generation === incoming && episode?.id === snapshot2.logicalPlaybackSessionId && current.status !== "failed") return;
+          yield* applyHandoff(snapshot2, songs, autoplay, incoming);
+          yield* persist(true);
+        })),
+        setEpisodeOwnership: (snapshot2, ownership) => locked(Effect_exports.gen(function* () {
+          if (snapshot2.sessionId !== sessionId || !episode || episode.id !== snapshot2.logicalPlaybackSessionId) return snapshot2;
+          if (ownership === "relinquishing" && wantsPlay) return yield* invalidInput;
+          const tracked = episode;
+          yield* scrobble.setOwnership(tracked, ownership);
+          const latest = tracked.snapshot(yield* Clock_exports.monotonicTimeNanos);
+          if (ownership === "transferred") {
+            wantsPlay = false;
+            yield* stop;
+            sessionId = playbackId();
+            generation = void 0;
+          } else {
+            if (ownership === "local") yield* Queue_exports.offer(flushes, void 0);
+            yield* persist(true).pipe(Effect_exports.tapError(() => ownership === "relinquishing" ? ignoreFailure(scrobble.setOwnership(tracked, "local")) : Effect_exports.void));
+          }
+          return { ...snapshot2, nowPlayingSent: latest.nowPlayingSent, scrobbleSent: latest.scrobbleSent };
         }))
       };
     });
   }
   function withAccount(use2) {
     return session.withAccount(
-      (credentials, accountScope, subsonic) => initialize.withPermit(Effect_exports.gen(function* () {
+      (credentials, accountScope, subsonic, queue) => initialize.withPermit(Effect_exports.gen(function* () {
         const cached3 = accounts.get(accountScope);
         if (cached3) return cached3;
         const scope3 = yield* Scope_exports.fork(accountScope, "sequential");
         return yield* Effect_exports.uninterruptible(Effect_exports.gen(function* () {
-          const account = yield* makeAccount(scope3, credentials.account, subsonic);
+          const account = yield* makeAccount(scope3, accountScope, credentials.account, subsonic, queue);
           accounts.set(accountScope, account);
           return account;
         }));
@@ -49372,7 +49788,9 @@ var makePlayback = Effect_exports.gen(function* () {
     clearSleepTimer: withAccount((account) => account.clearSleepTimer),
     restorePersistedState: withAccount((account) => account.restorePersistedState),
     exportHandoffSnapshot: withAccount((account) => account.exportHandoffSnapshot),
-    applyHandoffSnapshot: (snapshot2, songs) => withAccount((account) => account.applyHandoffSnapshot(snapshot2, songs))
+    applyHandoffSnapshot: (snapshot2, songs, prepare) => withAccount((account) => account.applyHandoffSnapshot(snapshot2, songs, prepare)),
+    applyCommittedHandoffSnapshot: (input) => withAccount((account) => account.applyCommittedHandoffSnapshot(input)),
+    setEpisodeOwnership: (scope3, snapshot2, ownership) => Effect_exports.suspend(() => accounts.get(scope3)?.setEpisodeOwnership(snapshot2, ownership) ?? Effect_exports.succeed(snapshot2))
   };
 });
 var PlaybackOrchestrator = class _PlaybackOrchestrator extends Context_exports.Service()("@aonsoku/core/PlaybackOrchestrator") {
@@ -49407,7 +49825,15 @@ var PlaybackRpcs = RpcGroup_exports.make(
   Rpc_exports.make("Playback.exportHandoffSnapshot", { ...error4, success: Schema_exports.NullOr(PlaybackSnapshot) }),
   Rpc_exports.make("Playback.applyHandoffSnapshot", {
     ...error4,
-    payload: { snapshot: PlaybackSnapshot, songs: Schema_exports.Array(QueueSong) }
+    payload: {
+      snapshot: PlaybackSnapshot,
+      songs: Schema_exports.Array(QueueSong),
+      prepare: Schema_exports.optional(Schema_exports.Boolean)
+    }
+  }),
+  Rpc_exports.make("Playback.applyCommittedHandoffSnapshot", {
+    ...error4,
+    payload: CommittedHandoffInput
   })
 );
 var PlaybackRpcHandlers = PlaybackRpcs.toLayer(Effect_exports.gen(function* () {
@@ -49429,7 +49855,8 @@ var PlaybackRpcHandlers = PlaybackRpcs.toLayer(Effect_exports.gen(function* () {
     "Playback.clearSleepTimer": () => playback.clearSleepTimer,
     "Playback.restorePersistedState": () => playback.restorePersistedState,
     "Playback.exportHandoffSnapshot": () => playback.exportHandoffSnapshot,
-    "Playback.applyHandoffSnapshot": ({ snapshot: snapshot2, songs }) => playback.applyHandoffSnapshot(snapshot2, songs)
+    "Playback.applyHandoffSnapshot": ({ snapshot: snapshot2, songs, prepare }) => playback.applyHandoffSnapshot(snapshot2, songs, prepare),
+    "Playback.applyCommittedHandoffSnapshot": playback.applyCommittedHandoffSnapshot
   };
 }));
 
@@ -49503,33 +49930,38 @@ var QueueRpcs = RpcGroup_exports.make(
   }),
   Rpc_exports.make("Queue.clear", Mutation)
 );
-var QueueRpcHandlers = QueueRpcs.toLayer(
-  Effect_exports.gen(function* () {
-    const queue = yield* QueueService;
-    return {
-      "Queue.getState": () => queue.getState,
-      "Queue.watchState": () => queue.watchState,
-      "Queue.setContextQueue": (options) => queue.setContextQueue(options),
-      "Queue.addToUserQueue": ({ songs, position }) => queue.addToUserQueue(songs, position),
-      "Queue.removeFromUserQueue": ({ indices }) => queue.removeFromUserQueue(indices),
-      "Queue.reorderUserQueue": ({ fromIndex, toIndex }) => queue.reorderUserQueue(fromIndex, toIndex),
-      "Queue.reorderContextQueue": ({ fromIndex, toIndex }) => queue.reorderContextQueue(fromIndex, toIndex),
-      "Queue.updateContextQueue": ({ songs, currentIndex }) => queue.updateContextQueue(songs, currentIndex),
-      "Queue.playAtIndex": (options) => queue.playAtIndex(options),
-      "Queue.next": ({ autoplay }) => queue.next(autoplay),
-      "Queue.previous": ({ currentTime }) => queue.previous(currentTime),
-      "Queue.onTrackEnded": () => queue.onTrackEnded,
-      "Queue.setLoopState": ({ loopState }) => queue.setLoopState(loopState),
-      "Queue.setShuffle": ({ active }) => queue.setShuffle(active),
-      "Queue.markAsShuffled": ({ originalSongs }) => queue.markAsShuffled(originalSongs),
-      "Queue.peekNextDeterministic": () => queue.peekNextDeterministic,
-      "Queue.needsReplacementConfirmation": () => queue.needsReplacementConfirmation,
-      "Queue.exportHandoffState": () => queue.exportHandoffState,
-      "Queue.restoreState": ({ state }) => queue.restoreState(state),
-      "Queue.clear": () => queue.clear
-    };
-  })
-);
+function handlers(use2, watchState) {
+  return QueueRpcs.of({
+    "Queue.getState": () => use2((queue) => queue.getState),
+    "Queue.watchState": () => watchState,
+    "Queue.setContextQueue": (options) => use2((queue) => queue.setContextQueue(options)),
+    "Queue.addToUserQueue": ({ songs, position }) => use2((queue) => queue.addToUserQueue(songs, position)),
+    "Queue.removeFromUserQueue": ({ indices }) => use2((queue) => queue.removeFromUserQueue(indices)),
+    "Queue.reorderUserQueue": ({ fromIndex, toIndex }) => use2((queue) => queue.reorderUserQueue(fromIndex, toIndex)),
+    "Queue.reorderContextQueue": ({ fromIndex, toIndex }) => use2((queue) => queue.reorderContextQueue(fromIndex, toIndex)),
+    "Queue.updateContextQueue": ({ songs, currentIndex }) => use2((queue) => queue.updateContextQueue(songs, currentIndex)),
+    "Queue.playAtIndex": (options) => use2((queue) => queue.playAtIndex(options)),
+    "Queue.next": ({ autoplay }) => use2((queue) => queue.next(autoplay)),
+    "Queue.previous": ({ currentTime }) => use2((queue) => queue.previous(currentTime)),
+    "Queue.onTrackEnded": () => use2((queue) => queue.onTrackEnded),
+    "Queue.setLoopState": ({ loopState }) => use2((queue) => queue.setLoopState(loopState)),
+    "Queue.setShuffle": ({ active }) => use2((queue) => queue.setShuffle(active)),
+    "Queue.markAsShuffled": ({ originalSongs }) => use2((queue) => queue.markAsShuffled(originalSongs)),
+    "Queue.peekNextDeterministic": () => use2((queue) => queue.peekNextDeterministic),
+    "Queue.needsReplacementConfirmation": () => use2((queue) => queue.needsReplacementConfirmation),
+    "Queue.exportHandoffState": () => use2((queue) => queue.exportHandoffState),
+    "Queue.restoreState": ({ state }) => use2((queue) => queue.restoreState(state)),
+    "Queue.clear": () => use2((queue) => queue.clear)
+  });
+}
+var QueueRpcHandlers = QueueRpcs.toLayer(Effect_exports.map(
+  QueueService,
+  (queue) => handlers((use2) => use2(queue), queue.watchState)
+));
+var SessionQueueRpcHandlers = QueueRpcs.toLayer(Effect_exports.map(
+  SessionScope,
+  (session) => handlers(session.withQueue, session.watchQueue)
+));
 
 // src/session/rpcs.ts
 var SessionRpcs = RpcGroup_exports.make(
@@ -49554,7 +49986,8 @@ var SessionRpcs = RpcGroup_exports.make(
     success: SessionState,
     error: SessionError
   }),
-  Rpc_exports.make("Session.signOut", { error: SessionError })
+  Rpc_exports.make("Session.signOut", { error: SessionError }),
+  Rpc_exports.make("Session.shutdown", {})
 );
 var SessionRpcHandlers = SessionRpcs.toLayer(
   Effect_exports.gen(function* () {
@@ -49565,7 +49998,8 @@ var SessionRpcHandlers = SessionRpcs.toLayer(
       "Session.signIn": (input) => session.signIn(input),
       "Session.resolveAccountSwitch": ({ decision }) => session.resolveAccountSwitch(decision),
       "Session.updateFallbackUrl": ({ fallbackUrl }) => session.updateFallbackUrl(fallbackUrl),
-      "Session.signOut": () => session.signOut()
+      "Session.signOut": () => session.signOut(),
+      "Session.shutdown": () => session.shutdown
     };
   })
 );
@@ -49649,6 +50083,7 @@ var contract_default = {
       AlbumListOptions,
       AlbumQuery,
       ArtistQuery,
+      CommittedHandoffInput,
       CoordinationConnectInput,
       CoordinationDevice,
       CoordinationEvent,
@@ -49715,6 +50150,7 @@ var contract_default = {
       HostAudioLoadRequest,
       HostAudioPlaybackStatus,
       HostAudioPlayerEvent,
+      HostAudioPreloadRequest,
       HostAudioSeekRequest,
       HostAudioSource,
       HostDownloadEvent,
@@ -50004,16 +50440,16 @@ var phase2Handlers = Layer_exports.mergeAll(
     )
   ),
   LibraryRpcHandlers,
-  SyncRpcHandlers,
-  CoordinationRpcHandlers.pipe(Layer_exports.provide(CoordinationService.layer))
+  SyncRpcHandlers
 );
 function layerPhase3Session(options) {
   const session = Layer_exports.unwrap(
     Effect_exports.gen(function* () {
       const fs = yield* HostFileSystem;
+      const http = yield* HostHttp;
       const sql = yield* CoreSqlClient;
       return layerLibrarySession({
-        eraseAccountData: (owner) => eraseOfflineAccount(owner, fs).pipe(
+        eraseAccountData: (owner) => eraseOfflineAccount(owner, fs, http).pipe(
           Effect_exports.andThen(erasePlaybackAccount(owner)),
           Effect_exports.provideService(CoreSqlClient, sql),
           Effect_exports.mapError(
@@ -50030,10 +50466,14 @@ function layerPhase3PlaybackHandlers(options) {
   return Layer_exports.mergeAll(
     phase2Handlers,
     OfflineRpcHandlers,
-    QueueRpcHandlers,
-    PlaybackRpcHandlers.pipe(Layer_exports.provide(PlaybackOrchestrator.layer))
+    SessionQueueRpcHandlers,
+    PlaybackRpcHandlers,
+    CoordinationRpcHandlers.pipe(Layer_exports.provide(Layer_exports.unwrap(Effect_exports.map(
+      PlaybackOrchestrator,
+      (playback) => CoordinationService.layerWithEpisodeOwnership(playback.setEpisodeOwnership)
+    ))))
   ).pipe(
-    Layer_exports.provide(QueueService.layer()),
+    Layer_exports.provide(PlaybackOrchestrator.layer),
     Layer_exports.provide(OfflineService.layer),
     Layer_exports.provide(layerPhase3Session(options))
   );
@@ -50073,19 +50513,21 @@ for (const group of [contract.core, contract.host]) {
     Schema_exports.toCodecJson(Rpc_exports.exitSchema(rpc));
   }
 }
-var handlers = Layer_exports.mergeAll(
+var handlers2 = Layer_exports.mergeAll(
   LyricsRpcHandlers.pipe(
     Layer_exports.provide(LyricsService.layer),
     Layer_exports.provide(layerLyricsStorageHostBridge)
   ),
   // The production native hosts use core-owned storage. Its rows are erased
   // before the next account is admitted.
+  // Session.shutdown closes account scopes while this endpoint still serves
+  // reverse RPCs and can send the shutdown acknowledgement.
   layerPhase3PlaybackHandlers({ eraseAccountData: () => Effect_exports.void })
 ).pipe(Layer_exports.provide(layerCoreHostBridge));
 Effect_exports.runFork(
   Effect_exports.scoped(
     RpcServer_exports.make(contract.core, { disableFatalDefects: true }).pipe(
-      Effect_exports.provide(handlers),
+      Effect_exports.provide(handlers2),
       Effect_exports.provide(
         layerDuplexProtocol(createQuickJsFrameTransport(), "core")
       )

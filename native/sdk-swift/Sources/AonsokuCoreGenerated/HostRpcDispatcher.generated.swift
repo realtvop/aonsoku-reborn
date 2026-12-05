@@ -3,6 +3,7 @@ import EffectRpcSDK
 import Foundation
 
 public protocol HostService: Sendable {
+    func cancelDownload(_ payload: HostCancelDownloadPayload) async throws -> Void
     func downloadToFile(_ payload: HostDownloadRequest, emit: @escaping @Sendable ([HostDownloadEvent]) async throws -> Void) async throws
     func httpRequest(_ payload: HostHttpRequest) async throws -> HostHttpResponse
     func secureDelete(_ payload: HostSecureDeletePayload) async throws -> Void
@@ -21,7 +22,7 @@ public protocol HostAudioPlayerService: Sendable {
     func load(_ payload: HostAudioLoadRequest) async throws -> Void
     func pause() async throws -> Void
     func play() async throws -> Void
-    func preloadNext(_ payload: HostAudioSource) async throws -> Void
+    func preloadNext(_ payload: HostAudioPreloadRequest) async throws -> Void
     func seek(_ payload: HostAudioSeekRequest) async throws -> Void
     func setGain(_ payload: HostAudioGainRequest) async throws -> Void
     func stop() async throws -> Void
@@ -67,6 +68,14 @@ public enum HostRpcDispatcher {
         hostLyrics serviceHostLyricsService: any HostLyricsService,
         hostSystemMedia serviceHostSystemMediaService: any HostSystemMediaService
     ) {
+        server.registerUnary(
+            tag: "Host.cancelDownload",
+            payloadType: HostCancelDownloadPayload.self,
+            errorType: HostCancelDownloadError.self
+        ) { payload in
+            try await serviceHostService.cancelDownload(payload)
+            return RpcVoid()
+        }
         server.registerStream(
             tag: "Host.downloadToFile",
             payloadType: HostDownloadRequest.self,
@@ -181,7 +190,7 @@ public enum HostRpcDispatcher {
         }
         server.registerUnary(
             tag: "HostAudioPlayer.preloadNext",
-            payloadType: HostAudioSource.self,
+            payloadType: HostAudioPreloadRequest.self,
             errorType: HostAudioPlayerPreloadNextError.self
         ) { payload in
             try await serviceHostAudioPlayerService.preloadNext(payload)
