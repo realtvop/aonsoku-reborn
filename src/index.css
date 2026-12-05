@@ -832,3 +832,16 @@ html {
 .no-pointer-cursors a.external-link {
   cursor: pointer !important;
 }
+
+/* Press feedback of the native tiles (PressableStyle): a tile shrinks to
+   0.97 while pressed and springs back. Scrolling cancels :active, so a tile
+   only shrinks when it is about to be opened. */
+@layer components {
+  .pressable {
+    transition: transform 250ms cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  .pressable:active {
+    transform: scale(0.97);
+  }
+}
