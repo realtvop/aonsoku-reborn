@@ -6,6 +6,7 @@ import github.realtvop.aonsoku.plugins.audio.AudioCacheService
 import github.realtvop.aonsoku.plugins.audio.AudioService
 import github.realtvop.aonsoku.plugins.bridge.AuthenticationService
 import github.realtvop.aonsoku.plugins.coordination.CoordinationService
+import github.realtvop.aonsoku.plugins.core.CoreAudioPlayerBackend
 import github.realtvop.aonsoku.plugins.core.CoreRuntimeBridge
 import github.realtvop.aonsoku.plugins.data.LibraryService
 import github.realtvop.aonsoku.plugins.preferences.PreferencesService
@@ -64,8 +65,9 @@ class AppServices internal constructor(
 
         fun current(): AppServices? = instance
 
-        internal fun makeCoreBridge(context: Context, hostLyrics: HostLyricsService): CoreRuntimeBridge =
-            CoreRuntimeBridge.fromContext(context, hostLyrics)
+        internal fun makeCoreBridge(
+            context: Context, hostLyrics: HostLyricsService, audioBackend: CoreAudioPlayerBackend? = null,
+        ): CoreRuntimeBridge = CoreRuntimeBridge.fromContext(context, hostLyrics, audioBackend)
 
         internal fun makeCoreBridge(
             assets: AssetManager,

@@ -39,8 +39,10 @@ internal class CoreRuntimeBridge private constructor(
 
     init {
         val ports = UnconfiguredPhase3Ports
+        val native = host as? NativeCoreHost
         HostRpcDispatcher.register(
-            sdk.host, host, ports.audioPlayer, ports.fileSystem, ports.lifecycle, hostLyrics, ports.systemMedia,
+            sdk.host, host, native?.audioPlayer ?: ports.audioPlayer, native?.fileSystem ?: ports.fileSystem,
+            native?.lifecycle ?: ports.lifecycle, hostLyrics, native?.systemMedia ?: ports.systemMedia,
         )
     }
 
@@ -66,8 +68,10 @@ internal class CoreRuntimeBridge private constructor(
     companion object {
         private const val CORE_BUNDLE = "aonsoku-core.bundle.js"
 
-        fun fromContext(context: Context, hostLyrics: HostLyricsService): CoreRuntimeBridge {
-            val host = NativeCoreHost.production(context)
+        fun fromContext(
+            context: Context, hostLyrics: HostLyricsService, audioBackend: CoreAudioPlayerBackend? = null,
+        ): CoreRuntimeBridge {
+            val host = NativeCoreHost.production(context, audioBackend)
             return try {
                 fromAssets(context.assets, host, hostLyrics, ownedHost = host)
             } catch (failure: Throwable) {
