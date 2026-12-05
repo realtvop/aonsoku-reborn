@@ -267,6 +267,18 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
                 state.pages.playlistsPageViewType = type;
               });
             },
+            libraryOrder: [],
+            setLibraryOrder: (order) => {
+              set((state) => {
+                state.pages.libraryOrder = order;
+              });
+            },
+            hiddenLibraryCategories: [],
+            setHiddenLibraryCategories: (ids) => {
+              set((state) => {
+                state.pages.hiddenLibraryCategories = ids;
+              });
+            },
           },
           desktop: {
             data: {
@@ -592,6 +604,8 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
                 state.pages.artistsPageViewType = "table";
                 state.pages.albumsPageViewType = "grid";
                 state.pages.playlistsPageViewType = null;
+                state.pages.libraryOrder = [];
+                state.pages.hiddenLibraryCategories = [];
               });
               await markAccountReset();
             },

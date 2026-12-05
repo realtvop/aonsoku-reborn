@@ -7,7 +7,7 @@ import { CachedImage } from "@/app/components/cover-image/cached-image";
 import { PlaylistOptions } from "@/app/components/playlist/options";
 import { ContextMenuProvider } from "@/app/components/table/context-menu";
 import { Button } from "@/app/components/ui/button";
-import { SidebarItems } from "@/app/layout/sidebar";
+import { SidebarItems } from "@/app/layout/sidebar-items";
 import { ROUTES } from "@/routes/routesList";
 import { useAppStore } from "@/store/app.store";
 import { Playlist } from "@/types/responses/playlist";

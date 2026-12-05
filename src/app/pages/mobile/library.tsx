@@ -1,19 +1,13 @@
-import {
-  DiscAlbumIcon,
-  ListMusicIcon,
-  Mic2Icon,
-  Music2Icon,
-  RadioIcon,
-} from "lucide-react";
+import { ListMusicIcon } from "lucide-react";
 import { ElementType } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
 import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
 import { FavoritesArtwork } from "@/app/components/playlist/favorites-artwork";
 import { useDisplayedPlaylists } from "@/app/hooks/use-displayed-playlists";
+import { useLibraryCategories } from "@/app/layout/sidebar-items";
 import { cn } from "@/lib/utils";
 import { ROUTES } from "@/routes/routesList";
-import { useAppPages } from "@/store/app.store";
 import { FAVORITES_PLAYLIST_ID } from "@/types/responses/playlist";
 
 interface LibraryRowProps {
@@ -54,36 +48,17 @@ function LibraryRow({
 export default function MobileLibrary() {
   const { t } = useTranslation();
   const location = useLocation();
-  const { hideRadiosSection } = useAppPages();
+  const { visible } = useLibraryCategories();
 
   const playlists = useDisplayedPlaylists();
 
-  const libraryLinks = [
-    {
-      icon: Mic2Icon,
-      label: t("sidebar.artists"),
-      to: ROUTES.LIBRARY.ARTISTS,
-    },
-    {
-      icon: Music2Icon,
-      label: t("sidebar.songs"),
-      to: ROUTES.LIBRARY.SONGS,
-    },
-    {
-      icon: DiscAlbumIcon,
-      label: t("sidebar.albums"),
-      to: ROUTES.LIBRARY.ALBUMS,
-    },
-    ...(hideRadiosSection
-      ? []
-      : [
-          {
-            icon: RadioIcon,
-            label: t("sidebar.radios"),
-            to: ROUTES.LIBRARY.RADIOS,
-          },
-        ]),
-  ];
+  // The categories the user keeps, in their order, as the sidebar's edit
+  // mode arranges them.
+  const libraryLinks = visible.map((item) => ({
+    icon: item.icon,
+    label: t(item.title),
+    to: item.route,
+  }));
 
   return (
     <div className="w-full flex flex-col">

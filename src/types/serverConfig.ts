@@ -35,6 +35,15 @@ interface IAppPages {
   /** Null until the user picks: tiles on a wide page, rows on a phone. */
   playlistsPageViewType: PageViewType | null;
   setPlaylistsPageViewType: (type: PageViewType) => void;
+  /**
+   * Library categories by id, in the order the user arranged them. Empty
+   * keeps the default order.
+   */
+  libraryOrder: string[];
+  setLibraryOrder: (order: string[]) => void;
+  /** Library categories the user hid, by id. Radios uses hideRadiosSection. */
+  hiddenLibraryCategories: string[];
+  setHiddenLibraryCategories: (ids: string[]) => void;
 }
 
 export interface IAppData extends IServerConfig {
