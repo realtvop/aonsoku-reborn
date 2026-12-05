@@ -295,6 +295,13 @@
   pointer-events: none;
 }
 
+/* While the cover flies between the player bar and the full player
+   (artwork-flight.ts), the places it leaves and lands in stay empty. */
+html[data-artwork-flight] [data-player-bar-artwork],
+html[data-artwork-flight] [data-fullscreen-artwork] {
+  visibility: hidden;
+}
+
 .fullscreen-drawer-surface {
   transition:
     --queue-backdrop-r 1000ms,

@@ -62,6 +62,7 @@ export const QueueCurrentSong = memo(function QueueCurrentSong({
             }}
             className="size-16 shrink-0 overflow-hidden bg-accent"
             style={{ borderRadius: 8 }}
+            data-fullscreen-artwork=""
           >
             <CachedImage
               coverArtId={displaySong.coverArt}

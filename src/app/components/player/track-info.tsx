@@ -177,7 +177,10 @@ export function TrackInfo({ song, footer, swipe }: TrackInfoProps) {
   return (
     <Fragment>
       <div className="group relative">
-        <div className="size-12 shrink-0 aspect-square bg-cover bg-center bg-skeleton rounded overflow-hidden shadow-md md:rounded-[10px]">
+        <div
+          className="size-12 shrink-0 aspect-square bg-cover bg-center bg-skeleton rounded overflow-hidden shadow-md md:rounded-[10px]"
+          data-player-bar-artwork=""
+        >
           <CachedImage
             key={song.id}
             id="track-song-image"

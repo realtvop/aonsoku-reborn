@@ -29,6 +29,7 @@ import { isDesktop } from "@/utils/desktop";
 import { blendColors, hslToHex } from "@/utils/getAverageColor";
 import { setDesktopTitleBarColors, updatePwaThemeColor } from "@/utils/theme";
 import { FullscreenAmbientAtmosphere } from "./ambient-atmosphere";
+import { useArtworkFlight } from "./artwork-flight";
 import { FullscreenDragHandler } from "./drag-handler";
 import { FullscreenContent } from "./fullscreen-content";
 import { useFullscreenMouseDrawerDrag } from "./use-mouse-drawer-drag";
@@ -68,12 +69,14 @@ export default function FullscreenMode({
   const backdropStyle = useBackdropStyle();
   const drawerContentRef = useRef<HTMLDivElement>(null);
   const [devicePanelOpen, setDevicePanelOpen] = useState(false);
+  const flyArtworkToBar = useArtworkFlight(open ?? false, drawerContentRef);
 
   const mouseDrawerDragHandlers = useFullscreenMouseDrawerDrag({
     closeAnimationMs: DRAWER_CLOSE_ANIMATION_MS,
     drawerRef: drawerContentRef,
     open,
     disabled: devicePanelOpen,
+    onClose: flyArtworkToBar,
   });
 
   useEffect(() => {

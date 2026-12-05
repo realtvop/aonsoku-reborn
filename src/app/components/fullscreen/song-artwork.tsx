@@ -94,6 +94,8 @@ export const FullscreenSongArtwork = memo(function FullscreenSongArtwork({
         layoutId={sharedLayoutId}
         // Only a page switch moves the cover, not its own re-renders.
         layoutDependency={sharedLayoutId}
+        // Where the cover flies to from the player bar, and back from.
+        data-fullscreen-artwork={immersive ? undefined : ""}
         className={cn(
           "relative flex items-center justify-center",
           !immersive && "overflow-hidden bg-foreground/5",

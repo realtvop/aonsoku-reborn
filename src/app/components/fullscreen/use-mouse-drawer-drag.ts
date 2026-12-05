@@ -28,6 +28,8 @@ type UseFullscreenMouseDrawerDragOptions = {
   drawerRef: RefObject<HTMLElement>;
   open?: boolean;
   disabled?: boolean;
+  /** Called as the drawer starts to slide away, before the player closes. */
+  onClose?: () => void;
 };
 
 function isMouseDrawerDragBlocked(target: EventTarget | null) {
@@ -78,6 +80,7 @@ export function useFullscreenMouseDrawerDrag({
   drawerRef,
   open,
   disabled = false,
+  onClose,
 }: UseFullscreenMouseDrawerDragOptions) {
   const dragStateRef = useRef<MouseDrawerDragState | null>(null);
   const resetTimerRef = useRef<number | null>(null);
@@ -114,6 +117,7 @@ export function useFullscreenMouseDrawerDrag({
   const closeDrawer = useCallback(
     (drawer: HTMLElement) => {
       clearResetTimer();
+      onClose?.();
       drawer.style.transform = "translate3d(0, 100%, 0)";
       drawer.style.transition =
         getDrawerMouseReleaseTransition(closeAnimationMs);
@@ -123,7 +127,7 @@ export function useFullscreenMouseDrawerDrag({
         closeFullscreenPlayerWithHistory();
       }, closeAnimationMs);
     },
-    [clearResetTimer, closeAnimationMs],
+    [clearResetTimer, closeAnimationMs, onClose],
   );
 
   const releasePointerCapture = useCallback(
