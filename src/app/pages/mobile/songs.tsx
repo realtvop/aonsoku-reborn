@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { useFavoritesFilter } from "@/app/components/favorites/library-filter";
 import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
 import { InfiniteScroll } from "@/app/components/infinite-scroll";
+import { LibraryPlaybackRow } from "@/app/components/library/playback-row";
 import { MobileSearchBar } from "@/app/components/mobile/search-bar";
 import { MobileSortDrawer } from "@/app/components/mobile/sort-drawer";
 import { SongMenuOptions } from "@/app/components/song/menu-options";
@@ -24,6 +25,7 @@ import {
   useOfflineInfiniteQuery,
 } from "@/lib/offlineQueryClient";
 import { getArtistAllSongs, songsSearch } from "@/queries/songs";
+import { subsonic } from "@/service/subsonic";
 import { useIsCurrentPlaying, usePlayerActions } from "@/store/player.store";
 import { ISong } from "@/types/responses/song";
 import {
@@ -31,10 +33,13 @@ import {
   SongsOrderByOptions,
   SortOptions,
 } from "@/utils/albumsFilter";
+import { LIST_QUEUE_LIMIT } from "@/utils/list-playback";
 import { queryKeys } from "@/utils/queryKeys";
 import { SearchParamsHandler } from "@/utils/searchParamsHandler";
 
 const DEFAULT_OFFSET = 100;
+
+type SongsPage = Awaited<ReturnType<typeof songsSearch>>;
 
 function MobileSongsFallback() {
   const { t } = useTranslation();
@@ -156,6 +161,47 @@ export default function MobileSongsList() {
 
   const songlist = data?.pages.flatMap((page) => page.songs) ?? [];
 
+  // Play and Shuffle take the songs the page has yet to load too. Shuffling
+  // the whole library takes a random sample of it, as on the native apps.
+  async function loadSongsToPlay(shuffled: boolean) {
+    if (!hasNextPage) return songlist;
+
+    if (shuffled && query === "") {
+      const songs = await subsonic.songs.getRandomSongs({
+        size: LIST_QUEUE_LIMIT,
+      });
+      return songs ?? [];
+    }
+
+    if (!shuffled) {
+      const { songs } = await songsSearch({
+        query,
+        songCount: LIST_QUEUE_LIMIT,
+        songOffset: 0,
+        orderBy,
+        sort,
+      });
+      return songs;
+    }
+
+    const songs: ISong[] = [];
+    let offset: number | null = 0;
+    while (offset !== null) {
+      // Typed here: the loop would otherwise infer it from itself.
+      const page: SongsPage = await songsSearch({
+        query,
+        songCount: LIST_QUEUE_LIMIT,
+        songOffset: offset,
+        orderBy,
+        sort,
+      });
+      if (page.songs.length === 0) break;
+      songs.push(...page.songs);
+      offset = page.nextOffset;
+    }
+    return songs;
+  }
+
   const title = filterByArtist
     ? t("songs.list.byArtist", { artist: artistName })
     : t("sidebar.songs");
@@ -218,6 +264,13 @@ export default function MobileSongsList() {
             placeholder={t("songs.list.search.placeholder")}
           />
         </div>
+        {songlist.length > 0 && (
+          <LibraryPlaybackRow
+            className="px-4 pb-2"
+            loadSongs={loadSongsToPlay}
+            sourceName={title}
+          />
+        )}
         {songlist.length === 0 ? (
           <div className="flex justify-center items-center py-16">
             <p className="text-sm text-muted-foreground">
