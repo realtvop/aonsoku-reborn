@@ -573,6 +573,156 @@ final class CoreBridgeTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: outside), bytes)
     }
 
+    #if os(macOS)
+    @MainActor
+    func testApplePlayerStoreThroughPackagedCore() async throws {
+        let fixture = try await AppleCoreStoreFixture()
+        let player = fixture.app.player
+        player.start()
+        _ = try await pollCore { await fixture.backend.isObserving ? true : nil }
+        fixture.app.settings.update {
+            $0.replayGain.enabled = true
+        }
+        player.setCoreReplayGain(fixture.app.settings.settings.replayGain)
+        let song = Song(id: "song-one", title: "First", duration: 50, replayGain: .init(trackGain: -6))
+        player.play([song, Song(id: "song-two", title: "Second")])
+        _ = try await pollCore {
+            player.localSong?.id == song.id && player.localIsPlaying && abs(player.localClock.position - 2.49) < 0.001 ? true : nil
+        }
+        XCTAssertEqual(player.queue.upNext.map(\.song.id), ["song-two"])
+        let gain = await fixture.backend.gain
+        XCTAssertEqual(gain, pow(10, -6.0 / 20), accuracy: 0.000_001)
+        player.enqueue([Song(id: "manual", title: "Manual")], position: .next)
+        let entry = try await pollCore { player.queue.userQueue.first }
+        XCTAssertEqual(entry.song.id, "manual")
+        player.remove(entries: [entry])
+        player.setRepeatMode(.all)
+        player.setVolume(0.5)
+        player.pause()
+        player.seek(to: 12)
+        player.setSleepTimer(minutes: 2)
+        _ = try await pollCore {
+            let timer: Bool
+            if case .countdown = player.sleepTimer { timer = true } else { timer = false }
+            return !player.localIsPlaying && player.localClock.position == 12 && player.localVolume == 0.5 &&
+                player.repeatMode == .all && player.queue.userQueue.isEmpty && timer ? true : nil
+        }
+        player.cancelSleepTimer()
+        _ = try await pollCore { player.sleepTimer == .off ? true : nil }
+        player.clearAll()
+        _ = try await pollCore {
+            let queue = try await fixture.client.queue.getState()
+            let playback = try await fixture.client.playback.getState()
+            return queue.contextQueue.songs.isEmpty && playback.status == .idle ? true : nil
+        }
+        let restored = try await fixture.client.playback.restorePersistedState()
+        XCTAssertNil(restored.currentSong)
+        player.stopCoreObservation()
+        try await fixture.shutdown()
+    }
+
+    @MainActor
+    func testAppleDownloadsStoreThroughPackagedCore() async throws {
+        let gate = CoreDownloadGate()
+        let bytes = Data([0, 1, 2, 3, 254, 255])
+        let server = try CoreDownloadFixture(body: bytes, gate: gate)
+        defer { server.stop() }
+        let fixture = try await AppleCoreStoreFixture(serverURL: server.url)
+        let downloads = fixture.app.downloads
+        fixture.app.settings.update { $0.cache.lruQuota = 1024 }
+        downloads.start()
+        await downloads.download(songs: [Song(id: "song-one", title: "First")])
+        _ = try await pollCore { gate.hasRequest && downloads.activeDownloads.songIds == ["song-one"] ? true : nil }
+        gate.release()
+        _ = try await pollCore { downloads.state(ofSong: "song-one").isCached ? true : nil }
+        XCTAssertEqual(downloads.usage.explicit.sizeBytes, Int64(bytes.count))
+        let downloaded = await downloads.downloadedSongs()
+        XCTAssertEqual(downloaded.map(\.id), ["song-one"])
+        await downloads.download(songs: [Song(id: "song-two", title: "Second")])
+        _ = try await pollCore { gate.hasRequest && downloads.activeDownloads.activeCount == 1 ? true : nil }
+        downloads.cancelAll()
+        _ = try await pollCore {
+            let state = try await fixture.client.offline.getState()
+            return state.downloads.contains { $0.songId == "song-two" && $0.status == .cancelled } &&
+                downloads.activeDownloads.activeCount == 0 ? true : nil
+        }
+        gate.release()
+        await downloads.clear(source: .explicit)
+        _ = try await pollCore { downloads.usage.explicit.count == 0 ? true : nil }
+        downloads.stop()
+        try await fixture.shutdown()
+    }
+
+    @MainActor
+    func testAppleCoordinationStoreThroughPackagedCore() async throws {
+        let socket = ScriptedCoreSocket()
+        let fixture = try await AppleCoreStoreFixture(socket: socket)
+        let coordination = fixture.app.coordination
+        let player = fixture.app.player
+        player.start()
+        coordination.start()
+        try await coordination.connect(serverUrl: "https://coordination.test", identityUrl: "https://music.test",
+                                       deviceName: "Apple fixture")
+        _ = try await pollCore {
+            let ready = await socket.sent("request_snapshots")
+            return coordination.state.isConnected && ready ? true : nil
+        }
+        player.play(song: Song(id: "song-one", title: "First"))
+        _ = try await pollCore { await socket.sent("snapshot") ? true : nil }
+        try await socket.push("command", fields: [
+            "expectedGeneration": 1, "sourceDeviceId": "peer", "command": ["type": "pause"],
+        ])
+        _ = try await pollCore {
+            let acknowledged = await socket.sent("command_ack")
+            return acknowledged && !player.localIsPlaying ? true : nil
+        }
+
+        let snapshot: [String: Any] = [
+            "sessionId": "remote-session", "logicalPlaybackSessionId": "remote-episode", "mediaKind": "song",
+            "songId": "song-two", "progressSeconds": 7, "durationSeconds": 50, "isPlaying": false,
+            "sampledAt": Date().timeIntervalSince1970, "contextQueue": ["song-two"], "contextIndex": 0,
+            "sourceId": NSNull(), "sourceName": NSNull(), "userQueue": [], "inUserQueue": false, "restorePrevious": [],
+            "shuffle": false, "repeat": "off", "volume": NSNull(), "accumulatedPlaySeconds": 2,
+            "historyWritten": false, "nowPlayingSent": false, "scrobbleSent": false,
+        ]
+        let seconds = Int(Date().timeIntervalSince1970)
+        try await socket.push("devices_changed", fields: ["devices": [[
+            "id": "peer", "name": "Other device", "platform": "test", "clientVersion": NSNull(),
+            "capabilities": 15, "createdAt": "", "lastOnlineAt": NSNull(), "revokedAt": NSNull(),
+            "historySyncCursor": 0, "legacyHistoryImported": false,
+        ]]])
+        try await socket.push("snapshot_projection", fields: [
+            "deviceId": "peer", "sessionId": "remote-session", "generation": 3, "snapshotRevision": 4,
+            "isOnline": true, "lastConfirmedAt": seconds, "snapshot": snapshot,
+        ])
+        _ = try await pollCore { coordination.groups.live.first?.song?.id == "song-two" ? true : nil }
+        coordination.control(deviceId: "peer")
+        XCTAssertEqual(coordination.remoteNowPlaying?.song?.id, "song-two")
+        try await coordination.send(.pause)
+        await coordination.continueHere(from: "peer")
+        _ = try await pollCore { await socket.sent("handoff_candidate_request") ? true : nil }
+        try await socket.push("handoff_candidate", fields: [
+            "sourceDeviceId": "peer", "sessionId": "remote-session", "transactionId": "handoff-fixture",
+            "generation": 3, "snapshotRevision": 4, "deadline": seconds + 15, "serverTime": seconds, "snapshot": snapshot,
+        ])
+        _ = try await pollCore { await socket.sent("target_ready") ? true : nil }
+        try await socket.push("handoff_committed", fields: [
+            "transactionId": "handoff-fixture", "newGeneration": 4, "snapshot": snapshot,
+        ])
+        let exported = try await pollCore {
+            guard coordination.handoffStatus == .idle, player.localSong?.id == "song-two",
+                  let snapshot = try await fixture.client.playback.exportHandoffSnapshot(),
+                  snapshot.generation == 4 else { return nil as PlaybackSnapshot? }
+            return snapshot
+        }
+        XCTAssertNil(coordination.remoteNowPlaying)
+        XCTAssertEqual(exported.logicalPlaybackSessionId, "remote-episode")
+        coordination.stop()
+        player.stopCoreObservation()
+        try await fixture.shutdown()
+    }
+    #endif
+
     func testSqlBindingsAndTransactionRollback() async throws {
         let adapter = HostSqlAdapter(writer: try DatabaseQueue())
         let create = try await adapter.sqlExecute(.init(
@@ -935,3 +1085,91 @@ private final class CoreDownloadFixture: Sendable {
 
     func stop() { listener.cancel() }
 }
+
+
+#if os(macOS)
+@MainActor
+private final class AppleCoreStoreFixture {
+    let fixture: AppModelFixture
+    let client: CoreRpcClient
+    let backend = RecordingCorePlayer()
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    var app: AppModel { fixture.model }
+
+    init(serverURL: String = "https://music.test", socket: ScriptedCoreSocket = ScriptedCoreSocket()) async throws {
+        let fileSystem = try makeCoreFileSystem(root)
+        let network = NetworkService(transport: { request, _ in
+            let url = try XCTUnwrap(request.url)
+            let body: String
+            switch url.path {
+            case "/v1/auth/challenge": body = #"{"challengeId":"challenge"}"#
+            case "/v1/auth/register":
+                body = #"{"accessToken":"access","refreshToken":"refresh","expiresIn":3600,"deviceId":"apple","accountId":"account"}"#
+            case "/v1/auth/ws-ticket": body = #"{"ticket":"fixture-ticket"}"#
+            default:
+                return try coreSubsonicResponse(url, fields: #""type":"navidrome","openSubsonic":true"#)
+            }
+            return (Data(body.utf8), try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)))
+        })
+        let host = NativeCoreHost(writer: try DatabaseQueue(), secureStorage: TestCoreSecureStorage(),
+            lyrics: TestCoreHost(), network: network, fileSystem: fileSystem,
+            audioPlayer: HostAudioPlayerAdapter(backend: backend),
+            systemMedia: HostSystemMediaAdapter(session: RecordingCoreMedia()),
+            lifecycle: HostLifecycleAdapter { continuation in
+                continuation.yield(.networkChanged(metered: false, online: true))
+                return ObservationToken { continuation.finish() }
+            }, sockets: socket)
+        fixture = try AppModelFixture(account: nil, isolateStorage: true, makeBridge: { try CoreRuntimeBridge(host: host) })
+        client = try await fixture.services.coreBridge().client
+        _ = try await client.session.signIn(.init(password: "secret", primaryServerUrl: serverURL, username: "fixture"))
+        _ = try await client.library.querySongs(.init(limit: 0))
+        _ = try await host.sqlExecute(.init(params: [], sql: """
+            INSERT INTO songs (id, title, duration) VALUES ('song-one', 'First', 50), ('song-two', 'Second', 50)
+            """))
+        app.start()
+        try await app.waitForAccountTransition()
+    }
+
+    func shutdown() async throws {
+        try await fixture.services.shutdownCoreBridge()
+        try FileManager.default.removeItem(at: root)
+    }
+}
+
+private actor ScriptedCoreSocket: CoreWebSocketBackend {
+    private var continuation: AsyncStream<HostWebSocketEvent>.Continuation?
+    private var frames: [String] = []
+
+    func wsConnect(_ payload: HostWebSocketRequest,
+                   emit: @escaping @Sendable ([HostWebSocketEvent]) async throws -> Void) async throws {
+        let (stream, continuation) = AsyncStream<HostWebSocketEvent>.makeStream()
+        self.continuation = continuation
+        defer { self.continuation = nil }
+        try await emit([.rpcOpen(connectionId: "test-socket")])
+        for await event in stream { try await emit([event]) }
+    }
+
+    func wsSend(_ payload: HostWsSendPayload) throws {
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(payload.payload.utf8)) as? [String: Any])
+        let type = try XCTUnwrap(object["type"] as? String)
+        frames.append(type)
+        if type == "hello" {
+            try push("welcome", fields: ["deviceId": "apple", "serverProtocolVersion": 1])
+        } else if type == "command" {
+            try push("command_ack", fields: ["messageId": try XCTUnwrap(object["messageId"]), "result": ["status": "ok"]])
+        }
+    }
+
+    func wsClose(_ payload: HostWsClosePayload) { continuation?.finish() }
+    func sent(_ type: String) -> Bool { frames.contains(type) }
+
+    func push(_ type: String, fields: sending [String: Any]) throws {
+        var object = fields
+        object["type"] = type
+        object["version"] = 1
+        if object["messageId"] == nil { object["messageId"] = UUID().uuidString }
+        let data = try JSONSerialization.data(withJSONObject: object)
+        continuation?.yield(.message(payload: String(decoding: data, as: UTF8.self)))
+    }
+}
+#endif

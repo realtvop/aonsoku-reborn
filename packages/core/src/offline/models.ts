@@ -85,5 +85,12 @@ export const OfflineStateSnapshot = Schema.Struct({
   online: Schema.Boolean,
   metered: Schema.Boolean,
   policy: OfflinePolicy,
+  cachedSongs: Schema.optional(Schema.Array(Schema.Struct({
+    songId: Schema.String,
+    sizeBytes: Schema.String,
+    lastAccessedAtMs: Schema.String,
+    priority: DownloadPriority,
+  }))),
+  progress: Schema.optional(Schema.Record(Schema.String, Schema.Finite)),
 });
 export type OfflineStateSnapshot = typeof OfflineStateSnapshot.Type;

@@ -4,7 +4,7 @@ import GRDB
 
 public struct NativeCoreHost: CoreRuntimeBridge.HostServices {
     private let http: HostHttpAdapter
-    private let sockets: HostWebSocketAdapter
+    private let sockets: any CoreWebSocketBackend
     private let secure: HostSecureStorageAdapter
     let sessionStorage: any CoreSecureStorage
     let sql: HostSqlAdapter
@@ -28,7 +28,8 @@ public struct NativeCoreHost: CoreRuntimeBridge.HostServices {
         fileSystem: HostFileSystemAdapter? = nil,
         audioPlayer: any HostAudioPlayerService = UnconfiguredPhase3Ports(),
         systemMedia: any HostSystemMediaService = UnconfiguredPhase3Ports(),
-        lifecycle: any HostLifecycleService = UnconfiguredPhase3Ports()
+        lifecycle: any HostLifecycleService = UnconfiguredPhase3Ports(),
+        sockets: any CoreWebSocketBackend = HostWebSocketAdapter()
     ) {
         let path = writer.path
         databasePath = path.isEmpty || path == ":memory:" ? nil :
@@ -42,7 +43,7 @@ public struct NativeCoreHost: CoreRuntimeBridge.HostServices {
             credentialKey = "storage:\(UUID())"
         }
         http = HostHttpAdapter(network: network)
-        sockets = HostWebSocketAdapter()
+        self.sockets = sockets
         sessionStorage = secureStorage
         secure = HostSecureStorageAdapter(storage: secureStorage)
         sql = HostSqlAdapter(writer: writer)
@@ -63,16 +64,19 @@ public struct NativeCoreHost: CoreRuntimeBridge.HostServices {
     }
 
     public static func production(
-        lyrics: any HostLyricsService, audioBackend: (any CoreAudioPlayerBackend)? = nil
+        lyrics: any HostLyricsService, audioBackend: (any CoreAudioPlayerBackend)? = nil,
+        audio: AudioService? = nil
     ) throws -> NativeCoreHost {
         let layout = StorageLayout.current
         let fileSystem = try HostFileSystemAdapter(layout: layout)
         // Keep the existing core-owned database path for upgrades.
         let path = layout.databaseDirectory.appendingPathComponent("unified-core.sqlite").path
+        let backend = audioBackend ?? audio.map(AudioServiceCoreBackend.init(audio:)) ?? PlatformCoreAudioPlayer()
+        let media = audio.map(HostSystemMediaAdapter.init(audio:)) ?? HostSystemMediaAdapter()
         return try NativeCoreHost(
             writer: DatabasePool(path: path), secureStorage: CoreKeychainStorage(), lyrics: lyrics,
-            fileSystem: fileSystem, audioPlayer: HostAudioPlayerAdapter(backend: audioBackend ?? PlatformCoreAudioPlayer()),
-            systemMedia: HostSystemMediaAdapter(), lifecycle: HostLifecycleAdapter()
+            fileSystem: fileSystem, audioPlayer: HostAudioPlayerAdapter(backend: backend),
+            systemMedia: media, lifecycle: HostLifecycleAdapter()
         )
     }
 

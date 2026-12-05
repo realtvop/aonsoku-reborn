@@ -1159,6 +1159,12 @@
           "deviceName": "Aonsoku",
           "platform": "Aonsoku",
           "clientVersion": "Aonsoku"
+        },
+        {
+          "serverUrl": "Aonsoku",
+          "identityUrl": "Aonsoku",
+          "deviceName": "Aonsoku",
+          "platform": "Aonsoku"
         }
       ],
       "CoordinationDevice": [
@@ -9459,6 +9465,104 @@
           }
         },
         {
+          "downloads": [],
+          "cachedCount": 4294967297,
+          "totalCachedBytes": "Aonsoku",
+          "freeDiskBytes": null,
+          "online": true,
+          "metered": true,
+          "policy": {
+            "maxCacheBytes": "Aonsoku",
+            "allowMeteredSmartDownloads": true,
+            "allowMeteredExplicitDownloads": true
+          },
+          "cachedSongs": []
+        },
+        {
+          "downloads": [],
+          "cachedCount": 4294967297,
+          "totalCachedBytes": "Aonsoku",
+          "freeDiskBytes": null,
+          "online": true,
+          "metered": true,
+          "policy": {
+            "maxCacheBytes": "Aonsoku",
+            "allowMeteredSmartDownloads": true,
+            "allowMeteredExplicitDownloads": true
+          },
+          "cachedSongs": [
+            {
+              "songId": "Aonsoku",
+              "sizeBytes": "Aonsoku",
+              "lastAccessedAtMs": "Aonsoku",
+              "priority": "explicit"
+            }
+          ]
+        },
+        {
+          "downloads": [],
+          "cachedCount": 4294967297,
+          "totalCachedBytes": "Aonsoku",
+          "freeDiskBytes": null,
+          "online": true,
+          "metered": true,
+          "policy": {
+            "maxCacheBytes": "Aonsoku",
+            "allowMeteredSmartDownloads": true,
+            "allowMeteredExplicitDownloads": true
+          },
+          "cachedSongs": [
+            {
+              "songId": "Aonsoku",
+              "sizeBytes": "Aonsoku",
+              "lastAccessedAtMs": "Aonsoku",
+              "priority": "lru"
+            }
+          ]
+        },
+        {
+          "downloads": [],
+          "cachedCount": 4294967297,
+          "totalCachedBytes": "Aonsoku",
+          "freeDiskBytes": null,
+          "online": true,
+          "metered": true,
+          "policy": {
+            "maxCacheBytes": "Aonsoku",
+            "allowMeteredSmartDownloads": true,
+            "allowMeteredExplicitDownloads": true
+          },
+          "cachedSongs": [
+            {
+              "songId": "Aonsoku",
+              "sizeBytes": "Aonsoku",
+              "lastAccessedAtMs": "Aonsoku",
+              "priority": "playing"
+            }
+          ]
+        },
+        {
+          "downloads": [],
+          "cachedCount": 4294967297,
+          "totalCachedBytes": "Aonsoku",
+          "freeDiskBytes": null,
+          "online": true,
+          "metered": true,
+          "policy": {
+            "maxCacheBytes": "Aonsoku",
+            "allowMeteredSmartDownloads": true,
+            "allowMeteredExplicitDownloads": true
+          },
+          "cachedSongs": [
+            {
+              "songId": "Aonsoku",
+              "sizeBytes": "Aonsoku",
+              "lastAccessedAtMs": "Aonsoku",
+              "priority": "smart"
+            }
+          ]
+        },
+        {
           "downloads": [
             {
               "songId": "Aonsoku",
@@ -9958,6 +10062,36 @@
             "maxCacheBytes": "Aonsoku",
             "allowMeteredSmartDownloads": false,
             "allowMeteredExplicitDownloads": true
+          }
+        },
+        {
+          "downloads": [],
+          "cachedCount": 4294967297,
+          "totalCachedBytes": "Aonsoku",
+          "freeDiskBytes": null,
+          "online": true,
+          "metered": true,
+          "policy": {
+            "maxCacheBytes": "Aonsoku",
+            "allowMeteredSmartDownloads": true,
+            "allowMeteredExplicitDownloads": true
+          },
+          "progress": {}
+        },
+        {
+          "downloads": [],
+          "cachedCount": 4294967297,
+          "totalCachedBytes": "Aonsoku",
+          "freeDiskBytes": null,
+          "online": true,
+          "metered": true,
+          "policy": {
+            "maxCacheBytes": "Aonsoku",
+            "allowMeteredSmartDownloads": true,
+            "allowMeteredExplicitDownloads": true
+          },
+          "progress": {
+            "sample": 1.25
           }
         }
       ],
@@ -11023,6 +11157,2015 @@
           "songIndexesToRemove": [
             4294967297
           ]
+        }
+      ],
+      "QueueAddToUserQueueSuccessStateContextQueue": [
+        {
+          "songs": [],
+          "currentIndex": 4294967297,
+          "sourceId": null,
+          "sourceName": null
+        },
+        {
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "currentIndex": 4294967297,
+          "sourceId": null,
+          "sourceName": null
+        },
+        {
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "albumId": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "currentIndex": 4294967297,
+          "sourceId": null,
+          "sourceName": null
+        },
+        {
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "artistId": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "currentIndex": 4294967297,
+          "sourceId": null,
+          "sourceName": null
+        },
+        {
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "cachedFileUri": "Aonsoku"
+            }
+          ],
+          "currentIndex": 4294967297,
+          "sourceId": null,
+          "sourceName": null
+        },
+        {
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "coverArtId": "Aonsoku",
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "currentIndex": 4294967297,
+          "sourceId": null,
+          "sourceName": null
+        },
+        {
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "extraJson": "Aonsoku"
+            }
+          ],
+          "currentIndex": 4294967297,
+          "sourceId": null,
+          "sourceName": null
+        },
+        {
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {}
+            }
+          ],
+          "currentIndex": 4294967297,
+          "sourceId": null,
+          "sourceName": null
+        },
+        {
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "albumGain": 1.25
+              }
+            }
+          ],
+          "currentIndex": 4294967297,
+          "sourceId": null,
+          "sourceName": null
+        },
+        {
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "albumPeak": 1.25
+              }
+            }
+          ],
+          "currentIndex": 4294967297,
+          "sourceId": null,
+          "sourceName": null
+        },
+        {
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "trackGain": 1.25
+              }
+            }
+          ],
+          "currentIndex": 4294967297,
+          "sourceId": null,
+          "sourceName": null
+        },
+        {
+          "songs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "trackPeak": 1.25
+              }
+            }
+          ],
+          "currentIndex": 4294967297,
+          "sourceId": null,
+          "sourceName": null
+        },
+        {
+          "songs": [],
+          "currentIndex": 4294967297,
+          "sourceId": {
+            "_tag": "album",
+            "id": "Aonsoku"
+          },
+          "sourceName": null
+        },
+        {
+          "songs": [],
+          "currentIndex": 4294967297,
+          "sourceId": {
+            "_tag": "playlist",
+            "id": "Aonsoku"
+          },
+          "sourceName": null
+        },
+        {
+          "songs": [],
+          "currentIndex": 4294967297,
+          "sourceId": {
+            "_tag": "radio",
+            "id": "Aonsoku"
+          },
+          "sourceName": null
+        },
+        {
+          "songs": [],
+          "currentIndex": 4294967297,
+          "sourceId": {
+            "_tag": "artist",
+            "id": "Aonsoku"
+          },
+          "sourceName": null
+        },
+        {
+          "songs": [],
+          "currentIndex": 4294967297,
+          "sourceId": {
+            "_tag": "genre",
+            "id": "Aonsoku"
+          },
+          "sourceName": null
+        },
+        {
+          "songs": [],
+          "currentIndex": 4294967297,
+          "sourceId": null,
+          "sourceName": "Aonsoku"
+        }
+      ],
+      "QueueAddToUserQueueSuccessStateLoopState": [
+        "all",
+        "off",
+        "one"
+      ],
+      "QueueExportHandoffStateSuccess": [
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [
+              {
+                "id": "Aonsoku",
+                "title": "Aonsoku",
+                "artist": "Aonsoku",
+                "album": "Aonsoku",
+                "duration": 1.25,
+                "streamUrl": "Aonsoku"
+              }
+            ],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [
+              {
+                "id": "Aonsoku",
+                "title": "Aonsoku",
+                "artist": "Aonsoku",
+                "album": "Aonsoku",
+                "albumId": "Aonsoku",
+                "duration": 1.25,
+                "streamUrl": "Aonsoku"
+              }
+            ],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [
+              {
+                "id": "Aonsoku",
+                "title": "Aonsoku",
+                "artist": "Aonsoku",
+                "artistId": "Aonsoku",
+                "album": "Aonsoku",
+                "duration": 1.25,
+                "streamUrl": "Aonsoku"
+              }
+            ],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [
+              {
+                "id": "Aonsoku",
+                "title": "Aonsoku",
+                "artist": "Aonsoku",
+                "album": "Aonsoku",
+                "duration": 1.25,
+                "streamUrl": "Aonsoku",
+                "cachedFileUri": "Aonsoku"
+              }
+            ],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [
+              {
+                "id": "Aonsoku",
+                "title": "Aonsoku",
+                "artist": "Aonsoku",
+                "album": "Aonsoku",
+                "duration": 1.25,
+                "coverArtId": "Aonsoku",
+                "streamUrl": "Aonsoku"
+              }
+            ],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [
+              {
+                "id": "Aonsoku",
+                "title": "Aonsoku",
+                "artist": "Aonsoku",
+                "album": "Aonsoku",
+                "duration": 1.25,
+                "streamUrl": "Aonsoku",
+                "extraJson": "Aonsoku"
+              }
+            ],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [
+              {
+                "id": "Aonsoku",
+                "title": "Aonsoku",
+                "artist": "Aonsoku",
+                "album": "Aonsoku",
+                "duration": 1.25,
+                "streamUrl": "Aonsoku",
+                "replayGain": {}
+              }
+            ],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [
+              {
+                "id": "Aonsoku",
+                "title": "Aonsoku",
+                "artist": "Aonsoku",
+                "album": "Aonsoku",
+                "duration": 1.25,
+                "streamUrl": "Aonsoku",
+                "replayGain": {
+                  "albumGain": 1.25
+                }
+              }
+            ],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [
+              {
+                "id": "Aonsoku",
+                "title": "Aonsoku",
+                "artist": "Aonsoku",
+                "album": "Aonsoku",
+                "duration": 1.25,
+                "streamUrl": "Aonsoku",
+                "replayGain": {
+                  "albumPeak": 1.25
+                }
+              }
+            ],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [
+              {
+                "id": "Aonsoku",
+                "title": "Aonsoku",
+                "artist": "Aonsoku",
+                "album": "Aonsoku",
+                "duration": 1.25,
+                "streamUrl": "Aonsoku",
+                "replayGain": {
+                  "trackGain": 1.25
+                }
+              }
+            ],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [
+              {
+                "id": "Aonsoku",
+                "title": "Aonsoku",
+                "artist": "Aonsoku",
+                "album": "Aonsoku",
+                "duration": 1.25,
+                "streamUrl": "Aonsoku",
+                "replayGain": {
+                  "trackPeak": 1.25
+                }
+              }
+            ],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": {
+              "_tag": "album",
+              "id": "Aonsoku"
+            },
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": {
+              "_tag": "playlist",
+              "id": "Aonsoku"
+            },
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": {
+              "_tag": "radio",
+              "id": "Aonsoku"
+            },
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": {
+              "_tag": "artist",
+              "id": "Aonsoku"
+            },
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": {
+              "_tag": "genre",
+              "id": "Aonsoku"
+            },
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": "Aonsoku"
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": false,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": false,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "off"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "one"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "albumId": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "artistId": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "cachedFileUri": "Aonsoku"
+            }
+          ],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "coverArtId": "Aonsoku",
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "extraJson": "Aonsoku"
+            }
+          ],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {}
+            }
+          ],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "albumGain": 1.25
+              }
+            }
+          ],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "albumPeak": 1.25
+              }
+            }
+          ],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "trackGain": 1.25
+              }
+            }
+          ],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "trackPeak": 1.25
+              }
+            }
+          ],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "albumId": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "artistId": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "cachedFileUri": "Aonsoku"
+            }
+          ],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "coverArtId": "Aonsoku",
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "extraJson": "Aonsoku"
+            }
+          ],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {}
+            }
+          ],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "albumGain": 1.25
+              }
+            }
+          ],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "albumPeak": 1.25
+              }
+            }
+          ],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "trackGain": 1.25
+              }
+            }
+          ],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "trackPeak": 1.25
+              }
+            }
+          ],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "albumId": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "artistId": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "cachedFileUri": "Aonsoku"
+            }
+          ],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "coverArtId": "Aonsoku",
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "extraJson": "Aonsoku"
+            }
+          ],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {}
+            }
+          ],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "albumGain": 1.25
+              }
+            }
+          ],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "albumPeak": 1.25
+              }
+            }
+          ],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "trackGain": 1.25
+              }
+            }
+          ],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "trackPeak": 1.25
+              }
+            }
+          ],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [
+            "Aonsoku"
+          ],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [
+            "Aonsoku"
+          ],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "albumId": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "artistId": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "cachedFileUri": "Aonsoku"
+            }
+          ],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "coverArtId": "Aonsoku",
+              "streamUrl": "Aonsoku"
+            }
+          ],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "extraJson": "Aonsoku"
+            }
+          ],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {}
+            }
+          ],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "albumGain": 1.25
+              }
+            }
+          ],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "albumPeak": 1.25
+              }
+            }
+          ],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "trackGain": 1.25
+              }
+            }
+          ],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
+        },
+        {
+          "contextQueue": {
+            "songs": [],
+            "currentIndex": 4294967297,
+            "sourceId": null,
+            "sourceName": null
+          },
+          "userQueue": [
+            {
+              "id": "Aonsoku",
+              "title": "Aonsoku",
+              "artist": "Aonsoku",
+              "album": "Aonsoku",
+              "duration": 1.25,
+              "streamUrl": "Aonsoku",
+              "replayGain": {
+                "trackPeak": 1.25
+              }
+            }
+          ],
+          "originalContextSongs": [],
+          "originalUserSongs": [],
+          "shuffleHistory": [],
+          "shuffleStartHistory": [],
+          "playedUserQueueHistory": [],
+          "isInUserQueue": true,
+          "isShuffleActive": true,
+          "loopState": "all"
         }
       ],
       "QueueSong": [
@@ -16789,6 +18932,12 @@
                 "deviceName": "Aonsoku",
                 "platform": "Aonsoku",
                 "clientVersion": "Aonsoku"
+              },
+              {
+                "serverUrl": "Aonsoku",
+                "identityUrl": "Aonsoku",
+                "deviceName": "Aonsoku",
+                "platform": "Aonsoku"
               }
             ],
             "success": [
@@ -16906,7 +19055,372 @@
             ]
           },
           {
+            "tag": "Coordination.controlDevice",
+            "stream": false,
+            "payload": [
+              {
+                "targetDeviceId": null
+              },
+              {
+                "targetDeviceId": "Aonsoku"
+              }
+            ],
+            "success": [
+              null
+            ],
+            "error": [
+              {
+                "_tag": "CoordinationError",
+                "code": "authentication_failed"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "bad_message"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "challenge_expired"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "device_revoked"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "forbidden"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "handoff_conflict"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "internal"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "invalid_identity"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_connected"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_found"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_ready"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_signed_in"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "payload_too_large"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "protocol_incompatible"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "rate_limited"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "snapshot_expired"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "source_changed"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "source_pause_timeout"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "ssrf_blocked"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "stale_epoch"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "storage"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "target_offline"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "ticket_expired"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "timeout"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "transport"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "unsupported_media"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "verification_failed"
+              }
+            ]
+          },
+          {
+            "tag": "Coordination.deleteAccount",
+            "stream": false,
+            "payload": [
+              null
+            ],
+            "success": [
+              null
+            ],
+            "error": [
+              {
+                "_tag": "CoordinationError",
+                "code": "authentication_failed"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "bad_message"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "challenge_expired"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "device_revoked"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "forbidden"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "handoff_conflict"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "internal"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "invalid_identity"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_connected"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_found"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_ready"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_signed_in"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "payload_too_large"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "protocol_incompatible"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "rate_limited"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "snapshot_expired"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "source_changed"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "source_pause_timeout"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "ssrf_blocked"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "stale_epoch"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "storage"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "target_offline"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "ticket_expired"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "timeout"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "transport"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "unsupported_media"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "verification_failed"
+              }
+            ]
+          },
+          {
             "tag": "Coordination.disconnect",
+            "stream": false,
+            "payload": [
+              null
+            ],
+            "success": [
+              null
+            ],
+            "error": [
+              {
+                "_tag": "CoordinationError",
+                "code": "authentication_failed"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "bad_message"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "challenge_expired"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "device_revoked"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "forbidden"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "handoff_conflict"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "internal"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "invalid_identity"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_connected"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_found"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_ready"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_signed_in"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "payload_too_large"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "protocol_incompatible"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "rate_limited"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "snapshot_expired"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "source_changed"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "source_pause_timeout"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "ssrf_blocked"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "stale_epoch"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "storage"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "target_offline"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "ticket_expired"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "timeout"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "transport"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "unsupported_media"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "verification_failed"
+              }
+            ]
+          },
+          {
+            "tag": "Coordination.forgetDevice",
             "stream": false,
             "payload": [
               null
@@ -19767,6 +22281,126 @@
             ]
           },
           {
+            "tag": "Coordination.refreshDevices",
+            "stream": false,
+            "payload": [
+              null
+            ],
+            "success": [
+              null
+            ],
+            "error": [
+              {
+                "_tag": "CoordinationError",
+                "code": "authentication_failed"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "bad_message"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "challenge_expired"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "device_revoked"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "forbidden"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "handoff_conflict"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "internal"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "invalid_identity"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_connected"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_found"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_ready"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_signed_in"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "payload_too_large"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "protocol_incompatible"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "rate_limited"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "snapshot_expired"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "source_changed"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "source_pause_timeout"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "ssrf_blocked"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "stale_epoch"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "storage"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "target_offline"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "ticket_expired"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "timeout"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "transport"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "unsupported_media"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "verification_failed"
+              }
+            ]
+          },
+          {
             "tag": "Coordination.relinquish",
             "stream": false,
             "payload": [
@@ -20352,6 +22986,129 @@
             ]
           },
           {
+            "tag": "Coordination.renameDevice",
+            "stream": false,
+            "payload": [
+              {
+                "deviceId": "Aonsoku",
+                "name": "Aonsoku"
+              }
+            ],
+            "success": [
+              null
+            ],
+            "error": [
+              {
+                "_tag": "CoordinationError",
+                "code": "authentication_failed"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "bad_message"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "challenge_expired"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "device_revoked"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "forbidden"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "handoff_conflict"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "internal"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "invalid_identity"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_connected"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_found"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_ready"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_signed_in"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "payload_too_large"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "protocol_incompatible"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "rate_limited"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "snapshot_expired"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "source_changed"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "source_pause_timeout"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "ssrf_blocked"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "stale_epoch"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "storage"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "target_offline"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "ticket_expired"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "timeout"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "transport"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "unsupported_media"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "verification_failed"
+              }
+            ]
+          },
+          {
             "tag": "Coordination.requestHandoff",
             "stream": false,
             "payload": [
@@ -20359,6 +23116,128 @@
                 "sourceDeviceId": "Aonsoku",
                 "expectedGeneration": 4294967297,
                 "expectedSnapshotRevision": 4294967297
+              }
+            ],
+            "success": [
+              null
+            ],
+            "error": [
+              {
+                "_tag": "CoordinationError",
+                "code": "authentication_failed"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "bad_message"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "challenge_expired"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "device_revoked"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "forbidden"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "handoff_conflict"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "internal"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "invalid_identity"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_connected"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_found"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_ready"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "not_signed_in"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "payload_too_large"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "protocol_incompatible"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "rate_limited"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "snapshot_expired"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "source_changed"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "source_pause_timeout"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "ssrf_blocked"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "stale_epoch"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "storage"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "target_offline"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "ticket_expired"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "timeout"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "transport"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "unsupported_media"
+              },
+              {
+                "_tag": "CoordinationError",
+                "code": "verification_failed"
+              }
+            ]
+          },
+          {
+            "tag": "Coordination.revokeDevice",
+            "stream": false,
+            "payload": [
+              {
+                "deviceId": "Aonsoku"
               }
             ],
             "success": [
@@ -31965,6 +34844,104 @@
                 }
               },
               {
+                "downloads": [],
+                "cachedCount": 4294967297,
+                "totalCachedBytes": "Aonsoku",
+                "freeDiskBytes": null,
+                "online": true,
+                "metered": true,
+                "policy": {
+                  "maxCacheBytes": "Aonsoku",
+                  "allowMeteredSmartDownloads": true,
+                  "allowMeteredExplicitDownloads": true
+                },
+                "cachedSongs": []
+              },
+              {
+                "downloads": [],
+                "cachedCount": 4294967297,
+                "totalCachedBytes": "Aonsoku",
+                "freeDiskBytes": null,
+                "online": true,
+                "metered": true,
+                "policy": {
+                  "maxCacheBytes": "Aonsoku",
+                  "allowMeteredSmartDownloads": true,
+                  "allowMeteredExplicitDownloads": true
+                },
+                "cachedSongs": [
+                  {
+                    "songId": "Aonsoku",
+                    "sizeBytes": "Aonsoku",
+                    "lastAccessedAtMs": "Aonsoku",
+                    "priority": "explicit"
+                  }
+                ]
+              },
+              {
+                "downloads": [],
+                "cachedCount": 4294967297,
+                "totalCachedBytes": "Aonsoku",
+                "freeDiskBytes": null,
+                "online": true,
+                "metered": true,
+                "policy": {
+                  "maxCacheBytes": "Aonsoku",
+                  "allowMeteredSmartDownloads": true,
+                  "allowMeteredExplicitDownloads": true
+                },
+                "cachedSongs": [
+                  {
+                    "songId": "Aonsoku",
+                    "sizeBytes": "Aonsoku",
+                    "lastAccessedAtMs": "Aonsoku",
+                    "priority": "lru"
+                  }
+                ]
+              },
+              {
+                "downloads": [],
+                "cachedCount": 4294967297,
+                "totalCachedBytes": "Aonsoku",
+                "freeDiskBytes": null,
+                "online": true,
+                "metered": true,
+                "policy": {
+                  "maxCacheBytes": "Aonsoku",
+                  "allowMeteredSmartDownloads": true,
+                  "allowMeteredExplicitDownloads": true
+                },
+                "cachedSongs": [
+                  {
+                    "songId": "Aonsoku",
+                    "sizeBytes": "Aonsoku",
+                    "lastAccessedAtMs": "Aonsoku",
+                    "priority": "playing"
+                  }
+                ]
+              },
+              {
+                "downloads": [],
+                "cachedCount": 4294967297,
+                "totalCachedBytes": "Aonsoku",
+                "freeDiskBytes": null,
+                "online": true,
+                "metered": true,
+                "policy": {
+                  "maxCacheBytes": "Aonsoku",
+                  "allowMeteredSmartDownloads": true,
+                  "allowMeteredExplicitDownloads": true
+                },
+                "cachedSongs": [
+                  {
+                    "songId": "Aonsoku",
+                    "sizeBytes": "Aonsoku",
+                    "lastAccessedAtMs": "Aonsoku",
+                    "priority": "smart"
+                  }
+                ]
+              },
+              {
                 "downloads": [
                   {
                     "songId": "Aonsoku",
@@ -32464,6 +35441,36 @@
                   "maxCacheBytes": "Aonsoku",
                   "allowMeteredSmartDownloads": false,
                   "allowMeteredExplicitDownloads": true
+                }
+              },
+              {
+                "downloads": [],
+                "cachedCount": 4294967297,
+                "totalCachedBytes": "Aonsoku",
+                "freeDiskBytes": null,
+                "online": true,
+                "metered": true,
+                "policy": {
+                  "maxCacheBytes": "Aonsoku",
+                  "allowMeteredSmartDownloads": true,
+                  "allowMeteredExplicitDownloads": true
+                },
+                "progress": {}
+              },
+              {
+                "downloads": [],
+                "cachedCount": 4294967297,
+                "totalCachedBytes": "Aonsoku",
+                "freeDiskBytes": null,
+                "online": true,
+                "metered": true,
+                "policy": {
+                  "maxCacheBytes": "Aonsoku",
+                  "allowMeteredSmartDownloads": true,
+                  "allowMeteredExplicitDownloads": true
+                },
+                "progress": {
+                  "sample": 1.25
                 }
               }
             ],
@@ -32573,6 +35580,104 @@
                 }
               },
               {
+                "downloads": [],
+                "cachedCount": 4294967297,
+                "totalCachedBytes": "Aonsoku",
+                "freeDiskBytes": null,
+                "online": true,
+                "metered": true,
+                "policy": {
+                  "maxCacheBytes": "Aonsoku",
+                  "allowMeteredSmartDownloads": true,
+                  "allowMeteredExplicitDownloads": true
+                },
+                "cachedSongs": []
+              },
+              {
+                "downloads": [],
+                "cachedCount": 4294967297,
+                "totalCachedBytes": "Aonsoku",
+                "freeDiskBytes": null,
+                "online": true,
+                "metered": true,
+                "policy": {
+                  "maxCacheBytes": "Aonsoku",
+                  "allowMeteredSmartDownloads": true,
+                  "allowMeteredExplicitDownloads": true
+                },
+                "cachedSongs": [
+                  {
+                    "songId": "Aonsoku",
+                    "sizeBytes": "Aonsoku",
+                    "lastAccessedAtMs": "Aonsoku",
+                    "priority": "explicit"
+                  }
+                ]
+              },
+              {
+                "downloads": [],
+                "cachedCount": 4294967297,
+                "totalCachedBytes": "Aonsoku",
+                "freeDiskBytes": null,
+                "online": true,
+                "metered": true,
+                "policy": {
+                  "maxCacheBytes": "Aonsoku",
+                  "allowMeteredSmartDownloads": true,
+                  "allowMeteredExplicitDownloads": true
+                },
+                "cachedSongs": [
+                  {
+                    "songId": "Aonsoku",
+                    "sizeBytes": "Aonsoku",
+                    "lastAccessedAtMs": "Aonsoku",
+                    "priority": "lru"
+                  }
+                ]
+              },
+              {
+                "downloads": [],
+                "cachedCount": 4294967297,
+                "totalCachedBytes": "Aonsoku",
+                "freeDiskBytes": null,
+                "online": true,
+                "metered": true,
+                "policy": {
+                  "maxCacheBytes": "Aonsoku",
+                  "allowMeteredSmartDownloads": true,
+                  "allowMeteredExplicitDownloads": true
+                },
+                "cachedSongs": [
+                  {
+                    "songId": "Aonsoku",
+                    "sizeBytes": "Aonsoku",
+                    "lastAccessedAtMs": "Aonsoku",
+                    "priority": "playing"
+                  }
+                ]
+              },
+              {
+                "downloads": [],
+                "cachedCount": 4294967297,
+                "totalCachedBytes": "Aonsoku",
+                "freeDiskBytes": null,
+                "online": true,
+                "metered": true,
+                "policy": {
+                  "maxCacheBytes": "Aonsoku",
+                  "allowMeteredSmartDownloads": true,
+                  "allowMeteredExplicitDownloads": true
+                },
+                "cachedSongs": [
+                  {
+                    "songId": "Aonsoku",
+                    "sizeBytes": "Aonsoku",
+                    "lastAccessedAtMs": "Aonsoku",
+                    "priority": "smart"
+                  }
+                ]
+              },
+              {
                 "downloads": [
                   {
                     "songId": "Aonsoku",
@@ -33072,6 +36177,36 @@
                   "maxCacheBytes": "Aonsoku",
                   "allowMeteredSmartDownloads": false,
                   "allowMeteredExplicitDownloads": true
+                }
+              },
+              {
+                "downloads": [],
+                "cachedCount": 4294967297,
+                "totalCachedBytes": "Aonsoku",
+                "freeDiskBytes": null,
+                "online": true,
+                "metered": true,
+                "policy": {
+                  "maxCacheBytes": "Aonsoku",
+                  "allowMeteredSmartDownloads": true,
+                  "allowMeteredExplicitDownloads": true
+                },
+                "progress": {}
+              },
+              {
+                "downloads": [],
+                "cachedCount": 4294967297,
+                "totalCachedBytes": "Aonsoku",
+                "freeDiskBytes": null,
+                "online": true,
+                "metered": true,
+                "policy": {
+                  "maxCacheBytes": "Aonsoku",
+                  "allowMeteredSmartDownloads": true,
+                  "allowMeteredExplicitDownloads": true
+                },
+                "progress": {
+                  "sample": 1.25
                 }
               }
             ],
@@ -35083,6 +38218,42 @@
             ]
           },
           {
+            "tag": "Playback.clear",
+            "stream": false,
+            "payload": [
+              null
+            ],
+            "success": [
+              null
+            ],
+            "error": [
+              {
+                "_tag": "PlaybackError",
+                "kind": "cancelled"
+              },
+              {
+                "_tag": "PlaybackError",
+                "kind": "invalidInput"
+              },
+              {
+                "_tag": "PlaybackError",
+                "kind": "network"
+              },
+              {
+                "_tag": "PlaybackError",
+                "kind": "notSignedIn"
+              },
+              {
+                "_tag": "PlaybackError",
+                "kind": "player"
+              },
+              {
+                "_tag": "PlaybackError",
+                "kind": "storage"
+              }
+            ]
+          },
+          {
             "tag": "Playback.clearSleepTimer",
             "stream": false,
             "payload": [
@@ -36059,6 +39230,2005 @@
                 "sourceMode": "localFile",
                 "errorMessage": null
               }
+            ],
+            "error": [
+              {
+                "_tag": "PlaybackError",
+                "kind": "cancelled"
+              },
+              {
+                "_tag": "PlaybackError",
+                "kind": "invalidInput"
+              },
+              {
+                "_tag": "PlaybackError",
+                "kind": "network"
+              },
+              {
+                "_tag": "PlaybackError",
+                "kind": "notSignedIn"
+              },
+              {
+                "_tag": "PlaybackError",
+                "kind": "player"
+              },
+              {
+                "_tag": "PlaybackError",
+                "kind": "storage"
+              }
+            ]
+          },
+          {
+            "tag": "Playback.importLegacyQueue",
+            "stream": false,
+            "payload": [
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [
+                      {
+                        "id": "Aonsoku",
+                        "title": "Aonsoku",
+                        "artist": "Aonsoku",
+                        "album": "Aonsoku",
+                        "duration": 1.25,
+                        "streamUrl": "Aonsoku"
+                      }
+                    ],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [
+                      {
+                        "id": "Aonsoku",
+                        "title": "Aonsoku",
+                        "artist": "Aonsoku",
+                        "album": "Aonsoku",
+                        "albumId": "Aonsoku",
+                        "duration": 1.25,
+                        "streamUrl": "Aonsoku"
+                      }
+                    ],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [
+                      {
+                        "id": "Aonsoku",
+                        "title": "Aonsoku",
+                        "artist": "Aonsoku",
+                        "artistId": "Aonsoku",
+                        "album": "Aonsoku",
+                        "duration": 1.25,
+                        "streamUrl": "Aonsoku"
+                      }
+                    ],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [
+                      {
+                        "id": "Aonsoku",
+                        "title": "Aonsoku",
+                        "artist": "Aonsoku",
+                        "album": "Aonsoku",
+                        "duration": 1.25,
+                        "streamUrl": "Aonsoku",
+                        "cachedFileUri": "Aonsoku"
+                      }
+                    ],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [
+                      {
+                        "id": "Aonsoku",
+                        "title": "Aonsoku",
+                        "artist": "Aonsoku",
+                        "album": "Aonsoku",
+                        "duration": 1.25,
+                        "coverArtId": "Aonsoku",
+                        "streamUrl": "Aonsoku"
+                      }
+                    ],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [
+                      {
+                        "id": "Aonsoku",
+                        "title": "Aonsoku",
+                        "artist": "Aonsoku",
+                        "album": "Aonsoku",
+                        "duration": 1.25,
+                        "streamUrl": "Aonsoku",
+                        "extraJson": "Aonsoku"
+                      }
+                    ],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [
+                      {
+                        "id": "Aonsoku",
+                        "title": "Aonsoku",
+                        "artist": "Aonsoku",
+                        "album": "Aonsoku",
+                        "duration": 1.25,
+                        "streamUrl": "Aonsoku",
+                        "replayGain": {}
+                      }
+                    ],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [
+                      {
+                        "id": "Aonsoku",
+                        "title": "Aonsoku",
+                        "artist": "Aonsoku",
+                        "album": "Aonsoku",
+                        "duration": 1.25,
+                        "streamUrl": "Aonsoku",
+                        "replayGain": {
+                          "albumGain": 1.25
+                        }
+                      }
+                    ],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [
+                      {
+                        "id": "Aonsoku",
+                        "title": "Aonsoku",
+                        "artist": "Aonsoku",
+                        "album": "Aonsoku",
+                        "duration": 1.25,
+                        "streamUrl": "Aonsoku",
+                        "replayGain": {
+                          "albumPeak": 1.25
+                        }
+                      }
+                    ],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [
+                      {
+                        "id": "Aonsoku",
+                        "title": "Aonsoku",
+                        "artist": "Aonsoku",
+                        "album": "Aonsoku",
+                        "duration": 1.25,
+                        "streamUrl": "Aonsoku",
+                        "replayGain": {
+                          "trackGain": 1.25
+                        }
+                      }
+                    ],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [
+                      {
+                        "id": "Aonsoku",
+                        "title": "Aonsoku",
+                        "artist": "Aonsoku",
+                        "album": "Aonsoku",
+                        "duration": 1.25,
+                        "streamUrl": "Aonsoku",
+                        "replayGain": {
+                          "trackPeak": 1.25
+                        }
+                      }
+                    ],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": {
+                      "_tag": "album",
+                      "id": "Aonsoku"
+                    },
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": {
+                      "_tag": "playlist",
+                      "id": "Aonsoku"
+                    },
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": {
+                      "_tag": "radio",
+                      "id": "Aonsoku"
+                    },
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": {
+                      "_tag": "artist",
+                      "id": "Aonsoku"
+                    },
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": {
+                      "_tag": "genre",
+                      "id": "Aonsoku"
+                    },
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": "Aonsoku"
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": false,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": false,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "off"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "one"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku"
+                    }
+                  ],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "albumId": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku"
+                    }
+                  ],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "artistId": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku"
+                    }
+                  ],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "cachedFileUri": "Aonsoku"
+                    }
+                  ],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "coverArtId": "Aonsoku",
+                      "streamUrl": "Aonsoku"
+                    }
+                  ],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "extraJson": "Aonsoku"
+                    }
+                  ],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {}
+                    }
+                  ],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {
+                        "albumGain": 1.25
+                      }
+                    }
+                  ],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {
+                        "albumPeak": 1.25
+                      }
+                    }
+                  ],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {
+                        "trackGain": 1.25
+                      }
+                    }
+                  ],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {
+                        "trackPeak": 1.25
+                      }
+                    }
+                  ],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku"
+                    }
+                  ],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "albumId": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku"
+                    }
+                  ],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "artistId": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku"
+                    }
+                  ],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "cachedFileUri": "Aonsoku"
+                    }
+                  ],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "coverArtId": "Aonsoku",
+                      "streamUrl": "Aonsoku"
+                    }
+                  ],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "extraJson": "Aonsoku"
+                    }
+                  ],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {}
+                    }
+                  ],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {
+                        "albumGain": 1.25
+                      }
+                    }
+                  ],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {
+                        "albumPeak": 1.25
+                      }
+                    }
+                  ],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {
+                        "trackGain": 1.25
+                      }
+                    }
+                  ],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {
+                        "trackPeak": 1.25
+                      }
+                    }
+                  ],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku"
+                    }
+                  ],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "albumId": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku"
+                    }
+                  ],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "artistId": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku"
+                    }
+                  ],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "cachedFileUri": "Aonsoku"
+                    }
+                  ],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "coverArtId": "Aonsoku",
+                      "streamUrl": "Aonsoku"
+                    }
+                  ],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "extraJson": "Aonsoku"
+                    }
+                  ],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {}
+                    }
+                  ],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {
+                        "albumGain": 1.25
+                      }
+                    }
+                  ],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {
+                        "albumPeak": 1.25
+                      }
+                    }
+                  ],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {
+                        "trackGain": 1.25
+                      }
+                    }
+                  ],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {
+                        "trackPeak": 1.25
+                      }
+                    }
+                  ],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [
+                    "Aonsoku"
+                  ],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [
+                    "Aonsoku"
+                  ],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku"
+                    }
+                  ],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "albumId": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku"
+                    }
+                  ],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "artistId": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku"
+                    }
+                  ],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "cachedFileUri": "Aonsoku"
+                    }
+                  ],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "coverArtId": "Aonsoku",
+                      "streamUrl": "Aonsoku"
+                    }
+                  ],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "extraJson": "Aonsoku"
+                    }
+                  ],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {}
+                    }
+                  ],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {
+                        "albumGain": 1.25
+                      }
+                    }
+                  ],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {
+                        "albumPeak": 1.25
+                      }
+                    }
+                  ],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {
+                        "trackGain": 1.25
+                      }
+                    }
+                  ],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              },
+              {
+                "queue": {
+                  "contextQueue": {
+                    "songs": [],
+                    "currentIndex": 4294967297,
+                    "sourceId": null,
+                    "sourceName": null
+                  },
+                  "userQueue": [
+                    {
+                      "id": "Aonsoku",
+                      "title": "Aonsoku",
+                      "artist": "Aonsoku",
+                      "album": "Aonsoku",
+                      "duration": 1.25,
+                      "streamUrl": "Aonsoku",
+                      "replayGain": {
+                        "trackPeak": 1.25
+                      }
+                    }
+                  ],
+                  "originalContextSongs": [],
+                  "originalUserSongs": [],
+                  "shuffleHistory": [],
+                  "shuffleStartHistory": [],
+                  "playedUserQueueHistory": [],
+                  "isInUserQueue": true,
+                  "isShuffleActive": true,
+                  "loopState": "all"
+                },
+                "positionSec": 1.25
+              }
+            ],
+            "success": [
+              null
             ],
             "error": [
               {

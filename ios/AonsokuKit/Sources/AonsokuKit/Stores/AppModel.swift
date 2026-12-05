@@ -172,6 +172,15 @@ public final class AppModel {
             downloads: downloads
         )
 
+        player.corePlayback = session.afterCoreStartup(services.corePlayback)
+        player.coreQueue = session.afterCoreStartup(services.coreQueue)
+        if services.usesCore, services.audio.usesCorePlayback { services.audio.corePlayerStore = player }
+        downloads.coreOffline = session.afterCoreStartup(services.coreOffline)
+        coordination.coreCoordination = session.afterCoreStartup(services.coreCoordination)
+        coordination.corePlayback = session.afterCoreStartup(services.corePlayback)
+        coordination.coreSession = session.afterCoreStartup(services.coreSession)
+        coordination.player = player
+        coordination.preferences = services.usesCore ? services.preferences : nil
         favorites.repository = services.usesCore ? repository : nil
         favorites.toasts = toasts
         downloads.favorites = favorites
@@ -442,6 +451,7 @@ public final class AppModel {
         smartDownloadsGeneration &+= 1
         smartDownloadsNeedFavoritesReload = false
         smartDownloadsReady = false
+        if services.usesCore { player.stopCoreObservation() }
         player.clearAll()
         downloads.stop()
         sync.stop()
@@ -539,6 +549,13 @@ public final class AppModel {
 
     private func restoreCoreAccount() {
         let owner = libraryOwner()
+        if services.audio.usesCorePlayback, let owner, let account = session.account,
+           owner.isSameAccount(as: .init(account: account)) {
+            coordination.importLegacyConfig = { [services] account in
+                guard account == owner.coreAccount else { return nil }
+                return try await services.importLegacyCoordination(for: account)
+            }
+        }
         let pending = session.account.flatMap {
             restoredPendingRequest(for: .init(account: $0), owner: owner)
         }
@@ -865,6 +882,9 @@ public final class AppModel {
     }
 
     private func applyReplayGain(_ replayGain: ReplayGainSettings) {
+        if services.usesCore, isActive {
+            player.setCoreReplayGain(replayGain)
+        }
         services.audio.setReplayGain(
             replayGain.enabled
                 ? AudioReplayGainConfig(

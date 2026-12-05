@@ -40545,6 +40545,7 @@ var CoordinationEvent = Schema_exports.Union([
 // src/coordination/coordination-service.ts
 var CoordinationConnectInput = Schema_exports.Struct({
   serverUrl: Schema_exports.String,
+  identityUrl: Schema_exports.optional(Schema_exports.String),
   deviceName: Schema_exports.String,
   platform: Schema_exports.String,
   clientVersion: Schema_exports.optional(Schema_exports.String),
@@ -40720,6 +40721,13 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure, se
     const emit = (event) => PubSub_exports.publish(events, event);
     let worker;
     let endpoint;
+    let activeConfig;
+    const registrationKey = (config) => {
+      const { primaryServerUrl, username } = credentials.account;
+      const identity2 = config.identityUrl ?? primaryServerUrl;
+      const scope3 = identity2 === primaryServerUrl ? [config.serverUrl, primaryServerUrl, username] : [config.serverUrl, primaryServerUrl, username, identity2];
+      return `coordination.registration.v1:${JSON.stringify(scope3)}`;
+    };
     let connection;
     let ready = false;
     let lastSeq = 0;
@@ -40742,18 +40750,18 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure, se
       accountScope,
       Deferred_exports.succeed(closed, void 0)
     );
-    function post(server, path, body, schema2, accessToken) {
+    function post(server, path, body, schema2, accessToken, method = "POST") {
       return Effect_exports.gen(function* () {
         const result4 = yield* transportResult(
           http.httpRequest({
             url: server + path,
-            method: "POST",
-            idempotent: false,
+            method,
+            idempotent: method === "GET",
             headers: {
               "Content-Type": "application/json",
               ...accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
             },
-            body: JSON.stringify(body),
+            body: body === null ? null : JSON.stringify(body),
             timeoutMs: 1e4
           })
         );
@@ -40763,7 +40771,7 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure, se
             code === "device_revoked" ? code : result4.status === 401 ? "authentication_failed" : code ?? "internal"
           );
         }
-        const decoded = decode5(schema2, result4.body);
+        const decoded = decode5(schema2, result4.body || "{}");
         return decoded === void 0 ? yield* failure("bad_message") : decoded;
       });
     }
@@ -40783,7 +40791,7 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure, se
       return Effect_exports.gen(function* () {
         const { account, authType, secret } = credentials;
         const identity2 = {
-          identityUrl: account.primaryServerUrl,
+          identityUrl: config.identityUrl ?? account.primaryServerUrl,
           username: account.username
         };
         const { challengeId } = yield* post(
@@ -41344,8 +41352,7 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure, se
     }
     function run4(config) {
       return Effect_exports.gen(function* () {
-        const { primaryServerUrl, username } = credentials.account;
-        const key5 = `coordination.registration.v1:${JSON.stringify([config.serverUrl, primaryServerUrl, username])}`;
+        const key5 = registrationKey(config);
         let step = yield* Schedule_exports.toStep(backoff);
         while (true) {
           const welcomed = yield* Deferred_exports.make();
@@ -41384,20 +41391,59 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure, se
         }
       });
     }
+    function manage(path, method, body, schema2) {
+      return Effect_exports.gen(function* () {
+        const config = activeConfig;
+        if (!config || !current().deviceId) return yield* failure("not_connected");
+        const key5 = registrationKey(config);
+        const stored = yield* storageResult(secure.get(key5));
+        const registration = stored === null ? void 0 : decode5(Registration, stored);
+        if (!registration) return yield* failure("not_connected");
+        return yield* post(config.serverUrl, path, body, schema2, registration.accessToken, method);
+      });
+    }
+    const refreshDevices = manage("/v1/devices", "GET", null, Schema_exports.Array(CoordinationDevice)).pipe(
+      Effect_exports.flatMap((devices) => mutations.withPermit(update3({ devices })))
+    );
+    const empty17 = Schema_exports.Struct({});
+    const forgetDevice = Effect_exports.gen(function* () {
+      if (worker) yield* Fiber_exports.interrupt(worker);
+      worker = void 0;
+      if (activeConfig) yield* storageResult(secure.delete(registrationKey(activeConfig)));
+      yield* SubscriptionRef_exports.set(state, initialState);
+    });
+    function devicePath(id2) {
+      return "/v1/devices/" + encodeURIComponent(id2);
+    }
     return {
       closed,
       getState: SubscriptionRef_exports.get(state),
+      controlDevice: (targetDeviceId) => mutations.withPermit(
+        targetDeviceId === null ? send("control_session_end") : send("control_session_begin", { targetDeviceId })
+      ),
+      refreshDevices: lifecycle.withPermit(refreshDevices),
+      renameDevice: (id2, name) => lifecycle.withPermit(
+        manage(devicePath(id2), "PATCH", { name }, CoordinationDevice).pipe(Effect_exports.andThen(refreshDevices))
+      ),
+      revokeDevice: (id2) => lifecycle.withPermit(Effect_exports.suspend(
+        () => manage(devicePath(id2), "DELETE", null, empty17).pipe(Effect_exports.andThen(
+          id2 === current().deviceId ? forgetDevice : refreshDevices
+        ))
+      )),
+      forgetDevice: lifecycle.withPermit(forgetDevice),
+      deleteAccount: lifecycle.withPermit(manage("/v1/account", "DELETE", null, empty17).pipe(Effect_exports.andThen(forgetDevice))),
       watchState: SubscriptionRef_exports.changes(state),
       watchEvents: Stream_exports.fromPubSub(events),
       connect: (input) => lifecycle.withPermit(
         Effect_exports.gen(function* () {
           const serverUrl = normalizeServerUrl(input.serverUrl);
-          if (!serverUrl || /[?#]/.test(input.serverUrl))
+          const identityUrl = input.identityUrl === void 0 ? void 0 : normalizeServerUrl(input.identityUrl);
+          if (!serverUrl || /[?#]/.test(input.serverUrl) || input.identityUrl !== void 0 && !identityUrl)
             return yield* failure("invalid_identity");
           if (worker) yield* Fiber_exports.interrupt(worker);
           yield* mutations.withPermit(
             Effect_exports.gen(function* () {
-              if (serverUrl !== endpoint) {
+              if (serverUrl !== endpoint || identityUrl !== activeConfig?.identityUrl) {
                 endpoint = serverUrl;
                 pendingCommands.clear();
                 commandResults.clear();
@@ -41413,8 +41459,9 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure, se
               });
             })
           );
+          activeConfig = { ...input, serverUrl, ...identityUrl && { identityUrl } };
           worker = yield* Effect_exports.forkIn(
-            run4({ ...input, serverUrl }),
+            run4(activeConfig),
             accountScope
           );
         })
@@ -41612,6 +41659,12 @@ var makeCoordinationService = (setEpisodeOwnership) => Effect_exports.gen(functi
   }
   return {
     getState: withRuntime((runtime) => runtime.getState),
+    controlDevice: (targetDeviceId) => withRuntime((runtime) => runtime.controlDevice(targetDeviceId)),
+    refreshDevices: withRuntime((runtime) => runtime.refreshDevices),
+    renameDevice: (id2, name) => withRuntime((runtime) => runtime.renameDevice(id2, name)),
+    revokeDevice: (id2) => withRuntime((runtime) => runtime.revokeDevice(id2)),
+    forgetDevice: withRuntime((runtime) => runtime.forgetDevice),
+    deleteAccount: withRuntime((runtime) => runtime.deleteAccount),
     watchState: watch((runtime) => runtime.watchState),
     watchEvents: watch((runtime) => runtime.watchEvents),
     connect: (input) => withRuntime((runtime) => runtime.connect(input)),
@@ -41650,6 +41703,12 @@ var CoordinationRpcs = RpcGroup_exports.make(
     error
   }),
   Rpc_exports.make("Coordination.disconnect", { error }),
+  Rpc_exports.make("Coordination.controlDevice", { payload: { targetDeviceId: Schema_exports.NullOr(Schema_exports.String) }, error }),
+  Rpc_exports.make("Coordination.refreshDevices", { error }),
+  Rpc_exports.make("Coordination.renameDevice", { payload: { deviceId: Schema_exports.String, name: Schema_exports.String }, error }),
+  Rpc_exports.make("Coordination.revokeDevice", { payload: { deviceId: Schema_exports.String }, error }),
+  Rpc_exports.make("Coordination.forgetDevice", { error }),
+  Rpc_exports.make("Coordination.deleteAccount", { error }),
   Rpc_exports.make("Coordination.getState", { success: CoordinationState, error }),
   Rpc_exports.make("Coordination.watchState", {
     success: CoordinationState,
@@ -41704,6 +41763,12 @@ var CoordinationRpcHandlers = CoordinationRpcs.toLayer(
     return {
       "Coordination.connect": coordination.connect,
       "Coordination.disconnect": () => coordination.disconnect,
+      "Coordination.controlDevice": ({ targetDeviceId }) => coordination.controlDevice(targetDeviceId),
+      "Coordination.refreshDevices": () => coordination.refreshDevices,
+      "Coordination.renameDevice": ({ deviceId, name }) => coordination.renameDevice(deviceId, name),
+      "Coordination.revokeDevice": ({ deviceId }) => coordination.revokeDevice(deviceId),
+      "Coordination.forgetDevice": () => coordination.forgetDevice,
+      "Coordination.deleteAccount": () => coordination.deleteAccount,
       "Coordination.getState": () => coordination.getState,
       "Coordination.watchState": () => coordination.watchState,
       "Coordination.watchEvents": () => coordination.watchEvents,
@@ -47685,7 +47750,14 @@ var OfflineStateSnapshot = Schema_exports.Struct({
   freeDiskBytes: Schema_exports.NullOr(Schema_exports.String),
   online: Schema_exports.Boolean,
   metered: Schema_exports.Boolean,
-  policy: OfflinePolicy
+  policy: OfflinePolicy,
+  cachedSongs: Schema_exports.optional(Schema_exports.Array(Schema_exports.Struct({
+    songId: Schema_exports.String,
+    sizeBytes: Schema_exports.String,
+    lastAccessedAtMs: Schema_exports.String,
+    priority: DownloadPriority
+  }))),
+  progress: Schema_exports.optional(Schema_exports.Record(Schema_exports.String, Schema_exports.Finite))
 });
 
 // src/offline/migrations.ts
@@ -47947,12 +48019,20 @@ function makeAccountOffline(scope3, owner, subsonic, sql, fs, http, lifecycle) {
     let freeDiskBytes = null;
     const transfers = /* @__PURE__ */ new Map();
     const leases = /* @__PURE__ */ new Map();
+    const progress2 = /* @__PURE__ */ new Map();
     const gate = yield* Semaphore_exports.make(1);
     const locked = (effect2) => gate.withPermit(Effect_exports.uninterruptible(effect2));
     const totalCachedBytes = () => [...cached3.values()].reduce((total, file2) => total + BigInt(file2.sizeBytes), 0n);
     const snapshot2 = () => ({
       downloads: [...downloads.values()],
       cachedCount: cached3.size,
+      cachedSongs: [...cached3.values()].map(({ songId, sizeBytes, lastAccessedAtMs, pinned }) => ({
+        songId,
+        sizeBytes,
+        lastAccessedAtMs,
+        priority: downloads.get(songId)?.priority ?? (pinned ? "explicit" : "lru")
+      })),
+      progress: Object.fromEntries(progress2),
       totalCachedBytes: String(totalCachedBytes()),
       freeDiskBytes,
       online,
@@ -48105,6 +48185,15 @@ function makeAccountOffline(scope3, owner, subsonic, sql, fs, http, lifecycle) {
           },
           destPath: staging
         }).pipe(
+          Stream_exports.tap((event) => {
+            if (event._tag !== "progress" || event.totalBytes == null || event.totalBytes <= 0) return Effect_exports.void;
+            const fraction = Math.floor(Math.min(1, event.bytesReceived / event.totalBytes) * 100) / 100;
+            return locked(Effect_exports.suspend(() => {
+              if (transfers.get(entry.songId)?.stopReason || progress2.get(entry.songId) === fraction) return Effect_exports.void;
+              progress2.set(entry.songId, fraction);
+              return publish2;
+            }));
+          }),
           Stream_exports.runFold(() => null, (mime, event) => event._tag === "completed" && event.path === staging ? event.mimeType : mime),
           Effect_exports.mapError(({ kind }) => kind === "cancelled" ? cancelled : new OfflineError({ kind: "network" }))
         );
@@ -48156,6 +48245,7 @@ function makeAccountOffline(scope3, owner, subsonic, sql, fs, http, lifecycle) {
         ));
         yield* locked(Effect_exports.gen(function* () {
           transfers.delete(songId);
+          progress2.delete(songId);
           const current = downloads.get(songId);
           if (scope3.state._tag === "Closed") return;
           if (current && current.status !== "completed" && result4._tag === "Failure") {
@@ -48650,6 +48740,9 @@ function playbackPersistence(sql, owner) {
       }
       return record3;
     })))),
+    clear: playbackStorage(Effect_exports.asVoid(sql.execute(
+      statement(`DELETE FROM playback_persisted_state WHERE ${playbackAccountKey}`, ...key5)
+    ))),
     save: (record3) => {
       const json3 = JSON.stringify({
         ...record3,
@@ -49046,7 +49139,7 @@ var makePlayback = Effect_exports.gen(function* () {
             title: song3.title,
             artist: song3.artist,
             album: song3.album,
-            artworkUrl: null,
+            artworkUrl: song3.coverArtId ? `aonsoku-media://getCoverArt?id=${encodeURIComponent(song3.coverArtId)}&size=800` : null,
             durationSec: current.durationSec,
             positionSec: yield* position,
             playbackRate: active ? current.clockAnchor?.rate ?? 1 : 0,
@@ -49661,6 +49754,14 @@ var makePlayback = Effect_exports.gen(function* () {
         previous: locked(previous),
         playAtIndex: (options) => locked(playAtIndex(options)),
         stop: locked(stop),
+        clear: locked(Effect_exports.gen(function* () {
+          yield* stop;
+          yield* queue.clear;
+          yield* persistence.clear;
+          sessionId = playbackId();
+          generation = void 0;
+          dirtySinceMs = null;
+        })),
         setVolume: (value3) => locked(Effect_exports.gen(function* () {
           if (!Number.isFinite(value3)) return yield* invalidInput;
           const volume = clampLinearGain(value3);
@@ -49691,6 +49792,14 @@ var makePlayback = Effect_exports.gen(function* () {
             yield* applyGain(volume, replayGain, null);
           }
           return current;
+        })),
+        importLegacyQueue: (saved, positionSec) => locked(Effect_exports.gen(function* () {
+          if (current.currentSong || (yield* persistence.restore)) return;
+          const { state: restored } = yield* queue.restoreState(saved).pipe(Effect_exports.mapError(() => invalidInput));
+          const song3 = currentSongOf(restored);
+          if (!song3) return yield* invalidInput;
+          yield* load(song3, positionSec, false);
+          yield* persist(true);
         })),
         exportHandoffSnapshot: locked(Effect_exports.gen(function* () {
           if (!current.currentSong || !episode || episode.ownership === "preparing") return null;
@@ -49782,11 +49891,13 @@ var makePlayback = Effect_exports.gen(function* () {
     previous: withAccount((account) => account.previous),
     playAtIndex: (options) => withAccount((account) => account.playAtIndex(options)),
     stop: withAccount((account) => account.stop),
+    clear: withAccount((account) => account.clear),
     setVolume: (volume) => withAccount((account) => account.setVolume(volume)),
     setReplayGainConfig: (settings) => withAccount((account) => account.setReplayGainConfig(settings)),
     setSleepTimer: (input) => withAccount((account) => account.setSleepTimer(input)),
     clearSleepTimer: withAccount((account) => account.clearSleepTimer),
     restorePersistedState: withAccount((account) => account.restorePersistedState),
+    importLegacyQueue: (saved, positionSec) => withAccount((account) => account.importLegacyQueue(saved, positionSec)),
     exportHandoffSnapshot: withAccount((account) => account.exportHandoffSnapshot),
     applyHandoffSnapshot: (snapshot2, songs, prepare) => withAccount((account) => account.applyHandoffSnapshot(snapshot2, songs, prepare)),
     applyCommittedHandoffSnapshot: (input) => withAccount((account) => account.applyCommittedHandoffSnapshot(input)),
@@ -49817,11 +49928,16 @@ var PlaybackRpcs = RpcGroup_exports.make(
     }
   }),
   Rpc_exports.make("Playback.stop", error4),
+  Rpc_exports.make("Playback.clear", error4),
   Rpc_exports.make("Playback.setVolume", { ...error4, payload: { volume: Schema_exports.Finite } }),
   Rpc_exports.make("Playback.setReplayGainConfig", { ...error4, payload: ReplayGainSettings }),
   Rpc_exports.make("Playback.setSleepTimer", { ...error4, payload: { timer: SleepTimerInput } }),
   Rpc_exports.make("Playback.clearSleepTimer", error4),
   Rpc_exports.make("Playback.restorePersistedState", { ...error4, success: PlaybackState }),
+  Rpc_exports.make("Playback.importLegacyQueue", {
+    ...error4,
+    payload: { queue: HandoffQueueState, positionSec: Schema_exports.Finite }
+  }),
   Rpc_exports.make("Playback.exportHandoffSnapshot", { ...error4, success: Schema_exports.NullOr(PlaybackSnapshot) }),
   Rpc_exports.make("Playback.applyHandoffSnapshot", {
     ...error4,
@@ -49849,11 +49965,13 @@ var PlaybackRpcHandlers = PlaybackRpcs.toLayer(Effect_exports.gen(function* () {
     "Playback.previous": () => playback.previous,
     "Playback.playAtIndex": (options) => playback.playAtIndex(options),
     "Playback.stop": () => playback.stop,
+    "Playback.clear": () => playback.clear,
     "Playback.setVolume": ({ volume }) => playback.setVolume(volume),
     "Playback.setReplayGainConfig": (settings) => playback.setReplayGainConfig(settings),
     "Playback.setSleepTimer": ({ timer }) => playback.setSleepTimer(timer),
     "Playback.clearSleepTimer": () => playback.clearSleepTimer,
     "Playback.restorePersistedState": () => playback.restorePersistedState,
+    "Playback.importLegacyQueue": ({ queue, positionSec }) => playback.importLegacyQueue(queue, positionSec),
     "Playback.exportHandoffSnapshot": () => playback.exportHandoffSnapshot,
     "Playback.applyHandoffSnapshot": ({ snapshot: snapshot2, songs, prepare }) => playback.applyHandoffSnapshot(snapshot2, songs, prepare),
     "Playback.applyCommittedHandoffSnapshot": playback.applyCommittedHandoffSnapshot
@@ -50136,6 +50254,9 @@ var contract_default = {
       OfflineErrorKind,
       OfflinePolicy,
       OfflineStateSnapshot,
+      QueueAddToUserQueueSuccessStateContextQueue: QueueContextState,
+      QueueAddToUserQueueSuccessStateLoopState: LoopState,
+      QueueExportHandoffStateSuccess: HandoffQueueState,
       QueueSong,
       QueueSongReplayGain,
       QueueSourceId,

@@ -60,7 +60,11 @@ public struct HostAudioPlayerAdapter: HostAudioPlayerService {
     }
 
     func shutdown() async {
-        await (backend as? PlatformCoreAudioPlayer)?.shutdown()
+        if let executor = backend as? PlatformCoreAudioPlayer {
+            await executor.shutdown()
+        } else if let executor = backend as? AudioServiceCoreBackend {
+            await executor.shutdown()
+        }
     }
 }
 
@@ -69,7 +73,9 @@ public struct HostAudioPlayerAdapter: HostAudioPlayerService {
 @MainActor
 final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     private lazy var player = AVPlayer()
-    private lazy var session = PlatformAudio.makeSession()
+    private lazy var session = injectedSession ?? PlatformAudio.makeSession()
+    private let injectedSession: (any PlaybackAudioSession)?
+    private weak var audio: AudioService?
     private let requiresTailscale: @Sendable (URL) -> Bool
     private var playerObserver: NSKeyValueObservation?
     private var itemObserver: NSKeyValueObservation?
@@ -83,6 +89,13 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
 
     nonisolated init(requiresTailscale: @escaping @Sendable (URL) -> Bool = { TailscaleRouting.shared.requiresTailscale($0) }) {
         self.requiresTailscale = requiresTailscale
+        injectedSession = nil
+    }
+
+    init(audio: AudioService, session: any PlaybackAudioSession) {
+        self.audio = audio
+        injectedSession = session
+        requiresTailscale = { TailscaleRouting.shared.requiresTailscale($0) }
     }
 
     func load(_ request: HostAudioLoadRequest) async throws {
@@ -266,6 +279,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     }
 
     func makeItem(_ source: HostAudioSource) throws -> AVPlayerItem {
+        if let audio { return try audio.corePlayerItem(source) }
         // Subsonic authenticates through the signed URL.
         guard source.headers.isEmpty else { throw CoreHostFailure(.other) }
         if source.urlOrPath.hasPrefix("/") {
@@ -276,4 +290,29 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         if requiresTailscale(url), let item = StreamingResourceLoader.makePlayerItem(for: url) { return item }
         return AVPlayerItem(url: url)
     }
+}
+
+/// Creates the AudioService-backed executor on its first host call.
+@MainActor
+final class AudioServiceCoreBackend: CoreAudioPlayerBackend {
+    private let audio: AudioService
+    private lazy var executor = audio.corePlayerBackend()
+    private var used = false
+
+    nonisolated init(audio: AudioService) { self.audio = audio }
+
+    func load(_ request: HostAudioLoadRequest) async throws {
+        used = true
+        try await executor.load(request)
+    }
+    func preloadNext(_ request: HostAudioPreloadRequest) throws {
+        if used { try executor.preloadNext(request) }
+    }
+    func play() throws { try executor.play() }
+    func pause() { if used { executor.pause() } }
+    func seek(_ request: HostAudioSeekRequest) async throws { try await executor.seek(request) }
+    func stop() { if used { executor.stop() } }
+    func setGain(_ request: HostAudioGainRequest) { executor.setGain(request) }
+    func events() -> AsyncThrowingStream<HostAudioPlayerEvent, Error> { executor.events() }
+    func shutdown() { if used { executor.shutdown() } }
 }

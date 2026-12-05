@@ -1,7 +1,14 @@
 import AonsokuCoreGenerated
 import Foundation
 
-public actor HostWebSocketAdapter {
+public protocol CoreWebSocketBackend: Sendable {
+    func wsConnect(_ payload: HostWebSocketRequest,
+                   emit: @escaping @Sendable ([HostWebSocketEvent]) async throws -> Void) async throws
+    func wsSend(_ payload: HostWsSendPayload) async throws
+    func wsClose(_ payload: HostWsClosePayload) async throws
+}
+
+public actor HostWebSocketAdapter: CoreWebSocketBackend {
     private var sockets: [String: URLSessionWebSocketTask] = [:]
 
     public init() {}

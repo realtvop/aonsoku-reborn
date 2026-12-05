@@ -68,6 +68,7 @@ pnpm exec tsc -p tsconfig.node.json --noEmit
 pnpm exec vitest run packages/core/src packages/rpc-codegen/src/codegen.test.ts
 (cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|PlatformBoundaryTests') # macOS host with real QuickJS and loopback downloads
 (cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|LyricsStoreTests|PlatformBoundaryTests') # Apple lyrics cutover on macOS
+(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|CoordinationStoreTests|DownloadsStoreTests|PlayerStoreTests|PlatformBoundaryTests')
 (cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|SessionStoreTests|HomeStoreTests|LibraryRepositoryTests|LibrarySyncStoreTests|AppModelTests|PlatformBoundaryTests')
 # Physical iOS unified core tests. The separate test host signs the XCTest bundles.
 bash scripts/prepare-ios-device-tests.sh
@@ -246,7 +247,8 @@ Electron's `DesktopQueueEngine`
 delegates transitions to `@aonsoku/core/queue` in process and adapts effects to
 its existing delegate. Its desktop behavior preserves native event delivery,
 queue order, and renderer song snapshots in memory alongside their queue
-entries. Swift and Kotlin playback still use their native queue engines.
+entries. Apple song playback uses the Queue and Playback RPCs. Android
+playback continues to use its native queue engine.
 
 The Phase 1 lyrics slice in `packages/core/src/lyrics` resolves structured
 OpenSubsonic lyrics and text sources, applies file-level LRC offsets, and parses
@@ -286,8 +288,11 @@ core's resume intent and the next Play can request focus again.
 Callers await bridge shutdown to finish account finalizers, drain native RPC
 handlers and dispose of owned runtimes.
 Callers can inject a player backend. RPC cancellation releases the event and
-command subscriptions. Existing SwiftUI and Compose entry points use their
-native playback and download services.
+command subscriptions. The Apple stores subscribe after account admission. The AudioService-backed
+executor shares the native session, item factory, Tailscale routing and
+Now Playing artwork pipeline. Core and native radio publish through one
+system media command coordinator. Apple CarPlay uses the same song queue.
+Compose continues to use native playback and downloads.
 The playback contract carries a load generation on player requests and item
 events. A preload request with a null source clears the prepared item. Player
 error events carry a typed kind. The host event subscriptions replay current
@@ -306,7 +311,9 @@ unleased files in access order, commit replacement metadata and victim
 deletions together, then remove the quarantine. Playback leases local files
 through load and preload. Sign-out closes the scheduler and its state streams.
 An account switch with erase also deletes the previous owner's offline files
-and rows.
+and rows. The Apple DownloadsStore uses Offline state, including cache
+summaries and byte-derived progress. Native cover art, collection markers
+and imported desktop audio remain available through the Apple cache.
 
 The Phase 3 playback domain in `packages/core/src/playback` shares QueueService
 with the Queue RPCs. Playback resolves cached audio through OfflineService and
@@ -322,7 +329,8 @@ during relinquish and gives up ownership on commit. Playback records and
 scrobble delivery outcomes live in account-scoped SQLite tables and are erased
 with the owner's data. The outbox backs off individual transient failures and
 retains uncertain submissions. Restoring a record resolves its source again
-and loads it paused. Playback records omit signed URLs and platform-private
+and loads it paused. Apple imports a saved native queue and position on the
+first core restore. Playback records omit signed URLs and platform-private
 song data. `@aonsoku/core/playback-shared` supplies pure ReplayGain math to the
 Web renderer and shared gain, scrobble tracking and threshold rules, and
 playback time sanitization to Electron's native audio service. Electron
@@ -381,8 +389,12 @@ acknowledgements across socket reconnects. The Rust and Worker servers give
 relinquish its own deadline, persist the terminal commit with the ownership
 change, and notify both participants. A runtime awaiting the outcome can
 retrieve it by transaction ID after a timeout or reconnect.
-Platform playback adapters apply the commands, prepare or relinquish playback,
-and restore the previous snapshot on handoff failure.
+Apple CoordinationStore uses the core for device operations, snapshot
+publication, remote commands and handoffs. Connection settings are scoped to
+the admitted account. A saved native registration is imported for the same
+recorded account during startup. It acknowledges commands after
+playback executes and prepares or relinquishes playback before confirming a
+handoff. Platform playback adapters restore the previous snapshot on failure.
 
 ### Multi-Target Build
 

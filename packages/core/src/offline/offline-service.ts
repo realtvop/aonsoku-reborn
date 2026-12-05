@@ -123,6 +123,7 @@ function makeAccountOffline(
 
     const transfers = new Map<string, Transfer>();
     const leases = new Map<string, number>();
+    const progress = new Map<string, number>();
     const gate = yield* Semaphore.make(1);
     const locked = <A, E>(effect: Effect.Effect<A, E>) =>
       gate.withPermit(Effect.uninterruptible(effect));
@@ -132,6 +133,11 @@ function makeAccountOffline(
     const snapshot = (): OfflineStateSnapshot => ({
       downloads: [...downloads.values()],
       cachedCount: cached.size,
+      cachedSongs: [...cached.values()].map(({ songId, sizeBytes, lastAccessedAtMs, pinned }) => ({
+        songId, sizeBytes, lastAccessedAtMs,
+        priority: downloads.get(songId)?.priority ?? (pinned ? "explicit" : "lru"),
+      })),
+      progress: Object.fromEntries(progress),
       totalCachedBytes: String(totalCachedBytes()),
       freeDiskBytes,
       online,
@@ -304,6 +310,15 @@ function makeAccountOffline(
             timeoutMs: 300_000, idempotent: true },
           destPath: staging,
         }).pipe(
+          Stream.tap((event) => {
+            if (event._tag !== "progress" || event.totalBytes == null || event.totalBytes <= 0) return Effect.void;
+            const fraction = Math.floor(Math.min(1, event.bytesReceived / event.totalBytes) * 100) / 100;
+            return locked(Effect.suspend(() => {
+              if (transfers.get(entry.songId)?.stopReason || progress.get(entry.songId) === fraction) return Effect.void;
+              progress.set(entry.songId, fraction);
+              return publish;
+            }));
+          }),
           Stream.runFold((): string | null => null, (mime, event) =>
             event._tag === "completed" && event.path === staging ? event.mimeType : mime),
           Effect.mapError(({ kind }) =>
@@ -361,6 +376,7 @@ function makeAccountOffline(
 
         yield* locked(Effect.gen(function* () {
           transfers.delete(songId);
+          progress.delete(songId);
           const current = downloads.get(songId);
           if (scope.state._tag === "Closed") return;
           if (current && current.status !== "completed" && result._tag === "Failure") {

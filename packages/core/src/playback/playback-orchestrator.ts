@@ -9,7 +9,7 @@ import {
 } from "../host/index.ts";
 import { CoreSqlClient } from "../library/sql-client.ts";
 import { OfflineService } from "../offline/index.ts";
-import type { QueueActionEffect, QueueSong } from "../queue/models.ts";
+import type { HandoffQueueState, QueueActionEffect, QueueSong } from "../queue/models.ts";
 import { currentSongOf, type PlayAtIndexOptions } from "../queue/queue-engine.ts";
 import type { QueueService } from "../queue/queue-service.ts";
 import type { AccountScope } from "../session/account.ts";
@@ -135,7 +135,8 @@ const makePlayback = Effect.gen(function* () {
           const active = current.status === "playing";
           yield* ignoreFailure(media.publishNowPlaying({
             songId: song.id, title: song.title, artist: song.artist, album: song.album,
-            artworkUrl: null, durationSec: current.durationSec,
+            artworkUrl: song.coverArtId ? `aonsoku-media://getCoverArt?id=${encodeURIComponent(song.coverArtId)}&size=800` : null,
+            durationSec: current.durationSec,
             positionSec: yield* position, playbackRate: active ? current.clockAnchor?.rate ?? 1 : 0,
             isPlaying: active, canPlay: !canPlay(), canPause: canPlay(),
             canNext: yield* queue.canNextManual,
@@ -770,6 +771,14 @@ const makePlayback = Effect.gen(function* () {
         previous: locked(previous),
         playAtIndex: (options: PlayAtIndexOptions) => locked(playAtIndex(options)),
         stop: locked(stop),
+        clear: locked(Effect.gen(function* () {
+          yield* stop;
+          yield* queue.clear;
+          yield* persistence.clear;
+          sessionId = playbackId();
+          generation = undefined;
+          dirtySinceMs = null;
+        })),
         setVolume: (value: number) => locked(Effect.gen(function* () {
           if (!Number.isFinite(value)) return yield* invalidInput;
           const volume = clampLinearGain(value);
@@ -800,6 +809,14 @@ const makePlayback = Effect.gen(function* () {
             yield* applyGain(volume, replayGain, null);
           }
           return current;
+        })),
+        importLegacyQueue: (saved: HandoffQueueState, positionSec: number) => locked(Effect.gen(function* () {
+          if (current.currentSong || (yield* persistence.restore)) return;
+          const { state: restored } = yield* queue.restoreState(saved).pipe(Effect.mapError(() => invalidInput));
+          const song = currentSongOf(restored);
+          if (!song) return yield* invalidInput;
+          yield* load(song, positionSec, false);
+          yield* persist(true);
         })),
         exportHandoffSnapshot: locked(Effect.gen(function* () {
           if (!current.currentSong || !episode || episode.ownership === "preparing") return null;
@@ -896,11 +913,14 @@ const makePlayback = Effect.gen(function* () {
     previous: withAccount((account) => account.previous),
     playAtIndex: (options: PlayAtIndexOptions) => withAccount((account) => account.playAtIndex(options)),
     stop: withAccount((account) => account.stop),
+    clear: withAccount((account) => account.clear),
     setVolume: (volume: number) => withAccount((account) => account.setVolume(volume)),
     setReplayGainConfig: (settings: ReplayGainSettings) => withAccount((account) => account.setReplayGainConfig(settings)),
     setSleepTimer: (input: SleepTimerInput) => withAccount((account) => account.setSleepTimer(input)),
     clearSleepTimer: withAccount((account) => account.clearSleepTimer),
     restorePersistedState: withAccount((account) => account.restorePersistedState),
+    importLegacyQueue: (saved: HandoffQueueState, positionSec: number) =>
+      withAccount((account) => account.importLegacyQueue(saved, positionSec)),
     exportHandoffSnapshot: withAccount((account) => account.exportHandoffSnapshot),
     applyHandoffSnapshot: (snapshot: PlaybackSnapshot, songs: readonly QueueSong[], prepare?: boolean) =>
       withAccount((account) => account.applyHandoffSnapshot(snapshot, songs, prepare)),

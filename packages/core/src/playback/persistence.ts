@@ -74,6 +74,9 @@ export function playbackPersistence(sql: CoreSqlClient["Service"], owner: Accoun
       }
       return record;
     })))),
+    clear: playbackStorage(Effect.asVoid(sql.execute(
+      statement(`DELETE FROM playback_persisted_state WHERE ${playbackAccountKey}`, ...key),
+    ))),
     save: (record: PlaybackPersistRecord) => {
       const json = JSON.stringify({
         ...record,
