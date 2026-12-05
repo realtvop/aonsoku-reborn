@@ -16,8 +16,10 @@ public final class CoreRuntimeBridge: Sendable {
     private let hostServer: HostRpcServer
     private let engine: QuickJSHost
 
-    public convenience init(lyrics: any HostLyricsService) throws {
-        try self.init(host: NativeCoreHost.production(lyrics: lyrics))
+    public convenience init(
+        lyrics: any HostLyricsService, audioBackend: (any CoreAudioPlayerBackend)? = nil
+    ) throws {
+        try self.init(host: NativeCoreHost.production(lyrics: lyrics, audioBackend: audioBackend))
     }
 
     public init(host: (any HostServices)? = nil) throws {
@@ -31,9 +33,11 @@ public final class CoreRuntimeBridge: Sendable {
         let engine = try QuickJSHost()
         let server = HostRpcServer(transport: engine)
         let ports = UnconfiguredPhase3Ports()
+        let native = host as? NativeCoreHost
         HostRpcDispatcher.register(
-            on: server, host: host, hostAudioPlayer: ports, hostFileSystem: ports,
-            hostLifecycle: ports, hostLyrics: host, hostSystemMedia: ports
+            on: server, host: host,
+            hostAudioPlayer: native?.audioPlayer ?? ports, hostFileSystem: native?.fileSystemService ?? ports,
+            hostLifecycle: native?.lifecycle ?? ports, hostLyrics: host, hostSystemMedia: native?.systemMedia ?? ports
         )
         let client = CoreRpcClient(client: EffectRpcClient(transport: engine))
         try engine.evalModule(source, filename: url.lastPathComponent)

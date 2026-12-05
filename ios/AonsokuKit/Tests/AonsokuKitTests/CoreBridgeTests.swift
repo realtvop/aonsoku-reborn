@@ -2,6 +2,7 @@ import AonsokuCoreGenerated
 @testable import AonsokuKit
 import Foundation
 import GRDB
+import Network
 import XCTest
 
 final class CoreBridgeTests: XCTestCase {
@@ -67,6 +68,160 @@ final class CoreBridgeTests: XCTestCase {
         try await bridge.client.session.signOut()
         let afterSignOut = try await bridge.client.session.getState()
         XCTAssertEqual(afterSignOut, .signedOut)
+    }
+
+    func testPhase3FileSystemRejectsTraversalAndSymlinkEscapes() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fs = try makeCoreFileSystem(root)
+        let paths = await fs.storagePaths()
+        let staging = paths.tempDir + "/stream.partial"
+        let downloaded = paths.downloadsDir + "/song.flac"
+        let copy = paths.cacheDir + "/copy.flac"
+        let bytes = Data([0, 17, 255])
+        try bytes.write(to: URL(fileURLWithPath: staging))
+        let original = try await fs.stat(.init(path: staging))
+        XCTAssertEqual(original.sizeBytes, "3")
+        XCTAssertNotNil(original.modifiedAtMs.flatMap(Int64.init))
+        try await fs.atomicMove(.init(fromPath: staging, toPath: downloaded))
+        try await fs.copyFile(.init(fromPath: downloaded, toPath: copy))
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: copy)), bytes)
+
+        let outsideDir = root.appendingPathComponent("cache2")
+        try FileManager.default.createDirectory(at: outsideDir, withIntermediateDirectories: true)
+        let outside = outsideDir.appendingPathComponent("file")
+        try bytes.write(to: outside)
+        let link = paths.cacheDir + "/link"
+        let dangling = paths.cacheDir + "/dangling"
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: outsideDir.path)
+        try FileManager.default.createSymbolicLink(atPath: dangling, withDestinationPath: outsideDir.path + "/absent")
+        for path in [outside.path, paths.cacheDir + "/../cache2/file", link + "/file", link + "/new", dangling] {
+            do {
+                _ = try await fs.stat(.init(path: path))
+                XCTFail("Accepted an outside path: \(path)")
+            } catch let error as HostFileSystemStatError {
+                XCTAssertEqual(error, .hostError(kind: .other))
+            }
+        }
+        do {
+            try await fs.atomicMove(.init(fromPath: copy, toPath: link + "/new"))
+            XCTFail("Moved a file outside the configured roots")
+        } catch let error as HostFileSystemAtomicMoveError {
+            XCTAssertEqual(error, .hostError(kind: .other))
+        }
+        do {
+            try await fs.delete(.init(path: paths.cacheDir, recursive: true))
+            XCTFail("Deleted a configured root")
+        } catch let error as HostFileSystemDeleteError {
+            XCTAssertEqual(error, .hostError(kind: .other))
+        }
+        try await fs.delete(.init(path: copy))
+        let missing = try await fs.stat(.init(path: copy))
+        XCTAssertEqual(missing, .init(exists: false, isDirectory: false, modifiedAtMs: nil, sizeBytes: "0"))
+        XCTAssertEqual(try Data(contentsOf: outside), bytes)
+    }
+
+    @MainActor
+    func testPhase3OfflineAndPlaybackRoundTripThroughPackagedQuickJS() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let bytes = Data([0, 1, 2, 3, 254, 255])
+        let server = try CoreDownloadFixture(body: bytes)
+        defer { server.stop() }
+        let fs = try makeCoreFileSystem(root)
+        let player = RecordingCorePlayer()
+        let systemMedia = RecordingCoreMedia()
+        let network = NetworkService(transport: { request, _ in
+            let url = try XCTUnwrap(request.url)
+            let body = #"{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome","openSubsonic":true}}"#
+            return (Data(body.utf8), try XCTUnwrap(HTTPURLResponse(
+                url: url, statusCode: 200, httpVersion: nil, headerFields: nil
+            )))
+        })
+        let lifecycle = HostLifecycleAdapter { continuation in
+            continuation.yield(.networkChanged(metered: false, online: true))
+            return ObservationToken { continuation.finish() }
+        }
+        let host = NativeCoreHost(
+            writer: try DatabaseQueue(), secureStorage: TestCoreSecureStorage(), lyrics: TestCoreHost(),
+            network: network, fileSystem: fs, audioPlayer: HostAudioPlayerAdapter(backend: player),
+            systemMedia: HostSystemMediaAdapter(session: systemMedia), lifecycle: lifecycle
+        )
+        let bridge = try CoreRuntimeBridge(host: host)
+        defer { withExtendedLifetime(bridge) {} }
+        let client = bridge.client
+        _ = try await client.session.signIn(.init(
+            password: "fixture", primaryServerUrl: server.url, username: "listener"
+        ))
+
+        let songID = "phase3-fixture"
+        _ = try await client.offline.enqueue(.init(
+            format: "flac", maxBitRate: nil, mimeType: "audio/flac", priority: .rpcExplicit, songId: songID
+        ))
+        let download = try await pollCore {
+            let state = try await client.offline.getState()
+            guard let entry = state.downloads.first(where: { $0.songId == songID }) else { return nil as OfflineDownloadEntry? }
+            return entry.status == .completed || entry.status == .failed ? entry : nil
+        }
+        XCTAssertEqual(download.status, .completed, "Download error: \(String(describing: download.errorKind))")
+        let result = try await client.offline.getCachedSong(.init(songId: songID))
+        let cached = try XCTUnwrap(result)
+        let paths = await fs.storagePaths()
+        XCTAssertTrue(cached.localPath.hasPrefix(paths.downloadsDir + "/"))
+        XCTAssertEqual(cached.sizeBytes, String(bytes.count))
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: cached.localPath)), bytes)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: paths.tempDir), [])
+
+        let song = QueueSong(
+            album: "Fixture album", artist: "Fixture artist", duration: 50, id: songID,
+            replayGain: .init(trackGain: -6, trackPeak: 0.9), streamUrl: "https://unused.example/track",
+            title: "Cached fixture"
+        )
+        _ = try await client.queue.setContextQueue(.init(autoplay: false, currentIndex: 0, songs: [song]))
+        try await client.playback.setReplayGainConfig(.init(defaultGainDb: -9, mode: .track, preAmpDb: 0))
+        _ = try await pollCore {
+            let streaming = await player.isObserving
+            return streaming && systemMedia.handler != nil ? true : nil
+        }
+        try await client.playback.play(.init(songId: songID))
+        let playing = try await pollCore {
+            let state = try await client.playback.getState()
+            return state.status == .playing && state.clockAnchor != nil ? state : nil
+        }
+        let loaded = await player.loaded
+        let gain = await player.gain
+        XCTAssertEqual(loaded?.source.urlOrPath, cached.localPath)
+        XCTAssertEqual(gain, pow(10, -6.0 / 20), accuracy: 0.000_001)
+        XCTAssertEqual(playing.effectiveGain, gain)
+        XCTAssertEqual(playing.sourceMode, .localFile)
+        XCTAssertEqual(playing.clockAnchor?.baseTimeSec, 2.5)
+        XCTAssertEqual(playing.clockAnchor?.anchorMonotonicMs, "2000")
+        XCTAssertEqual(systemMedia.info?.title, song.title)
+        XCTAssertEqual(systemMedia.state, .playing)
+        XCTAssertEqual(systemMedia.handler?(.pause), .success)
+        _ = try await pollCore {
+            let state = try await client.playback.getState()
+            return state.status == .paused && systemMedia.state == .paused ? state : nil
+        }
+        let pauses = await player.pauses
+        XCTAssertEqual(pauses, 1)
+
+        // The core still holds the cache index entry when its on-disk file is replaced.
+        // This exercises containment through Offline.getCachedSong and the reverse exists RPC.
+        let outside = root.appendingPathComponent("outside.flac")
+        try bytes.write(to: outside)
+        try FileManager.default.removeItem(atPath: cached.localPath)
+        try FileManager.default.createSymbolicLink(atPath: cached.localPath, withDestinationPath: outside.path)
+        do {
+            _ = try await client.offline.getCachedSong(.init(songId: songID))
+            XCTFail("QuickJS read an outside file through the native cache port")
+        } catch let error as OfflineGetCachedSongError {
+            XCTAssertEqual(error, .offlineError(kind: .storage))
+        }
+        try await client.session.signOut()
+        _ = try await pollCore { systemMedia.handler == nil ? true : nil }
+        XCTAssertNil(systemMedia.info)
+        XCTAssertEqual(try Data(contentsOf: outside), bytes)
     }
 
     func testSqlBindingsAndTransactionRollback() async throws {
@@ -277,4 +432,115 @@ private actor TestCoreSecureStorage: CoreSecureStorage {
     func get(_ key: String) -> String? { values[key] }
     func set(_ value: String, for key: String) { values[key] = value }
     func delete(_ key: String) { values.removeValue(forKey: key) }
+}
+
+
+private func makeCoreFileSystem(_ root: URL) throws -> HostFileSystemAdapter {
+    try HostFileSystemAdapter(
+        cacheDir: root.appendingPathComponent("cache"), downloadsDir: root.appendingPathComponent("downloads"),
+        tempDir: root.appendingPathComponent("temp"), databaseDir: root.appendingPathComponent("db")
+    )
+}
+
+@MainActor
+private func pollCore<T>(_ read: () async throws -> T?) async throws -> T {
+    let clock = ContinuousClock()
+    let deadline = clock.now.advanced(by: .seconds(5))
+    while clock.now < deadline {
+        if let value = try await read() { return value }
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    throw URLError(.timedOut)
+}
+
+private actor RecordingCorePlayer: CoreAudioPlayerBackend {
+    private var stream: AsyncThrowingStream<HostAudioPlayerEvent, Error>.Continuation?
+    var isObserving: Bool { stream != nil }
+    private(set) var loaded: HostAudioLoadRequest?
+    private(set) var gain = 1.0
+    private(set) var pauses = 0
+
+    func load(_ request: HostAudioLoadRequest) {
+        loaded = request
+        stream?.yield(.stateChanged(durationSec: 50, status: request.autoplay ? .playing : .paused))
+        stream?.yield(.clockAnchor(anchor: .init(
+            anchorMonotonicMs: "2000", baseTimeSec: 2.5, isPlaying: request.autoplay,
+            outputLatencyMs: 10, rate: request.autoplay ? 1 : 0
+        )))
+    }
+
+    func preloadNext(_ source: HostAudioSource) {}
+    func play() {}
+
+    func pause() {
+        pauses += 1
+        stream?.yield(.stateChanged(durationSec: 50, status: .paused))
+    }
+
+    func seek(_ request: HostAudioSeekRequest) {}
+    func stop() {}
+    func setGain(_ request: HostAudioGainRequest) { gain = request.linearGain }
+
+    func events() -> AsyncThrowingStream<HostAudioPlayerEvent, Error> {
+        let (events, continuation) = AsyncThrowingStream<HostAudioPlayerEvent, Error>.makeStream()
+        stream = continuation
+        return events
+    }
+}
+
+private final class RecordingCoreMedia: SystemMediaSession, @unchecked Sendable {
+    private let lock = NSLock()
+    private var currentHandler: SystemMediaCommandHandler?
+    var handler: SystemMediaCommandHandler? { lock.withLock { currentHandler } }
+    private(set) var info: SystemNowPlayingInfo?
+    private(set) var state: SystemPlaybackState = .stopped
+
+    func publish(_ info: SystemNowPlayingInfo?, state: SystemPlaybackState) {
+        self.info = info
+        self.state = state
+    }
+
+    func startReceivingCommands(_ handler: @escaping SystemMediaCommandHandler) -> ObservationToken {
+        lock.withLock { currentHandler = handler }
+        return ObservationToken { self.lock.withLock { self.currentHandler = nil } }
+    }
+
+    func setLikeActive(_ active: Bool) {}
+}
+
+private final class CoreDownloadFixture {
+    private let listener: NWListener
+    let url: String
+
+    init(body: Data) throws {
+        let queue = DispatchQueue(label: "aonsoku.tests.core-download")
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
+        listener = try NWListener(using: parameters)
+        let ready = DispatchSemaphore(value: 0)
+        listener.stateUpdateHandler = { state in
+            if case .ready = state { ready.signal() }
+            if case .failed = state { ready.signal() }
+        }
+        listener.newConnectionHandler = { connection in
+            connection.start(queue: queue)
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 32_768) { request, _, _, _ in
+                guard let request, String(decoding: request, as: UTF8.self).hasPrefix("GET /rest/stream.view?") else {
+                    connection.cancel()
+                    return
+                }
+                var response = Data("HTTP/1.1 200 OK\r\nContent-Type: audio/flac\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n".utf8)
+                response.append(body)
+                connection.send(content: response, completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+        listener.start(queue: queue)
+        guard ready.wait(timeout: .now() + 3) == .success, let port = listener.port else {
+            listener.cancel()
+            throw URLError(.cannotConnectToHost)
+        }
+        url = "http://127.0.0.1:\(port.rawValue)"
+    }
+
+    func stop() { listener.cancel() }
 }
