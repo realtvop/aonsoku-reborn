@@ -48,6 +48,7 @@ node packages/rpc-codegen/src/cli.ts --contract <ts-file> --swift-out <dir> \
   --kotlin-out <dir> --vectors-out <file> # Node 22.18+
 pnpm exec vitest run packages/core-protocol/src/duplex-protocol.test.ts
 pnpm exec vitest run packages/core/src/host/phase3-host-ports.test.ts
+pnpm exec vitest run packages/core/src/offline/offline-service.test.ts
 pnpm exec node packages/core-protocol/scripts/build-bundle.mjs [entry.ts] [output.js]
 pnpm --filter @aonsoku/core exec tsc --noEmit
 pnpm --filter @aonsoku/core build:phase0 # Writes the Phase 0 ESM bundle and source map to packages/core/dist
@@ -181,8 +182,8 @@ to a dedicated worker. The Kotlin `EffectRpcSdk` uses only
 contract vectors from the contracts. Phase 0 bindings live in the
 `native/sdk-swift` and `native/sdk-kotlin` test targets.
 
-The production QuickJS entry in `packages/core` serves Queue, Lyrics,
-Session, Subsonic, Library, Sync, and Coordination over the same frame transport
+The production QuickJS entry in `packages/core` serves Queue, Lyrics, Session,
+Subsonic, Library, Sync, Coordination, and Offline over the same frame transport
 as Phase 0. Lyrics shares the Phase 2 HTTP port and retains its storage RPCs.
 The unified library schema migrates on first SQL use. The build leaves its
 source map in `packages/core/dist` and copies the bundle into the Swift package's
@@ -243,6 +244,18 @@ canonical Int64 decimal strings for filesystem sizes and modification times,
 free space, and monotonic playback clock anchors. Player events, system media
 commands, and lifecycle notifications use interruptible streams. Phase 3.1
 defines the contracts and core bridge ahead of the native implementations.
+
+The Phase 3 offline domain in `packages/core/src/offline` persists cache metadata,
+the download queue, and policy by primary server and username. The first Offline
+call opens a four-slot scheduler in the signed-in session. It waits for the
+host's first network observation. Playing, explicit, smart, and LRU downloads
+run in that priority order. Preemption and network changes cancel staging work and requeue it when
+eligible. Sign-out closes the scheduler and its state streams. An account switch
+with erase also deletes the previous owner's offline files and rows. The cache
+quota includes all completed files and evicts only unpinned files in access
+order. The Offline RPCs return file paths and metadata. The native playback
+pipelines continue to use their existing download managers pending the Phase 3
+host implementations and playback integration.
 
 The Phase 2 session contract serves Session and Subsonic RPCs on channel 0.
 Session restoration is retried on account operations when secure storage is

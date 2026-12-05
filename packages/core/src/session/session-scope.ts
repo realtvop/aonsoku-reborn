@@ -391,6 +391,7 @@ function makeSessionScope(options: SessionScopeOptions) {
         use: (
           credentials: SubsonicCredentials,
           scope: Scope.Scope,
+          subsonic: SubsonicService["Service"],
         ) => Effect.Effect<A, E, R>,
       ): Effect.Effect<A, E | SessionError, R> =>
         Effect.andThen(
@@ -400,7 +401,7 @@ function makeSessionScope(options: SessionScopeOptions) {
             return session
               ? runInScope(
                   session.scope,
-                  use(session.credentials, session.scope),
+                  use(session.credentials, session.scope, session.service),
                 )
               : Effect.fail(new SessionError({ kind: "notSignedIn" }));
           }),

@@ -67,6 +67,17 @@ import {
   LyricsSongQuery,
 } from "./lyrics/models.ts";
 import { LyricsRpcs } from "./lyrics/rpcs.ts";
+import {
+  CachedSongFile,
+  DownloadPriority,
+  DownloadStatus,
+  OfflineDownloadEntry,
+  OfflineEnqueueRequest,
+  OfflineErrorKind,
+  OfflinePolicy,
+  OfflineStateSnapshot,
+} from "./offline/models.ts";
+import { OfflineRpcs } from "./offline/rpcs.ts";
 import { QueueSong, QueueSourceId } from "./queue/models.ts";
 import { QueueRpcs } from "./queue/rpcs.ts";
 
@@ -102,6 +113,7 @@ export const contract = {
     LibraryRpcs,
     SyncRpcs,
     CoordinationRpcs,
+    OfflineRpcs,
   ),
   host: HostCoreRpcs.merge(HostLyricsStorageRpcs),
 };
@@ -156,6 +168,14 @@ export default {
       LyricsResult,
       LyricsSettingsInput,
       LyricsSongQuery,
+      CachedSongFile,
+      DownloadPriority,
+      DownloadStatus,
+      OfflineDownloadEntry,
+      OfflineEnqueueRequest,
+      OfflineErrorKind,
+      OfflinePolicy,
+      OfflineStateSnapshot,
       QueueSong,
       QueueSourceId,
       SubsonicLyricsParams,

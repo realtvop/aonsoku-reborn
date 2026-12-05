@@ -4,7 +4,9 @@ import {
   CoordinationRpcHandlers,
   CoordinationRpcs,
 } from "../coordination/rpcs.ts";
-import { HostError, layerCoreHostBridge } from "../host/index.ts";
+import { HostError, HostFileSystem, layerCoreHostBridge } from "../host/index.ts";
+import { OfflineRpcHandlers, OfflineService } from "../offline/index.ts";
+import { eraseOfflineAccount } from "../offline/store.ts";
 import sessionContract from "../session/contract.ts";
 import { SessionError } from "../session/models.ts";
 import { SessionRpcHandlers } from "../session/rpcs.ts";
@@ -76,15 +78,14 @@ const withLibraryServices = <E, R>(sql: Layer.Layer<CoreSqlClient, E, R>) =>
     Layer.provideMerge(LibraryService.layer),
     Layer.provideMerge(sql),
   );
-
 export const layerLibrary = withLibraryServices(
   CoreSqlClient.layer.pipe(
     Layer.tap((context) => migrateLibrarySchema.pipe(Effect.provide(context))),
   ),
 );
 
-export function layerPhase2Handlers(options: SessionScopeOptions) {
-  const session = Layer.unwrap(
+function layerLibrarySession(options: SessionScopeOptions) {
+  return Layer.unwrap(
     Effect.gen(function* () {
       const sql = yield* CoreSqlClient;
       return SessionScope.layer({
@@ -100,16 +101,47 @@ export function layerPhase2Handlers(options: SessionScopeOptions) {
     }),
   );
 
-  return Layer.mergeAll(
-    SessionRpcHandlers,
-    makeSubsonicRpcHandlers((client, target, starred) =>
-      Effect.flatMap(LibraryService, (library) =>
-        library.annotateFavorites(client, target, starred),
-      ),
+}
+
+const phase2Handlers = Layer.mergeAll(
+  SessionRpcHandlers,
+  makeSubsonicRpcHandlers((client, target, starred) =>
+    Effect.flatMap(LibraryService, (library) =>
+      library.annotateFavorites(client, target, starred),
     ),
-    LibraryRpcHandlers,
-    SyncRpcHandlers,
-    CoordinationRpcHandlers.pipe(Layer.provide(CoordinationService.layer)),
+  ),
+  LibraryRpcHandlers,
+  SyncRpcHandlers,
+  CoordinationRpcHandlers.pipe(Layer.provide(CoordinationService.layer)),
+);
+
+export function layerPhase2Handlers(options: SessionScopeOptions) {
+  return phase2Handlers.pipe(
+    Layer.provide(layerLibrarySession(options)),
+    Layer.provide(withLibraryServices(layerMigratingSqlClient)),
+  );
+}
+
+export function layerPhase3Handlers(options: SessionScopeOptions) {
+  const session = Layer.unwrap(
+    Effect.gen(function* () {
+      const fs = yield* HostFileSystem;
+      const sql = yield* CoreSqlClient;
+      return layerLibrarySession({
+        eraseAccountData: (owner) =>
+          eraseOfflineAccount(owner, fs).pipe(
+            Effect.provideService(CoreSqlClient, sql),
+            Effect.mapError(
+              () => new SessionError({ kind: "accountDataEraseFailed" }),
+            ),
+            Effect.andThen(options.eraseAccountData(owner)),
+          ),
+      });
+    }),
+  );
+  return Layer.merge(
+    phase2Handlers,
+    OfflineRpcHandlers.pipe(Layer.provide(OfflineService.layer)),
   ).pipe(
     Layer.provide(session),
     Layer.provide(withLibraryServices(layerMigratingSqlClient)),
