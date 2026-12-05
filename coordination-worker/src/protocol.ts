@@ -224,7 +224,12 @@ export type Payload =
       transactionId: string;
       snapshot: PlaybackSnapshot;
     }
-  | { type: "handoff_status_request"; transactionId: string }
+  | {
+      type: "handoff_status_request";
+      transactionId: string;
+      sourceSessionId?: SessionId;
+      sourceGeneration?: SessionGeneration;
+    }
   | {
       type: "handoff_relinquish_pending";
       transactionId: string;

@@ -78,7 +78,10 @@ async fn run_ws(socket: WebSocket, state: AppState, ticket: String) {
         tx,
         last_seq: 0,
     };
-    registry.register(conn);
+    {
+        let _ownership = state.handoff.serial.lock().await;
+        registry.register(conn);
+    }
 
     // Online status is tracked solely by the in-memory registry; the
     // `device_presence` and `devices.last_online_at` rows are only touched on
@@ -128,6 +131,11 @@ async fn run_ws(socket: WebSocket, state: AppState, ticket: String) {
                         Ok(e) => e,
                         Err(_) => continue,
                     };
+                    if registry_clone.connection_id_for(device_id_clone)
+                        != Some(connection_id_clone)
+                    {
+                        break;
+                    }
                     last_seq = last_seq.wrapping_add(1);
                     registry_clone.update_seq(device_id_clone, last_seq);
                     handle_inbound(
@@ -191,7 +199,10 @@ async fn run_ws(socket: WebSocket, state: AppState, ticket: String) {
     // status was served from the registry; this write records the "last seen
     // online" timestamp for the device list API and leaves a tombstone so
     // consumers reading presence after a restart see the device as offline.
-    registry.unregister(device_id);
+    let _ownership = state.handoff.serial.lock().await;
+    if !registry.unregister_if_current(device_id, connection_id) {
+        return;
+    }
     let now = chrono::Utc::now();
     let _ = state.repos.devices.mark_online(device_id, now).await;
     let _ = state
@@ -255,10 +266,7 @@ async fn handle_inbound(
     } else {
         None
     };
-    if registry
-        .connection_id_for(device_id)
-        .is_some_and(|current| current != connection_id)
-    {
+    if registry.connection_id_for(device_id) != Some(connection_id) {
         return;
     }
     let server_time = chrono::Utc::now().timestamp();
@@ -1077,7 +1085,11 @@ async fn handle_inbound(
                     .fail_transaction(registry, *transaction_id, error.code);
             }
         }
-        Payload::HandoffStatusRequest { transaction_id } => {
+        Payload::HandoffStatusRequest {
+            transaction_id,
+            source_session_id,
+            source_generation,
+        } => {
             use crate::handoff::HandoffCoordinator;
             match state
                 .session_cache
@@ -1116,6 +1128,40 @@ async fn handle_inbound(
                     );
                 }
             } else {
+                if let (Some(session_id), Some(generation)) = (source_session_id, source_generation)
+                {
+                    match state.session_cache.find_by_id(*session_id).await {
+                        Ok(Some(session))
+                            if session.account_id == account_id
+                                && session.generation > *generation =>
+                        {
+                            let owner = session.transferred_to_device.unwrap_or(session.device_id);
+                            if owner != device_id {
+                                let _ = registry.send(
+                                    device_id,
+                                    Envelope {
+                                        version: PROTOCOL_VERSION,
+                                        message_id: Uuid::new_v4(),
+                                        connection_id: Some(connection_id),
+                                        source_device_id: None,
+                                        target_device_id: Some(device_id),
+                                        session_id: Some(*session_id),
+                                        expected_generation: Some(session.generation),
+                                        seq: None,
+                                        server_time: Some(server_time),
+                                        payload: Payload::SessionSuperseded {
+                                            superseded_generation: session.generation,
+                                            transferred_to_device: Some(owner),
+                                        },
+                                    },
+                                );
+                                return;
+                            }
+                        }
+                        Err(_) => return, // Retry status instead of guessing ownership.
+                        _ => {}
+                    }
+                }
                 HandoffCoordinator::send_failure_to_target(
                     registry,
                     device_id,

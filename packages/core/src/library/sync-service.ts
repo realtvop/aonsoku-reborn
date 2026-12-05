@@ -142,11 +142,27 @@ const makeSyncService = Effect.gen(function* () {
   }
 
   function stale(query: string, seen: ReadonlySet<string>) {
-    return readError(sql.query(statement(query), IdRow)).pipe(
-      Effect.map((rows) =>
-        rows.map(({ id }) => id).filter((id) => !seen.has(id)),
-      ),
-    );
+    return Effect.gen(function* () {
+      const removed: string[] = [];
+      let after: string | null = null;
+      for (;;) {
+        const page: ReadonlyArray<typeof IdRow.Type> = yield* readError(
+          sql.query(
+            after === null
+              ? statement(`${query} ORDER BY id LIMIT ?`, PAGE_SIZE)
+              : statement(
+                  `SELECT id FROM (${query}) WHERE id > ? ORDER BY id LIMIT ?`,
+                  after,
+                  PAGE_SIZE,
+                ),
+            IdRow,
+          ),
+        );
+        for (const { id } of page) if (!seen.has(id)) removed.push(id);
+        if (page.length < PAGE_SIZE) return removed;
+        after = page[page.length - 1].id;
+      }
+    });
   }
 
   function run(mode: typeof SyncMode.Type, emit: Emit) {

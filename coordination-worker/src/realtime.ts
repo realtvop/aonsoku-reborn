@@ -512,11 +512,33 @@ export class Realtime {
             deadline: Math.ceil(txn.deadline / 1000),
           });
       } else {
-        this.send(ws, {
-          type: "handoff_failed",
-          transactionId: id,
-          code: "source_pause_timeout",
-        });
+        const sessionId = env.sourceSessionId;
+        const superseded =
+          sessionId &&
+          this.store.get<{ target: string; generation: number }>(
+            `superseded:${uuid(sessionId)}:${a.deviceId}`,
+          );
+        if (
+          superseded &&
+          env.sourceGeneration != null &&
+          superseded.generation > env.sourceGeneration
+        ) {
+          this.send(
+            ws,
+            {
+              type: "session_superseded",
+              supersededGeneration: superseded.generation,
+              transferredToDevice: superseded.target,
+            },
+            { sessionId },
+          );
+        } else {
+          this.send(ws, {
+            type: "handoff_failed",
+            transactionId: id,
+            code: "source_pause_timeout",
+          });
+        }
       }
       return;
     }
@@ -546,9 +568,13 @@ export class Realtime {
         (prior.target !== a.deviceId ||
           prior.source !== sourceId ||
           prior.sessionId !== env.sessionId ||
-          prior.phase !== "candidate")
+          prior.generation !== env.generation)
       )
         fail("handoff_conflict", "transaction mismatch");
+      if (prior?.phase === "relinquish") {
+        this.sendRelinquishDeadline(prior);
+        return;
+      }
       const s = this.store.get<Session>(`session:${env.sessionId}`);
       if (!s || s.deviceId !== sourceId || s.transferredTo)
         fail("handoff_conflict", "source unavailable");
