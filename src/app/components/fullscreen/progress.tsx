@@ -90,14 +90,19 @@ export function FullscreenProgress({
   const effectiveDuration = remoteProjection.active
     ? remoteProjection.duration
     : currentDuration;
-  const currentTime = convertSecondsToTime(
-    isSeeking ? localProgress : effectiveProgress,
-  );
+  const position = isSeeking ? localProgress : effectiveProgress;
+  const currentTime = convertSecondsToTime(position);
 
   const songDuration = useMemo(
     () => convertSecondsToTime(effectiveDuration ?? 0),
     [effectiveDuration],
   );
+  // iOS counts down what is left; without a duration, as for a radio, the
+  // total stays.
+  const remainingTime =
+    effectiveDuration && Number.isFinite(effectiveDuration)
+      ? `-${convertSecondsToTime(Math.max(effectiveDuration - position, 0))}`
+      : songDuration;
 
   const currentSong = usePlayerStore(
     (state) => state.songlist.currentSong,
@@ -151,7 +156,7 @@ export function FullscreenProgress({
             <div />
           )}
           <div className="text-right tabular-nums text-foreground/50 text-xs">
-            {songDuration}
+            {remainingTime}
           </div>
         </div>
       </div>
