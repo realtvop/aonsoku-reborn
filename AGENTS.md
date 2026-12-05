@@ -67,6 +67,7 @@ pnpm exec vitest run electron/main/native/audio/queue-engine.test.ts
 pnpm exec tsc -p tsconfig.node.json --noEmit
 pnpm exec vitest run packages/core/src packages/rpc-codegen/src/codegen.test.ts
 (cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|PlatformBoundaryTests') # macOS host with real QuickJS and loopback downloads
+(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|LyricsStoreTests|PlatformBoundaryTests') # Apple lyrics cutover on macOS
 # Physical iOS unified core tests. The separate test host signs the XCTest bundles.
 bash scripts/prepare-ios-device-tests.sh
 xcodebuild test -project ios/AonsokuCoreDeviceTests.xcodeproj -scheme AonsokuCoreDeviceTests \
@@ -218,8 +219,11 @@ Both resource copies contain the same bytes. The native vector tests cover both
 channels, including all nine core groups, the eight platform host ports and
 lyrics storage.
 
-AonsokuKit and Android `:core` expose opt-in `CoreRuntimeBridge` factories
-through `AppServices`. The production Apple host provides NetworkService HTTP,
+AonsokuKit and Android `:core` expose `CoreRuntimeBridge` factories through
+`AppServices`. Apple creates one process-scoped bridge lazily through
+`AppServices.shared` for the live lyrics store. Custom services can opt in
+with a factory. `shutdownCoreBridge()` drains and releases the runtime.
+The production Apple host provides NetworkService HTTP,
 URLSession downloads and WebSockets, Keychain, and GRDB. Android provides
 OkHttp, Android Keystore and SupportSQLite, and can attach to a caller-owned
 frame transport. Both hosts open a core-owned `unified-core.sqlite` and acquire
@@ -247,9 +251,12 @@ OpenSubsonic lyrics and text sources, applies file-level LRC offsets, and parses
 translations and romanization. Its in-memory five-minute miss cache scopes
 lookups to the caller's Subsonic account and server. `LyricsRpcs` serves channel 0.
 `layerLyricsHostBridge` uses channel 1 for HTTP and account-scoped lyrics
-storage. The caller supplies Subsonic session parameters. The storage adapter
-keeps the newest 50 per-song choices when it saves a choice. Platform players
-continue to use their existing adapters until the lyrics slice is mounted.
+storage. The caller supplies Subsonic session parameters. The Apple lyrics
+store uses the packaged RPC client and passes its native signed-in Subsonic
+parameters. `LibraryLyricsHostAdapter` reuses the existing GRDB lyrics rows
+and `lyrics.selections.v1` preferences, retaining the newest 50 song choices.
+The core checks structured Subsonic lyrics before automatic text sources.
+Android continues to use its existing lyrics adapter.
 
 The Phase 2 host contract lives in `packages/core/src/host`. Its channel 1
 bridge provides HTTP requests and streamed downloads, WebSocket streams and

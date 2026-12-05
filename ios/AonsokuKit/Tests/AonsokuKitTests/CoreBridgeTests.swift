@@ -604,7 +604,7 @@ private actor TestCoreHost: CoreRuntimeBridge.HostServices {
     func saveStructured(_ payload: HostLyricsSaveStructuredPayload) async throws {}
 }
 
-private actor TestCoreSecureStorage: CoreSecureStorage {
+actor TestCoreSecureStorage: CoreSecureStorage {
     private var values: [String: String] = [:]
 
     func get(_ key: String) -> String? { values[key] }

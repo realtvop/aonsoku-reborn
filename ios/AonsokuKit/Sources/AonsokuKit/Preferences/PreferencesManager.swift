@@ -72,8 +72,8 @@ final class PreferencesManager {
     func setValue(_ key: String, value: String) {
         queue.sync(flags: .barrier) {
             self.cache[key] = value
+            writeToDb(key: key, value: value)
         }
-        writeToDb(key: key, value: value)
     }
 
     func setValues(_ pairs: [String: String]) {
@@ -81,14 +81,33 @@ final class PreferencesManager {
             for (key, value) in pairs {
                 self.cache[key] = value
             }
+            writeMultipleToDb(pairs)
         }
-        writeMultipleToDb(pairs)
     }
 
     func deleteValue(_ key: String) {
         queue.sync(flags: .barrier) {
-            self.cache.removeValue(forKey: key)
+            cache.removeValue(forKey: key)
+            deleteFromDb(key: key)
         }
+    }
+
+    func updateValue(_ key: String, _ update: (String?) throws -> String?) rethrows -> Bool {
+        try queue.sync(flags: .barrier) {
+            let previous = cache[key]
+            let value = try update(previous)
+            guard previous != value else { return false }
+            cache[key] = value
+            if let value {
+                writeToDb(key: key, value: value)
+            } else {
+                deleteFromDb(key: key)
+            }
+            return true
+        }
+    }
+
+    private func deleteFromDb(key: String) {
         writeQueue.async {
             try? self.db.write { db in
                 try db.execute(sql: "DELETE FROM preferences WHERE key = ?", arguments: [key])
