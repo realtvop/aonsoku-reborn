@@ -1959,6 +1959,46 @@ Web and Electron follow the native iPad layout where the platforms allow it
   the iOS color range (`src/utils/getAverageColor.ts`) behind 200px covers on
   phones and 220px ones on wider windows.
 
+### Web full player after iOS
+
+The web full player (`src/app/components/fullscreen/`) follows the native iOS
+player's motion, without Liquid Glass.
+
+- The player bar's titles page through the songs
+  (`src/app/hooks/use-track-swipe.ts`): a touch or pen drag brings in the next
+  queued song or the previous one in history, and the artwork changes once it
+  is let go. It is off for radio and while another device is controlled. Going
+  back uses `playPrevSongNow`, which skips the three-second restart
+  (`skipToPrevious({ restart: false })` on the native queue controller).
+- The cover shrinks to 80% while paused, unless it is immersive. On a phone it
+  moves between the playing page and the 64px header of the queue and lyrics
+  pages (`page-transition.tsx`) while the other parts fade with their page; an
+  immersive cover fades instead.
+- Opening and closing fly a copy of the cover between the player bar and the
+  player for the drawer's 0.5s slide (`artwork-flight.ts`), except under
+  Reduce Motion, for an immersive cover, or when the cover is out of sight.
+- Pulled down (`pull-to-dismiss.ts`), the player closes past 100px (vaul's
+  `closeThreshold`, at most 25% of the window), rounds its top corners from 0
+  to 32px over the first 96px, and fades once it is 70% of the way down. The
+  desktop mouse drag (`use-mouse-drawer-drag.ts`) draws the same but keeps its
+  own thresholds. Places vaul does not drag from pull the player through
+  `PlayerPullContext` and `listenForTouchPull`.
+- Landscape windows at least 900px wide get two columns (`wide-layout.ts`,
+  `desktop-layout.tsx`). The playback column slides between centered and split
+  over 0.38s when the panel opens or closes, and lays out at once when the
+  window changes size; the panel fades over 240ms. Narrower windows use the
+  stacked layout.
+- The phone's queue (`queue.tsx`, `queue-scroll.ts`) rests with the current
+  song's cover 8px below the top, with what plays next at the top, or with the
+  current song just below the history; a scroll that ends within 44px of one
+  of them is drawn to it over 0.38s. Pulling down on the current song while it
+  rests at the top closes the player.
+- The song's format sits between the progress times
+  (`src/utils/songQuality.ts`), and the right-hand time counts down. The volume slider is a `Slider` with
+  `elastic` (`src/app/components/ui/slider-motion.ts`): under touch, its track
+  stretches up to 12px past an end, with the speaker at that end following, and
+  once let go it glides and springs back, committing its value when it stops.
+
 ### Web fullscreen artwork
 
 Fullscreen ImmersiveArtwork renders optional leased silent video with mirrored content-region edges, feathering and root-level CSS atmosphere. Hosts may install `window.aonsokuDynamicCover` using src/native/artwork/types.ts. No native producer is included: absent/unsupported providers preserve static artwork and hide the opt-in setting. Demand and acquire are separate; release leases through their granting provider, including when disposed or superseded. Pause hidden/background/Reduced Motion content. Run the dynamic-cover unit tests, fullscreen Cypress components and `pnpm run build`. This does not embed Web UI into the native iOS app.
