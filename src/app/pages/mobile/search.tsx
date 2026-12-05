@@ -1,9 +1,10 @@
-import { Play, SearchIcon } from "lucide-react";
+import { ChevronRight, Play, SearchIcon } from "lucide-react";
 import { startTransition, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { useDebouncedCallback } from "use-debounce";
 import { CachedImage } from "@/app/components/cover-image/cached-image";
+import { BrowseGenres } from "@/app/components/genres/browse-genres";
 import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
@@ -87,25 +88,30 @@ interface SectionProps {
   children: React.ReactNode;
 }
 
+/** A caption above one kind of result, as on the native apps. */
+const captionClass =
+  "text-xs font-bold uppercase tracking-[0.6px] text-muted-foreground";
+
 function ResultSection({ title, seeMoreHref, children }: SectionProps) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col">
-      <div className="flex justify-between items-center px-4 py-2">
-        <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-          {title}
-        </span>
-        {seeMoreHref && (
+    <section className="flex flex-col">
+      <div className="flex items-center px-4 py-2">
+        {seeMoreHref ? (
           <Link
             to={seeMoreHref}
-            className="text-xs text-primary underline-offset-1 hover-supported:underline"
+            title={t("generic.seeMore")}
+            className={`pressable flex min-w-0 items-center gap-1.5 ${captionClass}`}
           >
-            {t("generic.seeMore")}
+            <h3 className="truncate">{title}</h3>
+            <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
           </Link>
+        ) : (
+          <h3 className={`truncate ${captionClass}`}>{title}</h3>
         )}
       </div>
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -246,6 +252,37 @@ export default function MobileSearch() {
           </div>
         )}
 
+        {!enableQuery && (
+          <BrowseGenres
+            style={{
+              paddingLeft: "max(1rem, var(--safe-area-left))",
+              paddingRight: "max(1rem, var(--safe-area-right))",
+            }}
+          />
+        )}
+
+        {/* Artists first, as on the native apps: a name usually means the
+            artist. */}
+        {artists.length > 0 && (
+          <ResultSection title={t("sidebar.artists")}>
+            {artists.map((artist) => (
+              <MobileResultItem
+                key={artist.id}
+                coverArt={artist.coverArt}
+                coverArtType="artist"
+                title={artist.name}
+                subtitle={t("artist.info.albumsCount", {
+                  count: artist.albumCount,
+                })}
+                onRowClick={() =>
+                  navigateWithFlush(ROUTES.ARTIST.PAGE(artist.id))
+                }
+                onPlayClick={() => handlePlayArtist(artist)}
+              />
+            ))}
+          </ResultSection>
+        )}
+
         {albums.length > 0 && (
           <ResultSection
             title={t("sidebar.albums")}
@@ -284,26 +321,6 @@ export default function MobileSearch() {
                   navigateWithFlush(ROUTES.ALBUM.PAGE(song.albumId))
                 }
                 onPlayClick={() => playSong(song)}
-              />
-            ))}
-          </ResultSection>
-        )}
-
-        {artists.length > 0 && (
-          <ResultSection title={t("sidebar.artists")}>
-            {artists.map((artist) => (
-              <MobileResultItem
-                key={artist.id}
-                coverArt={artist.coverArt}
-                coverArtType="artist"
-                title={artist.name}
-                subtitle={t("artist.info.albumsCount", {
-                  count: artist.albumCount,
-                })}
-                onRowClick={() =>
-                  navigateWithFlush(ROUTES.ARTIST.PAGE(artist.id))
-                }
-                onPlayClick={() => handlePlayArtist(artist)}
               />
             ))}
           </ResultSection>
