@@ -87740,6 +87740,36 @@
                   }
                 }
               }
+            ],
+            "error": [
+              {
+                "_tag": "SessionError",
+                "kind": "accountDataEraseFailed"
+              },
+              {
+                "_tag": "SessionError",
+                "kind": "decisionPending"
+              },
+              {
+                "_tag": "SessionError",
+                "kind": "invalidAccount"
+              },
+              {
+                "_tag": "SessionError",
+                "kind": "invalidServerUrl"
+              },
+              {
+                "_tag": "SessionError",
+                "kind": "libraryBelongsToAnotherAccount"
+              },
+              {
+                "_tag": "SessionError",
+                "kind": "notSignedIn"
+              },
+              {
+                "_tag": "SessionError",
+                "kind": "storage"
+              }
             ]
           },
           {
@@ -88382,6 +88412,36 @@
                     "username": "Aonsoku"
                   }
                 }
+              }
+            ],
+            "error": [
+              {
+                "_tag": "SessionError",
+                "kind": "accountDataEraseFailed"
+              },
+              {
+                "_tag": "SessionError",
+                "kind": "decisionPending"
+              },
+              {
+                "_tag": "SessionError",
+                "kind": "invalidAccount"
+              },
+              {
+                "_tag": "SessionError",
+                "kind": "invalidServerUrl"
+              },
+              {
+                "_tag": "SessionError",
+                "kind": "libraryBelongsToAnotherAccount"
+              },
+              {
+                "_tag": "SessionError",
+                "kind": "notSignedIn"
+              },
+              {
+                "_tag": "SessionError",
+                "kind": "storage"
               }
             ]
           }
@@ -93290,6 +93350,28 @@
             "timeoutMs": 4294967297
           },
           "destPath": "Aonsoku"
+        },
+        {
+          "request": {
+            "method": "Aonsoku",
+            "url": "Aonsoku",
+            "headers": {},
+            "body": null,
+            "timeoutMs": 4294967297,
+            "idempotent": true
+          },
+          "destPath": "Aonsoku"
+        },
+        {
+          "request": {
+            "method": "Aonsoku",
+            "url": "Aonsoku",
+            "headers": {},
+            "body": null,
+            "timeoutMs": 4294967297,
+            "idempotent": false
+          },
+          "destPath": "Aonsoku"
         }
       ],
       "HostErrorKind": [
@@ -93322,6 +93404,22 @@
           },
           "body": null,
           "timeoutMs": 4294967297
+        },
+        {
+          "method": "Aonsoku",
+          "url": "Aonsoku",
+          "headers": {},
+          "body": null,
+          "timeoutMs": 4294967297,
+          "idempotent": true
+        },
+        {
+          "method": "Aonsoku",
+          "url": "Aonsoku",
+          "headers": {},
+          "body": null,
+          "timeoutMs": 4294967297,
+          "idempotent": false
         }
       ],
       "HostHttpResponse": [
@@ -93392,7 +93490,7 @@
         },
         {
           "rowsAffected": 4294967297,
-          "lastInsertRowId": 4294967297
+          "lastInsertRowId": "Aonsoku"
         }
       ],
       "SqlQueryResult": [
@@ -93428,7 +93526,7 @@
             [
               {
                 "_tag": "int",
-                "value": 4294967297
+                "value": "Aonsoku"
               }
             ]
           ]
@@ -93485,7 +93583,7 @@
           "params": [
             {
               "_tag": "int",
-              "value": 4294967297
+              "value": "Aonsoku"
             }
           ]
         },
@@ -93523,7 +93621,7 @@
         },
         {
           "_tag": "int",
-          "value": 4294967297
+          "value": "Aonsoku"
         },
         {
           "_tag": "real",
@@ -93576,6 +93674,28 @@
                   },
                   "body": null,
                   "timeoutMs": 4294967297
+                },
+                "destPath": "Aonsoku"
+              },
+              {
+                "request": {
+                  "method": "Aonsoku",
+                  "url": "Aonsoku",
+                  "headers": {},
+                  "body": null,
+                  "timeoutMs": 4294967297,
+                  "idempotent": true
+                },
+                "destPath": "Aonsoku"
+              },
+              {
+                "request": {
+                  "method": "Aonsoku",
+                  "url": "Aonsoku",
+                  "headers": {},
+                  "body": null,
+                  "timeoutMs": 4294967297,
+                  "idempotent": false
                 },
                 "destPath": "Aonsoku"
               }
@@ -93645,6 +93765,22 @@
                 },
                 "body": null,
                 "timeoutMs": 4294967297
+              },
+              {
+                "method": "Aonsoku",
+                "url": "Aonsoku",
+                "headers": {},
+                "body": null,
+                "timeoutMs": 4294967297,
+                "idempotent": true
+              },
+              {
+                "method": "Aonsoku",
+                "url": "Aonsoku",
+                "headers": {},
+                "body": null,
+                "timeoutMs": 4294967297,
+                "idempotent": false
               }
             ],
             "success": [
@@ -93809,7 +93945,7 @@
                 "params": [
                   {
                     "_tag": "int",
-                    "value": 4294967297
+                    "value": "Aonsoku"
                   }
                 ]
               },
@@ -93848,7 +93984,7 @@
               },
               {
                 "rowsAffected": 4294967297,
-                "lastInsertRowId": 4294967297
+                "lastInsertRowId": "Aonsoku"
               }
             ],
             "error": [
@@ -93895,7 +94031,7 @@
                 "params": [
                   {
                     "_tag": "int",
-                    "value": 4294967297
+                    "value": "Aonsoku"
                   }
                 ]
               },
@@ -93960,7 +94096,7 @@
                   [
                     {
                       "_tag": "int",
-                      "value": 4294967297
+                      "value": "Aonsoku"
                     }
                   ]
                 ]
@@ -94056,7 +94192,7 @@
                     "params": [
                       {
                         "_tag": "int",
-                        "value": 4294967297
+                        "value": "Aonsoku"
                       }
                     ]
                   }
@@ -94113,7 +94249,7 @@
               [
                 {
                   "rowsAffected": 4294967297,
-                  "lastInsertRowId": 4294967297
+                  "lastInsertRowId": "Aonsoku"
                 }
               ]
             ],

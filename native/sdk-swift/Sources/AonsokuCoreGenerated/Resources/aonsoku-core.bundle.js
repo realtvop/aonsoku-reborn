@@ -1675,9 +1675,9 @@ function make2(combine7, initialValue, combineAll) {
   return {
     combine: combine7,
     initialValue,
-    combineAll: combineAll ?? ((collection) => {
+    combineAll: combineAll ?? ((collection2) => {
       let out = initialValue;
-      for (const value3 of collection) {
+      for (const value3 of collection2) {
         out = combine7(out, value3);
       }
       return out;
@@ -1895,8 +1895,8 @@ var match = /* @__PURE__ */ dual(2, (self, {
   onSome
 }) => isNone2(self) ? onNone() : onSome(self.value));
 var toRefinement = (f) => (a) => isSome2(f(a));
-var fromIterable = (collection) => {
-  for (const a of collection) {
+var fromIterable = (collection2) => {
+  for (const a of collection2) {
     return some2(a);
   }
   return none2();
@@ -1907,9 +1907,9 @@ var getOrElse = /* @__PURE__ */ dual(2, (self, onNone) => isNone2(self) ? onNone
 var orElse = /* @__PURE__ */ dual(2, (self, that) => isNone2(self) ? that() : self);
 var orElseSome = /* @__PURE__ */ dual(2, (self, onNone) => isNone2(self) ? some2(onNone()) : self);
 var orElseResult = /* @__PURE__ */ dual(2, (self, that) => isNone2(self) ? map(that(), succeed) : map(self, fail));
-var firstSomeOf = (collection) => {
+var firstSomeOf = (collection2) => {
   let out = none2();
-  for (out of collection) {
+  for (out of collection2) {
     if (isSome2(out)) {
       return out;
     }
@@ -1952,12 +1952,12 @@ var zipLeft = /* @__PURE__ */ dual(2, (self, that) => tap(self, () => that));
 var composeK = /* @__PURE__ */ dual(2, (afb, bfc) => (a) => flatMap(afb(a), bfc));
 var tap = /* @__PURE__ */ dual(2, (self, f) => flatMap(self, (a) => map(f(a), () => a)));
 var product = /* @__PURE__ */ dual(2, (self, that) => isSome2(self) && isSome2(that) ? some2([self.value, that.value]) : none2());
-var productMany = /* @__PURE__ */ dual(2, (self, collection) => {
+var productMany = /* @__PURE__ */ dual(2, (self, collection2) => {
   if (isNone2(self)) {
     return none2();
   }
   const out = [self.value];
-  for (const o of collection) {
+  for (const o of collection2) {
     if (isNone2(o)) {
       return none2();
     }
@@ -2053,9 +2053,9 @@ function makeCombinerFailFast(combiner) {
 function makeReducerFailFast(reducer) {
   const combine7 = makeCombinerFailFast(reducer).combine;
   const initialValue = some2(reducer.initialValue);
-  return make2(combine7, initialValue, (collection) => {
+  return make2(combine7, initialValue, (collection2) => {
     let out = initialValue;
-    for (const value3 of collection) {
+    for (const value3 of collection2) {
       out = combine7(out, value3);
       if (isNone2(out)) return out;
     }
@@ -2589,7 +2589,7 @@ var makeBy2 = /* @__PURE__ */ dual(2, (n, f) => {
   return out;
 });
 var range = (start, end3) => start <= end3 ? makeBy2(end3 - start + 1, (i) => start + i) : [start];
-var fromIterable2 = (collection) => Array2.isArray(collection) ? collection : Array2.from(collection);
+var fromIterable2 = (collection2) => Array2.isArray(collection2) ? collection2 : Array2.from(collection2);
 var appendAll = /* @__PURE__ */ dual(2, (self, that) => fromIterable2(self).concat(fromIterable2(that)));
 var isArray = Array2.isArray;
 var isArrayNonEmpty2 = isArrayNonEmpty;
@@ -37827,7 +37827,8 @@ var HostHttpRequest = Schema_exports.Struct({
   url: Schema_exports.String,
   headers: HostHeaders,
   body: Schema_exports.NullOr(Schema_exports.String),
-  timeoutMs: Schema_exports.Int
+  timeoutMs: Schema_exports.Int,
+  idempotent: Schema_exports.optional(Schema_exports.Boolean)
 });
 var HostHttpResponse = Schema_exports.Struct({
   status: Schema_exports.Int,
@@ -37880,9 +37881,16 @@ var HostWebSocket = class extends Context_exports.Service()("@aonsoku/core/HostW
 };
 var HostSecureStorage = class extends Context_exports.Service()("@aonsoku/core/HostSecureStorage") {
 };
+var sqlInt64Pattern = /^(?:0|-?[1-9][0-9]{0,18})$/;
+function isSqlInt64(value3) {
+  if (!sqlInt64Pattern.test(value3)) return false;
+  const negative = value3.startsWith("-");
+  const digits = negative ? value3.slice(1) : value3;
+  return digits.length < 19 || digits <= (negative ? "9223372036854775808" : "9223372036854775807");
+}
 var SqlValue = Schema_exports.Union([
   Schema_exports.TaggedStruct("null", {}),
-  Schema_exports.TaggedStruct("int", { value: Schema_exports.Int }),
+  Schema_exports.TaggedStruct("int", { value: Schema_exports.String }),
   Schema_exports.TaggedStruct("real", { value: Schema_exports.Finite }),
   Schema_exports.TaggedStruct("text", { value: Schema_exports.String }),
   Schema_exports.TaggedStruct("blobBase64", { value: Schema_exports.String })
@@ -37893,7 +37901,7 @@ var SqlStatement = Schema_exports.Struct({
 });
 var SqlExecuteResult = Schema_exports.Struct({
   rowsAffected: Schema_exports.Int,
-  lastInsertRowId: Schema_exports.NullOr(Schema_exports.Int)
+  lastInsertRowId: Schema_exports.NullOr(Schema_exports.String)
 });
 var SqlQueryResult = Schema_exports.Struct({
   columns: Schema_exports.Array(Schema_exports.String),
@@ -37949,6 +37957,18 @@ var HostCoreRpcs = RpcGroup_exports.make(
 function hostError2(error4) {
   return error4 instanceof HostError ? error4 : new HostError({ kind: "other" });
 }
+function validateSql(value3, valid) {
+  return valid(value3) ? Effect_exports.succeed(value3) : Effect_exports.fail(new HostError({ kind: "other" }));
+}
+function validSqlValue(value3) {
+  return value3._tag !== "int" || isSqlInt64(value3.value);
+}
+function validSqlStatement(statement2) {
+  return statement2.params.every(validSqlValue);
+}
+function validExecuteResult(result4) {
+  return result4.lastInsertRowId === null || isSqlInt64(result4.lastInsertRowId);
+}
 var layerCoreHostBridge = Layer_exports.effectContext(
   Effect_exports.gen(function* () {
     const host = yield* RpcClient_exports.make(HostCoreRpcs);
@@ -37967,11 +37987,32 @@ var layerCoreHostBridge = Layer_exports.effectContext(
         delete: (key5) => Effect_exports.mapError(host["Host.secureDelete"]({ key: key5 }), hostError2)
       }),
       Context_exports.add(HostSql, {
-        execute: (statement2) => Effect_exports.mapError(host["Host.sqlExecute"](statement2), hostError2),
-        query: (statement2) => Effect_exports.mapError(host["Host.sqlQuery"](statement2), hostError2),
-        withTransaction: (statements) => Effect_exports.mapError(
-          host["Host.sqlTransaction"]({ statements }),
-          hostError2
+        execute: (statement2) => validateSql(statement2, validSqlStatement).pipe(
+          Effect_exports.flatMap(host["Host.sqlExecute"]),
+          Effect_exports.flatMap((result4) => validateSql(result4, validExecuteResult)),
+          Effect_exports.mapError(hostError2)
+        ),
+        query: (statement2) => validateSql(statement2, validSqlStatement).pipe(
+          Effect_exports.flatMap(host["Host.sqlQuery"]),
+          Effect_exports.flatMap(
+            (result4) => validateSql(
+              result4,
+              ({ rows }) => rows.every((row) => row.every(validSqlValue))
+            )
+          ),
+          Effect_exports.mapError(hostError2)
+        ),
+        withTransaction: (statements) => validateSql(
+          statements,
+          (batch) => batch.every(validSqlStatement)
+        ).pipe(
+          Effect_exports.flatMap(
+            (batch) => host["Host.sqlTransaction"]({ statements: batch })
+          ),
+          Effect_exports.flatMap(
+            (results2) => validateSql(results2, (batch) => batch.every(validExecuteResult))
+          ),
+          Effect_exports.mapError(hostError2)
         )
       })
     );
@@ -38294,6 +38335,17 @@ function items(value3, read2) {
   }
   return results2;
 }
+function collection(value3, read2) {
+  if (value3 === void 0) return [];
+  return (Array.isArray(value3) ? value3 : [value3]).map((item) => {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) {
+      throw new SubsonicError({ kind: "invalidResponse" });
+    }
+    const decoded = read2(object(item));
+    if (decoded === null) throw new SubsonicError({ kind: "invalidResponse" });
+    return decoded;
+  });
+}
 function decodeResponse(response) {
   return Effect_exports.suspend(() => {
     const status = response.status;
@@ -38438,9 +38490,9 @@ function genre(value3) {
 }
 function searchResult(value3) {
   return {
-    artists: items(value3.artist, artist),
-    albums: items(value3.album, album),
-    songs: items(value3.song, song)
+    artists: collection(value3.artist, artist),
+    albums: collection(value3.album, album),
+    songs: collection(value3.song, song)
   };
 }
 function timestamp(value3) {
@@ -38453,10 +38505,13 @@ function timestamp(value3) {
 // src/subsonic/server-url-fallback.ts
 var REQUEST_TIMEOUT_MS = 3e4;
 var ALTERNATE_AVAILABLE_TIMEOUT_MS = 1e4;
+function isGatewayError(error4) {
+  return error4.kind === "http" && (error4.code === 502 || error4.code === 503 || error4.code === 504);
+}
 function canTryAlternate(error4, readOnly2) {
   if (error4.kind === "connection") return true;
   if (!readOnly2) return false;
-  return error4.kind === "timeout" || error4.kind === "network" || error4.kind === "http" && (error4.code === 502 || error4.code === 503 || error4.code === 504);
+  return error4.kind === "timeout" || error4.kind === "network" || isGatewayError(error4);
 }
 function serverURLFallback(addresses, readOnly2, request4, stillCurrent = () => true) {
   const { primaryServerUrl, fallbackUrl, activeUrl } = addresses;
@@ -38486,7 +38541,7 @@ function queryParams(values2) {
     ([key5, value3]) => value3 === void 0 ? [] : [[key5, String(value3)]]
   );
 }
-function request3(http, baseUrl2, endpoint, signed, query, timeoutMs2) {
+function request3(http, baseUrl2, endpoint, signed, query, timeoutMs2, idempotent = true) {
   return Effect_exports.try({
     try: () => {
       const params2 = [...Object.entries(signed), ...query].map(
@@ -38503,7 +38558,8 @@ function request3(http, baseUrl2, endpoint, signed, query, timeoutMs2) {
           url,
           headers: { Accept: "application/json" },
           body: null,
-          timeoutMs: timeoutMs2
+          timeoutMs: timeoutMs2,
+          idempotent
         })
       ).pipe(
         Effect_exports.catch(({ kind }) => {
@@ -38598,7 +38654,7 @@ function makeSubsonicService(routing2) {
         const result4 = yield* serverURLFallback(
           { ...account, fallbackUrl, activeUrl },
           readOnly2,
-          (url, timeoutMs2) => request3(http, url, endpoint, signed, query, timeoutMs2),
+          (url, timeoutMs2) => request3(http, url, endpoint, signed, query, timeoutMs2, readOnly2),
           () => routing2.credentials() === credentials
         );
         if (result4.activeUrl !== activeUrl) {
@@ -38615,13 +38671,19 @@ function makeSubsonicService(routing2) {
       ];
       return query.length ? Effect_exports.asVoid(send(endpoint, query, false)) : Effect_exports.void;
     }
-    function playlistDetail(payload) {
+    function playlistDetail(payload, read2 = collection) {
       const summary = playlist(payload);
-      return summary ? { playlist: summary, songs: items(payload.entry, song) } : null;
+      return summary ? { playlist: summary, songs: read2(payload.entry, song) } : null;
+    }
+    function decode6(read2) {
+      return Effect_exports.try({
+        try: read2,
+        catch: () => new SubsonicError({ kind: "invalidResponse" })
+      });
     }
     function readContainer(response, key5, read2) {
       const payload = response[key5];
-      return payload && typeof payload === "object" && !Array.isArray(payload) ? Effect_exports.succeed(read2(object(payload))) : Effect_exports.fail(new SubsonicError({ kind: "invalidResponse" }));
+      return payload && typeof payload === "object" && !Array.isArray(payload) ? decode6(() => read2(object(payload))) : Effect_exports.fail(new SubsonicError({ kind: "invalidResponse" }));
     }
     return {
       getAccount: () => routing2.credentials().account,
@@ -38653,52 +38715,60 @@ function makeSubsonicService(routing2) {
         (response) => readContainer(
           response,
           "albumList2",
-          (list2) => items(list2.album, album)
+          (list2) => collection(list2.album, album)
         )
       ),
       getAlbum: (id2) => Effect_exports.flatMap(send("getAlbum", [["id", id2]]), (response) => {
         const payload = object(response.album);
         const summary = album(payload);
-        return summary ? Effect_exports.succeed({
+        return summary?.id === id2 ? decode6(() => ({
           album: summary,
-          songs: items(payload.song, song)
-        }) : Effect_exports.fail(new SubsonicError({ kind: "invalidResponse" }));
+          songs: collection(payload.song, song)
+        })) : Effect_exports.fail(new SubsonicError({ kind: "invalidResponse" }));
       }),
       getArtists: () => Effect_exports.flatMap(
         send("getArtists"),
         (response) => readContainer(
           response,
           "artists",
-          (artists) => items(artists.index, (index2) => items(index2.artist, artist)).flat()
+          (artists) => collection(
+            artists.index,
+            (index2) => collection(index2.artist, artist)
+          ).flat()
         )
       ),
       getArtist: (id2) => Effect_exports.flatMap(send("getArtist", [["id", id2]]), (response) => {
         const payload = object(response.artist);
         const summary = artist(payload);
-        return summary ? Effect_exports.succeed({
+        return summary?.id === id2 ? decode6(() => ({
           artist: summary,
-          albums: items(payload.album, album)
-        }) : Effect_exports.fail(new SubsonicError({ kind: "invalidResponse" }));
+          albums: collection(payload.album, album)
+        })) : Effect_exports.fail(new SubsonicError({ kind: "invalidResponse" }));
       }),
       getPlaylists: () => Effect_exports.flatMap(
         send("getPlaylists"),
         (response) => readContainer(
           response,
           "playlists",
-          (playlists) => items(playlists.playlist, playlist)
+          (playlists) => collection(playlists.playlist, playlist)
         )
       ),
-      getPlaylist: (id2) => Effect_exports.flatMap(send("getPlaylist", [["id", id2]]), (response) => {
-        const detail = playlistDetail(object(response.playlist));
-        return detail && detail.playlist.id === id2 ? Effect_exports.succeed(detail) : Effect_exports.fail(new SubsonicError({ kind: "invalidResponse" }));
-      }),
+      getPlaylist: (id2) => Effect_exports.flatMap(
+        send("getPlaylist", [["id", id2]]),
+        (response) => decode6(() => {
+          const detail = playlistDetail(object(response.playlist));
+          if (detail?.playlist.id !== id2)
+            throw new SubsonicError({ kind: "invalidResponse" });
+          return detail;
+        })
+      ),
       createPlaylist: (name, songIds2) => Effect_exports.map(
         send(
           "createPlaylist",
           [["name", name], ...songIds2.map((id2) => ["songId", id2])],
           false
         ),
-        (response) => playlistDetail(object(response.playlist))
+        (response) => playlistDetail(object(response.playlist), items)
       ),
       updatePlaylist: (id2, changes3) => {
         const query = [
@@ -38724,7 +38794,7 @@ function makeSubsonicService(routing2) {
         (response) => readContainer(
           response,
           "genres",
-          (genres) => items(genres.genre, genre)
+          (genres) => collection(genres.genre, genre)
         )
       ),
       search3: (options) => Effect_exports.flatMap(
@@ -38861,11 +38931,9 @@ function makeSessionScope(options) {
         () => new SessionError({ kind: "storage" })
       );
     }
-    const saved = yield* storage2(secureStorage.get(SESSION_STORAGE_KEY));
-    let record3 = saved === null ? { ...signedOut, owner: null } : yield* Effect_exports.try({
-      try: () => decodeStored(JSON.parse(saved)),
-      catch: () => new SessionError({ kind: "storage" })
-    });
+    let record3 = { ...signedOut, owner: null };
+    let restored = false;
+    let stopPending = false;
     const state = yield* SubscriptionRef_exports.make(publicState(record3));
     let active;
     let attempt2;
@@ -38901,8 +38969,10 @@ function makeSessionScope(options) {
         const owner = record3._tag === "signedIn" ? record3.credentials.account : record3.owner;
         const next2 = { ...signedOut, owner };
         yield* closeSessions();
-        yield* publish2(next2);
+        stopPending = true;
         yield* persist(next2);
+        stopPending = false;
+        yield* publish2(next2);
         yield* storage2(secureStorage.delete(PENDING_ACCOUNT_SWITCH_KEY));
         return owner;
       });
@@ -38915,7 +38985,7 @@ function makeSessionScope(options) {
         return yield* publish2(next2);
       });
     }
-    function startSession(credentials, restore = false) {
+    function startSession(credentials, restore2 = false) {
       return Effect_exports.gen(function* () {
         const scope3 = yield* Scope_exports.make("parallel");
         return yield* Effect_exports.gen(function* () {
@@ -38943,7 +39013,7 @@ function makeSessionScope(options) {
             service: Context_exports.get(context3, SubsonicService),
             credentials
           };
-          if (!restore) yield* persist({ _tag: "signedIn", credentials });
+          if (!restore2) yield* persist({ _tag: "signedIn", credentials });
           active = current;
           return yield* publish2({ _tag: "signedIn", credentials });
         }).pipe(
@@ -38953,12 +39023,29 @@ function makeSessionScope(options) {
         );
       });
     }
+    const restore = Effect_exports.gen(function* () {
+      if (restored) return;
+      const saved = yield* storage2(secureStorage.get(SESSION_STORAGE_KEY));
+      const next2 = saved === null ? { ...signedOut, owner: null } : yield* Effect_exports.try({
+        try: () => decodeStored(JSON.parse(saved)),
+        catch: () => new SessionError({ kind: "storage" })
+      });
+      if (next2._tag === "signedIn") yield* startSession(next2.credentials, true);
+      else yield* publish2(next2);
+      restored = true;
+    });
+    const ready = Effect_exports.andThen(
+      restore,
+      Effect_exports.suspend(
+        () => stopPending ? Effect_exports.fail(new SessionError({ kind: "storage" })) : Effect_exports.void
+      )
+    );
     yield* Effect_exports.addFinalizer(() => locked(closeSessions()));
-    if (record3._tag === "signedIn")
-      yield* startSession(record3.credentials, true);
     return {
-      getState: SubscriptionRef_exports.get(state),
-      watchState: SubscriptionRef_exports.changes(state),
+      getState: locked(Effect_exports.andThen(ready, SubscriptionRef_exports.get(state))),
+      watchState: Stream_exports.unwrap(
+        Effect_exports.as(locked(ready), SubscriptionRef_exports.changes(state))
+      ),
       signIn: (input) => Effect_exports.gen(function* () {
         const username = input.username.trim();
         if (!username)
@@ -38974,6 +39061,7 @@ function makeSessionScope(options) {
         return yield* Effect_exports.acquireUseRelease(
           locked(
             Effect_exports.gen(function* () {
+              yield* restore;
               yield* stopSession();
               attempt2 = yield* Scope_exports.make();
               return attempt2;
@@ -39020,6 +39108,8 @@ function makeSessionScope(options) {
       }),
       resolveAccountSwitch: (decision) => locked(
         Effect_exports.gen(function* () {
+          yield* restore;
+          if (stopPending && decision !== "cancel") yield* ready;
           if (record3._tag !== "pendingSwitch")
             return yield* SubscriptionRef_exports.get(state);
           if (decision === "cancel") {
@@ -39040,6 +39130,7 @@ function makeSessionScope(options) {
       ),
       updateFallbackUrl: (value3) => locked(
         Effect_exports.gen(function* () {
+          yield* ready;
           if (record3._tag === "pendingSwitch") {
             return yield* new SessionError({ kind: "decisionPending" });
           }
@@ -39057,23 +39148,34 @@ function makeSessionScope(options) {
           });
         })
       ),
-      signOut: () => Effect_exports.asVoid(locked(stopSession())),
-      withAccount: (use2) => Effect_exports.suspend(() => {
-        const session = active;
-        return session ? runInScope(session.scope, use2(session.credentials, session.scope)) : Effect_exports.fail(new SessionError({ kind: "notSignedIn" }));
-      }),
-      run: (effect2) => Effect_exports.suspend(
-        () => {
+      signOut: () => Effect_exports.asVoid(locked(Effect_exports.andThen(restore, stopSession()))),
+      withAccount: (use2) => Effect_exports.andThen(
+        locked(ready),
+        Effect_exports.suspend(() => {
           const session = active;
           return session ? runInScope(
             session.scope,
-            Effect_exports.provideService(
-              effect2,
-              SubsonicService,
-              session.service
-            )
-          ) : Effect_exports.fail(new SubsonicError({ kind: "notSignedIn" }));
-        }
+            use2(session.credentials, session.scope)
+          ) : Effect_exports.fail(new SessionError({ kind: "notSignedIn" }));
+        })
+      ),
+      run: (effect2) => Effect_exports.andThen(
+        locked(ready).pipe(
+          Effect_exports.mapError(() => new SubsonicError({ kind: "storage" }))
+        ),
+        Effect_exports.suspend(
+          () => {
+            const session = active;
+            return session ? runInScope(
+              session.scope,
+              Effect_exports.provideService(
+                effect2,
+                SubsonicService,
+                session.service
+              )
+            ) : Effect_exports.fail(new SubsonicError({ kind: "notSignedIn" }));
+          }
+        )
       )
     };
   });
@@ -44282,8 +44384,9 @@ function libraryLetter(name) {
 function sqlValue(value3) {
   if (value3 === null) return { _tag: "null" };
   if (typeof value3 === "string") return { _tag: "text", value: value3 };
-  if (typeof value3 === "boolean") return { _tag: "int", value: Number(value3) };
-  return Number.isSafeInteger(value3) ? { _tag: "int", value: value3 } : { _tag: "real", value: value3 };
+  if (typeof value3 === "boolean")
+    return { _tag: "int", value: value3 ? "1" : "0" };
+  return typeof value3 === "bigint" || Number.isSafeInteger(value3) ? { _tag: "int", value: String(value3) } : { _tag: "real", value: value3 };
 }
 function statement(sql, ...params2) {
   return { sql, params: params2.map(sqlValue) };
@@ -44305,6 +44408,12 @@ function makeSqlClient(host) {
                 Object.fromEntries(
                   columns.map((column, i) => {
                     const cell = values2[i];
+                    if (cell._tag === "int") {
+                      const number3 = Number(cell.value);
+                      if (!Number.isSafeInteger(number3))
+                        throw new SqlDecodeError();
+                      return [column, number3];
+                    }
                     return [column, cell._tag === "null" ? null : cell.value];
                   })
                 )
@@ -44328,17 +44437,29 @@ var CoreSqlClient = class _CoreSqlClient extends Context_exports.Service()("@aon
 };
 
 // src/library/writes.ts
+function upsert(table, columnList, preserveFavorite, id2, ...values2) {
+  const columns = columnList.split(", ");
+  const assignments = columns.slice(1).map(
+    (column) => preserveFavorite && (column === "starred" || column === "starredAt") ? `${column}=COALESCE(?, ${column})` : `${column}=?`
+  );
+  return [
+    statement(
+      `INSERT OR IGNORE INTO ${table} (${columnList}) VALUES (${columns.map(() => "?").join(", ")})`,
+      id2,
+      ...values2
+    ),
+    statement(
+      `UPDATE ${table} SET ${assignments.join(", ")} WHERE id = ?`,
+      ...values2,
+      id2
+    )
+  ];
+}
 function saveAlbum(album2, favorite = false) {
-  return statement(
-    `INSERT INTO albums (id, name, artist, artistId, coverArt, songCount, duration,
-       year, genre, created, played, playCount, starred, starredAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET name=excluded.name, artist=excluded.artist,
-       artistId=excluded.artistId, coverArt=excluded.coverArt, songCount=excluded.songCount,
-       duration=excluded.duration, year=excluded.year, genre=excluded.genre,
-       created=excluded.created, played=excluded.played, playCount=excluded.playCount,
-       starred=COALESCE(excluded.starred, albums.starred),
-       starredAt=COALESCE(excluded.starredAt, albums.starredAt)`,
+  return upsert(
+    "albums",
+    "id, name, artist, artistId, coverArt, songCount, duration, year, genre, created, played, playCount, starred, starredAt",
+    true,
     album2.id,
     album2.name,
     album2.artist,
@@ -44356,15 +44477,10 @@ function saveAlbum(album2, favorite = false) {
   );
 }
 function saveArtist(artist2, favorite = false) {
-  return statement(
-    `INSERT INTO artists (id, name, albumCount, coverArt, artistImageUrl, starred,
-       starredAt, musicBrainzId, sortName)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET name=excluded.name, albumCount=excluded.albumCount,
-       coverArt=excluded.coverArt, artistImageUrl=excluded.artistImageUrl,
-       starred=COALESCE(excluded.starred, artists.starred),
-       starredAt=COALESCE(excluded.starredAt, artists.starredAt),
-       musicBrainzId=excluded.musicBrainzId, sortName=excluded.sortName`,
+  return upsert(
+    "artists",
+    "id, name, albumCount, coverArt, artistImageUrl, starred, starredAt, musicBrainzId, sortName",
+    true,
     artist2.id,
     artist2.name,
     artist2.albumCount,
@@ -44377,25 +44493,10 @@ function saveArtist(artist2, favorite = false) {
   );
 }
 function saveSong(song2, favorite = false) {
-  return statement(
-    `INSERT INTO songs (id, parent, title, album, artist, track, year, genre, coverArt,
-       size, contentType, suffix, duration, bitRate, path, playCount, discNumber,
-       created, albumId, artistId, played, starred, starredAt, playedAt, bpm, comment,
-       sortName, mediaType, musicBrainzId, genresJson, replayGainJson)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET parent=excluded.parent, title=excluded.title,
-       album=excluded.album, artist=excluded.artist, track=excluded.track, year=excluded.year,
-       genre=excluded.genre, coverArt=excluded.coverArt, size=excluded.size,
-       contentType=excluded.contentType, suffix=excluded.suffix, duration=excluded.duration,
-       bitRate=excluded.bitRate, path=excluded.path, playCount=excluded.playCount,
-       discNumber=excluded.discNumber, created=excluded.created, albumId=excluded.albumId,
-       artistId=excluded.artistId, played=excluded.played,
-       starred=COALESCE(excluded.starred, songs.starred),
-       starredAt=COALESCE(excluded.starredAt, songs.starredAt),
-       playedAt=excluded.playedAt, bpm=excluded.bpm, comment=excluded.comment,
-       sortName=excluded.sortName, mediaType=excluded.mediaType,
-       musicBrainzId=excluded.musicBrainzId, genresJson=excluded.genresJson,
-       replayGainJson=excluded.replayGainJson`,
+  return upsert(
+    "songs",
+    "id, parent, title, album, artist, track, year, genre, coverArt, size, contentType, suffix, duration, bitRate, path, playCount, discNumber, created, albumId, artistId, played, starred, starredAt, playedAt, bpm, comment, sortName, mediaType, musicBrainzId, genresJson, replayGainJson",
+    true,
     song2.id,
     song2.parent ?? null,
     song2.title,
@@ -44433,14 +44534,10 @@ function starTime(starred, favorite) {
   return timestamp(starred) ?? (favorite ? 0 : null);
 }
 function savePlaylist(playlist2) {
-  return statement(
-    `INSERT INTO playlists (id, name, comment, songCount, duration, isPublic,
-       owner, created, changed, coverArt, starred, starredAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET name=excluded.name, comment=excluded.comment,
-       songCount=excluded.songCount, duration=excluded.duration, isPublic=excluded.isPublic,
-       owner=excluded.owner, created=excluded.created, changed=excluded.changed,
-       coverArt=excluded.coverArt, starred=excluded.starred, starredAt=excluded.starredAt`,
+  return upsert(
+    "playlists",
+    "id, name, comment, songCount, duration, isPublic, owner, created, changed, coverArt, starred, starredAt",
+    false,
     playlist2.id,
     playlist2.name,
     playlist2.comment,
@@ -44466,7 +44563,7 @@ function savePlaylistDetail({
   songs
 }) {
   return [
-    savePlaylist(playlist2),
+    ...savePlaylist(playlist2),
     statement("DELETE FROM playlist_songs WHERE playlistId = ?", playlist2.id),
     ...songs.map(
       (song2, position) => statement(
@@ -44821,7 +44918,48 @@ var makeLibrary = Effect_exports.gen(function* () {
       })
     );
   }
+  function annotateFavorites(client, target, starred) {
+    return writeLock.withPermit(
+      Effect_exports.gen(function* () {
+        yield* starred ? client.star(target) : client.unstar(target);
+        const now2 = starred ? yield* Clock_exports.currentTimeMillis : null;
+        const date = now2 === null ? null : new Date(now2).toISOString();
+        const changes3 = [
+          ["songs", target.songIds],
+          ["albums", target.albumIds],
+          ["artists", target.artistIds]
+        ];
+        const updates = changes3.flatMap(
+          ([table, ids]) => (ids ?? []).map(
+            (id2) => statement(
+              `UPDATE ${table} SET starred = ?, starredAt = ? WHERE id = ?`,
+              date,
+              now2,
+              id2
+            )
+          )
+        );
+        if (!updates.length) return;
+        const invalidate2 = Effect_exports.asVoid(
+          sql.execute(
+            statement(
+              "DELETE FROM sync_state WHERE key = ?",
+              FAVORITES_CHECKPOINT
+            )
+          )
+        );
+        yield* sql.transaction(updates).pipe(
+          Effect_exports.tap(
+            (results2) => starred && results2.some(({ rowsAffected }) => rowsAffected === 0) ? invalidate2 : Effect_exports.void
+          ),
+          Effect_exports.tapError(() => Effect_exports.ignore(invalidate2)),
+          Effect_exports.mapError(() => new SubsonicError({ kind: "storage" }))
+        );
+      })
+    );
+  }
   return {
+    annotateFavorites,
     queryAlbums,
     queryArtists,
     querySongs,
@@ -44838,6 +44976,7 @@ var makeLibrary = Effect_exports.gen(function* () {
 var LibraryService = class _LibraryService extends Context_exports.Service()("@aonsoku/core/LibraryService") {
   static layer = Layer_exports.effect(_LibraryService, makeLibrary);
 };
+var FAVORITES_CHECKPOINT = "tier:t1";
 var HOME_SNAPSHOT_KEY = "home.snapshot.v1";
 var LEGACY_HOME_SNAPSHOT_KEY = "home.snapshot.v1.legacy";
 function eraseLibraryAccount(account) {
@@ -44891,8 +45030,15 @@ function remoteAlbum(item) {
 }
 function restoreLegacy(value3, { primaryServerUrl, username }) {
   const raw2 = object(JSON.parse(value3));
-  const key5 = `${new TextEncoder().encode(primaryServerUrl).length}:${primaryServerUrl}${username}`;
-  if (raw2.accountKey !== key5) return null;
+  if (typeof raw2.accountKey !== "string") return null;
+  const key5 = /^(\d+):/.exec(raw2.accountKey);
+  if (!key5) return null;
+  const bytes2 = new TextEncoder().encode(raw2.accountKey.slice(key5[0].length));
+  const length2 = Number(key5[1]);
+  if (!Number.isSafeInteger(length2) || length2 > bytes2.length) return null;
+  const decoder4 = new TextDecoder("utf-8", { fatal: true });
+  if (normalizeServerUrl(decoder4.decode(bytes2.subarray(0, length2))) !== primaryServerUrl || decoder4.decode(bytes2.subarray(length2)) !== username)
+    return null;
   const convertDate = (value4) => {
     const ms = SWIFT_EPOCH_MS + Number(value4) * 1e3;
     return typeof value4 === "number" && Number.isFinite(ms) && Math.abs(ms) <= 864e13 ? new Date(ms).toISOString() : null;
@@ -44967,25 +45113,35 @@ var makeHome = Effect_exports.gen(function* () {
     });
   }
   function save(account, snapshot2, now2) {
+    const key5 = [
+      HOME_SNAPSHOT_KEY,
+      account.primaryServerUrl,
+      account.username
+    ];
+    const value3 = JSON.stringify(snapshot2);
     return storage(
-      sql.execute(
+      sql.transaction([
         statement(
-          `INSERT INTO kv_snapshots (key, primaryServerUrl, username, value, updatedAt)
-       VALUES (?, ?, ?, ?, ?) ON CONFLICT(key, primaryServerUrl, username)
-       DO UPDATE SET value=excluded.value, updatedAt=excluded.updatedAt`,
-          HOME_SNAPSHOT_KEY,
-          account.primaryServerUrl,
-          account.username,
-          JSON.stringify(snapshot2),
+          "INSERT OR IGNORE INTO kv_snapshots (key, primaryServerUrl, username, value, updatedAt) VALUES (?, ?, ?, ?, ?)",
+          ...key5,
+          value3,
           now2
+        ),
+        statement(
+          "UPDATE kv_snapshots SET value = ?, updatedAt = ? WHERE key = ? AND primaryServerUrl = ? AND username = ?",
+          value3,
+          now2,
+          ...key5
         )
-      )
+      ])
     );
   }
-  function fetchAlbums(client, type, size9) {
+  function fetchAlbums(client, type, size9, hasSavedCarousel = false) {
     return client.getAlbums({ type, size: size9 }).pipe(
       Effect_exports.map((items2) => items2.slice(0, size9).map(remoteAlbum)),
       Effect_exports.catch((error4) => {
+        if (hasSavedCarousel && isGatewayError(error4))
+          return Effect_exports.succeed(null);
         switch (error4.kind) {
           case "connection":
           case "timeout":
@@ -45011,7 +45167,12 @@ var makeHome = Effect_exports.gen(function* () {
             sort: "random",
             limit: CAROUSEL_SIZE
           });
-          const selected = local.length || options.offline ? local : yield* fetchAlbums(client, "random", CAROUSEL_SIZE);
+          const selected = local.length || options.offline ? local : yield* fetchAlbums(
+            client,
+            "random",
+            CAROUSEL_SIZE,
+            carousel.length > 0
+          );
           if (selected?.length) {
             carousel = selected;
             carouselUpdatedAt = yield* Clock_exports.currentTimeMillis;
@@ -45071,15 +45232,22 @@ var SyncStateRow = Schema_exports.Struct({
   lastSyncedAt: Schema_exports.NullOr(Schema_exports.Int),
   checkpointJson: Schema_exports.NullOr(Schema_exports.String)
 });
+var tierKey = (tier) => tier === "t1" ? FAVORITES_CHECKPOINT : "tier:" + tier;
 function syncState(key5, now2, checkpoint = null) {
-  return statement(
-    `INSERT INTO sync_state (key, lastSyncedAt, checkpointJson)
-     VALUES (?, ?, ?) ON CONFLICT(key)
-     DO UPDATE SET lastSyncedAt=excluded.lastSyncedAt, checkpointJson=excluded.checkpointJson`,
-    key5,
-    now2,
-    checkpoint
-  );
+  return [
+    statement(
+      "INSERT OR IGNORE INTO sync_state (key, lastSyncedAt, checkpointJson) VALUES (?, ?, ?)",
+      key5,
+      now2,
+      checkpoint
+    ),
+    statement(
+      "UPDATE sync_state SET lastSyncedAt = ?, checkpointJson = ? WHERE key = ?",
+      now2,
+      checkpoint,
+      key5
+    )
+  ];
 }
 function progress(phase, tier = null, processedItems = 0, totalItems = 0) {
   return {
@@ -45092,19 +45260,34 @@ function progress(phase, tier = null, processedItems = 0, totalItems = 0) {
   };
 }
 function syncProgressStream(run4) {
-  return Stream_exports.callback(
-    (queue) => run4((value3) => Queue_exports.offer(queue, value3)).pipe(
-      Effect_exports.onExit(
-        (exit3) => Effect_exports.sync(() => {
-          if (Exit_exports.isSuccess(exit3)) Queue_exports.endUnsafe(queue);
-          else if (Cause_exports.hasInterruptsOnly(exit3.cause)) {
-            Queue_exports.offerUnsafe(queue, progress("cancelled"));
-            Queue_exports.endUnsafe(queue);
-          } else Queue_exports.failCauseUnsafe(queue, exit3.cause);
-        })
+  const capacity2 = 16;
+  return Stream_exports.unwrap(
+    Effect_exports.map(
+      Semaphore_exports.make(capacity2),
+      (permits) => Stream_exports.callback(
+        (queue) => run4(
+          (value3) => Effect_exports.andThen(permits.take(1), Queue_exports.offer(queue, value3))
+        ).pipe(
+          Effect_exports.onExit(
+            (exit3) => Effect_exports.sync(() => {
+              if (Exit_exports.isSuccess(exit3) || Cause_exports.hasInterruptsOnly(exit3.cause)) {
+                Queue_exports.offerUnsafe(
+                  queue,
+                  progress(Exit_exports.isSuccess(exit3) ? "done" : "cancelled")
+                );
+                Queue_exports.endUnsafe(queue);
+              } else Queue_exports.failCauseUnsafe(queue, exit3.cause);
+            })
+          )
+        ),
+        // Reserve one slot for the terminal event even if progress is backpressured.
+        { bufferSize: capacity2 + 1 }
+      ).pipe(
+        Stream_exports.tap(
+          (event) => event.isSyncing ? Effect_exports.asVoid(permits.release(1)) : Effect_exports.void
+        )
       )
-    ),
-    { bufferSize: 16 }
+    )
   );
 }
 function readError(effect2) {
@@ -45146,14 +45329,14 @@ var makeSyncService = Effect_exports.gen(function* () {
           const now2 = yield* Clock_exports.currentTimeMillis;
           yield* tx2([
             ...lastOwner ? [statement("DELETE FROM sync_state")] : [],
-            syncState(OWNER_KEY, now2, owner)
+            ...syncState(OWNER_KEY, now2, owner)
           ]);
         }
         yield* emit(progress("idle"));
         function shouldRun(tier) {
           return Effect_exports.gen(function* () {
             if (mode === "full") return true;
-            const state = yield* getState2("tier:" + tier);
+            const state = yield* getState2(tierKey(tier));
             const last = state?.lastSyncedAt;
             const now2 = yield* Clock_exports.currentTimeMillis;
             return last == null || last > now2 || now2 - last >= TIER_TTL_MS[tier];
@@ -45162,7 +45345,7 @@ var makeSyncService = Effect_exports.gen(function* () {
         function checkpoint(tier) {
           return Effect_exports.map(
             Clock_exports.currentTimeMillis,
-            (now2) => syncState("tier:" + tier, now2)
+            (now2) => syncState(tierKey(tier), now2)
           );
         }
         if (yield* shouldRun("t1")) {
@@ -45232,11 +45415,11 @@ var makeSyncService = Effect_exports.gen(function* () {
             );
             favoriteOps.push(
               ...removed.map((id2) => statement(clear4, id2)),
-              ...items2.map(({ op }) => op)
+              ...items2.flatMap(({ op }) => op)
             );
             total += items2.length;
           }
-          yield* tx2([...favoriteOps, yield* checkpoint("t1")]);
+          yield* tx2([...favoriteOps, ...yield* checkpoint("t1")]);
           yield* emit(progress("favorites", "t1", total, total));
         }
         if (yield* shouldRun("t2")) {
@@ -45247,7 +45430,7 @@ var makeSyncService = Effect_exports.gen(function* () {
             new Set(artists.map(({ id: id2 }) => id2))
           );
           yield* tx2([
-            ...artists.map((artist2) => saveArtist(artist2)),
+            ...artists.flatMap((artist2) => saveArtist(artist2)),
             ...gone.map(
               (id2) => statement("DELETE FROM artists WHERE id = ?", id2)
             )
@@ -45262,7 +45445,7 @@ var makeSyncService = Effect_exports.gen(function* () {
               size: PAGE_SIZE,
               offset
             }),
-            (page2) => tx2(page2.map((album2) => saveAlbum(album2))),
+            (page2) => tx2(page2.flatMap((album2) => saveAlbum(album2))),
             (processed) => emit(progress("albums", "t2", processed))
           );
           const removed = yield* stale("SELECT id FROM albums", albums);
@@ -45270,7 +45453,7 @@ var makeSyncService = Effect_exports.gen(function* () {
             ...removed.map(
               (id2) => statement("DELETE FROM albums WHERE id = ?", id2)
             ),
-            yield* checkpoint("t2")
+            ...yield* checkpoint("t2")
           ]);
           yield* emit(progress("albums", "t2", albums.size, albums.size));
         }
@@ -45290,7 +45473,7 @@ var makeSyncService = Effect_exports.gen(function* () {
               }),
               (result4) => result4.songs
             ),
-            (page2) => tx2(page2.map((song2) => saveSong(song2))),
+            (page2) => tx2(page2.flatMap((song2) => saveSong(song2))),
             (processed) => emit(progress("songs", "t3", processed))
           );
           const removed = songs.size ? yield* stale("SELECT id FROM songs", songs) : [];
@@ -45299,12 +45482,11 @@ var makeSyncService = Effect_exports.gen(function* () {
             ...deletions.map(
               (id2) => statement("DELETE FROM songs WHERE id = ?", id2)
             ),
-            yield* checkpoint("t3")
+            ...yield* checkpoint("t3")
           ]);
           yield* emit(progress("songs", "t3", songs.size, songs.size));
         }
-        yield* tx2([syncState("full-sync", yield* Clock_exports.currentTimeMillis)]);
-        yield* emit(progress("done"));
+        yield* tx2(syncState("full-sync", yield* Clock_exports.currentTimeMillis));
       })
     );
   }
@@ -45315,7 +45497,8 @@ function syncPages(fetch, save, report) {
     const seen2 = /* @__PURE__ */ new Set();
     for (let offset = 0; ; offset += PAGE_SIZE) {
       const page2 = yield* fetch(offset);
-      if (page2.length && page2.every(({ id: id2 }) => seen2.has(id2))) {
+      const ids = new Set(page2.map(({ id: id2 }) => id2));
+      if (page2.length > PAGE_SIZE || ids.size !== page2.length || page2.some(({ id: id2 }) => seen2.has(id2))) {
         return yield* new SubsonicError({ kind: "invalidResponse" });
       }
       yield* save(page2);
@@ -47058,8 +47241,12 @@ var QueueRpcHandlers = QueueRpcs.toLayer(
 
 // src/session/rpcs.ts
 var SessionRpcs = RpcGroup_exports.make(
-  Rpc_exports.make("Session.getState", { success: SessionState }),
-  Rpc_exports.make("Session.watchState", { success: SessionState, stream: true }),
+  Rpc_exports.make("Session.getState", { success: SessionState, error: SessionError }),
+  Rpc_exports.make("Session.watchState", {
+    success: SessionState,
+    error: SessionError,
+    stream: true
+  }),
   Rpc_exports.make("Session.signIn", {
     payload: SignInInput,
     success: SessionState,
@@ -47124,22 +47311,29 @@ var SubsonicRpcs = RpcGroup_exports.make(
   Rpc_exports.make("Subsonic.star", { payload: StarTarget, error: error3 }),
   Rpc_exports.make("Subsonic.unstar", { payload: StarTarget, error: error3 })
 );
-var SubsonicRpcHandlers = SubsonicRpcs.toLayer(
-  Effect_exports.gen(function* () {
-    const session = yield* SessionScope;
-    const run4 = (request4) => session.run(Effect_exports.flatMap(SubsonicService, request4));
-    return {
-      "Subsonic.ping": () => run4((client) => client.ping()),
-      "Subsonic.getAlbumList": (options) => run4((client) => client.getAlbums(options)),
-      "Subsonic.getAlbum": ({ id: id2 }) => run4((client) => client.getAlbum(id2)),
-      "Subsonic.getArtist": ({ id: id2 }) => run4((client) => client.getArtist(id2)),
-      "Subsonic.getPlaylist": ({ id: id2 }) => run4((client) => client.getPlaylist(id2)),
-      "Subsonic.search3": (options) => run4((client) => client.search3(options)),
-      "Subsonic.star": (target) => run4((client) => client.star(target)),
-      "Subsonic.unstar": (target) => run4((client) => client.unstar(target))
-    };
-  })
-);
+function makeSubsonicRpcHandlers(annotate4) {
+  return SubsonicRpcs.toLayer(
+    Effect_exports.gen(function* () {
+      const session = yield* SessionScope;
+      const run4 = (request4) => session.run(Effect_exports.flatMap(SubsonicService, request4));
+      return {
+        "Subsonic.ping": () => run4((client) => client.ping()),
+        "Subsonic.getAlbumList": (options) => run4((client) => client.getAlbums(options)),
+        "Subsonic.getAlbum": ({ id: id2 }) => run4((client) => client.getAlbum(id2)),
+        "Subsonic.getArtist": ({ id: id2 }) => run4((client) => client.getArtist(id2)),
+        "Subsonic.getPlaylist": ({ id: id2 }) => run4((client) => client.getPlaylist(id2)),
+        "Subsonic.search3": (options) => run4((client) => client.search3(options)),
+        "Subsonic.star": (target) => run4(
+          (client) => annotate4?.(client, target, true) ?? client.star(target)
+        ),
+        "Subsonic.unstar": (target) => run4(
+          (client) => annotate4?.(client, target, false) ?? client.unstar(target)
+        )
+      };
+    })
+  );
+}
+var SubsonicRpcHandlers = makeSubsonicRpcHandlers();
 
 // src/contract.ts
 var contract = {
@@ -47476,7 +47670,12 @@ function layerPhase2Handlers(options) {
   );
   return Layer_exports.mergeAll(
     SessionRpcHandlers,
-    SubsonicRpcHandlers,
+    makeSubsonicRpcHandlers(
+      (client, target, starred) => Effect_exports.flatMap(
+        LibraryService,
+        (library) => library.annotateFavorites(client, target, starred)
+      )
+    ),
     LibraryRpcHandlers,
     SyncRpcHandlers,
     CoordinationRpcHandlers.pipe(Layer_exports.provide(CoordinationService.layer))

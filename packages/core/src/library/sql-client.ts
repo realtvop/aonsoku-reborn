@@ -1,14 +1,15 @@
 import { Context, Effect, Layer, Schema } from "effect";
 import { HostSql, type SqlStatement, type SqlValue } from "../host/index.ts";
 
-type SqlParameter = string | number | boolean | null;
+type SqlParameter = string | number | bigint | boolean | null;
 
 export function sqlValue(value: SqlParameter): SqlValue {
   if (value === null) return { _tag: "null" };
   if (typeof value === "string") return { _tag: "text", value };
-  if (typeof value === "boolean") return { _tag: "int", value: Number(value) };
-  return Number.isSafeInteger(value)
-    ? { _tag: "int", value }
+  if (typeof value === "boolean")
+    return { _tag: "int", value: value ? "1" : "0" };
+  return typeof value === "bigint" || Number.isSafeInteger(value)
+    ? { _tag: "int", value: String(value) }
     : { _tag: "real", value };
 }
 
@@ -40,6 +41,12 @@ function makeSqlClient(host: HostSql["Service"]) {
                   Object.fromEntries(
                     columns.map((column, i) => {
                       const cell = values[i];
+                      if (cell._tag === "int") {
+                        const number = Number(cell.value);
+                        if (!Number.isSafeInteger(number))
+                          throw new SqlDecodeError();
+                        return [column, number];
+                      }
                       return [column, cell._tag === "null" ? null : cell.value];
                     }),
                   ),

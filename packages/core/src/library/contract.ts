@@ -12,7 +12,7 @@ import {
   SessionScope,
   type SessionScopeOptions,
 } from "../session/session-scope.ts";
-import { SubsonicRpcHandlers } from "../subsonic/rpcs.ts";
+import { makeSubsonicRpcHandlers } from "../subsonic/rpcs.ts";
 import { HomeCarousel } from "./home-carousel.ts";
 import { eraseLibraryAccount, LibraryService } from "./library-service.ts";
 import {
@@ -102,7 +102,11 @@ export function layerPhase2Handlers(options: SessionScopeOptions) {
 
   return Layer.mergeAll(
     SessionRpcHandlers,
-    SubsonicRpcHandlers,
+    makeSubsonicRpcHandlers((client, target, starred) =>
+      Effect.flatMap(LibraryService, (library) =>
+        library.annotateFavorites(client, target, starred),
+      ),
+    ),
     LibraryRpcHandlers,
     SyncRpcHandlers,
     CoordinationRpcHandlers.pipe(Layer.provide(CoordinationService.layer)),

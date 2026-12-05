@@ -107,7 +107,7 @@ class CoreBridgeTest {
                 MockWebServer().use { server ->
                     server.enqueue(MockResponse().setResponseCode(429).addHeader("Retry-After", "10").setBody("請稍候"))
                     val network = OkHttpClient()
-                    val sql = HostSqlAdapter({ database.database })
+                    val sql = HostSqlAdapter({ database.database }, cancellationSignal = { null })
                     val host = NativeCoreHost(
                         HostHttpAdapter(network), HostWebSocketAdapter(network),
                         HostSecureStorageAdapter(MemoryCoreSecureStorage()), sql,
@@ -133,13 +133,13 @@ class CoreBridgeTest {
                         assertTrue(created.isNull("lastInsertRowId"))
 
                         val values = JSONArray("""[
-                            {"_tag":"null"},{"_tag":"int","value":4294967297},{"_tag":"real","value":1.25},
+                            {"_tag":"null"},{"_tag":"int","value":"4294967297"},{"_tag":"real","value":1.25},
                             {"_tag":"text","value":"'; DROP TABLE typed; --"},{"_tag":"blobBase64","value":"AAH+/w=="}
                         ]""".trimIndent())
                         val insert = statement("INSERT INTO typed(n,i,r,t,b) VALUES (?, ?, ?, ?, ?)", values)
                         val inserted = transport.hostExit("Host.sqlExecute", insert).getJSONObject("value")
                         assertEquals(1L, inserted.getLong("rowsAffected"))
-                        assertEquals(1L, inserted.getLong("lastInsertRowId"))
+                        assertEquals("1", inserted.getString("lastInsertRowId"))
                         val badTransaction = JSONObject().put("statements", JSONArray().put(insert)
                             .put(statement("INSERT INTO typed(id) VALUES (1)")))
                         val failed = transport.hostExit("Host.sqlTransaction", badTransaction)
@@ -203,7 +203,7 @@ class CoreBridgeTest {
                     val destination = directory.resolve("song.bin").absoluteFile
                     val download = HostDownloadRequest(
                         destPath = destination.path,
-                        request = HostHttpRequest(null, emptyMap(), "GET", 2_000, server.url("/download").toString()),
+                        request = HostHttpRequest(body = null, headers = emptyMap(), method = "GET", timeoutMs = 2_000, url = server.url("/download").toString()),
                     )
                     val changes = mutableListOf<HostDownloadEvent>()
                     HostHttpAdapter(network).downloadToFile(download) { changes.addAll(it) }

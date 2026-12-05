@@ -1,6 +1,10 @@
-import { Context, Effect, Layer, Schema, Semaphore } from "effect";
+import { Clock, Context, Effect, Layer, Schema, Semaphore } from "effect";
 import type { AccountScope } from "../session/account.ts";
-import type { SubsonicPlaylistDetail } from "../subsonic/models.ts";
+import {
+  type StarTarget,
+  SubsonicError,
+  type SubsonicPlaylistDetail,
+} from "../subsonic/models.ts";
 import { object, song, timestamp } from "../subsonic/response.ts";
 import type { SubsonicService } from "../subsonic/subsonic-service.ts";
 import { libraryLetter } from "./letter-index.ts";
@@ -444,7 +448,55 @@ const makeLibrary = Effect.gen(function* () {
     );
   }
 
+  function annotateFavorites(
+    client: SubsonicService["Service"],
+    target: StarTarget,
+    starred: boolean,
+  ) {
+    return writeLock.withPermit(
+      Effect.gen(function* () {
+        yield* starred ? client.star(target) : client.unstar(target);
+        const now = starred ? yield* Clock.currentTimeMillis : null;
+        const date = now === null ? null : new Date(now).toISOString();
+        const changes = [
+          ["songs", target.songIds],
+          ["albums", target.albumIds],
+          ["artists", target.artistIds],
+        ] as const;
+        const updates = changes.flatMap(([table, ids]) =>
+          (ids ?? []).map((id) =>
+            statement(
+              `UPDATE ${table} SET starred = ?, starredAt = ? WHERE id = ?`,
+              date,
+              now,
+              id,
+            ),
+          ),
+        );
+        if (!updates.length) return;
+        const invalidate = Effect.asVoid(
+          sql.execute(
+            statement(
+              "DELETE FROM sync_state WHERE key = ?",
+              FAVORITES_CHECKPOINT,
+            ),
+          ),
+        );
+        yield* sql.transaction(updates).pipe(
+          Effect.tap((results) =>
+            starred && results.some(({ rowsAffected }) => rowsAffected === 0)
+              ? invalidate
+              : Effect.void,
+          ),
+          Effect.tapError(() => Effect.ignore(invalidate)),
+          Effect.mapError(() => new SubsonicError({ kind: "storage" })),
+        );
+      }),
+    );
+  }
+
   return {
+    annotateFavorites,
     queryAlbums,
     queryArtists,
     querySongs,
@@ -465,6 +517,8 @@ export class LibraryService extends Context.Service<
 >()("@aonsoku/core/LibraryService") {
   static readonly layer = Layer.effect(LibraryService, makeLibrary);
 }
+
+export const FAVORITES_CHECKPOINT = "tier:t1";
 
 export const HOME_SNAPSHOT_KEY = "home.snapshot.v1";
 export const LEGACY_HOME_SNAPSHOT_KEY = "home.snapshot.v1.legacy";

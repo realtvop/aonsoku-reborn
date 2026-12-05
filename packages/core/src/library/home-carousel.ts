@@ -1,7 +1,8 @@
 import { Clock, Context, Effect, Layer, Schema, Semaphore } from "effect";
-import type { AccountScope } from "../session/account.ts";
+import { type AccountScope, normalizeServerUrl } from "../session/account.ts";
 import type { AlbumListOptions, SubsonicAlbum } from "../subsonic/models.ts";
 import { album, object, timestamp } from "../subsonic/response.ts";
+import { isGatewayError } from "../subsonic/server-url-fallback.ts";
 import type { SubsonicService } from "../subsonic/subsonic-service.ts";
 import {
   HOME_SNAPSHOT_KEY,
@@ -42,8 +43,19 @@ function restoreLegacy(
   { primaryServerUrl, username }: AccountScope,
 ): Snapshot | null {
   const raw = object(JSON.parse(value));
-  const key = `${new TextEncoder().encode(primaryServerUrl).length}:${primaryServerUrl}${username}`;
-  if (raw.accountKey !== key) return null;
+  if (typeof raw.accountKey !== "string") return null;
+  const key = /^(\d+):/.exec(raw.accountKey);
+  if (!key) return null;
+  const bytes = new TextEncoder().encode(raw.accountKey.slice(key[0].length));
+  const length = Number(key[1]);
+  if (!Number.isSafeInteger(length) || length > bytes.length) return null;
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  if (
+    normalizeServerUrl(decoder.decode(bytes.subarray(0, length))) !==
+      primaryServerUrl ||
+    decoder.decode(bytes.subarray(length)) !== username
+  )
+    return null;
   const convertDate = (value: unknown) => {
     const ms = SWIFT_EPOCH_MS + Number(value) * 1_000;
     return typeof value === "number" &&
@@ -130,19 +142,27 @@ const makeHome = Effect.gen(function* () {
   }
 
   function save(account: AccountScope, snapshot: Snapshot, now: number) {
+    const key = [
+      HOME_SNAPSHOT_KEY,
+      account.primaryServerUrl,
+      account.username,
+    ] as const;
+    const value = JSON.stringify(snapshot);
     return storage(
-      sql.execute(
+      sql.transaction([
         statement(
-          `INSERT INTO kv_snapshots (key, primaryServerUrl, username, value, updatedAt)
-       VALUES (?, ?, ?, ?, ?) ON CONFLICT(key, primaryServerUrl, username)
-       DO UPDATE SET value=excluded.value, updatedAt=excluded.updatedAt`,
-          HOME_SNAPSHOT_KEY,
-          account.primaryServerUrl,
-          account.username,
-          JSON.stringify(snapshot),
+          "INSERT OR IGNORE INTO kv_snapshots (key, primaryServerUrl, username, value, updatedAt) VALUES (?, ?, ?, ?, ?)",
+          ...key,
+          value,
           now,
         ),
-      ),
+        statement(
+          "UPDATE kv_snapshots SET value = ?, updatedAt = ? WHERE key = ? AND primaryServerUrl = ? AND username = ?",
+          value,
+          now,
+          ...key,
+        ),
+      ]),
     );
   }
 
@@ -150,10 +170,13 @@ const makeHome = Effect.gen(function* () {
     client: SubsonicService["Service"],
     type: AlbumListOptions["type"],
     size: number,
+    hasSavedCarousel = false,
   ) {
     return client.getAlbums({ type, size }).pipe(
       Effect.map((items) => items.slice(0, size).map(remoteAlbum)),
       Effect.catch((error) => {
+        if (hasSavedCarousel && isGatewayError(error))
+          return Effect.succeed(null);
         switch (error.kind) {
           case "connection":
           case "timeout":
@@ -192,7 +215,12 @@ const makeHome = Effect.gen(function* () {
           const selected =
             local.length || options.offline
               ? local
-              : yield* fetchAlbums(client, "random", CAROUSEL_SIZE);
+              : yield* fetchAlbums(
+                  client,
+                  "random",
+                  CAROUSEL_SIZE,
+                  carousel.length > 0,
+                );
           if (selected?.length) {
             carousel = selected;
             carouselUpdatedAt = yield* Clock.currentTimeMillis;

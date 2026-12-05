@@ -56,6 +56,23 @@ export function items<A>(
   return results;
 }
 
+// A missing collection represents an empty result in Subsonic. A present
+// collection must decode in full before it can drive deletions or paging.
+export function collection<A>(
+  value: unknown,
+  read: (item: JsonObject) => A | null,
+): A[] {
+  if (value === undefined) return [];
+  return (Array.isArray(value) ? value : [value]).map((item) => {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) {
+      throw new SubsonicError({ kind: "invalidResponse" });
+    }
+    const decoded = read(object(item));
+    if (decoded === null) throw new SubsonicError({ kind: "invalidResponse" });
+    return decoded;
+  });
+}
+
 export function decodeResponse(response: HostHttpResponse) {
   return Effect.suspend(() => {
     const status = response.status;
@@ -219,9 +236,9 @@ export function genre(value: JsonObject): SubsonicGenre | null {
 
 export function searchResult(value: JsonObject): SubsonicSearchResult {
   return {
-    artists: items(value.artist, artist),
-    albums: items(value.album, album),
-    songs: items(value.song, song),
+    artists: collection(value.artist, artist),
+    albums: collection(value.album, album),
+    songs: collection(value.song, song),
   };
 }
 

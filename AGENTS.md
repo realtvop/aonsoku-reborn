@@ -233,6 +233,12 @@ transactions. The Phase 1 lyrics bridge shares the HTTP request and response
 schemas and retains its native `LyricsError` wire contract.
 
 The Phase 2 session contract serves Session and Subsonic RPCs on channel 0.
+Session restoration is retried on account operations when secure storage is
+unavailable. Queue and Lyrics can serve requests independently.
+The Phase 2 HTTP port carries an optional idempotency flag. Subsonic sets it
+explicitly on reads and mutations. SQL integers and insert row IDs travel as
+canonical signed 64-bit decimal strings; library queries only convert integers
+that fit JavaScript's safe number range.
 `SessionScope` owns one closeable scope per admitted account. Closing it
 interrupts the account's calls through channel 1. The secure-storage session
 record retains the library owner across sign-out and restores a pending

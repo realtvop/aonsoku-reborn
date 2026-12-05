@@ -2,6 +2,7 @@ package github.realtvop.aonsoku.plugins.core
 
 import android.content.Context
 import android.database.Cursor
+import android.os.CancellationSignal
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
@@ -21,6 +22,11 @@ import github.realtvop.aonsoku.sdk.generated.SqlValue
 import java.io.Closeable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.withContext
 import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.toByteString
@@ -28,6 +34,7 @@ import okio.ByteString.Companion.toByteString
 internal class HostSqlAdapter(
     private val database: () -> SupportSQLiteDatabase,
     private val owner: Closeable? = null,
+    private val cancellationSignal: () -> CancellationSignal? = ::CancellationSignal,
 ) : Closeable {
     private val lock = Any()
     private var closed = false
@@ -37,21 +44,53 @@ internal class HostSqlAdapter(
         { HostSqlExecuteErrorException(HostSqlExecuteError.HostError(HostErrorKind.Other)) },
     )
 
-    suspend fun sqlQuery(payload: SqlStatement): SqlQueryResult = operation(
-        {
-            query(SimpleSQLiteQuery(payload.sql, bindings(payload))).use { cursor ->
-                val columns = cursor.columnNames.toList()
-                val rows = buildList {
-                    while (cursor.moveToNext()) add(columns.indices.map { index -> value(cursor, index) })
+    suspend fun sqlQuery(payload: SqlStatement): SqlQueryResult = withContext(Dispatchers.IO) {
+        suspendCancellableCoroutine { continuation ->
+            try {
+                val signal = cancellationSignal()
+                continuation.invokeOnCancellation { signal?.cancel() }
+                val result = synchronized(lock) {
+                    continuation.context.ensureActive()
+                    check(!closed)
+                    validate(payload.sql)
+                    database().query(SimpleSQLiteQuery(payload.sql, bindings(payload)), signal).use { cursor ->
+                        val columns = cursor.columnNames.toList()
+                        var budget = replyBudget - columns.sumOf { 3L + 6L * it.length }
+                        require(budget >= 0)
+                        val rows = buildList {
+                            while (true) {
+                                continuation.context.ensureActive()
+                                if (!cursor.moveToNext()) break
+                                add(columns.indices.map { index ->
+                                    value(cursor, index).also { cell ->
+                                        budget -= 64L + when (cell) {
+                                            is SqlValue.Text -> 6L * cell.value.length
+                                            is SqlValue.BlobBase64 -> cell.value.length.toLong()
+                                            else -> 0L
+                                        }
+                                        require(budget >= 0)
+                                    }
+                                })
+                            }
+                        }
+                        SqlQueryResult(columns, rows)
+                    }
                 }
-                SqlQueryResult(columns, rows)
+                continuation.resume(result)
+            } catch (error: Exception) {
+                continuation.resumeWithException(
+                    if (error is CancellationException) error
+                    else HostSqlQueryErrorException(HostSqlQueryError.HostError(HostErrorKind.Other)),
+                )
             }
-        },
-        { HostSqlQueryErrorException(HostSqlQueryError.HostError(HostErrorKind.Other)) },
-    )
+        }
+    }
 
     suspend fun sqlTransaction(payload: HostSqlTransactionPayload): List<SqlExecuteResult> = operation(
-        { transaction { db -> payload.statements.map { execute(db, it) } } },
+        {
+            payload.statements.forEach { validate(it.sql) }
+            transaction { db -> payload.statements.map { execute(db, it) } }
+        },
         { HostSqlTransactionErrorException(HostSqlTransactionError.HostError(HostErrorKind.Other)) },
     )
 
@@ -59,8 +98,10 @@ internal class HostSqlAdapter(
         operation: SupportSQLiteDatabase.() -> T,
         failure: () -> Exception,
     ): T = withContext(Dispatchers.IO) {
+        val context = currentCoroutineContext()
         synchronized(lock) {
             try {
+                context.ensureActive()
                 check(!closed)
                 database().operation()
             } catch (cancelled: CancellationException) {
@@ -83,8 +124,7 @@ internal class HostSqlAdapter(
     }
 
     private fun execute(db: SupportSQLiteDatabase, payload: SqlStatement): SqlExecuteResult {
-        val verb = sqlVerb.find(payload.sql)?.groupValues?.get(1)?.uppercase()
-        require(verb !in transactionControl)
+        val verb = validate(payload.sql)
         val total = db.longResult("SELECT total_changes()")
         val previousRowId = db.longResult("SELECT last_insert_rowid()")
         val args = bindings(payload)
@@ -96,7 +136,7 @@ internal class HostSqlAdapter(
         val rows = if (db.longResult("SELECT total_changes()") == total) 0L else db.longResult("SELECT changes()")
         val lastRowId = db.longResult("SELECT last_insert_rowid()")
         return SqlExecuteResult(
-            lastInsertRowId = lastRowId.takeIf { rows > 0 && (lastRowId != previousRowId || insertId == lastRowId) },
+            lastInsertRowId = lastRowId.takeIf { rows > 0 && (lastRowId != previousRowId || insertId == lastRowId) }?.toString(),
             rowsAffected = rows,
         )
     }
@@ -107,7 +147,7 @@ internal class HostSqlAdapter(
     private fun bindings(statement: SqlStatement): Array<Any?> = statement.params.map { param ->
         when (param) {
             SqlValue.Null -> null
-            is SqlValue.Int -> param.value
+            is SqlValue.Int -> param.value.toLong().also { require(it.toString() == param.value) }
             is SqlValue.Real -> param.value.also { require(it.isFinite()) }
             is SqlValue.Text -> param.value
             is SqlValue.BlobBase64 -> checkNotNull(param.value.decodeBase64()).toByteArray()
@@ -116,7 +156,7 @@ internal class HostSqlAdapter(
 
     private fun value(cursor: Cursor, index: Int): SqlValue = when (cursor.getType(index)) {
         Cursor.FIELD_TYPE_NULL -> SqlValue.Null
-        Cursor.FIELD_TYPE_INTEGER -> SqlValue.Int(cursor.getLong(index))
+        Cursor.FIELD_TYPE_INTEGER -> SqlValue.Int(cursor.getLong(index).toString())
         Cursor.FIELD_TYPE_FLOAT -> SqlValue.Real(cursor.getDouble(index).also { require(it.isFinite()) })
         Cursor.FIELD_TYPE_STRING -> SqlValue.Text(cursor.getString(index))
         Cursor.FIELD_TYPE_BLOB -> SqlValue.BlobBase64(cursor.getBlob(index).toByteString().base64())
@@ -131,8 +171,16 @@ internal class HostSqlAdapter(
     }
 
     companion object {
-        private val sqlVerb = Regex("""^(?:\s+|--[^\r\n]*|/\*.*?\*/)*([A-Za-z]+)""", RegexOption.DOT_MATCHES_ALL)
+        private const val replyBudget = 8L * 1024 * 1024
+        private val sqlVerb = Regex("""^(?:[\s;\uFEFF]+|--[^\n]*|/\*.*?\*/)*([A-Za-z]+)""", RegexOption.DOT_MATCHES_ALL)
         private val transactionControl = setOf("BEGIN", "COMMIT", "END", "ROLLBACK", "SAVEPOINT", "RELEASE")
+
+        private fun validate(sql: String): String {
+            require('\u0000' !in sql)
+            val verb = requireNotNull(sqlVerb.find(sql)).groupValues[1].uppercase()
+            require(verb !in transactionControl)
+            return verb
+        }
 
         fun production(context: Context): HostSqlAdapter {
             val config = SupportSQLiteOpenHelper.Configuration.builder(context.applicationContext)

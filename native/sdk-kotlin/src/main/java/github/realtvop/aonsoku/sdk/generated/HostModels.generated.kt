@@ -38,6 +38,8 @@ data class HostHttpRequest(
     val body: kotlin.String?,
     @SerialName("headers")
     val headers: kotlin.collections.Map<kotlin.String, kotlin.String>,
+    @SerialName("idempotent")
+    val idempotent: kotlin.Boolean? = null,
     @SerialName("method")
     val method: kotlin.String,
     @SerialName("timeoutMs")
@@ -120,7 +122,7 @@ data class HostWebSocketRequest(
 @Serializable
 data class SqlExecuteResult(
     @SerialName("lastInsertRowId")
-    val lastInsertRowId: kotlin.Long?,
+    val lastInsertRowId: kotlin.String?,
     @SerialName("rowsAffected")
     val rowsAffected: kotlin.Long,
 )
@@ -135,7 +137,7 @@ sealed interface SqlValue {
     @SerialName("int")
     data class Int(
         @SerialName("value")
-        val value: kotlin.Long,
+        val value: kotlin.String,
     ) : SqlValue
     @Serializable
     @SerialName("real")

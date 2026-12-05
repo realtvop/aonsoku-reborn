@@ -10,6 +10,13 @@ export interface ServerAddresses {
   readonly activeUrl: string;
 }
 
+export function isGatewayError(error: SubsonicError): boolean {
+  return (
+    error.kind === "http" &&
+    (error.code === 502 || error.code === 503 || error.code === 504)
+  );
+}
+
 function canTryAlternate(error: SubsonicError, readOnly: boolean): boolean {
   // A connection establishment failure certifies that nothing was sent.
   if (error.kind === "connection") return true;
@@ -17,8 +24,7 @@ function canTryAlternate(error: SubsonicError, readOnly: boolean): boolean {
   return (
     error.kind === "timeout" ||
     error.kind === "network" ||
-    (error.kind === "http" &&
-      (error.code === 502 || error.code === 503 || error.code === 504))
+    isGatewayError(error)
   );
 }
 

@@ -7,6 +7,7 @@ import {
   Schema,
   Scope,
   Semaphore,
+  Stream,
   SubscriptionRef,
 } from "effect";
 import { HostHttp, HostSecureStorage } from "../host/index.ts";
@@ -126,14 +127,11 @@ function makeSessionScope(options: SessionScopeOptions) {
       );
     }
 
-    const saved = yield* storage(secureStorage.get(SESSION_STORAGE_KEY));
-    let record: StoredSession =
-      saved === null
-        ? { ...signedOut, owner: null }
-        : yield* Effect.try({
-            try: () => decodeStored(JSON.parse(saved)),
-            catch: () => new SessionError({ kind: "storage" }),
-          });
+    // Restore on the first account operation. Queue and Lyrics can serve
+    // requests even while the host credential store is locked or unavailable.
+    let record: StoredSession = { ...signedOut, owner: null };
+    let restored = false;
+    let stopPending = false;
     const state = yield* SubscriptionRef.make(publicState(record));
 
     let active: ActiveSession | undefined;
@@ -181,8 +179,10 @@ function makeSessionScope(options: SessionScopeOptions) {
             : record.owner;
         const next = { ...signedOut, owner };
         yield* closeSessions();
-        yield* publish(next);
+        stopPending = true;
         yield* persist(next);
+        stopPending = false;
+        yield* publish(next);
         yield* storage(secureStorage.delete(PENDING_ACCOUNT_SWITCH_KEY));
         return owner;
       });
@@ -243,13 +243,36 @@ function makeSessionScope(options: SessionScopeOptions) {
       });
     }
 
+    const restore = Effect.gen(function* () {
+      if (restored) return;
+      const saved = yield* storage(secureStorage.get(SESSION_STORAGE_KEY));
+      const next =
+        saved === null
+          ? { ...signedOut, owner: null }
+          : yield* Effect.try({
+              try: () => decodeStored(JSON.parse(saved)),
+              catch: () => new SessionError({ kind: "storage" }),
+            });
+      if (next._tag === "signedIn") yield* startSession(next.credentials, true);
+      else yield* publish(next);
+      restored = true;
+    });
+    const ready = Effect.andThen(
+      restore,
+      Effect.suspend(() =>
+        stopPending
+          ? Effect.fail(new SessionError({ kind: "storage" }))
+          : Effect.void,
+      ),
+    );
+
     yield* Effect.addFinalizer(() => locked(closeSessions()));
-    if (record._tag === "signedIn")
-      yield* startSession(record.credentials, true);
 
     return {
-      getState: SubscriptionRef.get(state),
-      watchState: SubscriptionRef.changes(state),
+      getState: locked(Effect.andThen(ready, SubscriptionRef.get(state))),
+      watchState: Stream.unwrap(
+        Effect.as(locked(ready), SubscriptionRef.changes(state)),
+      ),
       signIn: (input: SignInInput) =>
         Effect.gen(function* () {
           const username = input.username.trim();
@@ -267,6 +290,7 @@ function makeSessionScope(options: SessionScopeOptions) {
           return yield* Effect.acquireUseRelease(
             locked(
               Effect.gen(function* () {
+                yield* restore;
                 yield* stopSession();
                 attempt = yield* Scope.make();
                 return attempt;
@@ -316,6 +340,8 @@ function makeSessionScope(options: SessionScopeOptions) {
       resolveAccountSwitch: (decision: AccountSwitchDecision) =>
         locked(
           Effect.gen(function* () {
+            yield* restore;
+            if (stopPending && decision !== "cancel") yield* ready;
             if (record._tag !== "pendingSwitch")
               return yield* SubscriptionRef.get(state);
             if (decision === "cancel") {
@@ -340,6 +366,7 @@ function makeSessionScope(options: SessionScopeOptions) {
       updateFallbackUrl: (value: string | null) =>
         locked(
           Effect.gen(function* () {
+            yield* ready;
             if (record._tag === "pendingSwitch") {
               return yield* new SessionError({ kind: "decisionPending" });
             }
@@ -358,40 +385,52 @@ function makeSessionScope(options: SessionScopeOptions) {
             });
           }),
         ),
-      signOut: () => Effect.asVoid(locked(stopSession())),
+      signOut: () =>
+        Effect.asVoid(locked(Effect.andThen(restore, stopSession()))),
       withAccount: <A, E, R>(
         use: (
           credentials: SubsonicCredentials,
           scope: Scope.Scope,
         ) => Effect.Effect<A, E, R>,
       ): Effect.Effect<A, E | SessionError, R> =>
-        Effect.suspend<A, E | SessionError, R>(() => {
-          const session = active;
-          return session
-            ? runInScope(session.scope, use(session.credentials, session.scope))
-            : Effect.fail(new SessionError({ kind: "notSignedIn" }));
-        }),
-      run: <A, E, R>(
-        effect: Effect.Effect<A, E, R>,
-      ): Effect.Effect<A, E | SubsonicError, Exclude<R, SubsonicService>> =>
-        Effect.suspend(
-          (): Effect.Effect<
-            A,
-            E | SubsonicError,
-            Exclude<R, SubsonicService>
-          > => {
+        Effect.andThen(
+          locked(ready),
+          Effect.suspend<A, E | SessionError, R>(() => {
             const session = active;
             return session
               ? runInScope(
                   session.scope,
-                  Effect.provideService(
-                    effect,
-                    SubsonicService,
-                    session.service,
-                  ),
+                  use(session.credentials, session.scope),
                 )
-              : Effect.fail(new SubsonicError({ kind: "notSignedIn" }));
-          },
+              : Effect.fail(new SessionError({ kind: "notSignedIn" }));
+          }),
+        ),
+      run: <A, E, R>(
+        effect: Effect.Effect<A, E, R>,
+      ): Effect.Effect<A, E | SubsonicError, Exclude<R, SubsonicService>> =>
+        Effect.andThen(
+          locked(ready).pipe(
+            Effect.mapError(() => new SubsonicError({ kind: "storage" })),
+          ),
+          Effect.suspend(
+            (): Effect.Effect<
+              A,
+              E | SubsonicError,
+              Exclude<R, SubsonicService>
+            > => {
+              const session = active;
+              return session
+                ? runInScope(
+                    session.scope,
+                    Effect.provideService(
+                      effect,
+                      SubsonicService,
+                      session.service,
+                    ),
+                  )
+                : Effect.fail(new SubsonicError({ kind: "notSignedIn" }));
+            },
+          ),
         ),
     };
   });

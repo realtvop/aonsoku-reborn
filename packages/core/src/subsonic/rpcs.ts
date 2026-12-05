@@ -49,25 +49,43 @@ export const SubsonicRpcs = RpcGroup.make(
   Rpc.make("Subsonic.unstar", { payload: StarTarget, error }),
 );
 
-export const SubsonicRpcHandlers = SubsonicRpcs.toLayer(
-  Effect.gen(function* () {
-    const session = yield* SessionScope;
-    const run = <A>(
-      request: (
-        client: SubsonicService["Service"],
-      ) => Effect.Effect<A, SubsonicError>,
-    ) => session.run(Effect.flatMap(SubsonicService, request));
-    return {
-      "Subsonic.ping": () => run((client) => client.ping()),
-      "Subsonic.getAlbumList": (options) =>
-        run((client) => client.getAlbums(options)),
-      "Subsonic.getAlbum": ({ id }) => run((client) => client.getAlbum(id)),
-      "Subsonic.getArtist": ({ id }) => run((client) => client.getArtist(id)),
-      "Subsonic.getPlaylist": ({ id }) =>
-        run((client) => client.getPlaylist(id)),
-      "Subsonic.search3": (options) => run((client) => client.search3(options)),
-      "Subsonic.star": (target) => run((client) => client.star(target)),
-      "Subsonic.unstar": (target) => run((client) => client.unstar(target)),
-    };
-  }),
-);
+export function makeSubsonicRpcHandlers<R = never>(
+  annotate?: (
+    client: SubsonicService["Service"],
+    target: typeof StarTarget.Type,
+    starred: boolean,
+  ) => Effect.Effect<void, SubsonicError, R>,
+) {
+  return SubsonicRpcs.toLayer(
+    Effect.gen(function* () {
+      const session = yield* SessionScope;
+      const run = <A, R>(
+        request: (
+          client: SubsonicService["Service"],
+        ) => Effect.Effect<A, SubsonicError, R>,
+      ) => session.run(Effect.flatMap(SubsonicService, request));
+      return {
+        "Subsonic.ping": () => run((client) => client.ping()),
+        "Subsonic.getAlbumList": (options) =>
+          run((client) => client.getAlbums(options)),
+        "Subsonic.getAlbum": ({ id }) => run((client) => client.getAlbum(id)),
+        "Subsonic.getArtist": ({ id }) => run((client) => client.getArtist(id)),
+        "Subsonic.getPlaylist": ({ id }) =>
+          run((client) => client.getPlaylist(id)),
+        "Subsonic.search3": (options) =>
+          run((client) => client.search3(options)),
+        "Subsonic.star": (target) =>
+          run(
+            (client) => annotate?.(client, target, true) ?? client.star(target),
+          ),
+        "Subsonic.unstar": (target) =>
+          run(
+            (client) =>
+              annotate?.(client, target, false) ?? client.unstar(target),
+          ),
+      };
+    }),
+  );
+}
+
+export const SubsonicRpcHandlers = makeSubsonicRpcHandlers();

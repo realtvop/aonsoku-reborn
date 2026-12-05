@@ -11,6 +11,7 @@ import {
 import {
   album,
   artist,
+  collection,
   genre,
   items,
   type JsonObject,
@@ -48,7 +49,7 @@ function makeSubsonicService(routing: SessionRouting) {
           { ...account, fallbackUrl, activeUrl },
           readOnly,
           (url, timeoutMs) =>
-            request(http, url, endpoint, signed, query, timeoutMs),
+            request(http, url, endpoint, signed, query, timeoutMs, readOnly),
           () => routing.credentials() === credentials,
         );
         if (result.activeUrl !== activeUrl) {
@@ -69,11 +70,18 @@ function makeSubsonicService(routing: SessionRouting) {
         : Effect.void;
     }
 
-    function playlistDetail(payload: JsonObject) {
+    function playlistDetail(payload: JsonObject, read = collection) {
       const summary = playlist(payload);
       return summary
-        ? { playlist: summary, songs: items(payload.entry, song) }
+        ? { playlist: summary, songs: read(payload.entry, song) }
         : null;
+    }
+
+    function decode<A>(read: () => A) {
+      return Effect.try({
+        try: read,
+        catch: () => new SubsonicError({ kind: "invalidResponse" }),
+      });
     }
 
     function readContainer<A>(
@@ -83,7 +91,7 @@ function makeSubsonicService(routing: SessionRouting) {
     ) {
       const payload = response[key];
       return payload && typeof payload === "object" && !Array.isArray(payload)
-        ? Effect.succeed(read(object(payload)))
+        ? decode(() => read(object(payload)))
         : Effect.fail(new SubsonicError({ kind: "invalidResponse" }));
     }
 
@@ -117,50 +125,54 @@ function makeSubsonicService(routing: SessionRouting) {
           ),
           (response) =>
             readContainer(response, "albumList2", (list) =>
-              items(list.album, album),
+              collection(list.album, album),
             ),
         ),
       getAlbum: (id: string) =>
         Effect.flatMap(send("getAlbum", [["id", id]]), (response) => {
           const payload = object(response.album);
           const summary = album(payload);
-          return summary
-            ? Effect.succeed({
+          return summary?.id === id
+            ? decode(() => ({
                 album: summary,
-                songs: items(payload.song, song),
-              })
+                songs: collection(payload.song, song),
+              }))
             : Effect.fail(new SubsonicError({ kind: "invalidResponse" }));
         }),
       getArtists: () =>
         Effect.flatMap(send("getArtists"), (response) =>
           readContainer(response, "artists", (artists) =>
-            items(artists.index, (index) => items(index.artist, artist)).flat(),
+            collection(artists.index, (index) =>
+              collection(index.artist, artist),
+            ).flat(),
           ),
         ),
       getArtist: (id: string) =>
         Effect.flatMap(send("getArtist", [["id", id]]), (response) => {
           const payload = object(response.artist);
           const summary = artist(payload);
-          return summary
-            ? Effect.succeed({
+          return summary?.id === id
+            ? decode(() => ({
                 artist: summary,
-                albums: items(payload.album, album),
-              })
+                albums: collection(payload.album, album),
+              }))
             : Effect.fail(new SubsonicError({ kind: "invalidResponse" }));
         }),
       getPlaylists: () =>
         Effect.flatMap(send("getPlaylists"), (response) =>
           readContainer(response, "playlists", (playlists) =>
-            items(playlists.playlist, playlist),
+            collection(playlists.playlist, playlist),
           ),
         ),
       getPlaylist: (id: string) =>
-        Effect.flatMap(send("getPlaylist", [["id", id]]), (response) => {
-          const detail = playlistDetail(object(response.playlist));
-          return detail && detail.playlist.id === id
-            ? Effect.succeed(detail)
-            : Effect.fail(new SubsonicError({ kind: "invalidResponse" }));
-        }),
+        Effect.flatMap(send("getPlaylist", [["id", id]]), (response) =>
+          decode(() => {
+            const detail = playlistDetail(object(response.playlist));
+            if (detail?.playlist.id !== id)
+              throw new SubsonicError({ kind: "invalidResponse" });
+            return detail;
+          }),
+        ),
       createPlaylist: (name: string, songIds: readonly string[]) =>
         Effect.map(
           send(
@@ -168,7 +180,7 @@ function makeSubsonicService(routing: SessionRouting) {
             [["name", name], ...songIds.map((id) => ["songId", id] as const)],
             false,
           ),
-          (response) => playlistDetail(object(response.playlist)),
+          (response) => playlistDetail(object(response.playlist), items),
         ),
       updatePlaylist: (
         id: string,
@@ -204,7 +216,7 @@ function makeSubsonicService(routing: SessionRouting) {
       getGenres: () =>
         Effect.flatMap(send("getGenres"), (response) =>
           readContainer(response, "genres", (genres) =>
-            items(genres.genre, genre),
+            collection(genres.genre, genre),
           ),
         ),
       search3: (options: SearchOptions) =>

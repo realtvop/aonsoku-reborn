@@ -1,6 +1,7 @@
 import AonsokuCoreGenerated
 import Foundation
 import GRDB
+import SQLite3
 
 public struct HostSqlAdapter: Sendable {
     private let writer: any DatabaseWriter
@@ -15,11 +16,17 @@ public struct HostSqlAdapter: Sendable {
     public func sqlQuery(_ payload: SqlStatement) async throws -> SqlQueryResult {
         do {
             return try await writer.read { db in
-                let statement = try db.makeStatement(sql: payload.sql)
-                let rows = try Row.fetchCursor(statement, arguments: Self.arguments(payload.params))
+                let statement = try Self.prepare(payload, in: db)
+                guard statement.isReadonly else { throw CoreHostFailure(.other) }
+                let rows = try Row.fetchCursor(statement)
                 var result: [[SqlValue]] = []
-                while let row = try rows.next() {
-                    result.append(try row.databaseValues.map(Self.value))
+                var budget = Self.replyBudget
+                try Self.consume(statement.columnNames.reduce(0) { $0 + 3 + 6 * $1.utf8.count }, from: &budget)
+                while try rows.next() != nil {
+                    try Self.consume(2, from: &budget)
+                    result.append(try (0..<CInt(statement.columnCount)).map {
+                        try Self.value(statement.sqliteStatement, column: $0, budget: &budget)
+                    })
                 }
                 return SqlQueryResult(columns: statement.columnNames, rows: result)
             }
@@ -31,7 +38,8 @@ public struct HostSqlAdapter: Sendable {
     public func sqlTransaction(_ payload: HostSqlTransactionPayload) async throws -> [SqlExecuteResult] {
         do {
             return try await writer.write { db in
-                try payload.statements.map { try Self.execute($0, in: db) }
+                try payload.statements.forEach { try Self.validate($0.sql) }
+                return try payload.statements.map { try Self.execute($0, in: db) }
             }
         } catch {
             throw HostSqlTransactionError.hostError(kind: CoreHostFailure.kind(for: error))
@@ -39,48 +47,95 @@ public struct HostSqlAdapter: Sendable {
     }
 
     private static func execute(_ payload: SqlStatement, in db: Database) throws -> SqlExecuteResult {
-        let statement = try db.makeStatement(sql: payload.sql)
+        let statement = try prepare(payload, in: db)
         let changes = db.totalChangesCount
         let previousRowId = db.lastInsertedRowID
         let insert = CoreInsertObserver()
         db.add(transactionObserver: insert)
         defer { db.remove(transactionObserver: insert) }
-        try statement.execute(arguments: arguments(payload.params))
+        try statement.execute()
         let affected = db.totalChangesCount == changes ? 0 : db.changesCount
         let lastRowId = db.lastInsertedRowID
         return SqlExecuteResult(
-            lastInsertRowId: affected > 0 && (lastRowId != previousRowId || insert.rows.contains(lastRowId)) ? lastRowId : nil,
+            lastInsertRowId: affected > 0 && (lastRowId != previousRowId || insert.rows.contains(lastRowId)) ? String(lastRowId) : nil,
             rowsAffected: Int64(affected)
         )
     }
 
-    private static func arguments(_ params: [SqlValue]) throws -> StatementArguments {
-        StatementArguments(try params.map { param -> DatabaseValue in
+    private static let replyBudget = 8 * 1024 * 1024
+    private static let transactionControl: Set<String> = ["BEGIN", "COMMIT", "END", "ROLLBACK", "SAVEPOINT", "RELEASE"]
+    private static let leadingSQL = try! NSRegularExpression(
+        pattern: #"\A(?:[\s;\uFEFF]+|--[^\n]*|/\*[\s\S]*?\*/)*([A-Za-z]+)"#
+    )
+
+    private static func validate(_ sql: String) throws {
+        guard !sql.utf8.contains(0),
+              let match = leadingSQL.firstMatch(in: sql, range: NSRange(sql.startIndex..., in: sql)),
+              let verb = Range(match.range(at: 1), in: sql),
+              !transactionControl.contains(sql[verb].uppercased())
+        else { throw CoreHostFailure(.other) }
+    }
+
+    private static func prepare(_ payload: SqlStatement, in db: Database) throws -> Statement {
+        try validate(payload.sql)
+        let statement = try db.makeStatement(sql: payload.sql)
+        // Let GRDB validate the parameter count and bind ordinary values.
+        // Rebind TEXT with SQLite's explicit byte count for embedded NULs.
+        try statement.setArguments(StatementArguments(try payload.params.map { param -> DatabaseValue in
             switch param {
-            case .rpcNull: return .null
-            case .int(let value): return value.databaseValue
+            case .rpcNull, .text: return .null
+            case .int(let value):
+                guard let integer = Int64(value), String(integer) == value else { throw CoreHostFailure(.other) }
+                return integer.databaseValue
             case .real(let value):
                 guard value.isFinite else { throw CoreHostFailure(.other) }
                 return value.databaseValue
-            case .text(let value): return value.databaseValue
             case .blobBase64(let value):
                 guard let data = Data(base64Encoded: value) else { throw CoreHostFailure(.other) }
                 return data.databaseValue
             }
-        })
+        }))
+        for (index, param) in payload.params.enumerated() {
+            guard case .text(let text) = param else { continue }
+            let code = text.withCString { bytes in
+                sqlite3_bind_text64(statement.sqliteStatement, CInt(index + 1), bytes,
+                                    UInt64(text.utf8.count), unsafeBitCast(-1, to: sqlite3_destructor_type.self), UInt8(SQLITE_UTF8))
+            }
+            guard code == SQLITE_OK else { throw CoreHostFailure(.other) }
+        }
+        return statement
     }
 
-    private static func value(_ value: DatabaseValue) throws -> SqlValue {
-        switch value.storage {
-        case .null: return .rpcNull
-        case .int64(let value): return .int(value: value)
-        case .double(let value):
+    private static func consume(_ size: Int, from budget: inout Int) throws {
+        guard size <= budget else { throw CoreHostFailure(.other) }
+        budget -= size
+    }
+
+    private static func value(_ statement: SQLiteStatement, column: CInt, budget: inout Int) throws -> SqlValue {
+        try consume(64, from: &budget)
+        switch sqlite3_column_type(statement, column) {
+        case SQLITE_NULL: return .rpcNull
+        case SQLITE_INTEGER: return .int(value: String(sqlite3_column_int64(statement, column)))
+        case SQLITE_FLOAT:
+            let value = sqlite3_column_double(statement, column)
             guard value.isFinite else { throw CoreHostFailure(.other) }
             return .real(value: value)
-        case .string(let value): return .text(value: value)
-        case .blob(let value): return .blobBase64(value: value.base64EncodedString())
+        case SQLITE_TEXT:
+            guard let bytes = sqlite3_column_text(statement, column) else { throw CoreHostFailure(.other) }
+            let size = Int(sqlite3_column_bytes(statement, column))
+            try consume(6 * size, from: &budget)
+            return .text(value: String(decoding: UnsafeBufferPointer(start: bytes, count: size), as: UTF8.self))
+        case SQLITE_BLOB:
+            let bytes = sqlite3_column_blob(statement, column)
+            let size = Int(sqlite3_column_bytes(statement, column))
+            try consume(2 * size, from: &budget)
+            guard size > 0 else { return .blobBase64(value: "") }
+            guard let bytes else { throw CoreHostFailure(.other) }
+            return .blobBase64(value: Data(bytes: bytes, count: size).base64EncodedString())
+        default: throw CoreHostFailure(.other)
         }
     }
+
 }
 
 private final class CoreInsertObserver: TransactionObserver {

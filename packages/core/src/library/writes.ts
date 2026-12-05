@@ -9,17 +9,41 @@ import type {
 import { timestamp } from "../subsonic/response.ts";
 import { statement } from "./sql-client.ts";
 
+// The framework SQLite on older Android releases has no UPSERT syntax.
+function upsert(
+  table: string,
+  columnList: string,
+  preserveFavorite: boolean,
+  id: string,
+  ...values: readonly (string | number | boolean | null)[]
+): SqlStatement[] {
+  const columns = columnList.split(", ");
+  const assignments = columns
+    .slice(1)
+    .map((column) =>
+      preserveFavorite && (column === "starred" || column === "starredAt")
+        ? `${column}=COALESCE(?, ${column})`
+        : `${column}=?`,
+    );
+  return [
+    statement(
+      `INSERT OR IGNORE INTO ${table} (${columnList}) VALUES (${columns.map(() => "?").join(", ")})`,
+      id,
+      ...values,
+    ),
+    statement(
+      `UPDATE ${table} SET ${assignments.join(", ")} WHERE id = ?`,
+      ...values,
+      id,
+    ),
+  ];
+}
+
 export function saveAlbum(album: SubsonicAlbum, favorite = false) {
-  return statement(
-    `INSERT INTO albums (id, name, artist, artistId, coverArt, songCount, duration,
-       year, genre, created, played, playCount, starred, starredAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET name=excluded.name, artist=excluded.artist,
-       artistId=excluded.artistId, coverArt=excluded.coverArt, songCount=excluded.songCount,
-       duration=excluded.duration, year=excluded.year, genre=excluded.genre,
-       created=excluded.created, played=excluded.played, playCount=excluded.playCount,
-       starred=COALESCE(excluded.starred, albums.starred),
-       starredAt=COALESCE(excluded.starredAt, albums.starredAt)`,
+  return upsert(
+    "albums",
+    "id, name, artist, artistId, coverArt, songCount, duration, year, genre, created, played, playCount, starred, starredAt",
+    true,
     album.id,
     album.name,
     album.artist,
@@ -38,15 +62,10 @@ export function saveAlbum(album: SubsonicAlbum, favorite = false) {
 }
 
 export function saveArtist(artist: SubsonicArtist, favorite = false) {
-  return statement(
-    `INSERT INTO artists (id, name, albumCount, coverArt, artistImageUrl, starred,
-       starredAt, musicBrainzId, sortName)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET name=excluded.name, albumCount=excluded.albumCount,
-       coverArt=excluded.coverArt, artistImageUrl=excluded.artistImageUrl,
-       starred=COALESCE(excluded.starred, artists.starred),
-       starredAt=COALESCE(excluded.starredAt, artists.starredAt),
-       musicBrainzId=excluded.musicBrainzId, sortName=excluded.sortName`,
+  return upsert(
+    "artists",
+    "id, name, albumCount, coverArt, artistImageUrl, starred, starredAt, musicBrainzId, sortName",
+    true,
     artist.id,
     artist.name,
     artist.albumCount,
@@ -60,25 +79,10 @@ export function saveArtist(artist: SubsonicArtist, favorite = false) {
 }
 
 export function saveSong(song: SubsonicSong, favorite = false) {
-  return statement(
-    `INSERT INTO songs (id, parent, title, album, artist, track, year, genre, coverArt,
-       size, contentType, suffix, duration, bitRate, path, playCount, discNumber,
-       created, albumId, artistId, played, starred, starredAt, playedAt, bpm, comment,
-       sortName, mediaType, musicBrainzId, genresJson, replayGainJson)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET parent=excluded.parent, title=excluded.title,
-       album=excluded.album, artist=excluded.artist, track=excluded.track, year=excluded.year,
-       genre=excluded.genre, coverArt=excluded.coverArt, size=excluded.size,
-       contentType=excluded.contentType, suffix=excluded.suffix, duration=excluded.duration,
-       bitRate=excluded.bitRate, path=excluded.path, playCount=excluded.playCount,
-       discNumber=excluded.discNumber, created=excluded.created, albumId=excluded.albumId,
-       artistId=excluded.artistId, played=excluded.played,
-       starred=COALESCE(excluded.starred, songs.starred),
-       starredAt=COALESCE(excluded.starredAt, songs.starredAt),
-       playedAt=excluded.playedAt, bpm=excluded.bpm, comment=excluded.comment,
-       sortName=excluded.sortName, mediaType=excluded.mediaType,
-       musicBrainzId=excluded.musicBrainzId, genresJson=excluded.genresJson,
-       replayGainJson=excluded.replayGainJson`,
+  return upsert(
+    "songs",
+    "id, parent, title, album, artist, track, year, genre, coverArt, size, contentType, suffix, duration, bitRate, path, playCount, discNumber, created, albumId, artistId, played, starred, starredAt, playedAt, bpm, comment, sortName, mediaType, musicBrainzId, genresJson, replayGainJson",
+    true,
     song.id,
     song.parent ?? null,
     song.title,
@@ -118,14 +122,10 @@ function starTime(starred: string | null, favorite: boolean) {
 }
 
 function savePlaylist(playlist: SubsonicPlaylist) {
-  return statement(
-    `INSERT INTO playlists (id, name, comment, songCount, duration, isPublic,
-       owner, created, changed, coverArt, starred, starredAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(id) DO UPDATE SET name=excluded.name, comment=excluded.comment,
-       songCount=excluded.songCount, duration=excluded.duration, isPublic=excluded.isPublic,
-       owner=excluded.owner, created=excluded.created, changed=excluded.changed,
-       coverArt=excluded.coverArt, starred=excluded.starred, starredAt=excluded.starredAt`,
+  return upsert(
+    "playlists",
+    "id, name, comment, songCount, duration, isPublic, owner, created, changed, coverArt, starred, starredAt",
+    false,
     playlist.id,
     playlist.name,
     playlist.comment,
@@ -153,7 +153,7 @@ export function savePlaylistDetail({
   songs,
 }: SubsonicPlaylistDetail): SqlStatement[] {
   return [
-    savePlaylist(playlist),
+    ...savePlaylist(playlist),
     statement("DELETE FROM playlist_songs WHERE playlistId = ?", playlist.id),
     ...songs.map((song, position) =>
       statement(

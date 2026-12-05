@@ -7,12 +7,13 @@ import {
   Layer,
   Queue,
   Schema,
+  Semaphore,
   Stream,
 } from "effect";
 import type { SqlStatement } from "../host/index.ts";
 import { SubsonicError } from "../subsonic/models.ts";
 import { SubsonicService } from "../subsonic/subsonic-service.ts";
-import { LibraryService } from "./library-service.ts";
+import { FAVORITES_CHECKPOINT, LibraryService } from "./library-service.ts";
 import {
   FAVORITE_SONGS_ID,
   LibraryError,
@@ -38,18 +39,26 @@ const SyncStateRow = Schema.Struct({
 });
 
 type Tier = keyof typeof TIER_TTL_MS;
+const tierKey = (tier: Tier) =>
+  tier === "t1" ? FAVORITES_CHECKPOINT : "tier:" + tier;
 type SyncError = LibraryError | SubsonicError;
 type Emit = (progress: SyncProgress) => Effect.Effect<unknown>;
 
 function syncState(key: string, now: number, checkpoint: string | null = null) {
-  return statement(
-    `INSERT INTO sync_state (key, lastSyncedAt, checkpointJson)
-     VALUES (?, ?, ?) ON CONFLICT(key)
-     DO UPDATE SET lastSyncedAt=excluded.lastSyncedAt, checkpointJson=excluded.checkpointJson`,
-    key,
-    now,
-    checkpoint,
-  );
+  return [
+    statement(
+      "INSERT OR IGNORE INTO sync_state (key, lastSyncedAt, checkpointJson) VALUES (?, ?, ?)",
+      key,
+      now,
+      checkpoint,
+    ),
+    statement(
+      "UPDATE sync_state SET lastSyncedAt = ?, checkpointJson = ? WHERE key = ?",
+      now,
+      checkpoint,
+      key,
+    ),
+  ];
 }
 
 function progress(
@@ -76,20 +85,37 @@ function progress(
 export function syncProgressStream<R>(
   run: (emit: Emit) => Effect.Effect<void, SyncError, R>,
 ) {
-  return Stream.callback<SyncProgress, SyncError, R>(
-    (queue) =>
-      run((value) => Queue.offer(queue, value)).pipe(
-        Effect.onExit((exit) =>
-          Effect.sync(() => {
-            if (Exit.isSuccess(exit)) Queue.endUnsafe(queue);
-            else if (Cause.hasInterruptsOnly(exit.cause)) {
-              Queue.offerUnsafe(queue, progress("cancelled"));
-              Queue.endUnsafe(queue);
-            } else Queue.failCauseUnsafe(queue, exit.cause);
-          }),
+  const capacity = 16;
+  return Stream.unwrap(
+    Effect.map(Semaphore.make(capacity), (permits) =>
+      Stream.callback<SyncProgress, SyncError, R>(
+        (queue) =>
+          run((value) =>
+            Effect.andThen(permits.take(1), Queue.offer(queue, value)),
+          ).pipe(
+            Effect.onExit((exit) =>
+              Effect.sync(() => {
+                if (
+                  Exit.isSuccess(exit) ||
+                  Cause.hasInterruptsOnly(exit.cause)
+                ) {
+                  Queue.offerUnsafe(
+                    queue,
+                    progress(Exit.isSuccess(exit) ? "done" : "cancelled"),
+                  );
+                  Queue.endUnsafe(queue);
+                } else Queue.failCauseUnsafe(queue, exit.cause);
+              }),
+            ),
+          ),
+        // Reserve one slot for the terminal event even if progress is backpressured.
+        { bufferSize: capacity + 1 },
+      ).pipe(
+        Stream.tap((event) =>
+          event.isSyncing ? Effect.asVoid(permits.release(1)) : Effect.void,
         ),
       ),
-    { bufferSize: 16 },
+    ),
   );
 }
 
@@ -137,7 +163,7 @@ const makeSyncService = Effect.gen(function* () {
           const now = yield* Clock.currentTimeMillis;
           yield* tx([
             ...(lastOwner ? [statement("DELETE FROM sync_state")] : []),
-            syncState(OWNER_KEY, now, owner),
+            ...syncState(OWNER_KEY, now, owner),
           ]);
         }
         yield* emit(progress("idle"));
@@ -145,7 +171,7 @@ const makeSyncService = Effect.gen(function* () {
         function shouldRun(tier: Tier) {
           return Effect.gen(function* () {
             if (mode === "full") return true;
-            const state = yield* getState("tier:" + tier);
+            const state = yield* getState(tierKey(tier));
             const last = state?.lastSyncedAt;
             const now = yield* Clock.currentTimeMillis;
             return (
@@ -156,7 +182,7 @@ const makeSyncService = Effect.gen(function* () {
 
         function checkpoint(tier: Tier) {
           return Effect.map(Clock.currentTimeMillis, (now) =>
-            syncState("tier:" + tier, now),
+            syncState(tierKey(tier), now),
           );
         }
 
@@ -232,11 +258,11 @@ const makeSyncService = Effect.gen(function* () {
             );
             favoriteOps.push(
               ...removed.map((id) => statement(clear, id)),
-              ...items.map(({ op }) => op),
+              ...items.flatMap(({ op }) => op),
             );
             total += items.length;
           }
-          yield* tx([...favoriteOps, yield* checkpoint("t1")]);
+          yield* tx([...favoriteOps, ...(yield* checkpoint("t1"))]);
           yield* emit(progress("favorites", "t1", total, total));
         }
 
@@ -248,7 +274,7 @@ const makeSyncService = Effect.gen(function* () {
             new Set(artists.map(({ id }) => id)),
           );
           yield* tx([
-            ...artists.map((artist) => saveArtist(artist)),
+            ...artists.flatMap((artist) => saveArtist(artist)),
             ...gone.map((id) =>
               statement("DELETE FROM artists WHERE id = ?", id),
             ),
@@ -265,7 +291,7 @@ const makeSyncService = Effect.gen(function* () {
                 size: PAGE_SIZE,
                 offset,
               }),
-            (page) => tx(page.map((album) => saveAlbum(album))),
+            (page) => tx(page.flatMap((album) => saveAlbum(album))),
             (processed) => emit(progress("albums", "t2", processed)),
           );
           const removed = yield* stale("SELECT id FROM albums", albums);
@@ -273,7 +299,7 @@ const makeSyncService = Effect.gen(function* () {
             ...removed.map((id) =>
               statement("DELETE FROM albums WHERE id = ?", id),
             ),
-            yield* checkpoint("t2"),
+            ...(yield* checkpoint("t2")),
           ]);
           yield* emit(progress("albums", "t2", albums.size, albums.size));
         }
@@ -296,7 +322,7 @@ const makeSyncService = Effect.gen(function* () {
                 }),
                 (result) => result.songs,
               ),
-            (page) => tx(page.map((song) => saveSong(song))),
+            (page) => tx(page.flatMap((song) => saveSong(song))),
             (processed) => emit(progress("songs", "t3", processed)),
           );
           const removed = songs.size
@@ -308,13 +334,12 @@ const makeSyncService = Effect.gen(function* () {
             ...deletions.map((id) =>
               statement("DELETE FROM songs WHERE id = ?", id),
             ),
-            yield* checkpoint("t3"),
+            ...(yield* checkpoint("t3")),
           ]);
           yield* emit(progress("songs", "t3", songs.size, songs.size));
         }
 
-        yield* tx([syncState("full-sync", yield* Clock.currentTimeMillis)]);
-        yield* emit(progress("done"));
+        yield* tx(syncState("full-sync", yield* Clock.currentTimeMillis));
       }),
     );
   }
@@ -330,8 +355,13 @@ function syncPages<A extends { readonly id: string }>(
     const seen = new Set<string>();
     for (let offset = 0; ; offset += PAGE_SIZE) {
       const page = yield* fetch(offset);
-      if (page.length && page.every(({ id }) => seen.has(id))) {
-        // A server that ignores offsets cannot complete an authoritative sync.
+      const ids = new Set(page.map(({ id }) => id));
+      if (
+        page.length > PAGE_SIZE ||
+        ids.size !== page.length ||
+        page.some(({ id }) => seen.has(id))
+      ) {
+        // Overlapping or oversized pages cannot establish a complete scan.
         return yield* new SubsonicError({ kind: "invalidResponse" });
       }
       yield* save(page);

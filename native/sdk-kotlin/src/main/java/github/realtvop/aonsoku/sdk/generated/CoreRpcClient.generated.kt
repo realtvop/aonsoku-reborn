@@ -485,6 +485,7 @@ class SessionClient(private val client: EffectRpcClient) {
             payload = RpcVoid,
             payloadSerializer = RpcVoid.serializer(),
             successSerializer = SessionState.serializer(),
+            errorSerializer = SessionGetStateErrorException.Serializer,
         )
 
     suspend fun resolveAccountSwitch(payload: SessionResolveAccountSwitchPayload): SessionState =
@@ -530,6 +531,7 @@ class SessionClient(private val client: EffectRpcClient) {
             payload = RpcVoid,
             payloadSerializer = RpcVoid.serializer(),
             itemSerializer = SessionState.serializer(),
+            errorSerializer = SessionWatchStateErrorException.Serializer,
         )
 
 }

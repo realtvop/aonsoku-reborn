@@ -43,6 +43,7 @@ const login = { ...account, password: "test password" };
 
 function binding(value: SqlValue): SQLInputValue {
   if (value._tag === "null") return null;
+  if (value._tag === "int") return BigInt(value.value);
   return value._tag === "blobBase64"
     ? Buffer.from(value.value, "base64")
     : value.value;
@@ -51,10 +52,12 @@ function binding(value: SqlValue): SQLInputValue {
 function cell(value: SQLOutputValue): SqlValue {
   if (value === null) return { _tag: "null" };
   if (typeof value === "string") return { _tag: "text", value };
-  if (typeof value === "bigint") return { _tag: "int", value: Number(value) };
+  if (typeof value === "bigint") return { _tag: "int", value: String(value) };
   if (typeof value !== "number")
     return { _tag: "blobBase64", value: Buffer.from(value).toString("base64") };
-  return { _tag: Number.isSafeInteger(value) ? "int" : "real", value };
+  return Number.isSafeInteger(value)
+    ? { _tag: "int", value: String(value) }
+    : { _tag: "real", value };
 }
 
 function sqliteHost(db: DatabaseSync): HostSql["Service"] {
@@ -63,7 +66,7 @@ function sqliteHost(db: DatabaseSync): HostSql["Service"] {
     return {
       rowsAffected: Number(result.changes),
       lastInsertRowId: result.lastInsertRowid
-        ? Number(result.lastInsertRowid)
+        ? String(result.lastInsertRowid)
         : null,
     };
   }
