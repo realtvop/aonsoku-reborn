@@ -132,7 +132,14 @@ export function MobileSongList({
  * cover, as on the native iOS song rows. The playing song follows the
  * player's heart at once; other rows follow their refreshed data.
  */
-function FavoriteMark({ song }: { song: ISong }) {
+export function FavoriteMark({
+  song,
+  className,
+}: {
+  song: ISong;
+  /** Where in the row's leading margin it goes. */
+  className?: string;
+}) {
   const { t } = useTranslation();
   const isCurrentSong = usePlayerCurrentSong()?.id === song.id;
   const currentSongStarred = usePlayerSongStarred();
@@ -144,7 +151,10 @@ function FavoriteMark({ song }: { song: ISong }) {
     <Heart
       role="img"
       aria-label={t("table.columns.favorite")}
-      className="pointer-events-none absolute left-0.5 top-1/2 size-2 -translate-y-1/2 fill-red-500 text-red-500"
+      className={cn(
+        "pointer-events-none absolute left-0.5 top-1/2 size-2 -translate-y-1/2 fill-red-500 text-red-500",
+        className,
+      )}
       data-testid="mobile-song-favorite"
     />
   );

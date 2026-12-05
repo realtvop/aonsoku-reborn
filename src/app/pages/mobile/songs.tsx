@@ -6,6 +6,7 @@ import { useFavoritesFilter } from "@/app/components/favorites/library-filter";
 import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
 import { InfiniteScroll } from "@/app/components/infinite-scroll";
 import { LibraryPlaybackRow } from "@/app/components/library/playback-row";
+import { FavoriteMark } from "@/app/components/mobile/mobile-media-list";
 import { MobileSearchBar } from "@/app/components/mobile/search-bar";
 import { MobileSortDrawer } from "@/app/components/mobile/sort-drawer";
 import { SongMenuOptions } from "@/app/components/song/menu-options";
@@ -282,6 +283,7 @@ export default function MobileSongsList() {
             <MobileSongRow
               key={`${song.id}-${index}`}
               song={song}
+              marksFavorite={!favoritesOnly}
               onClick={() =>
                 setSongList(songlist, index, false, undefined, title)
               }
@@ -301,9 +303,12 @@ export default function MobileSongsList() {
 
 function MobileSongRow({
   song,
+  marksFavorite,
   onClick,
 }: {
   song: ISong;
+  /** Favorites get a heart in the margin, unless the list is only those. */
+  marksFavorite: boolean;
   onClick: () => void;
 }) {
   const isCurrentPlaying = useIsCurrentPlaying(song.id);
@@ -312,7 +317,7 @@ function MobileSongRow({
     <div
       role="button"
       tabIndex={0}
-      className="flex items-center gap-3 px-4 py-2 active:bg-accent/50 transition-colors focus:outline-none focus:bg-accent/30"
+      className="relative flex items-center gap-3 px-4 py-2 active:bg-accent/50 transition-colors focus:outline-none focus:bg-accent/30"
       onClick={onClick}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -321,6 +326,7 @@ function MobileSongRow({
         }
       }}
     >
+      {marksFavorite && <FavoriteMark song={song} className="left-1" />}
       <CoverImage
         coverArt={song.coverArt}
         coverArtType="song"
