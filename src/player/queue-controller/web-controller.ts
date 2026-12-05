@@ -4,6 +4,7 @@ import type { LoopState, QueueSourceId } from "@/types/playerContext";
 import type { Radio } from "@/types/responses/radios";
 import type { ISong } from "@/types/responses/song";
 import type {
+  PlayPrevOptions,
   QueueController,
   QueueControllerEvent,
   QueueControllerListener,
@@ -50,8 +51,12 @@ export class WebQueueController implements QueueController {
     this.#getActions().playNextSong();
   }
 
-  playPrev(): void {
-    this.#getActions().playPrevSong();
+  playPrev(options?: PlayPrevOptions): void {
+    if (options?.restart === false) {
+      this.#getActions().playPrevSongNow();
+    } else {
+      this.#getActions().playPrevSong();
+    }
   }
 
   toggleShuffle(): void {
