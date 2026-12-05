@@ -3718,11 +3718,13 @@ public enum LibraryCreatePlaylistErrorLibraryErrorKind: String, Codable, Sendabl
 }
 
 public enum LibraryCreatePlaylistErrorSubsonicErrorKind: String, Codable, Sendable, Equatable {
+    case approvalRequired = "approvalRequired"
     case authentication = "authentication"
     case connection = "connection"
     case http = "http"
     case invalidRequest = "invalidRequest"
     case invalidResponse = "invalidResponse"
+    case loginRequired = "loginRequired"
     case network = "network"
     case notSignedIn = "notSignedIn"
     case rpcProtocol = "protocol"

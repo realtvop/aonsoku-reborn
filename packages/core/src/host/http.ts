@@ -8,6 +8,8 @@ export const HostErrorKind = Schema.Literals([
   "timeout",
   "network",
   "cancelled",
+  "loginRequired",
+  "approvalRequired",
   "other",
 ]);
 

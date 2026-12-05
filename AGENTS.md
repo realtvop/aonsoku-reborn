@@ -240,7 +240,9 @@ The Phase 2 session contract serves Session and Subsonic RPCs on channel 0.
 Session restoration is retried on account operations when secure storage is
 unavailable. Queue and Lyrics can serve requests independently.
 The Phase 2 HTTP port carries an optional idempotency flag. Subsonic sets it
-explicitly on reads and mutations. SQL integers and insert row IDs travel as
+explicitly on reads and mutations. Pre-dispatch Tailscale route failures can
+try a configured alternate URL. The RPC reports Tailscale login and device
+approval as distinct errors. SQL integers and insert row IDs travel as
 canonical signed 64-bit decimal strings. Library queries only convert integers
 that fit JavaScript's safe number range.
 `SessionScope` owns one closeable scope per admitted account. Closing it

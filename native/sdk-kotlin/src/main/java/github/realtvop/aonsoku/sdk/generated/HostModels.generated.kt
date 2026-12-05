@@ -58,10 +58,14 @@ data class HostDownloadRequest(
 
 @Serializable
 enum class HostErrorKind {
+    @SerialName("approvalRequired")
+    ApprovalRequired,
     @SerialName("cancelled")
     Cancelled,
     @SerialName("connection")
     Connection,
+    @SerialName("loginRequired")
+    LoginRequired,
     @SerialName("network")
     Network,
     @SerialName("other")

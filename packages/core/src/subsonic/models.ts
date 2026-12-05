@@ -8,6 +8,8 @@ export const SubsonicErrorKind = Schema.Literals([
   "transport",
   "http",
   "authentication",
+  "loginRequired",
+  "approvalRequired",
   "protocol",
   "server",
   "invalidResponse",

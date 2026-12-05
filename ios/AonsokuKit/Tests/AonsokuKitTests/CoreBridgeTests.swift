@@ -151,8 +151,8 @@ final class CoreBridgeTests: XCTestCase {
         let cases: [(TailscaleReadinessError, HostErrorKind)] = [
             (.missingSubnetRoute("music.test"), .connection),
             (.peerUnavailable("music.test"), .connection),
-            (.loginRequired, .other),
-            (.approvalRequired, .other),
+            (.loginRequired, .loginRequired),
+            (.approvalRequired, .approvalRequired),
         ]
         for (readiness, expected) in cases {
             let network = NetworkService(prepareRoute: { _ in throw readiness }, direct: { _, _ in
