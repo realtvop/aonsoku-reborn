@@ -84,7 +84,7 @@ export default function Home() {
 
   return (
     <PullToRefresh onRefresh={handleRefresh}>
-      <div className="w-full px-4 sm:px-8 py-4 sm:py-6">
+      <div className="w-full px-home-area py-4 sm:py-6">
         <MobilePageHeader
           variant="root"
           title={t("sidebar.home")}
