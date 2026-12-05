@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { PlaybackSnapshot } from "../coordination/models.ts";
 import {
   HostAudioPlaybackStatus,
   HostPlaybackClockAnchor,
@@ -68,6 +69,14 @@ export const PlaybackState = Schema.Struct({
 });
 export type PlaybackState = typeof PlaybackState.Type;
 
+export const CommittedHandoffInput = Schema.Struct({
+  snapshot: PlaybackSnapshot,
+  songs: Schema.Array(QueueSong),
+  generation: Schema.Int,
+  autoplay: Schema.Boolean,
+});
+export type CommittedHandoffInput = typeof CommittedHandoffInput.Type;
+
 export const PlaybackEpisodeRecord = Schema.Struct({
   id: Schema.String,
   startedAtMs: Schema.String,
@@ -75,6 +84,8 @@ export const PlaybackEpisodeRecord = Schema.Struct({
   historyWritten: Schema.Boolean,
   nowPlayingSent: Schema.Boolean,
   scrobbleSent: Schema.Boolean,
+  nowPlayingOutcome: Schema.optional(Schema.Literals(["pending", "acknowledged", "uncertain", "rejected"])),
+  ownership: Schema.optional(Schema.Literals(["local", "preparing", "relinquishing", "transferred"])),
 });
 export type PlaybackEpisodeRecord = typeof PlaybackEpisodeRecord.Type;
 
@@ -87,6 +98,8 @@ export const PlaybackPersistRecord = Schema.Struct({
   sourceMode: PlaybackSourceMode,
   replayGain: ReplayGainSettings,
   episode: Schema.NullOr(PlaybackEpisodeRecord),
+  sessionId: Schema.optional(Schema.String),
+  generation: Schema.optional(Schema.Int),
 });
 export type PlaybackPersistRecord = typeof PlaybackPersistRecord.Type;
 

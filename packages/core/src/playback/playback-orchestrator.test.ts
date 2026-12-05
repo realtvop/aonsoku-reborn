@@ -20,7 +20,6 @@ import { layerPhase3PlaybackHandlers } from "../library/contract.ts";
 import { CoreSqlClient } from "../library/sql-client.ts";
 import { OfflineService } from "../offline/index.ts";
 import type { QueueSong } from "../queue/models.ts";
-import { QueueService } from "../queue/queue-service.ts";
 import { QueueRpcs } from "../queue/rpcs.ts";
 import { SessionError } from "../session/models.ts";
 import { SessionRpcs } from "../session/rpcs.ts";
@@ -120,35 +119,52 @@ const makeHost = (db: DatabaseSync) => Effect.gen(function* () {
   const actions: string[] = [];
   const requests: { url: URL; idempotent?: boolean }[] = [];
   const secrets = new Map<string, string>();
-  let failScrobbles = false;
+  let submissionFailure: HostError["kind"] | "rateLimit" | null = null;
+  const submissionOverrides = new Map<string, "removed" | "timeout">();
+  const disconnectedAudio = yield* PubSub.unbounded<void>();
+  const disconnectedMedia = yield* PubSub.unbounded<void>();
+  const disconnectedLifecycle = yield* PubSub.unbounded<void>();
+  let replayAudio: HostAudioPlayerEvent | undefined;
+  let blockNowPlaying: Deferred.Deferred<void> | undefined;
+  const failStream = (disconnect: PubSub.PubSub<void>) =>
+    Stream.fromPubSub(disconnect).pipe(
+      Stream.mapEffect(() => Effect.fail(new HostError({ kind: "network" }))),
+    );
   let activeSubscriptions = 0;
   let blockSubmission: Deferred.Deferred<void> | undefined;
-  const withSubscription = <A>(stream: Stream.Stream<A>) => Stream.suspend(() => {
+  const withSubscription = <A, E>(stream: Stream.Stream<A, E>) => Stream.suspend(() => {
     activeSubscriptions++;
     return stream.pipe(Stream.ensuring(Effect.sync(() => { activeSubscriptions--; })));
   });
-  const status = (status: "playing" | "paused") => PubSub.publish(audio, {
-    _tag: "stateChanged", status, durationSec: null,
-  }).pipe(Effect.asVoid);
+  const status = (status: "playing" | "paused") => Effect.suspend(() => PubSub.publish(audio, {
+    _tag: "stateChanged", status, durationSec: null, loadGeneration: loads.at(-1)?.loadGeneration ?? 0,
+  })).pipe(Effect.asVoid);
   const player: HostAudioPlayer["Service"] = {
     load: (request) => Effect.sync(() => { loads.push(request); }).pipe(
       Effect.andThen(status(request.autoplay ? "playing" : "paused")),
     ),
-    preloadNext: (source) => Effect.sync(() => { preloads.push(source); }),
+    preloadNext: ({ source }) => Effect.sync(() => { if (source) preloads.push(source); }),
     play: () => Effect.sync(() => { actions.push("play"); }).pipe(Effect.andThen(status("playing"))),
     pause: () => Effect.sync(() => { actions.push("pause"); }).pipe(Effect.andThen(status("paused"))),
     stop: () => Effect.sync(() => { actions.push("stop"); }),
     setGain: ({ linearGain }) => Effect.sync(() => { gains.push(linearGain); }),
     seek: ({ positionSec }) => Effect.sync(() => { seeks.push(positionSec); }),
-    events: () => withSubscription(Stream.fromPubSub(audio)),
+    events: () => withSubscription(Stream.suspend(() =>
+      Stream.merge(failStream(disconnectedAudio), Stream.fromPubSub(audio)).pipe(
+        Stream.prepend(replayAudio ? [replayAudio] : []),
+      ),
+    )),
   };
   const systemMedia: HostSystemMedia["Service"] = {
     publishNowPlaying: (info) => Effect.sync(() => { media.push(info); }),
     clear: () => Effect.sync(() => { actions.push("clear"); }),
-    commands: () => withSubscription(Stream.fromPubSub(commands)),
+    commands: () => withSubscription(Stream.merge(Stream.fromPubSub(commands), failStream(disconnectedMedia))),
   };
   const lifecycle: HostLifecycle["Service"] = {
-    events: () => withSubscription(Stream.merge(SubscriptionRef.changes(network), Stream.fromPubSub(system))),
+    events: () => withSubscription(Stream.merge(
+      Stream.merge(SubscriptionRef.changes(network), Stream.fromPubSub(system)),
+      failStream(disconnectedLifecycle),
+    )),
   };
   const fs: HostFileSystem["Service"] = {
     storagePaths: () => Effect.succeed({
@@ -157,7 +173,9 @@ const makeHost = (db: DatabaseSync) => Effect.gen(function* () {
     stat: ({ path }) => Effect.succeed(files.has(path) ? { ...missing, exists: true, sizeBytes: "32" } : missing),
     exists: ({ path }) => Effect.sync(() => files.has(path)),
     delete: ({ path }) => Effect.sync(() => { files.delete(path); }),
-    atomicMove: () => Effect.fail(unimplemented),
+    atomicMove: ({ fromPath, toPath }) => Effect.sync(() => {
+      if (files.delete(fromPath)) files.add(toPath);
+    }),
     copyFile: () => Effect.fail(unimplemented),
     freeBytes: () => Effect.succeed("4000000000"),
   };
@@ -167,7 +185,16 @@ const makeHost = (db: DatabaseSync) => Effect.gen(function* () {
       requests.push({ url, idempotent });
       if (url.searchParams.get("submission") === "true") {
         if (blockSubmission) yield* Deferred.await(blockSubmission);
-        if (failScrobbles) return yield* new HostError({ kind: "timeout" });
+        const outcome = submissionOverrides.get(url.searchParams.get("id") ?? "");
+        if (outcome === "removed") return {
+          status: 200, headers: {},
+          body: '{"subsonic-response":{"status":"failed","error":{"code":70}}}',
+        };
+        if (outcome === "timeout") return yield* new HostError({ kind: "timeout" });
+        if (submissionFailure === "rateLimit") return { status: 429, headers: {}, body: "" };
+        if (submissionFailure) return yield* new HostError({ kind: submissionFailure });
+      } else if (url.searchParams.get("submission") === "false" && blockNowPlaying) {
+        yield* Deferred.await(blockNowPlaying);
       }
       return { status: 200, headers: {}, body: '{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome"}}' };
     }),
@@ -184,11 +211,19 @@ const makeHost = (db: DatabaseSync) => Effect.gen(function* () {
     db, player, systemMedia, lifecycle, fs, http, secure, sql,
     loads, preloads, gains, seeks, media, actions,
     subscriptions: () => activeSubscriptions,
-    audio: (event: HostAudioPlayerEvent) => PubSub.publish(audio, event),
+    audio: (event: AudioEventInput) => PubSub.publish(audio, {
+      ...event, loadGeneration: event.loadGeneration ?? loads.at(-1)?.loadGeneration ?? 0,
+    }),
     command: (command: HostSystemMediaCommand) => PubSub.publish(commands, command),
     lifecycleEvent: (event: HostLifecycleEvent) => PubSub.publish(system, event),
     network: (online: boolean) => SubscriptionRef.set(network, { _tag: "networkChanged", online, metered: false }),
-    failScrobbles: (fail: boolean) => { failScrobbles = fail; },
+    failScrobbles: (kind: typeof submissionFailure) => { submissionFailure = kind; },
+    submissionOverrides,
+    files,
+    disconnect: (port: "audio" | "media" | "lifecycle") =>
+      PubSub.publish({ audio: disconnectedAudio, media: disconnectedMedia, lifecycle: disconnectedLifecycle }[port], undefined),
+    setReplayAudio: (event: HostAudioPlayerEvent) => { replayAudio = event; },
+    blockNowPlaying: (block: Deferred.Deferred<void>) => { blockNowPlaying = block; },
     blockSubmission: (block: Deferred.Deferred<void>) => { blockSubmission = block; },
     scrobbles: (submission: boolean) => requests.filter(({ url }) =>
       url.searchParams.get("submission") === String(submission),
@@ -217,6 +252,10 @@ const makeHost = (db: DatabaseSync) => Effect.gen(function* () {
   };
 });
 
+type AudioEventInput = HostAudioPlayerEvent extends infer Event
+  ? Event extends HostAudioPlayerEvent ? Omit<Event, "loadGeneration"> & { loadGeneration?: number } : never
+  : never;
+
 type MockHost = Effect.Success<ReturnType<typeof makeHost>>;
 
 async function runDb<A, E>(test: (host: MockHost) => Effect.Effect<A, E, Scope.Scope>) {
@@ -230,7 +269,7 @@ async function runDb<A, E>(test: (host: MockHost) => Effect.Effect<A, E, Scope.S
   }
 }
 
-function run<A, E>(test: (host: MockHost) => Effect.Effect<A, E, Scope.Scope | QueueService | PlaybackOrchestrator | SessionScope>) {
+function run<A, E>(test: (host: MockHost) => Effect.Effect<A, E, Scope.Scope | PlaybackOrchestrator | SessionScope | OfflineService>) {
   return runDb((host) => {
     const session = SessionScope.layer({
       eraseAccountData: (owner) => erasePlaybackAccount(owner).pipe(
@@ -244,8 +283,7 @@ function run<A, E>(test: (host: MockHost) => Effect.Effect<A, E, Scope.Scope | Q
       return yield* test(host);
     }).pipe(Effect.provide(
       PlaybackOrchestrator.layer.pipe(
-        Layer.provide(OfflineService.layer),
-        Layer.provideMerge(QueueService.layer()),
+        Layer.provideMerge(OfflineService.layer),
         Layer.provideMerge(session),
         Layer.provide(CoreSqlClient.layer),
         Layer.provide(host.layer),
@@ -255,9 +293,10 @@ function run<A, E>(test: (host: MockHost) => Effect.Effect<A, E, Scope.Scope | Q
 }
 
 function until(check: () => boolean) {
+  const failure = new Error(`Condition did not become true: ${check}`);
   return Effect.gen(function* () {
     for (let attempt = 0; attempt < 100 && !check(); attempt++) yield* Effect.yieldNow;
-    expect(check()).toBe(true);
+    if (!check()) throw failure;
   });
 }
 
@@ -275,7 +314,7 @@ it("calculates ReplayGain by mode, applies the peak cap and handles non-finite t
 
 it("resolves cached files first, refreshes the preload on queue edits and applies gain", () => run((host) =>
   Effect.gen(function* () {
-    const queue = yield* QueueService;
+    const queue = yield* (yield* SessionScope).withQueue(Effect.succeed);
     const playback = yield* PlaybackOrchestrator;
     host.cache("first");
     host.cache("second", false);
@@ -306,12 +345,12 @@ it("resolves cached files first, refreshes the preload on queue edits and applie
 
 it("counts playing time only, flushes 50 percent and four-minute scrobbles, and retries online", () => run((host) =>
   Effect.gen(function* () {
-    const queue = yield* QueueService;
+    const queue = yield* (yield* SessionScope).withQueue(Effect.succeed);
     const playback = yield* PlaybackOrchestrator;
     yield* TestClock.setTime(1_800_000_000_000);
     yield* playback.getState;
     yield* host.network(true);
-    host.failScrobbles(true);
+    host.failScrobbles("rateLimit");
     yield* queue.setContextQueue({
       songs: [song("short", 100), song("long", 800), song("under", 100)], currentIndex: 0,
     });
@@ -323,8 +362,11 @@ it("counts playing time only, flushes 50 percent and four-minute scrobbles, and 
     yield* playback.play();
     yield* until(() => host.media.at(-1)?.isPlaying === true);
     yield* TestClock.adjust(25_000);
+    expect((yield* playback.exportHandoffSnapshot)?.accumulatedPlaySeconds).toBe(50);
     yield* playback.next;
-    yield* until(() => host.scrobbles(true).length === 1 && host.scrobbles(false).length === 2);
+    expect(host.db.prepare("SELECT songId FROM playback_scrobble_queue").all()).toEqual([{ songId: "short" }]);
+    yield* until(() => host.scrobbles(false).length === 2);
+    yield* until(() => host.scrobbles(true).length === 1);
     expect(host.scrobbles(true)[0]).toMatchObject({ idempotent: false });
     expect(host.scrobbles(true)[0].url.hostname).toBe("music.test");
     expect(host.scrobbles(true)[0].url.searchParams.get("time")).toBe("1800000000000");
@@ -344,17 +386,17 @@ it("counts playing time only, flushes 50 percent and four-minute scrobbles, and 
 
     yield* TestClock.adjust(49_999);
     yield* playback.stop;
-    host.failScrobbles(false);
+    host.failScrobbles(null);
     yield* host.network(true);
     yield* until(() => host.scrobbles(true).length === 3);
     expect(host.scrobbles(true).map(({ url }) => url.searchParams.get("id"))).toEqual(["short", "short", "long"]);
-    expect(host.db.prepare("SELECT songId FROM playback_scrobble_queue").all()).toEqual([]);
+    expect(host.db.prepare("SELECT songId FROM playback_scrobble_queue WHERE outcome != 'acknowledged'").all()).toEqual([]);
   }),
 ));
 
 it("advances repeat-one and repeat-all and honors end-of-track and duration sleep timers", () => run((host) =>
   Effect.gen(function* () {
-    const queue = yield* QueueService;
+    const queue = yield* (yield* SessionScope).withQueue(Effect.succeed);
     const playback = yield* PlaybackOrchestrator;
     yield* queue.setContextQueue({ songs: [song("a"), song("b")], currentIndex: 0, repeatMode: "one" });
     yield* playback.play();
@@ -392,7 +434,7 @@ it("advances repeat-one and repeat-all and honors end-of-track and duration slee
 
 it("handles media commands, interruptions, network stalls, power transitions and clock anchors", () => run((host) =>
   Effect.gen(function* () {
-    const queue = yield* QueueService;
+    const queue = yield* (yield* SessionScope).withQueue(Effect.succeed);
     const playback = yield* PlaybackOrchestrator;
     yield* queue.setContextQueue({ songs: [song("a"), song("b")], currentIndex: 0 });
     yield* playback.play();
@@ -437,7 +479,7 @@ it("handles media commands, interruptions, network stalls, power transitions and
 
 it("exports and applies handoff state and restores a credential-free debounced record after sign-out", () => run((host) =>
   Effect.gen(function* () {
-    const queue = yield* QueueService;
+    const queue = yield* (yield* SessionScope).withQueue(Effect.succeed);
     const playback = yield* PlaybackOrchestrator;
     const session = yield* SessionScope;
     const a = song("a");
@@ -500,7 +542,7 @@ it("exports and applies handoff state and restores a credential-free debounced r
     yield* session.signIn(login);
     expect(yield* playback.restorePersistedState).toMatchObject({ status: "paused", positionSec: 42, volume: 0.6 });
     expect(host.loads.at(-1)).toMatchObject({ autoplay: false, startTimeSec: 42, source: { songId: "manual" } });
-    expect(yield* queue.getState).toMatchObject({
+    expect(yield* session.withQueue((current) => current.getState)).toMatchObject({
       isInUserQueue: true, contextQueue: { sourceId: { _tag: "album", id: "source:1" } },
     });
     expect(host.scrobbles(false)).toHaveLength(1);
@@ -509,7 +551,7 @@ it("exports and applies handoff state and restores a credential-free debounced r
 
 it("keeps owed submissions across teardown and erases both playback tables before admitting another account", () => run((host) =>
   Effect.gen(function* () {
-    const queue = yield* QueueService;
+    const queue = yield* (yield* SessionScope).withQueue(Effect.succeed);
     const playback = yield* PlaybackOrchestrator;
     const session = yield* SessionScope;
     yield* playback.getState;
@@ -530,6 +572,211 @@ it("keeps owed submissions across teardown and erases both playback tables befor
     expect(host.db.prepare("SELECT username FROM playback_scrobble_queue").all()).toEqual([]);
     expect(host.db.prepare("SELECT username FROM playback_persisted_state").all()).toEqual([]);
     expect(yield* playback.restorePersistedState).toMatchObject({ status: "idle", currentSong: null });
+  }),
+));
+
+it("discards superseded player callbacks and uses the manual Next capability at a shuffled wrap", () => run((host) =>
+  Effect.gen(function* () {
+    const queue = yield* (yield* SessionScope).withQueue(Effect.succeed);
+    const playback = yield* PlaybackOrchestrator;
+    const a = { ...song("a"), replayGain: { trackGain: 6, trackPeak: 0.5 } };
+    const b = song("b");
+    yield* queue.setContextQueue({ songs: [a, b], currentIndex: 0 });
+    yield* playback.setVolume(0.5);
+    yield* playback.setReplayGainConfig({ mode: "track", preAmpDb: 0, defaultGainDb: -6 });
+    yield* playback.play();
+    yield* until(() => host.preloads.at(-1)?.songId === "b");
+    const first = host.loads[0].loadGeneration;
+    expect(host.gains.at(-1)).toBeCloseTo(0.5 * 10 ** (6 / 20));
+    yield* queue.setLoopState("all");
+    yield* queue.markAsShuffled([a, b]);
+    yield* playback.next;
+    const current = host.loads.at(-1)?.loadGeneration;
+    expect(current).toBeGreaterThan(first);
+    expect(yield* queue.peekNextDeterministic).toBeNull();
+    expect(yield* queue.canNextManual).toBe(true);
+    yield* host.audio({ _tag: "ended", loadGeneration: first });
+    yield* host.audio({ _tag: "error", kind: "network", loadGeneration: first });
+    yield* host.audio({ _tag: "stateChanged", status: "paused", durationSec: 1, loadGeneration: first });
+    yield* host.audio({ _tag: "buffering", isBuffering: true, bufferedSec: 99, loadGeneration: first });
+    yield* host.audio({ _tag: "clockAnchor", anchor: { ...anchor, baseTimeSec: 80 }, loadGeneration: first });
+    yield* host.audio({ _tag: "clockAnchor", anchor });
+    yield* until(() => host.media.at(-1)?.positionSec === 20);
+    expect(yield* playback.getState).toMatchObject({
+      currentSong: { id: "b" }, status: "playing", durationSec: 100, bufferedSec: 0,
+    });
+    expect(host.media.at(-1)).toMatchObject({ canNext: true });
+    expect(host.loads).toHaveLength(2);
+  }),
+));
+
+it("reacquires focus manually and resubscribes to all host event streams", () => run((host) =>
+  Effect.gen(function* () {
+    const queue = yield* (yield* SessionScope).withQueue(Effect.succeed);
+    const playback = yield* PlaybackOrchestrator;
+    yield* queue.setContextQueue({ songs: [song("first"), song("next")], currentIndex: 0 });
+    yield* playback.play();
+    yield* until(() => host.media.at(-1)?.isPlaying === true);
+    yield* host.lifecycleEvent({ _tag: "audioInterruption", phase: "began", shouldResume: false });
+    yield* until(() => host.actions.at(-1) === "pause");
+    yield* playback.togglePlayPause;
+    yield* until(() => host.media.at(-1)?.isPlaying === true);
+    yield* host.lifecycleEvent({ _tag: "audioInterruption", phase: "lost", shouldResume: false });
+    yield* until(() => host.media.at(-1)?.isPlaying === false);
+    expect(yield* playback.exportHandoffSnapshot).toMatchObject({ isPlaying: false });
+    yield* host.lifecycleEvent({ _tag: "audioInterruption", phase: "ended", shouldResume: true });
+    yield* playback.play();
+    yield* until(() => host.media.at(-1)?.isPlaying === true);
+    expect(host.actions.filter((action) => action === "play")).toHaveLength(2);
+
+    const loadGeneration = host.loads[0].loadGeneration;
+    host.setReplayAudio({ _tag: "clockAnchor", loadGeneration, anchor });
+    const subscriptions = host.subscriptions();
+    yield* host.disconnect("audio");
+    yield* host.disconnect("media");
+    yield* host.disconnect("lifecycle");
+    yield* until(() => host.subscriptions() < subscriptions);
+    yield* TestClock.adjust(250);
+    expect(yield* playback.getState).toMatchObject({ clockAnchor: anchor });
+    yield* TestClock.adjust(750);
+    yield* until(() => host.subscriptions() === subscriptions);
+    yield* host.command({ _tag: "pause" });
+    yield* until(() => host.media.at(-1)?.isPlaying === false);
+    yield* host.command({ _tag: "play" });
+    yield* until(() => host.media.at(-1)?.isPlaying === true);
+    yield* host.lifecycleEvent({ _tag: "audioInterruption", phase: "lost", shouldResume: false });
+    yield* until(() => host.media.at(-1)?.isPlaying === false);
+    yield* playback.stop;
+    yield* host.lifecycleEvent({ _tag: "audioInterruption", phase: "ended", shouldResume: true });
+    expect(yield* playback.getState).toMatchObject({ status: "idle" });
+    expect(host.actions.filter((action) => action === "play")).toHaveLength(3);
+  }),
+));
+
+it("checkpoints an advancing clock periodically and forces saves on background, sleep, and stop", () => run((host) =>
+  Effect.gen(function* () {
+    const queue = yield* (yield* SessionScope).withQueue(Effect.succeed);
+    const playback = yield* PlaybackOrchestrator;
+    const record = () => JSON.parse(String(host.db.prepare("SELECT recordJson FROM playback_persisted_state").get()?.recordJson));
+    yield* queue.setContextQueue({ songs: [song("checkpoint", 200)], currentIndex: 0 });
+    yield* playback.play();
+    yield* host.audio({ _tag: "clockAnchor", anchor });
+    yield* until(() => host.media.at(-1)?.positionSec === 20);
+    yield* TestClock.adjust(500);
+    expect(record()).toMatchObject({ positionSec: 20.5 });
+    yield* TestClock.adjust(14_500);
+    expect(record()).toMatchObject({ positionSec: 35, episode: { accumulatedPlaySeconds: 15 } });
+    yield* TestClock.adjust(2000);
+    yield* host.lifecycleEvent({ _tag: "appState", foreground: false });
+    yield* until(() => record().positionSec === 37);
+    yield* TestClock.adjust(1000);
+    yield* host.lifecycleEvent({ _tag: "power", event: "sleep" });
+    yield* until(() => record().positionSec === 38);
+    yield* host.lifecycleEvent({ _tag: "power", event: "wake" });
+    yield* until(() => host.loads.length === 2);
+    yield* host.audio({ _tag: "clockAnchor", anchor: { ...anchor, baseTimeSec: 38 } });
+    yield* until(() => host.media.at(-1)?.positionSec === 38 && host.media.at(-1)?.isPlaying === true);
+    yield* TestClock.adjust(2200);
+    yield* playback.stop;
+    expect(record()).toMatchObject({ positionSec: 40.2, episode: { accumulatedPlaySeconds: 20.2 } });
+    expect(yield* playback.getState).toMatchObject({ status: "idle" });
+  }),
+));
+
+it("retains cache leases through load and preload, and replaces unreadable cache with a stream", () => run((host) =>
+  Effect.gen(function* () {
+    const queue = yield* (yield* SessionScope).withQueue(Effect.succeed);
+    const playback = yield* PlaybackOrchestrator;
+    const offline = yield* OfflineService;
+    host.cache("first");
+    host.cache("preload");
+    yield* queue.setContextQueue({ songs: [song("first"), song("preload")], currentIndex: 0 });
+    yield* playback.play();
+    yield* until(() => host.preloads.at(-1)?.songId === "preload");
+    const policy = { ...(yield* offline.getState).policy, maxCacheBytes: "32" };
+    expect(yield* Effect.result(offline.setPolicy(policy))).toMatchObject({
+      _tag: "Failure", failure: { kind: "insufficientSpace" },
+    });
+    yield* host.audio({ _tag: "error", kind: "other" });
+    yield* until(() => host.loads.length === 2);
+    expect(yield* playback.getState).toMatchObject({ sourceMode: "remoteStream" });
+    expect(yield* offline.getCachedSong("first")).toBeNull();
+    yield* playback.stop;
+    yield* offline.setPolicy({ ...policy, maxCacheBytes: "0" });
+    expect(host.files.size).toBe(0);
+  }),
+));
+
+it("tracks acknowledged and uncertain scrobbles without blocking newer rows", () => run((host) =>
+  Effect.gen(function* () {
+    const session = yield* SessionScope;
+    const queue = yield* session.withQueue(Effect.succeed);
+    const playback = yield* PlaybackOrchestrator;
+    host.submissionOverrides.set("removed", "removed");
+    host.submissionOverrides.set("unknown", "timeout");
+    yield* queue.setContextQueue({ songs: ["removed", "unknown", "ok"].map((id) => song(id, 2)), currentIndex: 0 });
+    const nowPlaying = yield* Deferred.make<void>();
+    host.blockNowPlaying(nowPlaying);
+    yield* playback.play();
+    yield* until(() => host.scrobbles(false).length === 1);
+    expect(yield* playback.exportHandoffSnapshot).toMatchObject({ nowPlayingSent: false, scrobbleSent: false });
+    yield* Deferred.succeed(nowPlaying, undefined);
+    yield* Effect.yieldNow;
+    expect(yield* playback.exportHandoffSnapshot).toMatchObject({ nowPlayingSent: true });
+    yield* TestClock.adjust(1000);
+    yield* playback.next;
+    yield* until(() => host.media.at(-1)?.songId === "unknown" && host.media.at(-1)?.isPlaying === true);
+    yield* TestClock.adjust(1000);
+    yield* playback.next;
+    yield* until(() => host.media.at(-1)?.songId === "ok" && host.media.at(-1)?.isPlaying === true);
+    yield* TestClock.adjust(1000);
+    yield* host.audio({ _tag: "ended" });
+    yield* until(() => host.media.at(-1)?.isPlaying === false);
+    yield* host.network(true);
+    yield* until(() => host.scrobbles(true).length === 3);
+    expect(yield* playback.exportHandoffSnapshot).toMatchObject({ scrobbleSent: true });
+    expect(host.db.prepare("SELECT songId, outcome FROM playback_scrobble_queue ORDER BY rowid").all()).toEqual([
+      { songId: "removed", outcome: "rejected" },
+      { songId: "unknown", outcome: "uncertain" },
+      { songId: "ok", outcome: "acknowledged" },
+    ]);
+    yield* TestClock.adjust(30_000);
+    yield* session.signOut();
+    expect(host.scrobbles(true)).toHaveLength(3);
+  }),
+));
+
+it("holds a relinquished episode and adopts the committed identity and autoplay on the target", () => run((host) =>
+  Effect.gen(function* () {
+    const session = yield* SessionScope;
+    const playback = yield* PlaybackOrchestrator;
+    const track = song("transferred", 12);
+    yield* session.withQueue((queue) => queue.setContextQueue({ songs: [track], currentIndex: 0 }));
+    yield* playback.play();
+    yield* until(() => host.media.at(-1)?.isPlaying === true);
+    yield* TestClock.adjust(6500);
+    yield* playback.pause;
+    const snapshot = yield* playback.exportHandoffSnapshot;
+    if (!snapshot) throw new Error("Missing source handoff snapshot");
+    expect(snapshot).toMatchObject({ accumulatedPlaySeconds: 6.5, isPlaying: false });
+    yield* session.withAccount((_, scope) => playback.setEpisodeOwnership(scope, snapshot, "relinquishing"));
+    yield* session.withAccount((_, scope) => playback.setEpisodeOwnership(scope, snapshot, "transferred"));
+    yield* session.signOut();
+    expect(host.db.prepare("SELECT outcome FROM playback_scrobble_queue").all()).toEqual([]);
+
+    yield* session.signIn(login);
+    yield* playback.applyHandoffSnapshot(snapshot, [track], true);
+    expect(yield* playback.exportHandoffSnapshot).toBeNull();
+    expect(host.loads.at(-1)?.autoplay).toBe(false);
+    yield* playback.applyCommittedHandoffSnapshot({ snapshot, songs: [track], generation: 7, autoplay: true });
+    expect(host.loads.at(-1)?.autoplay).toBe(true);
+    expect(yield* playback.exportHandoffSnapshot).toMatchObject({
+      sessionId: snapshot.sessionId, generation: 7, logicalPlaybackSessionId: snapshot.logicalPlaybackSessionId,
+      isPlaying: true, accumulatedPlaySeconds: 6.5,
+    });
+    expect(yield* Effect.result(playback.applyCommittedHandoffSnapshot({
+      snapshot, songs: [track], generation: 6, autoplay: false,
+    }))).toMatchObject({ _tag: "Failure", failure: { kind: "invalidInput" } });
   }),
 ));
 
@@ -556,6 +803,7 @@ it("validates the combined contract and round-trips Playback RPCs and native eve
       Effect.provide(HostCoreRpcs.toLayer({
         "Host.httpRequest": mock.http.httpRequest,
         "Host.downloadToFile": mock.http.downloadToFile,
+        "Host.cancelDownload": () => Effect.void,
         "Host.wsConnect": () => Stream.empty,
         "Host.wsSend": () => Effect.void,
         "Host.wsClose": () => Effect.void,
@@ -617,5 +865,22 @@ it("validates the combined contract and round-trips Playback RPCs and native eve
       .toMatchObject({ _tag: "pendingSwitch" });
     yield* client["Session.resolveAccountSwitch"]({ decision: "erase" });
     expect(mock.db.prepare("SELECT username FROM playback_persisted_state").all()).toEqual([]);
+    yield* client["Queue.setContextQueue"]({ songs: [song("shutdown")], currentIndex: 0 });
+    yield* client["Playback.play"]({});
+    yield* until(() => mock.media.at(-1)?.songId === "shutdown" && mock.media.at(-1)?.isPlaying === true);
+    yield* mock.audio({ _tag: "clockAnchor", anchor });
+    yield* until(() => mock.media.at(-1)?.positionSec === 20);
+    yield* TestClock.adjust(2000);
+    yield* client["Session.shutdown"]();
+    expect(mock.actions.slice(-2)).toEqual(["stop", "clear"]);
+    expect(mock.subscriptions()).toBe(0);
+    expect(JSON.parse(String(mock.db.prepare("SELECT recordJson FROM playback_persisted_state").get()?.recordJson)))
+      .toMatchObject({ positionSec: 22, currentSong: { id: "shutdown" } });
+    expect(yield* Effect.result(client["Session.signIn"](login))).toMatchObject({
+      _tag: "Failure", failure: { kind: "notSignedIn" },
+    });
+    expect(yield* mock.secure.get("session.state.v1")).toContain('"username":"other"');
+    yield* client["Session.shutdown"]();
+
   }));
 });

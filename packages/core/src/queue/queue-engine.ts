@@ -371,6 +371,14 @@ export class QueueEngine {
     return this.#result();
   }
 
+  canNextManual(): boolean {
+    const { contextQueue, isInUserQueue, userQueue, loopState } = this.#state;
+    return userQueue.length > Number(isInUserQueue) ||
+      contextQueue.currentIndex + 1 < contextQueue.songs.length ||
+      (loopState === "all" && contextQueue.songs.length > 0) ||
+      (isInUserQueue && contextQueue.songs[contextQueue.currentIndex] !== undefined);
+  }
+
   /** Preload a forward transition. Repeat-one seeks and shuffled wraps are skipped. */
   peekNextDeterministic(): QueueSong | null {
     const {

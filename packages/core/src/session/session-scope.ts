@@ -11,6 +11,7 @@ import {
   SubscriptionRef,
 } from "effect";
 import { HostHttp, HostSecureStorage } from "../host/index.ts";
+import { makeQueueService, type QueueService } from "../queue/queue-service.ts";
 import { SubsonicCredentials } from "../subsonic/auth.ts";
 import { authenticate } from "../subsonic/client.ts";
 import { SubsonicError } from "../subsonic/models.ts";
@@ -51,6 +52,7 @@ export interface SessionScopeOptions {
 interface ActiveSession {
   readonly scope: Scope.Closeable;
   readonly service: SubsonicService["Service"];
+  readonly queue: QueueService["Service"];
   credentials: SubsonicCredentials;
 }
 
@@ -132,7 +134,10 @@ function makeSessionScope(options: SessionScopeOptions) {
     let record: StoredSession = { ...signedOut, owner: null };
     let restored = false;
     let stopPending = false;
+    let shuttingDown = false;
     const state = yield* SubscriptionRef.make(publicState(record));
+    const signedOutQueue = yield* makeQueueService();
+    const visibleQueue = yield* SubscriptionRef.make(signedOutQueue);
 
     let active: ActiveSession | undefined;
     let attempt: Scope.Closeable | undefined;
@@ -166,6 +171,7 @@ function makeSessionScope(options: SessionScopeOptions) {
         const signingIn = attempt;
         active = undefined;
         attempt = undefined;
+        if (running) yield* SubscriptionRef.set(visibleQueue, signedOutQueue);
         yield* closeScope(running);
         yield* closeScope(signingIn);
       });
@@ -202,15 +208,15 @@ function makeSessionScope(options: SessionScopeOptions) {
 
     function startSession(credentials: SubsonicCredentials, restore = false) {
       return Effect.gen(function* () {
-        const scope = yield* Scope.make("parallel");
+        const scope = yield* Scope.make();
         return yield* Effect.gen(function* () {
           const routing = {
             credentials: () => current.credentials,
             activate: (
               url: string,
               original: SubsonicCredentials,
-            ): Effect.Effect<void, SubsonicError> =>
-              locked(
+            ): Effect.Effect<void, SubsonicError> => Effect.suspend(() =>
+              active !== current ? Effect.void : semaphore.withPermit(
                 Effect.gen(function* () {
                   if (active !== current || current.credentials !== original)
                     return;
@@ -222,6 +228,7 @@ function makeSessionScope(options: SessionScopeOptions) {
               ).pipe(
                 Effect.mapError(() => new SubsonicError({ kind: "storage" })),
               ),
+            ),
           };
           const context = yield* Layer.buildWithScope(
             SubsonicService.layer(routing),
@@ -230,10 +237,14 @@ function makeSessionScope(options: SessionScopeOptions) {
           const current: ActiveSession = {
             scope,
             service: Context.get(context, SubsonicService),
+            queue: yield* makeQueueService().pipe(Effect.provideService(Scope.Scope, scope)),
             credentials,
           };
+          yield* Scope.addFinalizer(scope, Effect.ignore(current.queue.clear));
           if (!restore) yield* persist({ _tag: "signedIn", credentials });
+          yield* Effect.ignore(signedOutQueue.clear);
           active = current;
+          yield* SubscriptionRef.set(visibleQueue, current.queue);
           return yield* publish({ _tag: "signedIn", credentials });
         }).pipe(
           Effect.onExit((exit) =>
@@ -244,6 +255,7 @@ function makeSessionScope(options: SessionScopeOptions) {
     }
 
     const restore = Effect.gen(function* () {
+      if (shuttingDown) return yield* new SessionError({ kind: "notSignedIn" });
       if (restored) return;
       const saved = yield* storage(secureStorage.get(SESSION_STORAGE_KEY));
       const next =
@@ -266,7 +278,14 @@ function makeSessionScope(options: SessionScopeOptions) {
       ),
     );
 
-    yield* Effect.addFinalizer(() => locked(closeSessions()));
+    const shutdown = locked(Effect.gen(function* () {
+      shuttingDown = true;
+      yield* closeSessions();
+      yield* Effect.ignore(signedOutQueue.clear);
+      yield* SubscriptionRef.set(state, signedOut);
+    }));
+    yield* Effect.addFinalizer(() => shutdown);
+    const restoreQueue = Effect.ignore(ready);
 
     return {
       getState: locked(Effect.andThen(ready, SubscriptionRef.get(state))),
@@ -387,11 +406,22 @@ function makeSessionScope(options: SessionScopeOptions) {
         ),
       signOut: () =>
         Effect.asVoid(locked(Effect.andThen(restore, stopSession()))),
+      shutdown,
+      withQueue: <A, E>(use: (queue: QueueService["Service"]) => Effect.Effect<A, E>) =>
+        locked(Effect.andThen(restoreQueue, Effect.suspend(() =>
+          use(active?.queue ?? signedOutQueue),
+        ))),
+      watchQueue: Stream.unwrap(Effect.as(locked(restoreQueue),
+        SubscriptionRef.changes(visibleQueue).pipe(
+          Stream.switchMap((queue) => queue.watchState),
+        ),
+      )),
       withAccount: <A, E, R>(
         use: (
           credentials: SubsonicCredentials,
           scope: Scope.Scope,
           subsonic: SubsonicService["Service"],
+          queue: QueueService["Service"],
         ) => Effect.Effect<A, E, R>,
       ): Effect.Effect<A, E | SessionError, R> =>
         Effect.andThen(
@@ -401,7 +431,7 @@ function makeSessionScope(options: SessionScopeOptions) {
             return session
               ? runInScope(
                   session.scope,
-                  use(session.credentials, session.scope, session.service),
+                  use(session.credentials, session.scope, session.service, session.queue),
                 )
               : Effect.fail(new SessionError({ kind: "notSignedIn" }));
           }),

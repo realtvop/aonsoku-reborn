@@ -151,6 +151,10 @@ export const HostPhase2Rpcs = RpcGroup.make(
     error: HostError,
     stream: true,
   }),
+  Rpc.make("Host.cancelDownload", {
+    payload: { destPath: Schema.String },
+    error: HostError,
+  }),
   Rpc.make("Host.wsConnect", {
     payload: HostWebSocketRequest,
     success: HostWebSocketEvent,
@@ -241,6 +245,8 @@ export const layerCoreHostBridge = Layer.effectContext(
         Effect.mapError(host["Host.httpRequest"](request), hostError),
       downloadToFile: (request) =>
         Stream.mapError(host["Host.downloadToFile"](request), hostError),
+      cancelDownload: (destPath) =>
+        Effect.mapError(host["Host.cancelDownload"]({ destPath }), hostError),
     }).pipe(
       Context.add(HostWebSocket, {
         connect: (request) =>
@@ -330,14 +336,8 @@ export const layerCoreHostBridge = Layer.effectContext(
           Effect.mapError(host["HostAudioPlayer.setGain"](request), hostError),
         events: () =>
           host["HostAudioPlayer.events"]().pipe(
-            Stream.mapEffect((event) =>
-              validateHostValue(
-                event,
-                (item) =>
-                  item._tag !== "clockAnchor" ||
-                  isNonNegativeInt64(item.anchor.anchorMonotonicMs),
-              ),
-            ),
+            Stream.filter((event) =>
+              event._tag !== "clockAnchor" || isNonNegativeInt64(event.anchor.anchorMonotonicMs)),
             Stream.mapError(hostError),
           ),
       }),

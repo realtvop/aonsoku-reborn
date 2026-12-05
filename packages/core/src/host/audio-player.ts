@@ -12,10 +12,17 @@ export type HostAudioSource = typeof HostAudioSource.Type;
 
 export const HostAudioLoadRequest = Schema.Struct({
   source: HostAudioSource,
+  loadGeneration: Schema.Int,
   startTimeSec: Schema.Finite,
   autoplay: Schema.Boolean,
 });
 export type HostAudioLoadRequest = typeof HostAudioLoadRequest.Type;
+
+export const HostAudioPreloadRequest = Schema.Struct({
+  source: Schema.NullOr(HostAudioSource),
+  loadGeneration: Schema.Int,
+});
+export type HostAudioPreloadRequest = typeof HostAudioPreloadRequest.Type;
 
 export const HostPlaybackClockAnchor = Schema.Struct({
   // Media position before accounting for output latency.
@@ -41,19 +48,24 @@ export type HostAudioPlaybackStatus = typeof HostAudioPlaybackStatus.Type;
 
 export const HostAudioPlayerEvent = Schema.Union([
   Schema.TaggedStruct("stateChanged", {
+    loadGeneration: Schema.Int,
     status: HostAudioPlaybackStatus,
     durationSec: Schema.NullOr(Schema.Finite),
   }),
-  Schema.TaggedStruct("clockAnchor", { anchor: HostPlaybackClockAnchor }),
+  Schema.TaggedStruct("clockAnchor", {
+    loadGeneration: Schema.Int,
+    anchor: HostPlaybackClockAnchor,
+  }),
   Schema.TaggedStruct("buffering", {
+    loadGeneration: Schema.Int,
     isBuffering: Schema.Boolean,
     // Buffered position on the media timeline, when known.
     bufferedSec: Schema.NullOr(Schema.Finite),
   }),
-  Schema.TaggedStruct("ended", {}),
+  Schema.TaggedStruct("ended", { loadGeneration: Schema.Int }),
   Schema.TaggedStruct("error", {
+    loadGeneration: Schema.Int,
     kind: HostErrorKind,
-    message: Schema.String,
   }),
 ]);
 export type HostAudioPlayerEvent = typeof HostAudioPlayerEvent.Type;
@@ -75,7 +87,7 @@ export class HostAudioPlayer extends Context.Service<
       request: HostAudioLoadRequest,
     ) => Effect.Effect<void, HostError>;
     readonly preloadNext: (
-      source: HostAudioSource,
+      request: HostAudioPreloadRequest,
     ) => Effect.Effect<void, HostError>;
     readonly play: () => Effect.Effect<void, HostError>;
     readonly pause: () => Effect.Effect<void, HostError>;
@@ -86,6 +98,7 @@ export class HostAudioPlayer extends Context.Service<
     readonly setGain: (
       request: HostAudioGainRequest,
     ) => Effect.Effect<void, HostError>;
+    /** Replay current status and a fresh clock, or the item's terminal ended/error event. */
     readonly events: () => Stream.Stream<HostAudioPlayerEvent, HostError>;
   }
 >()("@aonsoku/core/HostAudioPlayer") {}
@@ -96,7 +109,7 @@ export const HostAudioPlayerRpcs = RpcGroup.make(
     error: HostError,
   }),
   Rpc.make("HostAudioPlayer.preloadNext", {
-    payload: HostAudioSource,
+    payload: HostAudioPreloadRequest,
     error: HostError,
   }),
   Rpc.make("HostAudioPlayer.play", { error: HostError }),

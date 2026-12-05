@@ -32,6 +32,7 @@ export const SessionRpcs = RpcGroup.make(
     error: SessionError,
   }),
   Rpc.make("Session.signOut", { error: SessionError }),
+  Rpc.make("Session.shutdown", {}),
 );
 
 export const SessionRpcHandlers = SessionRpcs.toLayer(
@@ -46,6 +47,7 @@ export const SessionRpcHandlers = SessionRpcs.toLayer(
       "Session.updateFallbackUrl": ({ fallbackUrl }) =>
         session.updateFallbackUrl(fallbackUrl),
       "Session.signOut": () => session.signOut(),
+      "Session.shutdown": () => session.shutdown,
     };
   }),
 );

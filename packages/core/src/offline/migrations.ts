@@ -20,5 +20,10 @@ export const migrateOfflineSchema = Effect.gen(function* () {
       allowMeteredExplicitDownloads INTEGER NOT NULL,
       PRIMARY KEY (primaryServerUrl, username)
     )`),
+    statement(`CREATE TABLE IF NOT EXISTS offline_staging_files (
+      primaryServerUrl TEXT NOT NULL, username TEXT NOT NULL, path TEXT NOT NULL,
+      originalPath TEXT, needsDrain INTEGER NOT NULL,
+      PRIMARY KEY (primaryServerUrl, username, path)
+    )`),
   ]);
 });

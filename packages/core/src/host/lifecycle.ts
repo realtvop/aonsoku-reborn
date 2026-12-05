@@ -2,7 +2,7 @@ import { Context, Schema, type Stream } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import { HostError } from "./http.ts";
 
-export const HostInterruptionPhase = Schema.Literals(["began", "ended"]);
+export const HostInterruptionPhase = Schema.Literals(["began", "ended", "lost"]);
 export type HostInterruptionPhase = typeof HostInterruptionPhase.Type;
 
 export const HostLifecycleEvent = Schema.Union([
@@ -24,6 +24,7 @@ export type HostLifecycleEvent = typeof HostLifecycleEvent.Type;
 
 export class HostLifecycle extends Context.Service<
   HostLifecycle,
+  /** Replay current app, power, network, and interruption state on subscription. */
   { readonly events: () => Stream.Stream<HostLifecycleEvent, HostError> }
 >()("@aonsoku/core/HostLifecycle") {}
 

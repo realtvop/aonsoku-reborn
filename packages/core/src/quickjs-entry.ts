@@ -49,6 +49,8 @@ const handlers = Layer.mergeAll(
   ),
   // The production native hosts use core-owned storage. Its rows are erased
   // before the next account is admitted.
+  // Session.shutdown closes account scopes while this endpoint still serves
+  // reverse RPCs and can send the shutdown acknowledgement.
   layerPhase3PlaybackHandlers({ eraseAccountData: () => Effect.void }),
 ).pipe(Layer.provide(layerCoreHostBridge));
 

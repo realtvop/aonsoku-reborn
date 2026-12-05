@@ -9,7 +9,9 @@ export interface ReplayGainParams {
 
 /** Applies the ReplayGain adjustment and the track's clipping limit. */
 export function calculateReplayGainMultiplier({ gain, peak, preAmp }: ReplayGainParams) {
-  return Math.min(10 ** ((gain + preAmp) / 20), 1 / peak);
+  const base = 10 ** ((gain + preAmp) / 20);
+  const normalizedPeak = finite(peak, 1);
+  return normalizedPeak > 0 ? Math.min(base, 1 / normalizedPeak) : base;
 }
 
 export const defaultReplayGain: ReplayGainSettings = {
@@ -23,7 +25,7 @@ function finite(value: number | null | undefined, fallback: number) {
 }
 
 export function clampLinearGain(gain: number) {
-  return Math.max(0, Math.min(1, gain));
+  return Number.isNaN(gain) ? 0 : Math.max(0, Math.min(1, gain));
 }
 
 export function normalizeReplayGain(settings: ReplayGainSettings): ReplayGainSettings {
@@ -46,9 +48,9 @@ export function calculateReplayGain(
     finite(settings.defaultGainDb, defaultReplayGain.defaultGainDb),
   );
   const peak = finite(album ? metadata?.albumPeak : metadata?.trackPeak, 1);
-  return clampLinearGain(calculateReplayGainMultiplier({
+  return calculateReplayGainMultiplier({
     gain,
-    peak: peak > 0 ? peak : 0,
+    peak,
     preAmp: finite(settings.preAmpDb, 0),
-  }));
+  });
 }

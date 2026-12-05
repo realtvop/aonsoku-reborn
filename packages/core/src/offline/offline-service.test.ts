@@ -147,7 +147,11 @@ function makeHost(db: DatabaseSync) {
       online: false,
       metered: false,
     });
-    const active = new Map<string, { staging: string; finish: Deferred.Deferred<string> }>();
+    const active = new Map<string, { staging: string; finish: Deferred.Deferred<{ size: string; mimeType: string | null }> }>();
+    const cancelledPaths: string[] = [];
+    let failPublication = false;
+    let drain: Deferred.Deferred<void> | undefined;
+    let failCleanup = false;
     let peak = 0;
     let activeSubscriptions = 0;
     let free = maxInt64;
@@ -160,9 +164,16 @@ function makeHost(db: DatabaseSync) {
         return sizeBytes === undefined ? missing : { ...missing, exists: true, sizeBytes };
       }),
       exists: ({ path }) => Effect.sync(() => files.has(path)),
-      delete: ({ path }) => Effect.sync(() => { files.delete(path); }),
+      delete: ({ path }) => Effect.gen(function* () {
+        if (failCleanup && path.endsWith(".partial")) return yield* hostError;
+        files.delete(path);
+      }),
       atomicMove: (move) => Effect.gen(function* () {
         const size = files.get(move.fromPath);
+        if (failPublication && move.fromPath.endsWith(".partial")) {
+          failPublication = false;
+          return yield* hostError;
+        }
         if (size === undefined || files.has(move.toPath)) return yield* hostError;
         files.delete(move.fromPath);
         files.set(move.toPath, size);
@@ -182,19 +193,27 @@ function makeHost(db: DatabaseSync) {
       downloadToFile: ({ request, destPath }) => Stream.unwrap(Effect.gen(function* () {
         const url = new URL(request.url);
         const id = url.searchParams.get("id") ?? "";
-        const finish = yield* Deferred.make<string>();
+        const finish = yield* Deferred.make<{ size: string; mimeType: string | null }>();
         requests.push(url);
         active.set(id, { staging: destPath, finish });
         files.set(destPath, "1");
         peak = Math.max(peak, active.size);
         yield* SubscriptionRef.update(started, (ids) => [...ids, id]);
         return Stream.fromEffect(Deferred.await(finish).pipe(
-          Effect.map((size) => {
+          Effect.map(({ size, mimeType }) => {
             files.set(destPath, size);
-            return { _tag: "completed" as const, path: destPath };
+            return { _tag: "completed" as const, path: destPath, mimeType };
           }),
         )).pipe(Stream.ensuring(Effect.sync(() => { active.delete(id); })));
       })),
+      cancelDownload: (path) => Effect.gen(function* () {
+        cancelledPaths.push(path);
+        if (drain) {
+          yield* Deferred.await(drain);
+          // A native callback may still publish after its stream was interrupted.
+          files.set(path, "5");
+        }
+      }),
     };
     const lifecycle: HostLifecycle["Service"] = {
       events: () => Stream.unwrap(Effect.sync(() => {
@@ -211,17 +230,21 @@ function makeHost(db: DatabaseSync) {
     };
 
     return {
-      files, active, moves, requests, sql, fs, http, lifecycle, secure, failNextFileWrite,
+      db, files, active, moves, requests, sql, fs, http, lifecycle, secure, failNextFileWrite,
+      cancelledPaths,
+      failNextPublication: () => { failPublication = true; },
+      failCleanup: (fail: boolean) => { failCleanup = fail; },
+      holdDrain: (value: Deferred.Deferred<void>) => { drain = value; },
       setFree: (bytes: string) => { free = bytes; },
       peak: () => peak,
       activeSubscriptions: () => activeSubscriptions,
       setNetwork: (online: boolean, metered = false) =>
         SubscriptionRef.set(network, { _tag: "networkChanged" as const, online, metered }),
       starts: (count: number) => waitFor(SubscriptionRef.changes(started), (ids) => ids.length >= count),
-      complete: (id: string, size = "5") => Effect.suspend(() => {
+      complete: (id: string, size = "5", mimeType: string | null = "audio/flac") => Effect.suspend(() => {
         const task = active.get(id);
         if (!task) throw new Error(`Missing active download for ${id}`);
-        return Deferred.succeed(task.finish, size);
+        return Deferred.succeed(task.finish, { size, mimeType });
       }),
       layer: Layer.mergeAll(
         Layer.succeed(HostFileSystem, fs),
@@ -397,6 +420,119 @@ it("uses exact byte counts for LRU eviction and protects explicit and playing fi
   })),
 );
 
+it("retains evicted files and their queue metadata when either replacement step fails", () =>
+  run((host) => Effect.gen(function* () {
+    const offline = yield* OfflineService;
+    yield* offline.setPolicy({ ...defaultPolicy, maxCacheBytes: "5" });
+    yield* host.setNetwork(true);
+    yield* offline.enqueue(request("victim", "lru"));
+    yield* host.starts(1);
+    yield* host.complete("victim");
+    yield* waitFor(offline.watchState, (state) => status(state, "victim") === "completed");
+    const file = yield* offline.getCachedSong("victim");
+    if (!file) throw new Error("Missing victim");
+    const attempts = [host.failNextPublication, host.failNextFileWrite];
+    for (const [index, fail] of attempts.entries()) {
+      const id = `replacement-${index}`;
+      fail();
+      yield* offline.enqueue(request(id, "lru"));
+      yield* host.starts(index + 2);
+      yield* host.complete(id);
+      const state = yield* waitFor(offline.watchState, (state) => status(state, id) === "failed");
+      expect(status(state, "victim")).toBe("completed");
+      expect(yield* offline.getCachedSong("victim")).toMatchObject({ localPath: file.localPath });
+      expect([...host.files.keys()]).toEqual([file.localPath]);
+      expect(host.db.prepare("SELECT path FROM offline_staging_files").all()).toEqual([]);
+    }
+  })),
+);
+
+it("rejects error documents and caches only normalized host-verified audio MIME types", () =>
+  run((host) => Effect.gen(function* () {
+    const offline = yield* OfflineService;
+    yield* host.setNetwork(true);
+    const invalid = [null, "text/xml", "application/xml", "text/html", "application/json", "text/plain",
+      "application/octet-stream"];
+    for (const [index, mimeType] of invalid.entries()) {
+      const id = `bad-mime-${index}`;
+      yield* offline.enqueue(request(id));
+      yield* host.starts(index + 1);
+      yield* host.complete(id, "10", mimeType);
+      yield* waitFor(offline.watchState, (state) => status(state, id) === "failed");
+      expect(yield* offline.getCachedSong(id)).toBeNull();
+      expect(host.files.size).toBe(0);
+    }
+    yield* offline.enqueue(request("actual-mime"));
+    yield* host.starts(invalid.length + 1);
+    yield* host.complete("actual-mime", "5", "Audio/MPEG; charset=binary");
+    yield* waitFor(offline.watchState, (state) => status(state, "actual-mime") === "completed");
+    expect(yield* offline.getCachedSong("actual-mime")).toMatchObject({
+      mimeType: "audio/mpeg", localPath: expect.stringMatching(/\.mp3$/),
+    });
+  })),
+);
+
+it("holds a preempted slot until the host drains and removes a late staging write", () =>
+  run((host) => Effect.gen(function* () {
+    const offline = yield* OfflineService;
+    yield* host.setNetwork(true);
+    for (let i = 0; i < 4; i++) yield* offline.enqueue(request(`background-${i}`, "lru"));
+    yield* host.starts(4);
+    const drain = yield* Deferred.make<void>();
+    host.holdDrain(drain);
+    yield* offline.enqueue(request("urgent", "playing"));
+    for (let i = 0; i < 100 && host.cancelledPaths.length === 0; i++) yield* Effect.yieldNow;
+    expect(host.cancelledPaths).toHaveLength(1);
+    expect(host.requests).toHaveLength(4);
+    expect(host.db.prepare("SELECT path FROM offline_staging_files").all()).toHaveLength(4);
+    yield* Deferred.succeed(drain, undefined);
+    yield* host.starts(5);
+    expect(host.active.has("urgent")).toBe(true);
+    expect(host.files.has(host.cancelledPaths[0])).toBe(false);
+  })),
+);
+
+it("recovers interrupted staging and rolls back an abandoned quarantine on account startup", () =>
+  run((host) => Effect.gen(function* () {
+    const offline = yield* OfflineService;
+    const session = yield* SessionScope;
+    yield* host.setNetwork(true);
+    yield* offline.enqueue(request("cached", "lru"));
+    yield* host.starts(1);
+    yield* host.complete("cached");
+    yield* waitFor(offline.watchState, (state) => status(state, "cached") === "completed");
+    const file = yield* offline.getCachedSong("cached");
+    if (!file) throw new Error("Missing cached file");
+    yield* offline.enqueue(request("broken"));
+    yield* host.starts(2);
+    const staging = host.active.get("broken")?.staging;
+    if (!staging) throw new Error("Missing active stage");
+    host.failCleanup(true);
+    yield* session.shutdown;
+    expect(host.files.has(staging)).toBe(true);
+    expect(host.db.prepare("SELECT path FROM offline_staging_files").all()).toEqual([{ path: staging }]);
+    host.failCleanup(false);
+    const quarantine = `${file.localPath}.interrupted.evict`;
+    yield* host.fs.atomicMove({ fromPath: file.localPath, toPath: quarantine });
+    host.db.prepare("INSERT INTO offline_staging_files VALUES (?, ?, ?, ?, 0)")
+      .run(login.primaryServerUrl, login.username, quarantine, file.localPath);
+    yield* host.setNetwork(false);
+    yield* Effect.gen(function* () {
+      const restored = yield* OfflineService;
+      expect(yield* restored.getCachedSong("cached")).toMatchObject({ localPath: file.localPath });
+      expect(host.files.has(staging)).toBe(false);
+      expect(host.files.has(quarantine)).toBe(false);
+      expect(host.db.prepare("SELECT path FROM offline_staging_files").all()).toEqual([]);
+    }).pipe(Effect.provide(
+      Layer.fresh(OfflineService.layer).pipe(
+        Layer.provide(SessionScope.layer({ eraseAccountData: () => Effect.void })),
+        Layer.provide(CoreSqlClient.layer),
+        Layer.provide(host.layer),
+      ),
+    ));
+  })),
+);
+
 it("suspends metered and offline work, honors explicit policy, and resumes from lifecycle updates", () =>
   run((host) => Effect.gen(function* () {
     const offline = yield* OfflineService;
@@ -485,6 +621,7 @@ it("validates the production contract and serves Offline RPCs over both duplex c
       Effect.provide(backend.toLayer({
         "Host.httpRequest": mock.http.httpRequest,
         "Host.downloadToFile": mock.http.downloadToFile,
+        "Host.cancelDownload": ({ destPath }) => mock.http.cancelDownload?.(destPath) ?? Effect.void,
         "Host.wsConnect": () => Stream.empty,
         "Host.wsSend": () => Effect.void,
         "Host.wsClose": () => Effect.void,
@@ -537,6 +674,10 @@ it("validates the production contract and serves Offline RPCs over both duplex c
     yield* mock.complete("old-account");
     yield* waitFor(client["Offline.watchState"](), (state) => status(state, "old-account") === "completed");
 
+    const abandoned = "/temp/abandoned.partial";
+    mock.files.set(abandoned, "6");
+    mock.db.prepare("INSERT INTO offline_staging_files VALUES (?, ?, ?, NULL, 1)")
+      .run(login.primaryServerUrl, login.username, abandoned);
     expect(yield* client["Session.signIn"]({ ...login, username: "second" }))
       .toMatchObject({ _tag: "pendingSwitch" });
     yield* client["Session.resolveAccountSwitch"]({ decision: "erase" });
@@ -544,6 +685,8 @@ it("validates the production contract and serves Offline RPCs over both duplex c
     expect(yield* client["Offline.getState"]()).toMatchObject({ downloads: [], cachedCount: 0 });
     yield* client["Offline.clearCache"]();
     expect(mock.files.size).toBe(0);
+    expect(mock.cancelledPaths).toContain(abandoned);
+    expect(mock.db.prepare("SELECT path FROM offline_staging_files").all()).toEqual([]);
     expect(frames.some(({ c, m }) => c === 0 && m._tag === "Request" && m.tag === "Offline.enqueue"))
       .toBe(true);
     expect(frames.some(({ c, m }) => c === 1 && m._tag === "Request" && m.tag === "Host.downloadToFile"))

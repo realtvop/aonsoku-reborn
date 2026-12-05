@@ -3,15 +3,17 @@ import {
   Context,
   Deferred,
   Effect,
+  Exit,
   Layer,
   Queue,
-  type Scope,
+  Schedule,
+  Scope,
   Semaphore,
   Stream,
   SubscriptionRef,
 } from "effect";
 import { HostFileSystem, HostHttp, HostLifecycle } from "../host/index.ts";
-import { CoreSqlClient } from "../library/sql-client.ts";
+import { CoreSqlClient, type statement } from "../library/sql-client.ts";
 import type { AccountScope } from "../session/account.ts";
 import { SessionError } from "../session/models.ts";
 import { SessionScope } from "../session/session-scope.ts";
@@ -26,7 +28,7 @@ import {
   type OfflinePolicy,
   type OfflineStateSnapshot,
 } from "./models.ts";
-import { isByteCount, offlineStore, storage } from "./store.ts";
+import { isByteCount, offlineStore, recoverStagedFile, type StagedFile, storage } from "./store.ts";
 
 export const MAX_CONCURRENT_DOWNLOADS = 4;
 const defaultPolicy: OfflinePolicy = {
@@ -107,6 +109,12 @@ function makeAccountOffline(
     const store = offlineStore(sql, owner);
     yield* store.migrate;
     const cached = new Map((yield* store.cachedFiles).map((file) => [file.songId, file]));
+    const committedPaths = () => new Set([...cached.values()].map((file) => file.localPath));
+    const recover = (file: StagedFile, paths: ReadonlySet<string>) =>
+      recoverStagedFile(sql, store, fs, http, file, paths);
+    for (const file of yield* store.stagedFiles) {
+      yield* recover(file, committedPaths());
+    }
     const downloads = new Map((yield* store.queue).map((entry) => [entry.songId, entry]));
     let policy = (yield* store.policy) ?? defaultPolicy;
     let online = false;
@@ -114,6 +122,7 @@ function makeAccountOffline(
     let freeDiskBytes: string | null = null;
 
     const transfers = new Map<string, Transfer>();
+    const leases = new Map<string, number>();
     const gate = yield* Semaphore.make(1);
     const locked = <A, E>(effect: Effect.Effect<A, E>) =>
       gate.withPermit(Effect.uninterruptible(effect));
@@ -166,38 +175,95 @@ function makeAccountOffline(
       return Effect.asVoid(Deferred.succeed(transfer.stop, undefined));
     }
 
-    function removeCached(file: CachedSongFile, deleteDisk: boolean) {
+    function forgetCached(file: CachedSongFile) {
+      cached.delete(file.songId);
+      if (downloads.get(file.songId)?.status === "completed") downloads.delete(file.songId);
+    }
+
+    function deleteCachedStatements(file: CachedSongFile) {
+      return [
+        store.deleteFile(file.songId),
+        ...(downloads.get(file.songId)?.status === "completed" ? [store.deleteQueue(file.songId)] : []),
+      ];
+    }
+
+    function quotaVictims(maxCacheBytes: string, incoming = 0n) {
+      let excess = totalCachedBytes() + incoming - BigInt(maxCacheBytes);
+      if (excess <= 0n) return Effect.succeed([]);
+      const victims: CachedSongFile[] = [];
+      const oldestFirst = [...cached.values()]
+        .filter((file) => !file.pinned && !leases.has(file.localPath))
+        .sort((left, right) => {
+          const a = BigInt(left.lastAccessedAtMs);
+          const b = BigInt(right.lastAccessedAtMs);
+          return a < b ? -1 : a > b ? 1 : 0;
+        });
+      for (const file of oldestFirst) {
+        victims.push(file);
+        excess -= BigInt(file.sizeBytes);
+        if (excess <= 0n) return Effect.succeed(victims);
+      }
+      return Effect.fail(insufficientSpace);
+    }
+
+    const logCleanupFailure = () => Effect.logWarning("Offline file cleanup failed");
+    const cleanup = (file: StagedFile, paths: ReadonlySet<string>) =>
+      recover(file, paths).pipe(Effect.catch(logCleanupFailure));
+
+    function commitFiles(
+      victims: readonly CachedSongFile[],
+      statements: readonly ReturnType<typeof statement>[],
+      incoming?: { staging: string; path: string },
+    ) {
       return Effect.gen(function* () {
-        if (deleteDisk) yield* storage(fs.delete({ path: file.localPath }));
-        const completed = downloads.get(file.songId)?.status === "completed";
-        yield* storage(sql.transaction([
-          store.deleteFile(file.songId),
-          ...(completed ? [store.deleteQueue(file.songId)] : []),
-        ]));
-        cached.delete(file.songId);
-        if (completed) downloads.delete(file.songId);
+        const quarantined = victims.map(({ localPath }) => ({
+          originalPath: localPath,
+          path: `${localPath}.${newFileName()}.evict`,
+          needsDrain: 0,
+        }));
+        const journal = incoming
+          ? [...quarantined, { path: incoming.path, originalPath: null, needsDrain: 0 }]
+          : quarantined;
+        if (journal.length) yield* storage(sql.transaction(journal.map(store.trackFile)));
+        const result = yield* Effect.result(Effect.gen(function* () {
+          for (const { originalPath, path } of quarantined) {
+            if (yield* storage(fs.exists({ path: originalPath }))) {
+              yield* storage(fs.atomicMove({ fromPath: originalPath, toPath: path }));
+            }
+          }
+          if (incoming) {
+            yield* storage(fs.atomicMove({ fromPath: incoming.staging, toPath: incoming.path }));
+          }
+          yield* storage(sql.transaction([...victims.flatMap(deleteCachedStatements), ...statements]));
+        }));
+
+        if (result._tag === "Failure") {
+          // Inspect the committed rows before recovery in case the host lost the SQL reply.
+          const files = yield* store.cachedFiles;
+          const paths = new Set(files.map((file) => file.localPath));
+          for (const file of journal) yield* cleanup(file, paths);
+          for (const file of victims) {
+            if (!paths.has(file.localPath)) forgetCached(file);
+          }
+          if (incoming && paths.has(incoming.path)) {
+            for (const file of files) cached.set(file.songId, file);
+            for (const entry of yield* store.queue) downloads.set(entry.songId, entry);
+            return;
+          }
+          return yield* result.failure;
+        }
+
+        for (const file of victims) forgetCached(file);
+        const paths = committedPaths();
+        if (incoming) paths.add(incoming.path);
+        for (const file of journal) yield* cleanup(file, paths);
       });
     }
 
-    function trimToQuota(maxCacheBytes: string, incoming = 0n) {
-      return Effect.gen(function* () {
-        let excess = totalCachedBytes() + incoming - BigInt(maxCacheBytes);
-        if (excess <= 0n) return;
-        const victims: CachedSongFile[] = [];
-        const oldestFirst = [...cached.values()]
-          .filter((file) => !file.pinned)
-          .sort((left, right) => {
-            const a = BigInt(left.lastAccessedAtMs);
-            const b = BigInt(right.lastAccessedAtMs);
-            return a < b ? -1 : a > b ? 1 : 0;
-          });
-        for (const file of oldestFirst) {
-          victims.push(file);
-          excess -= BigInt(file.sizeBytes);
-          if (excess <= 0n) break;
-        }
-        if (excess > 0n) return yield* insufficientSpace;
-        for (const file of victims) yield* removeCached(file, true);
+    function removeCached(file: CachedSongFile, deleteDisk: boolean) {
+      return deleteDisk ? commitFiles([file], []) : Effect.gen(function* () {
+        yield* storage(sql.transaction(deleteCachedStatements(file)));
+        forgetCached(file);
       });
     }
 
@@ -206,36 +272,24 @@ function makeAccountOffline(
       staging: string,
       baseName: string,
       sizeBytes: string,
+      mimeType: string,
     ) {
       return Effect.gen(function* () {
         const directory = isPinned(entry.priority) ? paths.downloadsDir : paths.cacheDir;
-        const mimeType = entry.mimeType ??
-          audioTypes.get(entry.format?.toLowerCase() ?? "") ??
-          "application/octet-stream";
         const localPath = joinPath(directory, `${baseName}.${fileExtension(mimeType)}`);
-        // The rename uses the blocks already allocated for staging.
         yield* freeBytes(directory);
-        yield* trimToQuota(policy.maxCacheBytes, BigInt(sizeBytes));
+        const victims = yield* quotaVictims(policy.maxCacheBytes, BigInt(sizeBytes));
         const lastAccessedAtMs = String(yield* Clock.currentTimeMillis);
         const file = { songId: entry.songId, localPath, sizeBytes, mimeType,
           lastAccessedAtMs, pinned: isPinned(entry.priority) };
         const completed = { ...entry, status: "completed", errorKind: null } as const;
-        yield* storage(fs.atomicMove({ fromPath: staging, toPath: localPath })).pipe(
-          Effect.andThen(storage(sql.transaction([
-            ...store.saveFile(file),
-            ...store.saveQueue(completed),
-          ]))),
-          Effect.onError(() => removePartial(localPath)),
-        );
+        yield* commitFiles(victims, [
+          ...store.saveFile(file),
+          ...store.saveQueue(completed),
+        ], { staging, path: localPath });
         cached.set(entry.songId, file);
         downloads.set(entry.songId, completed);
       });
-    }
-
-    function removePartial(path: string) {
-      return fs.delete({ path }).pipe(
-        Effect.catch(() => Effect.logWarning("Offline file cleanup failed")),
-      );
     }
 
     function download(entry: OfflineDownloadEntry, staging: string) {
@@ -245,21 +299,23 @@ function makeAccountOffline(
         const url = yield* subsonic.buildStreamUrl(entry.songId, entry).pipe(
           Effect.mapError(() => new OfflineError({ kind: "invalidInput" })),
         );
-        const completed = yield* http.downloadToFile({
+        const reportedMime = yield* http.downloadToFile({
           request: { method: "GET", url, headers: {}, body: null,
             timeoutMs: 300_000, idempotent: true },
           destPath: staging,
         }).pipe(
-          Stream.runFold(() => false, (received, event) =>
-            received || (event._tag === "completed" && event.path === staging)),
+          Stream.runFold((): string | null => null, (mime, event) =>
+            event._tag === "completed" && event.path === staging ? event.mimeType : mime),
           Effect.mapError(({ kind }) =>
             kind === "cancelled" ? cancelled : new OfflineError({ kind: "network" })),
         );
-        if (!completed) return yield* new OfflineError({ kind: "network" });
+        const mimeType = reportedMime?.split(";", 1)[0]?.trim().toLowerCase();
+        if (!mimeType || !/^(?:audio\/[a-z0-9.+-]+|application\/ogg)$/.test(mimeType))
+          return yield* new OfflineError({ kind: "network" });
         const { exists, isDirectory, sizeBytes } = yield* storage(fs.stat({ path: staging }));
         if (!exists || isDirectory || !isByteCount(sizeBytes) || sizeBytes === "0")
           return yield* new OfflineError({ kind: "storage" });
-        return sizeBytes;
+        return { sizeBytes, mimeType };
       });
     }
 
@@ -269,18 +325,36 @@ function makeAccountOffline(
         const result = yield* Effect.result(Effect.gen(function* () {
           const baseName = yield* storage(Effect.try(newFileName));
           const staging = joinPath(paths.tempDir, `${baseName}.partial`);
-          yield* Effect.gen(function* () {
-            const sizeBytes = yield* Effect.raceFirst(
-              download(entry, staging),
-              Effect.andThen(Deferred.await(work.stop), Effect.fail(cancelled)),
-            );
-            yield* locked(Effect.gen(function* () {
-              const current = downloads.get(songId);
-              if (work.stopReason || scope.state._tag === "Closed" || !current)
-                return yield* cancelled;
-              yield* commitFile(current, staging, baseName, sizeBytes);
-            }));
-          }).pipe(Effect.onError(() => removePartial(staging)));
+          const tracked = { path: staging, originalPath: null, needsDrain: 1 };
+          let completed = false;
+          const drain = Effect.suspend(() => completed || !http.cancelDownload ? Effect.void
+            : storage(Effect.interruptible(http.cancelDownload(staging)).pipe(Effect.timeout("5 seconds"))));
+          const removeStaging = cleanup({ ...tracked, needsDrain: 0 }, new Set());
+          yield* Effect.uninterruptibleMask((restore) => Effect.gen(function* () {
+            yield* storage(sql.execute(store.trackFile(tracked)));
+            return yield* restore(Effect.gen(function* () {
+              const { sizeBytes, mimeType } = yield* Effect.raceFirst(
+                download(entry, staging),
+                Effect.andThen(Deferred.await(work.stop), Effect.fail(cancelled)),
+              );
+              completed = true;
+              yield* locked(Effect.gen(function* () {
+                const current = downloads.get(songId);
+                if (work.stopReason || scope.state._tag === "Closed" || !current)
+                  return yield* cancelled;
+                yield* commitFile(current, staging, baseName, sizeBytes, mimeType);
+              }));
+            }).pipe(
+              Effect.onExit((exit) => Exit.hasInterrupts(exit) ? Effect.void
+                : restore(drain.pipe(Effect.retry({ schedule: Schedule.spaced("1 second") }))).pipe(
+                    Effect.andThen(removeStaging),
+                  )),
+              Effect.onInterrupt(() => drain.pipe(
+                Effect.andThen(removeStaging),
+                Effect.catch(logCleanupFailure),
+              )),
+            ));
+          }));
         }).pipe(
           Effect.catchDefect(() => Effect.fail(new OfflineError({ kind: "storage" }))),
         ));
@@ -289,7 +363,7 @@ function makeAccountOffline(
           transfers.delete(songId);
           const current = downloads.get(songId);
           if (scope.state._tag === "Closed") return;
-          if (current && result._tag === "Failure") {
+          if (current && current.status !== "completed" && result._tag === "Failure") {
             const status = work.stopReason === "cancelled" ? "cancelled"
               : work.stopReason ? queueStatus(current) : "failed";
             const updated = { ...current, status,
@@ -468,11 +542,30 @@ function makeAccountOffline(
       })),
       watchState: SubscriptionRef.changes(state),
       getCachedSong: (songId: string) => locked(lookup(songId).pipe(Effect.ensuring(publish))),
+      acquireCacheLease: (songId: string) => locked(Effect.gen(function* () {
+        const file = yield* lookup(songId);
+        if (!file) return null;
+        const { localPath } = file;
+        leases.set(localPath, (leases.get(localPath) ?? 0) + 1);
+        let released = false;
+        const release = locked(Effect.sync(() => {
+          if (released) return;
+          released = true;
+          const count = leases.get(localPath) ?? 0;
+          if (count <= 1) leases.delete(localPath);
+          else leases.set(localPath, count - 1);
+        }));
+        const invalidate = locked(Effect.gen(function* () {
+          const current = cached.get(songId);
+          if (current?.localPath === localPath) yield* removeCached(current, true);
+        }).pipe(Effect.ensuring(publish)));
+        return { file, release, invalidate };
+      }).pipe(Effect.ensuring(publish))),
       clear,
       setPolicy: (next: OfflinePolicy) => locked(Effect.gen(function* () {
         if (!isByteCount(next.maxCacheBytes)) return yield* new OfflineError({ kind: "invalidInput" });
-        yield* trimToQuota(next.maxCacheBytes);
-        yield* storage(sql.transaction(store.savePolicy(next)));
+        const victims = yield* quotaVictims(next.maxCacheBytes);
+        yield* commitFiles(victims, store.savePolicy(next));
         policy = next;
         yield* refreshFree;
         yield* reconcile();
@@ -492,23 +585,31 @@ const makeOffline = Effect.gen(function* () {
   const initialize = yield* Semaphore.make(1);
   const accounts = new WeakMap<Scope.Scope, AccountOffline>();
 
+  function forAccount(scope: Scope.Scope, owner: AccountScope, subsonic: SubsonicService["Service"]) {
+    return initialize.withPermit(Effect.gen(function* () {
+      const current = accounts.get(scope);
+      if (current) return current;
+      const offlineScope = yield* Scope.fork(scope, "parallel");
+      const account = yield* makeAccountOffline(offlineScope, owner, subsonic, sql, fs, http, lifecycle).pipe(
+        Effect.onExit((exit) => Exit.isFailure(exit) ? Scope.close(offlineScope, exit) : Effect.void),
+      );
+      yield* Effect.uninterruptible(Effect.gen(function* () {
+        accounts.set(scope, account);
+        yield* account.start;
+      }));
+      return account;
+    }));
+  }
+
   function withAccount<A>(use: (account: AccountOffline) => Effect.Effect<A, OfflineError>) {
     return session.withAccount((credentials, scope, subsonic) =>
-      initialize.withPermit(Effect.gen(function* () {
-        const current = accounts.get(scope);
-        if (current) return current;
-        const account = yield* makeAccountOffline(scope, credentials.account, subsonic, sql, fs, http, lifecycle);
-        yield* Effect.uninterruptible(Effect.gen(function* () {
-          accounts.set(scope, account);
-          yield* account.start;
-        }));
-        return account;
-      })).pipe(Effect.flatMap(use)),
+      forAccount(scope, credentials.account, subsonic).pipe(Effect.flatMap(use)),
     ).pipe(Effect.mapError((error) => error instanceof SessionError
       ? new OfflineError({ kind: error.kind === "notSignedIn" ? "notSignedIn" : "storage" }) : error));
   }
 
   return {
+    forAccount,
     enqueue: (request: OfflineEnqueueRequest) => withAccount((account) => account.enqueue(request)),
     cancel: (songId: string) => withAccount((account) => account.cancel(songId)),
     cancelAll: () => withAccount((account) => account.cancel()),
@@ -520,6 +621,7 @@ const makeOffline = Effect.gen(function* () {
       { bufferSize: 1, strategy: "sliding" },
     ),
     getCachedSong: (songId: string) => withAccount((account) => account.getCachedSong(songId)),
+    acquireCacheLease: (songId: string) => withAccount((account) => account.acquireCacheLease(songId)),
     evict: (songId: string) => withAccount((account) => account.clear(songId)),
     clearCache: () => withAccount((account) => account.clear()),
     setPolicy: (policy: OfflinePolicy) => withAccount((account) => account.setPolicy(policy)),

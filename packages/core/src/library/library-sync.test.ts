@@ -25,6 +25,7 @@ import {
   type SqlStatement,
   type SqlValue,
 } from "../host/index.ts";
+import type { QueueSong } from "../queue/models.ts";
 import { SessionScope } from "../session/session-scope.ts";
 import { SubsonicService } from "../subsonic/subsonic-service.ts";
 import contract, { layerLibrary, layerPhase2Core } from "./contract.ts";
@@ -304,6 +305,56 @@ function runDomain<A, E>(
     ),
   );
 }
+
+it("clears authenticated queues and updates existing watchers without initializing Playback", async () => {
+  const db = new DatabaseSync(":memory:");
+  const mock = server();
+  const track = (id: string): QueueSong => ({
+    id, title: id, artist: "Artist", album: "Album", duration: 60,
+    streamUrl: `https://music.test/rest/stream?token=${id}`,
+  });
+  try {
+    await runDomain(db, mock, Effect.gen(function* () {
+      const session = yield* SessionScope;
+      yield* session.withQueue((queue) => queue.setContextQueue({ songs: [track("guest")], currentIndex: 0 }));
+      yield* session.signIn(login);
+      expect(yield* session.withQueue((queue) => queue.getState)).toMatchObject({ currentSongId: null });
+
+      const observedAccountA = yield* Deferred.make<void>();
+      const observedClear = yield* Deferred.make<void>();
+      const observedAccountB = yield* Deferred.make<void>();
+      let sawAccountA = false;
+      const watcher = yield* Effect.forkChild(Stream.runForEach(session.watchQueue, (state) => {
+        if (state.currentSongId === "account-a") {
+          sawAccountA = true;
+          return Deferred.succeed(observedAccountA, undefined);
+        }
+        if (sawAccountA && state.currentSongId === null) return Deferred.succeed(observedClear, undefined);
+        if (state.currentSongId === "account-b") return Deferred.succeed(observedAccountB, undefined);
+        return Effect.void;
+      }));
+      yield* session.withQueue((queue) => queue.setContextQueue({ songs: [track("account-a")], currentIndex: 0 }));
+      yield* Deferred.await(observedAccountA);
+      yield* session.signOut();
+      yield* Deferred.await(observedClear);
+      expect(yield* session.withQueue((queue) => queue.getState)).toMatchObject({
+        currentSongId: null, contextQueue: { songs: [] }, userQueue: [],
+      });
+      yield* session.signIn(login);
+      yield* session.withQueue((queue) => queue.addToUserQueue([track("will-erase")], "last"));
+      expect(yield* session.signIn({ ...login, username: "second" })).toMatchObject({ _tag: "pendingSwitch" });
+      yield* session.resolveAccountSwitch("erase");
+      expect(yield* session.withQueue((queue) => queue.getState)).toMatchObject({
+        currentSongId: null, contextQueue: { songs: [] }, userQueue: [],
+      });
+      yield* session.withQueue((queue) => queue.setContextQueue({ songs: [track("account-b")], currentIndex: 0 }));
+      yield* Deferred.await(observedAccountB);
+      yield* Fiber.interrupt(watcher);
+    }));
+  } finally {
+    db.close();
+  }
+});
 
 const sync = (mode: "full" | "incremental") =>
   Stream.unwrap(
@@ -1006,6 +1057,7 @@ describe("Phase 2 library contract", () => {
     const hostHandlers = HostPhase2Rpcs.toLayer({
       "Host.httpRequest": mock.http.httpRequest,
       "Host.downloadToFile": mock.http.downloadToFile,
+      "Host.cancelDownload": () => Effect.void,
       "Host.wsConnect": () => Stream.empty,
       "Host.wsSend": () => Effect.void,
       "Host.wsClose": () => Effect.void,

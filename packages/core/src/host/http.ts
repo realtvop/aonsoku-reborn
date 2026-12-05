@@ -46,7 +46,10 @@ export const HostDownloadEvent = Schema.Union([
     bytesReceived: Schema.Int,
     totalBytes: Schema.NullOr(Schema.Int),
   }),
-  Schema.TaggedStruct("completed", { path: Schema.String }),
+  Schema.TaggedStruct("completed", {
+    path: Schema.String,
+    mimeType: Schema.NullOr(Schema.String),
+  }),
 ]);
 export type HostDownloadEvent = typeof HostDownloadEvent.Type;
 
@@ -59,6 +62,10 @@ export class HostHttp extends Context.Service<
     readonly downloadToFile: (
       request: HostDownloadRequest,
     ) => Stream.Stream<HostDownloadEvent, HostError>;
+    /** Acknowledge only after the transfer can no longer write to destPath. */
+    readonly cancelDownload?: (
+      destPath: string,
+    ) => Effect.Effect<void, HostError>;
   }
 >()("@aonsoku/core/HostHttp") {}
 

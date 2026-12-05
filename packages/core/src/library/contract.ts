@@ -4,13 +4,12 @@ import {
   CoordinationRpcHandlers,
   CoordinationRpcs,
 } from "../coordination/rpcs.ts";
-import { HostError, HostFileSystem, layerCoreHostBridge } from "../host/index.ts";
+import { HostError, HostFileSystem, HostHttp, layerCoreHostBridge } from "../host/index.ts";
 import { OfflineRpcHandlers, OfflineService } from "../offline/index.ts";
 import { eraseOfflineAccount } from "../offline/store.ts";
 import { PlaybackOrchestrator, PlaybackRpcHandlers } from "../playback/index.ts";
 import { erasePlaybackAccount } from "../playback/persistence.ts";
-import { QueueService } from "../queue/queue-service.ts";
-import { QueueRpcHandlers } from "../queue/rpcs.ts";
+import { SessionQueueRpcHandlers } from "../queue/rpcs.ts";
 import sessionContract from "../session/contract.ts";
 import { SessionError } from "../session/models.ts";
 import { SessionRpcHandlers } from "../session/rpcs.ts";
@@ -116,11 +115,11 @@ const phase2Handlers = Layer.mergeAll(
   ),
   LibraryRpcHandlers,
   SyncRpcHandlers,
-  CoordinationRpcHandlers.pipe(Layer.provide(CoordinationService.layer)),
 );
 
 export function layerPhase2Handlers(options: SessionScopeOptions) {
   return phase2Handlers.pipe(
+    Layer.merge(CoordinationRpcHandlers.pipe(Layer.provide(CoordinationService.layer))),
     Layer.provide(layerLibrarySession(options)),
     Layer.provide(withLibraryServices(layerMigratingSqlClient)),
   );
@@ -130,10 +129,11 @@ function layerPhase3Session(options: SessionScopeOptions) {
   const session = Layer.unwrap(
     Effect.gen(function* () {
       const fs = yield* HostFileSystem;
+      const http = yield* HostHttp;
       const sql = yield* CoreSqlClient;
       return layerLibrarySession({
         eraseAccountData: (owner) =>
-          eraseOfflineAccount(owner, fs).pipe(
+          eraseOfflineAccount(owner, fs, http).pipe(
             Effect.andThen(erasePlaybackAccount(owner)),
             Effect.provideService(CoreSqlClient, sql),
             Effect.mapError(
@@ -148,9 +148,10 @@ function layerPhase3Session(options: SessionScopeOptions) {
 }
 
 export function layerPhase3Handlers(options: SessionScopeOptions) {
-  return Layer.merge(
+  return Layer.mergeAll(
     phase2Handlers,
     OfflineRpcHandlers.pipe(Layer.provide(OfflineService.layer)),
+    CoordinationRpcHandlers.pipe(Layer.provide(CoordinationService.layer)),
   ).pipe(Layer.provide(layerPhase3Session(options)));
 }
 
@@ -158,10 +159,14 @@ export function layerPhase3PlaybackHandlers(options: SessionScopeOptions) {
   return Layer.mergeAll(
     phase2Handlers,
     OfflineRpcHandlers,
-    QueueRpcHandlers,
-    PlaybackRpcHandlers.pipe(Layer.provide(PlaybackOrchestrator.layer)),
+    SessionQueueRpcHandlers,
+    PlaybackRpcHandlers,
+    CoordinationRpcHandlers.pipe(Layer.provide(Layer.unwrap(Effect.map(
+      PlaybackOrchestrator,
+      (playback) => CoordinationService.layerWithEpisodeOwnership(playback.setEpisodeOwnership),
+    )))),
   ).pipe(
-    Layer.provide(QueueService.layer()),
+    Layer.provide(PlaybackOrchestrator.layer),
     Layer.provide(OfflineService.layer),
     Layer.provide(layerPhase3Session(options)),
   );

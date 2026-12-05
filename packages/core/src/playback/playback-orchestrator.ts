@@ -11,14 +11,14 @@ import { CoreSqlClient } from "../library/sql-client.ts";
 import { OfflineService } from "../offline/index.ts";
 import type { QueueActionEffect, QueueSong } from "../queue/models.ts";
 import { currentSongOf, type PlayAtIndexOptions } from "../queue/queue-engine.ts";
-import { QueueService } from "../queue/queue-service.ts";
+import type { QueueService } from "../queue/queue-service.ts";
 import type { AccountScope } from "../session/account.ts";
 import { SessionError } from "../session/models.ts";
 import { SessionScope } from "../session/session-scope.ts";
 import type { SubsonicService } from "../subsonic/subsonic-service.ts";
 import { decodeHandoff, handoffEpisode } from "./handoff.ts";
 import {
-  isPlaybackTimestamp, type PlaybackEpisodeRecord, PlaybackError, type PlaybackSourceMode,
+  type CommittedHandoffInput, isPlaybackTimestamp, type PlaybackEpisodeRecord, PlaybackError, type PlaybackSourceMode,
   type PlaybackState, type ReplayGainSettings, type SleepTimerInput,
 } from "./models.ts";
 import { playbackPersistence, playbackSong, queueForPlayback } from "./persistence.ts";
@@ -29,6 +29,7 @@ import { makeScrobbleQueue, PlaybackEpisode, playbackId } from "./scrobble.ts";
 
 const persistDelayMs = 500;
 const maxPersistDelayMs = 5_000;
+const checkpointIntervalMs = 15_000;
 const idle: PlaybackState = {
   status: "idle", currentSong: null, positionSec: 0, durationSec: 0, bufferedSec: 0,
   volume: 1, effectiveGain: 1, clockAnchor: null, sleepTimer: { _tag: "inactive" },
@@ -50,13 +51,16 @@ const makePlayback = Effect.gen(function* () {
   const player = yield* HostAudioPlayer;
   const media = yield* HostSystemMedia;
   const lifecycle = yield* HostLifecycle;
-  const queue = yield* QueueService;
   const offline = yield* OfflineService;
   const sql = yield* CoreSqlClient;
   const initialize = yield* Semaphore.make(1);
+  let nextLoadGeneration = 0;
   const accounts = new WeakMap<Scope.Scope, Effect.Success<ReturnType<typeof makeAccount>>>();
 
-  function makeAccount(scope: Scope.Scope, owner: AccountScope, subsonic: SubsonicService["Service"]) {
+  function makeAccount(
+    scope: Scope.Scope, accountScope: Scope.Scope, owner: AccountScope,
+    subsonic: SubsonicService["Service"], queue: QueueService["Service"],
+  ) {
     return Effect.gen(function* () {
       const persistence = playbackPersistence(sql, owner);
       yield* persistence.migrate;
@@ -67,7 +71,9 @@ const makePlayback = Effect.gen(function* () {
       const preloads = yield* Queue.sliding<void>(1);
       const flushes = yield* Queue.sliding<void>(1);
       const nowPlaying = yield* Queue.sliding<PlaybackEpisode>(1);
-      const sessionId = playbackId();
+      let sessionId = playbackId();
+      let generation: number | undefined;
+      let loadGeneration: number | null = null;
       let current = idle;
       let replayGain = defaultReplayGain;
       let episode: PlaybackEpisode | null = null;
@@ -82,7 +88,10 @@ const makePlayback = Effect.gen(function* () {
       let touched = false;
       let anchorReceivedAt: bigint | null = null;
       let timerFiber: Fiber.Fiber<void> | undefined;
-      let preloaded: { songId: string; localPath: string | null } | undefined;
+      type CacheLease = NonNullable<Effect.Success<ReturnType<typeof offline.acquireCacheLease>>>;
+      let activeLease: CacheLease | null = null;
+      let preloaded: HostAudioSource | null | undefined = null;
+      const retainedLeases = new Set<CacheLease>();
 
       const locked = <A, E>(effect: Effect.Effect<A, E>) =>
         gate.withPermit(Effect.suspend<A, E | PlaybackError, never>(() =>
@@ -91,14 +100,14 @@ const makePlayback = Effect.gen(function* () {
       const canPlay = () => wantsPlay && !interrupting && !sleeping;
       const update = (patch: Partial<PlaybackState>) => Effect.gen(function* () {
         const now = yield* Clock.monotonicTimeNanos;
+        const wasPlaying = current.status === "playing";
         current = { ...current, ...patch };
         if (patch.clockAnchor !== undefined) {
           anchorReceivedAt = patch.clockAnchor ? now : null;
         }
         if (episode) {
           episode.setPlaying(current.status === "playing", now);
-          if (current.status === "playing" && !episode.nowPlayingSent) {
-            episode.nowPlayingSent = true;
+          if (!wasPlaying && current.status === "playing" && episode.nowPlayingOutcome === "pending") {
             yield* Queue.offer(nowPlaying, episode);
           }
         }
@@ -129,7 +138,7 @@ const makePlayback = Effect.gen(function* () {
             artworkUrl: null, durationSec: current.durationSec,
             positionSec: yield* position, playbackRate: active ? current.clockAnchor?.rate ?? 1 : 0,
             isPlaying: active, canPlay: !canPlay(), canPause: canPlay(),
-            canNext: (yield* queue.peekNextDeterministic) !== null,
+            canNext: yield* queue.canNextManual,
             canPrevious: true, canSeek: current.durationSec > 0,
           }));
         });
@@ -139,8 +148,9 @@ const makePlayback = Effect.gen(function* () {
         return update(patch).pipe(Effect.andThen(Effect.suspend(publishMedia)));
       }
 
-      const persist = Effect.gen(function* () {
-        if (dirtySinceMs === null) return;
+      const persist = (force = false) => Effect.gen(function* () {
+        if (dirtySinceMs === null && !(force && current.currentSong)) return;
+        if (episode) yield* ignoreFailure(scrobble.reconcileDelivery(episode));
         yield* persistence.save({
           queue: queueForPlayback(yield* queue.exportHandoffState, current.currentSong),
           currentSong: current.currentSong,
@@ -149,6 +159,8 @@ const makePlayback = Effect.gen(function* () {
           volume: current.volume,
           sourceMode: current.sourceMode,
           replayGain,
+          sessionId,
+          generation,
           episode: episode?.snapshot(yield* Clock.monotonicTimeNanos) ?? null,
         });
         dirtySinceMs = null;
@@ -161,7 +173,7 @@ const makePlayback = Effect.gen(function* () {
         const deadline = Math.min(lastChangeMs + persistDelayMs, dirtySinceMs + maxPersistDelayMs);
         const remaining = Math.ceil(deadline - now);
         if (remaining > 0) return remaining;
-        yield* persist;
+        yield* persist();
         return 0;
       }));
 
@@ -173,37 +185,61 @@ const makePlayback = Effect.gen(function* () {
         }
       });
 
-      function resolve(song: QueueSong) {
+      function resolve(song: QueueSong, forceRemote = false) {
         return Effect.gen(function* () {
-          const cached = yield* offline.getCachedSong(song.id).pipe(Effect.orElseSucceed(() => null));
-          if (cached?.localPath) {
+          const lease = forceRemote ? null : yield* offline.forAccount(accountScope, owner, subsonic).pipe(
+            Effect.flatMap((account) => account.acquireCacheLease(song.id)),
+            Effect.orElseSucceed(() => null),
+          );
+          if (lease) {
+            const { localPath, mimeType } = lease.file;
+            const existing = [...retainedLeases].find((held) => held.file.localPath === localPath);
+            if (existing) yield* lease.release;
             return {
-              mode: "localFile",
-              source: { urlOrPath: cached.localPath, mimeType: cached.mimeType, headers: {}, songId: song.id },
-            } satisfies { mode: PlaybackSourceMode; source: HostAudioSource };
+              mode: "localFile", lease: existing ?? lease,
+              source: { urlOrPath: localPath, mimeType, headers: {}, songId: song.id },
+            } satisfies { mode: PlaybackSourceMode; source: HostAudioSource; lease: CacheLease };
           }
           const url = yield* subsonic.buildStreamUrl(song.id, { format: null, maxBitRate: null })
             .pipe(Effect.mapError(() => networkError));
           return {
-            mode: "remoteStream",
+            mode: "remoteStream", lease: null,
             source: { urlOrPath: url, mimeType: null, headers: {}, songId: song.id },
-          } satisfies { mode: PlaybackSourceMode; source: HostAudioSource };
+          } satisfies { mode: PlaybackSourceMode; source: HostAudioSource; lease: null };
         });
       }
 
-      const preload = Effect.gen(function* () {
-        if (!current.currentSong) return;
-        const song = yield* queue.peekNextDeterministic;
-        if (!song) {
-          preloaded = undefined;
-          return;
-        }
-        const next = yield* resolve(song);
-        const localPath = next.mode === "localFile" ? next.source.urlOrPath : null;
-        if (preloaded?.songId === song.id && preloaded.localPath === localPath) return;
-        yield* player.preloadNext(next.source);
-        preloaded = { songId: song.id, localPath };
+      function releaseObsoleteLeases(active: CacheLease | null, prepared: CacheLease | null = null) {
+        return Effect.gen(function* () {
+          for (const lease of retainedLeases) {
+            if (lease === active || lease === prepared) continue;
+            yield* lease.release;
+            retainedLeases.delete(lease);
+          }
+        });
+      }
+
+      const stopHost = Effect.gen(function* () {
+        yield* player.stop().pipe(Effect.mapError(() => playerError));
+        loadGeneration = null;
+        yield* releaseObsoleteLeases(null);
+        activeLease = null;
+        preloaded = null;
       });
+
+      const preload = Effect.uninterruptible(Effect.gen(function* () {
+        if (loadGeneration === null || !current.currentSong || current.status === "failed") return;
+        const song = yield* queue.peekNextDeterministic;
+        const next = song ? yield* resolve(song) : null;
+        if (next === null && preloaded === null) return;
+        if (next && preloaded?.songId === next.source.songId && preloaded.urlOrPath === next.source.urlOrPath) return;
+        const lease = next?.lease ?? null;
+        if (lease) retainedLeases.add(lease);
+        preloaded = undefined;
+        yield* player.preloadNext({ source: next?.source ?? null, loadGeneration });
+        yield* releaseObsoleteLeases(activeLease, lease);
+        preloaded = next?.source ?? null;
+      }));
 
       function finishEpisode() {
         return Effect.gen(function* () {
@@ -223,6 +259,7 @@ const makePlayback = Effect.gen(function* () {
               historyWritten: local.historyWritten || tracking.historyWritten,
               nowPlayingSent: local.nowPlayingSent || tracking.nowPlayingSent,
               scrobbleSent: local.scrobbleSent || tracking.scrobbleSent,
+              ownership: tracking.ownership ?? local.ownership,
             });
             return;
           }
@@ -251,11 +288,13 @@ const makePlayback = Effect.gen(function* () {
         autoplay: boolean,
         tracking?: PlaybackEpisodeRecord,
         keepEpisode = false,
-      ) {
-        return Effect.gen(function* () {
+        forceRemote = false,
+      ): Effect.Effect<void, PlaybackError> {
+        return Effect.uninterruptible(Effect.gen(function* () {
           if (!song.id.trim() || song.id.includes("\0")) return yield* invalidInput;
           const selection = playbackSong(song);
-          const { mode, source } = yield* resolve(selection);
+          const { mode, source, lease } = yield* resolve(selection, forceRemote);
+          if (lease) retainedLeases.add(lease);
           if (!keepEpisode) yield* startEpisode(song.id, tracking);
           wantsPlay = autoplay;
           playingBeforeBuffering = false;
@@ -266,19 +305,30 @@ const makePlayback = Effect.gen(function* () {
             status: "loading", currentSong: selection, positionSec: startTimeSec, durationSec, bufferedSec: 0,
             clockAnchor: null, sourceMode: mode, errorMessage: null, effectiveGain,
           } satisfies Partial<PlaybackState>;
+          const issuedGeneration = ++nextLoadGeneration;
+          loadGeneration = issuedGeneration;
           yield* update(loading);
-          yield* applyGain(current.volume, replayGain, selection).pipe(
-            Effect.andThen(player.load({ source, startTimeSec, autoplay: canPlay() })),
-            Effect.mapError(() => playerError),
-            Effect.tapError(() => ignoreFailure(player.stop()).pipe(
-              Effect.andThen(change({ status: "failed", errorMessage: "Could not load audio." })),
-            )),
+          const gain = yield* Effect.result(applyGain(current.volume, replayGain, selection));
+          const loaded = gain._tag === "Failure" ? gain : yield* Effect.result(
+            player.load({ source, startTimeSec, autoplay: canPlay(), loadGeneration: issuedGeneration }),
           );
-          preloaded = undefined;
+          if (loaded._tag === "Failure") {
+            yield* ignoreFailure(stopHost);
+            loadGeneration = null;
+            if (loaded.failure.kind === "other" && lease && !retainedLeases.has(lease)) {
+              yield* ignoreFailure(lease.invalidate);
+              return yield* load(song, startTimeSec, autoplay, undefined, true, true);
+            }
+            yield* change({ status: "failed", errorMessage: "Could not load audio." });
+            return yield* playerError;
+          }
+          yield* releaseObsoleteLeases(lease);
+          activeLease = lease;
+          preloaded = null;
           if (!canPlay()) yield* update({ status: "paused" });
           yield* publishMedia();
           yield* Queue.offer(preloads, undefined);
-        });
+        }));
       }
 
       function pausePlayer() {
@@ -291,6 +341,8 @@ const makePlayback = Effect.gen(function* () {
       }
 
       const play = (songId?: string) => Effect.gen(function* () {
+        if (episode?.ownership === "preparing" || episode?.ownership === "relinquishing")
+          return yield* invalidInput;
         const queueState = yield* queue.getState;
         const selected = currentSongOf(queueState);
         if (songId !== undefined && songId !== selected?.id) {
@@ -299,10 +351,12 @@ const makePlayback = Effect.gen(function* () {
           if (index < 0 && userIndex < 0) return yield* invalidInput;
           const { action } = yield* queue.playAtIndex(index >= 0 ? { index } : { index: userIndex, tier: "user" })
             .pipe(Effect.mapError(() => invalidInput));
+          interrupting = false;
           return yield* executeAction(action, true);
         }
         const song = selected ?? current.currentSong;
         if (!song) return yield* invalidInput;
+        interrupting = false;
         if (song.id !== current.currentSong?.id || current.status === "ended") {
           return yield* load(song, 0, true);
         }
@@ -319,7 +373,7 @@ const makePlayback = Effect.gen(function* () {
         yield* pausePlayer();
       });
 
-      const togglePlayPause = Effect.suspend(() => wantsPlay ? pause : play());
+      const togglePlayPause = Effect.suspend(() => wantsPlay && !interrupting ? pause : play());
 
       function seek(seconds: number) {
         return Effect.gen(function* () {
@@ -332,12 +386,21 @@ const makePlayback = Effect.gen(function* () {
 
       const stop = Effect.gen(function* () {
         wantsPlay = false;
-        yield* player.stop().pipe(Effect.mapError(() => playerError));
+        interrupting = false;
+        const positionSec = yield* position;
+        const stopped = yield* Effect.result(stopHost);
+        yield* update({
+          positionSec, clockAnchor: null,
+          ...(current.currentSong && { status: "paused" }),
+        });
         yield* finishEpisode();
+        yield* ignoreFailure(persist(true));
+        if (stopped._tag === "Failure") return yield* stopped.failure;
         episode = null;
-        preloaded = undefined;
         yield* clearSleepTimer;
         yield* change({ ...idle, volume: current.volume, effectiveGain: current.volume });
+        // Retain the last active checkpoint for restore after an explicit stop.
+        dirtySinceMs = null;
       });
 
       function executeAction(action: QueueActionEffect | null, autoplay: boolean) {
@@ -396,6 +459,7 @@ const makePlayback = Effect.gen(function* () {
         timerFiber = undefined;
         yield* update({ sleepTimer: { _tag: "inactive" } });
         yield* pause;
+        yield* persist(true);
       });
 
       function setSleepTimer(input: SleepTimerInput) {
@@ -431,6 +495,7 @@ const makePlayback = Effect.gen(function* () {
           yield* change({
             status: "ended", positionSec, clockAnchor: null, sleepTimer: { _tag: "inactive" },
           });
+          yield* persist(true);
           return;
         }
         const { action } = yield* queue.onTrackEnded.pipe(Effect.mapError(() => invalidInput));
@@ -452,7 +517,7 @@ const makePlayback = Effect.gen(function* () {
 
       function handleAudio(event: HostAudioPlayerEvent) {
         return Effect.gen(function* () {
-          if (!current.currentSong || current.status === "ended") return;
+          if (event.loadGeneration !== loadGeneration || !current.currentSong || current.status === "ended") return;
           switch (event._tag) {
             case "clockAnchor":
               if (!isPlaybackTimestamp(event.anchor.anchorMonotonicMs) ||
@@ -463,6 +528,7 @@ const makePlayback = Effect.gen(function* () {
               });
               break;
             case "stateChanged": {
+              if (event.status === "failed") return yield* audioFailure();
               if (event.status === "ended" || event.status === "idle" ||
                   (!canPlay() && event.status === "playing")) return;
               const status = !canPlay() && event.status === "buffering" ? "paused" : event.status;
@@ -474,7 +540,6 @@ const makePlayback = Effect.gen(function* () {
                 durationSec: Math.max(0, event.durationSec ?? current.durationSec),
                 positionSec: yield* position,
                 ...(status !== "playing" && { clockAnchor: null }),
-                ...(status === "failed" && { errorMessage: "Audio playback failed." }),
                 ...(status === "playing" && { errorMessage: null }),
               });
               break;
@@ -499,11 +564,25 @@ const makePlayback = Effect.gen(function* () {
               if (canPlay() || current.status === "playing") yield* ended;
               break;
             case "error":
-              yield* change({
-                status: "failed", positionSec: yield* position, clockAnchor: null, errorMessage: "Audio playback failed.",
-              });
+              yield* audioFailure(event.kind === "other");
               break;
           }
+        });
+      }
+
+      function audioFailure(unreadable = true) {
+        return Effect.gen(function* () {
+          const positionSec = yield* position;
+          const song = current.currentSong;
+          const lease = activeLease;
+          if (unreadable && song && lease) {
+            const stopped = yield* Effect.result(stopHost);
+            if (stopped._tag === "Success") {
+              yield* ignoreFailure(lease.invalidate);
+              return yield* load(song, positionSec, wantsPlay, undefined, true, true);
+            }
+          }
+          yield* change({ status: "failed", positionSec, clockAnchor: null, errorMessage: "Audio playback failed." });
         });
       }
 
@@ -534,13 +613,12 @@ const makePlayback = Effect.gen(function* () {
         return Effect.gen(function* () {
           switch (event._tag) {
             case "appState":
-              if (!event.foreground) yield* persist;
+              if (!event.foreground) yield* persist(true);
               break;
             case "networkChanged":
               online = event.online;
               if (online) {
                 yield* Queue.offer(flushes, undefined);
-                preloaded = undefined;
                 yield* Queue.offer(preloads, undefined);
                 if (current.sourceMode === "remoteStream" &&
                     (current.status === "buffering" || current.status === "failed")) {
@@ -555,6 +633,9 @@ const makePlayback = Effect.gen(function* () {
               if (event.phase === "began") {
                 interrupting = true;
                 yield* pausePlayer();
+              } else if (event.phase === "lost") {
+                interrupting = false;
+                yield* pause;
               } else if (interrupting) {
                 interrupting = false;
                 if (event.shouldResume) yield* recover(false);
@@ -564,8 +645,9 @@ const makePlayback = Effect.gen(function* () {
             case "power":
               if (event.event === "sleep") {
                 sleeping = true;
-                yield* pausePlayer();
-                yield* persist;
+                const paused = yield* Effect.result(pausePlayer());
+                yield* persist(true);
+                if (paused._tag === "Failure") return yield* paused.failure;
               } else if (sleeping) {
                 sleeping = false;
                 const timer = current.sleepTimer;
@@ -586,28 +668,63 @@ const makePlayback = Effect.gen(function* () {
         });
       }
 
+      function observeHost<A, E, E2>(
+        subscribe: () => Stream.Stream<A, E>,
+        handle: (value: A) => Effect.Effect<unknown, E2>,
+        reconnect: Effect.Effect<void, PlaybackError> = Effect.void,
+      ) {
+        return Effect.forkIn(Effect.gen(function* () {
+          let backoff = 250;
+          while (!closed) {
+            const startedAt = yield* Clock.monotonicTimeNanos;
+            yield* Effect.ignoreCause(Stream.runForEach(
+              Stream.suspend(subscribe),
+              (value) => ignoreFailure(handle(value)),
+            ));
+            yield* ignoreFailure(reconnect);
+            if ((yield* Clock.monotonicTimeNanos) - startedAt >= 10_000_000_000n) backoff = 250;
+            yield* Effect.sleep(backoff);
+            backoff = Math.min(5_000, backoff * 2);
+          }
+        }), scope, { startImmediately: true });
+      }
+
       yield* Scope.addFinalizer(scope, Effect.suspend(() => {
         closed = true;
         return gate.withPermit(Effect.gen(function* () {
           if (current.currentSong) {
             current = { ...current, positionSec: yield* position, clockAnchor: null };
-            yield* ignoreFailure(player.stop());
+            episode?.setPlaying(false, yield* Clock.monotonicTimeNanos);
+            yield* ignoreFailure(stopHost);
           }
           yield* finishEpisode();
-          yield* ignoreFailure(persist);
+          yield* ignoreFailure(Effect.interruptible(scrobble.flush(() => online)).pipe(Effect.timeout("5 seconds")));
+          yield* persist(true).pipe(Effect.catch(() => Effect.logWarning("Final playback checkpoint failed")));
           if (touched) yield* ignoreFailure(media.clear());
-          yield* queue.clear.pipe(Effect.ignore);
         }));
       }));
       yield* startLoop(Stream.fromQueue(saves), () => persistWhenQuiet);
       yield* startLoop(Stream.fromQueue(preloads), () => locked(preload));
       yield* startLoop(Stream.fromQueue(flushes), () => scrobble.flush(() => online));
       yield* startLoop(Stream.fromQueue(nowPlaying), (playing) => Effect.suspend(() =>
-        playing === episode ? scrobble.sendNowPlaying(playing.songId) : Effect.void,
+        playing === episode && current.status === "playing" ? scrobble.sendNowPlaying(playing).pipe(
+          Effect.andThen(ignoreFailure(locked(update({})))),
+        ) : Effect.void,
       ));
-      yield* startLoop(player.events(), (event) => locked(handleAudio(event)));
-      yield* startLoop(media.commands(), (command) => locked(handleCommand(command)));
-      yield* startLoop(lifecycle.events(), (event) => locked(handleLifecycle(event)));
+      yield* Effect.forkIn(Effect.forever(Effect.sleep(checkpointIntervalMs).pipe(
+        Effect.andThen(ignoreFailure(locked(Effect.gen(function* () {
+          if (current.status === "playing") {
+            yield* persist(true);
+            if (episode?.nowPlayingOutcome === "pending") yield* Queue.offer(nowPlaying, episode);
+          }
+          yield* Queue.offer(flushes, undefined);
+        })))),
+      )), scope);
+      yield* observeHost(() => player.events(), (event) => locked(handleAudio(event)));
+      yield* observeHost(() => media.commands(), (command) => locked(handleCommand(command)),
+        locked(Effect.suspend(() => touched ? publishMedia() : Effect.void)));
+      yield* observeHost(() => lifecycle.events(), (event) => locked(handleLifecycle(event)),
+        locked(Effect.sync(() => { online = false; })));
       yield* startLoop(queue.watchState, () => locked(Effect.gen(function* () {
         if (!touched) return;
         const selected = currentSongOf(yield* queue.getState);
@@ -621,6 +738,26 @@ const makePlayback = Effect.gen(function* () {
         }
         yield* Queue.offer(preloads, undefined);
       })));
+
+      function applyHandoff(
+        snapshot: PlaybackSnapshot, songs: readonly QueueSong[], autoplay: boolean,
+        incoming?: number, prepare = false,
+      ) {
+        return Effect.gen(function* () {
+          const decoded = yield* Effect.try({ try: () => decodeHandoff(snapshot, songs), catch: () => invalidInput });
+          yield* queue.restoreState(decoded.queue).pipe(Effect.mapError(() => invalidInput));
+          if (snapshot.volume !== null) yield* update({ volume: clampLinearGain(snapshot.volume) });
+          const tracking: PlaybackEpisodeRecord = {
+            ...handoffEpisode(snapshot, yield* Clock.currentTimeMillis),
+            ownership: prepare ? "preparing" : "local",
+          };
+          if (incoming !== undefined) {
+            sessionId = snapshot.sessionId;
+            generation = incoming;
+          }
+          yield* load(decoded.song, snapshot.progressSeconds, autoplay, tracking);
+        });
+      }
 
       return {
         getState: SubscriptionRef.get(state),
@@ -650,7 +787,9 @@ const makePlayback = Effect.gen(function* () {
         restorePersistedState: locked(Effect.gen(function* () {
           if (current.currentSong) return current;
           const record = yield* persistence.restore;
-          if (!record) return current;
+          if (!record || (record.episode?.ownership && record.episode.ownership !== "local")) return current;
+          sessionId = record.sessionId ?? sessionId;
+          generation = record.generation;
           yield* queue.restoreState(record.queue).pipe(Effect.mapError(() => invalidInput));
           const volume = clampLinearGain(record.volume);
           replayGain = normalizeReplayGain(record.replayGain);
@@ -663,12 +802,13 @@ const makePlayback = Effect.gen(function* () {
           return current;
         })),
         exportHandoffSnapshot: locked(Effect.gen(function* () {
-          if (!current.currentSong || !episode) return null;
+          if (!current.currentSong || !episode || episode.ownership === "preparing") return null;
           const queueState = queueForPlayback(yield* queue.exportHandoffState, current.currentSong);
           const context = queueState.contextQueue;
+          yield* ignoreFailure(scrobble.reconcileDelivery(episode));
           const tracking = episode.snapshot(yield* Clock.monotonicTimeNanos);
           return {
-            sessionId, logicalPlaybackSessionId: tracking.id, mediaKind: "song",
+            sessionId, generation, logicalPlaybackSessionId: tracking.id, mediaKind: "song",
             songId: current.currentSong.id, progressSeconds: yield* position,
             durationSeconds: current.durationSec, isPlaying: wantsPlay,
             sampledAt: (yield* Clock.currentTimeMillis) / 1000,
@@ -685,13 +825,38 @@ const makePlayback = Effect.gen(function* () {
             scrobbleSent: tracking.scrobbleSent,
           } satisfies PlaybackSnapshot;
         })),
-        applyHandoffSnapshot: (snapshot: PlaybackSnapshot, songs: readonly QueueSong[]) =>
+        applyHandoffSnapshot: (snapshot: PlaybackSnapshot, songs: readonly QueueSong[], prepare = false) =>
+          locked(applyHandoff(snapshot, songs, !prepare && snapshot.isPlaying, undefined, prepare)),
+        applyCommittedHandoffSnapshot: ({ snapshot, songs, generation: incoming, autoplay }: CommittedHandoffInput) =>
           locked(Effect.gen(function* () {
-            const decoded = yield* Effect.try({ try: () => decodeHandoff(snapshot, songs), catch: () => invalidInput });
-            yield* queue.restoreState(decoded.queue).pipe(Effect.mapError(() => invalidInput));
-            if (snapshot.volume !== null) yield* update({ volume: clampLinearGain(snapshot.volume) });
-            const tracking = handoffEpisode(snapshot, yield* Clock.currentTimeMillis);
-            yield* load(decoded.song, snapshot.progressSeconds, snapshot.isPlaying, tracking);
+            if (!Number.isSafeInteger(incoming) || incoming < 1 ||
+              (sessionId === snapshot.sessionId && generation !== undefined && incoming < generation))
+              return yield* invalidInput;
+            if (sessionId === snapshot.sessionId && generation === incoming &&
+              episode?.id === snapshot.logicalPlaybackSessionId && current.status !== "failed") return;
+            yield* applyHandoff(snapshot, songs, autoplay, incoming);
+            yield* persist(true);
+          })),
+        setEpisodeOwnership: (snapshot: PlaybackSnapshot, ownership: PlaybackEpisode["ownership"]) =>
+          locked(Effect.gen(function* () {
+            if (snapshot.sessionId !== sessionId || !episode ||
+              episode.id !== snapshot.logicalPlaybackSessionId) return snapshot;
+            if (ownership === "relinquishing" && wantsPlay) return yield* invalidInput;
+            const tracked = episode;
+            yield* scrobble.setOwnership(tracked, ownership);
+            const latest = tracked.snapshot(yield* Clock.monotonicTimeNanos);
+            if (ownership === "transferred") {
+              wantsPlay = false;
+              yield* stop;
+              sessionId = playbackId();
+              generation = undefined;
+            } else {
+              if (ownership === "local") yield* Queue.offer(flushes, undefined);
+              yield* persist(true).pipe(Effect.tapError(() => ownership === "relinquishing"
+                ? ignoreFailure(scrobble.setOwnership(tracked, "local"))
+                : Effect.void));
+            }
+            return { ...snapshot, nowPlayingSent: latest.nowPlayingSent, scrobbleSent: latest.scrobbleSent };
           })),
       };
     });
@@ -699,13 +864,13 @@ const makePlayback = Effect.gen(function* () {
 
   type AccountPlayback = Effect.Success<ReturnType<typeof makeAccount>>;
   function withAccount<A>(use: (account: AccountPlayback) => Effect.Effect<A, PlaybackError>) {
-    return session.withAccount((credentials, accountScope, subsonic) =>
+    return session.withAccount((credentials, accountScope, subsonic, queue) =>
       initialize.withPermit(Effect.gen(function* () {
         const cached = accounts.get(accountScope);
         if (cached) return cached;
         const scope = yield* Scope.fork(accountScope, "sequential");
         return yield* Effect.uninterruptible(Effect.gen(function* () {
-          const account = yield* makeAccount(scope, credentials.account, subsonic);
+          const account = yield* makeAccount(scope, accountScope, credentials.account, subsonic, queue);
           accounts.set(accountScope, account);
           return account;
         }));
@@ -737,8 +902,13 @@ const makePlayback = Effect.gen(function* () {
     clearSleepTimer: withAccount((account) => account.clearSleepTimer),
     restorePersistedState: withAccount((account) => account.restorePersistedState),
     exportHandoffSnapshot: withAccount((account) => account.exportHandoffSnapshot),
-    applyHandoffSnapshot: (snapshot: PlaybackSnapshot, songs: readonly QueueSong[]) =>
-      withAccount((account) => account.applyHandoffSnapshot(snapshot, songs)),
+    applyHandoffSnapshot: (snapshot: PlaybackSnapshot, songs: readonly QueueSong[], prepare?: boolean) =>
+      withAccount((account) => account.applyHandoffSnapshot(snapshot, songs, prepare)),
+    applyCommittedHandoffSnapshot: (input: CommittedHandoffInput) =>
+      withAccount((account) => account.applyCommittedHandoffSnapshot(input)),
+    setEpisodeOwnership: (
+      scope: Scope.Scope, snapshot: PlaybackSnapshot, ownership: "local" | "relinquishing" | "transferred",
+    ) => Effect.suspend(() => accounts.get(scope)?.setEpisodeOwnership(snapshot, ownership) ?? Effect.succeed(snapshot)),
   };
 });
 

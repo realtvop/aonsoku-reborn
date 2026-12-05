@@ -3,7 +3,7 @@ import { Rpc, RpcGroup } from "effect/rpc";
 import { PlaybackSnapshot } from "../coordination/models.ts";
 import { QueueSong, QueueTier } from "../queue/models.ts";
 import {
-  PlaybackError, PlaybackState, ReplayGainSettings, SleepTimerInput,
+  CommittedHandoffInput, PlaybackError, PlaybackState, ReplayGainSettings, SleepTimerInput,
 } from "./models.ts";
 import { PlaybackOrchestrator } from "./playback-orchestrator.ts";
 
@@ -34,7 +34,15 @@ export const PlaybackRpcs = RpcGroup.make(
   Rpc.make("Playback.exportHandoffSnapshot", { ...error, success: Schema.NullOr(PlaybackSnapshot) }),
   Rpc.make("Playback.applyHandoffSnapshot", {
     ...error,
-    payload: { snapshot: PlaybackSnapshot, songs: Schema.Array(QueueSong) },
+    payload: {
+      snapshot: PlaybackSnapshot,
+      songs: Schema.Array(QueueSong),
+      prepare: Schema.optional(Schema.Boolean),
+    },
+  }),
+  Rpc.make("Playback.applyCommittedHandoffSnapshot", {
+    ...error,
+    payload: CommittedHandoffInput,
   }),
 );
 
@@ -57,6 +65,7 @@ export const PlaybackRpcHandlers = PlaybackRpcs.toLayer(Effect.gen(function* () 
     "Playback.clearSleepTimer": () => playback.clearSleepTimer,
     "Playback.restorePersistedState": () => playback.restorePersistedState,
     "Playback.exportHandoffSnapshot": () => playback.exportHandoffSnapshot,
-    "Playback.applyHandoffSnapshot": ({ snapshot, songs }) => playback.applyHandoffSnapshot(snapshot, songs),
+    "Playback.applyHandoffSnapshot": ({ snapshot, songs, prepare }) => playback.applyHandoffSnapshot(snapshot, songs, prepare),
+    "Playback.applyCommittedHandoffSnapshot": playback.applyCommittedHandoffSnapshot,
   };
 }));

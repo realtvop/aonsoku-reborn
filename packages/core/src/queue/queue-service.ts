@@ -14,7 +14,7 @@ import {
   type SetContextQueueOptions,
 } from "./queue-engine.ts";
 
-function makeQueueService(random?: () => number) {
+export function makeQueueService(random?: () => number) {
   return Effect.gen(function* () {
     const engine = new QueueEngine(random);
     const mutations = yield* Semaphore.make(1);
@@ -76,6 +76,7 @@ function makeQueueService(random?: () => number) {
       markAsShuffled: (originalSongs: readonly QueueSong[]) =>
         mutate(() => engine.markAsShuffled(originalSongs)),
       peekNextDeterministic: Effect.sync(() => engine.peekNextDeterministic()),
+      canNextManual: Effect.sync(() => engine.canNextManual()),
       needsReplacementConfirmation: Effect.sync(() =>
         engine.needsReplacementConfirmation(),
       ),

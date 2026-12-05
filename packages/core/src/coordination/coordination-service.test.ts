@@ -633,7 +633,7 @@ it("reconciles handoff ownership after the authoritative relinquish deadline", (
           sessionId: candidate.sessionId,
         },
       ]);
-      const committed = { ...candidate, progressSeconds: 15 };
+      const committed = { ...candidate, progressSeconds: 15, isPlaying: false };
       yield* mock.message("handoff_committed", {
         transactionId: "commit-txn",
         snapshot: committed,
@@ -642,13 +642,20 @@ it("reconciles handoff ownership after the authoritative relinquish deadline", (
       yield* waitFor(() => events.length === 2);
       expect(events[1]).toMatchObject({
         _tag: "handoffCommitted",
-        snapshot: committed,
+        snapshot: { ...committed, generation: 4 },
         newGeneration: 4,
+        autoplay: true,
       });
       expect(yield* service.getState).toMatchObject({
         handoffPhase: "committed",
         localSnapshot: committed,
         generation: 4,
+      });
+
+      yield* service.publishSnapshot({ ...committed, progressSeconds: 16, isPlaying: true });
+      expect(yield* service.getState).toMatchObject({ generation: 4, snapshotRevision: 1 });
+      expect(mock.frames("snapshot").at(-1)).toMatchObject({
+        sessionId: committed.sessionId, generation: 4, snapshot: { isPlaying: true },
       });
 
       yield* service.requestHandoff(peer, 5, 1);
@@ -665,7 +672,7 @@ it("reconciles handoff ownership after the authoritative relinquish deadline", (
       });
       yield* waitFor(() => events.length === 3);
       yield* TestClock.adjust(10_000);
-      yield* service.targetReady("timeout-txn");
+      yield* service.targetReady("timeout-txn", false);
       yield* mock.message("error", {
         requestId: "unrelated-snapshot",
         code: "stale_epoch",
@@ -690,6 +697,7 @@ it("reconciles handoff ownership after the authoritative relinquish deadline", (
       expect(events[3]).toMatchObject({
         _tag: "handoffCommitted",
         transactionId: "timeout-txn",
+        autoplay: false,
       });
       expect(yield* service.getState).toMatchObject({
         handoffPhase: "committed",
@@ -735,6 +743,7 @@ it("validates the Coordination schema and round-trips state and reverse host cal
   const hostHandlers = HostPhase2Rpcs.toLayer({
     "Host.httpRequest": mock.http.httpRequest,
     "Host.downloadToFile": mock.http.downloadToFile,
+    "Host.cancelDownload": () => Effect.void,
     "Host.wsConnect": mock.ws.connect,
     "Host.wsSend": mock.ws.send,
     "Host.wsClose": mock.ws.close,

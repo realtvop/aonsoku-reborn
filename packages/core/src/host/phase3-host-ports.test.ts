@@ -71,10 +71,11 @@ const load: HostAudioLoadRequest = {
     mimeType: "audio/flac",
     songId: "song-1",
   },
+  loadGeneration: 5,
   startTimeSec: 3.25,
   autoplay: true,
 };
-const preload = { ...load.source, urlOrPath: file.path, mimeType: null };
+const preload = { loadGeneration: 5, source: { ...load.source, urlOrPath: file.path, mimeType: null } };
 const nowPlaying: HostNowPlayingInfo = {
   songId: load.source.songId,
   title: "音楽",
@@ -93,6 +94,7 @@ const nowPlaying: HostNowPlayingInfo = {
 };
 const clockEvent = {
   _tag: "clockAnchor",
+  loadGeneration: 5,
   anchor: {
     baseTimeSec: 3.25,
     anchorMonotonicMs: maxInt64,
@@ -101,13 +103,15 @@ const clockEvent = {
     isPlaying: true,
   },
 } as const satisfies HostAudioPlayerEvent;
+const signedError = "https://music.example/rest/stream?token=private-stream-token";
+const backendError = { _tag: "error", loadGeneration: 5, kind: "network", message: signedError } as const;
 const playerEvents: readonly HostAudioPlayerEvent[] = [
-  { _tag: "stateChanged", status: "loading", durationSec: null },
-  { _tag: "stateChanged", status: "playing", durationSec: 150.5 },
+  { _tag: "stateChanged", loadGeneration: 5, status: "loading", durationSec: null },
+  { _tag: "stateChanged", loadGeneration: 5, status: "playing", durationSec: 150.5 },
   clockEvent,
-  { _tag: "buffering", isBuffering: true, bufferedSec: 25.75 },
-  { _tag: "ended" },
-  { _tag: "error", kind: "network", message: "Stream closed" },
+  { _tag: "buffering", loadGeneration: 5, isBuffering: true, bufferedSec: 25.75 },
+  { _tag: "ended", loadGeneration: 5 },
+  { _tag: "error", loadGeneration: 5, kind: "network" },
 ];
 const commands: readonly HostSystemMediaCommand[] = [
   { _tag: "play" },
@@ -126,6 +130,7 @@ const lifecycleEvents: readonly HostLifecycleEvent[] = [
   { _tag: "audioRouteChanged", outputUnavailable: true },
   { _tag: "audioInterruption", phase: "began", shouldResume: false },
   { _tag: "audioInterruption", phase: "ended", shouldResume: true },
+  { _tag: "audioInterruption", phase: "lost", shouldResume: false },
 ];
 
 const testRpcs = RpcGroup.make(
@@ -218,8 +223,8 @@ it("round-trips the four host ports and interrupts reverse streams over duplex R
               ? Stream.make({
                   ...clockEvent,
                   anchor: { ...clockEvent.anchor, anchorMonotonicMs: overflow },
-                })
-              : subscribe(playerEvents, playerClosed),
+                }, clockEvent)
+              : subscribe([...playerEvents.slice(0, -1), backendError], playerClosed),
           "HostSystemMedia.publishNowPlaying": () => Effect.void,
           "HostSystemMedia.clear": () => Effect.void,
           "HostSystemMedia.commands": () => subscribe(commands, mediaClosed),
@@ -342,14 +347,8 @@ it("round-trips the four host ports and interrupts reverse streams over duplex R
         }
 
         invalidClock = true;
-        const invalidPlayerStream = yield* client["Test.playerEvents"]().pipe(
-          Stream.runCollect,
-          Effect.result,
-        );
-        expect(invalidPlayerStream).toMatchObject({
-          _tag: "Failure",
-          failure: { _tag: "HostError", kind: "other" },
-        });
+        expect(yield* Stream.runCollect(client["Test.playerEvents"]())).toEqual([clockEvent]);
+        expect(JSON.stringify(frames)).not.toContain(signedError);
         lifecycleFailure = true;
         const failedLifecycleStream = yield* client["Test.lifecycleEvents"]().pipe(
           Stream.runCollect,
