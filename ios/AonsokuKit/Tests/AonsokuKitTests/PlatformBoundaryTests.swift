@@ -33,15 +33,21 @@ final class PlatformBoundaryTests: XCTestCase {
         "LockScreenArtworkStore.swift",
     ]
 
-    private var packageRoot: URL {
-        URL(fileURLWithPath: #filePath)
+    private func packageRoot() throws -> URL {
+        #if os(iOS) && !SWIFT_PACKAGE
+        return try XCTUnwrap(Bundle(for: Self.self).url(
+            forResource: "AonsokuKitSource", withExtension: nil, subdirectory: "DeviceFixtures"
+        ), "Run scripts/prepare-ios-device-tests.sh before building the iOS tests")
+        #else
+        return URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
+        #endif
     }
 
     func testPlatformSpecificCodeStaysInsideThePlatformFolder() throws {
-        let sources = packageRoot.appendingPathComponent("Sources/AonsokuKit")
+        let sources = try packageRoot().appendingPathComponent("Sources/AonsokuKit")
         let files = try XCTUnwrap(
             FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)
         )
@@ -72,8 +78,8 @@ final class PlatformBoundaryTests: XCTestCase {
         XCTAssertEqual(exceptions, Self.allowedFiles, "Drop the exceptions that are no longer needed")
     }
 
-    func testPlatformFolderExists() {
-        let folder = packageRoot.appendingPathComponent("Sources/AonsokuKit/Platform")
+    func testPlatformFolderExists() throws {
+        let folder = try packageRoot().appendingPathComponent("Sources/AonsokuKit/Platform")
         var isDirectory: ObjCBool = false
 
         XCTAssertTrue(
@@ -84,7 +90,7 @@ final class PlatformBoundaryTests: XCTestCase {
 
     func testThePackageSupportsMacOSAndLinksTailscaleOnlyOnIOS() throws {
         let manifest = try String(
-            contentsOf: packageRoot.appendingPathComponent("Package.swift"),
+            contentsOf: packageRoot().appendingPathComponent("Package.swift"),
             encoding: .utf8
         )
 

@@ -445,6 +445,23 @@ active native host handlers. Kotlin passed 9 host JVM tests, including golden
 vectors, 50 chunk acknowledgments, and both interrupt directions over a test
 transport. Gradle reported the SDK Kotlin compile task up-to-date.
 
-The mobile Go/No-Go remains open. These commands did not execute the Android
-JNI bridge or collect measurements on iOS or Android devices. The JSON versus
-binary framing decision still needs mobile streaming and memory measurements.
+### Physical iOS device
+
+Measured on `iPad mono` (iPad mini with A20 Pro, arm64, iOS 27.0 build
+`24A7427`) in a signed Debug XCTest host built with Xcode 27.1. The same
+Phase 0 benchmark ran against the bundled Effect ESM and vendored QuickJS-ng.
+
+```text
+[PHASE0_BENCH] bundleKB=1218.91 coldStartMs=159.37 idleRssMB=86.86 stream10kMs=503.30 peakRssMB=87.70 postGcRssMB=87.70
+```
+
+All 21 selected tests passed with zero skips. `Phase0HarnessTests` ran 2,
+`Phase1CoreTests` ran 4, `CoreBridgeTests` ran 12, and
+`PlatformBoundaryTests` ran 3. The bridge cases loaded the production bundle,
+exercised Session, Library, Offline, and Playback over RPC and shut down the
+runtime. They also covered iOS Keychain, on-disk GRDB and scrobble migration,
+and descriptor-relative file operations and symlink containment. Playback
+used an injected audio backend and the download test used loopback HTTP.
+
+The mobile Go/No-Go and JSON versus binary framing decision remain open
+pending Android JNI streaming and memory measurements on a physical device.

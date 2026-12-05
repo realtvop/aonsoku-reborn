@@ -15,7 +15,13 @@ public struct HostSqlAdapter: Sendable {
 
     public func sqlQuery(_ payload: SqlStatement) async throws -> SqlQueryResult {
         do {
+            let usesPool = writer is DatabasePool
             return try await writer.read { db in
+                // Step a schema-dependent statement so SQLite refreshes the reader's schema
+                // before preparing a query that may reference a newly added table or column.
+                if usesPool {
+                    try db.cachedStatement(sql: "SELECT name FROM main.sqlite_master LIMIT 1").execute()
+                }
                 let statement = try Self.prepare(payload, in: db)
                 guard statement.isReadonly else { throw CoreHostFailure(.other) }
                 let rows = try Row.fetchCursor(statement)
