@@ -49756,7 +49756,7 @@ var makePlayback = Effect_exports.gen(function* () {
         stop: locked(stop),
         clear: locked(Effect_exports.gen(function* () {
           yield* stop;
-          yield* queue.clear;
+          yield* queue.clear.pipe(Effect_exports.mapError(() => invalidInput));
           yield* persistence.clear;
           sessionId = playbackId();
           generation = void 0;

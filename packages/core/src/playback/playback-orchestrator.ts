@@ -773,7 +773,7 @@ const makePlayback = Effect.gen(function* () {
         stop: locked(stop),
         clear: locked(Effect.gen(function* () {
           yield* stop;
-          yield* queue.clear;
+          yield* queue.clear.pipe(Effect.mapError(() => invalidInput));
           yield* persistence.clear;
           sessionId = playbackId();
           generation = undefined;
