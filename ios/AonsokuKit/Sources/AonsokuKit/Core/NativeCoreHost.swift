@@ -8,6 +8,14 @@ public struct NativeCoreHost: CoreRuntimeBridge.HostServices {
     private let secure: HostSecureStorageAdapter
     private let sql: HostSqlAdapter
     private let lyrics: any HostLyricsService
+    private let fileSystem: HostFileSystemAdapter?
+    let audioPlayer: any HostAudioPlayerService
+    let systemMedia: any HostSystemMediaService
+    let lifecycle: any HostLifecycleService
+    var fileSystemService: any HostFileSystemService {
+        if let fileSystem { return fileSystem }
+        return UnconfiguredPhase3Ports()
+    }
     private let databaseKey: String
     private let databasePath: String?
     private let credentialKey: String
@@ -15,7 +23,11 @@ public struct NativeCoreHost: CoreRuntimeBridge.HostServices {
 
     public init(
         writer: any DatabaseWriter, secureStorage: any CoreSecureStorage,
-        lyrics: any HostLyricsService, network: NetworkService = .shared
+        lyrics: any HostLyricsService, network: NetworkService = .shared,
+        fileSystem: HostFileSystemAdapter? = nil,
+        audioPlayer: any HostAudioPlayerService = UnconfiguredPhase3Ports(),
+        systemMedia: any HostSystemMediaService = UnconfiguredPhase3Ports(),
+        lifecycle: any HostLifecycleService = UnconfiguredPhase3Ports()
     ) {
         let path = writer.path
         databasePath = path.isEmpty || path == ":memory:" ? nil :
@@ -33,6 +45,10 @@ public struct NativeCoreHost: CoreRuntimeBridge.HostServices {
         secure = HostSecureStorageAdapter(storage: secureStorage)
         sql = HostSqlAdapter(writer: writer)
         self.lyrics = lyrics
+        self.fileSystem = fileSystem
+        self.audioPlayer = audioPlayer
+        self.systemMedia = systemMedia
+        self.lifecycle = lifecycle
     }
 
     func claimingRuntime() throws -> Self {
@@ -46,17 +62,41 @@ public struct NativeCoreHost: CoreRuntimeBridge.HostServices {
 
     // The screens still use native library storage. The opt-in core runtime
     // owns a different database and its own account record.
-    public static func production(lyrics: any HostLyricsService) throws -> NativeCoreHost {
-        let directory = StorageLayout.current.databaseDirectory
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let path = directory.appendingPathComponent("unified-core.sqlite").path
-        return try NativeCoreHost(writer: DatabasePool(path: path), secureStorage: CoreKeychainStorage(), lyrics: lyrics)
+    public static func production(
+        lyrics: any HostLyricsService, audioBackend: (any CoreAudioPlayerBackend)? = nil
+    ) throws -> NativeCoreHost {
+        let layout = StorageLayout.current
+        let fileSystem = try HostFileSystemAdapter(layout: layout)
+        // Keep the existing core-owned database path for upgrades.
+        let path = layout.databaseDirectory.appendingPathComponent("unified-core.sqlite").path
+        return try NativeCoreHost(
+            writer: DatabasePool(path: path), secureStorage: CoreKeychainStorage(), lyrics: lyrics,
+            fileSystem: fileSystem, audioPlayer: HostAudioPlayerAdapter(backend: audioBackend ?? PlatformCoreAudioPlayer()),
+            systemMedia: HostSystemMediaAdapter(), lifecycle: HostLifecycleAdapter()
+        )
     }
 
     public func httpRequest(_ payload: HostHttpRequest) async throws -> HostHttpResponse { try await http.httpRequest(payload) }
     public func downloadToFile(
         _ payload: HostDownloadRequest, emit: @escaping @Sendable ([HostDownloadEvent]) async throws -> Void
-    ) async throws { try await http.downloadToFile(payload, emit: emit) }
+    ) async throws {
+        guard let fileSystem else {
+            try await http.downloadToFile(payload, emit: emit)
+            return
+        }
+        let path: String
+        do {
+            path = try await fileSystem.checkedPath(payload.destPath, mutating: true)
+        } catch {
+            throw HostDownloadToFileError.hostError(kind: CoreHostFailure.kind(for: error))
+        }
+        try await http.downloadToFile(.init(destPath: path, request: payload.request)) { events in
+            try await emit(events.map { event in
+                if case .completed = event { return .completed(path: payload.destPath) }
+                return event
+            })
+        }
+    }
 
     public func wsConnect(
         _ payload: HostWebSocketRequest, emit: @escaping @Sendable ([HostWebSocketEvent]) async throws -> Void

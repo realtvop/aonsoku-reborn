@@ -2875,6 +2875,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
         switch command {
         case .play:
             routeRemoteOrLocal(command: ["type": "play"], local: .play)
+        case .stop:
+            .failed
         case .pause:
             routeRemoteOrLocal(command: ["type": "pause"], local: .pause)
         case .togglePlayPause:

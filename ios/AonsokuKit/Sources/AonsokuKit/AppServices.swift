@@ -18,8 +18,10 @@ public final class AppServices: @unchecked Sendable {
         try CoreRuntimeBridge(host: host)
     }
 
-    public static func makeCoreBridge(lyrics: any HostLyricsService) throws -> CoreRuntimeBridge {
-        try CoreRuntimeBridge(lyrics: lyrics)
+    public static func makeCoreBridge(
+        lyrics: any HostLyricsService, audioBackend: (any CoreAudioPlayerBackend)? = nil
+    ) throws -> CoreRuntimeBridge {
+        try CoreRuntimeBridge(lyrics: lyrics, audioBackend: audioBackend)
     }
 
     @available(iOS 18.1, *)

@@ -16,6 +16,7 @@ import MediaPlayer
 enum SystemMediaCommand: Equatable, Sendable {
     case play
     case pause
+    case stop
     case togglePlayPause
     case nextTrack
     case previousTrack
@@ -89,6 +90,9 @@ protocol SystemMediaSession: AnyObject {
         _ handler: @escaping SystemMediaCommandHandler
     ) -> ObservationToken
 
+    func startReceivingCoreCommands(_ handler: @escaping SystemMediaCommandHandler) -> ObservationToken
+    func setTransportAvailability(play: Bool, pause: Bool, next: Bool, previous: Bool, seek: Bool)
+
     /// Whether the Like command shows the current song as liked. Called on the
     /// main thread.
     func setLikeActive(_ active: Bool)
@@ -99,6 +103,12 @@ protocol SystemMediaSession: AnyObject {
 
 extension SystemMediaSession {
     var supportedAnimatedArtwork: [SystemAnimatedArtwork.Shape] { [] }
+
+    func startReceivingCoreCommands(_ handler: @escaping SystemMediaCommandHandler) -> ObservationToken {
+        startReceivingCommands(handler)
+    }
+
+    func setTransportAvailability(play: Bool, pause: Bool, next: Bool, previous: Bool, seek: Bool) {}
 }
 
 enum PlatformSystemMedia {
@@ -187,6 +197,26 @@ final class MediaPlayerSystemMedia: SystemMediaSession, @unchecked Sendable {
     func startReceivingCommands(
         _ handler: @escaping SystemMediaCommandHandler
     ) -> ObservationToken {
+        startReceivingCommands(includeCoreCommands: false, handler)
+    }
+
+    func startReceivingCoreCommands(_ handler: @escaping SystemMediaCommandHandler) -> ObservationToken {
+        startReceivingCommands(includeCoreCommands: true, handler)
+    }
+
+    func setTransportAvailability(play: Bool, pause: Bool, next: Bool, previous: Bool, seek: Bool) {
+        let center = MPRemoteCommandCenter.shared()
+        center.playCommand.isEnabled = play
+        center.pauseCommand.isEnabled = pause
+        center.togglePlayPauseCommand.isEnabled = play || pause
+        center.nextTrackCommand.isEnabled = next
+        center.previousTrackCommand.isEnabled = previous
+        center.changePlaybackPositionCommand.isEnabled = seek
+    }
+
+    private func startReceivingCommands(
+        includeCoreCommands: Bool, _ handler: @escaping SystemMediaCommandHandler
+    ) -> ObservationToken {
         let center = MPRemoteCommandCenter.shared()
         var registrations: [(command: MPRemoteCommand, target: Any)] = []
 
@@ -212,7 +242,11 @@ final class MediaPlayerSystemMedia: SystemMediaSession, @unchecked Sendable {
                 .changePlaybackPosition($0.positionTime)
             }
         }
-        add(center.likeCommand) { _ in .toggleLike }
+        if includeCoreCommands {
+            add(center.stopCommand) { _ in .stop }
+        } else {
+            add(center.likeCommand) { _ in .toggleLike }
+        }
 
         let registered = registrations
         return ObservationToken {
