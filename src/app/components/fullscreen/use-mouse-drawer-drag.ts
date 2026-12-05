@@ -3,10 +3,11 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
 } from "react";
 import { closeFullscreenPlayerWithHistory } from "@/routes/fullscreenRouter";
-import { pullPlayer, settlePlayer } from "./pull-to-dismiss";
+import { type PlayerPull, pullPlayer, settlePlayer } from "./pull-to-dismiss";
 
 const MOUSE_DRAG_START_THRESHOLD_PX = 2;
 const MOUSE_DRAG_CLOSE_DISTANCE_PX = 48;
@@ -105,6 +106,13 @@ export function useFullscreenMouseDrawerDrag({
     [clearResetTimer],
   );
 
+  const moveDrawer = useCallback((drawer: HTMLElement, distance: number) => {
+    const translateY = Math.max(0, distance);
+    drawer.style.transition = "none";
+    drawer.style.transform = `translate3d(0, ${translateY}px, 0)`;
+    pullPlayer(drawer, translateY);
+  }, []);
+
   const resetDrawer = useCallback(
     (drawer: HTMLElement) => {
       drawer.style.transition =
@@ -201,16 +209,13 @@ export function useFullscreenMouseDrawerDrag({
         dragState.hasDragged = true;
       }
 
-      const translateY = Math.max(0, deltaY);
       dragState.lastY = event.clientY;
-      dragState.drawer.style.transition = "none";
-      dragState.drawer.style.transform = `translate3d(0, ${translateY}px, 0)`;
-      pullPlayer(dragState.drawer, translateY);
+      moveDrawer(dragState.drawer, deltaY);
 
       event.preventDefault();
       event.stopPropagation();
     },
-    [releasePointerCapture],
+    [moveDrawer, releasePointerCapture],
   );
 
   const finishPointerDrag = useCallback(
@@ -268,11 +273,42 @@ export function useFullscreenMouseDrawerDrag({
     return () => window.cancelAnimationFrame(frame);
   }, [drawerRef, open]);
 
+  // A touch on the queue's current song pulls the player the same way, with
+  // iOS's own rule for when it closes (pull-to-dismiss.ts).
+  const pull = useMemo<PlayerPull>(
+    () => ({
+      canStart: () => !disabled,
+      move(distance) {
+        const drawer = drawerRef.current;
+        if (!drawer) return;
+        clearResetTimer();
+        moveDrawer(drawer, distance);
+      },
+      end(close) {
+        const drawer = drawerRef.current;
+        if (!drawer) return;
+        if (close && !disabled) closeDrawer(drawer);
+        else resetDrawer(drawer);
+      },
+    }),
+    [
+      clearResetTimer,
+      closeDrawer,
+      disabled,
+      drawerRef,
+      moveDrawer,
+      resetDrawer,
+    ],
+  );
+
   return {
-    onPointerDown: handlePointerDown,
-    onPointerMove: handlePointerMove,
-    onPointerUp: finishPointerDrag,
-    onPointerCancel: finishPointerDrag,
-    onPointerOut: handlePointerOut,
+    handlers: {
+      onPointerDown: handlePointerDown,
+      onPointerMove: handlePointerMove,
+      onPointerUp: finishPointerDrag,
+      onPointerCancel: finishPointerDrag,
+      onPointerOut: handlePointerOut,
+    },
+    pull,
   };
 }

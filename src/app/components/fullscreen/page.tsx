@@ -34,6 +34,7 @@ import { FullscreenDragHandler } from "./drag-handler";
 import { FullscreenContent } from "./fullscreen-content";
 import {
   getDismissThreshold,
+  PlayerPullContext,
   pullPlayer,
   restorePlayer,
   settlePlayer,
@@ -77,13 +78,14 @@ export default function FullscreenMode({
   const [devicePanelOpen, setDevicePanelOpen] = useState(false);
   const flyArtworkToBar = useArtworkFlight(open ?? false, drawerContentRef);
 
-  const mouseDrawerDragHandlers = useFullscreenMouseDrawerDrag({
-    closeAnimationMs: DRAWER_CLOSE_ANIMATION_MS,
-    drawerRef: drawerContentRef,
-    open,
-    disabled: devicePanelOpen,
-    onClose: flyArtworkToBar,
-  });
+  const { handlers: mouseDrawerDragHandlers, pull: playerPull } =
+    useFullscreenMouseDrawerDrag({
+      closeAnimationMs: DRAWER_CLOSE_ANIMATION_MS,
+      drawerRef: drawerContentRef,
+      open,
+      disabled: devicePanelOpen,
+      onClose: flyArtworkToBar,
+    });
 
   useEffect(() => {
     const handleOpen = () => setDevicePanelOpen(true);
@@ -343,7 +345,9 @@ export default function FullscreenMode({
           className="absolute inset-0 z-10 flex flex-col fullscreen-safe-area"
           {...mouseDrawerDragHandlers}
         >
-          <MemoFullscreenContent />
+          <PlayerPullContext.Provider value={playerPull}>
+            <MemoFullscreenContent />
+          </PlayerPullContext.Provider>
         </div>
       </DrawerContent>
     </Drawer>

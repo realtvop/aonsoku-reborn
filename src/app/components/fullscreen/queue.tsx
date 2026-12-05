@@ -54,6 +54,7 @@ import { LoopState } from "@/types/playerContext";
 import type { ISong } from "@/types/responses/song";
 import { FULLSCREEN_QUEUE_BG_CLASS } from "./constants";
 import { PageContent } from "./page-transition";
+import { listenForTouchPull, usePlayerPull } from "./pull-to-dismiss";
 import { QueueCurrentSong, QueueModeButtons } from "./queue-current-song";
 import type { QueueAnchor } from "./queue-scroll";
 import {
@@ -253,10 +254,13 @@ function UnifiedQueueView({
   const spacerRef = useRef<HTMLDivElement>(null);
   const stopScrollRef = useRef<(() => void) | null>(null);
   const [dragOverlayBg, setDragOverlayBg] = useState<string>("");
+  const playerPull = usePlayerPull();
+  const playerPullRef = useRef(playerPull);
+  playerPullRef.current = playerPull;
 
-  // Like iOS's compact queue, this one snaps to the current song while it
-  // shows that song's row. The wide player's queue, where the row takes no
-  // room, only opens there.
+  // Like iOS's compact queue, this one snaps to the current song and lets
+  // its row pull the player down while it shows that row. The wide player's
+  // queue, where the row takes no room, only opens there.
   const snaps = !hideCurrentSong && !hideCurrentSongContent;
   const hasHistory = playHistory.length > 0;
   const hasHistoryRef = useRef(hasHistory);
@@ -392,6 +396,26 @@ function UnifiedQueueView({
     if (!anchor) return;
     scrollToAnchor(anchor, true);
     snapHaptic?.();
+  }, [snaps, useVirtualization]);
+
+  // On iOS a pull down that starts on the current song's row while the
+  // queue rests there closes the player; anywhere else it goes back
+  // through the history.
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    const row = currentSongRef.current;
+    if (useVirtualization || !snaps || !container || !row) return;
+    return listenForTouchPull(row, {
+      canStart: () =>
+        !stopScrollRef.current &&
+        !!playerPullRef.current?.canStart() &&
+        Math.abs(
+          container.scrollTop -
+            getQueueAnchors(container, row, hasHistoryRef.current).current,
+        ) <= 1,
+      move: (distance) => playerPullRef.current?.move(distance),
+      end: (close) => playerPullRef.current?.end(close),
+    });
   }, [snaps, useVirtualization]);
 
   const contextPlayedCount = contextIndex + 1;
