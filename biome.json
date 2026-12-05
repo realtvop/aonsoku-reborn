@@ -20,6 +20,7 @@
       "!dist",
       "!packages/core/dist",
       "!**/aonsoku-core.bundle.js",
+      "!**/core-contract-vectors.json",
       "!coordination-worker/dist",
       "!coordination-worker/.wrangler",
       "!dist-ssr",

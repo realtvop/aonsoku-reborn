@@ -23,6 +23,763 @@ internal object RpcBase64Serializer : KSerializer<ByteArray> {
 }
 
 @Serializable
+data class AccountScope(
+    @SerialName("primaryServerUrl")
+    val primaryServerUrl: kotlin.String,
+    @SerialName("username")
+    val username: kotlin.String,
+)
+
+@Serializable
+enum class AlbumListOptionsType {
+    @SerialName("alphabeticalByArtist")
+    AlphabeticalByArtist,
+    @SerialName("alphabeticalByName")
+    AlphabeticalByName,
+    @SerialName("byGenre")
+    ByGenre,
+    @SerialName("byYear")
+    ByYear,
+    @SerialName("frequent")
+    Frequent,
+    @SerialName("newest")
+    Newest,
+    @SerialName("random")
+    Random,
+    @SerialName("recent")
+    Recent,
+    @SerialName("starred")
+    Starred,
+}
+
+@Serializable
+data class AlbumListOptions(
+    @SerialName("fromYear")
+    val fromYear: kotlin.Long? = null,
+    @SerialName("genre")
+    val genre: kotlin.String? = null,
+    @SerialName("offset")
+    val offset: kotlin.Long? = null,
+    @SerialName("size")
+    val size: kotlin.Long? = null,
+    @SerialName("toYear")
+    val toYear: kotlin.Long? = null,
+    @SerialName("type")
+    val type: github.realtvop.aonsoku.sdk.generated.AlbumListOptionsType,
+)
+
+@Serializable
+enum class AlbumQuerySort {
+    @SerialName("artist")
+    Artist,
+    @SerialName("mostPlayed")
+    MostPlayed,
+    @SerialName("name")
+    Name,
+    @SerialName("random")
+    Random,
+    @SerialName("recentlyAdded")
+    RecentlyAdded,
+    @SerialName("recentlyPlayed")
+    RecentlyPlayed,
+    @SerialName("starred")
+    Starred,
+    @SerialName("yearNewest")
+    YearNewest,
+    @SerialName("yearOldest")
+    YearOldest,
+}
+
+@Serializable
+data class AlbumQuery(
+    @SerialName("artistId")
+    val artistId: kotlin.String? = null,
+    @SerialName("ascending")
+    val ascending: kotlin.Boolean? = null,
+    @SerialName("favoritesOnly")
+    val favoritesOnly: kotlin.Boolean? = null,
+    @SerialName("genre")
+    val genre: kotlin.String? = null,
+    @SerialName("limit")
+    val limit: kotlin.Long? = null,
+    @SerialName("offset")
+    val offset: kotlin.Long? = null,
+    @SerialName("playedOnly")
+    val playedOnly: kotlin.Boolean? = null,
+    @SerialName("search")
+    val search: kotlin.String? = null,
+    @SerialName("sort")
+    val sort: github.realtvop.aonsoku.sdk.generated.AlbumQuerySort? = null,
+    @SerialName("wholeList")
+    val wholeList: kotlin.Boolean? = null,
+)
+
+@Serializable
+data class ArtistQuery(
+    @SerialName("ascending")
+    val ascending: kotlin.Boolean? = null,
+    @SerialName("favoritesOnly")
+    val favoritesOnly: kotlin.Boolean? = null,
+    @SerialName("limit")
+    val limit: kotlin.Long? = null,
+    @SerialName("offset")
+    val offset: kotlin.Long? = null,
+    @SerialName("search")
+    val search: kotlin.String? = null,
+    @SerialName("wholeList")
+    val wholeList: kotlin.Boolean? = null,
+)
+
+@Serializable
+data class CoordinationConnectInput(
+    @SerialName("capabilities")
+    val capabilities: kotlin.Long? = null,
+    @SerialName("clientVersion")
+    val clientVersion: kotlin.String? = null,
+    @SerialName("deviceName")
+    val deviceName: kotlin.String,
+    @SerialName("platform")
+    val platform: kotlin.String,
+    @SerialName("serverUrl")
+    val serverUrl: kotlin.String,
+)
+
+@Serializable
+data class CoordinationDevice(
+    @SerialName("capabilities")
+    val capabilities: kotlin.Long,
+    @SerialName("clientVersion")
+    val clientVersion: kotlin.String?,
+    @SerialName("createdAt")
+    val createdAt: kotlin.String,
+    @SerialName("historySyncCursor")
+    val historySyncCursor: kotlin.Long,
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("isControlling")
+    val isControlling: kotlin.Boolean? = null,
+    @SerialName("lastOnlineAt")
+    val lastOnlineAt: kotlin.String?,
+    @SerialName("legacyHistoryImported")
+    val legacyHistoryImported: kotlin.Boolean,
+    @SerialName("name")
+    val rpcName: kotlin.String,
+    @SerialName("platform")
+    val platform: kotlin.String,
+    @SerialName("revokedAt")
+    val revokedAt: kotlin.String?,
+)
+
+@Serializable
+enum class RemoteCommandSetRepeatMode {
+    @SerialName("all")
+    All,
+    @SerialName("off")
+    Off,
+    @SerialName("one")
+    One,
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface RemoteCommand {
+    @Serializable
+    @SerialName("play")
+    data object Play : RemoteCommand
+    @Serializable
+    @SerialName("pause")
+    data object Pause : RemoteCommand
+    @Serializable
+    @SerialName("togglePlayPause")
+    data object TogglePlayPause : RemoteCommand
+    @Serializable
+    @SerialName("previous")
+    data object Previous : RemoteCommand
+    @Serializable
+    @SerialName("next")
+    data object Next : RemoteCommand
+    @Serializable
+    @SerialName("seek")
+    data class Seek(
+        @SerialName("seconds")
+        val seconds: kotlin.Double,
+    ) : RemoteCommand
+    @Serializable
+    @SerialName("setVolume")
+    data class SetVolume(
+        @SerialName("volume")
+        val volume: kotlin.Double,
+    ) : RemoteCommand
+    @Serializable
+    @SerialName("setShuffle")
+    data class SetShuffle(
+        @SerialName("enabled")
+        val enabled: kotlin.Boolean,
+    ) : RemoteCommand
+    @Serializable
+    @SerialName("setRepeat")
+    data class SetRepeat(
+        @SerialName("mode")
+        val mode: github.realtvop.aonsoku.sdk.generated.RemoteCommandSetRepeatMode,
+    ) : RemoteCommand
+    @Serializable
+    @SerialName("toggleLike")
+    data object ToggleLike : RemoteCommand
+    @Serializable
+    @SerialName("playSong")
+    data class PlaySong(
+        @SerialName("songId")
+        val songId: kotlin.String,
+    ) : RemoteCommand
+    @Serializable
+    @SerialName("playAlbum")
+    data class PlayAlbum(
+        @SerialName("albumId")
+        val albumId: kotlin.String,
+        @SerialName("index")
+        val index: kotlin.Long? = null,
+        @SerialName("shuffle")
+        val shuffle: kotlin.Boolean? = null,
+    ) : RemoteCommand
+    @Serializable
+    @SerialName("playPlaylist")
+    data class PlayPlaylist(
+        @SerialName("index")
+        val index: kotlin.Long? = null,
+        @SerialName("playlistId")
+        val playlistId: kotlin.String,
+        @SerialName("shuffle")
+        val shuffle: kotlin.Boolean? = null,
+    ) : RemoteCommand
+    @Serializable
+    @SerialName("addToQueueNext")
+    data class AddToQueueNext(
+        @SerialName("songIds")
+        val songIds: kotlin.collections.List<kotlin.String>,
+    ) : RemoteCommand
+    @Serializable
+    @SerialName("addToQueueLast")
+    data class AddToQueueLast(
+        @SerialName("songIds")
+        val songIds: kotlin.collections.List<kotlin.String>,
+    ) : RemoteCommand
+    @Serializable
+    @SerialName("removeFromQueue")
+    data class RemoveFromQueue(
+        @SerialName("songIds")
+        val songIds: kotlin.collections.List<kotlin.String>,
+    ) : RemoteCommand
+    @Serializable
+    @SerialName("reorderQueue")
+    data class ReorderQueue(
+        @SerialName("from")
+        val from: kotlin.Long,
+        @SerialName("to")
+        val to: kotlin.Long,
+    ) : RemoteCommand
+    @Serializable
+    @SerialName("clearQueue")
+    data object ClearQueue : RemoteCommand
+    @Serializable
+    @SerialName("playAtIndex")
+    data class PlayAtIndex(
+        @SerialName("index")
+        val index: kotlin.Long,
+        @SerialName("songIds")
+        val songIds: kotlin.collections.List<kotlin.String>,
+    ) : RemoteCommand
+}
+
+@Serializable
+enum class CoordinationEventHandoffPreparedRole {
+    @SerialName("source")
+    Source,
+    @SerialName("target")
+    Target,
+}
+
+@Serializable
+enum class PlaybackSnapshotMediaKind {
+    @SerialName("song")
+    Song,
+}
+
+@Serializable
+data class PlaybackSnapshot(
+    @SerialName("accumulatedPlaySeconds")
+    val accumulatedPlaySeconds: kotlin.Double,
+    @SerialName("contextIndex")
+    val contextIndex: kotlin.Long?,
+    @SerialName("contextQueue")
+    val contextQueue: kotlin.collections.List<kotlin.String>,
+    @SerialName("durationSeconds")
+    val durationSeconds: kotlin.Double,
+    @SerialName("historyWritten")
+    val historyWritten: kotlin.Boolean,
+    @SerialName("inUserQueue")
+    val inUserQueue: kotlin.Boolean,
+    @SerialName("isPlaying")
+    val isPlaying: kotlin.Boolean,
+    @SerialName("logicalPlaybackSessionId")
+    val logicalPlaybackSessionId: kotlin.String,
+    @SerialName("mediaKind")
+    val mediaKind: github.realtvop.aonsoku.sdk.generated.PlaybackSnapshotMediaKind,
+    @SerialName("nowPlayingSent")
+    val nowPlayingSent: kotlin.Boolean,
+    @SerialName("progressSeconds")
+    val progressSeconds: kotlin.Double,
+    @SerialName("repeat")
+    val rpcRepeat: github.realtvop.aonsoku.sdk.generated.RemoteCommandSetRepeatMode,
+    @SerialName("restorePrevious")
+    val restorePrevious: kotlin.collections.List<kotlin.String>,
+    @SerialName("sampledAt")
+    val sampledAt: kotlin.Double,
+    @SerialName("scrobbleSent")
+    val scrobbleSent: kotlin.Boolean,
+    @SerialName("sessionId")
+    val sessionId: kotlin.String,
+    @SerialName("shuffle")
+    val shuffle: kotlin.Boolean,
+    @SerialName("songId")
+    val songId: kotlin.String,
+    @SerialName("sourceId")
+    val sourceId: kotlin.String?,
+    @SerialName("sourceName")
+    val sourceName: kotlin.String?,
+    @SerialName("userQueue")
+    val userQueue: kotlin.collections.List<kotlin.String>,
+    @SerialName("volume")
+    val volume: kotlin.Double?,
+)
+
+@Serializable
+enum class CoordinationEventHandoffFailedCode {
+    @SerialName("authentication_failed")
+    AuthenticationFailed,
+    @SerialName("bad_message")
+    BadMessage,
+    @SerialName("challenge_expired")
+    ChallengeExpired,
+    @SerialName("device_revoked")
+    DeviceRevoked,
+    @SerialName("forbidden")
+    Forbidden,
+    @SerialName("handoff_conflict")
+    HandoffConflict,
+    @SerialName("internal")
+    Internal,
+    @SerialName("invalid_identity")
+    InvalidIdentity,
+    @SerialName("not_connected")
+    NotConnected,
+    @SerialName("not_found")
+    NotFound,
+    @SerialName("not_ready")
+    NotReady,
+    @SerialName("not_signed_in")
+    NotSignedIn,
+    @SerialName("payload_too_large")
+    PayloadTooLarge,
+    @SerialName("protocol_incompatible")
+    ProtocolIncompatible,
+    @SerialName("rate_limited")
+    RateLimited,
+    @SerialName("snapshot_expired")
+    SnapshotExpired,
+    @SerialName("source_changed")
+    SourceChanged,
+    @SerialName("source_pause_timeout")
+    SourcePauseTimeout,
+    @SerialName("ssrf_blocked")
+    SsrfBlocked,
+    @SerialName("stale_epoch")
+    StaleEpoch,
+    @SerialName("storage")
+    Storage,
+    @SerialName("target_offline")
+    TargetOffline,
+    @SerialName("ticket_expired")
+    TicketExpired,
+    @SerialName("timeout")
+    Timeout,
+    @SerialName("transport")
+    Transport,
+    @SerialName("unsupported_media")
+    UnsupportedMedia,
+    @SerialName("verification_failed")
+    VerificationFailed,
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationEvent {
+    @Serializable
+    @SerialName("remoteCommand")
+    data class RemoteCommand(
+        @SerialName("command")
+        val command: github.realtvop.aonsoku.sdk.generated.RemoteCommand,
+        @SerialName("messageId")
+        val messageId: kotlin.String,
+        @SerialName("sourceDeviceId")
+        val sourceDeviceId: kotlin.String?,
+    ) : CoordinationEvent
+    @Serializable
+    @SerialName("sessionSuperseded")
+    data class SessionSuperseded(
+        @SerialName("supersededGeneration")
+        val supersededGeneration: kotlin.Long,
+        @SerialName("transferredToDevice")
+        val transferredToDevice: kotlin.String?,
+    ) : CoordinationEvent
+    @Serializable
+    @SerialName("handoffPrepared")
+    data class HandoffPrepared(
+        @SerialName("deadline")
+        val deadline: kotlin.Double,
+        @SerialName("role")
+        val role: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffPreparedRole,
+        @SerialName("snapshot")
+        val snapshot: github.realtvop.aonsoku.sdk.generated.PlaybackSnapshot,
+        @SerialName("transactionId")
+        val transactionId: kotlin.String,
+    ) : CoordinationEvent
+    @Serializable
+    @SerialName("handoffCommitted")
+    data class HandoffCommitted(
+        @SerialName("newGeneration")
+        val newGeneration: kotlin.Long,
+        @SerialName("snapshot")
+        val snapshot: github.realtvop.aonsoku.sdk.generated.PlaybackSnapshot,
+        @SerialName("transactionId")
+        val transactionId: kotlin.String,
+    ) : CoordinationEvent
+    @Serializable
+    @SerialName("handoffFailed")
+    data class HandoffFailed(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+        @SerialName("rollbackSnapshot")
+        val rollbackSnapshot: github.realtvop.aonsoku.sdk.generated.PlaybackSnapshot?,
+        @SerialName("transactionId")
+        val transactionId: kotlin.String?,
+    ) : CoordinationEvent
+    @Serializable
+    @SerialName("deviceRevoked")
+    data class DeviceRevoked(
+        @SerialName("deviceId")
+        val deviceId: kotlin.String?,
+    ) : CoordinationEvent
+}
+
+@Serializable
+data class CoordinationProjection(
+    @SerialName("deviceId")
+    val deviceId: kotlin.String,
+    @SerialName("generation")
+    val generation: kotlin.Long,
+    @SerialName("isOnline")
+    val isOnline: kotlin.Boolean,
+    @SerialName("lastConfirmedAt")
+    val lastConfirmedAt: kotlin.Double,
+    @SerialName("sessionId")
+    val sessionId: kotlin.String,
+    @SerialName("snapshot")
+    val snapshot: github.realtvop.aonsoku.sdk.generated.PlaybackSnapshot,
+    @SerialName("snapshotRevision")
+    val snapshotRevision: kotlin.Long,
+)
+
+@Serializable
+enum class CoordinationStateConnectionState {
+    @SerialName("authenticating")
+    Authenticating,
+    @SerialName("connected")
+    Connected,
+    @SerialName("connecting")
+    Connecting,
+    @SerialName("disconnected")
+    Disconnected,
+    @SerialName("error")
+    Error,
+    @SerialName("reconnecting")
+    Reconnecting,
+}
+
+@Serializable
+enum class CoordinationStateHandoffPhase {
+    @SerialName("commit")
+    Commit,
+    @SerialName("committed")
+    Committed,
+    @SerialName("failed")
+    Failed,
+    @SerialName("prepare")
+    Prepare,
+    @SerialName("prepare_relinquish")
+    PrepareRelinquish,
+    @SerialName("relinquish")
+    Relinquish,
+}
+
+@Serializable
+data class CoordinationState(
+    @SerialName("accountId")
+    val accountId: kotlin.String?,
+    @SerialName("connectionState")
+    val connectionState: github.realtvop.aonsoku.sdk.generated.CoordinationStateConnectionState,
+    @SerialName("deviceId")
+    val deviceId: kotlin.String?,
+    @SerialName("deviceSnapshots")
+    val deviceSnapshots: kotlin.collections.Map<kotlin.String, github.realtvop.aonsoku.sdk.generated.CoordinationProjection>,
+    @SerialName("devices")
+    val devices: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CoordinationDevice>,
+    @SerialName("generation")
+    val generation: kotlin.Long,
+    @SerialName("handoffPhase")
+    val handoffPhase: github.realtvop.aonsoku.sdk.generated.CoordinationStateHandoffPhase?,
+    @SerialName("lastError")
+    val lastError: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode?,
+    @SerialName("localSnapshot")
+    val localSnapshot: github.realtvop.aonsoku.sdk.generated.PlaybackSnapshot?,
+    @SerialName("snapshotRevision")
+    val snapshotRevision: kotlin.Long,
+)
+
+@Serializable
+enum class GenreQuerySort {
+    @SerialName("albumCount")
+    AlbumCount,
+    @SerialName("name")
+    Name,
+    @SerialName("songCount")
+    SongCount,
+}
+
+@Serializable
+data class GenreQuery(
+    @SerialName("ascending")
+    val ascending: kotlin.Boolean? = null,
+    @SerialName("favoritesOnly")
+    val favoritesOnly: kotlin.Boolean? = null,
+    @SerialName("limit")
+    val limit: kotlin.Long? = null,
+    @SerialName("offset")
+    val offset: kotlin.Long? = null,
+    @SerialName("search")
+    val search: kotlin.String? = null,
+    @SerialName("sort")
+    val sort: github.realtvop.aonsoku.sdk.generated.GenreQuerySort? = null,
+    @SerialName("wholeList")
+    val wholeList: kotlin.Boolean? = null,
+)
+
+@Serializable
+data class LibraryAlbum(
+    @SerialName("artist")
+    val artist: kotlin.String,
+    @SerialName("artistId")
+    val artistId: kotlin.String?,
+    @SerialName("coverArt")
+    val coverArt: kotlin.String?,
+    @SerialName("created")
+    val created: kotlin.String?,
+    @SerialName("duration")
+    val duration: kotlin.Long,
+    @SerialName("genre")
+    val genre: kotlin.String?,
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("letter")
+    val letter: kotlin.String,
+    @SerialName("name")
+    val rpcName: kotlin.String,
+    @SerialName("playCount")
+    val playCount: kotlin.Long?,
+    @SerialName("played")
+    val played: kotlin.String?,
+    @SerialName("songCount")
+    val songCount: kotlin.Long,
+    @SerialName("starred")
+    val starred: kotlin.String?,
+    @SerialName("starredAt")
+    val starredAt: kotlin.Long?,
+    @SerialName("year")
+    val year: kotlin.Long?,
+)
+
+@Serializable
+data class HomeSnapshot(
+    @SerialName("carousel")
+    val carousel: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.LibraryAlbum>,
+    @SerialName("carouselUpdatedAt")
+    val carouselUpdatedAt: kotlin.Long?,
+    @SerialName("sections")
+    val sections: kotlin.collections.Map<kotlin.String, kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.LibraryAlbum>>,
+)
+
+@Serializable
+data class LibraryArtist(
+    @SerialName("albumCount")
+    val albumCount: kotlin.Long,
+    @SerialName("artistImageUrl")
+    val artistImageUrl: kotlin.String?,
+    @SerialName("coverArt")
+    val coverArt: kotlin.String?,
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("letter")
+    val letter: kotlin.String,
+    @SerialName("musicBrainzId")
+    val musicBrainzId: kotlin.String? = null,
+    @SerialName("name")
+    val rpcName: kotlin.String,
+    @SerialName("sortName")
+    val sortName: kotlin.String? = null,
+    @SerialName("starred")
+    val starred: kotlin.String?,
+    @SerialName("starredAt")
+    val starredAt: kotlin.Long?,
+)
+
+@Serializable
+data class LibraryGenre(
+    @SerialName("albumCount")
+    val albumCount: kotlin.Long?,
+    @SerialName("letter")
+    val letter: kotlin.String,
+    @SerialName("songCount")
+    val songCount: kotlin.Long?,
+    @SerialName("value")
+    val value: kotlin.String,
+)
+
+@Serializable
+data class LibraryPlaylist(
+    @SerialName("changed")
+    val changed: kotlin.String?,
+    @SerialName("comment")
+    val comment: kotlin.String?,
+    @SerialName("coverArt")
+    val coverArt: kotlin.String?,
+    @SerialName("created")
+    val created: kotlin.String?,
+    @SerialName("duration")
+    val duration: kotlin.Long,
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("isPublic")
+    val isPublic: kotlin.Boolean,
+    @SerialName("letter")
+    val letter: kotlin.String,
+    @SerialName("name")
+    val rpcName: kotlin.String,
+    @SerialName("owner")
+    val owner: kotlin.String?,
+    @SerialName("songCount")
+    val songCount: kotlin.Long,
+    @SerialName("starred")
+    val starred: kotlin.String?,
+    @SerialName("starredAt")
+    val starredAt: kotlin.Long?,
+)
+
+@Serializable
+data class LibrarySearch(
+    @SerialName("ascending")
+    val ascending: kotlin.Boolean? = null,
+    @SerialName("favoritesOnly")
+    val favoritesOnly: kotlin.Boolean? = null,
+    @SerialName("limit")
+    val limit: kotlin.Long? = null,
+    @SerialName("offset")
+    val offset: kotlin.Long? = null,
+    @SerialName("query")
+    val query: kotlin.String,
+    @SerialName("search")
+    val search: kotlin.String? = null,
+    @SerialName("wholeList")
+    val wholeList: kotlin.Boolean? = null,
+)
+
+@Serializable
+data class LibrarySong(
+    @SerialName("album")
+    val album: kotlin.String?,
+    @SerialName("albumId")
+    val albumId: kotlin.String?,
+    @SerialName("artist")
+    val artist: kotlin.String?,
+    @SerialName("artistId")
+    val artistId: kotlin.String?,
+    @SerialName("bitRate")
+    val bitRate: kotlin.Long?,
+    @SerialName("bpm")
+    val bpm: kotlin.Long? = null,
+    @SerialName("comment")
+    val comment: kotlin.String? = null,
+    @SerialName("contentType")
+    val contentType: kotlin.String?,
+    @SerialName("coverArt")
+    val coverArt: kotlin.String?,
+    @SerialName("created")
+    val created: kotlin.String?,
+    @SerialName("discNumber")
+    val discNumber: kotlin.Long?,
+    @SerialName("duration")
+    val duration: kotlin.Long,
+    @SerialName("genre")
+    val genre: kotlin.String?,
+    @SerialName("genresJson")
+    val genresJson: kotlin.String? = null,
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("letter")
+    val letter: kotlin.String,
+    @SerialName("mediaType")
+    val mediaType: kotlin.String? = null,
+    @SerialName("musicBrainzId")
+    val musicBrainzId: kotlin.String? = null,
+    @SerialName("parent")
+    val parent: kotlin.String? = null,
+    @SerialName("path")
+    val path: kotlin.String?,
+    @SerialName("playCount")
+    val playCount: kotlin.Long?,
+    @SerialName("played")
+    val played: kotlin.String?,
+    @SerialName("playedAt")
+    val playedAt: kotlin.Long? = null,
+    @SerialName("replayGainJson")
+    val replayGainJson: kotlin.String? = null,
+    @SerialName("size")
+    val size: kotlin.Long?,
+    @SerialName("sortName")
+    val sortName: kotlin.String? = null,
+    @SerialName("starred")
+    val starred: kotlin.String?,
+    @SerialName("starredAt")
+    val starredAt: kotlin.Long?,
+    @SerialName("suffix")
+    val suffix: kotlin.String?,
+    @SerialName("title")
+    val title: kotlin.String,
+    @SerialName("track")
+    val track: kotlin.Long?,
+    @SerialName("year")
+    val year: kotlin.Long?,
+)
+
+@Serializable
+data class LibrarySearchResult(
+    @SerialName("albums")
+    val albums: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.LibraryAlbum>,
+    @SerialName("artists")
+    val artists: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.LibraryArtist>,
+    @SerialName("songs")
+    val songs: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.LibrarySong>,
+)
+
+@Serializable
 data class LyricsDataStructuredItemLineItem(
     @SerialName("start")
     val start: kotlin.Long?,
@@ -137,6 +894,94 @@ data class LyricsSongQuery(
 )
 
 @Serializable
+enum class PendingAccountSwitchReason {
+    @SerialName("differentAccount")
+    DifferentAccount,
+    @SerialName("differentServer")
+    DifferentServer,
+}
+
+@Serializable
+data class PendingAccountSwitch(
+    @SerialName("nextAccount")
+    val nextAccount: github.realtvop.aonsoku.sdk.generated.AccountScope,
+    @SerialName("previousOwner")
+    val previousOwner: github.realtvop.aonsoku.sdk.generated.AccountScope,
+    @SerialName("reason")
+    val reason: github.realtvop.aonsoku.sdk.generated.PendingAccountSwitchReason,
+)
+
+@Serializable
+data class PlaylistCreate(
+    @SerialName("name")
+    val rpcName: kotlin.String,
+    @SerialName("songIds")
+    val songIds: kotlin.collections.List<kotlin.String>? = null,
+)
+
+@Serializable
+enum class PlaylistQuerySort {
+    @SerialName("changed")
+    Changed,
+    @SerialName("created")
+    Created,
+    @SerialName("duration")
+    Duration,
+    @SerialName("name")
+    Name,
+    @SerialName("songCount")
+    SongCount,
+    @SerialName("starred")
+    Starred,
+}
+
+@Serializable
+data class PlaylistQuery(
+    @SerialName("ascending")
+    val ascending: kotlin.Boolean? = null,
+    @SerialName("favoritesOnly")
+    val favoritesOnly: kotlin.Boolean? = null,
+    @SerialName("limit")
+    val limit: kotlin.Long? = null,
+    @SerialName("offset")
+    val offset: kotlin.Long? = null,
+    @SerialName("search")
+    val search: kotlin.String? = null,
+    @SerialName("sort")
+    val sort: github.realtvop.aonsoku.sdk.generated.PlaylistQuerySort? = null,
+    @SerialName("wholeList")
+    val wholeList: kotlin.Boolean? = null,
+)
+
+@Serializable
+data class PlaylistSongsQuery(
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("limit")
+    val limit: kotlin.Long? = null,
+    @SerialName("offset")
+    val offset: kotlin.Long? = null,
+    @SerialName("wholeList")
+    val wholeList: kotlin.Boolean? = null,
+)
+
+@Serializable
+data class PlaylistUpdate(
+    @SerialName("comment")
+    val comment: kotlin.String? = null,
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("isPublic")
+    val isPublic: kotlin.Boolean? = null,
+    @SerialName("name")
+    val rpcName: kotlin.String? = null,
+    @SerialName("songIdsToAdd")
+    val songIdsToAdd: kotlin.collections.List<kotlin.String>? = null,
+    @SerialName("songIndexesToRemove")
+    val songIndexesToRemove: kotlin.collections.List<kotlin.Long>? = null,
+)
+
+@Serializable
 data class QueueSongReplayGain(
     @SerialName("albumGain")
     val albumGain: kotlin.Double? = null,
@@ -212,12 +1057,874 @@ sealed interface QueueSourceId {
 }
 
 @Serializable
+data class SearchOptions(
+    @SerialName("albumCount")
+    val albumCount: kotlin.Long? = null,
+    @SerialName("albumOffset")
+    val albumOffset: kotlin.Long? = null,
+    @SerialName("artistCount")
+    val artistCount: kotlin.Long? = null,
+    @SerialName("artistOffset")
+    val artistOffset: kotlin.Long? = null,
+    @SerialName("query")
+    val query: kotlin.String,
+    @SerialName("songCount")
+    val songCount: kotlin.Long? = null,
+    @SerialName("songOffset")
+    val songOffset: kotlin.Long? = null,
+)
+
+@Serializable
+enum class SessionAccountAuthType {
+    @SerialName("password")
+    Password,
+    @SerialName("token")
+    Token,
+}
+
+@Serializable
+data class SubsonicServerInfo(
+    @SerialName("openSubsonic")
+    val openSubsonic: kotlin.Boolean,
+    @SerialName("protocolVersion")
+    val protocolVersion: kotlin.String,
+    @SerialName("serverType")
+    val serverType: kotlin.String,
+)
+
+@Serializable
+data class SessionAccount(
+    @SerialName("account")
+    val account: github.realtvop.aonsoku.sdk.generated.AccountScope,
+    @SerialName("activeUrl")
+    val activeUrl: kotlin.String,
+    @SerialName("authType")
+    val authType: github.realtvop.aonsoku.sdk.generated.SessionAccountAuthType,
+    @SerialName("fallbackUrl")
+    val fallbackUrl: kotlin.String?,
+    @SerialName("server")
+    val server: github.realtvop.aonsoku.sdk.generated.SubsonicServerInfo,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SessionState {
+    @Serializable
+    @SerialName("signedOut")
+    data object SignedOut : SessionState
+    @Serializable
+    @SerialName("signedIn")
+    data class SignedIn(
+        @SerialName("session")
+        val session: github.realtvop.aonsoku.sdk.generated.SessionAccount,
+    ) : SessionState
+    @Serializable
+    @SerialName("pendingSwitch")
+    data class PendingSwitch(
+        @SerialName("pendingAccountSwitch")
+        val pendingAccountSwitch: github.realtvop.aonsoku.sdk.generated.PendingAccountSwitch,
+    ) : SessionState
+}
+
+@Serializable
+data class SignInInput(
+    @SerialName("fallbackUrl")
+    val fallbackUrl: kotlin.String? = null,
+    @SerialName("password")
+    val password: kotlin.String,
+    @SerialName("primaryServerUrl")
+    val primaryServerUrl: kotlin.String,
+    @SerialName("username")
+    val username: kotlin.String,
+)
+
+@Serializable
+enum class SongQuerySort {
+    @SerialName("album")
+    Album,
+    @SerialName("albumOrder")
+    AlbumOrder,
+    @SerialName("artist")
+    Artist,
+    @SerialName("duration")
+    Duration,
+    @SerialName("genre")
+    Genre,
+    @SerialName("lastAdded")
+    LastAdded,
+    @SerialName("playCount")
+    PlayCount,
+    @SerialName("starred")
+    Starred,
+    @SerialName("title")
+    Title,
+}
+
+@Serializable
+data class SongQuery(
+    @SerialName("albumId")
+    val albumId: kotlin.String? = null,
+    @SerialName("artistId")
+    val artistId: kotlin.String? = null,
+    @SerialName("ascending")
+    val ascending: kotlin.Boolean? = null,
+    @SerialName("favoritesOnly")
+    val favoritesOnly: kotlin.Boolean? = null,
+    @SerialName("genre")
+    val genre: kotlin.String? = null,
+    @SerialName("limit")
+    val limit: kotlin.Long? = null,
+    @SerialName("offset")
+    val offset: kotlin.Long? = null,
+    @SerialName("search")
+    val search: kotlin.String? = null,
+    @SerialName("sort")
+    val sort: github.realtvop.aonsoku.sdk.generated.SongQuerySort? = null,
+    @SerialName("wholeList")
+    val wholeList: kotlin.Boolean? = null,
+)
+
+@Serializable
+data class StarTarget(
+    @SerialName("albumIds")
+    val albumIds: kotlin.collections.List<kotlin.String>? = null,
+    @SerialName("artistIds")
+    val artistIds: kotlin.collections.List<kotlin.String>? = null,
+    @SerialName("songIds")
+    val songIds: kotlin.collections.List<kotlin.String>? = null,
+)
+
+@Serializable
+data class SubsonicAlbum(
+    @SerialName("artist")
+    val artist: kotlin.String,
+    @SerialName("artistId")
+    val artistId: kotlin.String?,
+    @SerialName("coverArt")
+    val coverArt: kotlin.String?,
+    @SerialName("created")
+    val created: kotlin.String?,
+    @SerialName("duration")
+    val duration: kotlin.Long,
+    @SerialName("genre")
+    val genre: kotlin.String?,
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("name")
+    val rpcName: kotlin.String,
+    @SerialName("playCount")
+    val playCount: kotlin.Long?,
+    @SerialName("played")
+    val played: kotlin.String?,
+    @SerialName("songCount")
+    val songCount: kotlin.Long,
+    @SerialName("starred")
+    val starred: kotlin.String?,
+    @SerialName("year")
+    val year: kotlin.Long?,
+)
+
+@Serializable
+data class SubsonicSong(
+    @SerialName("album")
+    val album: kotlin.String,
+    @SerialName("albumId")
+    val albumId: kotlin.String?,
+    @SerialName("artist")
+    val artist: kotlin.String,
+    @SerialName("artistId")
+    val artistId: kotlin.String?,
+    @SerialName("bitRate")
+    val bitRate: kotlin.Long?,
+    @SerialName("bpm")
+    val bpm: kotlin.Long? = null,
+    @SerialName("comment")
+    val comment: kotlin.String? = null,
+    @SerialName("contentType")
+    val contentType: kotlin.String?,
+    @SerialName("coverArt")
+    val coverArt: kotlin.String?,
+    @SerialName("created")
+    val created: kotlin.String?,
+    @SerialName("discNumber")
+    val discNumber: kotlin.Long?,
+    @SerialName("duration")
+    val duration: kotlin.Long,
+    @SerialName("genre")
+    val genre: kotlin.String?,
+    @SerialName("genresJson")
+    val genresJson: kotlin.String? = null,
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("mediaType")
+    val mediaType: kotlin.String? = null,
+    @SerialName("musicBrainzId")
+    val musicBrainzId: kotlin.String? = null,
+    @SerialName("parent")
+    val parent: kotlin.String? = null,
+    @SerialName("path")
+    val path: kotlin.String?,
+    @SerialName("playCount")
+    val playCount: kotlin.Long?,
+    @SerialName("played")
+    val played: kotlin.String?,
+    @SerialName("playedAt")
+    val playedAt: kotlin.Long? = null,
+    @SerialName("replayGainJson")
+    val replayGainJson: kotlin.String? = null,
+    @SerialName("size")
+    val size: kotlin.Long?,
+    @SerialName("sortName")
+    val sortName: kotlin.String? = null,
+    @SerialName("starred")
+    val starred: kotlin.String?,
+    @SerialName("suffix")
+    val suffix: kotlin.String?,
+    @SerialName("title")
+    val title: kotlin.String,
+    @SerialName("track")
+    val track: kotlin.Long?,
+    @SerialName("year")
+    val year: kotlin.Long?,
+)
+
+@Serializable
+data class SubsonicAlbumDetail(
+    @SerialName("album")
+    val album: github.realtvop.aonsoku.sdk.generated.SubsonicAlbum,
+    @SerialName("songs")
+    val songs: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.SubsonicSong>,
+)
+
+@Serializable
+data class SubsonicArtist(
+    @SerialName("albumCount")
+    val albumCount: kotlin.Long,
+    @SerialName("artistImageUrl")
+    val artistImageUrl: kotlin.String?,
+    @SerialName("coverArt")
+    val coverArt: kotlin.String?,
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("musicBrainzId")
+    val musicBrainzId: kotlin.String? = null,
+    @SerialName("name")
+    val rpcName: kotlin.String,
+    @SerialName("sortName")
+    val sortName: kotlin.String? = null,
+    @SerialName("starred")
+    val starred: kotlin.String?,
+)
+
+@Serializable
+data class SubsonicArtistDetail(
+    @SerialName("albums")
+    val albums: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.SubsonicAlbum>,
+    @SerialName("artist")
+    val artist: github.realtvop.aonsoku.sdk.generated.SubsonicArtist,
+)
+
+@Serializable
 data class SubsonicLyricsParams(
     @SerialName("baseUrl")
     val baseUrl: kotlin.String,
     @SerialName("query")
     val query: kotlin.collections.Map<kotlin.String, kotlin.String>,
 )
+
+@Serializable
+data class SubsonicPlaylist(
+    @SerialName("changed")
+    val changed: kotlin.String?,
+    @SerialName("comment")
+    val comment: kotlin.String?,
+    @SerialName("coverArt")
+    val coverArt: kotlin.String?,
+    @SerialName("created")
+    val created: kotlin.String?,
+    @SerialName("duration")
+    val duration: kotlin.Long,
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("isPublic")
+    val isPublic: kotlin.Boolean?,
+    @SerialName("name")
+    val rpcName: kotlin.String,
+    @SerialName("owner")
+    val owner: kotlin.String?,
+    @SerialName("songCount")
+    val songCount: kotlin.Long,
+    @SerialName("starred")
+    val starred: kotlin.String?,
+)
+
+@Serializable
+data class SubsonicPlaylistDetail(
+    @SerialName("playlist")
+    val playlist: github.realtvop.aonsoku.sdk.generated.SubsonicPlaylist,
+    @SerialName("songs")
+    val songs: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.SubsonicSong>,
+)
+
+@Serializable
+data class SubsonicSearchResult(
+    @SerialName("albums")
+    val albums: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.SubsonicAlbum>,
+    @SerialName("artists")
+    val artists: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.SubsonicArtist>,
+    @SerialName("songs")
+    val songs: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.SubsonicSong>,
+)
+
+@Serializable
+enum class SyncProgressPhase {
+    @SerialName("albums")
+    Albums,
+    @SerialName("artists")
+    Artists,
+    @SerialName("cancelled")
+    Cancelled,
+    @SerialName("done")
+    Done,
+    @SerialName("favorites")
+    Favorites,
+    @SerialName("genres")
+    Genres,
+    @SerialName("idle")
+    Idle,
+    @SerialName("playlists")
+    Playlists,
+    @SerialName("songs")
+    Songs,
+}
+
+@Serializable
+enum class SyncProgressTier {
+    @SerialName("t1")
+    T1,
+    @SerialName("t2")
+    T2,
+    @SerialName("t3")
+    T3,
+}
+
+@Serializable
+data class SyncProgress(
+    @SerialName("isSyncing")
+    val isSyncing: kotlin.Boolean,
+    @SerialName("phase")
+    val phase: github.realtvop.aonsoku.sdk.generated.SyncProgressPhase,
+    @SerialName("processedItems")
+    val processedItems: kotlin.Long,
+    @SerialName("progress")
+    val progress: kotlin.Long,
+    @SerialName("tier")
+    val tier: github.realtvop.aonsoku.sdk.generated.SyncProgressTier?,
+    @SerialName("totalItems")
+    val totalItems: kotlin.Long,
+)
+
+@Serializable
+data class CoordinationAcknowledgeCommandPayload(
+    @SerialName("messageId")
+    val messageId: kotlin.String,
+    @SerialName("succeeded")
+    val succeeded: kotlin.Boolean,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationAcknowledgeCommandError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationAcknowledgeCommandError
+}
+
+@Serializable
+data class CoordinationCancelHandoffPayload(
+    @SerialName("transactionId")
+    val transactionId: kotlin.String?,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationCancelHandoffError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationCancelHandoffError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationConnectError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationConnectError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationDisconnectError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationDisconnectError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationGetStateError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationGetStateError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationPublishSnapshotError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationPublishSnapshotError
+}
+
+@Serializable
+data class CoordinationRelinquishPayload(
+    @SerialName("snapshot")
+    val snapshot: github.realtvop.aonsoku.sdk.generated.PlaybackSnapshot,
+    @SerialName("transactionId")
+    val transactionId: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationRelinquishError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationRelinquishError
+}
+
+@Serializable
+data class CoordinationRequestHandoffPayload(
+    @SerialName("expectedGeneration")
+    val expectedGeneration: kotlin.Long,
+    @SerialName("expectedSnapshotRevision")
+    val expectedSnapshotRevision: kotlin.Long,
+    @SerialName("sourceDeviceId")
+    val sourceDeviceId: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationRequestHandoffError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationRequestHandoffError
+}
+
+@Serializable
+data class CoordinationSendCommandPayload(
+    @SerialName("command")
+    val command: github.realtvop.aonsoku.sdk.generated.RemoteCommand,
+    @SerialName("expectedGeneration")
+    val expectedGeneration: kotlin.Long,
+    @SerialName("targetDeviceId")
+    val targetDeviceId: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationSendCommandError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationSendCommandError
+}
+
+@Serializable
+data class CoordinationTargetReadyPayload(
+    @SerialName("transactionId")
+    val transactionId: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationTargetReadyError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationTargetReadyError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationWatchEventsError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationWatchEventsError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationWatchStateError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationWatchStateError
+}
+
+@Serializable
+enum class LibraryCreatePlaylistErrorLibraryErrorKind {
+    @SerialName("readOnlyPlaylist")
+    ReadOnlyPlaylist,
+    @SerialName("storage")
+    Storage,
+}
+
+@Serializable
+enum class LibraryCreatePlaylistErrorSubsonicErrorKind {
+    @SerialName("authentication")
+    Authentication,
+    @SerialName("connection")
+    Connection,
+    @SerialName("http")
+    Http,
+    @SerialName("invalidRequest")
+    InvalidRequest,
+    @SerialName("invalidResponse")
+    InvalidResponse,
+    @SerialName("network")
+    Network,
+    @SerialName("notSignedIn")
+    NotSignedIn,
+    @SerialName("protocol")
+    Protocol,
+    @SerialName("server")
+    Server,
+    @SerialName("storage")
+    Storage,
+    @SerialName("timeout")
+    Timeout,
+    @SerialName("transport")
+    Transport,
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryCreatePlaylistError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+    ) : LibraryCreatePlaylistError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryCreatePlaylistError
+}
+
+@Serializable
+data class LibraryDeletePlaylistPayload(
+    @SerialName("id")
+    val id: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryDeletePlaylistError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+    ) : LibraryDeletePlaylistError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryDeletePlaylistError
+}
+
+@Serializable
+data class LibraryGetHomePayload(
+    @SerialName("manual")
+    val manual: kotlin.Boolean? = null,
+    @SerialName("offline")
+    val offline: kotlin.Boolean? = null,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryGetHomeError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+    ) : LibraryGetHomeError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryGetHomeError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryQueryAlbumsError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+    ) : LibraryQueryAlbumsError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryQueryAlbumsError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryQueryArtistsError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+    ) : LibraryQueryArtistsError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryQueryArtistsError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryQueryGenresError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+    ) : LibraryQueryGenresError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryQueryGenresError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryQueryPlaylistSongsError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+    ) : LibraryQueryPlaylistSongsError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryQueryPlaylistSongsError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryQueryPlaylistsError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+    ) : LibraryQueryPlaylistsError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryQueryPlaylistsError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryQuerySongsError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+    ) : LibraryQuerySongsError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryQuerySongsError
+}
+
+@Serializable
+enum class LibraryRefreshHomeSectionPayloadSection {
+    @SerialName("explore")
+    Explore,
+    @SerialName("mostPlayed")
+    MostPlayed,
+    @SerialName("recentlyAdded")
+    RecentlyAdded,
+    @SerialName("recentlyPlayed")
+    RecentlyPlayed,
+}
+
+@Serializable
+data class LibraryRefreshHomeSectionPayload(
+    @SerialName("offline")
+    val offline: kotlin.Boolean? = null,
+    @SerialName("section")
+    val section: github.realtvop.aonsoku.sdk.generated.LibraryRefreshHomeSectionPayloadSection,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryRefreshHomeSectionError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+    ) : LibraryRefreshHomeSectionError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryRefreshHomeSectionError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibrarySearchError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+    ) : LibrarySearchError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibrarySearchError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryUpdatePlaylistError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+    ) : LibraryUpdatePlaylistError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryUpdatePlaylistError
+}
 
 @Serializable
 data class LyricsLoadPayload(
@@ -762,6 +2469,561 @@ sealed interface QueueUpdateContextQueueError {
     ) : QueueUpdateContextQueueError
 }
 
+@Serializable
+enum class SessionResolveAccountSwitchPayloadDecision {
+    @SerialName("cancel")
+    Cancel,
+    @SerialName("erase")
+    Erase,
+    @SerialName("keep")
+    Keep,
+}
+
+@Serializable
+data class SessionResolveAccountSwitchPayload(
+    @SerialName("decision")
+    val decision: github.realtvop.aonsoku.sdk.generated.SessionResolveAccountSwitchPayloadDecision,
+)
+
+@Serializable
+enum class SessionResolveAccountSwitchErrorSessionErrorKind {
+    @SerialName("accountDataEraseFailed")
+    AccountDataEraseFailed,
+    @SerialName("decisionPending")
+    DecisionPending,
+    @SerialName("invalidAccount")
+    InvalidAccount,
+    @SerialName("invalidServerUrl")
+    InvalidServerUrl,
+    @SerialName("libraryBelongsToAnotherAccount")
+    LibraryBelongsToAnotherAccount,
+    @SerialName("notSignedIn")
+    NotSignedIn,
+    @SerialName("storage")
+    Storage,
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SessionResolveAccountSwitchError {
+    @Serializable
+    @SerialName("SessionError")
+    data class SessionError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionResolveAccountSwitchErrorSessionErrorKind,
+    ) : SessionResolveAccountSwitchError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SessionSignInError {
+    @Serializable
+    @SerialName("SessionError")
+    data class SessionError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionResolveAccountSwitchErrorSessionErrorKind,
+    ) : SessionSignInError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SessionSignInError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SessionSignOutError {
+    @Serializable
+    @SerialName("SessionError")
+    data class SessionError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionResolveAccountSwitchErrorSessionErrorKind,
+    ) : SessionSignOutError
+}
+
+@Serializable
+data class SessionUpdateFallbackUrlPayload(
+    @SerialName("fallbackUrl")
+    val fallbackUrl: kotlin.String?,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SessionUpdateFallbackUrlError {
+    @Serializable
+    @SerialName("SessionError")
+    data class SessionError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionResolveAccountSwitchErrorSessionErrorKind,
+    ) : SessionUpdateFallbackUrlError
+}
+
+@Serializable
+data class SubsonicGetAlbumPayload(
+    @SerialName("id")
+    val id: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SubsonicGetAlbumError {
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SubsonicGetAlbumError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SubsonicGetAlbumListError {
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SubsonicGetAlbumListError
+}
+
+@Serializable
+data class SubsonicGetArtistPayload(
+    @SerialName("id")
+    val id: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SubsonicGetArtistError {
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SubsonicGetArtistError
+}
+
+@Serializable
+data class SubsonicGetPlaylistPayload(
+    @SerialName("id")
+    val id: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SubsonicGetPlaylistError {
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SubsonicGetPlaylistError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SubsonicPingError {
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SubsonicPingError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SubsonicSearch3Error {
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SubsonicSearch3Error
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SubsonicStarError {
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SubsonicStarError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SubsonicUnstarError {
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SubsonicUnstarError
+}
+
+@Serializable
+enum class SyncRunPayloadMode {
+    @SerialName("full")
+    Full,
+    @SerialName("incremental")
+    Incremental,
+}
+
+@Serializable
+data class SyncRunPayload(
+    @SerialName("mode")
+    val mode: github.realtvop.aonsoku.sdk.generated.SyncRunPayloadMode,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SyncRunError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+    ) : SyncRunError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SyncRunError
+}
+
+
+@Serializable(with = CoordinationAcknowledgeCommandErrorException.Serializer::class)
+class CoordinationAcknowledgeCommandErrorException(val error: CoordinationAcknowledgeCommandError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationAcknowledgeCommandErrorException> {
+        private val delegate = CoordinationAcknowledgeCommandError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationAcknowledgeCommandErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationAcknowledgeCommandErrorException =
+            CoordinationAcknowledgeCommandErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationCancelHandoffErrorException.Serializer::class)
+class CoordinationCancelHandoffErrorException(val error: CoordinationCancelHandoffError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationCancelHandoffErrorException> {
+        private val delegate = CoordinationCancelHandoffError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationCancelHandoffErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationCancelHandoffErrorException =
+            CoordinationCancelHandoffErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationConnectErrorException.Serializer::class)
+class CoordinationConnectErrorException(val error: CoordinationConnectError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationConnectErrorException> {
+        private val delegate = CoordinationConnectError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationConnectErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationConnectErrorException =
+            CoordinationConnectErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationDisconnectErrorException.Serializer::class)
+class CoordinationDisconnectErrorException(val error: CoordinationDisconnectError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationDisconnectErrorException> {
+        private val delegate = CoordinationDisconnectError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationDisconnectErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationDisconnectErrorException =
+            CoordinationDisconnectErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationGetStateErrorException.Serializer::class)
+class CoordinationGetStateErrorException(val error: CoordinationGetStateError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationGetStateErrorException> {
+        private val delegate = CoordinationGetStateError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationGetStateErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationGetStateErrorException =
+            CoordinationGetStateErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationPublishSnapshotErrorException.Serializer::class)
+class CoordinationPublishSnapshotErrorException(val error: CoordinationPublishSnapshotError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationPublishSnapshotErrorException> {
+        private val delegate = CoordinationPublishSnapshotError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationPublishSnapshotErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationPublishSnapshotErrorException =
+            CoordinationPublishSnapshotErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationRelinquishErrorException.Serializer::class)
+class CoordinationRelinquishErrorException(val error: CoordinationRelinquishError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationRelinquishErrorException> {
+        private val delegate = CoordinationRelinquishError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationRelinquishErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationRelinquishErrorException =
+            CoordinationRelinquishErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationRequestHandoffErrorException.Serializer::class)
+class CoordinationRequestHandoffErrorException(val error: CoordinationRequestHandoffError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationRequestHandoffErrorException> {
+        private val delegate = CoordinationRequestHandoffError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationRequestHandoffErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationRequestHandoffErrorException =
+            CoordinationRequestHandoffErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationSendCommandErrorException.Serializer::class)
+class CoordinationSendCommandErrorException(val error: CoordinationSendCommandError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationSendCommandErrorException> {
+        private val delegate = CoordinationSendCommandError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationSendCommandErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationSendCommandErrorException =
+            CoordinationSendCommandErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationTargetReadyErrorException.Serializer::class)
+class CoordinationTargetReadyErrorException(val error: CoordinationTargetReadyError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationTargetReadyErrorException> {
+        private val delegate = CoordinationTargetReadyError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationTargetReadyErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationTargetReadyErrorException =
+            CoordinationTargetReadyErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationWatchEventsErrorException.Serializer::class)
+class CoordinationWatchEventsErrorException(val error: CoordinationWatchEventsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationWatchEventsErrorException> {
+        private val delegate = CoordinationWatchEventsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationWatchEventsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationWatchEventsErrorException =
+            CoordinationWatchEventsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationWatchStateErrorException.Serializer::class)
+class CoordinationWatchStateErrorException(val error: CoordinationWatchStateError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationWatchStateErrorException> {
+        private val delegate = CoordinationWatchStateError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationWatchStateErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationWatchStateErrorException =
+            CoordinationWatchStateErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibraryCreatePlaylistErrorException.Serializer::class)
+class LibraryCreatePlaylistErrorException(val error: LibraryCreatePlaylistError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryCreatePlaylistErrorException> {
+        private val delegate = LibraryCreatePlaylistError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryCreatePlaylistErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryCreatePlaylistErrorException =
+            LibraryCreatePlaylistErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibraryDeletePlaylistErrorException.Serializer::class)
+class LibraryDeletePlaylistErrorException(val error: LibraryDeletePlaylistError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryDeletePlaylistErrorException> {
+        private val delegate = LibraryDeletePlaylistError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryDeletePlaylistErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryDeletePlaylistErrorException =
+            LibraryDeletePlaylistErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibraryGetHomeErrorException.Serializer::class)
+class LibraryGetHomeErrorException(val error: LibraryGetHomeError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryGetHomeErrorException> {
+        private val delegate = LibraryGetHomeError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryGetHomeErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryGetHomeErrorException =
+            LibraryGetHomeErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibraryQueryAlbumsErrorException.Serializer::class)
+class LibraryQueryAlbumsErrorException(val error: LibraryQueryAlbumsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryQueryAlbumsErrorException> {
+        private val delegate = LibraryQueryAlbumsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryQueryAlbumsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryQueryAlbumsErrorException =
+            LibraryQueryAlbumsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibraryQueryArtistsErrorException.Serializer::class)
+class LibraryQueryArtistsErrorException(val error: LibraryQueryArtistsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryQueryArtistsErrorException> {
+        private val delegate = LibraryQueryArtistsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryQueryArtistsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryQueryArtistsErrorException =
+            LibraryQueryArtistsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibraryQueryGenresErrorException.Serializer::class)
+class LibraryQueryGenresErrorException(val error: LibraryQueryGenresError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryQueryGenresErrorException> {
+        private val delegate = LibraryQueryGenresError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryQueryGenresErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryQueryGenresErrorException =
+            LibraryQueryGenresErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibraryQueryPlaylistSongsErrorException.Serializer::class)
+class LibraryQueryPlaylistSongsErrorException(val error: LibraryQueryPlaylistSongsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryQueryPlaylistSongsErrorException> {
+        private val delegate = LibraryQueryPlaylistSongsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryQueryPlaylistSongsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryQueryPlaylistSongsErrorException =
+            LibraryQueryPlaylistSongsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibraryQueryPlaylistsErrorException.Serializer::class)
+class LibraryQueryPlaylistsErrorException(val error: LibraryQueryPlaylistsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryQueryPlaylistsErrorException> {
+        private val delegate = LibraryQueryPlaylistsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryQueryPlaylistsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryQueryPlaylistsErrorException =
+            LibraryQueryPlaylistsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibraryQuerySongsErrorException.Serializer::class)
+class LibraryQuerySongsErrorException(val error: LibraryQuerySongsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryQuerySongsErrorException> {
+        private val delegate = LibraryQuerySongsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryQuerySongsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryQuerySongsErrorException =
+            LibraryQuerySongsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibraryRefreshHomeSectionErrorException.Serializer::class)
+class LibraryRefreshHomeSectionErrorException(val error: LibraryRefreshHomeSectionError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryRefreshHomeSectionErrorException> {
+        private val delegate = LibraryRefreshHomeSectionError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryRefreshHomeSectionErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryRefreshHomeSectionErrorException =
+            LibraryRefreshHomeSectionErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibrarySearchErrorException.Serializer::class)
+class LibrarySearchErrorException(val error: LibrarySearchError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibrarySearchErrorException> {
+        private val delegate = LibrarySearchError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibrarySearchErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibrarySearchErrorException =
+            LibrarySearchErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibraryUpdatePlaylistErrorException.Serializer::class)
+class LibraryUpdatePlaylistErrorException(val error: LibraryUpdatePlaylistError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryUpdatePlaylistErrorException> {
+        private val delegate = LibraryUpdatePlaylistError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryUpdatePlaylistErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryUpdatePlaylistErrorException =
+            LibraryUpdatePlaylistErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
 
 @Serializable(with = LyricsLoadErrorException.Serializer::class)
 class LyricsLoadErrorException(val error: LyricsLoadError) : RuntimeException(error.toString()) {
@@ -976,5 +3238,161 @@ class QueueUpdateContextQueueErrorException(val error: QueueUpdateContextQueueEr
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): QueueUpdateContextQueueErrorException =
             QueueUpdateContextQueueErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SessionResolveAccountSwitchErrorException.Serializer::class)
+class SessionResolveAccountSwitchErrorException(val error: SessionResolveAccountSwitchError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SessionResolveAccountSwitchErrorException> {
+        private val delegate = SessionResolveAccountSwitchError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SessionResolveAccountSwitchErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SessionResolveAccountSwitchErrorException =
+            SessionResolveAccountSwitchErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SessionSignInErrorException.Serializer::class)
+class SessionSignInErrorException(val error: SessionSignInError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SessionSignInErrorException> {
+        private val delegate = SessionSignInError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SessionSignInErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SessionSignInErrorException =
+            SessionSignInErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SessionSignOutErrorException.Serializer::class)
+class SessionSignOutErrorException(val error: SessionSignOutError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SessionSignOutErrorException> {
+        private val delegate = SessionSignOutError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SessionSignOutErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SessionSignOutErrorException =
+            SessionSignOutErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SessionUpdateFallbackUrlErrorException.Serializer::class)
+class SessionUpdateFallbackUrlErrorException(val error: SessionUpdateFallbackUrlError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SessionUpdateFallbackUrlErrorException> {
+        private val delegate = SessionUpdateFallbackUrlError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SessionUpdateFallbackUrlErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SessionUpdateFallbackUrlErrorException =
+            SessionUpdateFallbackUrlErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SubsonicGetAlbumErrorException.Serializer::class)
+class SubsonicGetAlbumErrorException(val error: SubsonicGetAlbumError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SubsonicGetAlbumErrorException> {
+        private val delegate = SubsonicGetAlbumError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SubsonicGetAlbumErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SubsonicGetAlbumErrorException =
+            SubsonicGetAlbumErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SubsonicGetAlbumListErrorException.Serializer::class)
+class SubsonicGetAlbumListErrorException(val error: SubsonicGetAlbumListError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SubsonicGetAlbumListErrorException> {
+        private val delegate = SubsonicGetAlbumListError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SubsonicGetAlbumListErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SubsonicGetAlbumListErrorException =
+            SubsonicGetAlbumListErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SubsonicGetArtistErrorException.Serializer::class)
+class SubsonicGetArtistErrorException(val error: SubsonicGetArtistError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SubsonicGetArtistErrorException> {
+        private val delegate = SubsonicGetArtistError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SubsonicGetArtistErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SubsonicGetArtistErrorException =
+            SubsonicGetArtistErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SubsonicGetPlaylistErrorException.Serializer::class)
+class SubsonicGetPlaylistErrorException(val error: SubsonicGetPlaylistError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SubsonicGetPlaylistErrorException> {
+        private val delegate = SubsonicGetPlaylistError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SubsonicGetPlaylistErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SubsonicGetPlaylistErrorException =
+            SubsonicGetPlaylistErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SubsonicPingErrorException.Serializer::class)
+class SubsonicPingErrorException(val error: SubsonicPingError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SubsonicPingErrorException> {
+        private val delegate = SubsonicPingError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SubsonicPingErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SubsonicPingErrorException =
+            SubsonicPingErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SubsonicSearch3ErrorException.Serializer::class)
+class SubsonicSearch3ErrorException(val error: SubsonicSearch3Error) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SubsonicSearch3ErrorException> {
+        private val delegate = SubsonicSearch3Error.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SubsonicSearch3ErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SubsonicSearch3ErrorException =
+            SubsonicSearch3ErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SubsonicStarErrorException.Serializer::class)
+class SubsonicStarErrorException(val error: SubsonicStarError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SubsonicStarErrorException> {
+        private val delegate = SubsonicStarError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SubsonicStarErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SubsonicStarErrorException =
+            SubsonicStarErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SubsonicUnstarErrorException.Serializer::class)
+class SubsonicUnstarErrorException(val error: SubsonicUnstarError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SubsonicUnstarErrorException> {
+        private val delegate = SubsonicUnstarError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SubsonicUnstarErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SubsonicUnstarErrorException =
+            SubsonicUnstarErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SyncRunErrorException.Serializer::class)
+class SyncRunErrorException(val error: SyncRunError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SyncRunErrorException> {
+        private val delegate = SyncRunError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SyncRunErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SyncRunErrorException =
+            SyncRunErrorException(decoder.decodeSerializableValue(delegate))
     }
 }

@@ -14,6 +14,25 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonClassDiscriminator
 
 @Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostDownloadEvent {
+    @Serializable
+    @SerialName("progress")
+    data class Progress(
+        @SerialName("bytesReceived")
+        val bytesReceived: kotlin.Long,
+        @SerialName("totalBytes")
+        val totalBytes: kotlin.Long?,
+    ) : HostDownloadEvent
+    @Serializable
+    @SerialName("completed")
+    data class Completed(
+        @SerialName("path")
+        val path: kotlin.String,
+    ) : HostDownloadEvent
+}
+
+@Serializable
 data class HostHttpRequest(
     @SerialName("body")
     val body: kotlin.String?,
@@ -28,6 +47,28 @@ data class HostHttpRequest(
 )
 
 @Serializable
+data class HostDownloadRequest(
+    @SerialName("destPath")
+    val destPath: kotlin.String,
+    @SerialName("request")
+    val request: github.realtvop.aonsoku.sdk.generated.HostHttpRequest,
+)
+
+@Serializable
+enum class HostErrorKind {
+    @SerialName("cancelled")
+    Cancelled,
+    @SerialName("connection")
+    Connection,
+    @SerialName("network")
+    Network,
+    @SerialName("other")
+    Other,
+    @SerialName("timeout")
+    Timeout,
+}
+
+@Serializable
 data class HostHttpResponse(
     @SerialName("body")
     val body: kotlin.String,
@@ -39,13 +80,262 @@ data class HostHttpResponse(
 
 @Serializable
 @JsonClassDiscriminator("_tag")
+sealed interface HostWebSocketEvent {
+    @Serializable
+    @SerialName("open")
+    data class Open(
+        @SerialName("connectionId")
+        val connectionId: kotlin.String,
+    ) : HostWebSocketEvent
+    @Serializable
+    @SerialName("message")
+    data class Message(
+        @SerialName("payload")
+        val payload: kotlin.String,
+    ) : HostWebSocketEvent
+    @Serializable
+    @SerialName("closed")
+    data class Closed(
+        @SerialName("code")
+        val code: kotlin.Long,
+        @SerialName("reason")
+        val reason: kotlin.String,
+    ) : HostWebSocketEvent
+    @Serializable
+    @SerialName("error")
+    data class Error(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostWebSocketEvent
+}
+
+@Serializable
+data class HostWebSocketRequest(
+    @SerialName("headers")
+    val headers: kotlin.collections.Map<kotlin.String, kotlin.String>,
+    @SerialName("url")
+    val url: kotlin.String,
+)
+
+@Serializable
+data class SqlExecuteResult(
+    @SerialName("lastInsertRowId")
+    val lastInsertRowId: kotlin.Long?,
+    @SerialName("rowsAffected")
+    val rowsAffected: kotlin.Long,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SqlValue {
+    @Serializable
+    @SerialName("null")
+    data object Null : SqlValue
+    @Serializable
+    @SerialName("int")
+    data class Int(
+        @SerialName("value")
+        val value: kotlin.Long,
+    ) : SqlValue
+    @Serializable
+    @SerialName("real")
+    data class Real(
+        @SerialName("value")
+        val value: kotlin.Double,
+    ) : SqlValue
+    @Serializable
+    @SerialName("text")
+    data class Text(
+        @SerialName("value")
+        val value: kotlin.String,
+    ) : SqlValue
+    @Serializable
+    @SerialName("blobBase64")
+    data class BlobBase64(
+        @SerialName("value")
+        val value: kotlin.String,
+    ) : SqlValue
+}
+
+@Serializable
+data class SqlQueryResult(
+    @SerialName("columns")
+    val columns: kotlin.collections.List<kotlin.String>,
+    @SerialName("rows")
+    val rows: kotlin.collections.List<kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.SqlValue>>,
+)
+
+@Serializable
+data class SqlStatement(
+    @SerialName("params")
+    val params: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.SqlValue>,
+    @SerialName("sql")
+    val sql: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostDownloadToFileError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostDownloadToFileError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
 sealed interface HostHttpRequestError {
     @Serializable
-    @SerialName("LyricsError")
-    data class LyricsError(
-        @SerialName("message")
-        val message: kotlin.String,
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
     ) : HostHttpRequestError
+}
+
+@Serializable
+data class HostSecureDeletePayload(
+    @SerialName("key")
+    val key: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostSecureDeleteError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostSecureDeleteError
+}
+
+@Serializable
+data class HostSecureGetPayload(
+    @SerialName("key")
+    val key: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostSecureGetError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostSecureGetError
+}
+
+@Serializable
+data class HostSecureSetPayload(
+    @SerialName("key")
+    val key: kotlin.String,
+    @SerialName("value")
+    val value: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostSecureSetError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostSecureSetError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostSqlExecuteError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostSqlExecuteError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostSqlQueryError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostSqlQueryError
+}
+
+@Serializable
+data class HostSqlTransactionPayload(
+    @SerialName("statements")
+    val statements: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.SqlStatement>,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostSqlTransactionError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostSqlTransactionError
+}
+
+@Serializable
+data class HostWsClosePayload(
+    @SerialName("code")
+    val code: kotlin.Long,
+    @SerialName("connectionId")
+    val connectionId: kotlin.String,
+    @SerialName("reason")
+    val reason: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostWsCloseError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostWsCloseError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostWsConnectError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostWsConnectError
+}
+
+@Serializable
+data class HostWsSendPayload(
+    @SerialName("connectionId")
+    val connectionId: kotlin.String,
+    @SerialName("payload")
+    val payload: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostWsSendError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostWsSendError
 }
 
 @Serializable
@@ -222,6 +512,18 @@ sealed interface HostLyricsSaveStructuredError {
 }
 
 
+@Serializable(with = HostDownloadToFileErrorException.Serializer::class)
+class HostDownloadToFileErrorException(val error: HostDownloadToFileError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostDownloadToFileErrorException> {
+        private val delegate = HostDownloadToFileError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostDownloadToFileErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostDownloadToFileErrorException =
+            HostDownloadToFileErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = HostHttpRequestErrorException.Serializer::class)
 class HostHttpRequestErrorException(val error: HostHttpRequestError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<HostHttpRequestErrorException> {
@@ -231,6 +533,114 @@ class HostHttpRequestErrorException(val error: HostHttpRequestError) : RuntimeEx
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): HostHttpRequestErrorException =
             HostHttpRequestErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostSecureDeleteErrorException.Serializer::class)
+class HostSecureDeleteErrorException(val error: HostSecureDeleteError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostSecureDeleteErrorException> {
+        private val delegate = HostSecureDeleteError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostSecureDeleteErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostSecureDeleteErrorException =
+            HostSecureDeleteErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostSecureGetErrorException.Serializer::class)
+class HostSecureGetErrorException(val error: HostSecureGetError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostSecureGetErrorException> {
+        private val delegate = HostSecureGetError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostSecureGetErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostSecureGetErrorException =
+            HostSecureGetErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostSecureSetErrorException.Serializer::class)
+class HostSecureSetErrorException(val error: HostSecureSetError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostSecureSetErrorException> {
+        private val delegate = HostSecureSetError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostSecureSetErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostSecureSetErrorException =
+            HostSecureSetErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostSqlExecuteErrorException.Serializer::class)
+class HostSqlExecuteErrorException(val error: HostSqlExecuteError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostSqlExecuteErrorException> {
+        private val delegate = HostSqlExecuteError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostSqlExecuteErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostSqlExecuteErrorException =
+            HostSqlExecuteErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostSqlQueryErrorException.Serializer::class)
+class HostSqlQueryErrorException(val error: HostSqlQueryError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostSqlQueryErrorException> {
+        private val delegate = HostSqlQueryError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostSqlQueryErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostSqlQueryErrorException =
+            HostSqlQueryErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostSqlTransactionErrorException.Serializer::class)
+class HostSqlTransactionErrorException(val error: HostSqlTransactionError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostSqlTransactionErrorException> {
+        private val delegate = HostSqlTransactionError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostSqlTransactionErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostSqlTransactionErrorException =
+            HostSqlTransactionErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostWsCloseErrorException.Serializer::class)
+class HostWsCloseErrorException(val error: HostWsCloseError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostWsCloseErrorException> {
+        private val delegate = HostWsCloseError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostWsCloseErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostWsCloseErrorException =
+            HostWsCloseErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostWsConnectErrorException.Serializer::class)
+class HostWsConnectErrorException(val error: HostWsConnectError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostWsConnectErrorException> {
+        private val delegate = HostWsConnectError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostWsConnectErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostWsConnectErrorException =
+            HostWsConnectErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = HostWsSendErrorException.Serializer::class)
+class HostWsSendErrorException(val error: HostWsSendError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostWsSendErrorException> {
+        private val delegate = HostWsSendError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostWsSendErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostWsSendErrorException =
+            HostWsSendErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 

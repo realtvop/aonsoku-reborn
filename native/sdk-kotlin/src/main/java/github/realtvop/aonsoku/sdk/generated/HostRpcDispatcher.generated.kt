@@ -9,7 +9,17 @@ import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 
 interface HostService {
+    suspend fun downloadToFile(payload: HostDownloadRequest, emit: suspend (List<HostDownloadEvent>) -> Unit): Unit
     suspend fun httpRequest(payload: HostHttpRequest): HostHttpResponse
+    suspend fun secureDelete(payload: HostSecureDeletePayload): Unit
+    suspend fun secureGet(payload: HostSecureGetPayload): String?
+    suspend fun secureSet(payload: HostSecureSetPayload): Unit
+    suspend fun sqlExecute(payload: SqlStatement): SqlExecuteResult
+    suspend fun sqlQuery(payload: SqlStatement): SqlQueryResult
+    suspend fun sqlTransaction(payload: HostSqlTransactionPayload): List<SqlExecuteResult>
+    suspend fun wsClose(payload: HostWsClosePayload): Unit
+    suspend fun wsConnect(payload: HostWebSocketRequest, emit: suspend (List<HostWebSocketEvent>) -> Unit): Unit
+    suspend fun wsSend(payload: HostWsSendPayload): Unit
 }
 
 interface HostLyricsService {
@@ -28,6 +38,15 @@ object HostRpcDispatcher {
         serviceHostService: HostService,
         serviceHostLyricsService: HostLyricsService,
     ) {
+        server.registerStream(
+            tag = "Host.downloadToFile",
+            payloadSerializer = HostDownloadRequest.serializer(),
+            itemSerializer = HostDownloadEvent.serializer(),
+            errorType = HostDownloadToFileErrorException::class.java,
+            errorSerializer = HostDownloadToFileErrorException.Serializer,
+        ) { payload, emit ->
+            serviceHostService.downloadToFile(payload, emit)
+        }
         server.registerUnary(
             tag = "Host.httpRequest",
             payloadSerializer = HostHttpRequest.serializer(),
@@ -36,6 +55,91 @@ object HostRpcDispatcher {
             errorSerializer = HostHttpRequestErrorException.Serializer,
         ) { payload ->
             serviceHostService.httpRequest(payload)
+        }
+        server.registerUnary(
+            tag = "Host.secureDelete",
+            payloadSerializer = HostSecureDeletePayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorType = HostSecureDeleteErrorException::class.java,
+            errorSerializer = HostSecureDeleteErrorException.Serializer,
+        ) { payload ->
+            serviceHostService.secureDelete(payload)
+            RpcVoid
+        }
+        server.registerUnary(
+            tag = "Host.secureGet",
+            payloadSerializer = HostSecureGetPayload.serializer(),
+            successSerializer = String.serializer().nullable,
+            errorType = HostSecureGetErrorException::class.java,
+            errorSerializer = HostSecureGetErrorException.Serializer,
+        ) { payload ->
+            serviceHostService.secureGet(payload)
+        }
+        server.registerUnary(
+            tag = "Host.secureSet",
+            payloadSerializer = HostSecureSetPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorType = HostSecureSetErrorException::class.java,
+            errorSerializer = HostSecureSetErrorException.Serializer,
+        ) { payload ->
+            serviceHostService.secureSet(payload)
+            RpcVoid
+        }
+        server.registerUnary(
+            tag = "Host.sqlExecute",
+            payloadSerializer = SqlStatement.serializer(),
+            successSerializer = SqlExecuteResult.serializer(),
+            errorType = HostSqlExecuteErrorException::class.java,
+            errorSerializer = HostSqlExecuteErrorException.Serializer,
+        ) { payload ->
+            serviceHostService.sqlExecute(payload)
+        }
+        server.registerUnary(
+            tag = "Host.sqlQuery",
+            payloadSerializer = SqlStatement.serializer(),
+            successSerializer = SqlQueryResult.serializer(),
+            errorType = HostSqlQueryErrorException::class.java,
+            errorSerializer = HostSqlQueryErrorException.Serializer,
+        ) { payload ->
+            serviceHostService.sqlQuery(payload)
+        }
+        server.registerUnary(
+            tag = "Host.sqlTransaction",
+            payloadSerializer = HostSqlTransactionPayload.serializer(),
+            successSerializer = ListSerializer(SqlExecuteResult.serializer()),
+            errorType = HostSqlTransactionErrorException::class.java,
+            errorSerializer = HostSqlTransactionErrorException.Serializer,
+        ) { payload ->
+            serviceHostService.sqlTransaction(payload)
+        }
+        server.registerUnary(
+            tag = "Host.wsClose",
+            payloadSerializer = HostWsClosePayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorType = HostWsCloseErrorException::class.java,
+            errorSerializer = HostWsCloseErrorException.Serializer,
+        ) { payload ->
+            serviceHostService.wsClose(payload)
+            RpcVoid
+        }
+        server.registerStream(
+            tag = "Host.wsConnect",
+            payloadSerializer = HostWebSocketRequest.serializer(),
+            itemSerializer = HostWebSocketEvent.serializer(),
+            errorType = HostWsConnectErrorException::class.java,
+            errorSerializer = HostWsConnectErrorException.Serializer,
+        ) { payload, emit ->
+            serviceHostService.wsConnect(payload, emit)
+        }
+        server.registerUnary(
+            tag = "Host.wsSend",
+            payloadSerializer = HostWsSendPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorType = HostWsSendErrorException::class.java,
+            errorSerializer = HostWsSendErrorException.Serializer,
+        ) { payload ->
+            serviceHostService.wsSend(payload)
+            RpcVoid
         }
         server.registerUnary(
             tag = "HostLyrics.clearSongData",

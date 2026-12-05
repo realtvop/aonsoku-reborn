@@ -108,6 +108,20 @@ describe("@aonsoku/rpc-codegen", () => {
     });
   });
 
+  it("uses the exported model name even when another schema references it first", () => {
+    const Request = Schema.Struct({ body: Schema.String });
+    const Download = Schema.Struct({ request: Request });
+    const ir = validateContract({
+      core: RpcGroup.make(Rpc.make("Request", { payload: Request })),
+      host: {},
+      schemas: { core: { Download, Request } },
+    });
+    expect(ir.core.groups[0].rpcs[0].payload.type).toEqual({
+      kind: "model",
+      name: "Request",
+    });
+  });
+
   it.each([
     [Schema.Date, "Declaration"],
     [Schema.Tuple([Schema.String]), "Arrays"],

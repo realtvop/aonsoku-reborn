@@ -1,10 +1,10 @@
-import { Effect, Layer } from "effect";
+import { Effect, Layer, Semaphore } from "effect";
 import { CoordinationService } from "../coordination/coordination-service.ts";
 import {
   CoordinationRpcHandlers,
   CoordinationRpcs,
 } from "../coordination/rpcs.ts";
-import { layerCoreHostBridge } from "../host/index.ts";
+import { HostError, layerCoreHostBridge } from "../host/index.ts";
 import sessionContract from "../session/contract.ts";
 import { SessionError } from "../session/models.ts";
 import { SessionRpcHandlers } from "../session/rpcs.ts";
@@ -31,17 +31,55 @@ const contract = {
 };
 export default contract;
 
-export const layerLibrary = Layer.merge(
-  HomeCarousel.layer,
-  SyncService.layer,
-).pipe(
-  Layer.provideMerge(LibraryService.layer),
-  Layer.provideMerge(
-    CoreSqlClient.layer.pipe(
-      Layer.tap((context) =>
-        migrateLibrarySchema.pipe(Effect.provide(context)),
-      ),
-    ),
+const layerMigratingSqlClient = Layer.effect(
+  CoreSqlClient,
+  Effect.gen(function* () {
+    const sql = yield* CoreSqlClient;
+    const gate = yield* Semaphore.make(1);
+    let ready = false;
+    const initialize = Effect.suspend(() =>
+      ready
+        ? Effect.void
+        : gate.withPermit(
+            Effect.suspend(() =>
+              ready
+                ? Effect.void
+                : migrateLibrarySchema.pipe(
+                    Effect.provideService(CoreSqlClient, sql),
+                    Effect.mapError((error) =>
+                      error instanceof HostError
+                        ? error
+                        : new HostError({ kind: "other" }),
+                    ),
+                    Effect.tap(() =>
+                      Effect.sync(() => {
+                        ready = true;
+                      }),
+                    ),
+                  ),
+            ),
+          ),
+    );
+    return CoreSqlClient.of({
+      query: (statement, row) =>
+        Effect.andThen(initialize, sql.query(statement, row)),
+      execute: (statement) =>
+        Effect.andThen(initialize, sql.execute(statement)),
+      transaction: (statements) =>
+        Effect.andThen(initialize, sql.transaction(statements)),
+    });
+  }),
+).pipe(Layer.provide(CoreSqlClient.layer));
+
+const withLibraryServices = <E, R>(sql: Layer.Layer<CoreSqlClient, E, R>) =>
+  Layer.merge(HomeCarousel.layer, SyncService.layer).pipe(
+    Layer.provideMerge(LibraryService.layer),
+    Layer.provideMerge(sql),
+  );
+
+export const layerLibrary = withLibraryServices(
+  CoreSqlClient.layer.pipe(
+    Layer.tap((context) => migrateLibrarySchema.pipe(Effect.provide(context))),
   ),
 );
 
@@ -68,7 +106,10 @@ export function layerPhase2Handlers(options: SessionScopeOptions) {
     LibraryRpcHandlers,
     SyncRpcHandlers,
     CoordinationRpcHandlers.pipe(Layer.provide(CoordinationService.layer)),
-  ).pipe(Layer.provide(session), Layer.provide(layerLibrary));
+  ).pipe(
+    Layer.provide(session),
+    Layer.provide(withLibraryServices(layerMigratingSqlClient)),
+  );
 }
 
 export function layerPhase2Core(options: SessionScopeOptions) {

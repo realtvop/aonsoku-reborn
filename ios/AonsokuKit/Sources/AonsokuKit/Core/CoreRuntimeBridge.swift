@@ -27,8 +27,19 @@ public final class CoreRuntimeBridge: Sendable {
 
 /// The opt-in bridge can run pure queue and lyrics parsing without platform ports.
 private struct UnconfiguredCoreHost: CoreRuntimeBridge.HostServices {
+    func downloadToFile(_ payload: HostDownloadRequest, emit: @escaping @Sendable ([HostDownloadEvent]) async throws -> Void) async throws { throw HostDownloadToFileError.hostError(kind: .other) }
+    func secureDelete(_ payload: HostSecureDeletePayload) async throws { throw HostSecureDeleteError.hostError(kind: .other) }
+    func secureGet(_ payload: HostSecureGetPayload) async throws -> String? { nil }
+    func secureSet(_ payload: HostSecureSetPayload) async throws { throw HostSecureSetError.hostError(kind: .other) }
+    func sqlExecute(_ payload: SqlStatement) async throws -> SqlExecuteResult { throw HostSqlExecuteError.hostError(kind: .other) }
+    func sqlQuery(_ payload: SqlStatement) async throws -> SqlQueryResult { throw HostSqlQueryError.hostError(kind: .other) }
+    func sqlTransaction(_ payload: HostSqlTransactionPayload) async throws -> [SqlExecuteResult] { throw HostSqlTransactionError.hostError(kind: .other) }
+    func wsClose(_ payload: HostWsClosePayload) async throws { throw HostWsCloseError.hostError(kind: .other) }
+    func wsConnect(_ payload: HostWebSocketRequest, emit: @escaping @Sendable ([HostWebSocketEvent]) async throws -> Void) async throws { throw HostWsConnectError.hostError(kind: .other) }
+    func wsSend(_ payload: HostWsSendPayload) async throws { throw HostWsSendError.hostError(kind: .other) }
+
     func httpRequest(_ payload: HostHttpRequest) async throws -> HostHttpResponse {
-        throw HostHttpRequestError.lyricsError(message: "Core HTTP is not configured")
+        throw HostHttpRequestError.hostError(kind: .other)
     }
 
     func getCachedText(_ payload: HostLyricsGetCachedTextPayload) async throws -> HostLyricsGetCachedTextSuccess? { nil }

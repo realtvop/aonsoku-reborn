@@ -1,7 +1,7 @@
 var __defProp = Object.defineProperty;
-var __export = (target, all4) => {
-  for (var name in all4)
-    __defProp(target, name, { get: all4[name], enumerable: true });
+var __export = (target, all5) => {
+  for (var name in all5)
+    __defProp(target, name, { get: all5[name], enumerable: true });
 };
 
 // ../core-protocol/src/runtime-shim.ts
@@ -28,9 +28,9 @@ function installRuntimeShim() {
         timers.set(id2, () => callback4(...args2));
         try {
           setTimer2(id2, Number.isFinite(delay3) ? Math.max(0, delay3) : 0);
-        } catch (error) {
+        } catch (error4) {
           timers.delete(id2);
-          throw error;
+          throw error4;
         }
         return id2;
       },
@@ -44,8 +44,8 @@ function installRuntimeShim() {
     Object.defineProperty(perf, "now", { configurable: true, value: now2 });
   }
   if (randomBytes) {
-    const crypto = globals.crypto ??= {};
-    crypto.getRandomValues = (view) => {
+    const crypto2 = globals.crypto ??= {};
+    crypto2.getRandomValues = (view) => {
       const tag2 = Object.prototype.toString.call(view);
       if (!ArrayBuffer.isView(view) || !/^\[object (?:Int|Uint|BigInt|BigUint)\d/.test(tag2)) {
         throw new TypeError("Expected an integer typed array");
@@ -126,11 +126,11 @@ var Utf8Decoder = class {
       let count = 1;
       let code = first & 127 >> size9;
       while (count < size9 && index2 < bytes2.length) {
-        const next = bytes2[index2];
-        const min6 = count === 1 && first === 224 ? 160 : count === 1 && first === 240 ? 144 : 128;
-        const max5 = count === 1 && first === 237 ? 159 : count === 1 && first === 244 ? 143 : 191;
-        if (next < min6 || next > max5) break;
-        code = code << 6 | next & 63;
+        const next2 = bytes2[index2];
+        const min7 = count === 1 && first === 224 ? 160 : count === 1 && first === 240 ? 144 : 128;
+        const max7 = count === 1 && first === 237 ? 159 : count === 1 && first === 244 ? 143 : 191;
+        if (next2 < min7 || next2 > max7) break;
+        code = code << 6 | next2 & 63;
         index2++;
         count++;
       }
@@ -274,6 +274,70 @@ function memoizeIdempotent(f) {
     return result4;
   };
 }
+
+// ../../node_modules/effect/dist/Cause.js
+var Cause_exports = {};
+__export(Cause_exports, {
+  AsyncFiberError: () => AsyncFiberError2,
+  AsyncFiberErrorTypeId: () => AsyncFiberErrorTypeId2,
+  Done: () => Done2,
+  DoneTypeId: () => DoneTypeId2,
+  ExceededCapacityError: () => ExceededCapacityError2,
+  ExceededCapacityErrorTypeId: () => ExceededCapacityErrorTypeId2,
+  IllegalArgumentError: () => IllegalArgumentError2,
+  IllegalArgumentErrorTypeId: () => IllegalArgumentErrorTypeId2,
+  InterruptorStackTrace: () => InterruptorStackTrace2,
+  NoSuchElementError: () => NoSuchElementError2,
+  NoSuchElementErrorTypeId: () => NoSuchElementErrorTypeId2,
+  ReasonTypeId: () => ReasonTypeId,
+  StackTrace: () => StackTrace,
+  TimeoutError: () => TimeoutError2,
+  TimeoutErrorTypeId: () => TimeoutErrorTypeId2,
+  TypeId: () => TypeId5,
+  UnknownError: () => UnknownError2,
+  UnknownErrorTypeId: () => UnknownErrorTypeId2,
+  annotate: () => annotate,
+  annotations: () => annotations,
+  combine: () => combine3,
+  die: () => die2,
+  done: () => done2,
+  empty: () => empty3,
+  fail: () => fail4,
+  filterInterruptors: () => filterInterruptors,
+  findDefect: () => findDefect2,
+  findDie: () => findDie2,
+  findError: () => findError2,
+  findErrorOption: () => findErrorOption2,
+  findFail: () => findFail2,
+  findInterrupt: () => findInterrupt2,
+  fromReasons: () => fromReasons,
+  hasDies: () => hasDies2,
+  hasFails: () => hasFails2,
+  hasInterrupts: () => hasInterrupts2,
+  hasInterruptsOnly: () => hasInterruptsOnly2,
+  interrupt: () => interrupt2,
+  interruptors: () => interruptors,
+  isAsyncFiberError: () => isAsyncFiberError2,
+  isCause: () => isCause2,
+  isDieReason: () => isDieReason2,
+  isDone: () => isDone2,
+  isExceededCapacityError: () => isExceededCapacityError2,
+  isFailReason: () => isFailReason2,
+  isIllegalArgumentError: () => isIllegalArgumentError2,
+  isInterruptReason: () => isInterruptReason2,
+  isNoSuchElementError: () => isNoSuchElementError2,
+  isReason: () => isReason,
+  isTimeoutError: () => isTimeoutError2,
+  isUnknownError: () => isUnknownError2,
+  makeDieReason: () => makeDieReason,
+  makeFailReason: () => makeFailReason,
+  makeInterruptReason: () => makeInterruptReason2,
+  map: () => map5,
+  pretty: () => pretty,
+  prettyErrors: () => prettyErrors,
+  reasonAnnotations: () => reasonAnnotations2,
+  squash: () => squash
+});
 
 // ../../node_modules/effect/dist/Context.js
 var Context_exports = {};
@@ -908,36 +972,36 @@ function formatJson(input, options) {
   }, options?.space) ?? "null";
 }
 var lookupGetter = Object.prototype.__lookupGetter__;
-function hasGetter(object) {
-  const keys4 = Object.getOwnPropertyNames(object);
+function hasGetter(object2) {
+  const keys4 = Object.getOwnPropertyNames(object2);
   for (let i = 0; i < keys4.length; i++) {
-    const getter = lookupGetter !== void 0 ? lookupGetter.call(object, keys4[i]) : Object.getOwnPropertyDescriptor(object, keys4[i])?.get;
+    const getter = lookupGetter !== void 0 ? lookupGetter.call(object2, keys4[i]) : Object.getOwnPropertyDescriptor(object2, keys4[i])?.get;
     if (getter !== void 0) {
       return true;
     }
   }
   return false;
 }
-function redactingView(object) {
-  const view = Array.isArray(object) ? [] : {};
-  const keys4 = Array.isArray(object) ? Array.from({
-    length: object.length
-  }, (_, i) => String(i)) : Object.keys(object);
+function redactingView(object2) {
+  const view = Array.isArray(object2) ? [] : {};
+  const keys4 = Array.isArray(object2) ? Array.from({
+    length: object2.length
+  }, (_, i) => String(i)) : Object.keys(object2);
   for (const key5 of keys4) {
     Object.defineProperty(view, key5, {
       enumerable: true,
       get: () => {
-        const value3 = Reflect.get(object, key5);
-        return Object.getOwnPropertyDescriptor(object, key5)?.get !== void 0 ? redact(value3) : value3;
+        const value3 = Reflect.get(object2, key5);
+        return Object.getOwnPropertyDescriptor(object2, key5)?.get !== void 0 ? redact(value3) : value3;
       }
     });
   }
   return view;
 }
-function isJsonPrimitiveWrapper(object) {
+function isJsonPrimitiveWrapper(object2) {
   for (const valueOf of [Number.prototype.valueOf, Boolean.prototype.valueOf, String.prototype.valueOf]) {
     try {
-      Reflect.apply(valueOf, object, []);
+      Reflect.apply(valueOf, object2, []);
       return true;
     } catch {
     }
@@ -1075,9 +1139,9 @@ var pickInternalCall = () => {
   const limit = getStackTraceLimit();
   if (limit === 0) return forced[InternalTypeId];
   setStackTraceLimit(2);
-  const error = standard[InternalTypeId](() => new Error());
+  const error4 = standard[InternalTypeId](() => new Error());
   setStackTraceLimit(limit);
-  return error.stack?.includes(InternalTypeId) === true ? standard[InternalTypeId] : forced[InternalTypeId];
+  return error4.stack?.includes(InternalTypeId) === true ? standard[InternalTypeId] : forced[InternalTypeId];
 };
 var internalCall = /* @__PURE__ */ pickInternalCall();
 
@@ -1171,11 +1235,11 @@ var CauseImpl = class {
   }
 };
 var annotationsMap = /* @__PURE__ */ new WeakMap();
-var annotateReasonMap = (reason, annotations, options) => {
-  if (annotations.size === 0) return reason;
+var annotateReasonMap = (reason, annotations2, options) => {
+  if (annotations2.size === 0) return reason;
   const overwrite = options?.overwrite === true;
   const newAnnotations = new Map(reason.annotations);
-  for (const [key5, value3] of annotations) {
+  for (const [key5, value3] of annotations2) {
     if (overwrite || !newAnnotations.has(key5)) {
       newAnnotations.set(key5, value3);
     }
@@ -1186,20 +1250,20 @@ var annotateReasonMap = (reason, annotations, options) => {
   return self;
 };
 var ReasonBase = class {
-  constructor(_tag, annotations, originalError) {
-    if (annotations !== constEmptyAnnotations && typeof originalError === "object" && originalError !== null && annotations.size > 0) {
+  constructor(_tag, annotations2, originalError) {
+    if (annotations2 !== constEmptyAnnotations && typeof originalError === "object" && originalError !== null && annotations2.size > 0) {
       const prevAnnotations = annotationsMap.get(originalError);
       if (prevAnnotations) {
-        annotations = new Map([...prevAnnotations, ...annotations]);
+        annotations2 = new Map([...prevAnnotations, ...annotations2]);
       }
-      annotationsMap.set(originalError, annotations);
+      annotationsMap.set(originalError, annotations2);
     }
     this[CauseReasonTypeId] = CauseReasonTypeId;
-    this.annotations = annotations;
+    this.annotations = annotations2;
     this._tag = _tag;
   }
-  annotate(annotations, options) {
-    return annotateReasonMap(this, annotations.mapUnsafe, options);
+  annotate(annotations2, options) {
+    return annotateReasonMap(this, annotations2.mapUnsafe, options);
   }
   pipe() {
     return pipeArguments(this, arguments);
@@ -1210,9 +1274,9 @@ var ReasonBase = class {
 };
 var constEmptyAnnotations = /* @__PURE__ */ new Map();
 var Fail = class extends ReasonBase {
-  constructor(error, annotations = constEmptyAnnotations) {
-    super("Fail", annotations, error);
-    this.error = error;
+  constructor(error4, annotations2 = constEmptyAnnotations) {
+    super("Fail", annotations2, error4);
+    this.error = error4;
   }
   toString() {
     return `Fail(${format(this.error)})`;
@@ -1227,8 +1291,8 @@ var Fail = class extends ReasonBase {
     return isFailReason(that) && equals(this.error, that.error) && equals(this.annotations, that.annotations);
   }
   [symbol]() {
-    const error = hash(this.error);
-    return combine(combine(hash(this.annotations), error), string(this._tag));
+    const error4 = hash(this.error);
+    return combine(combine(hash(this.annotations), error4), string(this._tag));
   }
 };
 var causeFromReasons = (reasons) => new CauseImpl(reasons);
@@ -1268,10 +1332,10 @@ var causeAddInterrupts = (self, interrupts) => {
   return reasons.length === self.reasons.length ? self : new CauseImpl(reasons);
 };
 var causeEmpty = /* @__PURE__ */ new CauseImpl([]);
-var causeFail = (error) => new CauseImpl([new Fail(error)]);
+var causeFail = (error4) => new CauseImpl([new Fail(error4)]);
 var Die = class extends ReasonBase {
-  constructor(defect, annotations = constEmptyAnnotations) {
-    super("Die", annotations, defect);
+  constructor(defect, annotations2 = constEmptyAnnotations) {
+    super("Die", annotations2, defect);
     this.defect = defect;
   }
   toString() {
@@ -1292,10 +1356,11 @@ var Die = class extends ReasonBase {
   }
 };
 var causeDie = (defect) => new CauseImpl([new Die(defect)]);
-var causeAnnotateMap = (self, annotations, options) => {
-  if (annotations.size === 0) return self;
-  return new CauseImpl(self.reasons.map((f) => annotateReasonMap(f, annotations, options)));
+var causeAnnotateMap = (self, annotations2, options) => {
+  if (annotations2.size === 0) return self;
+  return new CauseImpl(self.reasons.map((f) => annotateReasonMap(f, annotations2, options)));
 };
+var causeAnnotate = /* @__PURE__ */ dual((args2) => isCause(args2[0]), (self, annotations2, options) => causeAnnotateMap(self, annotations2.mapUnsafe, options));
 var isFailReason = (self) => self._tag === "Fail";
 var isDieReason = (self) => self._tag === "Die";
 var isInterruptReason = (self) => self._tag === "Interrupt";
@@ -1320,18 +1385,18 @@ var makePrimitiveProto = (options) => ({
   [contAll]: options[contAll]
 });
 var makePrimitive = (options) => {
-  const Proto14 = makePrimitiveProto(options);
+  const Proto15 = makePrimitiveProto(options);
   const PrimitiveImpl = function(value3) {
     this[args] = value3;
   };
-  PrimitiveImpl.prototype = Proto14;
+  PrimitiveImpl.prototype = Proto15;
   return function(value3) {
     return new PrimitiveImpl(value3);
   };
 };
 var makeExit = (options) => {
   const opHash = string(options.op);
-  const Proto14 = {
+  const Proto15 = {
     [ExitTypeId]: ExitTypeId,
     _tag: options.op,
     get [options.prop]() {
@@ -1360,7 +1425,7 @@ var makeExit = (options) => {
   const ExitPrimitive = function(value3) {
     this[args] = value3;
   };
-  ExitPrimitive.prototype = Proto14;
+  ExitPrimitive.prototype = Proto15;
   return function(value3) {
     return new ExitPrimitive(value3);
   };
@@ -1593,21 +1658,27 @@ __export(Option_exports, {
 });
 
 // ../../node_modules/effect/dist/Combiner.js
-function make(combine6) {
+function make(combine7) {
   return {
-    combine: combine6
+    combine: combine7
   };
+}
+function min(order) {
+  return make((self, that) => order(self, that) === -1 ? self : that);
+}
+function max(order) {
+  return make((self, that) => order(self, that) === 1 ? self : that);
 }
 
 // ../../node_modules/effect/dist/Reducer.js
-function make2(combine6, initialValue, combineAll) {
+function make2(combine7, initialValue, combineAll) {
   return {
-    combine: combine6,
+    combine: combine7,
     initialValue,
     combineAll: combineAll ?? ((collection) => {
       let out = initialValue;
       for (const value3 of collection) {
-        out = combine6(out, value3);
+        out = combine7(out, value3);
       }
       return out;
     })
@@ -1642,14 +1713,14 @@ function Array_(item) {
 }
 
 // ../../node_modules/effect/dist/internal/doNotation.js
-var let_ = (map12) => dual(3, (self, name, f) => map12(self, (a) => ({
+var let_ = (map14) => dual(3, (self, name, f) => map14(self, (a) => ({
   ...a,
   [name]: f(a)
 })));
-var bindTo = (map12) => dual(2, (self, name) => map12(self, (a) => ({
+var bindTo = (map14) => dual(2, (self, name) => map14(self, (a) => ({
   [name]: a
 })));
-var bind = (map12, flatMap9) => dual(3, (self, name, f) => flatMap9(self, (a) => map12(f(a), (b) => ({
+var bind = (map14, flatMap9) => dual(3, (self, name, f) => flatMap9(self, (a) => map14(f(a), (b) => ({
   ...a,
   [name]: b
 }))));
@@ -1776,11 +1847,11 @@ var FailureProto = /* @__PURE__ */ Object.assign(/* @__PURE__ */ Object.create(C
 var isResult = (input) => hasProperty2(input, TypeId2);
 var isFailure = (result4) => result4._tag === "Failure";
 var isSuccess = (result4) => result4._tag === "Success";
-var FailureImpl = function(failure) {
-  this.failure = failure;
+var FailureImpl = function(failure2) {
+  this.failure = failure2;
 };
 FailureImpl.prototype = FailureProto;
-var fail = (failure) => new FailureImpl(failure);
+var fail = (failure2) => new FailureImpl(failure2);
 var SuccessImpl = function(success) {
   this.success = success;
 };
@@ -1788,6 +1859,7 @@ SuccessImpl.prototype = SuccessProto;
 var succeed = (success) => new SuccessImpl(success);
 var getFailure = (self) => isSuccess(self) ? none : some(self.failure);
 var getSuccess = (self) => isFailure(self) ? none : some(self.success);
+var fromOption = /* @__PURE__ */ dual(2, (self, onNone) => isNone(self) ? fail(onNone()) : succeed(self.value));
 
 // ../../node_modules/effect/dist/Order.js
 function make4(compare2) {
@@ -1807,7 +1879,10 @@ var isLessThan = (O) => dual(2, (self, that) => O(self, that) === -1);
 var isGreaterThan = (O) => dual(2, (self, that) => O(self, that) === 1);
 var isLessThanOrEqualTo = (O) => dual(2, (self, that) => O(self, that) !== 1);
 var isGreaterThanOrEqualTo = (O) => dual(2, (self, that) => O(self, that) !== -1);
-var min = (O) => dual(2, (self, that) => self === that || O(self, that) < 1 ? self : that);
+var min2 = (O) => dual(2, (self, that) => self === that || O(self, that) < 1 ? self : that);
+var max2 = (O) => dual(2, (self, that) => self === that || O(self, that) > -1 ? self : that);
+var clamp = (O) => dual(2, (self, options) => min2(O)(max2(O)(self, options.minimum), options.maximum));
+var isBetween = (O) => dual(2, (self, options) => !isLessThan(O)(self, options.minimum) && !isGreaterThan(O)(self, options.maximum));
 
 // ../../node_modules/effect/dist/Option.js
 var none2 = () => none;
@@ -1934,8 +2009,8 @@ var filterMap = /* @__PURE__ */ dual(2, (self, f) => {
   if (isNone2(self)) {
     return none2();
   }
-  const next = f(self.value);
-  return isSuccess(next) ? some2(next.success) : none2();
+  const next2 = f(self.value);
+  return isSuccess(next2) ? some2(next2.success) : none2();
 });
 var filter = /* @__PURE__ */ dual(2, (self, predicate) => isNone2(self) ? none2() : predicate(self.value) ? some2(self.value) : none2());
 var makeEquivalence = (isEquivalent) => make3((x, y) => isNone2(x) ? isNone2(y) : isNone2(y) ? false : isEquivalent(x.value, y.value));
@@ -1976,12 +2051,12 @@ function makeCombinerFailFast(combiner) {
   });
 }
 function makeReducerFailFast(reducer) {
-  const combine6 = makeCombinerFailFast(reducer).combine;
+  const combine7 = makeCombinerFailFast(reducer).combine;
   const initialValue = some2(reducer.initialValue);
-  return make2(combine6, initialValue, (collection) => {
+  return make2(combine7, initialValue, (collection) => {
     let out = initialValue;
     for (const value3 of collection) {
-      out = combine6(out, value3);
+      out = combine7(out, value3);
       if (isNone2(out)) return out;
     }
     return out;
@@ -2061,10 +2136,10 @@ var makeOverlay = (cacheRoot, base, overlay, depth, maxDepth) => {
   self.maxDepth = maxDepth;
   return self;
 };
-var applyOverlays = (map12, overlay) => {
+var applyOverlays = (map14, overlay) => {
   if (!overlay) return;
-  applyOverlays(map12, overlay.parent);
-  map12.set(overlay.key, overlay.value);
+  applyOverlays(map14, overlay.parent);
+  map14.set(overlay.key, overlay.value);
 };
 var replaceOverlay = (overlay, key5, value3) => {
   let target = overlay;
@@ -2092,19 +2167,19 @@ var replaceOverlay = (overlay, key5, value3) => {
 var flatten2 = (self) => {
   if (self._flat) return self._flat;
   if (!self.overlay) return self._flat = self.base;
-  const map12 = new Map(self.base);
-  applyOverlays(map12, self.overlay);
-  return self._flat = map12;
+  const map14 = new Map(self.base);
+  applyOverlays(map14, self.overlay);
+  return self._flat = map14;
 };
 var copyMap = (self) => {
-  const map12 = new Map(self._flat ?? self.base);
-  if (!self._flat) applyOverlays(map12, self.overlay);
-  return map12;
+  const map14 = new Map(self._flat ?? self.base);
+  if (!self._flat) applyOverlays(map14, self.overlay);
+  return map14;
 };
 var withFlat = (self, f) => {
-  const map12 = copyMap(self);
-  f(map12);
-  return makeFlat(void 0, map12, self.maxDepth);
+  const map14 = copyMap(self);
+  f(map14);
+  return makeFlat(void 0, map14, self.maxDepth);
 };
 var notFound = /* @__PURE__ */ Symbol();
 var lookup = (self, key5) => {
@@ -2186,9 +2261,9 @@ var addUnsafe = (self, key5, service4) => {
     return makeOverlay(cacheRoot, impl.base, overlay, impl.depth, impl.maxDepth);
   }
   if (impl.depth >= impl.maxDepth) {
-    const map12 = copyMap(impl);
-    map12.set(key5, service4);
-    return makeFlat(cacheRoot, map12, impl.maxDepth);
+    const map14 = copyMap(impl);
+    map14.set(key5, service4);
+    return makeFlat(cacheRoot, map14, impl.maxDepth);
   }
   return makeOverlay(cacheRoot, impl.base, {
     key: key5,
@@ -2233,18 +2308,18 @@ var getReferenceUnsafe = (self, ref) => {
 var ServiceNotFoundErrorTypeId = "~effect/Context/ServiceNotFoundError";
 var isServiceNotFoundError = (u) => hasProperty(u, ServiceNotFoundErrorTypeId);
 var serviceNotFoundError = (service4) => {
-  const error = Object.assign(new Error(`Service not found${service4.key ? `: ${service4.key}` : ""}`), {
+  const error4 = Object.assign(new Error(`Service not found${service4.key ? `: ${service4.key}` : ""}`), {
     key: service4.key
   });
-  Object.defineProperty(error, ServiceNotFoundErrorTypeId, {
+  Object.defineProperty(error4, ServiceNotFoundErrorTypeId, {
     value: ServiceNotFoundErrorTypeId
   });
-  if (error.stack) {
-    const lines = error.stack.split("\n");
+  if (error4.stack) {
+    const lines = error4.stack.split("\n");
     lines.splice(1, 3);
-    error.stack = lines.join("\n");
+    error4.stack = lines.join("\n");
   }
-  return error;
+  return error4;
 };
 var getOption = /* @__PURE__ */ dual(2, (self, service4) => {
   const value3 = lookup(self, service4.key);
@@ -2278,37 +2353,37 @@ var merge = /* @__PURE__ */ dual(2, (self, that) => {
     }
     if (overlay) return makeOverlay(cacheRoot, impl.base, overlay, entries3.size, impl.maxDepth);
   }
-  const map12 = copyMap(impl);
-  right.forEach((value3, key5) => map12.set(key5, value3));
-  return makeFlat(cacheRoot, map12, impl.maxDepth);
+  const map14 = copyMap(impl);
+  right.forEach((value3, key5) => map14.set(key5, value3));
+  return makeFlat(cacheRoot, map14, impl.maxDepth);
 });
 var mergeAll = (...ctxs) => {
-  const map12 = /* @__PURE__ */ new Map();
+  const map14 = /* @__PURE__ */ new Map();
   for (let i = 0; i < ctxs.length; i++) {
     ctxs[i].mapUnsafe.forEach((value3, key5) => {
-      map12.set(key5, value3);
+      map14.set(key5, value3);
     });
   }
-  return makeUnsafe(map12);
+  return makeUnsafe(map14);
 };
 var pick = (...services) => (self) => {
   if (services.length <= 1) {
-    const map12 = /* @__PURE__ */ new Map();
+    const map14 = /* @__PURE__ */ new Map();
     if (services.length === 1) {
       const key5 = services[0].key;
       const value3 = lookup(self, key5);
-      if (value3 !== notFound) map12.set(key5, value3);
+      if (value3 !== notFound) map14.set(key5, value3);
     }
-    return makeFlat(void 0, map12, self.maxDepth);
+    return makeFlat(void 0, map14, self.maxDepth);
   }
   const keep = new Set(services.map((key5) => key5.key));
-  return withFlat(self, (map12) => map12.forEach((_, key5) => {
-    if (!keep.has(key5)) map12.delete(key5);
+  return withFlat(self, (map14) => map14.forEach((_, key5) => {
+    if (!keep.has(key5)) map14.delete(key5);
   }));
 };
-var omit = (...keys4) => (self) => withFlat(self, (map12) => {
+var omit = (...keys4) => (self) => withFlat(self, (map14) => {
   for (let i = 0; i < keys4.length; i++) {
-    map12.delete(keys4[i].key);
+    map14.delete(keys4[i].key);
   }
 });
 var Reference = Service;
@@ -2323,6 +2398,7 @@ var normalizeNonEmpty = (n) => Math.max(1, normalize(n));
 // ../../node_modules/effect/dist/Result.js
 var succeed2 = succeed;
 var fail2 = fail;
+var fromOption2 = fromOption;
 var try_ = (evaluate2) => {
   if (isFunction(evaluate2)) {
     try {
@@ -2347,6 +2423,10 @@ var match2 = /* @__PURE__ */ dual(2, (self, {
   onFailure,
   onSuccess
 }) => isFailure2(self) ? onFailure(self.failure) : onSuccess(self.success));
+var merge2 = /* @__PURE__ */ match2({
+  onFailure: identity,
+  onSuccess: identity
+});
 var getOrElse3 = /* @__PURE__ */ dual(2, (self, onFailure) => isFailure2(self) ? onFailure(self.failure) : self.success);
 var getOrThrowWith2 = /* @__PURE__ */ dual(2, (self, onFailure) => {
   if (isSuccess2(self)) {
@@ -2356,19 +2436,41 @@ var getOrThrowWith2 = /* @__PURE__ */ dual(2, (self, onFailure) => {
 });
 var getOrThrow2 = /* @__PURE__ */ getOrThrowWith2(identity);
 var flatMap2 = /* @__PURE__ */ dual(2, (self, f) => isFailure2(self) ? fail2(self.failure) : f(self.success));
+var all2 = (input) => {
+  if (Symbol.iterator in input) {
+    const out2 = [];
+    for (const e of input) {
+      if (isFailure2(e)) {
+        return e;
+      }
+      out2.push(e.success);
+    }
+    return succeed2(out2);
+  }
+  const fields = input;
+  const out = {};
+  for (const key5 of ownEnumerableKeys(fields)) {
+    const e = fields[key5];
+    if (isFailure2(e)) {
+      return e;
+    }
+    assignProperty(out, key5, e.success);
+  }
+  return succeed2(out);
+};
 
 // ../../node_modules/effect/dist/Tuple.js
 var makeEquivalence2 = Tuple;
 
 // ../../node_modules/effect/dist/Iterable.js
 var makeBy = (f, options) => {
-  const max5 = options?.length !== void 0 ? normalizeNonEmpty(options.length) : Infinity;
+  const max7 = options?.length !== void 0 ? normalizeNonEmpty(options.length) : Infinity;
   return {
     [Symbol.iterator]() {
       let i = 0;
       return {
         next() {
-          if (i < max5) {
+          if (i < max7) {
             return {
               value: f(i++),
               done: false
@@ -2414,14 +2516,14 @@ var flatten3 = (self) => ({
   [Symbol.iterator]() {
     const outerIterator = self[Symbol.iterator]();
     let innerIterator;
-    function next() {
+    function next2() {
       while (true) {
         if (innerIterator === void 0) {
-          const next2 = outerIterator.next();
-          if (next2.done) {
-            return next2;
+          const next3 = outerIterator.next();
+          if (next3.done) {
+            return next3;
           }
-          innerIterator = next2.value[Symbol.iterator]();
+          innerIterator = next3.value[Symbol.iterator]();
         }
         const result4 = innerIterator.next();
         if (!result4.done) {
@@ -2431,7 +2533,7 @@ var flatten3 = (self) => ({
       }
     }
     return {
-      next
+      next: next2
     };
   }
 });
@@ -2479,9 +2581,9 @@ var makeEquivalence3 = (equivalence) => {
 // ../../node_modules/effect/dist/Array.js
 var Array2 = globalThis.Array;
 var makeBy2 = /* @__PURE__ */ dual(2, (n, f) => {
-  const max5 = normalizeNonEmpty(n);
-  const out = new Array2(max5);
-  for (let i = 0; i < max5; i++) {
+  const max7 = normalizeNonEmpty(n);
+  const out = new Array2(max7);
+  for (let i = 0; i < max7; i++) {
     out[i] = f(i);
   }
   return out;
@@ -2508,6 +2610,11 @@ var getUnsafe2 = /* @__PURE__ */ dual(2, (self, index2) => {
 });
 var lastNonEmpty = (self) => self[self.length - 1];
 var findFirst2 = findFirst;
+var sort = /* @__PURE__ */ dual(2, (self, O) => {
+  const out = Array2.from(self);
+  out.sort(O);
+  return out;
+});
 var hashBucketsAdd = (buckets, value3) => {
   const hash2 = hash(value3);
   const bucket = buckets.get(hash2);
@@ -2576,6 +2683,64 @@ var dedupe = (self) => {
 };
 
 // ../../node_modules/effect/dist/Duration.js
+var Duration_exports = {};
+__export(Duration_exports, {
+  CombinerMax: () => CombinerMax,
+  CombinerMin: () => CombinerMin,
+  Equivalence: () => Equivalence,
+  Order: () => Order,
+  ReducerSum: () => ReducerSum,
+  abs: () => abs,
+  between: () => between,
+  clamp: () => clamp2,
+  days: () => days,
+  divide: () => divide,
+  divideUnsafe: () => divideUnsafe,
+  equals: () => equals2,
+  format: () => format2,
+  formatIso: () => formatIso,
+  fromInput: () => fromInput,
+  fromInputUnsafe: () => fromInputUnsafe,
+  fromIso: () => fromIso,
+  hours: () => hours,
+  infinity: () => infinity,
+  isDuration: () => isDuration,
+  isFinite: () => isFinite,
+  isGreaterThan: () => isGreaterThan2,
+  isGreaterThanOrEqualTo: () => isGreaterThanOrEqualTo2,
+  isLessThan: () => isLessThan2,
+  isLessThanOrEqualTo: () => isLessThanOrEqualTo2,
+  isNegative: () => isNegative,
+  isPositive: () => isPositive,
+  isZero: () => isZero,
+  match: () => match3,
+  matchPair: () => matchPair,
+  max: () => max3,
+  micros: () => micros,
+  millis: () => millis,
+  min: () => min3,
+  minutes: () => minutes,
+  nanos: () => nanos,
+  negate: () => negate,
+  negativeInfinity: () => negativeInfinity,
+  parts: () => parts,
+  seconds: () => seconds,
+  subtract: () => subtract,
+  sum: () => sum,
+  times: () => times,
+  toDays: () => toDays,
+  toHours: () => toHours,
+  toHrTime: () => toHrTime,
+  toMicros: () => toMicros,
+  toMillis: () => toMillis,
+  toMinutes: () => toMinutes,
+  toNanos: () => toNanos,
+  toNanosUnsafe: () => toNanosUnsafe,
+  toSeconds: () => toSeconds,
+  toWeeks: () => toWeeks,
+  weeks: () => weeks,
+  zero: () => zero
+});
 var TypeId4 = "~effect/Duration";
 var bigint0 = /* @__PURE__ */ BigInt(0);
 var bigint1 = /* @__PURE__ */ BigInt(1);
@@ -2618,6 +2783,11 @@ var fromMillisString = (input, scale) => {
   if (!Number.isFinite(millis2)) return make6(millis2);
   const nanos2 = parseNanos(input, BigInt(scale) * bigint1e6);
   return make6(Number.isInteger(millis2) && BigInt(millis2) * bigint1e6 === nanos2 ? millis2 : nanos2);
+};
+var nanosToHrTime = (nanos2) => {
+  const sign2 = nanos2 < bigint0 ? -bigint1 : bigint1;
+  const absolute = nanos2 < bigint0 ? -nanos2 : nanos2;
+  return [Number(sign2 * (absolute / bigint1e9)), Number(sign2 * (absolute % bigint1e9))];
 };
 var DURATION_REGEXP = /^(-?\d+(?:\.\d+)?)\s+(nanos?|micros?|millis?|seconds?|minutes?|hours?|days?|weeks?)$/;
 var fromInputUnsafe = (input) => {
@@ -2792,32 +2962,32 @@ var DurationProto = {
   }
 };
 var make6 = (input) => {
-  const duration = Object.create(DurationProto);
+  const duration2 = Object.create(DurationProto);
   if (typeof input === "number") {
     if (isNaN(input) || input === 0 || Object.is(input, -0)) {
-      duration.value = zeroDurationValue;
+      duration2.value = zeroDurationValue;
     } else if (!Number.isFinite(input)) {
-      duration.value = input > 0 ? infinityDurationValue : negativeInfinityDurationValue;
+      duration2.value = input > 0 ? infinityDurationValue : negativeInfinityDurationValue;
     } else if (!Number.isInteger(input)) {
-      duration.value = {
+      duration2.value = {
         _tag: "Nanos",
         nanos: roundMillisToNanos(input)
       };
     } else {
-      duration.value = {
+      duration2.value = {
         _tag: "Millis",
         millis: input
       };
     }
   } else if (input === bigint0) {
-    duration.value = zeroDurationValue;
+    duration2.value = zeroDurationValue;
   } else {
-    duration.value = {
+    duration2.value = {
       _tag: "Nanos",
       nanos: input
     };
   }
-  return duration;
+  return duration2;
 };
 var isDuration = (u) => hasProperty2(u, TypeId4);
 var isFinite = (self) => self.value._tag !== "Infinity" && self.value._tag !== "NegativeInfinity";
@@ -2844,6 +3014,18 @@ var isNegative = (self) => {
       return false;
   }
 };
+var isPositive = (self) => {
+  switch (self.value._tag) {
+    case "Millis":
+      return self.value.millis > 0;
+    case "Nanos":
+      return self.value.nanos > bigint0;
+    case "Infinity":
+      return true;
+    case "NegativeInfinity":
+      return false;
+  }
+};
 var abs = (self) => {
   switch (self.value._tag) {
     case "Infinity":
@@ -2855,12 +3037,35 @@ var abs = (self) => {
       return self.value.nanos < bigint0 ? make6(-self.value.nanos) : self;
   }
 };
+var negate = (self) => {
+  switch (self.value._tag) {
+    case "Infinity":
+      return negativeInfinity;
+    case "NegativeInfinity":
+      return infinity;
+    case "Millis":
+      return self.value.millis === 0 ? self : make6(-self.value.millis);
+    case "Nanos":
+      return self.value.nanos === bigint0 ? self : make6(-self.value.nanos);
+  }
+};
 var zero = /* @__PURE__ */ make6(0);
 var infinity = /* @__PURE__ */ make6(Infinity);
 var negativeInfinity = /* @__PURE__ */ make6(-Infinity);
 var nanos = (nanos2) => make6(nanos2);
+var micros = (micros2) => make6(micros2 * bigint1e3);
 var millis = (millis2) => make6(millis2);
 var seconds = (seconds2) => make6(seconds2 * 1e3);
+var minutes = (minutes2) => make6(minutes2 * 6e4);
+var hours = (hours2) => make6(hours2 * 36e5);
+var days = (days2) => make6(days2 * 864e5);
+var weeks = (weeks2) => make6(weeks2 * 6048e5);
+var toMicros = (self) => match3(fromInputUnsafe(self), {
+  onMillis: (millis2) => millis2 * 1e3,
+  onNanos: (nanos2) => nanosToUnit(nanos2, 1e3),
+  onInfinity: () => Infinity,
+  onNegativeInfinity: () => -Infinity
+});
 var toMillis = (self) => match3(fromInputUnsafe(self), {
   onMillis: identity,
   onNanos: (nanos2) => nanosToUnit(nanos2, 1e6),
@@ -2870,6 +3075,30 @@ var toMillis = (self) => match3(fromInputUnsafe(self), {
 var toSeconds = (self) => match3(fromInputUnsafe(self), {
   onMillis: (millis2) => millis2 / 1e3,
   onNanos: (nanos2) => nanosToUnit(nanos2, 1e9),
+  onInfinity: () => Infinity,
+  onNegativeInfinity: () => -Infinity
+});
+var toMinutes = (self) => match3(fromInputUnsafe(self), {
+  onMillis: (millis2) => millis2 / 6e4,
+  onNanos: (nanos2) => nanosToUnit(nanos2, 6e10),
+  onInfinity: () => Infinity,
+  onNegativeInfinity: () => -Infinity
+});
+var toHours = (self) => match3(fromInputUnsafe(self), {
+  onMillis: (millis2) => millis2 / 36e5,
+  onNanos: (nanos2) => nanosToUnit(nanos2, 36e11),
+  onInfinity: () => Infinity,
+  onNegativeInfinity: () => -Infinity
+});
+var toDays = (self) => match3(fromInputUnsafe(self), {
+  onMillis: (millis2) => millis2 / 864e5,
+  onNanos: (nanos2) => nanosToUnit(nanos2, 864e11),
+  onInfinity: () => Infinity,
+  onNegativeInfinity: () => -Infinity
+});
+var toWeeks = (self) => match3(fromInputUnsafe(self), {
+  onMillis: (millis2) => millis2 / 6048e5,
+  onNanos: (nanos2) => nanosToUnit(nanos2, 6048e11),
   onInfinity: () => Infinity,
   onNegativeInfinity: () => -Infinity
 });
@@ -2886,6 +3115,19 @@ var toNanosUnsafe = (input) => {
   }
 };
 var toNanos = /* @__PURE__ */ liftThrowable(toNanosUnsafe);
+var toHrTime = (input) => {
+  const self = fromInputUnsafe(input);
+  switch (self.value._tag) {
+    case "Infinity":
+      return [Infinity, 0];
+    case "NegativeInfinity":
+      return [-Infinity, 0];
+    case "Nanos":
+      return nanosToHrTime(self.value.nanos);
+    case "Millis":
+      return nanosToHrTime(roundMillisToNanos(self.value.millis));
+  }
+};
 var match3 = /* @__PURE__ */ dual(2, (self, options) => {
   switch (self.value._tag) {
     case "Millis":
@@ -2917,12 +3159,72 @@ var Order = /* @__PURE__ */ make4((self, that) => matchPair(self, that, {
     return 1;
   }
 }));
+var between = /* @__PURE__ */ isBetween(Order);
 var Equivalence = (self, that) => matchPair(self, that, {
   onMillis: (self2, that2) => self2 === that2,
   onNanos: (self2, that2) => self2 === that2,
   onInfinity: (self2, that2) => self2.value._tag === that2.value._tag
 });
-var min2 = /* @__PURE__ */ min(Order);
+var min3 = /* @__PURE__ */ min2(Order);
+var max3 = /* @__PURE__ */ max2(Order);
+var clamp2 = /* @__PURE__ */ clamp(Order);
+var divide = /* @__PURE__ */ dual(2, (self, by) => {
+  if (!Number.isFinite(by)) return none2();
+  if (by === 0 || Object.is(by, -0)) return none2();
+  return match3(self, {
+    onMillis: (millis2) => some2(make6(millis2 / by)),
+    onNanos: (nanos2) => {
+      try {
+        return some2(make6(nanos2 / BigInt(by)));
+      } catch {
+        return none2();
+      }
+    },
+    onInfinity: () => some2(by > 0 ? infinity : negativeInfinity),
+    onNegativeInfinity: () => some2(by > 0 ? negativeInfinity : infinity)
+  });
+});
+var divideUnsafe = /* @__PURE__ */ dual(2, (self, by) => {
+  if (!Number.isFinite(by)) return zero;
+  return match3(self, {
+    onMillis: (millis2) => make6(millis2 / by),
+    onNanos: (nanos2) => {
+      if (Object.is(by, 0) || Object.is(by, -0)) {
+        if (nanos2 === bigint0) return zero;
+        const positiveNanos = nanos2 > bigint0;
+        const positiveZero = Object.is(by, 0);
+        return positiveNanos === positiveZero ? infinity : negativeInfinity;
+      }
+      try {
+        return make6(nanos2 / BigInt(by));
+      } catch {
+        return zero;
+      }
+    },
+    onInfinity: () => by > 0 ? infinity : by < 0 ? negativeInfinity : zero,
+    onNegativeInfinity: () => by > 0 ? negativeInfinity : by < 0 ? infinity : zero
+  });
+});
+var times = /* @__PURE__ */ dual(2, (self, times2) => match3(self, {
+  onMillis: (millis2) => make6(millis2 * times2),
+  onNanos: (nanos2) => {
+    if (Number.isInteger(times2)) return make6(nanos2 * BigInt(times2));
+    const nanosNumber = Number(nanos2);
+    const scaled = nanosNumber * times2;
+    if (!Number.isFinite(times2) || Number.isSafeInteger(nanosNumber) && Math.abs(scaled) <= Number.MAX_SAFE_INTEGER) {
+      return fromNanosNumber(scaled);
+    }
+    let numerator = times2;
+    let denominator = bigint1;
+    while (!Number.isInteger(numerator)) {
+      numerator *= 2;
+      denominator *= bigint2;
+    }
+    return make6(divideTiesAwayFromZero(nanos2 * BigInt(numerator), denominator));
+  },
+  onInfinity: () => times2 > 0 ? infinity : times2 < 0 ? negativeInfinity : zero,
+  onNegativeInfinity: () => times2 > 0 ? negativeInfinity : times2 < 0 ? infinity : zero
+}));
 var subtract = /* @__PURE__ */ dual(2, (self, that) => matchPair(self, that, {
   onMillis: (self2, that2) => make6(self2 - that2),
   onNanos: (self2, that2) => make6(self2 - that2),
@@ -2934,6 +3236,23 @@ var subtract = /* @__PURE__ */ dual(2, (self, that) => matchPair(self, that, {
     return t === "Infinity" ? negativeInfinity : infinity;
   }
 }));
+var sum = /* @__PURE__ */ dual(2, (self, that) => matchPair(self, that, {
+  onMillis: (self2, that2) => make6(self2 + that2),
+  onNanos: (self2, that2) => make6(self2 + that2),
+  onInfinity: (self2, that2) => {
+    const s = self2.value._tag;
+    const t = that2.value._tag;
+    if (s === "Infinity" && t === "NegativeInfinity") return zero;
+    if (s === "NegativeInfinity" && t === "Infinity") return zero;
+    if (s === "Infinity" || t === "Infinity") return infinity;
+    if (s === "NegativeInfinity" || t === "NegativeInfinity") return negativeInfinity;
+    return zero;
+  }
+}));
+var isLessThan2 = /* @__PURE__ */ isLessThan(Order);
+var isLessThanOrEqualTo2 = /* @__PURE__ */ isLessThanOrEqualTo(Order);
+var isGreaterThan2 = /* @__PURE__ */ isGreaterThan(Order);
+var isGreaterThanOrEqualTo2 = /* @__PURE__ */ isGreaterThanOrEqualTo(Order);
 var equals2 = /* @__PURE__ */ dual(2, (self, that) => Equivalence(self, that));
 var parts = (self) => {
   if (self.value._tag === "Infinity") {
@@ -2961,14 +3280,14 @@ var parts = (self) => {
   const a = neg ? -n : n;
   const ms = a / bigint1e6;
   const sec = ms / bigint1e3;
-  const min6 = sec / bigint60;
-  const hr = min6 / bigint60;
+  const min7 = sec / bigint60;
+  const hr = min7 / bigint60;
   const d = hr / bigint24;
   const sign2 = neg ? -1 : 1;
   return {
     days: sign2 * Number(d),
     hours: sign2 * Number(hr % bigint24),
-    minutes: sign2 * Number(min6 % bigint60),
+    minutes: sign2 * Number(min7 % bigint60),
     seconds: sign2 * Number(sec % bigint60),
     millis: sign2 * Number(ms % bigint1e3),
     nanos: sign2 * Number(a % bigint1e6)
@@ -3015,21 +3334,21 @@ var formatIso = (self) => {
   }
   const n = toNanosUnsafe(self);
   const a = n < bigint0 ? -n : n;
-  const days = a / bigintNanosPerDay;
-  const hours = a % bigintNanosPerDay / bigintNanosPerHour;
-  const minutes = a % bigintNanosPerHour / bigintNanosPerMinute;
+  const days2 = a / bigintNanosPerDay;
+  const hours2 = a % bigintNanosPerDay / bigintNanosPerHour;
+  const minutes2 = a % bigintNanosPerHour / bigintNanosPerMinute;
   const seconds2 = a % bigintNanosPerMinute / bigint1e9;
   const fraction = a % bigint1e9;
   let time = "";
-  if (hours !== bigint0) time += `${hours}H`;
-  if (minutes !== bigint0) time += `${minutes}M`;
+  if (hours2 !== bigint0) time += `${hours2}H`;
+  if (minutes2 !== bigint0) time += `${minutes2}M`;
   if (fraction !== bigint0) {
     time += `${seconds2}.${fraction.toString().padStart(9, "0").replace(/0+$/, "")}S`;
   } else if (seconds2 !== bigint0) {
     time += `${seconds2}S`;
   }
   let out = n < bigint0 ? "-P" : "P";
-  if (days !== bigint0) out += `${days}D`;
+  if (days2 !== bigint0) out += `${days2}D`;
   if (time !== "") out += `T${time}`;
   return some2(out === "P" ? "PT0S" : out);
 };
@@ -3048,6 +3367,22 @@ var fromIso = (input) => {
   const signed = sign2 === "-" ? -total : total;
   const ms = Number(signed / bigint1e6);
   return some2(signed % bigint1e6 === bigint0 && Number.isSafeInteger(ms) ? millis(ms) : nanos(signed));
+};
+var ReducerSum = /* @__PURE__ */ make2(sum, zero);
+var CombinerMax = /* @__PURE__ */ max(Order);
+var CombinerMin = /* @__PURE__ */ min(Order);
+
+// ../../node_modules/effect/dist/Filter.js
+var composePassthrough = /* @__PURE__ */ dual(2, (left, right) => (input) => {
+  const leftOut = left(input);
+  if (isFailure2(leftOut)) return fail2(input);
+  const rightOut = right(leftOut.success);
+  if (isFailure2(rightOut)) return fail2(input);
+  return rightOut;
+});
+var toOption = (self) => (input) => {
+  const result4 = self(input);
+  return isFailure2(result4) ? none2() : some2(result4.success);
 };
 
 // ../../node_modules/effect/dist/Scheduler.js
@@ -3071,9 +3406,9 @@ var postTask = (scheduler, f) => {
     if (cancelled) return;
     try {
       f();
-    } catch (error) {
+    } catch (error4) {
       setTimeout(() => {
-        throw error;
+        throw error4;
       }, 0);
     }
   });
@@ -3468,8 +3803,8 @@ var spanCleaner = /* @__PURE__ */ makeStackCleaner(3);
 
 // ../../node_modules/effect/dist/internal/effect.js
 var Interrupt = class extends ReasonBase {
-  constructor(fiberId3, annotations = constEmptyAnnotations) {
-    super("Interrupt", annotations, "Interrupted");
+  constructor(fiberId3, annotations2 = constEmptyAnnotations) {
+    super("Interrupt", annotations2, "Interrupted");
     this.fiberId = fiberId3;
   }
   toString() {
@@ -3491,6 +3826,10 @@ var Interrupt = class extends ReasonBase {
 var makeInterruptReason = (fiberId3) => new Interrupt(fiberId3);
 var causeInterrupt = (fiberId3) => new CauseImpl([new Interrupt(fiberId3)]);
 var hasFails = (self) => self.reasons.some(isFailReason);
+var findFail = (self) => {
+  const reason = self.reasons.find(isFailReason);
+  return reason ? succeed2(reason) : fail2(self);
+};
 var findError = (self) => {
   for (let i = 0; i < self.reasons.length; i++) {
     const reason = self.reasons[i];
@@ -3500,14 +3839,23 @@ var findError = (self) => {
   }
   return fail2(self);
 };
+var findErrorOption = /* @__PURE__ */ toOption(findError);
 var hasDies = (self) => self.reasons.some(isDieReason);
 var causeElectDefects = (self) => hasDies(self) && hasFails(self) ? causeFromReasons(self.reasons.map((reason) => reason._tag === "Fail" && !isDone(reason.error) ? new Die(reason.error, reason.annotations) : reason)) : self;
 var findRecoverableError = (self) => hasDies(self) ? fail2(causeElectDefects(self)) : findError(self);
+var findDie = (self) => {
+  const reason = self.reasons.find(isDieReason);
+  return reason ? succeed2(reason) : fail2(self);
+};
 var findDefect = (self) => {
   const reason = self.reasons.find(isDieReason);
   return reason ? succeed2(reason.defect) : fail2(self);
 };
 var hasInterrupts = (self) => self.reasons.some(isInterruptReason);
+var findInterrupt = (self) => {
+  const reason = self.reasons.find(isInterruptReason);
+  return reason ? succeed2(reason) : fail2(self);
+};
 var causeFilterInterruptors = (self) => {
   let interruptors2;
   for (let i = 0; i < self.reasons.length; i++) {
@@ -3526,24 +3874,36 @@ var causeInterruptors = (self) => {
 };
 var emptySet = /* @__PURE__ */ new Set();
 var hasInterruptsOnly = (self) => self.reasons.length > 0 && self.reasons.every(isInterruptReason);
+var reasonAnnotations = (self) => makeUnsafe(self.annotations);
+var causeAnnotations = (self) => {
+  const map14 = /* @__PURE__ */ new Map();
+  for (const f of self.reasons) {
+    if (f.annotations.size > 0) {
+      for (const [key5, value3] of f.annotations) {
+        map14.set(key5, value3);
+      }
+    }
+  }
+  return makeUnsafe(map14);
+};
 var causeMap = /* @__PURE__ */ dual(2, (self, f) => {
   let hasFail = false;
-  const failures = self.reasons.map((failure) => {
-    if (isFailReason(failure)) {
+  const failures = self.reasons.map((failure2) => {
+    if (isFailReason(failure2)) {
       hasFail = true;
-      return new Fail(f(failure.error), failure.annotations);
+      return new Fail(f(failure2.error), failure2.annotations);
     }
-    return failure;
+    return failure2;
   });
   return hasFail ? causeFromReasons(failures) : self;
 });
 var causeSquash = (self) => {
-  let die7;
+  let die8;
   for (const reason of self.reasons) {
     if (reason._tag === "Fail") return reason.error;
-    if (reason._tag === "Die") die7 ??= reason;
+    if (reason._tag === "Die") die8 ??= reason;
   }
-  if (die7 !== void 0) return die7.defect;
+  if (die8 !== void 0) return die8.defect;
   if (self.reasons.length > 0) return new globalThis.Error("All fibers interrupted without error");
   return new globalThis.Error("Empty cause");
 };
@@ -3554,62 +3914,62 @@ var causePrettyErrors = (self, options) => {
   const prevStackLimit = getStackTraceLimit();
   if (prevStackLimit !== 0) setStackTraceLimit(1);
   try {
-    for (const failure of self.reasons) {
-      if (failure._tag === "Interrupt") {
-        interrupts.push(failure);
+    for (const failure2 of self.reasons) {
+      if (failure2._tag === "Interrupt") {
+        interrupts.push(failure2);
         continue;
       }
-      errors.push(causePrettyError(failure._tag === "Die" ? failure.defect : failure.error, failure.annotations, options));
+      errors.push(causePrettyError(failure2._tag === "Die" ? failure2.defect : failure2.error, failure2.annotations, options));
     }
     if (errors.length === 0) {
       const cause = new Error("The fiber was interrupted by:");
       cause.name = "InterruptCause";
       cause.stack = interruptCauseStack(cause, interrupts);
-      const error = new globalThis.Error("All fibers interrupted without error", {
+      const error4 = new globalThis.Error("All fibers interrupted without error", {
         cause
       });
-      error.name = "InterruptError";
-      error.stack = `${error.name}: ${error.message}`;
-      errors.push(causePrettyError(error, interrupts[0].annotations, options));
+      error4.name = "InterruptError";
+      error4.stack = `${error4.name}: ${error4.message}`;
+      errors.push(causePrettyError(error4, interrupts[0].annotations, options));
     }
   } finally {
     if (prevStackLimit !== 0) setStackTraceLimit(prevStackLimit);
   }
   return errors;
 };
-var causePrettyError = (original, annotations, options, seen2 = /* @__PURE__ */ new Set()) => {
+var causePrettyError = (original, annotations2, options, seen2 = /* @__PURE__ */ new Set()) => {
   const kind = typeof original;
-  let error;
+  let error4;
   if (original && kind === "object") {
     seen2.add(original);
     const cause = original.cause;
-    error = new globalThis.Error(causePrettyMessage(original), {
+    error4 = new globalThis.Error(causePrettyMessage(original), {
       cause: cause !== void 0 && !seen2.has(cause) ? causePrettyError(cause, void 0, void 0, seen2) : void 0
     });
     if (typeof original.name === "string") {
-      error.name = original.name;
+      error4.name = original.name;
     }
     if (typeof original.stack === "string") {
-      error.stack = cleanErrorStack(original.stack, error, annotations);
+      error4.stack = cleanErrorStack(original.stack, error4, annotations2);
     } else {
-      const stack = `${error.name}: ${error.message}`;
-      error.stack = annotations ? addStackAnnotations(stack, annotations) : stack;
+      const stack = `${error4.name}: ${error4.message}`;
+      error4.stack = annotations2 ? addStackAnnotations(stack, annotations2) : stack;
     }
     if (options?.includeCauseInStack) {
-      error.stack = renderPrettyError(error);
+      error4.stack = renderPrettyError(error4);
     }
     for (const key5 of Object.keys(original)) {
-      if (!(key5 in error)) {
+      if (!(key5 in error4)) {
         ;
-        error[key5] = original[key5];
+        error4[key5] = original[key5];
       }
     }
   } else {
-    error = new globalThis.Error(!original ? `Unknown error: ${original}` : kind === "string" ? original : formatJson(original));
-    const stack = `${error.name}: ${error.message}`;
-    error.stack = annotations ? addStackAnnotations(stack, annotations) : stack;
+    error4 = new globalThis.Error(!original ? `Unknown error: ${original}` : kind === "string" ? original : formatJson(original));
+    const stack = `${error4.name}: ${error4.message}`;
+    error4.stack = annotations2 ? addStackAnnotations(stack, annotations2) : stack;
   }
-  return error;
+  return error4;
 };
 var causePrettyMessage = (u) => {
   if (typeof u.message === "string") {
@@ -3623,8 +3983,8 @@ var causePrettyMessage = (u) => {
   return formatJson(u);
 };
 var locationRegExp = /\((.*)\)/g;
-var cleanErrorStack = (stack, error, annotations) => {
-  const message = `${error.name}: ${error.message}`;
+var cleanErrorStack = (stack, error4, annotations2) => {
+  const message = `${error4.name}: ${error4.message}`;
   const lines = (stack.startsWith(message) ? stack.slice(message.length) : stack).split("\n");
   const out = [message];
   for (let i = 1; i < lines.length; i++) {
@@ -3633,18 +3993,18 @@ var cleanErrorStack = (stack, error, annotations) => {
     }
     out.push(lines[i]);
   }
-  return annotations ? addStackAnnotations(out.join("\n"), annotations) : out.join("\n");
+  return annotations2 ? addStackAnnotations(out.join("\n"), annotations2) : out.join("\n");
 };
-var addStackAnnotations = (stack, annotations) => {
-  const frame = annotations?.get(StackTraceKey);
+var addStackAnnotations = (stack, annotations2) => {
+  const frame = annotations2?.get(StackTraceKey);
   if (frame) {
     stack = `${stack}
 ${currentStackTrace(frame)}`;
   }
   return stack;
 };
-var interruptCauseStack = (error, interrupts) => {
-  const out = [`${error.name}: ${error.message}`];
+var interruptCauseStack = (error4, interrupts) => {
+  const out = [`${error4.name}: ${error4.message}`];
   for (const current of interrupts) {
     const fiberId3 = current.fiberId !== void 0 ? `#${current.fiberId}` : "unknown";
     const frame = current.annotations.get(InterruptorStackTrace.key);
@@ -3756,7 +4116,7 @@ var FiberImpl = class {
       this._observers.splice(index2, 1);
     }
   }
-  interruptUnsafe(fiberId3, annotations) {
+  interruptUnsafe(fiberId3, annotations2) {
     if (this._exit) {
       return;
     }
@@ -3764,8 +4124,8 @@ var FiberImpl = class {
     if (this.cache.stackFrame) {
       cause = causeAnnotateMap(cause, /* @__PURE__ */ new Map([[StackTraceKey, this.cache.stackFrame]]));
     }
-    if (annotations) {
-      cause = causeAnnotateMap(cause, annotations.mapUnsafe);
+    if (annotations2) {
+      cause = causeAnnotateMap(cause, annotations2.mapUnsafe);
     }
     this._interruptedCause = this._interruptedCause ? causeAddInterrupts(this._interruptedCause, cause) : cause;
     if (this.interruptible) {
@@ -3791,8 +4151,8 @@ var FiberImpl = class {
           entered = true;
           return this.evaluate(effect2);
         });
-      } catch (error) {
-        if (entered) throw error;
+      } catch (error4) {
+        if (entered) throw error4;
       } finally {
         asyncContext.emitDestroy();
       }
@@ -3876,12 +4236,12 @@ var FiberImpl = class {
             }
             return Yield;
           }
-        } catch (error) {
+        } catch (error4) {
           if (!hasProperty(current, evaluate)) {
             this._stack.length = 0;
             return exitDie(`Fiber.runLoop: Not a valid effect: ${String(current)}`);
           }
-          current = exitDie(error);
+          current = exitDie(error4);
         }
       }
     } finally {
@@ -3897,9 +4257,9 @@ var FiberImpl = class {
     while (true) {
       const op = this._stack.pop();
       if (!op) return void 0;
-      const all4 = op[contAll];
-      if (all4 !== void 0) {
-        const cont = all4.call(op, this);
+      const all5 = op[contAll];
+      if (all5 !== void 0) {
+        const cont = all5.call(op, this);
         if (cont) {
           ;
           cont[symbol6] = cont;
@@ -3975,21 +4335,21 @@ var deriveFiberContextCache = (previous, context3) => {
   };
 };
 var makeFiberContextCache = (context3) => {
-  const get11 = (key5) => getOrUndefinedUnsafe(context3, key5);
-  const currentTracer = get11(TracerKey);
+  const get12 = (key5) => getOrUndefinedUnsafe(context3, key5);
+  const currentTracer = get12(TracerKey);
   return {
-    scheduler: get11(SchedulerKey) ?? getDefaultScheduler(),
+    scheduler: get12(SchedulerKey) ?? getDefaultScheduler(),
     tracer: currentTracer,
     tracerContext: currentTracer?.["context"],
-    tracerEnabled: get11(TracerEnabledKey) ?? defaultTracerEnabled,
-    span: get11(ParentSpanKey),
-    logLevel: get11(CurrentLogLevelKey) ?? defaultCurrentLogLevel,
-    minimumLogLevel: get11(MinimumLogLevelKey) ?? defaultMinimumLogLevel,
-    stackFrame: get11(CurrentStackFrameKey),
-    runtimeMetrics: get11(FiberRuntimeMetricsKey),
-    supervisor: get11(SupervisorKey),
-    maxOpsBeforeYield: get11(MaxOpsBeforeYieldKey) ?? defaultMaxOpsBeforeYield,
-    preventYield: get11(PreventSchedulerYieldKey) ?? defaultPreventSchedulerYield
+    tracerEnabled: get12(TracerEnabledKey) ?? defaultTracerEnabled,
+    span: get12(ParentSpanKey),
+    logLevel: get12(CurrentLogLevelKey) ?? defaultCurrentLogLevel,
+    minimumLogLevel: get12(MinimumLogLevelKey) ?? defaultMinimumLogLevel,
+    stackFrame: get12(CurrentStackFrameKey),
+    runtimeMetrics: get12(FiberRuntimeMetricsKey),
+    supervisor: get12(SupervisorKey),
+    maxOpsBeforeYield: get12(MaxOpsBeforeYieldKey) ?? defaultMaxOpsBeforeYield,
+    preventYield: get12(PreventSchedulerYieldKey) ?? defaultPreventSchedulerYield
   };
 };
 var deferredInterruptCont = {
@@ -4006,9 +4366,9 @@ var fiberMiddleware = {
 };
 var fiberStackAnnotations = (fiber3) => {
   if (!fiber3.cache.stackFrame) return void 0;
-  const annotations = /* @__PURE__ */ new Map();
-  annotations.set(InterruptorStackTrace.key, fiber3.cache.stackFrame);
-  return makeUnsafe(annotations);
+  const annotations2 = /* @__PURE__ */ new Map();
+  annotations2.set(InterruptorStackTrace.key, fiber3.cache.stackFrame);
+  return makeUnsafe(annotations2);
 };
 var fiberInterruptChildren = (fiber3, exit3) => {
   if (fiber3._children === void 0 || fiber3._children.size === 0) {
@@ -4093,21 +4453,30 @@ var fiberJoinAll = (self) => suspend(() => {
   }, fibers);
 });
 var fiberInterrupt = (self) => withFiber((fiber3) => fiberInterruptAs(self, fiber3.id));
-var fiberInterruptAs = /* @__PURE__ */ dual((args2) => hasProperty(args2[0], FiberTypeId), (self, fiberId3, annotations) => withFiber((parent) => {
+var fiberInterruptAs = /* @__PURE__ */ dual((args2) => hasProperty(args2[0], FiberTypeId), (self, fiberId3, annotations2) => withFiber((parent) => {
   let ann = fiberStackAnnotations(parent);
-  ann = ann && annotations ? merge(ann, annotations) : ann ?? annotations;
+  ann = ann && annotations2 ? merge(ann, annotations2) : ann ?? annotations2;
   self.interruptUnsafe(fiberId3, ann);
   return asVoid2(fiberAwait(self));
 }));
 var fiberInterruptAll = (fibers) => withFiber((parent) => {
-  const annotations = fiberStackAnnotations(parent);
+  const annotations2 = fiberStackAnnotations(parent);
   let fiberArr = empty2();
   for (const fiber3 of fibers) {
-    fiber3.interruptUnsafe(parent.id, annotations);
+    fiber3.interruptUnsafe(parent.id, annotations2);
     fiberArr.push(fiber3);
   }
   return asVoid2(fiberAwaitAll(fiberArr));
 });
+var fiberInterruptAllAs = /* @__PURE__ */ dual(2, (fibers, fiberId3) => withFiber((parent) => {
+  const annotations2 = fiberStackAnnotations(parent);
+  const fiberArr = empty2();
+  for (const fiber3 of fibers) {
+    fiber3.interruptUnsafe(fiberId3, annotations2);
+    fiberArr.push(fiber3);
+  }
+  return asVoid2(fiberAwaitAll(fiberArr));
+}));
 var succeed3 = exitSucceed;
 var failCause = exitFailCause;
 var fail3 = exitFail;
@@ -4127,7 +4496,7 @@ var suspend = /* @__PURE__ */ makePrimitive({
     return thunk();
   }
 });
-var fromOption2 = /* @__PURE__ */ dual((args2) => args2.length >= 2 || isOption2(args2[0]), (option3, onNone) => isNone2(option3) ? onNone ? failSync(onNone) : fail3(new NoSuchElementError("Effect.fromOption: Option.none")) : succeed3(option3.value));
+var fromOption3 = /* @__PURE__ */ dual((args2) => args2.length >= 2 || isOption2(args2[0]), (option3, onNone) => isNone2(option3) ? onNone ? failSync(onNone) : fail3(new NoSuchElementError("Effect.fromOption: Option.none")) : succeed3(option3.value));
 var fromResult = /* @__PURE__ */ match2({
   onFailure: fail3,
   onSuccess: succeed3
@@ -4145,7 +4514,7 @@ var succeedNone = /* @__PURE__ */ succeed3(/* @__PURE__ */ none2());
 var transposeOption = (self) => isNone2(self) ? succeedNone : map4(self.value, some2);
 var failCauseSync = (evaluate2) => suspend(() => failCause(evaluate2()));
 var die = (defect) => exitDie(defect);
-var failSync = (error) => suspend(() => fail3(error()));
+var failSync = (error4) => suspend(() => fail3(error4()));
 var void_2 = /* @__PURE__ */ succeed3(void 0);
 var try_2 = (options) => {
   const evaluate2 = typeof options === "function" ? options : options.try;
@@ -4183,7 +4552,7 @@ var withFiberId = (f) => withFiber((fiber3) => f(fiber3.id));
 var fiber = /* @__PURE__ */ withFiber(succeed3);
 var fiberId = /* @__PURE__ */ withFiberId(succeed3);
 var callbackOptions = /* @__PURE__ */ (function() {
-  const Proto14 = /* @__PURE__ */ makePrimitiveProto({
+  const Proto15 = /* @__PURE__ */ makePrimitiveProto({
     op: "Async",
     [evaluate](fiber3) {
       let resumed = false;
@@ -4218,7 +4587,7 @@ var callbackOptions = /* @__PURE__ */ (function() {
     this.withSignal = withSignal;
     this.blockedOn = blockedOn;
   };
-  AsyncImpl.prototype = Proto14;
+  AsyncImpl.prototype = Proto15;
   return function(register, withSignal, blockedOn) {
     return new AsyncImpl(register, withSignal, blockedOn);
   };
@@ -4365,12 +4734,12 @@ var fromIteratorEagerUnsafe = (evaluate2) => {
         });
       }
     }
-  } catch (error) {
-    return die(error);
+  } catch (error4) {
+    return die(error4);
   }
 };
 var fromIteratorUnsafe = /* @__PURE__ */ (function() {
-  const Proto14 = /* @__PURE__ */ makePrimitiveProto({
+  const Proto15 = /* @__PURE__ */ makePrimitiveProto({
     op: "Iterator",
     [contA](value3, fiber3) {
       const iter = this.iterator;
@@ -4394,7 +4763,7 @@ var fromIteratorUnsafe = /* @__PURE__ */ (function() {
     this.iterator = iterator;
     this.initial = initial;
   };
-  IteratorImpl.prototype = Proto14;
+  IteratorImpl.prototype = Proto15;
   return function(iterator, initial) {
     return new IteratorImpl(iterator, initial);
   };
@@ -4430,9 +4799,9 @@ var continuationMarksStack = /* @__PURE__ */ (() => {
     }
   };
   setStackTraceLimit(1);
-  const error = /* @__PURE__ */ probe[marker]();
+  const error4 = /* @__PURE__ */ probe[marker]();
   setStackTraceLimit(limit);
-  return error.stack?.includes("[as " + marker + "]") === true;
+  return error4.stack?.includes("[as " + marker + "]") === true;
 })();
 var mapCont = function(value3, fiber3) {
   const f = this.payload;
@@ -4458,11 +4827,11 @@ var andThen2 = /* @__PURE__ */ dual(2, (self, f) => new ContImpl(self, isEffect(
 var tap2 = /* @__PURE__ */ dual(2, (self, f) => new ContImpl(self, isEffect(f) ? tapEffectCont : tapCont, f));
 var asVoid2 = (self) => new ContImpl(self, returnPayload, exitVoid);
 var sandbox = (self) => catchCauseUnary(self, fail3);
-var raceAll = (all4, options) => withFiber((parent) => {
+var raceAll = (all5, options) => withFiber((parent) => {
   const fibers = /* @__PURE__ */ new Set();
   onExitUnsafe(parent, () => fibers.size === 0 ? void 0 : fiberInterruptAll(fibers));
   return callbackNoSignal((resume) => {
-    const effects = fromIterable2(all4);
+    const effects = fromIterable2(all5);
     const len = effects.length;
     let doneCount = 0;
     let done4 = false;
@@ -4501,13 +4870,13 @@ var raceAll = (all4, options) => withFiber((parent) => {
     }
   }, fibers);
 });
-var raceAllFirst = (all4, options) => withFiber((parent) => {
+var raceAllFirst = (all5, options) => withFiber((parent) => {
   const fibers = /* @__PURE__ */ new Set();
   onExitUnsafe(parent, () => fibers.size === 0 ? void 0 : fiberInterruptAll(fibers));
   return callbackNoSignal((resume) => {
     let done4 = false;
     let i = 0;
-    for (const effect2 of all4) {
+    for (const effect2 of all5) {
       if (done4) break;
       const index2 = i++;
       const fiber3 = new FiberImpl(parent.context);
@@ -4533,9 +4902,9 @@ var raceAllFirst = (all4, options) => withFiber((parent) => {
   }, fibers);
 });
 var interruptRaceLosers = (fibers, parent) => {
-  const annotations = fiberStackAnnotations(parent);
+  const annotations2 = fiberStackAnnotations(parent);
   for (const fiber3 of fibers) {
-    fiber3.interruptUnsafe(parent.id, annotations);
+    fiber3.interruptUnsafe(parent.id, annotations2);
   }
 };
 var race = /* @__PURE__ */ dual((args2) => isEffect(args2[1]), (self, that, options) => raceAll([self, that], options));
@@ -4562,17 +4931,24 @@ var mapBothEager = /* @__PURE__ */ dual(2, (self, options) => effectIsExit(self)
 var catchEager = /* @__PURE__ */ dual(2, (self, f) => {
   if (effectIsExit(self)) {
     if (self._tag === "Success") return self;
-    const error = findRecoverableError(self.cause);
-    if (isFailure2(error)) return exitFailCause(error.failure);
-    return f(error.success);
+    const error4 = findRecoverableError(self.cause);
+    if (isFailure2(error4)) return exitFailCause(error4.failure);
+    return f(error4.success);
   }
   return catch_(self, f);
 });
 var exitInterrupt = (fiberId3) => exitFailCause(causeInterrupt(fiberId3));
 var exitIsSuccess = (self) => self._tag === "Success";
+var exitFilterSuccess = (self) => self._tag === "Success" ? succeed2(self) : fail2(self);
+var exitFilterValue = (self) => self._tag === "Success" ? succeed2(self.value) : fail2(self);
 var exitIsFailure = (self) => self._tag === "Failure";
+var exitFilterFailure = (self) => self._tag === "Failure" ? succeed2(self) : fail2(self);
 var exitFilterCause = (self) => self._tag === "Failure" ? succeed2(self.cause) : fail2(self);
+var exitFindError = /* @__PURE__ */ composePassthrough(exitFilterCause, findError);
+var exitFindDefect = /* @__PURE__ */ composePassthrough(exitFilterCause, findDefect);
 var exitHasInterrupts = (self) => self._tag === "Failure" && hasInterrupts(self.cause);
+var exitHasDies = (self) => self._tag === "Failure" && hasDies(self.cause);
+var exitHasFails = (self) => self._tag === "Failure" && hasFails(self.cause);
 var exitVoid = /* @__PURE__ */ exitSucceed(void 0);
 var exitMap = /* @__PURE__ */ dual(2, (self, f) => self._tag === "Success" ? exitSucceed(f(self.value)) : self);
 var exitMapError = /* @__PURE__ */ dual(2, (self, f) => {
@@ -4583,8 +4959,10 @@ var exitMapBoth = /* @__PURE__ */ dual(2, (self, options) => {
   if (self._tag === "Success") return exitSucceed(options.onSuccess(self.value));
   return exitFailCause(causeMap(self.cause, options.onFailure));
 });
+var exitAs = /* @__PURE__ */ dual(2, (self, b) => exitIsSuccess(self) ? exitSucceed(b) : self);
 var exitZipRight = /* @__PURE__ */ dual(2, (self, that) => exitIsSuccess(self) ? that : self);
 var exitMatch = /* @__PURE__ */ dual(2, (self, options) => exitIsSuccess(self) ? options.onSuccess(self.value) : options.onFailure(self.cause));
+var exitAsVoid = /* @__PURE__ */ exitAs(void 0);
 var exitAsVoidAll = (exits) => {
   const failures = [];
   for (const exit3 of exits) {
@@ -4594,9 +4972,15 @@ var exitAsVoidAll = (exits) => {
   }
   return failures.length === 0 ? exitVoid : exitFailCause(causeFromReasons(failures));
 };
+var exitGetSuccess = (self) => exitIsSuccess(self) ? some2(self.value) : none2();
+var exitGetCause = (self) => exitIsFailure(self) ? some2(self.cause) : none2();
+var exitFindErrorOption = (self) => {
+  const error4 = exitFindError(self);
+  return isFailure2(error4) ? none2() : some2(error4.success);
+};
 var service = (service4) => service4;
 var serviceOption = (service4) => withFiber((fiber3) => succeed3(getOption(fiber3.context, service4)));
-var serviceOptional = (service4) => withFiber((fiber3) => fromOption2(getOption(fiber3.context, service4)));
+var serviceOptional = (service4) => withFiber((fiber3) => fromOption3(getOption(fiber3.context, service4)));
 var updateContext = /* @__PURE__ */ dual(2, (self, f) => withFiber((fiber3) => {
   const prevContext = fiber3.context;
   const nextContext = f(prevContext);
@@ -4610,26 +4994,26 @@ var updateContext = /* @__PURE__ */ dual(2, (self, f) => withFiber((fiber3) => {
 }));
 var updateService = /* @__PURE__ */ dual(3, (self, service4, f) => updateContext(self, (s) => {
   const prev = getUnsafe(s, service4);
-  const next = f(prev);
-  if (prev === next) return s;
-  return add(s, service4, next);
+  const next2 = f(prev);
+  if (prev === next2) return s;
+  return add(s, service4, next2);
 }));
-var updateServiceScoped = (service4, update2, options) => uninterruptible(withFiber((fiber3) => {
+var updateServiceScoped = (service4, update3, options) => uninterruptible(withFiber((fiber3) => {
   const original = getUnsafe(fiber3.context, service4);
-  const updated = update2(original);
+  const updated = update3(original);
   fiber3.setContext(add(fiber3.context, service4, updated));
   return scopeAddFinalizerExit(getUnsafe(fiber3.context, scopeTag), (_) => {
     const currentOption = getOption(fiber3.context, service4);
     if (isNone2(currentOption)) return void_2;
     const current = currentOption.value;
-    let next;
+    let next2;
     if (options?.reset === void 0) {
       if (current !== updated) return void_2;
-      next = original;
+      next2 = original;
     } else {
-      next = options.reset(original, updated, current);
+      next2 = options.reset(original, updated, current);
     }
-    fiber3.setContext(add(fiber3.context, service4, next));
+    fiber3.setContext(add(fiber3.context, service4, next2));
     return void_2;
   });
 }));
@@ -4653,7 +5037,7 @@ var provideService = function(first, second, third) {
 var provideServiceImpl = (self, service4, implementation) => updateContext(self, add(service4, implementation));
 var provideServiceEffect = /* @__PURE__ */ dual(3, (self, service4, acquire) => flatMap3(acquire, (implementation) => provideServiceImpl(self, service4, implementation)));
 var zip = /* @__PURE__ */ dual((args2) => isEffect(args2[1]), (self, that, options) => zipWith2(self, that, (a, a2) => [a, a2], options));
-var zipWith2 = /* @__PURE__ */ dual((args2) => isEffect(args2[1]), (self, that, f, options) => options?.concurrent ? map4(all2([self, that], {
+var zipWith2 = /* @__PURE__ */ dual((args2) => isEffect(args2[1]), (self, that, f, options) => options?.concurrent ? map4(all3([self, that], {
   concurrency: 2
 }), ([a, a2]) => f(a, a2)) : flatMap3(self, (a) => map4(that, (a2) => f(a, a2))));
 var filterOrFail = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self, predicate, orFailWith) => filterOrElse(self, predicate, orFailWith ? (a) => fail3(orFailWith(a)) : () => fail3(new NoSuchElementError())));
@@ -4661,7 +5045,7 @@ var when = /* @__PURE__ */ dual(2, (self, condition) => flatMap3(condition, (pas
 var replicate = /* @__PURE__ */ dual(2, (self, n) => Array.from({
   length: n
 }, () => self));
-var replicateEffect = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self, n, options) => all2(replicate(self, n), options));
+var replicateEffect = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self, n, options) => all3(replicate(self, n), options));
 var forever2 = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self, options) => whileLoop({
   while: constTrue,
   body: constant(options?.disableYield ? self : flatMap3(self, (_) => yieldNow)),
@@ -4690,7 +5074,7 @@ var catchCauseFilter = /* @__PURE__ */ dual(3, (self, filter11, f) => catchCause
 }));
 var catch_ = /* @__PURE__ */ dual(2, (self, f) => catchCauseFilter(self, findRecoverableError, (e) => f(e)));
 var catchNoSuchElement = (self) => matchEffect(self, {
-  onFailure: (error) => isNoSuchElementError(error) ? succeedNone : fail3(error),
+  onFailure: (error4) => isNoSuchElementError(error4) ? succeedNone : fail3(error4),
   onSuccess: succeedSome
 });
 var catchDefect = /* @__PURE__ */ dual(2, (self, f) => catchCauseFilter(self, findDefect, f));
@@ -4706,21 +5090,21 @@ var tapCauseFilter = /* @__PURE__ */ dual(3, (self, filter11, f) => catchCauseUn
 var tapError = /* @__PURE__ */ dual(2, (self, f) => tapCauseFilter(self, findError, (e) => f(e)));
 var tapErrorTag = /* @__PURE__ */ dual(3, (self, k, f) => {
   const predicate = Array.isArray(k) ? (e) => hasProperty(e, "_tag") && k.includes(e._tag) : isTagged(k);
-  return tapError(self, (error) => predicate(error) ? f(error) : void_2);
+  return tapError(self, (error4) => predicate(error4) ? f(error4) : void_2);
 });
 var tapDefect = /* @__PURE__ */ dual(2, (self, f) => tapCauseFilter(self, findDefect, (_) => f(_)));
 var catchIf = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self, predicate, f, orElse2) => catchCauseUnary(self, (cause) => {
-  const error = findRecoverableError(cause);
-  if (isFailure2(error)) return failCause(error.failure);
-  if (!predicate(error.success)) {
-    return orElse2 ? orElse2(error.success) : failCause(cause);
+  const error4 = findRecoverableError(cause);
+  if (isFailure2(error4)) return failCause(error4.failure);
+  if (!predicate(error4.success)) {
+    return orElse2 ? orElse2(error4.success) : failCause(cause);
   }
-  return f(error.success);
+  return f(error4.success);
 }));
 var catchFilter = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self, filter11, f, orElse2) => catchCauseUnary(self, (cause) => {
-  const error = findRecoverableError(cause);
-  if (isFailure2(error)) return failCause(error.failure);
-  const result4 = filter11(error.success);
+  const error4 = findRecoverableError(cause);
+  if (isFailure2(error4)) return failCause(error4.failure);
+  const result4 = filter11(error4.success);
   if (isFailure2(result4)) {
     return orElse2 ? orElse2(result4.failure) : failCause(cause);
   }
@@ -4765,7 +5149,7 @@ var mapBoth = /* @__PURE__ */ dual(2, (self, options) => matchCauseEffect(self, 
   onSuccess: (a) => sync(() => options.onSuccess(a))
 }));
 var orDie = (self) => catch_(self, die);
-var orElseSucceed = /* @__PURE__ */ dual(2, (self, f) => catch_(self, (error) => sync(() => f(error))));
+var orElseSucceed = /* @__PURE__ */ dual(2, (self, f) => catch_(self, (error4) => sync(() => f(error4))));
 var firstSuccessOf = (effects) => suspend(() => {
   const iterator = effects[Symbol.iterator]();
   let state = iterator.next();
@@ -4773,9 +5157,9 @@ var firstSuccessOf = (effects) => suspend(() => {
     return die(new Error("Received an empty collection of effects"));
   }
   function loop(current) {
-    const next = iterator.next();
-    if (next.done) return current.value;
-    return catch_(current.value, (_) => loop(next));
+    const next2 = iterator.next();
+    if (next2.done) return current.value;
+    return catch_(current.value, (_) => loop(next2));
   }
   return loop(state);
 });
@@ -4794,8 +5178,8 @@ var ignore = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self, options)
   const logEffect = ignoreCauseLogger(options.log);
   return matchCauseEffect(self, {
     onFailure(cause) {
-      const error = findRecoverableError(cause);
-      return isFailure2(error) ? failCause(error.failure) : options.message === void 0 ? logEffect(cause) : logEffect(options.message, cause);
+      const error4 = findRecoverableError(cause);
+      return isFailure2(error4) ? failCause(error4.failure) : options.message === void 0 ? logEffect(cause) : logEffect(options.message, cause);
     },
     onSuccess: (_) => void_2
   });
@@ -4837,7 +5221,7 @@ var matchSuccess = function(value3, fiber3) {
   return fiber3.succeedWith(continuationMarksStack ? handlers2.onSuccess(value3) : internalCall(() => handlers2.onSuccess(value3)));
 };
 var makeMatch = (op, onFailure) => {
-  const Proto14 = makePrimitiveProto({
+  const Proto15 = makePrimitiveProto({
     op,
     [evaluate]: evaluateCont,
     [contA]: matchSuccess,
@@ -4847,14 +5231,14 @@ var makeMatch = (op, onFailure) => {
     this[args] = self;
     this.payload = handlers2;
   };
-  MatchImpl2.prototype = Proto14;
+  MatchImpl2.prototype = Proto15;
   return MatchImpl2;
 };
 var MatchImpl = /* @__PURE__ */ makeMatch("Match", function(cause, fiber3) {
-  const error = findRecoverableError(cause);
-  if (isFailure2(error)) return failCause(error.failure);
+  const error4 = findRecoverableError(cause);
+  if (isFailure2(error4)) return failCause(error4.failure);
   const handlers2 = this.payload;
-  return fiber3.succeedWith(continuationMarksStack ? handlers2.onFailure(error.success) : internalCall(() => handlers2.onFailure(error.success)));
+  return fiber3.succeedWith(continuationMarksStack ? handlers2.onFailure(error4.success) : internalCall(() => handlers2.onFailure(error4.success)));
 });
 var MatchCauseImpl = /* @__PURE__ */ makeMatch("MatchCause", function(cause, fiber3) {
   const handlers2 = this.payload;
@@ -4863,8 +5247,8 @@ var MatchCauseImpl = /* @__PURE__ */ makeMatch("MatchCause", function(cause, fib
 var matchCause = /* @__PURE__ */ dual(2, (self, options) => new MatchCauseImpl(self, options));
 var matchEffect = /* @__PURE__ */ dual(2, (self, options) => matchCauseEffect(self, {
   onFailure: (cause) => {
-    const error = findRecoverableError(cause);
-    return isFailure2(error) ? failCause(error.failure) : options.onFailure(error.success);
+    const error4 = findRecoverableError(cause);
+    return isFailure2(error4) ? failCause(error4.failure) : options.onFailure(error4.success);
   },
   onSuccess: options.onSuccess
 }));
@@ -4872,9 +5256,9 @@ var match4 = /* @__PURE__ */ dual(2, (self, options) => new MatchImpl(self, opti
 var matchEager = /* @__PURE__ */ dual(2, (self, options) => {
   if (effectIsExit(self)) {
     if (self._tag === "Success") return exitSucceed(options.onSuccess(self.value));
-    const error = findRecoverableError(self.cause);
-    if (isFailure2(error)) return exitFailCause(error.failure);
-    return exitSucceed(options.onFailure(error.success));
+    const error4 = findRecoverableError(self.cause);
+    if (isFailure2(error4)) return exitFailCause(error4.failure);
+    return exitSucceed(options.onFailure(error4.success));
   }
   return match4(self, options);
 });
@@ -4907,17 +5291,17 @@ var isSuccess3 = /* @__PURE__ */ matchEager({
   onFailure: () => false,
   onSuccess: () => true
 });
-var delay = /* @__PURE__ */ dual(2, (self, duration) => andThen2(sleep(duration), self));
+var delay = /* @__PURE__ */ dual(2, (self, duration2) => andThen2(sleep(duration2), self));
 var timeoutOrElse = /* @__PURE__ */ dual(2, (self, options) => flatMap3(timeoutOption(self, options.duration), (option3) => isNone2(option3) ? options.orElse() : succeed3(option3.value)));
-var timeoutErrorFromDuration = (duration) => new TimeoutError(`Operation timed out after '${format2(duration)}'`);
-var timeout = /* @__PURE__ */ dual(2, (self, duration) => {
-  const decoded = fromInputUnsafe(duration);
+var timeoutErrorFromDuration = (duration2) => new TimeoutError(`Operation timed out after '${format2(duration2)}'`);
+var timeout = /* @__PURE__ */ dual(2, (self, duration2) => {
+  const decoded = fromInputUnsafe(duration2);
   return timeoutOrElse(self, {
     duration: decoded,
     orElse: () => fail3(timeoutErrorFromDuration(decoded))
   });
 });
-var timeoutOption = /* @__PURE__ */ dual(2, (self, duration) => raceFirst(asSome(self), as2(sleep(duration), none2())));
+var timeoutOption = /* @__PURE__ */ dual(2, (self, duration2) => raceFirst(asSome(self), as2(sleep(duration2), none2())));
 var timed = (self) => clockWith((clock) => {
   const start = clock.monotonicTimeNanosUnsafe();
   return map4(self, (a) => [nanos(clock.monotonicTimeNanosUnsafe() - start), a]);
@@ -4975,6 +5359,7 @@ var scopeCloseFinalizers = /* @__PURE__ */ fnUntraced(function* (self, finalizer
   }
   return yield* exitAsVoidAll(exits);
 });
+var scopeFork = (scope3, finalizerStrategy) => sync(() => scopeForkUnsafe(scope3, finalizerStrategy));
 var scopeForkUnsafe = (scope3, finalizerStrategy) => {
   const child = makeScope(finalizerStrategy, scope3);
   if (scope3.state._tag === "Closed") {
@@ -5050,6 +5435,7 @@ var scoped = (self) => withFiber((fiber3) => {
   });
   return self;
 });
+var scopeUse = /* @__PURE__ */ dual(2, (self, scope3) => onExit(provideScope(self, scope3), (exit3) => suspend(() => scopeCloseUnsafe(scope3, exit3) ?? void_2)));
 var scopedWith = (f) => suspend(() => {
   const scope3 = scopeMakeUnsafe();
   return onExit(f(scope3), (exit3) => suspend(() => scopeCloseUnsafe(scope3, exit3) ?? void_2));
@@ -5057,7 +5443,7 @@ var scopedWith = (f) => suspend(() => {
 var acquireRelease = (acquire, release4, options) => contextWith((context3) => uninterruptibleMask((restore) => flatMap3(scope, (scope3) => tap2(options?.interruptible ? restore(acquire) : acquire, (a) => scopeAddFinalizerExit(scope3, (exit3) => provideContext(release4(a, exit3), context3))))));
 var addFinalizer = (finalizer) => flatMap3(scope, (scope3) => contextWith((context3) => scopeAddFinalizerExit(scope3, (exit3) => provideContext(finalizer(exit3), context3))));
 var OnExitImpl = /* @__PURE__ */ (function() {
-  const Proto14 = /* @__PURE__ */ makePrimitiveProto({
+  const Proto15 = /* @__PURE__ */ makePrimitiveProto({
     op: "OnExit",
     [evaluate](fiber3) {
       fiber3._stack.push(this);
@@ -5095,7 +5481,7 @@ var OnExitImpl = /* @__PURE__ */ (function() {
     this.onExit = onExit5;
     this.interruptible = interruptible3;
   };
-  OnExitImpl2.prototype = Proto14;
+  OnExitImpl2.prototype = Proto15;
   return OnExitImpl2;
 })();
 var onExitPrimitive = (effect2, onExit5, interruptible3) => new OnExitImpl(effect2, onExit5, interruptible3);
@@ -5130,7 +5516,7 @@ var onErrorFilter = /* @__PURE__ */ dual(3, (self, filter11, f) => onExit(self, 
   return isFailure2(result4) ? void_2 : f(result4.success, exit3.cause);
 }));
 var onInterrupt = /* @__PURE__ */ dual(2, (self, finalizer) => onErrorFilter(causeFilterInterruptors, finalizer)(self));
-var acquireUseRelease = (acquire, use, release4) => uninterruptibleMask((restore) => flatMap3(acquire, (a) => onExitPrimitive(suspend(() => restore(use(a))), (exit3) => release4(a, exit3), true)));
+var acquireUseRelease = (acquire, use2, release4) => uninterruptibleMask((restore) => flatMap3(acquire, (a) => onExitPrimitive(suspend(() => restore(use2(a))), (exit3) => release4(a, exit3), true)));
 var acquireDisposable = (acquire) => acquireRelease(acquire, (resource) => hasProperty(resource, Symbol.asyncDispose) ? promise(() => resource[Symbol.asyncDispose]()) : sync(() => resource[Symbol.dispose]()));
 var cachedInvalidateWithTTL = /* @__PURE__ */ dual(2, (self, ttl) => sync(() => makeCachedUnsafe(self, typeof ttl === "function" ? (exit3) => toMillis(fromInputUnsafe(ttl(exit3))) : constant(toMillis(fromInputUnsafe(ttl))))));
 var infiniteTTL = /* @__PURE__ */ constant(Infinity);
@@ -5168,8 +5554,8 @@ var makeCachedUnsafe = (self, ttlMillis) => {
       if (current !== run4) return;
       current = void 0;
       if (exitHasInterrupts(exit_)) return;
-      const duration = ttlMillis(exit_);
-      expiresAt = duration === Infinity ? Infinity : clock.currentTimeMillisUnsafe() + duration;
+      const duration2 = ttlMillis(exit_);
+      expiresAt = duration2 === Infinity ? Infinity : clock.currentTimeMillisUnsafe() + duration2;
       exit3 = exit_;
     }));
     return run4.fiber._exit ?? joined;
@@ -5226,7 +5612,7 @@ var interruptibleMask = (f) => withFiber((fiber3) => {
   return interrupted ?? effect2;
 });
 var abortSignal = /* @__PURE__ */ map4(/* @__PURE__ */ acquireRelease(/* @__PURE__ */ sync(() => new AbortController()), (controller) => sync(() => controller.abort())), (_) => _.signal);
-var all2 = (arg, options) => {
+var all3 = (arg, options) => {
   if (isIterable(arg)) {
     return forEach(arg, options?.mode === "result" ? result : identity, options);
   }
@@ -5269,8 +5655,8 @@ var reduce = /* @__PURE__ */ dual(3, (elements, zero3, f) => {
     return map4(whileLoop({
       while: () => index2 < arr.length,
       body: () => f(state, arr[index2], index2),
-      step(next) {
-        state = next;
+      step(next2) {
+        state = next2;
         index2++;
       }
     }), () => state);
@@ -5286,9 +5672,9 @@ var validate = /* @__PURE__ */ dual((args2) => isIterable(args2[0]) && !isEffect
 }));
 var findFirst3 = /* @__PURE__ */ dual((args2) => isIterable(args2[0]) && !isEffect(args2[0]), (elements, predicate) => suspend(() => {
   const iterator = elements[Symbol.iterator]();
-  const next = iterator.next();
-  if (!next.done) {
-    return findFirstLoop(iterator, 0, predicate, next.value);
+  const next2 = iterator.next();
+  if (!next2.done) {
+    return findFirstLoop(iterator, 0, predicate, next2.value);
   }
   return succeed3(none2());
 }));
@@ -5296,17 +5682,17 @@ var findFirstLoop = (iterator, index2, predicate, value3) => flatMap3(predicate(
   if (keep) {
     return succeed3(some2(value3));
   }
-  const next = iterator.next();
-  if (!next.done) {
-    return findFirstLoop(iterator, index2 + 1, predicate, next.value);
+  const next2 = iterator.next();
+  if (!next2.done) {
+    return findFirstLoop(iterator, index2 + 1, predicate, next2.value);
   }
   return succeed3(none2());
 });
 var findFirstFilter = /* @__PURE__ */ dual((args2) => isIterable(args2[0]) && !isEffect(args2[0]), (elements, filter11) => suspend(() => {
   const iterator = elements[Symbol.iterator]();
-  const next = iterator.next();
-  if (!next.done) {
-    return findFirstFilterLoop(iterator, 0, filter11, next.value);
+  const next2 = iterator.next();
+  if (!next2.done) {
+    return findFirstFilterLoop(iterator, 0, filter11, next2.value);
   }
   return succeed3(none2());
 }));
@@ -5314,9 +5700,9 @@ var findFirstFilterLoop = (iterator, index2, filter11, value3) => flatMap3(filte
   if (isSuccess2(result4)) {
     return succeed3(some2(result4.success));
   }
-  const next = iterator.next();
-  if (!next.done) {
-    return findFirstFilterLoop(iterator, index2 + 1, filter11, next.value);
+  const next2 = iterator.next();
+  if (!next2.done) {
+    return findFirstFilterLoop(iterator, index2 + 1, filter11, next2.value);
   }
   return succeed3(none2());
 });
@@ -5343,8 +5729,8 @@ var forEach = /* @__PURE__ */ dual((args2) => typeof args2[1] === "function", (i
   if (concurrency === 1) {
     return forEachSequential(iterable, f, options);
   }
-  const items = fromIterable2(iterable);
-  let length2 = items.length;
+  const items2 = fromIterable2(iterable);
+  let length2 = items2.length;
   if (length2 === 0) {
     return options?.discard ? void_2 : succeed3([]);
   }
@@ -5352,7 +5738,7 @@ var forEach = /* @__PURE__ */ dual((args2) => typeof args2[1] === "function", (i
   const eff = forEachConcurrent({
     f,
     out
-  }, items, {
+  }, items2, {
     concurrency
   });
   return eff ? as2(eff, out) : succeed3(out);
@@ -5369,15 +5755,15 @@ var forEachSequential = (iterable, f, options) => {
   let index2 = 0;
   let loop;
   if (iterate2 === arrayValues && Array.isArray(iterable)) {
-    const items = iterable;
-    let length2 = Math.trunc(items.length);
+    const items2 = iterable;
+    let length2 = Math.trunc(items2.length);
     if (!(length2 > 0)) return out ? succeed3(out) : void_2;
     loop = whileLoop({
       while: () => index2 < length2,
-      body: () => f(items[index2], index2++),
+      body: () => f(items2[index2], index2++),
       step: (b) => {
         if (out) out.push(b);
-        length2 = Math.trunc(items.length);
+        length2 = Math.trunc(items2.length);
       }
     });
   } else {
@@ -5398,13 +5784,13 @@ var resolveConcurrency = (concurrency) => concurrency === "unbounded" ? Number.P
 var iterateEager = () => (options) => {
   const onItem = options.onItem;
   const step = options.step;
-  const resumeSequential = (state, items, index2, end3, effect2) => flatMap3(exit(effect2), (itemExit) => step(state, items[index2], itemExit, index2) ?? runSequential(state, items, index2 + 1, end3) ?? void_2);
-  const runSequential = (state, items, index2 = 0, end3 = items.length) => {
+  const resumeSequential = (state, items2, index2, end3, effect2) => flatMap3(exit(effect2), (itemExit) => step(state, items2[index2], itemExit, index2) ?? runSequential(state, items2, index2 + 1, end3) ?? void_2);
+  const runSequential = (state, items2, index2 = 0, end3 = items2.length) => {
     for (; index2 < end3; index2++) {
-      const item = items[index2];
+      const item = items2[index2];
       const effect2 = onItem(state, item, index2);
       if (!effectIsExit(effect2)) {
-        return resumeSequential(state, items, index2, end3, effect2);
+        return resumeSequential(state, items2, index2, end3, effect2);
       }
       const terminal = step(state, item, effect2, index2);
       if (terminal) return terminal._tag === "Failure" ? terminal : void 0;
@@ -5415,9 +5801,9 @@ var iterateEager = () => (options) => {
 var iterateConcurrentImpl = (options) => {
   const onItem = options.onItem;
   const step = options.step;
-  return (state, items, opts) => {
+  return (state, items2, opts) => {
     let index2 = 0;
-    const end3 = opts.end ?? items.length;
+    const end3 = opts.end ?? items2.length;
     const concurrency = opts.concurrency;
     let done4 = false;
     let parentFiber;
@@ -5425,8 +5811,8 @@ var iterateConcurrentImpl = (options) => {
     let resume;
     let terminal;
     let effect2;
-    const failDefect = (error) => {
-      const defect = exitDie(error);
+    const failDefect = (error4) => {
+      const defect = exitDie(error4);
       terminal = defect;
       done4 = true;
       return fibers && fibers.size > 0 ? flatMap3(uninterruptible(fiberInterruptAll(Array.from(fibers))), () => terminal ?? defect) : defect;
@@ -5434,7 +5820,7 @@ var iterateConcurrentImpl = (options) => {
     const go = () => {
       let paused = false;
       for (; !terminal && index2 < end3; index2++) {
-        const item = items[index2];
+        const item = items2[index2];
         const eff = effect2 ?? onItem(state, item, index2);
         if (effectIsExit(eff)) {
           terminal = step(state, item, eff, index2);
@@ -5448,8 +5834,8 @@ var iterateConcurrentImpl = (options) => {
             let result4;
             try {
               result4 = go();
-            } catch (error) {
-              return cb(failDefect(error));
+            } catch (error4) {
+              return cb(failDefect(error4));
             }
             if (result4) return cb(result4);
             return suspend(() => {
@@ -5491,8 +5877,8 @@ var iterateConcurrentImpl = (options) => {
               } else if (done4 && fibers.size === 0) {
                 resume(terminal ?? void_2);
               }
-            } catch (error) {
-              resume(failDefect(error));
+            } catch (error4) {
+              resume(failDefect(error4));
             }
           });
           if (fibers.size < concurrency) continue;
@@ -5504,8 +5890,8 @@ var iterateConcurrentImpl = (options) => {
       done4 = true;
       if (terminal) {
         if (fibers && fibers.size > 0) {
-          const annotations = fiberStackAnnotations(parentFiber);
-          fibers.forEach((f) => f.interruptUnsafe(parentFiber.id, annotations));
+          const annotations2 = fiberStackAnnotations(parentFiber);
+          fibers.forEach((f) => f.interruptUnsafe(parentFiber.id, annotations2));
           return;
         }
         if (resume || terminal._tag === "Failure") {
@@ -5963,12 +6349,12 @@ var withSpanAndFrame = (self, name, options, frame) => withFiber((fiber3) => {
   fiber3.setContext(add(add(context3, ParentSpan, span2), CurrentStackFrame, frame(fiber3.cache.stackFrame, span2)));
   return self;
 });
-var annotateSpans = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (effect2, ...args2) => updateService(effect2, TracerSpanAnnotations, (annotations) => {
+var annotateSpans = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (effect2, ...args2) => updateService(effect2, TracerSpanAnnotations, (annotations2) => {
   const newAnnotations = args2.length === 1 ? {
-    ...annotations,
+    ...annotations2,
     ...args2[0]
   } : {
-    ...annotations
+    ...annotations2
   };
   if (args2.length === 1) {
     return newAnnotations;
@@ -6012,8 +6398,8 @@ var ClockImpl = class {
     return monotonicNowNanos();
   }
   monotonicTimeNanos = /* @__PURE__ */ sync(() => this.monotonicTimeNanosUnsafe());
-  sleep(duration) {
-    return this.sleepMillis(toMillis(duration));
+  sleep(duration2) {
+    return this.sleepMillis(toMillis(duration2));
   }
   sleepMillis(millis2) {
     if (millis2 <= 0) return yieldNow;
@@ -6062,11 +6448,12 @@ var wallTimeNanos = /* @__PURE__ */ (function() {
   };
 })();
 var clockWith = (f) => withFiber((fiber3) => f(fiber3.getRef(ClockRef)));
-var sleep = (duration) => clockWith((clock) => clock.sleep(fromInputUnsafe(duration)));
+var sleep = (duration2) => clockWith((clock) => clock.sleep(fromInputUnsafe(duration2)));
 var currentTimeMillis = /* @__PURE__ */ clockWith((clock) => clock.currentTimeMillis);
 var currentTimeNanos = /* @__PURE__ */ clockWith((clock) => clock.currentTimeNanos);
 var monotonicTimeNanos = /* @__PURE__ */ clockWith((clock) => clock.monotonicTimeNanos);
 var TimeoutErrorTypeId = "~effect/Cause/TimeoutError";
+var isTimeoutError = (u) => hasProperty(u, TimeoutErrorTypeId);
 var TimeoutError = class extends (/* @__PURE__ */ TaggedError("TimeoutError")) {
   [TimeoutErrorTypeId] = TimeoutErrorTypeId;
   constructor(message) {
@@ -6076,6 +6463,7 @@ var TimeoutError = class extends (/* @__PURE__ */ TaggedError("TimeoutError")) {
   }
 };
 var IllegalArgumentErrorTypeId = "~effect/Cause/IllegalArgumentError";
+var isIllegalArgumentError = (u) => hasProperty(u, IllegalArgumentErrorTypeId);
 var IllegalArgumentError = class extends (/* @__PURE__ */ TaggedError("IllegalArgumentError")) {
   [IllegalArgumentErrorTypeId] = IllegalArgumentErrorTypeId;
   constructor(message) {
@@ -6085,6 +6473,7 @@ var IllegalArgumentError = class extends (/* @__PURE__ */ TaggedError("IllegalAr
   }
 };
 var ExceededCapacityErrorTypeId = "~effect/Cause/ExceededCapacityError";
+var isExceededCapacityError = (u) => hasProperty(u, ExceededCapacityErrorTypeId);
 var ExceededCapacityError = class extends (/* @__PURE__ */ TaggedError("ExceededCapacityError")) {
   [ExceededCapacityErrorTypeId] = ExceededCapacityErrorTypeId;
   constructor(message) {
@@ -6094,6 +6483,7 @@ var ExceededCapacityError = class extends (/* @__PURE__ */ TaggedError("Exceeded
   }
 };
 var AsyncFiberErrorTypeId = "~effect/Cause/AsyncFiberError";
+var isAsyncFiberError = (u) => hasProperty(u, AsyncFiberErrorTypeId);
 var AsyncFiberError = class extends (/* @__PURE__ */ TaggedError("AsyncFiberError")) {
   [AsyncFiberErrorTypeId] = AsyncFiberErrorTypeId;
   constructor(fiber3) {
@@ -6104,6 +6494,7 @@ var AsyncFiberError = class extends (/* @__PURE__ */ TaggedError("AsyncFiberErro
   }
 };
 var UnknownErrorTypeId = "~effect/Cause/UnknownError";
+var isUnknownError = (u) => hasProperty(u, UnknownErrorTypeId);
 var UnknownError = class extends (/* @__PURE__ */ TaggedError("UnknownError")) {
   [UnknownErrorTypeId] = UnknownErrorTypeId;
   constructor(cause, message) {
@@ -6148,29 +6539,29 @@ var annotateLogsScoped = function() {
   const entries3 = typeof arguments[0] === "string" ? [[arguments[0], arguments[1]]] : Object.entries(arguments[0]);
   return uninterruptible(withFiber((fiber3) => {
     const prev = fiber3.getRef(CurrentLogAnnotations);
-    const next = {
+    const next2 = {
       ...prev
     };
     for (let i = 0; i < entries3.length; i++) {
       const [key5, value3] = entries3[i];
-      assignProperty(next, key5, value3);
+      assignProperty(next2, key5, value3);
     }
-    fiber3.setContext(add(fiber3.context, CurrentLogAnnotations, next));
+    fiber3.setContext(add(fiber3.context, CurrentLogAnnotations, next2));
     return scopeAddFinalizerExit(getUnsafe(fiber3.context, scopeTag), (_) => {
       const current = fiber3.getRef(CurrentLogAnnotations);
-      const next2 = {
+      const next3 = {
         ...current
       };
       for (let i = 0; i < entries3.length; i++) {
         const [key5, value3] = entries3[i];
         if (current[key5] !== value3 && !Object.is(current[key5], value3)) continue;
         if (Object.hasOwn(prev, key5)) {
-          assignProperty(next2, key5, prev[key5]);
+          assignProperty(next3, key5, prev[key5]);
         } else {
-          delete next2[key5];
+          delete next3[key5];
         }
       }
-      fiber3.setContext(add(fiber3.context, CurrentLogAnnotations, next2));
+      fiber3.setContext(add(fiber3.context, CurrentLogAnnotations, next3));
       return void_2;
     });
   }));
@@ -6275,9 +6666,9 @@ var defaultLogger = /* @__PURE__ */ loggerMake(({
   for (const span2 of spans) {
     spanString += ` ${formatLogSpan(span2, now2)}`;
   }
-  const annotations = fiber3.getRef(CurrentLogAnnotations);
-  if (Object.keys(annotations).length > 0) {
-    message_.push(annotations);
+  const annotations2 = fiber3.getRef(CurrentLogAnnotations);
+  if (Object.keys(annotations2).length > 0) {
+    message_.push(annotations2);
   }
   const console = fiber3.getRef(ConsoleRef);
   const log2 = fiber3.getRef(LogToStderr) ? console.error : console.log;
@@ -6290,11 +6681,11 @@ var tracerLogger = /* @__PURE__ */ loggerMake(({
   message
 }) => {
   const clock = fiber3.getRef(ClockRef);
-  const annotations = fiber3.getRef(CurrentLogAnnotations);
+  const annotations2 = fiber3.getRef(CurrentLogAnnotations);
   const span2 = fiber3.cache.span;
   if (span2 === void 0 || span2._tag === "ExternalSpan" || span2.status._tag === "Ended") return;
   const attributes = {};
-  for (const [key5, value3] of Object.entries(annotations)) {
+  for (const [key5, value3] of Object.entries(annotations2)) {
     assignProperty(attributes, key5, value3);
   }
   attributes["effect.fiberId"] = fiber3.id;
@@ -6325,30 +6716,66 @@ var reportCauseUnsafe = (fiber3, cause, defectsOnly) => {
 };
 
 // ../../node_modules/effect/dist/Cause.js
+var TypeId5 = CauseTypeId;
+var ReasonTypeId = CauseReasonTypeId;
 var isCause2 = isCause;
 var isReason = isCauseReason;
 var isFailReason2 = isFailReason;
+var isDieReason2 = isDieReason;
+var isInterruptReason2 = isInterruptReason;
 var fromReasons = causeFromReasons;
+var empty3 = causeEmpty;
+var fail4 = causeFail;
 var die2 = causeDie;
-var makeFailReason = (error) => new Fail(error);
+var interrupt2 = causeInterrupt;
+var makeFailReason = (error4) => new Fail(error4);
 var makeDieReason = (defect) => new Die(defect);
 var makeInterruptReason2 = makeInterruptReason;
 var hasInterruptsOnly2 = hasInterruptsOnly;
 var map5 = causeMap;
+var combine3 = causeCombine;
 var squash = causeSquash;
 var hasFails2 = hasFails;
+var findFail2 = findFail;
 var findError2 = findError;
+var findErrorOption2 = findErrorOption;
 var hasDies2 = hasDies;
+var findDie2 = findDie;
 var findDefect2 = findDefect;
 var hasInterrupts2 = hasInterrupts;
+var findInterrupt2 = findInterrupt;
 var interruptors = causeInterruptors;
+var filterInterruptors = causeFilterInterruptors;
+var prettyErrors = causePrettyErrors;
 var pretty = causePretty;
+var isNoSuchElementError2 = isNoSuchElementError;
+var NoSuchElementErrorTypeId2 = NoSuchElementErrorTypeId;
+var NoSuchElementError2 = NoSuchElementError;
 var isDone2 = isDone;
+var DoneTypeId2 = DoneTypeId;
 var Done2 = Done;
 var done2 = done;
+var TimeoutErrorTypeId2 = TimeoutErrorTypeId;
+var isTimeoutError2 = isTimeoutError;
+var TimeoutError2 = TimeoutError;
+var IllegalArgumentErrorTypeId2 = IllegalArgumentErrorTypeId;
+var isIllegalArgumentError2 = isIllegalArgumentError;
 var IllegalArgumentError2 = IllegalArgumentError;
+var isExceededCapacityError2 = isExceededCapacityError;
+var ExceededCapacityErrorTypeId2 = ExceededCapacityErrorTypeId;
 var ExceededCapacityError2 = ExceededCapacityError;
+var AsyncFiberErrorTypeId2 = AsyncFiberErrorTypeId;
+var isAsyncFiberError2 = isAsyncFiberError;
+var AsyncFiberError2 = AsyncFiberError;
+var UnknownErrorTypeId2 = UnknownErrorTypeId;
+var isUnknownError2 = isUnknownError;
+var UnknownError2 = UnknownError;
+var annotate = causeAnnotate;
+var reasonAnnotations2 = reasonAnnotations;
+var annotations = causeAnnotations;
 var StackTrace = class extends (/* @__PURE__ */ Service()("effect/Cause/StackTrace")) {
+};
+var InterruptorStackTrace2 = class extends (/* @__PURE__ */ Service()("effect/Cause/InterruptorStackTrace")) {
 };
 
 // ../../node_modules/effect/dist/Effect.js
@@ -6356,13 +6783,13 @@ var Effect_exports = {};
 __export(Effect_exports, {
   Do: () => Do3,
   Transaction: () => Transaction,
-  TypeId: () => TypeId13,
+  TypeId: () => TypeId15,
   abortSignal: () => abortSignal2,
   acquireDisposable: () => acquireDisposable2,
   acquireRelease: () => acquireRelease2,
   acquireUseRelease: () => acquireUseRelease2,
   addFinalizer: () => addFinalizer3,
-  all: () => all3,
+  all: () => all4,
   andThen: () => andThen3,
   annotateCurrentSpan: () => annotateCurrentSpan2,
   annotateLogs: () => annotateLogs,
@@ -6370,7 +6797,7 @@ __export(Effect_exports, {
   annotateSpans: () => annotateSpans2,
   as: () => as3,
   asSome: () => asSome2,
-  asVoid: () => asVoid3,
+  asVoid: () => asVoid4,
   awaitAllChildren: () => awaitAllChildren2,
   bind: () => bind4,
   bindTo: () => bindTo4,
@@ -6397,15 +6824,15 @@ __export(Effect_exports, {
   currentParentSpan: () => currentParentSpan2,
   currentSpan: () => currentSpan2,
   delay: () => delay2,
-  die: () => die4,
+  die: () => die5,
   effectify: () => effectify,
   ensuring: () => ensuring2,
   eventually: () => eventually2,
   exit: () => exit2,
-  fail: () => fail5,
+  fail: () => fail7,
   failCause: () => failCause4,
-  failCauseSync: () => failCauseSync2,
-  failSync: () => failSync2,
+  failCauseSync: () => failCauseSync3,
+  failSync: () => failSync3,
   fiber: () => fiber2,
   fiberId: () => fiberId2,
   filter: () => filter5,
@@ -6432,13 +6859,13 @@ __export(Effect_exports, {
   forkIn: () => forkIn2,
   forkScoped: () => forkScoped2,
   fromNullishOr: () => fromNullishOr3,
-  fromOption: () => fromOption3,
+  fromOption: () => fromOption4,
   fromResult: () => fromResult2,
   gen: () => gen3,
   head: () => head2,
   ignore: () => ignore2,
   ignoreCause: () => ignoreCause2,
-  interrupt: () => interrupt3,
+  interrupt: () => interrupt5,
   interruptible: () => interruptible2,
   interruptibleMask: () => interruptibleMask2,
   isEffect: () => isEffect2,
@@ -6456,11 +6883,11 @@ __export(Effect_exports, {
   logWithLevel: () => logWithLevel2,
   makeSpan: () => makeSpan2,
   makeSpanScoped: () => makeSpanScoped2,
-  map: () => map6,
-  mapBoth: () => mapBoth2,
+  map: () => map8,
+  mapBoth: () => mapBoth3,
   mapBothEager: () => mapBothEager2,
   mapEager: () => mapEager2,
-  mapError: () => mapError3,
+  mapError: () => mapError4,
   mapErrorEager: () => mapErrorEager2,
   match: () => match6,
   matchCause: () => matchCause2,
@@ -6532,8 +6959,8 @@ __export(Effect_exports, {
   succeedNone: () => succeedNone2,
   succeedSome: () => succeedSome2,
   suspend: () => suspend3,
-  sync: () => sync3,
-  tap: () => tap4,
+  sync: () => sync4,
+  tap: () => tap5,
   tapCause: () => tapCause3,
   tapCauseFilter: () => tapCauseFilter2,
   tapCauseIf: () => tapCauseIf2,
@@ -6587,18 +7014,63 @@ __export(Effect_exports, {
 });
 
 // ../../node_modules/effect/dist/Exit.js
+var Exit_exports = {};
+__export(Exit_exports, {
+  asVoid: () => asVoid3,
+  asVoidAll: () => asVoidAll,
+  die: () => die3,
+  fail: () => fail5,
+  failCause: () => failCause2,
+  filterCause: () => filterCause,
+  filterFailure: () => filterFailure,
+  filterSuccess: () => filterSuccess,
+  filterValue: () => filterValue,
+  findDefect: () => findDefect3,
+  findError: () => findError3,
+  findErrorOption: () => findErrorOption3,
+  getCause: () => getCause,
+  getSuccess: () => getSuccess3,
+  hasDies: () => hasDies3,
+  hasFails: () => hasFails3,
+  hasInterrupts: () => hasInterrupts3,
+  interrupt: () => interrupt3,
+  isExit: () => isExit2,
+  isFailure: () => isFailure4,
+  isSuccess: () => isSuccess4,
+  map: () => map6,
+  mapBoth: () => mapBoth2,
+  mapError: () => mapError3,
+  match: () => match5,
+  succeed: () => succeed4,
+  void: () => void_3
+});
 var isExit2 = isExit;
 var succeed4 = exitSucceed;
 var failCause2 = exitFailCause;
-var fail4 = exitFail;
+var fail5 = exitFail;
 var die3 = exitDie;
-var interrupt2 = exitInterrupt;
+var interrupt3 = exitInterrupt;
 var void_3 = exitVoid;
 var isSuccess4 = exitIsSuccess;
 var isFailure4 = exitIsFailure;
+var hasFails3 = exitHasFails;
+var hasDies3 = exitHasDies;
 var hasInterrupts3 = exitHasInterrupts;
+var filterSuccess = exitFilterSuccess;
+var filterValue = exitFilterValue;
+var filterFailure = exitFilterFailure;
+var filterCause = exitFilterCause;
+var findError3 = exitFindError;
+var findDefect3 = exitFindDefect;
 var match5 = exitMatch;
+var map6 = exitMap;
+var mapError3 = exitMapError;
+var mapBoth2 = exitMapBoth;
+var asVoid3 = exitAsVoid;
 var asVoidAll = exitAsVoidAll;
+var getSuccess3 = exitGetSuccess;
+var getCause = exitGetCause;
+var findErrorOption3 = exitFindErrorOption;
 
 // ../../node_modules/effect/dist/Layer.js
 var Layer_exports = {};
@@ -6613,7 +7085,7 @@ __export(Layer_exports, {
   effect: () => effect,
   effectContext: () => effectContext,
   effectDiscard: () => effectDiscard,
-  empty: () => empty3,
+  empty: () => empty4,
   flatMap: () => flatMap4,
   forkMemoMap: () => forkMemoMap,
   forkMemoMapUnsafe: () => forkMemoMapUnsafe,
@@ -6624,7 +7096,7 @@ __export(Layer_exports, {
   launch: () => launch,
   makeMemoMap: () => makeMemoMap,
   makeMemoMapUnsafe: () => makeMemoMapUnsafe,
-  merge: () => merge2,
+  merge: () => merge3,
   mergeAll: () => mergeAll2,
   mock: () => mock,
   orDie: () => orDie2,
@@ -6638,7 +7110,7 @@ __export(Layer_exports, {
   succeed: () => succeed6,
   succeedContext: () => succeedContext,
   suspend: () => suspend2,
-  sync: () => sync2,
+  sync: () => sync3,
   syncContext: () => syncContext,
   tap: () => tap3,
   tapCause: () => tapCause2,
@@ -6650,10 +7122,35 @@ __export(Layer_exports, {
 });
 
 // ../../node_modules/effect/dist/Deferred.js
-var TypeId5 = "~effect/Deferred";
-var isDeferred = (u) => hasProperty2(u, TypeId5);
+var Deferred_exports = {};
+__export(Deferred_exports, {
+  await: () => _await,
+  complete: () => complete,
+  completeWith: () => completeWith,
+  die: () => die4,
+  dieSync: () => dieSync,
+  done: () => done3,
+  doneUnsafe: () => doneUnsafe,
+  fail: () => fail6,
+  failCause: () => failCause3,
+  failCauseSync: () => failCauseSync2,
+  failSync: () => failSync2,
+  interrupt: () => interrupt4,
+  interruptWith: () => interruptWith,
+  into: () => into,
+  isDeferred: () => isDeferred,
+  isDone: () => isDone3,
+  isDoneUnsafe: () => isDoneUnsafe,
+  make: () => make8,
+  makeUnsafe: () => makeUnsafe2,
+  poll: () => poll,
+  succeed: () => succeed5,
+  sync: () => sync2
+});
+var TypeId6 = "~effect/Deferred";
+var isDeferred = (u) => hasProperty2(u, TypeId6);
 var DeferredProto = {
-  [TypeId5]: {
+  [TypeId6]: {
     _A: identity,
     _E: identity
   },
@@ -6679,12 +7176,24 @@ var _await = (self) => callbackNoSignal((resume) => {
     if (index2 >= 0) resumes.splice(index2, 1);
   });
 }, self);
+var complete = /* @__PURE__ */ dual(2, (self, effect2) => suspend(() => self.effect ? succeed3(false) : into(effect2, self)));
 var completeWith = /* @__PURE__ */ dual(2, (self, effect2) => sync(() => doneUnsafe(self, effect2)));
 var done3 = completeWith;
+var fail6 = /* @__PURE__ */ dual(2, (self, error4) => done3(self, exitFail(error4)));
+var failSync2 = /* @__PURE__ */ dual(2, (self, evaluate2) => suspend(() => fail6(self, evaluate2())));
 var failCause3 = /* @__PURE__ */ dual(2, (self, cause) => done3(self, exitFailCause(cause)));
+var failCauseSync2 = /* @__PURE__ */ dual(2, (self, evaluate2) => suspend(() => failCause3(self, evaluate2())));
+var die4 = /* @__PURE__ */ dual(2, (self, defect) => done3(self, exitDie(defect)));
+var dieSync = /* @__PURE__ */ dual(2, (self, evaluate2) => suspend(() => die4(self, evaluate2())));
+var interrupt4 = (self) => withFiber((fiber3) => interruptWith(self, fiber3.id));
 var interruptWith = /* @__PURE__ */ dual(2, (self, fiberId3) => failCause3(self, causeInterrupt(fiberId3)));
+var isDone3 = (self) => sync(() => isDoneUnsafe(self));
 var isDoneUnsafe = (self) => self.effect !== void 0;
+function poll(self) {
+  return sync(() => fromUndefinedOr(self.effect));
+}
 var succeed5 = /* @__PURE__ */ dual(2, (self, value3) => done3(self, exitSucceed(value3)));
+var sync2 = /* @__PURE__ */ dual(2, (self, evaluate2) => suspend(() => succeed5(self, evaluate2())));
 var doneUnsafe = (self, effect2) => {
   if (self.effect) return false;
   self.effect = effect2;
@@ -6697,6 +7206,7 @@ var doneUnsafe = (self, effect2) => {
   }
   return true;
 };
+var into = /* @__PURE__ */ dual(2, (self, deferred) => uninterruptibleMask((restore) => flatMap3(exit(restore(self)), (exit3) => done3(deferred, exit3))));
 
 // ../../node_modules/effect/dist/References.js
 var CurrentLogAnnotations2 = CurrentLogAnnotations;
@@ -6705,18 +7215,34 @@ var CurrentStackFrame2 = CurrentStackFrame;
 var TracerTimingEnabled2 = TracerTimingEnabled;
 
 // ../../node_modules/effect/dist/Scope.js
+var Scope_exports = {};
+__export(Scope_exports, {
+  Scope: () => Scope,
+  addFinalizer: () => addFinalizer2,
+  addFinalizerExit: () => addFinalizerExit,
+  close: () => close,
+  closeUnsafe: () => closeUnsafe,
+  fork: () => fork,
+  forkUnsafe: () => forkUnsafe2,
+  make: () => make9,
+  makeUnsafe: () => makeUnsafe3,
+  provide: () => provide,
+  use: () => use
+});
 var Scope = scopeTag;
 var make9 = scopeMake;
 var makeUnsafe3 = scopeMakeUnsafe;
 var provide = provideScope;
 var addFinalizerExit = scopeAddFinalizerExit;
 var addFinalizer2 = scopeAddFinalizer;
+var fork = scopeFork;
 var forkUnsafe2 = scopeForkUnsafe;
 var close = scopeClose;
 var closeUnsafe = scopeCloseUnsafe;
+var use = scopeUse;
 
 // ../../node_modules/effect/dist/Layer.js
-var TypeId6 = "~effect/Layer";
+var TypeId7 = "~effect/Layer";
 var MemoMapTypeId = "~effect/Layer/MemoMap";
 var makeMemoMapEntry = (memoMap, layer2) => {
   const entry = {
@@ -6737,9 +7263,9 @@ var memoMapObserve = (entry, scope3) => {
   scopeAddFinalizerUnsafe(scope3, {}, entry.finalizer);
   return true;
 };
-var isLayer = (u) => hasProperty2(u, TypeId6);
+var isLayer = (u) => hasProperty2(u, TypeId7);
 var LayerProto = {
-  [TypeId6]: {
+  [TypeId7]: {
     _ROut: identity,
     _E: identity,
     _RIn: identity
@@ -6818,8 +7344,8 @@ var succeed6 = function() {
   return succeedContext(make5(arguments[0], arguments[1]));
 };
 var succeedContext = (context3) => fromBuildUnsafe(constant(succeed3(context3)));
-var empty3 = /* @__PURE__ */ succeedContext(/* @__PURE__ */ empty());
-var sync2 = function() {
+var empty4 = /* @__PURE__ */ succeedContext(/* @__PURE__ */ empty());
+var sync3 = function() {
   if (arguments.length === 1) {
     return (evaluate2) => syncContext(() => make5(arguments[0], evaluate2()));
   }
@@ -6845,17 +7371,17 @@ var mergeAllEffect = (layers, memoMap, scope3) => {
   }).pipe(map4((context3) => mergeAll(...context3)));
 };
 var mergeAll2 = (...layers) => fromBuildMemo((memoMap, scope3) => mergeAllEffect(layers, memoMap, scope3));
-var merge2 = /* @__PURE__ */ dual(2, (self, that) => mergeAll2(self, ...Array.isArray(that) ? that : [that]));
+var merge3 = /* @__PURE__ */ dual(2, (self, that) => mergeAll2(self, ...Array.isArray(that) ? that : [that]));
 var provideWith = (self, that, f) => fromBuildMemo((memoMap, scope3) => flatMap3(Array.isArray(that) ? mergeAllEffect(that, memoMap, scope3) : that.build(memoMap, scope3), (context3) => self.build(memoMap, scope3).pipe(provideContext(context3), map4((merged) => f(merged, context3)))));
 var provide2 = /* @__PURE__ */ dual(2, (self, that) => provideWith(self, that, identity));
 var provideMerge = /* @__PURE__ */ dual(2, (self, that) => provideWith(self, that, (self2, that2) => merge(that2, self2)));
 var flatMap4 = /* @__PURE__ */ dual(2, (self, f) => fromBuild((memoMap, scope3) => flatMap3(self.build(memoMap, scope3), (context3) => f(context3).build(memoMap, scope3))));
 var tap3 = /* @__PURE__ */ dual(2, (self, f) => fromBuild((memoMap, scope3) => flatMap3(self.build(memoMap, scope3), (context3) => provide(as2(f(context3), context3), scope3))));
-var tapError2 = /* @__PURE__ */ dual(2, (self, f) => fromBuild((memoMap, scope3) => catch_(self.build(memoMap, scope3), (error) => provide(andThen2(f(error), fail3(error)), scope3))));
+var tapError2 = /* @__PURE__ */ dual(2, (self, f) => fromBuild((memoMap, scope3) => catch_(self.build(memoMap, scope3), (error4) => provide(andThen2(f(error4), fail3(error4)), scope3))));
 var tapCause2 = /* @__PURE__ */ dual(2, (self, f) => fromBuild((memoMap, scope3) => catchCause(self.build(memoMap, scope3), (cause) => provide(andThen2(f(cause), failCause(cause)), scope3))));
 var orDie2 = (self) => fromBuildUnsafe((memoMap, scope3) => orDie(self.build(memoMap, scope3)));
 var catch_2 = /* @__PURE__ */ dual(2, (self, onError5) => fromBuildUnsafe((memoMap, scope3) => catch_(self.build(memoMap, scope3), (e) => onError5(e).build(memoMap, scope3))));
-var catchTag2 = /* @__PURE__ */ dual(3, (self, k, f) => fromBuildUnsafe((memoMap, scope3) => catchTag(self.build(memoMap, scope3), k, (error) => f(error).build(memoMap, scope3))));
+var catchTag2 = /* @__PURE__ */ dual(3, (self, k, f) => fromBuildUnsafe((memoMap, scope3) => catchTag(self.build(memoMap, scope3), k, (error4) => f(error4).build(memoMap, scope3))));
 var catchCause2 = /* @__PURE__ */ dual(2, (self, onError5) => fromBuildUnsafe((memoMap, scope3) => catchCause(self.build(memoMap, scope3), (cause) => onError5(cause).build(memoMap, scope3))));
 var updateService2 = /* @__PURE__ */ dual(3, (layer2, service4, f) => provide2(layer2, effect(service4, map4(service4, f))));
 var fresh = (self) => fromBuildUnsafe((_, scope3) => self.build(makeMemoMapUnsafe(), scope3));
@@ -6875,15 +7401,15 @@ var mockImpl = (service4, implementation) => succeed6(service4)(new Proxy({
     }
     const prevLimit = getStackTraceLimit();
     setStackTraceLimit(2);
-    const error = new Error(`${service4.key}: Unimplemented method "${prop.toString()}"`);
+    const error4 = new Error(`${service4.key}: Unimplemented method "${prop.toString()}"`);
     setStackTraceLimit(prevLimit);
-    error.name = "UnimplementedError";
-    return makeUnimplemented(error);
+    error4.name = "UnimplementedError";
+    return makeUnimplemented(error4);
   },
   has: constTrue
 }));
-var makeUnimplemented = (error) => {
-  const dead = Object.assign(die(error), {
+var makeUnimplemented = (error4) => {
+  const dead = Object.assign(die(error4), {
     [StreamTypeId]: StreamTypeId,
     channel: {
       [ChannelTypeId]: ChannelTypeId,
@@ -6946,6 +7472,43 @@ var provideSpanStackFrame2 = (name, stack) => {
   }));
 };
 
+// ../../node_modules/effect/dist/Schedule.js
+var Schedule_exports = {};
+__export(Schedule_exports, {
+  CurrentMetadata: () => CurrentMetadata,
+  addDelay: () => addDelay,
+  concat: () => concat,
+  concatResult: () => concatResult,
+  cron: () => cron,
+  duration: () => duration,
+  during: () => during,
+  exponential: () => exponential,
+  fibonacci: () => fibonacci,
+  fixed: () => fixed,
+  forever: () => forever3,
+  fromStep: () => fromStep,
+  fromStepWithMetadata: () => fromStepWithMetadata,
+  identity: () => identity_,
+  isSchedule: () => isSchedule,
+  jittered: () => jittered,
+  map: () => map7,
+  max: () => max4,
+  min: () => min4,
+  modifyDelay: () => modifyDelay,
+  once: () => once,
+  passthrough: () => passthrough,
+  recurs: () => recurs,
+  setInputType: () => setInputType,
+  spaced: () => spaced,
+  tap: () => tap4,
+  toStep: () => toStep,
+  toStepWithMetadata: () => toStepWithMetadata,
+  toStepWithSleep: () => toStepWithSleep,
+  upTo: () => upTo,
+  while: () => while_,
+  windowed: () => windowed
+});
+
 // ../../node_modules/effect/dist/Clock.js
 var Clock_exports = {};
 __export(Clock_exports, {
@@ -6962,10 +7525,10 @@ var currentTimeNanos2 = currentTimeNanos;
 var monotonicTimeNanos2 = monotonicTimeNanos;
 
 // ../../node_modules/effect/dist/internal/dateTime.js
-var TypeId7 = "~effect/DateTime";
+var TypeId8 = "~effect/DateTime";
 var TimeZoneTypeId = "~effect/DateTime/TimeZone";
 var Proto2 = {
-  [TypeId7]: TypeId7,
+  [TypeId8]: TypeId8,
   pipe() {
     return pipeArguments(this, arguments);
   },
@@ -7090,7 +7653,8 @@ var makeZonedProto = (epochMillis, zone, partsUtc) => {
   }
   return self;
 };
-var isDateTime = (u) => hasProperty2(u, TypeId7);
+var isDateTime = (u) => hasProperty2(u, TypeId8);
+var isDateTimeArgs = (args2) => isDateTime(args2[0]);
 var isTimeZone = (u) => hasProperty2(u, TimeZoneTypeId);
 var isTimeZoneOffset = (u) => isTimeZone(u) && u._tag === "Offset";
 var isTimeZoneNamed = (u) => isTimeZone(u) && u._tag === "Named";
@@ -7143,11 +7707,11 @@ var withoutComments = (input) => {
 };
 var offsetSignRegExp = /\+|(?<![a-z\d])-|[ap]m-|\d:\D*\d+(?:\.\d+)?-/i;
 var hasZone = (input) => {
-  const text3 = withoutComments(input).trimEnd();
-  if (text3.endsWith("]")) return true;
-  const firstNumber = text3.search(/\d/);
+  const text4 = withoutComments(input).trimEnd();
+  if (text4.endsWith("]")) return true;
+  const firstNumber = text4.search(/\d/);
   if (firstNumber === -1) return false;
-  const date = text3.slice(firstNumber);
+  const date = text4.slice(firstNumber);
   return offsetSignRegExp.test(date) || /(?:^|[^a-z])(?:z|gmt|utc?|[ecmp][sd]t)(?![a-z])/i.test(date);
 };
 var minEpochMillis = -864e13 + 12 * 60 * 60 * 1e3;
@@ -7262,6 +7826,10 @@ var zoneMakeNamed = (zoneId) => {
     return none2();
   }
 };
+var zoneMakeLocal = () => {
+  const format10 = new Intl.DateTimeFormat("en-US", formatOptions);
+  return zoneMakeIntl(format10, format10.resolvedOptions().timeZone);
+};
 var offsetZoneRegExp = /^(?:GMT)?[+-]/;
 var zoneFromString = (zone) => {
   if (offsetZoneRegExp.test(zone)) {
@@ -7306,13 +7874,13 @@ var zonedOffset = (self) => {
 };
 var offsetToString = (offset) => {
   const abs3 = Math.abs(offset);
-  let hours = Math.floor(abs3 / (60 * 60 * 1e3));
-  let minutes = Math.round(abs3 % (60 * 60 * 1e3) / (60 * 1e3));
-  if (minutes === 60) {
-    hours += 1;
-    minutes = 0;
+  let hours2 = Math.floor(abs3 / (60 * 60 * 1e3));
+  let minutes2 = Math.round(abs3 % (60 * 60 * 1e3) / (60 * 1e3));
+  if (minutes2 === 60) {
+    hours2 += 1;
+    minutes2 = 0;
   }
-  return `${offset < 0 ? "-" : "+"}${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+  return `${offset < 0 ? "-" : "+"}${String(hours2).padStart(2, "0")}:${String(minutes2).padStart(2, "0")}`;
 };
 var zonedOffsetIso = (self) => offsetToString(zonedOffset(self));
 var toEpochMillis = (self) => self.epochMilliseconds;
@@ -7393,8 +7961,8 @@ var parseOffset = (offset) => {
   if (match8 === null) {
     return null;
   }
-  const [, sign2, hours, minutes] = match8;
-  return (sign2 === "+" ? 1 : -1) * (Number(hours) * 60 + Number(minutes)) * 60 * 1e3;
+  const [, sign2, hours2, minutes2] = match8;
+  return (sign2 === "+" ? 1 : -1) * (Number(hours2) * 60 + Number(minutes2)) * 60 * 1e3;
 };
 var calculateNamedOffset = (utcMillis, adjustedMillis, zone) => {
   const offset = zone.format.formatToParts(utcMillis).find((_) => _.type === "timeZoneName")?.value ?? "";
@@ -7407,6 +7975,17 @@ var calculateNamedOffset = (utcMillis, adjustedMillis, zone) => {
   }
   return result4;
 };
+var mutate = /* @__PURE__ */ dual(isDateTimeArgs, (self, f, options) => {
+  if (self._tag === "Utc") {
+    const date = toDateUtc(self);
+    f(date);
+    return makeUtc(date.getTime());
+  }
+  const adjustedDate = toDate(self);
+  const newAdjustedDate = new Date(adjustedDate.getTime());
+  f(newAdjustedDate);
+  return makeZonedFromAdjusted(newAdjustedDate.getTime(), self.zone, options?.disambiguation ?? "compatible");
+});
 var formatIso2 = (self) => toDateUtc(self).toISOString();
 var formatIsoOffset = (self) => {
   const date = toDate(self);
@@ -7416,6 +7995,7 @@ var formatIsoZoned = (self) => self.zone._tag === "Offset" ? formatIsoOffset(sel
 
 // ../../node_modules/effect/dist/Number.js
 var Number3 = globalThis.Number;
+var Order2 = Number2;
 var remainder = /* @__PURE__ */ dual(2, (self, divisor) => {
   if (!globalThis.Number.isFinite(self) || !globalThis.Number.isFinite(divisor) || divisor === 0) {
     return NaN;
@@ -7453,6 +8033,7 @@ var nextPow2 = (n) => {
 // ../../node_modules/effect/dist/String.js
 var String3 = globalThis.String;
 var isString2 = isString;
+var toLowerCase = (self) => self.toLowerCase();
 var trim = (self) => self.trim();
 var isNonEmpty = (self) => self.length > 0;
 var loneSurrogate = /[\uD800-\uDFFF]/u;
@@ -7460,10 +8041,598 @@ var loneSurrogates = /[\uD800-\uDFFF]/gu;
 var isWellFormed = (self) => self.isWellFormed?.() ?? !loneSurrogate.test(self);
 var toWellFormed = (self) => self.toWellFormed?.() ?? (isWellFormed(self) ? self : self.replace(loneSurrogates, "\uFFFD"));
 
+// ../../node_modules/effect/dist/Cron.js
+var TypeId9 = "~effect/Cron";
+function toPojo(cron2) {
+  const out = {
+    tz: cron2.tz,
+    and: cron2.and,
+    seconds: fromIterable2(cron2.seconds),
+    minutes: fromIterable2(cron2.minutes),
+    hours: fromIterable2(cron2.hours),
+    days: fromIterable2(cron2.days),
+    months: fromIterable2(cron2.months),
+    weekdays: fromIterable2(cron2.weekdays),
+    onDstOverlap: cron2.onDstOverlap
+  };
+  return out;
+}
+var CronProto = {
+  [TypeId9]: TypeId9,
+  [symbol2](that) {
+    return isCron(that) && equals3(this, that);
+  },
+  [symbol]() {
+    return pipe(hash(this.tz), combine2(hash(this.and)), combine2(array(fromIterable2(this.seconds))), combine2(array(fromIterable2(this.minutes))), combine2(array(fromIterable2(this.hours))), combine2(array(fromIterable2(this.days))), combine2(array(fromIterable2(this.months))), combine2(array(fromIterable2(this.weekdays))), combine2(hash(this.onDstOverlap)));
+  },
+  toObject() {
+    return toPojo(this);
+  },
+  toString() {
+    return `Cron(${format(toPojo(this))})`;
+  },
+  toJSON() {
+    const out = toPojo(this);
+    out["_id"] = "Cron";
+    return out;
+  },
+  [NodeInspectSymbol]() {
+    return this.toJSON();
+  },
+  pipe() {
+    return pipeArguments(this, arguments);
+  }
+};
+var isCron = (u) => hasProperty2(u, TypeId9);
+var make11 = (values2) => {
+  const o = Object.create(CronProto);
+  o.seconds = restrictions.seconds(values2.seconds ?? [0]);
+  o.minutes = restrictions.minutes(values2.minutes);
+  o.hours = restrictions.hours(values2.hours);
+  o.days = restrictions.days(values2.days);
+  o.months = restrictions.months(values2.months);
+  o.weekdays = restrictions.weekdays(values2.weekdays);
+  o.and = values2.and === true;
+  o.tz = fromUndefinedOr(values2.tz);
+  o.onDstOverlap = values2.onDstOverlap ?? "earlier";
+  const seconds2 = Array.from(o.seconds);
+  const minutes2 = Array.from(o.minutes);
+  const hours2 = Array.from(o.hours);
+  const days2 = Array.from(o.days);
+  const months = Array.from(o.months);
+  const weekdays = Array.from(o.weekdays);
+  o.first = {
+    second: seconds2[0] ?? 0,
+    minute: minutes2[0] ?? 0,
+    hour: hours2[0] ?? 0,
+    day: days2[0] ?? 1,
+    month: (months[0] ?? 1) - 1,
+    weekday: weekdays[0] ?? 0
+  };
+  o.last = {
+    second: seconds2[seconds2.length - 1] ?? 59,
+    minute: minutes2[minutes2.length - 1] ?? 59,
+    hour: hours2[hours2.length - 1] ?? 23,
+    day: days2[days2.length - 1] ?? 31,
+    month: (months[months.length - 1] ?? 12) - 1,
+    weekday: weekdays[weekdays.length - 1] ?? 6
+  };
+  o.next = {
+    second: lookup2.next.second(seconds2),
+    minute: lookup2.next.minute(minutes2),
+    hour: lookup2.next.hour(hours2),
+    day: lookup2.next.day(days2),
+    month: lookup2.next.month(months),
+    weekday: lookup2.next.weekday(weekdays)
+  };
+  o.prev = {
+    second: lookup2.prev.second(seconds2),
+    minute: lookup2.prev.minute(minutes2),
+    hour: lookup2.prev.hour(hours2),
+    day: lookup2.prev.day(days2),
+    month: lookup2.prev.month(months),
+    weekday: lookup2.prev.weekday(weekdays)
+  };
+  return o;
+};
+var makeRestrictions = (field, min7, max7, normalize3 = (value3) => value3) => (values2) => {
+  const restrictions2 = [];
+  for (const value3 of values2) {
+    if (!Number.isInteger(value3) || value3 < min7 || value3 > max7) {
+      throw new RangeError(`${field} must contain only integers between ${min7} and ${max7}`);
+    }
+    restrictions2.push(normalize3(value3));
+  }
+  return new Set(sort(restrictions2, Order2));
+};
+var restrictions = {
+  seconds: /* @__PURE__ */ makeRestrictions("seconds", 0, 59),
+  minutes: /* @__PURE__ */ makeRestrictions("minutes", 0, 59),
+  hours: /* @__PURE__ */ makeRestrictions("hours", 0, 23),
+  days: /* @__PURE__ */ makeRestrictions("days", 1, 31),
+  months: /* @__PURE__ */ makeRestrictions("months", 1, 12),
+  weekdays: /* @__PURE__ */ makeRestrictions("weekdays", 0, 7, (value3) => value3 === 7 ? 0 : value3)
+};
+var makeLookupTable = (size9, dir) => (values2) => {
+  const result4 = new Array(size9).fill(void 0);
+  if (values2.length === 0) {
+    return result4;
+  }
+  let current = void 0;
+  if (dir === "next") {
+    let index2 = values2.length - 1;
+    for (let i = size9 - 1; i >= 0; i--) {
+      while (index2 >= 0 && values2[index2] >= i) {
+        current = values2[index2--];
+      }
+      result4[i] = current;
+    }
+  } else {
+    let index2 = 0;
+    for (let i = 0; i < size9; i++) {
+      while (index2 < values2.length && values2[index2] <= i) {
+        current = values2[index2++];
+      }
+      result4[i] = current;
+    }
+  }
+  return result4;
+};
+var lookup2 = {
+  prev: {
+    second: /* @__PURE__ */ makeLookupTable(60, "prev"),
+    minute: /* @__PURE__ */ makeLookupTable(60, "prev"),
+    hour: /* @__PURE__ */ makeLookupTable(24, "prev"),
+    day: /* @__PURE__ */ makeLookupTable(32, "prev"),
+    month: /* @__PURE__ */ makeLookupTable(13, "prev"),
+    weekday: /* @__PURE__ */ makeLookupTable(7, "prev")
+  },
+  next: {
+    second: /* @__PURE__ */ makeLookupTable(60, "next"),
+    minute: /* @__PURE__ */ makeLookupTable(60, "next"),
+    hour: /* @__PURE__ */ makeLookupTable(24, "next"),
+    day: /* @__PURE__ */ makeLookupTable(32, "next"),
+    month: /* @__PURE__ */ makeLookupTable(13, "next"),
+    weekday: /* @__PURE__ */ makeLookupTable(7, "next")
+  }
+};
+var CronParseErrorTypeId = "~effect/Cron/CronParseError";
+var CronParseError = class extends (/* @__PURE__ */ TaggedError2("CronParseError")) {
+  [CronParseErrorTypeId] = CronParseErrorTypeId;
+};
+var parse = (cron2, tz, options) => {
+  const segments = cron2.trim().split(/\s+/).filter(isNonEmpty);
+  if (segments.length !== 5 && segments.length !== 6) {
+    return fail2(new CronParseError({
+      message: `Invalid number of segments in cron expression`,
+      input: cron2
+    }));
+  }
+  if (segments.length === 5) {
+    segments.unshift("0");
+  }
+  const [seconds2, minutes2, hours2, days2, months, weekdays] = segments;
+  const zone = tz === void 0 || isTimeZone(tz) ? succeed2(tz) : fromOption2(zoneFromString(tz), () => new CronParseError({
+    message: `Invalid time zone in cron expression`,
+    input: tz
+  }));
+  return all2({
+    tz: zone,
+    seconds: parseSegment(seconds2, secondOptions),
+    minutes: parseSegment(minutes2, minuteOptions),
+    hours: parseSegment(hours2, hourOptions),
+    days: parseSegment(days2, dayOptions),
+    months: parseSegment(months, monthOptions),
+    weekdays: parseSegment(weekdays, weekdayOptions)
+  }).pipe(map2(({
+    tz: tz2,
+    seconds: seconds3,
+    minutes: minutes3,
+    hours: hours3,
+    days: days3,
+    months: months2,
+    weekdays: weekdays2
+  }) => make11({
+    tz: tz2,
+    seconds: seconds3.values,
+    minutes: minutes3.values,
+    hours: hours3.values,
+    days: days3.values,
+    months: months2.values,
+    weekdays: weekdays2.values,
+    and: (days3.wildcard || weekdays2.wildcard) && days3.values.size !== 0 && weekdays2.values.size !== 0,
+    onDstOverlap: options?.onDstOverlap
+  })));
+};
+var daysInMonth = (date) => new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+var next = (cron2, now2) => {
+  return stepCron(cron2, now2, "next");
+};
+var stepCron = (cron2, now2, direction) => {
+  const start = now2 ?? /* @__PURE__ */ new Date();
+  const useHostZone = isNone2(cron2.tz) && !(isDateTime(start) && isZoned(start)) && !(typeof start === "object" && "timeZoneId" in start);
+  const zoned = makeZonedUnsafe(start, {
+    timeZone: useHostZone ? zoneMakeLocal() : getOrUndefined(cron2.tz)
+  });
+  if (cron2.onDstOverlap !== "both") {
+    return searchCron(cron2, zoned, direction, cron2.onDstOverlap);
+  }
+  const earlier = searchCron(cron2, zoned, direction, "earlier");
+  const later = searchCron(cron2, zoned, direction, "later");
+  if (direction === "next") {
+    return earlier <= later ? earlier : later;
+  }
+  return earlier >= later ? earlier : later;
+};
+var searchCron = (cron2, zoned, direction, onDstOverlap) => {
+  const reverse2 = direction === "prev";
+  const tick2 = reverse2 ? -1 : 1;
+  const table = cron2[direction];
+  const boundary = reverse2 ? cron2.last : cron2.first;
+  const needsStep = reverse2 ? (next2, current) => next2 < current : (next2, current) => next2 > current;
+  const utc = isTimeZoneNamed(zoned.zone) && zoned.zone.id === "UTC";
+  const adjustDst = utc || reverse2 ? constVoid : (current) => {
+    const adjusted = makeZonedUnsafe(current, {
+      timeZone: zoned.zone,
+      adjustForTimeZone: true
+    }).pipe(toDate);
+    const drift = current.getTime() - adjusted.getTime();
+    if (drift > 0) {
+      current.setTime(current.getTime() + drift);
+    }
+  };
+  const disambiguation = onDstOverlap === "later" ? "later" : "compatible";
+  const resolve4 = (wallMillis) => makeZonedUnsafe(wallMillis, {
+    timeZone: zoned.zone,
+    adjustForTimeZone: true,
+    disambiguation
+  }).epochMilliseconds;
+  const isOutOfRange = utc ? constFalse : reverse2 ? (wallMillis) => resolve4(wallMillis) >= zoned.epochMilliseconds : (wallMillis) => resolve4(wallMillis) <= zoned.epochMilliseconds;
+  let foldSeconds;
+  const skipOutOfRange = (current) => {
+    if (foldSeconds === void 0) {
+      const offsetAt = (millis2) => zonedOffset(makeZonedUnsafe(millis2, {
+        timeZone: zoned.zone
+      }));
+      foldSeconds = Math.floor((offsetAt(zoned.epochMilliseconds - 864e5) - offsetAt(zoned.epochMilliseconds + 864e5)) / 1e3);
+    }
+    const after = (seconds2) => current.getTime() + tick2 * seconds2 * 1e3;
+    let outOfRange = 0;
+    let inRange = 1;
+    if (foldSeconds > 0 && !isOutOfRange(after(foldSeconds))) {
+      inRange = foldSeconds;
+      while (inRange - outOfRange > 1) {
+        const mid = outOfRange + Math.floor((inRange - outOfRange) / 2);
+        if (isOutOfRange(after(mid))) {
+          outOfRange = mid;
+        } else {
+          inRange = mid;
+        }
+      }
+    }
+    current.setTime(after(inRange));
+  };
+  const result4 = mutate(zoned, (current) => {
+    const shift = utc ? 0 : zoned.epochMilliseconds - resolve4(current.getTime());
+    if (reverse2 ? shift > 0 : shift < 0) {
+      current.setTime(current.getTime() + shift);
+    }
+    const offset = reverse2 && current.getUTCMilliseconds() > 0 ? 0 : tick2;
+    current.setUTCSeconds(current.getUTCSeconds() + offset, 0);
+    for (let i = 0; i < 1e4; i++) {
+      if (cron2.seconds.size !== 0) {
+        const currentSecond = current.getUTCSeconds();
+        const nextSecond = table.second[currentSecond];
+        if (nextSecond === void 0) {
+          current.setUTCMinutes(current.getUTCMinutes() + tick2, boundary.second);
+          adjustDst(current);
+          continue;
+        }
+        if (needsStep(nextSecond, currentSecond)) {
+          current.setUTCSeconds(nextSecond);
+          adjustDst(current);
+          continue;
+        }
+      }
+      if (cron2.minutes.size !== 0) {
+        const currentMinute = current.getUTCMinutes();
+        const nextMinute = table.minute[currentMinute];
+        if (nextMinute === void 0) {
+          current.setUTCHours(current.getUTCHours() + tick2, boundary.minute, boundary.second);
+          adjustDst(current);
+          continue;
+        }
+        if (needsStep(nextMinute, currentMinute)) {
+          current.setUTCMinutes(nextMinute, boundary.second);
+          adjustDst(current);
+          continue;
+        }
+      }
+      if (cron2.hours.size !== 0) {
+        const currentHour = current.getUTCHours();
+        const nextHour = table.hour[currentHour];
+        if (nextHour === void 0) {
+          current.setUTCDate(current.getUTCDate() + tick2);
+          current.setUTCHours(boundary.hour, boundary.minute, boundary.second);
+          adjustDst(current);
+          continue;
+        }
+        if (needsStep(nextHour, currentHour)) {
+          current.setUTCHours(nextHour, boundary.minute, boundary.second);
+          adjustDst(current);
+          continue;
+        }
+      }
+      if (cron2.weekdays.size !== 0 || cron2.days.size !== 0) {
+        if (cron2.and) {
+          const matchesDay = cron2.days.size === 0 || cron2.days.has(current.getUTCDate());
+          const matchesWeekday = cron2.weekdays.size === 0 || cron2.weekdays.has(current.getUTCDay());
+          if (!matchesDay || !matchesWeekday) {
+            current.setUTCDate(current.getUTCDate() + tick2);
+            current.setUTCHours(boundary.hour, boundary.minute, boundary.second);
+            adjustDst(current);
+            continue;
+          }
+        } else {
+          let a = reverse2 ? -Infinity : Infinity;
+          let b = reverse2 ? -Infinity : Infinity;
+          if (cron2.weekdays.size !== 0) {
+            const currentWeekday = current.getUTCDay();
+            const nextWeekday = table.weekday[currentWeekday];
+            if (nextWeekday === void 0) {
+              a = reverse2 ? boundary.weekday - 7 - currentWeekday : 7 - currentWeekday + boundary.weekday;
+            } else {
+              a = nextWeekday - currentWeekday;
+            }
+          }
+          if (cron2.days.size !== 0 && a !== 0) {
+            const currentDay = current.getUTCDate();
+            const nextDay = table.day[currentDay];
+            if (nextDay === void 0) {
+              if (reverse2) {
+                const previous = new Date(current);
+                previous.setUTCDate(0);
+                let day = table.day[previous.getUTCDate()];
+                if (day === void 0) {
+                  previous.setUTCDate(0);
+                  day = table.day[previous.getUTCDate()];
+                }
+                if (day === void 0) {
+                  throw new Error("Unable to find cron date");
+                }
+                previous.setUTCDate(day);
+                b = (previous.getTime() - current.getTime()) / 864e5;
+              } else {
+                b = daysInMonth(current) - currentDay + boundary.day;
+              }
+            } else if (!reverse2 && nextDay > daysInMonth(current)) {
+              b = daysInMonth(current) - currentDay + boundary.day;
+            } else {
+              b = nextDay - currentDay;
+            }
+          }
+          const addDays = reverse2 ? Math.max(a, b) : Math.min(a, b);
+          if (addDays !== 0) {
+            current.setUTCDate(current.getUTCDate() + addDays);
+            current.setUTCHours(boundary.hour, boundary.minute, boundary.second);
+            adjustDst(current);
+            continue;
+          }
+        }
+      }
+      if (cron2.months.size !== 0) {
+        const currentMonth = current.getUTCMonth() + 1;
+        const nextMonth = table.month[currentMonth];
+        const clampBoundaryDay = (targetMonthIndex) => {
+          const maxDayInMonth = daysInMonth(new Date(Date.UTC(current.getUTCFullYear(), targetMonthIndex + 1, 0)));
+          if (cron2.days.size !== 0 && cron2.weekdays.size === 0) {
+            return reverse2 ? table.day[maxDayInMonth] ?? maxDayInMonth : boundary.day;
+          }
+          return reverse2 ? maxDayInMonth : 1;
+        };
+        if (nextMonth === void 0) {
+          current.setUTCFullYear(current.getUTCFullYear() + tick2);
+          current.setUTCMonth(boundary.month, clampBoundaryDay(boundary.month));
+          current.setUTCHours(boundary.hour, boundary.minute, boundary.second);
+          adjustDst(current);
+          continue;
+        }
+        if (needsStep(nextMonth, currentMonth)) {
+          const targetMonthIndex = nextMonth - 1;
+          current.setUTCMonth(targetMonthIndex, clampBoundaryDay(targetMonthIndex));
+          current.setUTCHours(boundary.hour, boundary.minute, boundary.second);
+          adjustDst(current);
+          continue;
+        }
+      }
+      if (isOutOfRange(current.getTime())) {
+        skipOutOfRange(current);
+        i = -1;
+        continue;
+      }
+      return;
+    }
+    throw new Error("Unable to find cron date");
+  }, {
+    disambiguation
+  });
+  return toDateUtc(result4);
+};
+var Equivalence3 = /* @__PURE__ */ make3((self, that) => equals(self.tz, that.tz) && self.and === that.and && self.onDstOverlap === that.onDstOverlap && restrictionsEquals(self.seconds, that.seconds) && restrictionsEquals(self.minutes, that.minutes) && restrictionsEquals(self.hours, that.hours) && restrictionsEquals(self.days, that.days) && restrictionsEquals(self.months, that.months) && restrictionsEquals(self.weekdays, that.weekdays));
+var restrictionsArrayEquals = /* @__PURE__ */ Array_(/* @__PURE__ */ strictEqual());
+var restrictionsEquals = (self, that) => restrictionsArrayEquals(fromIterable2(self), fromIterable2(that));
+var equals3 = /* @__PURE__ */ dual(2, (self, that) => Equivalence3(self, that));
+var secondOptions = {
+  min: 0,
+  max: 59
+};
+var minuteOptions = {
+  min: 0,
+  max: 59
+};
+var hourOptions = {
+  min: 0,
+  max: 23
+};
+var dayOptions = {
+  min: 1,
+  max: 31
+};
+var monthOptions = {
+  min: 1,
+  max: 12,
+  aliases: {
+    jan: 1,
+    feb: 2,
+    mar: 3,
+    apr: 4,
+    may: 5,
+    jun: 6,
+    jul: 7,
+    aug: 8,
+    sep: 9,
+    oct: 10,
+    nov: 11,
+    dec: 12
+  }
+};
+var weekdayOptions = {
+  min: 0,
+  max: 7,
+  normalize: (value3) => value3 === 7 ? 0 : value3,
+  aliases: {
+    sun: 0,
+    mon: 1,
+    tue: 2,
+    wed: 3,
+    thu: 4,
+    fri: 5,
+    sat: 6
+  }
+};
+var parseSegment = (input, options) => {
+  const values2 = /* @__PURE__ */ new Set();
+  const fields = input.split(",");
+  const first = splitStep(fields[0]);
+  const wildcard2 = first[0] === "*";
+  const normalize3 = options.normalize ?? ((value3) => value3);
+  const add4 = wildcard2 && (first[1] === void 0 || first[1] === 1) ? constVoid : (value3) => {
+    values2.add(normalize3(value3));
+  };
+  for (let index2 = 0; index2 < fields.length; index2++) {
+    const field = fields[index2];
+    const [raw2, step] = index2 === 0 ? first : splitStep(field);
+    if (step !== void 0) {
+      if (!Number.isInteger(step)) {
+        return fail2(new CronParseError({
+          message: `Expected step value to be a positive integer`,
+          input
+        }));
+      }
+      if (step < 1) {
+        return fail2(new CronParseError({
+          message: `Expected step value to be greater than 0`,
+          input
+        }));
+      }
+      if (step > options.max) {
+        return fail2(new CronParseError({
+          message: `Expected step value to be less than or equal to ${options.max}`,
+          input
+        }));
+      }
+    }
+    if (raw2 === "*") {
+      if (index2 === 0 && (step === void 0 || step === 1)) {
+        continue;
+      }
+      for (let i = options.min; i <= options.max; i += step ?? 1) {
+        add4(i);
+      }
+    } else {
+      const [left, right] = splitRange(raw2, options.aliases);
+      if (!Number.isInteger(left)) {
+        return fail2(new CronParseError({
+          message: `Expected a positive integer`,
+          input
+        }));
+      }
+      if (left < options.min || left > options.max) {
+        return fail2(new CronParseError({
+          message: `Expected a value between ${options.min} and ${options.max}`,
+          input
+        }));
+      }
+      if (right === void 0) {
+        for (let i = left; i <= (step === void 0 ? left : options.max); i += step ?? 1) {
+          add4(i);
+        }
+      } else {
+        if (!Number.isInteger(right)) {
+          return fail2(new CronParseError({
+            message: `Expected a positive integer`,
+            input
+          }));
+        }
+        if (right < options.min || right > options.max) {
+          return fail2(new CronParseError({
+            message: `Expected a value between ${options.min} and ${options.max}`,
+            input
+          }));
+        }
+        if (left > right) {
+          return fail2(new CronParseError({
+            message: `Invalid value range`,
+            input
+          }));
+        }
+        for (let i = left; i <= right; i += step ?? 1) {
+          add4(i);
+        }
+      }
+    }
+  }
+  return succeed2({
+    values: values2,
+    wildcard: wildcard2
+  });
+};
+var splitStep = (input) => {
+  const separator = input.indexOf("/");
+  if (separator !== -1) {
+    const step = input.slice(separator + 1);
+    return [input.slice(0, separator), decimalRegex.test(step) ? Number(step) : NaN];
+  }
+  return [input, void 0];
+};
+var splitRange = (input, aliases) => {
+  const separator = input.indexOf("-");
+  if (separator !== -1) {
+    return [aliasOrValue(input.slice(0, separator), aliases), aliasOrValue(input.slice(separator + 1), aliases)];
+  }
+  return [aliasOrValue(input, aliases), void 0];
+};
+function aliasOrValue(field, aliases) {
+  return aliases?.[toLowerCase(field)] ?? (decimalRegex.test(field) ? Number(field) : NaN);
+}
+var decimalRegex = /^\d+$/;
+
+// ../../node_modules/effect/dist/internal/random.js
+var Random = /* @__PURE__ */ Reference("effect/Random", {
+  defaultValue: () => ({
+    nextIntUnsafe() {
+      return Math.floor(Math.random() * (Number.MAX_SAFE_INTEGER - Number.MIN_SAFE_INTEGER + 1)) + Number.MIN_SAFE_INTEGER;
+    },
+    nextDoubleUnsafe() {
+      return Math.random();
+    }
+  })
+});
+
 // ../../node_modules/effect/dist/Pull.js
 var catchDone = /* @__PURE__ */ dual(2, (effect2, f) => catchCauseFilter(effect2, filterDoneLeftover, (l) => f(l)));
 var isDoneCause = (cause) => cause.reasons.some(isDoneFailure);
-var isDoneFailure = (failure) => failure._tag === "Fail" && isDone2(failure.error);
+var isDoneFailure = (failure2) => failure2._tag === "Fail" && isDone2(failure2.error);
 var filterDone = (cause) => {
   let done4;
   let hasFailure = false;
@@ -7494,7 +8663,8 @@ var matchEffect2 = /* @__PURE__ */ dual(2, (self, options) => matchCauseEffect(s
 }));
 
 // ../../node_modules/effect/dist/Schedule.js
-var TypeId8 = "~effect/Schedule";
+var TypeId10 = "~effect/Schedule";
+var randomNext = /* @__PURE__ */ Random.useSync((random3) => random3.nextDoubleUnsafe());
 var CurrentMetadata = /* @__PURE__ */ Reference("effect/Schedule/CurrentMetadata", {
   defaultValue: /* @__PURE__ */ constant({
     input: void 0,
@@ -7508,7 +8678,7 @@ var CurrentMetadata = /* @__PURE__ */ Reference("effect/Schedule/CurrentMetadata
   })
 });
 var ScheduleProto = {
-  [TypeId8]: {
+  [TypeId10]: {
     _Out: identity,
     _In: identity,
     _Env: identity
@@ -7517,7 +8687,7 @@ var ScheduleProto = {
     return pipeArguments(this, arguments);
   }
 };
-var isSchedule = (u) => hasProperty2(u, TypeId8);
+var isSchedule = (u) => hasProperty2(u, TypeId10);
 var fromStep = (step) => {
   const self = Object.create(ScheduleProto);
   self.step = step;
@@ -7551,79 +8721,253 @@ var toStepWithMetadata = (schedule4) => clockWith((clock) => map4(toStep(schedul
   const metaFn = metadataFn();
   return (input) => suspend(() => {
     const now2 = clock.currentTimeMillisUnsafe();
-    return flatMap3(step(now2, input), ([output, duration]) => {
+    return flatMap3(step(now2, input), ([output, duration2]) => {
       const meta = metaFn(now2, input);
       meta.output = output;
-      meta.duration = duration;
-      return as2(sleep(duration), meta);
+      meta.duration = duration2;
+      return as2(sleep(duration2), meta);
     });
   });
 }));
 var toStepWithSleep = (schedule4) => map4(toStepWithMetadata(schedule4), (step) => (input) => map4(step(input), (meta) => meta.output));
-var min3 = (schedules) => fromStep(map4(all2(schedules.map(toStep)), (steps) => (now2, input) => flatMap3(forEach(steps, (step) => matchEffect2(step(now2, input), {
+var addDelay = /* @__PURE__ */ dual(2, (self, f) => modifyDelay(self, (metadata2) => map4(f(metadata2), (d) => sum(fromInputUnsafe(d), metadata2.duration))));
+var concat = /* @__PURE__ */ dual(2, (self, other) => map7(concatResult(self, other), ({
+  output
+}) => succeed3(merge2(output))));
+var concatResult = /* @__PURE__ */ dual(2, (self, other) => fromStep(sync(() => {
+  let currentSide = 0;
+  let currentStep;
+  const left = map7(self, ({
+    output
+  }) => fail2(output));
+  const right = map7(other, ({
+    output
+  }) => succeed2(output));
+  return function recur2(now2, input) {
+    if (currentStep) return currentStep(now2, input);
+    return toStep(currentSide === 0 ? left : right).pipe(flatMap3((step) => {
+      currentSide++;
+      if (currentSide === 1) {
+        currentStep = (now3, input2) => catchDone(step(now3, input2), (_) => {
+          currentStep = void 0;
+          return recur2(now3, input2);
+        });
+        return currentStep(now2, input);
+      }
+      currentStep = step;
+      return currentStep(now2, input);
+    }));
+  };
+})));
+var max4 = (schedules) => fromStep(map4(all3(schedules.map(toStep)), (steps) => (now2, input) => flatMap3(forEach(steps, (step) => matchEffect2(step(now2, input), {
   onSuccess: (result4) => succeed3(result4[1]),
   onDone: () => undefined_,
   onFailure: failCause
 })), (results2) => {
-  const duration = minDuration(results2);
-  if (duration === void 0) {
+  const duration2 = maxDuration(results2);
+  if (duration2 === void 0) {
     return done2(zero);
   }
-  return succeed3([duration, duration]);
+  return succeed3([duration2, duration2]);
+})));
+var maxDuration = (results2) => {
+  let max7 = results2[0];
+  for (let i = 1; i < results2.length; i++) {
+    max7 = results2[i] && max7 && max3(max7, results2[i]);
+    if (max7 === void 0) break;
+  }
+  return max7;
+};
+var cron = (expression, tz, options) => {
+  const parsed = isCron(expression) ? succeed2(expression) : parse(expression, tz, options);
+  return fromStep(map4(fromResult(parsed), (cron2) => (now2, _) => {
+    if (now2 === Number.POSITIVE_INFINITY) {
+      return done2(zero);
+    }
+    return sync(() => {
+      let next2 = next(cron2, now2).getTime();
+      if (isZero(millis(next2 - now2))) next2 = next(cron2, next2).getTime();
+      const duration2 = millis(next2 - now2);
+      return [duration2, duration2];
+    });
+  }));
+};
+var duration = (durationInput) => {
+  const duration2 = fromInputUnsafe(durationInput);
+  return fromStepWithMetadata(succeed3((meta) => meta.attempt === 1 ? succeed3([duration2, duration2]) : done2(zero)));
+};
+var during = (duration2) => {
+  const durationMillis2 = toMillis(duration2);
+  return fromStepWithMetadata(succeed3((meta) => {
+    const elapsed = millis(meta.elapsed);
+    return meta.elapsed > durationMillis2 ? done2(elapsed) : succeed3([elapsed, zero]);
+  }));
+};
+var min4 = (schedules) => fromStep(map4(all3(schedules.map(toStep)), (steps) => (now2, input) => flatMap3(forEach(steps, (step) => matchEffect2(step(now2, input), {
+  onSuccess: (result4) => succeed3(result4[1]),
+  onDone: () => undefined_,
+  onFailure: failCause
+})), (results2) => {
+  const duration2 = minDuration(results2);
+  if (duration2 === void 0) {
+    return done2(zero);
+  }
+  return succeed3([duration2, duration2]);
 })));
 var minDuration = (results2) => {
-  let min6 = void 0;
+  let min7 = void 0;
   for (let i = 0; i < results2.length; i++) {
-    const duration = results2[i];
-    if (duration !== void 0) {
-      min6 = min6 === void 0 ? duration : min2(min6, duration);
+    const duration2 = results2[i];
+    if (duration2 !== void 0) {
+      min7 = min7 === void 0 ? duration2 : min3(min7, duration2);
     }
   }
-  return min6;
+  return min7;
 };
 var exponential = (base, factor = 2) => {
   const baseMillis = toMillis(fromInputUnsafe(base));
   return fromStepWithMetadata(succeed3((meta) => {
-    const duration = millis(baseMillis * Math.pow(factor, meta.attempt - 1));
-    return succeed3([duration, duration]);
+    const duration2 = millis(baseMillis * Math.pow(factor, meta.attempt - 1));
+    return succeed3([duration2, duration2]);
   }));
 };
+var fibonacci = (one) => {
+  const oneMillis = toMillis(fromInputUnsafe(one));
+  return fromStep(sync(() => {
+    let a = 0;
+    let b = oneMillis;
+    return constant(sync(() => {
+      const duration2 = millis(b);
+      const next2 = a + b;
+      a = b;
+      b = next2;
+      return [duration2, duration2];
+    }));
+  }));
+};
+var fixed = (interval) => {
+  const window = toMillis(fromInputUnsafe(interval));
+  return fromStepWithMetadata(sync(() => {
+    let start = 0;
+    let lastRun = 0;
+    return (meta) => sync(() => {
+      if (window === 0) {
+        return [meta.attempt - 1, zero];
+      }
+      if (meta.attempt === 1) {
+        start = meta.now;
+        lastRun = meta.now + window;
+        return [0, millis(window)];
+      }
+      const runningBehind = meta.now > lastRun + window;
+      const boundary = window - (meta.now - start) % window;
+      const delay3 = runningBehind ? 0 : isZero(millis(boundary)) ? window : boundary;
+      lastRun = runningBehind ? meta.now : meta.now + delay3;
+      return [meta.attempt - 1, millis(delay3)];
+    });
+  }));
+};
+var map7 = /* @__PURE__ */ dual(2, (self, f) => fromStep(map4(toStep(self), (step) => {
+  const meta = metadataFn();
+  return (now2, input) => matchEffect2(step(now2, input), {
+    onSuccess: ([output, duration2]) => {
+      const result4 = f({
+        ...meta(now2, input),
+        output,
+        duration: duration2
+      });
+      if (!isEffect(result4)) return succeed3([result4, duration2]);
+      return map4(result4, (output2) => [output2, duration2]);
+    },
+    onFailure: failCause,
+    onDone: (output) => {
+      const result4 = f({
+        ...meta(now2, input),
+        output,
+        duration: zero
+      });
+      if (!isEffect(result4)) return done2(result4);
+      return flatMap3(result4, done2);
+    }
+  });
+})));
+var modifyDelay = /* @__PURE__ */ dual(2, (self, f) => fromStep(map4(toStep(self), (step) => {
+  const meta = metadataFn();
+  return (now2, input) => flatMap3(step(now2, input), ([output, duration2]) => map4(f({
+    ...meta(now2, input),
+    output,
+    duration: duration2
+  }), (replacement) => [output, fromInputUnsafe(replacement)]));
+})));
+var jittered = (self) => modifyDelay(self, ({
+  duration: duration2
+}) => map4(randomNext, (random3) => {
+  const millis2 = toMillis(duration2);
+  return millis(millis2 * 0.8 * (1 - random3) + millis2 * 1.2 * random3);
+}));
 var passthrough = (self) => fromStep(map4(toStep(self), (step) => (now2, input) => matchEffect2(step(now2, input), {
   onSuccess: (result4) => succeed3([input, result4[1]]),
   onFailure: failCause,
   onDone: () => done2(input)
 })));
-var recurs = (times) => while_(forever3, ({
+var recurs = (times2) => while_(forever3, ({
   attempt: attempt2
-}) => succeed3(attempt2 <= times));
-var spaced = (duration) => {
-  const decoded = fromInputUnsafe(duration);
+}) => succeed3(attempt2 <= times2));
+var spaced = (duration2) => {
+  const decoded = fromInputUnsafe(duration2);
   return fromStepWithMetadata(succeed3((meta) => succeed3([meta.attempt - 1, decoded])));
 };
+var tap4 = /* @__PURE__ */ dual(2, (self, f) => fromStep(map4(toStep(self), (step) => {
+  const meta = metadataFn();
+  return (now2, input) => tap2(step(now2, input), ([output, duration2]) => f({
+    ...meta(now2, input),
+    output,
+    duration: duration2
+  }));
+})));
+var upTo = /* @__PURE__ */ dual(2, (self, options) => {
+  const duration2 = options.duration === void 0 ? void 0 : fromInputUnsafe(options.duration);
+  return while_(self, ({
+    attempt: attempt2,
+    elapsed
+  }) => succeed3((options.times === void 0 || attempt2 <= options.times) && (duration2 === void 0 || isLessThanOrEqualTo2(millis(elapsed), duration2))));
+});
 var while_ = /* @__PURE__ */ dual(2, (self, predicate) => fromStep(map4(toStep(self), (step) => {
   const meta = metadataFn();
   return (now2, input) => flatMap3(step(now2, input), (result4) => {
-    const [output, duration] = result4;
+    const [output, duration2] = result4;
     const eff = predicate({
       ...meta(now2, input),
       output,
-      duration
+      duration: duration2
     });
     return flatMap3(isEffect(eff) ? eff : succeed3(eff), (check2) => check2 ? succeed3(result4) : done2(output));
   });
 })));
+var windowed = (interval) => {
+  const window = toMillis(fromInputUnsafe(interval));
+  return fromStepWithMetadata(succeed3((meta) => sync(() => {
+    if (window === 0) return [meta.attempt - 1, zero];
+    const delay3 = millis(window - meta.elapsed % window);
+    return [meta.attempt - 1, isZero(delay3) ? millis(window) : delay3];
+  })));
+};
 var forever3 = /* @__PURE__ */ spaced(zero);
+var once = /* @__PURE__ */ map7(/* @__PURE__ */ recurs(1), () => void 0);
+var constIdentity = /* @__PURE__ */ fromStep(/* @__PURE__ */ succeed3((_now, input) => succeed3([input, zero])));
+var identity_ = () => constIdentity;
+var setInputType = () => (self) => self;
 
 // ../../node_modules/effect/dist/ExecutionPlan.js
-var TypeId9 = "~effect/ExecutionPlan";
+var TypeId11 = "~effect/ExecutionPlan";
 var Proto3 = {
-  [TypeId9]: TypeId9,
+  [TypeId11]: TypeId11,
   get captureRequirements() {
     const self = this;
     return contextWith((context3) => succeed3(makeProto(self.steps.map((step) => ({
       ...step,
       while: step.while ? (input) => provideContext(step.while(input), context3) : void 0,
-      schedule: step.schedule ? fromStep(provideContext(map4(toStep(step.schedule), (next) => (now2, input) => provideContext(next(now2, input), context3)), context3)) : void 0,
+      schedule: step.schedule ? fromStep(provideContext(map4(toStep(step.schedule), (next2) => (now2, input) => provideContext(next2(now2, input), context3)), context3)) : void 0,
       provide: isLayer(step.provide) ? provide2(step.provide, succeedContext(context3)) : step.provide
     })))));
   },
@@ -7658,14 +9002,14 @@ var repeatOrElse = /* @__PURE__ */ dual(3, (self, schedule4, orElse2) => flatMap
     onFailure: failCause,
     onDone: succeed3
   });
-  return catchCauseFilter(flatMap3(provideService(self, CurrentMetadata, meta), loop), findRecoverableError, (error) => orElse2(error, meta.attempt === 0 ? none2() : some2(meta)));
+  return catchCauseFilter(flatMap3(provideService(self, CurrentMetadata, meta), loop), findRecoverableError, (error4) => orElse2(error4, meta.attempt === 0 ? none2() : some2(meta)));
 }));
 var retryOrElse = /* @__PURE__ */ dual(3, (self, policy, orElse2) => flatMap3(toStepWithMetadata(policy), (step) => {
   let meta = CurrentMetadata.defaultValue();
   let lastError;
-  const loop = catchCauseFilter(suspend(() => provideService(self, CurrentMetadata, meta)), findRecoverableError, (error) => {
-    lastError = error;
-    return flatMap3(step(error), (meta_) => {
+  const loop = catchCauseFilter(suspend(() => provideService(self, CurrentMetadata, meta)), findRecoverableError, (error4) => {
+    lastError = error4;
+    return flatMap3(step(error4), (meta_) => {
       meta = meta_;
       return loop;
     });
@@ -7742,19 +9086,19 @@ var makeEventEmitter = (onEvent, currentMetadata) => {
       }), state);
     })),
     end: (state, exit3) => clockWith((clock) => {
-      const duration = nanos(clock.monotonicTimeNanosUnsafe() - state.startNanos);
+      const duration2 = nanos(clock.monotonicTimeNanosUnsafe() - state.startNanos);
       return emit(exit3._tag === "Success" ? {
         _tag: "AttemptSuccess",
         attempt: state.attempt,
         stepAttempt: state.stepAttempt,
         stepIndex: state.stepIndex,
-        duration
+        duration: duration2
       } : {
         _tag: "AttemptFailure",
         attempt: state.attempt,
         stepAttempt: state.stepAttempt,
         stepIndex: state.stepIndex,
-        duration,
+        duration: duration2,
         cause: exit3.cause
       });
     })
@@ -7821,9 +9165,9 @@ var scheduleFromStep = (step, first) => {
 var scheduleOnce = /* @__PURE__ */ recurs(1);
 
 // ../../node_modules/effect/dist/MutableHashMap.js
-var TypeId10 = "~effect/MutableHashMap";
+var TypeId12 = "~effect/MutableHashMap";
 var MutableHashMapProto = {
-  [TypeId10]: TypeId10,
+  [TypeId12]: TypeId12,
   [Symbol.iterator]() {
     return this.backing[Symbol.iterator]();
   },
@@ -7843,7 +9187,7 @@ var MutableHashMapProto = {
     return pipeArguments(this, arguments);
   }
 };
-var empty4 = () => {
+var empty5 = () => {
   const self = Object.create(MutableHashMapProto);
   self.backing = /* @__PURE__ */ new Map();
   self.buckets = /* @__PURE__ */ new Map();
@@ -7931,7 +9275,7 @@ var clear = (self) => {
 var size = (self) => self.backing.size;
 
 // ../../node_modules/effect/dist/Request.js
-var TypeId11 = "~effect/Request";
+var TypeId13 = "~effect/Request";
 var requestVariance = /* @__PURE__ */ byReferenceUnsafe({
   /* c8 ignore next */
   _E: (_) => _,
@@ -7942,7 +9286,7 @@ var requestVariance = /* @__PURE__ */ byReferenceUnsafe({
 });
 var RequestPrototype = {
   ...StructuralProto,
-  [TypeId11]: requestVariance
+  [TypeId13]: requestVariance
 };
 var makeEntry = (options) => options;
 
@@ -7966,21 +9310,21 @@ var requestUnsafe = (self, options) => {
 var equalBatchKeys = /* @__PURE__ */ new WeakSet();
 var makeBatchMap = (resolver) => {
   if (!equalBatchKeys.has(resolver.batchKey)) return /* @__PURE__ */ new Map();
-  const map12 = empty4();
+  const map14 = empty5();
   return {
-    get: (key5) => getOrUndefined(get2(map12, key5)),
-    has: (key5) => has2(map12, key5),
-    set: (key5, batch) => set(map12, key5, batch),
-    delete: (key5) => remove(map12, key5)
+    get: (key5) => getOrUndefined(get2(map14, key5)),
+    has: (key5) => has2(map14, key5),
+    set: (key5, batch) => set(map14, key5, batch),
+    delete: (key5) => remove(map14, key5)
   };
 };
 var pendingBatches = /* @__PURE__ */ new WeakMap();
-var makeBatch = (key5, context3, resolver, map12) => {
+var makeBatch = (key5, context3, resolver, map14) => {
   const batch = {
     key: key5,
     context: context3,
     resolver,
-    map: map12,
+    map: map14,
     entrySet: /* @__PURE__ */ new Set(),
     entries: /* @__PURE__ */ new Set(),
     delayEffect: flatMap3(withFiber((delayFiber) => {
@@ -7999,7 +9343,7 @@ var makeBatch = (key5, context3, resolver, map12) => {
   };
   return batch;
 };
-var addEntry = (resolver, request3, resume, fiber3) => {
+var addEntry = (resolver, request4, resume, fiber3) => {
   let batchMap = pendingBatches.get(resolver);
   if (!batchMap) {
     batchMap = makeBatchMap(resolver);
@@ -8008,7 +9352,7 @@ var addEntry = (resolver, request3, resume, fiber3) => {
   let batch;
   let completed = false;
   const entry = makeEntry({
-    request: request3,
+    request: request4,
     context: fiber3.context,
     uninterruptible: false,
     completeUnsafe(effect2) {
@@ -8077,9 +9421,9 @@ var MetricRegistryKey = "effect/Metric/MetricRegistry";
 var MetricRegistry = /* @__PURE__ */ Reference(MetricRegistryKey, {
   defaultValue: () => /* @__PURE__ */ new Map()
 });
-var TypeId12 = "~effect/Metric";
+var TypeId14 = "~effect/Metric";
 var Metric$ = class {
-  [TypeId12] = TypeId12;
+  [TypeId14] = TypeId14;
   // The last series resolved through this metric and its contextual attributes.
   #extraAttributes;
   #series;
@@ -8223,16 +9567,16 @@ var Combined = class {
   }
 };
 var membersOf = (supervisor) => hasProperty2(supervisor, CombinedTypeId) ? supervisor.members : [supervisor];
-var combine3 = /* @__PURE__ */ dual(2, (outer, inner) => {
+var combine4 = /* @__PURE__ */ dual(2, (outer, inner) => {
   const members = membersOf(outer);
   const added = membersOf(inner).filter((member) => !members.includes(member));
   return added.length === 0 ? outer : new Combined([...members, ...added]);
 });
 
 // ../../node_modules/effect/dist/Effect.js
-var TypeId13 = EffectTypeId;
+var TypeId15 = EffectTypeId;
 var isEffect2 = isEffect;
-var all3 = all2;
+var all4 = all3;
 var partition3 = partition2;
 var reduce2 = reduce;
 var validate2 = validate;
@@ -8247,7 +9591,7 @@ var succeed7 = succeed3;
 var succeedNone2 = succeedNone;
 var succeedSome2 = succeedSome;
 var suspend3 = suspend;
-var sync3 = sync;
+var sync4 = sync;
 var void_4 = void_2;
 var undefined_2 = undefined_;
 var callback2 = callback;
@@ -8257,31 +9601,31 @@ var bindTo4 = bindTo3;
 var let_4 = let_3;
 var bind4 = bind3;
 var gen3 = gen2;
-var fail5 = fail3;
-var failSync2 = failSync;
+var fail7 = fail3;
+var failSync3 = failSync;
 var failCause4 = failCause;
-var failCauseSync2 = failCauseSync;
-var die4 = die;
+var failCauseSync3 = failCauseSync;
+var die5 = die;
 var try_3 = try_2;
 var yieldNow2 = yieldNow;
 var yieldNowWith2 = yieldNowWith;
 var withFiber2 = withFiber;
 var withFiberSucceed2 = withFiberSucceed;
 var fromResult2 = fromResult;
-var fromOption3 = fromOption2;
+var fromOption4 = fromOption3;
 var transposeOption2 = transposeOption;
 var fromNullishOr3 = fromNullishOr2;
 var flatMap5 = flatMap3;
 var flatten5 = flatten4;
 var andThen3 = andThen2;
-var tap4 = tap2;
+var tap5 = tap2;
 var result2 = result;
 var option2 = option;
 var exit2 = exit;
-var map6 = map4;
+var map8 = map4;
 var as3 = as2;
 var asSome2 = asSome;
-var asVoid3 = asVoid2;
+var asVoid4 = asVoid2;
 var flip2 = flip;
 var zip2 = zip;
 var zipWith3 = zipWith2;
@@ -8298,8 +9642,8 @@ var catchFilter2 = catchFilter;
 var catchNoSuchElement2 = catchNoSuchElement;
 var catchCauseIf2 = catchCauseIf;
 var catchCauseFilter2 = catchCauseFilter;
-var mapError3 = mapError2;
-var mapBoth2 = mapBoth;
+var mapError4 = mapError2;
+var mapBoth3 = mapBoth;
 var orDie3 = orDie;
 var tapError3 = tapError;
 var tapErrorTag2 = tapErrorTag;
@@ -8374,7 +9718,7 @@ var onExitFilter2 = onExitFilter;
 var cached2 = cached;
 var cachedWithTTL2 = cachedWithTTL;
 var cachedInvalidateWithTTL2 = cachedInvalidateWithTTL;
-var interrupt3 = interrupt;
+var interrupt5 = interrupt;
 var interruptible2 = interruptible;
 var onInterrupt2 = onInterrupt;
 var uninterruptible2 = uninterruptible;
@@ -8443,14 +9787,14 @@ var withSupervisor = /* @__PURE__ */ dual(2, (self, supervisor) => withFiber((fi
   return flatMap3(provideService(forkChild(self, {
     startImmediately: true,
     uninterruptible: "inherit"
-  }), Supervisor, current === void 0 ? supervisor : combine3(current, supervisor)), (child) => onInterrupt(fiberJoin(child), () => fiberInterrupt(child)));
+  }), Supervisor, current === void 0 ? supervisor : combine4(current, supervisor)), (child) => onInterrupt(fiberJoin(child), () => fiberInterrupt(child)));
 }));
-var annotateLogs = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (effect2, ...args2) => updateService(effect2, CurrentLogAnnotations2, (annotations) => {
+var annotateLogs = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (effect2, ...args2) => updateService(effect2, CurrentLogAnnotations2, (annotations2) => {
   const newAnnotations = args2.length === 1 ? {
-    ...annotations,
+    ...annotations2,
     ...args2[0]
   } : {
-    ...annotations
+    ...annotations2
   };
   if (args2.length === 1) {
     return newAnnotations;
@@ -8468,12 +9812,12 @@ var track = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self, metric, 
   const input = f === void 0 ? exit3 : f(exit3);
   return update(metric, input);
 }));
-var trackSuccesses = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self, metric, f) => tap4(self, (value3) => {
+var trackSuccesses = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self, metric, f) => tap5(self, (value3) => {
   const input = f === void 0 ? value3 : f(value3);
   return update(metric, input);
 }));
-var trackErrors = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self, metric, f) => tapError3(self, (error) => {
-  const input = f === void 0 ? error : f(error);
+var trackErrors = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self, metric, f) => tapError3(self, (error4) => {
+  const input = f === void 0 ? error4 : f(error4);
   return update(metric, input);
 }));
 var trackDefects = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self, metric, f) => tapDefect2(self, (defect) => {
@@ -8484,8 +9828,8 @@ var trackDuration = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self, 
   const startTime = clock.monotonicTimeNanosUnsafe();
   return onExit2(self, () => {
     const endTime = clock.monotonicTimeNanosUnsafe();
-    const duration = subtract(fromInputUnsafe(endTime), fromInputUnsafe(startTime));
-    const input = f === void 0 ? duration : f(duration);
+    const duration2 = subtract(fromInputUnsafe(endTime), fromInputUnsafe(startTime));
+    const input = f === void 0 ? duration2 : f(duration2);
     return update(metric, input);
   });
 }));
@@ -8514,11 +9858,11 @@ var tx = (effect2) => withFiber2((fiber3) => {
       provideService2(Transaction, mutable3),
       tapCause3((cause) => {
         if (!mutable3.retry) return void_4;
-        if (!hasInterruptsOnly(cause)) return sync3(() => clearTransaction(mutable3));
+        if (!hasInterruptsOnly(cause)) return sync4(() => clearTransaction(mutable3));
         return restore(awaitPendingTransaction(mutable3));
       }),
       // A body that recovers the txRetry interrupt succeeds with retry still set, so wait here too.
-      tap4(() => mutable3.retry ? restore(awaitPendingTransaction(mutable3)) : void_4),
+      tap5(() => mutable3.retry ? restore(awaitPendingTransaction(mutable3)) : void_4),
       exit2
     );
     return flatMap5(whileLoop2({
@@ -8580,7 +9924,7 @@ var awaitPendingTransaction = (state) => {
     for (const ref of refs) {
       ref.pending.set(key5, onCall);
     }
-    return sync3(clearPending);
+    return sync4(clearPending);
   }, refs);
 };
 function commitTransaction(fiber3, state) {
@@ -8606,14 +9950,14 @@ function clearTransaction(state) {
 var txRetry = /* @__PURE__ */ flatMap5(Transaction, (state) => {
   const mutable3 = state;
   mutable3.retry = true;
-  return interrupt3;
+  return interrupt5;
 });
 var effectify = (fn3, onError5, onSyncError) => (...args2) => callback2((resume) => {
   let synchronous = true;
   let pending;
   try {
     fn3(...args2, (err, result4) => {
-      const effect2 = err ? onError5 ? suspend3(() => fail5(onError5(err, args2))) : fail5(err) : succeed7(result4);
+      const effect2 = err ? onError5 ? suspend3(() => fail7(onError5(err, args2))) : fail7(err) : succeed7(result4);
       if (synchronous) {
         pending ??= effect2;
       } else {
@@ -8621,7 +9965,7 @@ var effectify = (fn3, onError5, onSyncError) => (...args2) => callback2((resume)
       }
     });
   } catch (err) {
-    pending = onSyncError ? fail5(onSyncError(err, args2)) : die4(err);
+    pending = onSyncError ? fail7(onSyncError(err, args2)) : die5(err);
   }
   synchronous = false;
   if (pending) {
@@ -8639,10 +9983,29 @@ var catchEager2 = catchEager;
 var fnUntracedEager2 = fnUntracedEager;
 
 // ../../node_modules/effect/dist/Fiber.js
+var Fiber_exports = {};
+__export(Fiber_exports, {
+  await: () => await_,
+  awaitAll: () => awaitAll,
+  getCurrent: () => getCurrent,
+  interrupt: () => interrupt6,
+  interruptAll: () => interruptAll,
+  interruptAllAs: () => interruptAllAs,
+  interruptAs: () => interruptAs,
+  isFiber: () => isFiber,
+  join: () => join,
+  joinAll: () => joinAll,
+  runIn: () => runIn
+});
+var await_ = fiberAwait;
+var awaitAll = fiberAwaitAll;
 var join = fiberJoin;
 var joinAll = fiberJoinAll;
-var interrupt4 = fiberInterrupt;
+var interrupt6 = fiberInterrupt;
 var interruptAs = fiberInterruptAs;
+var interruptAll = fiberInterruptAll;
+var interruptAllAs = fiberInterruptAllAs;
+var isFiber = (u) => hasProperty2(u, FiberTypeId);
 var getCurrent = getCurrentFiber;
 var runIn = fiberRunIn;
 
@@ -8651,32 +10014,32 @@ var Queue_exports = {};
 __export(Queue_exports, {
   asDequeue: () => asDequeue,
   asEnqueue: () => asEnqueue,
-  await: () => await_,
+  await: () => await_2,
   bounded: () => bounded,
   clear: () => clear3,
   collect: () => collect,
   dropping: () => dropping,
   end: () => end,
   endUnsafe: () => endUnsafe,
-  fail: () => fail6,
+  fail: () => fail8,
   failCause: () => failCause5,
   failCauseUnsafe: () => failCauseUnsafe,
   flush: () => flush,
   flushUnsafe: () => flushUnsafe,
-  interrupt: () => interrupt5,
-  into: () => into,
+  interrupt: () => interrupt7,
+  into: () => into2,
   isDequeue: () => isDequeue,
   isEnqueue: () => isEnqueue,
   isFull: () => isFull,
   isFullUnsafe: () => isFullUnsafe,
   isQueue: () => isQueue,
-  make: () => make12,
+  make: () => make13,
   offer: () => offer,
   offerAll: () => offerAll,
   offerAllUnsafe: () => offerAllUnsafe,
   offerUnsafe: () => offerUnsafe,
   peek: () => peek,
-  poll: () => poll,
+  poll: () => poll2,
   shutdown: () => shutdown,
   shutdownUnsafe: () => shutdownUnsafe,
   size: () => size2,
@@ -8692,7 +10055,7 @@ __export(Queue_exports, {
 
 // ../../node_modules/effect/dist/MutableList.js
 var Empty = /* @__PURE__ */ Symbol.for("effect/MutableList/Empty");
-var make11 = () => ({
+var make12 = () => ({
   head: void 0,
   tail: void 0,
   length: 0
@@ -8873,10 +10236,10 @@ var filter6 = (self, f) => {
 var remove2 = (self, value3) => filter6(self, (v) => v !== value3);
 
 // ../../node_modules/effect/dist/Queue.js
-var TypeId14 = "~effect/Queue";
+var TypeId16 = "~effect/Queue";
 var EnqueueTypeId = "~effect/Queue/Enqueue";
 var DequeueTypeId = "~effect/Queue/Dequeue";
-var isQueue = (u) => hasProperty2(u, TypeId14);
+var isQueue = (u) => hasProperty2(u, TypeId16);
 var isEnqueue = (u) => hasProperty2(u, EnqueueTypeId);
 var isDequeue = (u) => hasProperty2(u, DequeueTypeId);
 var asEnqueue = (self) => self;
@@ -8886,7 +10249,7 @@ var variance = {
   _E: identity
 };
 var QueueProto = {
-  [TypeId14]: variance,
+  [TypeId16]: variance,
   [EnqueueTypeId]: variance,
   [DequeueTypeId]: variance,
   ...PipeInspectableProto,
@@ -8898,12 +10261,12 @@ var QueueProto = {
     };
   }
 };
-var make12 = (options) => withFiber((fiber3) => {
+var make13 = (options) => withFiber((fiber3) => {
   const self = Object.create(QueueProto);
   self.dispatcher = fiber3.currentDispatcher;
   self.capacity = options?.capacity ?? Number.POSITIVE_INFINITY;
   self.strategy = options?.strategy ?? "suspend";
-  self.messages = make11();
+  self.messages = make12();
   self.scheduleRunning = false;
   self.state = {
     _tag: "Open",
@@ -8913,18 +10276,18 @@ var make12 = (options) => withFiber((fiber3) => {
   };
   return succeed3(self);
 });
-var bounded = (capacity2) => make12({
+var bounded = (capacity2) => make13({
   capacity: capacity2
 });
-var sliding = (capacity2) => make12({
+var sliding = (capacity2) => make13({
   capacity: capacity2,
   strategy: "sliding"
 });
-var dropping = (capacity2) => make12({
+var dropping = (capacity2) => make13({
   capacity: capacity2,
   strategy: "dropping"
 });
-var unbounded = () => make12();
+var unbounded = () => make13();
 var offer = /* @__PURE__ */ dual(2, (self, message) => (
   // A suspending queue goes straight to the wait, whose registration makes
   // the offer: it resumes at once unless the queue is open and full.
@@ -8999,29 +10362,29 @@ var offerAllUnsafe = (self, messages) => {
   scheduleReleaseTaker(self);
   return remaining2;
 };
-var fail6 = /* @__PURE__ */ dual(2, (self, error) => failCause5(self, causeFail(error)));
+var fail8 = /* @__PURE__ */ dual(2, (self, error4) => failCause5(self, causeFail(error4)));
 var failCause5 = /* @__PURE__ */ dual(2, (self, cause) => sync(() => failCauseUnsafe(self, cause)));
 var failCauseUnsafe = (self, cause) => {
   if (self.state._tag !== "Open") {
     return false;
   }
   const exit3 = exitFailCause(cause);
-  const fail13 = exitZipRight(exit3, exitFailDone);
+  const fail15 = exitZipRight(exit3, exitFailDone);
   if (self.state.offers.size === 0 && self.messages.length === 0) {
-    finalize(self, fail13);
+    finalize(self, fail15);
     return true;
   }
   self.state = {
     ...self.state,
     _tag: "Closing",
-    exit: fail13
+    exit: fail15
   };
   scheduleReleaseTaker(self);
   return true;
 };
 var end = (self) => failCause5(self, causeFail(Done()));
 var endUnsafe = (self) => failCauseUnsafe(self, causeFail(Done()));
-var interrupt5 = (self) => withFiber((fiber3) => failCause5(self, causeInterrupt(fiber3.id)));
+var interrupt7 = (self) => withFiber((fiber3) => failCause5(self, causeInterrupt(fiber3.id)));
 var shutdown = (self) => sync(() => shutdownUnsafe(self));
 var shutdownUnsafe = (self) => {
   if (self.state._tag === "Done") {
@@ -9049,18 +10412,18 @@ var collect = (self) => suspend(() => {
   return as2(catchDone(whileLoop({
     while: constTrue,
     body: constant(takeAll2(self)),
-    step(items) {
-      for (let i = 0; i < items.length; i++) {
-        out.push(items[i]);
+    step(items2) {
+      for (let i = 0; i < items2.length; i++) {
+        out.push(items2[i]);
       }
     }
   }), () => void_2), out);
 });
 var takeN2 = /* @__PURE__ */ dual(2, (self, n) => takeBetween(self, n, n));
-var takeBetween = /* @__PURE__ */ dual(3, (self, min6, max5) => {
-  min6 = normalize(min6);
-  max5 = normalize(max5);
-  return suspendTake(() => takeBetweenUnsafe(self, min6, max5) ?? andThen2(awaitTake(self, () => canTake(self, min6)), takeBetween(self, min6, max5)));
+var takeBetween = /* @__PURE__ */ dual(3, (self, min7, max7) => {
+  min7 = normalize(min7);
+  max7 = normalize(max7);
+  return suspendTake(() => takeBetweenUnsafe(self, min7, max7) ?? andThen2(awaitTake(self, () => canTake(self, min7)), takeBetween(self, min7, max7)));
 });
 var take2 = /* @__PURE__ */ makePrimitive({
   // Holds the queue itself, so a take allocates no closure. Like
@@ -9072,7 +10435,7 @@ var take2 = /* @__PURE__ */ makePrimitive({
     return exit3 !== void 0 ? exit3[evaluate](fiber3) : andThen2(awaitTake(self, () => canTake(self, 1)), take2(self));
   }
 });
-var poll = (self) => suspendTake(() => {
+var poll2 = (self) => suspendTake(() => {
   const result4 = takeUnsafe(self);
   if (result4 === void 0) {
     return succeed3(none2());
@@ -9108,7 +10471,7 @@ var takeUnsafe = (self) => {
 };
 var flushUnsafe = (self) => releaseTakers(self);
 var flush = (self) => sync(() => flushUnsafe(self));
-var await_ = (self) => callbackNoSignal((resume) => {
+var await_2 = (self) => callbackNoSignal((resume) => {
   const awaiter = (effect2) => resume(catchDone(effect2, () => exitVoid));
   if (self.state._tag === "Done") {
     return awaiter(self.state.exit);
@@ -9124,7 +10487,7 @@ var size2 = (self) => sync(() => sizeUnsafe(self));
 var isFull = (self) => sync(() => isFullUnsafe(self));
 var sizeUnsafe = (self) => self.state._tag === "Done" ? 0 : self.messages.length;
 var isFullUnsafe = (self) => sizeUnsafe(self) === self.capacity;
-var into = /* @__PURE__ */ dual(2, (effect2, self) => uninterruptibleMask((restore) => matchCauseEffect(restore(effect2), {
+var into2 = /* @__PURE__ */ dual(2, (effect2, self) => uninterruptibleMask((restore) => matchCauseEffect(restore(effect2), {
   onFailure: (cause) => failCause5(self, cause),
   onSuccess: (_) => end(self)
 })));
@@ -9155,15 +10518,15 @@ var scheduleReleaseTaker = (self) => {
     releaseTakers(self);
   }, 0);
 };
-var takeBetweenUnsafe = (self, min6, max5) => {
+var takeBetweenUnsafe = (self, min7, max7) => {
   if (self.state._tag === "Done") {
     return self.state.exit;
-  } else if (max5 <= 0 || min6 <= 0) {
+  } else if (max7 <= 0 || min7 <= 0) {
     return exitSucceed([]);
-  } else if (!canTake(self, min6)) {
+  } else if (!canTake(self, min7)) {
     return void 0;
   }
-  const messages = self.messages.length > 0 ? takeN(self.messages, max5) : [takeOfferUnsafe(self.state.offers)];
+  const messages = self.messages.length > 0 ? takeN(self.messages, max7) : [takeOfferUnsafe(self.state.offers)];
   releaseCapacity(self);
   return exitSucceed(messages);
 };
@@ -9174,7 +10537,7 @@ var suspendTake = /* @__PURE__ */ makePrimitive({
     return isExit(effect2) ? effect2[evaluate](fiber3) : effect2;
   }
 });
-var canTake = (self, min6) => self.messages.length >= (self.state._tag === "Closing" ? 1 : Math.min(min6, self.capacity || 1)) || self.capacity <= 0 && self.state._tag !== "Done" && self.state.offers.size > 0;
+var canTake = (self, min7) => self.messages.length >= (self.state._tag === "Closing" ? 1 : Math.min(min7, self.capacity || 1)) || self.capacity <= 0 && self.state._tag !== "Done" && self.state.offers.size > 0;
 var awaitTake = (self, ready) => callbackNoSignal((resume) => {
   if (self.state._tag === "Done") return resume(self.state.exit);
   if (ready()) return resume(exitVoid);
@@ -9301,7 +10664,7 @@ var SecureRandom = class extends (/* @__PURE__ */ Service()("effect/crypto/Secur
 var Semaphore_exports = {};
 __export(Semaphore_exports, {
   isSemaphore: () => isSemaphore,
-  make: () => make13,
+  make: () => make14,
   makeUnsafe: () => makeUnsafe5,
   release: () => release,
   releaseAll: () => releaseAll,
@@ -9315,7 +10678,7 @@ __export(Semaphore_exports, {
   withPermitsTraced: () => withPermitsTraced
 });
 var makeUnsafe5 = (permits) => new SemaphoreImpl(permits);
-var isSemaphore = (u) => hasProperty2(u, TypeId15);
+var isSemaphore = (u) => hasProperty2(u, TypeId17);
 var firstAvailableWaiter = (self) => {
   if (self.free < self.waiterPermitsLowerBound) return void 0;
   for (const waiter of self.waiters) {
@@ -9362,7 +10725,7 @@ var takePermits = (self, n, onAcquire, restore = identity, spanName2, options) =
   const loop = flatMap3(wait, () => claim);
   return loop;
 });
-var TypeId15 = "~effect/Semaphore";
+var TypeId17 = "~effect/Semaphore";
 var withPermitsImpl = (self, n, spanName2, options) => (effect2) => uninterruptibleMask((restore) => takePermits(self, n, (fiber3) => {
   onExitUnsafe(fiber3, () => {
     self.releaseUnsafe(fiber3, n);
@@ -9371,7 +10734,7 @@ var withPermitsImpl = (self, n, spanName2, options) => (effect2) => uninterrupti
   return restore(effect2);
 }, restore, spanName2, options));
 var SemaphoreImpl = class {
-  [TypeId15] = TypeId15;
+  [TypeId17] = TypeId17;
   waiters = /* @__PURE__ */ new Set();
   // A lower bound on the permits of queued requests. Removals leave it stale
   // until the queue empties, which only costs extra scanning.
@@ -9448,7 +10811,7 @@ var SemaphoreImpl = class {
     });
   }
 };
-var make13 = (permits) => sync(() => new SemaphoreImpl(permits));
+var make14 = (permits) => sync(() => new SemaphoreImpl(permits));
 var resize = /* @__PURE__ */ dual(2, (self, permits) => self.resize(permits));
 var withPermits = (self, permits, effect2) => {
   const withPermits2 = self.withPermits(permits);
@@ -9473,9 +10836,9 @@ var releaseAll = (self) => self.releaseAll;
 var MAX_SCALE = 1e4;
 var MAX_SCALE_ALIGNMENT = 2 * MAX_SCALE;
 var FINITE_INT_REGEXP = /^[+-]?\d+$/;
-var TypeId16 = "~effect/BigDecimal";
+var TypeId18 = "~effect/BigDecimal";
 var BigDecimalProto = {
-  [TypeId16]: TypeId16,
+  [TypeId18]: TypeId18,
   [symbol]() {
     const normalized = normalize2(this);
     return combine2(string(String(normalized.value)), number(normalized.scale));
@@ -9500,8 +10863,8 @@ var BigDecimalProto = {
     return pipeArguments(this, arguments);
   }
 };
-var isBigDecimal = (u) => hasProperty2(u, TypeId16);
-var make14 = (value3, scale) => {
+var isBigDecimal = (u) => hasProperty2(u, TypeId18);
+var make15 = (value3, scale) => {
   if (!Number.isSafeInteger(scale)) {
     throw new RangeError(`Scale must be a safe integer, got ${scale}`);
   }
@@ -9511,7 +10874,7 @@ var make14 = (value3, scale) => {
   return o;
 };
 var makeNormalized = (value3, scale) => {
-  const o = make14(value3, scale);
+  const o = make15(value3, scale);
   o.normalized = o;
   return o;
 };
@@ -9561,7 +10924,7 @@ var compare = (self, that) => {
   const powerOfTen = comparisonPowersOfTen[absoluteScaleDifference] ??= bigint102 ** BigInt(absoluteScaleDifference);
   return scaleDifference > 0 ? compareBigInt(self.value, that.value * powerOfTen) : compareBigInt(self.value * powerOfTen, that.value);
 };
-var Order2 = /* @__PURE__ */ make4(compare);
+var Order3 = /* @__PURE__ */ make4(compare);
 var sign = (n) => n.value === bigint03 ? 0 : n.value < bigint03 ? -1 : 1;
 var fromString = (s) => {
   if (s === "") {
@@ -9605,7 +10968,7 @@ var fromString = (s) => {
   if (scale > MAX_SCALE || normalizedScale < -MAX_SCALE) {
     return none2();
   }
-  return some2(make14(value3, scale));
+  return some2(make15(value3, scale));
 };
 var format3 = (n) => {
   const normalized = normalize2(n);
@@ -9616,8 +10979,8 @@ var format3 = (n) => {
   const absolute = `${negative ? -normalized.value : normalized.value}`;
   const digits = normalized.scale > 0 ? absolute.padStart(normalized.scale + 1, "0") : absolute.padEnd(absolute.length - normalized.scale, "0");
   const point = digits.length - normalized.scale;
-  const complete = normalized.scale > 0 ? `${digits.slice(0, point)}.${digits.slice(point)}` : digits;
-  return negative ? `-${complete}` : complete;
+  const complete2 = normalized.scale > 0 ? `${digits.slice(0, point)}.${digits.slice(point)}` : digits;
+  return negative ? `-${complete2}` : complete2;
 };
 var toExponential = (n) => {
   if (isZero2(n)) {
@@ -9878,7 +11241,7 @@ __export(Schema_exports, {
   UnknownFromJsonString: () => UnknownFromJsonString,
   UrlParams: () => UrlParams,
   Void: () => Void2,
-  annotate: () => annotate2,
+  annotate: () => annotate3,
   annotateEncoded: () => annotateEncoded,
   annotateKey: () => annotateKey2,
   asserts: () => asserts2,
@@ -9943,18 +11306,18 @@ __export(Schema_exports, {
   isEndingWith: () => isEndingWith,
   isFinite: () => isFinite3,
   isGUID: () => isGUID,
-  isGreaterThan: () => isGreaterThan4,
+  isGreaterThan: () => isGreaterThan5,
   isGreaterThanBigDecimal: () => isGreaterThanBigDecimal,
   isGreaterThanBigInt: () => isGreaterThanBigInt,
   isGreaterThanDate: () => isGreaterThanDate,
-  isGreaterThanOrEqualTo: () => isGreaterThanOrEqualTo4,
+  isGreaterThanOrEqualTo: () => isGreaterThanOrEqualTo5,
   isGreaterThanOrEqualToBigDecimal: () => isGreaterThanOrEqualToBigDecimal,
   isGreaterThanOrEqualToBigInt: () => isGreaterThanOrEqualToBigInt,
   isGreaterThanOrEqualToDate: () => isGreaterThanOrEqualToDate,
   isIncluding: () => isIncluding,
   isInt: () => isInt,
   isInt32: () => isInt32,
-  isLessThan: () => isLessThan4,
+  isLessThan: () => isLessThan5,
   isLessThanBigDecimal: () => isLessThanBigDecimal,
   isLessThanBigInt: () => isLessThanBigInt,
   isLessThanDate: () => isLessThanDate,
@@ -9991,7 +11354,7 @@ __export(Schema_exports, {
   isUppercased: () => isUppercased,
   link: () => link,
   linkDecoding: () => linkDecoding,
-  make: () => make32,
+  make: () => make33,
   makeClassTrusted: () => makeClassTrusted,
   makeFilter: () => makeFilter2,
   makeFilterGroup: () => makeFilterGroup,
@@ -10153,7 +11516,7 @@ var binaryUnits = [decimalUnits[0], {
 var allUnits = [...decimalUnits, .../* @__PURE__ */ binaryUnits.slice(1)];
 var unitsByName = /* @__PURE__ */ new Map(/* @__PURE__ */ allUnits.flatMap((unit) => unit.names.map((name) => [name, unit])));
 var unitsBySymbol = /* @__PURE__ */ new Map(/* @__PURE__ */ allUnits.map((unit) => [unit.symbol, unit]));
-var make15 = (value3) => value3;
+var make16 = (value3) => value3;
 var invalid2 = (message) => {
   throw new Error(`Invalid ByteSize: ${message}`);
 };
@@ -10161,7 +11524,7 @@ var fromNumber = (input) => {
   if (!Number.isSafeInteger(input) || input < 0) {
     return invalid2(`expected a non-negative safe integer, received ${input}`);
   }
-  return make15(BigInt(input));
+  return make16(BigInt(input));
 };
 var maxSafeInteger = /* @__PURE__ */ BigInt(Number.MAX_SAFE_INTEGER);
 var scaleDecimal = (quantity, factor) => {
@@ -10177,14 +11540,14 @@ var scaleDecimal = (quantity, factor) => {
 var fromQuantity = (quantity, unit) => {
   if (typeof quantity === "bigint") {
     if (quantity < bigint05) return invalid2(`expected a non-negative quantity, received ${quantity}`);
-    return make15(quantity * unit.factor);
+    return make16(quantity * unit.factor);
   }
   if (binaryUnits.includes(unit)) {
     const value3 = quantity * Number(unit.factor);
-    if (Number.isSafeInteger(value3) && value3 >= 0) return make15(BigInt(value3));
+    if (Number.isSafeInteger(value3) && value3 >= 0) return make16(BigInt(value3));
   } else {
     const value3 = scaleDecimal(String(quantity), unit.factor);
-    if (value3 !== void 0 && value3 <= maxSafeInteger) return make15(value3);
+    if (value3 !== void 0 && value3 <= maxSafeInteger) return make16(value3);
   }
   return invalid2(`expected an exact non-negative safe-integer byte result, received ${quantity} ${unit.symbol}`);
 };
@@ -10195,14 +11558,14 @@ var fromStringUnsafe = (input) => {
   if (unit === void 0) return invalid2(`unsupported unit ${JSON.stringify(match8[2])}`);
   const value3 = scaleDecimal(match8[1], unit.factor);
   if (value3 === void 0) return invalid2(`${JSON.stringify(input)} does not represent an integral number of bytes`);
-  return make15(value3);
+  return make16(value3);
 };
 var fromString2 = /* @__PURE__ */ liftThrowable(fromStringUnsafe);
 var fromInputUnsafe2 = (input) => {
   switch (typeof input) {
     case "bigint":
       if (input < bigint05) return invalid2(`expected a non-negative bigint, received ${input}`);
-      return make15(input);
+      return make16(input);
     case "number":
       return fromNumber(input);
     case "string":
@@ -10219,7 +11582,7 @@ var toBigInt = (self) => self;
 var toNumber2 = toNumber;
 
 // ../../node_modules/effect/dist/Chunk.js
-var TypeId17 = "~effect/Chunk";
+var TypeId19 = "~effect/Chunk";
 function copy(src, srcPos, dest, destPos, len) {
   for (let i = srcPos; i < Math.min(src.length, srcPos + len); i++) {
     dest[destPos + i - srcPos] = src[i];
@@ -10242,7 +11605,7 @@ var makeEquivalence5 = (isEquivalent) => make3((self, that) => {
 });
 var _equivalence = /* @__PURE__ */ makeEquivalence5(equals);
 var ChunkProto = {
-  [TypeId17]: {
+  [TypeId19]: {
     _A: (_) => _
   },
   toString() {
@@ -10322,11 +11685,11 @@ var makeChunk = (backing) => {
   }
   return chunk;
 };
-var isChunk = (u) => hasProperty2(u, TypeId17);
+var isChunk = (u) => hasProperty2(u, TypeId19);
 var _empty = /* @__PURE__ */ makeChunk({
   _tag: "IEmpty"
 });
-var empty5 = () => _empty;
+var empty6 = () => _empty;
 var of2 = (a) => makeChunk({
   _tag: "ISingleton",
   a
@@ -10375,7 +11738,7 @@ var toReadonlyArray_ = (self) => {
   }
 };
 var toReadonlyArray = toReadonlyArray_;
-var fromArrayUnsafe = (self) => self.length === 0 ? empty5() : self.length === 1 ? of2(self[0]) : makeChunk({
+var fromArrayUnsafe = (self) => self.length === 0 ? empty6() : self.length === 1 ? of2(self[0]) : makeChunk({
   _tag: "IArray",
   array: self
 });
@@ -10398,15 +11761,15 @@ __export(Aead_exports, {
 });
 
 // ../../node_modules/effect/dist/crypto/CryptoError.js
-var TypeId18 = "~effect/crypto/CryptoError";
-var ReasonTypeId = "~effect/crypto/CryptoError/Reason";
+var TypeId20 = "~effect/crypto/CryptoError";
+var ReasonTypeId2 = "~effect/crypto/CryptoError/Reason";
 var InvalidArgument = class extends (/* @__PURE__ */ TaggedError2("InvalidArgument")) {
   /**
    * Marks this value as a `CryptoError` reason for runtime guards.
    *
    * @since 4.0.0
    */
-  [ReasonTypeId] = ReasonTypeId;
+  [ReasonTypeId2] = ReasonTypeId2;
   get message() {
     return this.description;
   }
@@ -10417,7 +11780,7 @@ var InvalidKey = class extends (/* @__PURE__ */ TaggedError2("InvalidKey")) {
    *
    * @since 4.0.0
    */
-  [ReasonTypeId] = ReasonTypeId;
+  [ReasonTypeId2] = ReasonTypeId2;
   get message() {
     return this.description;
   }
@@ -10428,7 +11791,7 @@ var DecryptionFailed = class extends (/* @__PURE__ */ TaggedError2("DecryptionFa
    *
    * @since 4.0.0
    */
-  [ReasonTypeId] = ReasonTypeId;
+  [ReasonTypeId2] = ReasonTypeId2;
   get message() {
     return "Could not decrypt the data";
   }
@@ -10439,7 +11802,7 @@ var Unsupported = class extends (/* @__PURE__ */ TaggedError2("Unsupported")) {
    *
    * @since 4.0.0
    */
-  [ReasonTypeId] = ReasonTypeId;
+  [ReasonTypeId2] = ReasonTypeId2;
   get message() {
     return this.description;
   }
@@ -10450,7 +11813,7 @@ var NotExtractable = class extends (/* @__PURE__ */ TaggedError2("NotExtractable
    *
    * @since 4.0.0
    */
-  [ReasonTypeId] = ReasonTypeId;
+  [ReasonTypeId2] = ReasonTypeId2;
   get message() {
     return this.description;
   }
@@ -10461,7 +11824,7 @@ var CryptoError = class extends (/* @__PURE__ */ TaggedError2("CryptoError")) {
    *
    * @since 4.0.0
    */
-  [TypeId18] = TypeId18;
+  [TypeId20] = TypeId20;
   /**
    * The reason's cause, when it has one.
    *
@@ -10522,9 +11885,9 @@ function aexists(instance, checkFinished = true) {
 }
 function aoutput(out, instance) {
   abytes(out, void 0, "output");
-  const min6 = instance.outputLen;
-  if (!(out.length >= min6)) {
-    throw new RangeError('"output" expected length >= ' + min6);
+  const min7 = instance.outputLen;
+  if (!(out.length >= min7)) {
+    throw new RangeError('"output" expected length >= ' + min7);
   }
 }
 function u32(arr) {
@@ -11151,18 +12514,18 @@ var xchacha20Poly1305 = /* @__PURE__ */ _poly1305_aead(xchacha20);
 
 // ../../node_modules/effect/dist/crypto/internal/webCrypto.js
 var subtleUnavailable = () => new Error("crypto.subtle is unavailable; browsers expose it only in secure contexts");
-var fail7 = (module, method, reason) => fail5(new CryptoError({
+var fail9 = (module, method, reason) => fail7(new CryptoError({
   module,
   method,
   reason
 }));
-var invalidKey = (module, method, description) => fail7(module, method, new InvalidKey({
+var invalidKey = (module, method, description) => fail9(module, method, new InvalidKey({
   description
 }));
-var notExtractable = (module, method) => fail7(module, method, new NotExtractable({
+var notExtractable = (module, method) => fail9(module, method, new NotExtractable({
   description: "The CryptoKey is not extractable"
 }));
-var rehome = (module, method) => (error) => fail7(module, method, error.reason);
+var rehome = (module, method) => (error4) => fail9(module, method, error4.reason);
 var Failure = class {
   reason;
   constructor(reason) {
@@ -11203,15 +12566,15 @@ var reasonFor = (method, provider, algorithm, cause, onOperationError) => {
       return void 0;
   }
 };
-var run = (module, method, algorithm, crypto, f, onError5 = (cause) => webCryptoError(module, method, algorithm, cause)) => suspend3(() => {
-  const subtle = crypto?.subtle;
-  if (subtle === void 0) return die4(subtleUnavailable());
+var run = (module, method, algorithm, crypto2, f, onError5 = (cause) => webCryptoError(module, method, algorithm, cause)) => suspend3(() => {
+  const subtle = crypto2?.subtle;
+  if (subtle === void 0) return die5(subtleUnavailable());
   return tryPromise2({
     try: () => f(subtle),
     catch: onError5
   });
 });
-var runWithReference = (module, method, algorithm, f) => WebCrypto.use((crypto) => run(module, method, algorithm, crypto, f, (cause) => toCryptoError(module, method, "crypto.subtle", algorithm, cause)));
+var runWithReference = (module, method, algorithm, f) => WebCrypto.use((crypto2) => run(module, method, algorithm, crypto2, f, (cause) => toCryptoError(module, method, "crypto.subtle", algorithm, cause)));
 
 // ../../node_modules/effect/dist/crypto/internal/key.js
 var MaterialId = /* @__PURE__ */ Symbol("~effect/crypto/Key/material");
@@ -11232,7 +12595,7 @@ var redactedProto = (typeId, label) => ({
     return this.toJSON();
   }
 });
-var make16 = (proto, algorithm, material2) => byReferenceUnsafe(Object.create(proto, {
+var make17 = (proto, algorithm, material2) => byReferenceUnsafe(Object.create(proto, {
   algorithm: {
     value: algorithm,
     enumerable: true
@@ -11241,7 +12604,7 @@ var make16 = (proto, algorithm, material2) => byReferenceUnsafe(Object.create(pr
     value: material2
   }
 }));
-var makeBytes = (proto, algorithm, bytes2) => make16(proto, algorithm, {
+var makeBytes = (proto, algorithm, bytes2) => make17(proto, algorithm, {
   _tag: "Bytes",
   bytes: bytes2
 });
@@ -11284,7 +12647,7 @@ var importedAlgorithm = (algorithm, cryptoKey) => {
 };
 var fromCryptoKey = (module, method, proto, algorithm, cryptoKey, expected) => suspend3(() => {
   const problem = checkCryptoKey(cryptoKey, expected);
-  return problem === void 0 ? succeed7(make16(proto, importedAlgorithm(algorithm, cryptoKey), {
+  return problem === void 0 ? succeed7(make17(proto, importedAlgorithm(algorithm, cryptoKey), {
     _tag: "CryptoKey",
     cryptoKey
   })) : invalidKey(module, method, problem);
@@ -11311,7 +12674,7 @@ var makeCache = (importKey) => {
 };
 
 // ../../node_modules/effect/dist/crypto/Aead.js
-var TypeId19 = "~effect/crypto/Aead/Key";
+var TypeId21 = "~effect/crypto/Aead/Key";
 var aes128Gcm = {
   name: "aes128Gcm",
   keyLength: 16,
@@ -11340,24 +12703,24 @@ var xchacha20Poly13052 = {
   nonceLength: 24,
   implementation: /* @__PURE__ */ chachaImplementation(xchacha20Poly1305)
 };
-var KeyProto = /* @__PURE__ */ redactedProto(TypeId19, "Aead.Key");
-var isKey2 = (u) => hasProperty2(u, TypeId19);
+var KeyProto = /* @__PURE__ */ redactedProto(TypeId21, "Aead.Key");
+var isKey2 = (u) => hasProperty2(u, TypeId21);
 var Aead = class extends (/* @__PURE__ */ Service()("effect/crypto/Aead")) {
 };
-var fail8 = (method, reason) => fail7("Aead", method, reason);
-var decryptionFailed = () => fail8("decrypt", new DecryptionFailed());
+var fail10 = (method, reason) => fail9("Aead", method, reason);
+var decryptionFailed = () => fail10("decrypt", new DecryptionFailed());
 var maxGcmPlaintext = 2 ** 36 - 32;
 var tagLength = 16;
 var checkArguments = (method, key5, data, options) => {
   const algorithm = key5.algorithm;
   if (options.nonce.length !== algorithm.nonceLength) {
-    return fail8(method, new InvalidArgument({
+    return fail10(method, new InvalidArgument({
       description: `${algorithm.name} nonces must contain exactly ${algorithm.nonceLength} bytes`
     }));
   }
   if (method === "encrypt") {
     if (algorithm.implementation === void 0 && data.length > maxGcmPlaintext) {
-      return fail8(method, new InvalidArgument({
+      return fail10(method, new InvalidArgument({
         description: "AES-GCM plaintext cannot exceed 2^36 - 32 bytes"
       }));
     }
@@ -11369,13 +12732,13 @@ var checkArguments = (method, key5, data, options) => {
 var runImplementation = (method, implementation, key5, data, options) => {
   const stored = material(key5);
   if (stored._tag !== "Bytes") {
-    return fail8(method, new InvalidKey({
+    return fail10(method, new InvalidKey({
       description: `${key5.algorithm.name} keys must hold bytes`
     }));
   }
   const aad = options.aad ?? new Uint8Array(0);
   if (method === "encrypt") {
-    return sync3(() => implementation.encrypt(stored.bytes, options.nonce, data, aad));
+    return sync4(() => implementation.encrypt(stored.bytes, options.nonce, data, aad));
   }
   return suspend3(() => {
     const plaintext = implementation.decrypt(stored.bytes, options.nonce, data, aad);
@@ -11384,7 +12747,7 @@ var runImplementation = (method, implementation, key5, data, options) => {
 };
 var layerWebCryptoWith = (options) => effect(Aead, gen3(function* () {
   const random3 = yield* SecureRandom;
-  const crypto = yield* WebCrypto;
+  const crypto2 = yield* WebCrypto;
   const cryptoKeyFor = makeCache((subtle, bytes2) => subtle.importKey("raw", bytes2, "AES-GCM", false, ["encrypt", "decrypt"]));
   const implementations = options.implementations;
   const implementationFor = (key5) => {
@@ -11400,16 +12763,16 @@ var layerWebCryptoWith = (options) => effect(Aead, gen3(function* () {
         additionalData: options2.aad
       }
     };
-    return run("Aead", method, key5.algorithm.name, crypto, async (subtle) => new Uint8Array(await subtle[method](params2, await cryptoKeyFor(subtle, key5), data)), (cause) => webCryptoError("Aead", method, key5.algorithm.name, cause, method === "decrypt" ? () => new DecryptionFailed() : void 0));
+    return run("Aead", method, key5.algorithm.name, crypto2, async (subtle) => new Uint8Array(await subtle[method](params2, await cryptoKeyFor(subtle, key5), data)), (cause) => webCryptoError("Aead", method, key5.algorithm.name, cause, method === "decrypt" ? () => new DecryptionFailed() : void 0));
   };
   const run4 = (method) => (key5, data, options2) => suspend3(() => {
-    const failure = checkArguments(method, key5, data, options2);
-    if (failure !== void 0) return failure;
+    const failure2 = checkArguments(method, key5, data, options2);
+    if (failure2 !== void 0) return failure2;
     const implementation = implementationFor(key5);
     return implementation === void 0 ? gcm(method, key5, data, options2) : runImplementation(method, implementation, key5, data, options2);
   });
   return Aead.of({
-    generateKey: (algorithm) => map6(random3.randomBytes(algorithm.keyLength), (bytes2) => makeBytes(KeyProto, algorithm, bytes2)),
+    generateKey: (algorithm) => map8(random3.randomBytes(algorithm.keyLength), (bytes2) => makeBytes(KeyProto, algorithm, bytes2)),
     encrypt: run4("encrypt"),
     decrypt: run4("decrypt")
   });
@@ -11439,7 +12802,7 @@ __export(Cipher_exports, {
   layerWebCrypto: () => layerWebCrypto2,
   toBytes: () => toBytes4
 });
-var TypeId20 = "~effect/crypto/Cipher/Key";
+var TypeId22 = "~effect/crypto/Cipher/Key";
 var aes128Ctr = {
   name: "aes128Ctr",
   mode: "AES-CTR",
@@ -11460,11 +12823,11 @@ var aes256Cbc = {
   mode: "AES-CBC",
   keyLength: 32
 };
-var KeyProto2 = /* @__PURE__ */ redactedProto(TypeId20, "Cipher.Key");
-var isKey3 = (u) => hasProperty2(u, TypeId20);
+var KeyProto2 = /* @__PURE__ */ redactedProto(TypeId22, "Cipher.Key");
+var isKey3 = (u) => hasProperty2(u, TypeId22);
 var Cipher = class extends (/* @__PURE__ */ Service()("effect/crypto/Cipher")) {
 };
-var fail9 = (method, reason) => fail7("Cipher", method, reason);
+var fail11 = (method, reason) => fail9("Cipher", method, reason);
 var blockLength = 16;
 var params = (algorithm, iv) => algorithm.mode === "AES-CTR" ? {
   name: "AES-CTR",
@@ -11476,22 +12839,22 @@ var params = (algorithm, iv) => algorithm.mode === "AES-CTR" ? {
 };
 var layerWebCrypto2 = /* @__PURE__ */ effect(Cipher, /* @__PURE__ */ gen3(function* () {
   const random3 = yield* SecureRandom;
-  const crypto = yield* WebCrypto;
+  const crypto2 = yield* WebCrypto;
   const cryptoKeyFor = makeCache((subtle, bytes2, algorithm) => subtle.importKey("raw", bytes2, algorithm.mode, false, ["encrypt", "decrypt"]));
   const run4 = (method) => (key5, data, options) => suspend3(() => {
     if (options.iv.length !== blockLength) {
-      return fail9(method, new InvalidArgument({
+      return fail11(method, new InvalidArgument({
         description: "IVs must contain exactly 16 bytes"
       }));
     }
     const cbc = key5.algorithm.mode === "AES-CBC";
     if (method === "decrypt" && cbc && (data.length === 0 || data.length % blockLength !== 0)) {
-      return fail9(method, new DecryptionFailed());
+      return fail11(method, new DecryptionFailed());
     }
-    return run("Cipher", method, key5.algorithm.name, crypto, async (subtle) => new Uint8Array(await subtle[method](params(key5.algorithm, options.iv), await cryptoKeyFor(subtle, key5), data)), (cause) => webCryptoError("Cipher", method, key5.algorithm.name, cause, method === "decrypt" && cbc ? () => new DecryptionFailed() : void 0));
+    return run("Cipher", method, key5.algorithm.name, crypto2, async (subtle) => new Uint8Array(await subtle[method](params(key5.algorithm, options.iv), await cryptoKeyFor(subtle, key5), data)), (cause) => webCryptoError("Cipher", method, key5.algorithm.name, cause, method === "decrypt" && cbc ? () => new DecryptionFailed() : void 0));
   });
   return Cipher.of({
-    generateKey: (algorithm) => map6(random3.randomBytes(algorithm.keyLength), (bytes2) => makeBytes(KeyProto2, algorithm, bytes2)),
+    generateKey: (algorithm) => map8(random3.randomBytes(algorithm.keyLength), (bytes2) => makeBytes(KeyProto2, algorithm, bytes2)),
     encrypt: run4("encrypt"),
     decrypt: run4("decrypt")
   });
@@ -11537,15 +12900,15 @@ var checkHash = (hash2) => (algorithm) => {
   const keyHash = algorithm.hash?.name;
   return keyHash === hash2 ? void 0 : `Expected a key for ${hash2}, not ${keyHash}`;
 };
-var concat = (prefix, bytes2) => {
+var concat2 = (prefix, bytes2) => {
   if (prefix === void 0) return bytes2.slice();
   const out = new Uint8Array(prefix.length + bytes2.length);
   out.set(prefix);
   out.set(bytes2, prefix.length);
   return out;
 };
-var importPrivate = (subtle, bytes2, spec, extractable) => subtle.importKey("pkcs8", spec.seedPrefix === void 0 ? bytes2 : concat(spec.seedPrefix, bytes2), spec.importParams, extractable, spec.privateUsages);
-var importPublic = (subtle, bytes2, spec) => subtle.importKey(spec.publicFormat, spec.publicPrefix === void 0 ? bytes2 : concat(spec.publicPrefix, bytes2), spec.importParams, true, spec.publicUsages);
+var importPrivate = (subtle, bytes2, spec, extractable) => subtle.importKey("pkcs8", spec.seedPrefix === void 0 ? bytes2 : concat2(spec.seedPrefix, bytes2), spec.importParams, extractable, spec.privateUsages);
+var importPublic = (subtle, bytes2, spec) => subtle.importKey(spec.publicFormat, spec.publicPrefix === void 0 ? bytes2 : concat2(spec.publicPrefix, bytes2), spec.importParams, true, spec.publicUsages);
 var stripPrefix = (exported, prefix, length2, description) => {
   const bytes2 = new Uint8Array(exported);
   if (prefix === void 0) return bytes2;
@@ -11954,7 +13317,7 @@ var sequence = 48;
 var octetString = 4;
 var integer = 2;
 var objectIdentifier = 6;
-var equals3 = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i]);
+var equals4 = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i]);
 
 // ../../node_modules/effect/dist/crypto/Digest.js
 var sha1 = {
@@ -11994,7 +13357,7 @@ __export(Mac_exports, {
   timingSafeEqual: () => timingSafeEqual,
   toBytes: () => toBytes8
 });
-var TypeId21 = "~effect/crypto/Mac/Key";
+var TypeId23 = "~effect/crypto/Mac/Key";
 var hmacSha1 = {
   name: "hmacSha1",
   hash: sha1
@@ -12011,8 +13374,8 @@ var hmacSha512 = {
   name: "hmacSha512",
   hash: sha512
 };
-var KeyProto3 = /* @__PURE__ */ redactedProto(TypeId21, "Mac.Key");
-var isKey4 = (u) => hasProperty2(u, TypeId21);
+var KeyProto3 = /* @__PURE__ */ redactedProto(TypeId23, "Mac.Key");
+var isKey4 = (u) => hasProperty2(u, TypeId23);
 var blockSizes = {
   "MD5": 64,
   "SHA-1": 64,
@@ -12028,7 +13391,7 @@ var importParams = (algorithm) => ({
 });
 var layerWebCryptoWith2 = (options) => effect(Mac, gen3(function* () {
   const random3 = yield* SecureRandom;
-  const crypto = yield* WebCrypto;
+  const crypto2 = yield* WebCrypto;
   const cryptoKeyFor = makeCache((subtle, bytes2, algorithm) => subtle.importKey("raw", bytes2, importParams(algorithm), false, ["sign", "verify"]));
   const hmac = options.hmac;
   const hmacTag = (key5) => {
@@ -12037,15 +13400,15 @@ var layerWebCryptoWith2 = (options) => effect(Mac, gen3(function* () {
     return stored._tag === "Bytes" ? (data) => hmac(key5.algorithm.hash.name, stored.bytes, data) : void 0;
   };
   return Mac.of({
-    generateKey: (algorithm) => map6(random3.randomBytes(blockSizes[algorithm.hash.name]), (bytes2) => makeBytes(KeyProto3, algorithm, bytes2)),
+    generateKey: (algorithm) => map8(random3.randomBytes(blockSizes[algorithm.hash.name]), (bytes2) => makeBytes(KeyProto3, algorithm, bytes2)),
     sign: (key5, data) => {
       const tagOf = hmacTag(key5);
-      return tagOf !== void 0 ? sync3(() => tagOf(data)) : run("Mac", "sign", key5.algorithm.name, crypto, async (subtle) => new Uint8Array(await subtle.sign("HMAC", await cryptoKeyFor(subtle, key5), data)));
+      return tagOf !== void 0 ? sync4(() => tagOf(data)) : run("Mac", "sign", key5.algorithm.name, crypto2, async (subtle) => new Uint8Array(await subtle.sign("HMAC", await cryptoKeyFor(subtle, key5), data)));
     },
     // Both paths compare tags in constant time and reject other lengths.
     verify: (key5, tag2, data) => {
       const tagOf = hmacTag(key5);
-      return tagOf !== void 0 ? sync3(() => timingSafeEqual(tagOf(data), tag2)) : run("Mac", "verify", key5.algorithm.name, crypto, async (subtle) => subtle.verify("HMAC", await cryptoKeyFor(subtle, key5), tag2, data));
+      return tagOf !== void 0 ? sync4(() => timingSafeEqual(tagOf(data), tag2)) : run("Mac", "verify", key5.algorithm.name, crypto2, async (subtle) => subtle.verify("HMAC", await cryptoKeyFor(subtle, key5), tag2, data));
     }
   });
 }));
@@ -12208,7 +13571,7 @@ var toBytes10 = (key5) => toBytes5(family3, key5);
 
 // ../../node_modules/effect/dist/crypto/KeyFormat.js
 var invalidKey2 = (method, description) => invalidKey("KeyFormat", method, description);
-var unsupported = (method, description) => fail7("KeyFormat", method, new Unsupported({
+var unsupported = (method, description) => fail9("KeyFormat", method, new Unsupported({
   description
 }));
 var mlDsaJwk = "ML-DSA keys are not read or written as JWK";
@@ -12237,8 +13600,8 @@ var labels = {
   jwk: ""
 };
 var pemPattern = /^-----BEGIN ([A-Z0-9 ]+)-----\r?\n([A-Za-z0-9+/=\r\n]+)-----END ([A-Z0-9 ]+)-----$/;
-var fromPem = (label, text3) => {
-  const match8 = pemPattern.exec(text3.trim());
+var fromPem = (label, text4) => {
+  const match8 = pemPattern.exec(text4.trim());
   if (match8 === null || match8[1] !== label || match8[3] !== label) {
     return `Expected exactly one PEM block labelled ${label}`;
   }
@@ -12286,7 +13649,7 @@ var sec1ToPkcs8 = (sec1, curve) => {
   if (params2 !== void 0) {
     const oid = read(sec1, params2.start, params2.end);
     if (oid === void 0 || oid.tag !== objectIdentifier || oid.end !== params2.end) return malformed;
-    if (!equals3(slice(sec1, oid), curveOids[curve])) {
+    if (!equals4(slice(sec1, oid), curveOids[curve])) {
       return {
         reason: "InvalidKey",
         description: `Expected a ${curve} key`
@@ -12301,7 +13664,7 @@ var checkEcPkcs8 = (pkcs8, curve) => {
   const outer = readOnly(pkcs8, sequence);
   const fields = outer === void 0 ? void 0 : children(pkcs8, outer);
   if (fields === void 0 || fields.length < 3) return void 0;
-  if (!equals3(slice(pkcs8, fields[1]), ecAlgorithm(curve))) {
+  if (!equals4(slice(pkcs8, fields[1]), ecAlgorithm(curve))) {
     return {
       reason: "InvalidKey",
       description: `Expected a ${curve} EC private key`
@@ -12324,7 +13687,7 @@ var mlDsaPkcs8 = (pkcs8, algorithm, spec) => {
   const outer = readOnly(pkcs8, sequence);
   const fields = outer === void 0 ? void 0 : children(pkcs8, outer);
   if (fields === void 0 || fields.length < 3 || fields[2].tag !== octetString) return pkcs8;
-  if (!equals3(slice(pkcs8, fields[1]), spec.seedPrefix.subarray(5, 18))) {
+  if (!equals4(slice(pkcs8, fields[1]), spec.seedPrefix.subarray(5, 18))) {
     return {
       reason: "InvalidKey",
       description: `Expected an ${spec.name} private key`
@@ -12540,10 +13903,10 @@ var encodeAsymmetric = (format10, key5, family4) => suspend3(() => {
   if (target === "jwk" && key5.algorithm._tag === "MlDsa") return unsupported("encode", mlDsaJwk);
   if (stored._tag === "Bytes") {
     if (target === "pkcs8" && role === "private") {
-      return succeed7(concat(spec.seedPrefix, stored.bytes));
+      return succeed7(concat2(spec.seedPrefix, stored.bytes));
     }
     if (target === "spki" && role === "public" && spec.publicFormat === "spki") {
-      return succeed7(concat(spec.publicPrefix, stored.bytes));
+      return succeed7(concat2(spec.publicPrefix, stored.bytes));
     }
   }
   return runWithReference("KeyFormat", "encode", key5.algorithm.name, async (subtle) => {
@@ -12557,11 +13920,11 @@ var encodeAsymmetric = (format10, key5, family4) => suspend3(() => {
 var encode5 = (format10, key5) => {
   const generic = format10;
   const family4 = familyOf(key5.algorithm);
-  const encoded2 = family4 !== void 0 ? encodeAsymmetric(generic, key5, family4) : generic._tag !== "jwk" ? invalidKey2("encode", "Secret keys are only written as JWK") : secretFamily(key5.algorithm).toBytes(key5).pipe(catch_3(rehome("KeyFormat", "encode")), map6((bytes2) => ({
+  const encoded2 = family4 !== void 0 ? encodeAsymmetric(generic, key5, family4) : generic._tag !== "jwk" ? invalidKey2("encode", "Secret keys are only written as JWK") : secretFamily(key5.algorithm).toBytes(key5).pipe(catch_3(rehome("KeyFormat", "encode")), map8((bytes2) => ({
     kty: "oct",
     k: encode2(bytes2)
   })));
-  return generic.pem ? map6(encoded2, (der) => toPem(labels[generic._tag], der)) : encoded2;
+  return generic.pem ? map8(encoded2, (der) => toPem(labels[generic._tag], der)) : encoded2;
 };
 
 // ../../node_modules/effect/dist/DateTime.js
@@ -12571,10 +13934,10 @@ var isTimeZoneOffset2 = isTimeZoneOffset;
 var isTimeZoneNamed2 = isTimeZoneNamed;
 var isUtc2 = isUtc;
 var isZoned2 = isZoned;
-var Equivalence4 = Equivalence2;
+var Equivalence5 = Equivalence2;
 var makeUnsafe6 = makeUnsafe4;
 var makeZonedUnsafe2 = makeZonedUnsafe;
-var make17 = make10;
+var make18 = make10;
 var makeZonedFromString2 = makeZonedFromString;
 var toUtc2 = toUtc;
 var zoneMakeNamedUnsafe2 = zoneMakeNamedUnsafe;
@@ -13181,7 +14544,7 @@ var HashMapImpl = class {
 };
 var emptyNode = /* @__PURE__ */ new EmptyNode();
 var isHashMap = (u) => hasProperty2(u, HashMapTypeId);
-var empty6 = () => new HashMapImpl(false, 0, emptyNode, 0);
+var empty7 = () => new HashMapImpl(false, 0, emptyNode, 0);
 var fromIterable3 = (entries3) => {
   let root = emptyNode;
   let size9 = 0;
@@ -13269,19 +14632,19 @@ var HashSetProto = {
   }
 };
 var makeImpl = (keyMap2) => {
-  const set7 = Object.create(HashSetProto);
-  set7[HashSetTypeId] = HashSetTypeId;
-  set7.keyMap = keyMap2;
-  return set7;
+  const set8 = Object.create(HashSetProto);
+  set8[HashSetTypeId] = HashSetTypeId;
+  set8.keyMap = keyMap2;
+  return set8;
 };
 var isHashSet = (u) => hasProperty2(u, HashSetTypeId);
 var keyMap = (self) => self.keyMap;
 var fromIterable5 = (values2) => {
-  let map12 = empty6();
+  let map14 = empty7();
   for (const value3 of values2) {
-    map12 = set2(map12, value3, true);
+    map14 = set2(map14, value3, true);
   }
-  return makeImpl(map12);
+  return makeImpl(map14);
 };
 var has4 = (self, value3) => has3(keyMap(self), value3);
 var size6 = (self) => size4(keyMap(self));
@@ -13300,8 +14663,8 @@ var isHashSet2 = isHashSet;
 var size7 = size6;
 
 // ../../node_modules/effect/dist/http/Cookies.js
-var TypeId22 = "~effect/http/Cookies";
-var isCookies = (u) => hasProperty2(u, TypeId22);
+var TypeId24 = "~effect/http/Cookies";
+var isCookies = (u) => hasProperty2(u, TypeId24);
 var CookieTypeId = "~effect/http/Cookies/Cookie";
 var isCookie = (u) => hasProperty2(u, CookieTypeId);
 var CookieErrorTypeId = "~effect/http/Cookies/CookieError";
@@ -13340,7 +14703,7 @@ var CookiesError = class _CookiesError extends (/* @__PURE__ */ TaggedError2("Co
   }
 };
 var Proto4 = {
-  [TypeId22]: TypeId22,
+  [TypeId24]: TypeId24,
   ...BaseProto,
   toJSON() {
     return {
@@ -13352,12 +14715,12 @@ var Proto4 = {
     return pipeArguments(this, arguments);
   }
 };
-var make20 = (cookies) => {
+var make21 = (cookies) => {
   const self = Object.create(Proto4);
   self.cookies = cookies;
   return self;
 };
-var fromIterable7 = (cookies) => setAllCookie(empty8, cookies);
+var fromIterable7 = (cookies) => setAllCookie(empty9, cookies);
 var fromSetCookie = (headers) => {
   const arrayHeaders = typeof headers === "string" ? [headers] : headers;
   const cookies = [];
@@ -13490,7 +14853,7 @@ function parseSetCookie(header) {
     options: Object.keys(options).length > 0 ? options : void 0
   });
 }
-var empty8 = /* @__PURE__ */ make20([]);
+var empty9 = /* @__PURE__ */ make21([]);
 var fieldContentRegExp = /^[\u0009\u0020-\u007e\u0080-\u00ff]+$/;
 var cookieNameRegExp = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 var cookieWhitespaceRegExp = /^[\t ]+|[\t ]+$/g;
@@ -13511,9 +14874,9 @@ var CookieProto = {
 };
 function makeCookie(name, value3, options) {
   const encodedValue = encodeURIComponent(value3);
-  const error = validateCookie(name, encodedValue, options);
-  if (error !== void 0) {
-    return fail2(error);
+  const error4 = validateCookie(name, encodedValue, options);
+  if (error4 !== void 0) {
+    return fail2(error4);
   }
   return succeed2(Object.assign(Object.create(CookieProto), {
     name,
@@ -13549,12 +14912,12 @@ var setAllCookie = /* @__PURE__ */ dual(2, (self, cookies) => {
     if (index2 !== -1) result4.splice(index2, 1);
     result4.push(cookie);
   }
-  return make20(result4);
+  return make21(result4);
 });
 function serializeCookie(self) {
-  const error = validateCookie(self.name, self.valueEncoded, self.options);
-  if (error !== void 0) {
-    throw error;
+  const error4 = validateCookie(self.name, self.valueEncoded, self.options);
+  if (error4 !== void 0) {
+    throw error4;
   }
   let str = self.name + "=" + self.valueEncoded;
   if (self.options === void 0) {
@@ -13663,9 +15026,9 @@ var value = (self) => {
 };
 
 // ../../node_modules/effect/dist/Redacted.js
-var TypeId23 = "~effect/Redacted";
-var isRedacted = (u) => hasProperty2(u, TypeId23);
-var make21 = (value3, options) => {
+var TypeId25 = "~effect/Redacted";
+var isRedacted = (u) => hasProperty2(u, TypeId25);
+var make22 = (value3, options) => {
   const self = Object.create(Proto5);
   if (options?.label) {
     self.label = options.label;
@@ -13674,7 +15037,7 @@ var make21 = (value3, options) => {
   return self;
 };
 var Proto5 = {
-  [TypeId23]: {
+  [TypeId25]: {
     _A: (_) => _
   },
   label: void 0,
@@ -13705,7 +15068,7 @@ var defaultContentType = {
   value: "",
   parameters: /* @__PURE__ */ Object.create(null)
 };
-function parse(header) {
+function parse2(header) {
   if (typeof header !== "string") {
     return defaultContentType;
   }
@@ -13753,7 +15116,7 @@ function decodeExtValue(value3) {
     return void 0;
   }
   if (match8[1].toLowerCase() === "iso-8859-1") {
-    return match8[2].replace(pctEncodedRE, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+    return match8[2].replace(pctEncodedRE, (_, hex2) => String.fromCharCode(parseInt(hex2, 16)));
   }
   try {
     return decodeURIComponent(match8[2]);
@@ -13811,11 +15174,11 @@ function parseDisposition(header) {
 }
 
 // ../../node_modules/effect/dist/http/Headers.js
-var TypeId24 = /* @__PURE__ */ Symbol.for("~effect/http/Headers");
-var isHeaders = (u) => hasProperty2(u, TypeId24);
+var TypeId26 = /* @__PURE__ */ Symbol.for("~effect/http/Headers");
+var isHeaders = (u) => hasProperty2(u, TypeId26);
 var Proto6 = /* @__PURE__ */ Object.defineProperties(/* @__PURE__ */ Object.create(null), {
-  [TypeId24]: {
-    value: TypeId24
+  [TypeId26]: {
+    value: TypeId26
   },
   [symbolRedactable]: {
     value(context3) {
@@ -13829,7 +15192,7 @@ var Proto6 = /* @__PURE__ */ Object.defineProperties(/* @__PURE__ */ Object.crea
   },
   [symbol2]: {
     value(that) {
-      return Equivalence5(this, that);
+      return Equivalence6(this, that);
     }
   },
   [symbol]: {
@@ -13844,12 +15207,12 @@ var Proto6 = /* @__PURE__ */ Object.defineProperties(/* @__PURE__ */ Object.crea
     value: BaseProto[NodeInspectSymbol]
   }
 });
-var make22 = (input) => Object.assign(Object.create(Proto6), input);
-var Equivalence5 = /* @__PURE__ */ makeEquivalence3(/* @__PURE__ */ strictEqual());
-var empty9 = /* @__PURE__ */ Object.create(Proto6);
+var make23 = (input) => Object.assign(Object.create(Proto6), input);
+var Equivalence6 = /* @__PURE__ */ makeEquivalence3(/* @__PURE__ */ strictEqual());
+var empty10 = /* @__PURE__ */ Object.create(Proto6);
 var fromInput3 = (input) => {
   if (input === void 0) {
-    return empty9;
+    return empty10;
   } else if (Symbol.iterator in input) {
     const out2 = Object.create(Proto6);
     for (const [k, v] of input) {
@@ -13870,21 +15233,21 @@ var fromInput3 = (input) => {
 };
 var fromRecordUnsafe = (input) => Object.setPrototypeOf(input, Proto6);
 var set3 = /* @__PURE__ */ dual(3, (self, key5, value3) => {
-  const out = make22(self);
+  const out = make23(self);
   out[key5.toLowerCase()] = value3;
   return out;
 });
-var setAll = /* @__PURE__ */ dual(2, (self, headers) => make22({
+var setAll = /* @__PURE__ */ dual(2, (self, headers) => make23({
   ...self,
   ...fromInput3(headers)
 }));
-var merge3 = /* @__PURE__ */ dual(2, (self, headers) => {
-  const out = make22(self);
+var merge4 = /* @__PURE__ */ dual(2, (self, headers) => {
+  const out = make23(self);
   Object.assign(out, headers);
   return out;
 });
 var remove5 = /* @__PURE__ */ dual(2, (self, key5) => {
-  const out = make22(self);
+  const out = make23(self);
   delete out[key5.toLowerCase()];
   return out;
 });
@@ -13892,26 +15255,26 @@ var redact2 = /* @__PURE__ */ dual(2, (self, key5) => {
   const out = {
     ...self
   };
-  const modify3 = (key6) => {
+  const modify4 = (key6) => {
     if (typeof key6 === "string") {
       const k = key6.toLowerCase();
       if (k in self) {
-        out[k] = make21(self[k]);
+        out[k] = make22(self[k]);
       }
     } else {
       for (const name in self) {
         if (name.search(key6) !== -1) {
-          out[name] = make21(self[name]);
+          out[name] = make22(self[name]);
         }
       }
     }
   };
   if (Array.isArray(key5)) {
     for (let i = 0; i < key5.length; i++) {
-      modify3(key5[i]);
+      modify4(key5[i]);
     }
   } else {
-    modify3(key5);
+    modify4(key5);
   }
   return out;
 });
@@ -14024,10 +15387,10 @@ var parseRetryAfter = (input) => {
   const trimmed = input.trim();
   if (wholeSeconds.test(trimmed)) {
     const seconds2 = Number(trimmed);
-    const duration = Number.isSafeInteger(seconds2 * 1e3) ? seconds(seconds2) : nanos(BigInt(trimmed) * nanosPerSecond);
+    const duration2 = Number.isSafeInteger(seconds2 * 1e3) ? seconds(seconds2) : nanos(BigInt(trimmed) * nanosPerSecond);
     return succeed2({
       _tag: "Duration",
-      duration
+      duration: duration2
     });
   }
   const millis2 = httpDateToMillis(trimmed);
@@ -14148,11 +15511,11 @@ var toPath = (url) => {
 };
 
 // ../../node_modules/effect/dist/http/UrlParams.js
-var TypeId25 = "~effect/http/UrlParams";
-var isUrlParams = (u) => hasProperty2(u, TypeId25);
+var TypeId27 = "~effect/http/UrlParams";
+var isUrlParams = (u) => hasProperty2(u, TypeId27);
 var Proto7 = {
   ...PipeInspectableProto,
-  [TypeId25]: TypeId25,
+  [TypeId27]: TypeId27,
   [Symbol.iterator]() {
     return this.params[Symbol.iterator]();
   },
@@ -14166,13 +15529,13 @@ var Proto7 = {
     return redact(this);
   },
   [symbol2](that) {
-    return Equivalence6(this, that);
+    return Equivalence7(this, that);
   },
   [symbol]() {
     return array(this.params.flat());
   }
 };
-var make23 = (params2) => {
+var make24 = (params2) => {
   const self = Object.create(Proto7);
   self.params = params2;
   return self;
@@ -14191,7 +15554,7 @@ var fromInput4 = (input) => {
       out.push(parsed[i]);
     }
   }
-  return make23(out);
+  return make24(out);
 };
 var fromInputNested = (input) => {
   const entries3 = typeof input[Symbol.iterator] === "function" ? fromIterable2(input) : Object.entries(input);
@@ -14215,9 +15578,9 @@ var fromInputNested = (input) => {
   return out;
 };
 var coerce = (value3) => isRedacted(value3) ? value3 : String(value3);
-var Equivalence6 = /* @__PURE__ */ make3((a, b) => arrayEquivalence(a.params, b.params));
+var Equivalence7 = /* @__PURE__ */ make3((a, b) => arrayEquivalence(a.params, b.params));
 var arrayEquivalence = /* @__PURE__ */ makeEquivalence4(/* @__PURE__ */ makeEquivalence2([/* @__PURE__ */ strictEqual(), /* @__PURE__ */ asEquivalence()]));
-var empty10 = /* @__PURE__ */ make23([]);
+var empty11 = /* @__PURE__ */ make24([]);
 var getFirst = /* @__PURE__ */ dual(2, (self, key5) => findFirst2(self.params, ([k]) => k === key5).pipe(map(([, value3]) => unwrap2(value3))));
 var setAll2 = /* @__PURE__ */ dual(2, (self, input) => {
   const params2 = fromInput4(input).params.slice();
@@ -14229,7 +15592,7 @@ var setAll2 = /* @__PURE__ */ dual(2, (self, input) => {
     if (keys4.has(self.params[i][0])) continue;
     params2.push(self.params[i]);
   }
-  return make23(params2);
+  return make24(params2);
 });
 var toRecord2 = (self) => {
   const out = {};
@@ -14251,7 +15614,7 @@ var toRecord2 = (self) => {
 var toReadonlyRecord = toRecord2;
 var redact3 = /* @__PURE__ */ dual(2, (self, key5) => {
   const patterns = Array.isArray(key5) ? key5 : [key5];
-  return self.params.map(([name, value3]) => [name, typeof value3 === "string" && isRedactedName2(name, patterns) ? make21(value3) : value3]);
+  return self.params.map(([name, value3]) => [name, typeof value3 === "string" && isRedactedName2(name, patterns) ? make22(value3) : value3]);
 });
 var isRedactedName2 = isRedactedName;
 var redactUrl = (url, redactedNames = currentRedactedNames()) => {
@@ -14302,15 +15665,15 @@ var CurrentRedactedNames2 = /* @__PURE__ */ Reference("effect/http/UrlParams/Cur
 });
 
 // ../../node_modules/effect/dist/internal/graph.js
-var TypeId26 = "~effect/Graph";
-var isGraph = (u) => hasProperty2(u, TypeId26);
+var TypeId28 = "~effect/Graph";
+var isGraph = (u) => hasProperty2(u, TypeId28);
 var toImpl = (graph) => graph;
 var edgeEquals = (type, self, that) => (type === "directed" ? self.source === that.source && self.target === that.target : self.source === that.source && self.target === that.target || self.source === that.target && self.target === that.source) && equals(self.data, that.data);
 var edgeHash = (type, edge) => type === "directed" ? hash(edge) : optimize(combine2(hash(edge.data), endpointsHash(edge.source, edge.target)));
 var endpointsHash = (source, target) => combine2(0, hash(source)) + combine2(0, hash(target));
 var graphSeed = /* @__PURE__ */ string("Graph");
 var ProtoGraph = {
-  [TypeId26]: {
+  [TypeId28]: {
     _N: (_) => _,
     _E: (_) => _
   },
@@ -14321,7 +15684,7 @@ var ProtoGraph = {
     return this.toJSON();
   },
   [symbol2](that) {
-    if (hasProperty2(that, TypeId26)) {
+    if (hasProperty2(that, TypeId28)) {
       const thatImpl = toImpl(that);
       if (this.nodes.size !== thatImpl.nodes.size || this.edges.size !== thatImpl.edges.size || this.type !== thatImpl.type) {
         return false;
@@ -14369,7 +15732,7 @@ var ProtoGraph = {
     return pipeArguments(this, arguments);
   }
 };
-var make24 = (type, mutable3) => {
+var make25 = (type, mutable3) => {
   const graph = Object.create(ProtoGraph);
   graph.type = type;
   graph.mutable = mutable3;
@@ -14400,7 +15763,7 @@ var snapshot = (graph) => {
   };
 };
 var hydrate = (snapshot2) => {
-  const graph = make24(snapshot2.type, false);
+  const graph = make25(snapshot2.type, false);
   for (const node of snapshot2.nodes) {
     graph.nodes.set(node.index, node.data);
     graph.adjacency.set(node.index, []);
@@ -14455,19 +15818,19 @@ var sameExit = /* @__PURE__ */ Object.assign(/* @__PURE__ */ succeed8(missing), 
   [missing]: true
 });
 var isSameExit = (result4) => result4[missing] === true;
-var toOption = (value3) => value3 === missing ? none2() : some2(value3);
+var toOption2 = (value3) => value3 === missing ? none2() : some2(value3);
 var fromOptionExit = (option3) => option3._tag === "None" ? missingExit : succeed8(option3.value);
 
 // ../../node_modules/effect/dist/SchemaIssue.js
-var TypeId27 = "~effect/SchemaIssue/Issue";
+var TypeId29 = "~effect/SchemaIssue/Issue";
 function isIssue(u) {
-  return hasProperty2(u, TypeId27) && u[TypeId27] === TypeId27;
+  return hasProperty2(u, TypeId29) && u[TypeId29] === TypeId29;
 }
 function hasInput(issue) {
   return Object.hasOwn(issue, "input");
 }
 var IssueNodeImpl = class {
-  [TypeId27] = TypeId27;
+  [TypeId29] = TypeId29;
   constructor(input, options) {
     if (options?.reportInput === true && input !== missing) {
       this.input = input;
@@ -14528,9 +15891,9 @@ var MissingKey = class extends IssueNodeImpl {
    * The metadata for the issue.
    */
   annotations;
-  constructor(annotations) {
+  constructor(annotations2) {
     super();
-    this.annotations = annotations;
+    this.annotations = annotations2;
   }
 };
 var UnexpectedKey = class extends IssueNodeImpl {
@@ -14577,9 +15940,9 @@ var InvalidValue = class extends IssueNodeImpl {
    * The metadata for the issue.
    */
   annotations;
-  constructor(annotations, input, options) {
+  constructor(annotations2, input, options) {
     super(input, options);
-    this.annotations = annotations;
+    this.annotations = annotations2;
   }
 };
 function makeCompositeAtKey(compositeAst, pointerKey, pointerIssue, compositeInput, parseOptions) {
@@ -14591,9 +15954,9 @@ var Forbidden = class extends IssueNodeImpl {
    * The metadata for the issue.
    */
   annotations;
-  constructor(annotations, input, options) {
+  constructor(annotations2, input, options) {
     super(input, options);
-    this.annotations = annotations;
+    this.annotations = annotations2;
   }
 };
 var AnyOf = class extends IssueNodeImpl {
@@ -14775,8 +16138,8 @@ function formatIssue(issue, path, messageOverride) {
 function findMessage(issue) {
   if (issue._tag === "Pointer" || issue._tag === "Composite") return;
   if (issue._tag === "Encoding") return findMessage(issue.issue);
-  const annotations = issue._tag === "Filter" ? issue.filter.annotations : "annotations" in issue ? issue.annotations : issue.ast.annotations;
-  const message = annotations?.[issue._tag === "MissingKey" ? "messageMissingKey" : issue._tag === "UnexpectedKey" ? "messageUnexpectedKey" : "message"];
+  const annotations2 = issue._tag === "Filter" ? issue.filter.annotations : "annotations" in issue ? issue.annotations : issue.ast.annotations;
+  const message = annotations2?.[issue._tag === "MissingKey" ? "messageMissingKey" : issue._tag === "UnexpectedKey" ? "messageUnexpectedKey" : "message"];
   if (typeof message === "string") return message;
 }
 
@@ -14803,15 +16166,15 @@ function getSchemaIssueOrThrow(cause, message) {
 
 // ../../node_modules/effect/dist/SchemaGetter.js
 var makeGetter = (fields) => Object.assign(Object.create(Prototype), fields);
-function fail10(f) {
-  return transformOptionalEffect((oe, options) => fail5(f(oe, options)));
+function fail12(f) {
+  return transformOptionalEffect((oe, options) => fail7(f(oe, options)));
 }
 function forbidden(message) {
-  return fail10((oe, options) => {
-    const annotations = {
+  return fail12((oe, options) => {
+    const annotations2 = {
       message: message(oe)
     };
-    return isSome2(oe) ? new Forbidden(annotations, oe.value, options) : new Forbidden(annotations);
+    return isSome2(oe) ? new Forbidden(annotations2, oe.value, options) : new Forbidden(annotations2);
   });
 }
 var forbiddenEncoding = /* @__PURE__ */ forbidden(() => "Encoding is not supported");
@@ -14865,7 +16228,7 @@ function BigInt4() {
     try {
       return succeed7(globalThis.BigInt(input));
     } catch {
-      return fail5(new InvalidValue({
+      return fail7(new InvalidValue({
         expected: "a value that can be converted to a bigint"
       }, input, options));
     }
@@ -14900,7 +16263,7 @@ function stringifyJson(options) {
   }));
 }
 function encodeWithWellFormedString(encode7) {
-  return transformEffect((input, options) => typeof input === "string" && !isWellFormed(input) ? fail5(new InvalidValue({
+  return transformEffect((input, options) => typeof input === "string" && !isWellFormed(input) ? fail7(new InvalidValue({
     expected: "a well-formed Unicode string"
   }, input, options)) : succeed7(encode7(input)));
 }
@@ -14920,7 +16283,7 @@ function decodeBase64() {
 }
 function decodeBase64String() {
   return transformEffect((input, options) => match2(decodeString3(input), {
-    onFailure: () => fail5(new InvalidValue({
+    onFailure: () => fail7(new InvalidValue({
       expected: "a valid Base64 string"
     }, input, options)),
     onSuccess: succeed7
@@ -14928,7 +16291,7 @@ function decodeBase64String() {
 }
 function decodeBase64Url() {
   return transformEffect((input, options) => match2(decode2(input), {
-    onFailure: () => fail5(new InvalidValue({
+    onFailure: () => fail7(new InvalidValue({
       expected: "a valid Base64Url string"
     }, input, options)),
     onSuccess: succeed7
@@ -14936,7 +16299,7 @@ function decodeBase64Url() {
 }
 function decodeBase64UrlString() {
   return transformEffect((input, options) => match2(decodeString2(input), {
-    onFailure: () => fail5(new InvalidValue({
+    onFailure: () => fail7(new InvalidValue({
       expected: "a valid Base64Url string"
     }, input, options)),
     onSuccess: succeed7
@@ -14944,7 +16307,7 @@ function decodeBase64UrlString() {
 }
 function decodeHex() {
   return transformEffect((input, options) => match2(decode(input), {
-    onFailure: () => fail5(new InvalidValue({
+    onFailure: () => fail7(new InvalidValue({
       expected: "a valid hexadecimal string"
     }, input, options)),
     onSuccess: succeed7
@@ -14952,7 +16315,7 @@ function decodeHex() {
 }
 function decodeHexString() {
   return transformEffect((input, options) => match2(decodeString(input), {
-    onFailure: () => fail5(new InvalidValue({
+    onFailure: () => fail7(new InvalidValue({
       expected: "a valid hexadecimal string"
     }, input, options)),
     onSuccess: succeed7
@@ -14966,7 +16329,7 @@ function decodeUriComponent() {
     try {
       return succeed7(globalThis.decodeURIComponent(input));
     } catch {
-      return fail5(new InvalidValue({
+      return fail7(new InvalidValue({
         expected: "a valid URI component"
       }, input, options));
     }
@@ -15040,8 +16403,8 @@ function makeTreeRecord(bracketPathEntries) {
           assignProperty(cur, token, value3);
         }
       } else {
-        const next = tokens[i + 1];
-        const shouldBeArray = typeof next === "number" || next === "";
+        const next2 = tokens[i + 1];
+        const shouldBeArray = typeof next2 === "number" || next2 === "";
         if (containers.has(current) && indexed.has(current) === shouldBeArray) {
           cur = current;
         } else {
@@ -15118,24 +16481,24 @@ var Middleware = class extends Class {
   _tag = "Middleware";
   decode;
   encode;
-  constructor(decode5, encode7) {
+  constructor(decode6, encode7) {
     super();
-    this.decode = decode5;
+    this.decode = decode6;
     this.encode = encode7;
   }
   flip() {
     return new Middleware(this.encode, this.decode);
   }
 };
-var TypeId28 = "~effect/SchemaTransformation/Transformation";
+var TypeId30 = "~effect/SchemaTransformation/Transformation";
 var Transformation = class extends Class {
-  [TypeId28] = TypeId28;
+  [TypeId30] = TypeId30;
   _tag = "Transformation";
   decode;
   encode;
-  constructor(decode5, encode7) {
+  constructor(decode6, encode7) {
     super();
-    this.decode = decode5;
+    this.decode = decode6;
     this.encode = encode7;
   }
   flip() {
@@ -15143,7 +16506,7 @@ var Transformation = class extends Class {
   }
 };
 function isTransformation(u) {
-  return hasProperty2(u, TypeId28) && u[TypeId28] === TypeId28;
+  return hasProperty2(u, TypeId30) && u[TypeId30] === TypeId30;
 }
 var makeTransformation = (options) => {
   if (isTransformation(options)) {
@@ -15173,7 +16536,7 @@ var dateFromString = /* @__PURE__ */ new Transformation(/* @__PURE__ */ Date3(),
 var dateFromMillis = /* @__PURE__ */ new Transformation(/* @__PURE__ */ Date3(), /* @__PURE__ */ transform((date) => date.getTime()));
 var byteSizeFromString = /* @__PURE__ */ transformEffect2({
   decode: (input, options) => match(fromString2(input), {
-    onNone: () => fail5(new InvalidValue({
+    onNone: () => fail7(new InvalidValue({
       expected: "a valid ByteSize string"
     }, input, options)),
     onSome: succeed7
@@ -15182,7 +16545,7 @@ var byteSizeFromString = /* @__PURE__ */ transformEffect2({
 });
 var byteSizeFromBigInt = /* @__PURE__ */ transformEffect2({
   decode: (input, options) => match(fromInput2(input), {
-    onNone: () => fail5(new InvalidValue({
+    onNone: () => fail7(new InvalidValue({
       expected: "a non-negative bigint byte count"
     }, input, options)),
     onSome: succeed7
@@ -15191,13 +16554,13 @@ var byteSizeFromBigInt = /* @__PURE__ */ transformEffect2({
 });
 var byteSizeFromNumber = /* @__PURE__ */ transformEffect2({
   decode: (input, options) => match(fromInput2(input), {
-    onNone: () => fail5(new InvalidValue({
+    onNone: () => fail7(new InvalidValue({
       expected: "a non-negative safe-integer byte count"
     }, input, options)),
     onSome: succeed7
   }),
   encode: (byteSize, options) => match(toNumber2(byteSize), {
-    onNone: () => fail5(new InvalidValue({
+    onNone: () => fail7(new InvalidValue({
       expected: "a ByteSize representable as a safe integer"
     }, byteSize, options)),
     onSome: succeed7
@@ -15290,7 +16653,7 @@ function optionFromOptional() {
   });
 }
 var urlFromString = /* @__PURE__ */ transformEffect2({
-  decode: (s, options) => URL.canParse(s) ? succeed7(new URL(s)) : fail5(new InvalidValue({
+  decode: (s, options) => URL.canParse(s) ? succeed7(new URL(s)) : fail7(new InvalidValue({
     expected: "a valid URL string"
   }, s, options)),
   encode: (url) => succeed7(url.href)
@@ -15336,22 +16699,22 @@ var Context = class {
   /** Used for constructor default values (e.g. `withConstructorDefault` API) */
   constructorDefault;
   annotations;
-  constructor(isOptional2, isMutable2, constructorDefault = void 0, annotations = void 0) {
+  constructor(isOptional2, isMutable2, constructorDefault = void 0, annotations2 = void 0) {
     this.isOptional = isOptional2;
     this.isMutable = isMutable2;
     this.constructorDefault = constructorDefault;
-    this.annotations = annotations;
+    this.annotations = annotations2;
   }
 };
-var TypeId29 = "~effect/Schema";
+var TypeId31 = "~effect/Schema";
 var ASTNodeImpl = class {
-  [TypeId29] = TypeId29;
+  [TypeId31] = TypeId31;
   annotations;
   checks;
   encoding;
   context;
-  constructor(annotations = void 0, checks = void 0, encoding = void 0, context3 = void 0) {
-    this.annotations = annotations;
+  constructor(annotations2 = void 0, checks = void 0, encoding = void 0, context3 = void 0) {
+    this.annotations = annotations2;
     this.checks = checks;
     this.encoding = encoding;
     this.context = context3;
@@ -15377,8 +16740,8 @@ var Declaration = class extends ASTNodeImpl {
    * differently when encoding. `undefined` reuses `run`.
    */
   encodingRun;
-  constructor(typeParameters, run4, annotations, checks, encoding, context3, encodingChecks, encodingRun) {
-    super(annotations, checks, encoding, context3);
+  constructor(typeParameters, run4, annotations2, checks, encoding, context3, encodingChecks, encodingRun) {
+    super(annotations2, checks, encoding, context3);
     this.typeParameters = typeParameters;
     this.run = run4;
     this.encodingChecks = encodingChecks;
@@ -15392,8 +16755,8 @@ var Declaration = class extends ASTNodeImpl {
       run4 ??= this.run(this.typeParameters);
       try {
         return run4(input, this, options);
-      } catch (error) {
-        return die4(error);
+      } catch (error4) {
+        return die5(error4);
       }
     };
   }
@@ -15518,8 +16881,8 @@ var objectKeyword = /* @__PURE__ */ new ObjectKeyword();
 var Enum = class extends ASTNodeImpl {
   _tag = "Enum";
   enums;
-  constructor(enums, annotations, checks, encoding, context3) {
-    super(annotations, checks, encoding, context3);
+  constructor(enums, annotations2, checks, encoding, context3) {
+    super(annotations2, checks, encoding, context3);
     for (const [, value3] of enums) {
       if (typeof value3 === "number" && !globalThis.Number.isFinite(value3)) {
         throw new Error(`A numeric enum value must be finite, got ${format(value3)}`);
@@ -15593,8 +16956,8 @@ var TemplateLiteral = class extends ASTNodeImpl {
   literals;
   /** @internal */
   suffixLengths;
-  constructor(parts2, annotations, checks, encoding, context3) {
-    super(annotations, checks, encoding, context3);
+  constructor(parts2, annotations2, checks, encoding, context3) {
+    super(annotations2, checks, encoding, context3);
     const encodedParts = [];
     const literals = [];
     const validated = /* @__PURE__ */ new Set();
@@ -15658,7 +17021,7 @@ function templateLiteralTransformation(template) {
   return new Transformation(transformEffect((s, options) => {
     const segments = segmentTemplateLiteralParts(template, s, options);
     if (segments) return succeed7(segments);
-    return fail5(new InvalidValue({
+    return fail7(new InvalidValue({
       expected: "a string matching template literal parts"
     }, s, options));
   }), transform((parts2) => parts2.join("")));
@@ -15666,8 +17029,8 @@ function templateLiteralTransformation(template) {
 var UniqueSymbol = class extends ASTNodeImpl {
   _tag = "UniqueSymbol";
   symbol;
-  constructor(symbol6, annotations, checks, encoding, context3) {
-    super(annotations, checks, encoding, context3);
+  constructor(symbol6, annotations2, checks, encoding, context3) {
+    super(annotations2, checks, encoding, context3);
     this.symbol = symbol6;
   }
   /** @internal */
@@ -15687,8 +17050,8 @@ var UniqueSymbol = class extends ASTNodeImpl {
 var Literal = class extends ASTNodeImpl {
   _tag = "Literal";
   literal;
-  constructor(literal, annotations, checks, encoding, context3) {
-    super(annotations, checks, encoding, context3);
+  constructor(literal, annotations2, checks, encoding, context3) {
+    super(annotations2, checks, encoding, context3);
     if (typeof literal === "number" && !globalThis.Number.isFinite(literal)) {
       throw new Error(`A numeric literal must be finite, got ${format(literal)}`);
     }
@@ -15841,8 +17204,8 @@ var Arrays = class extends ASTNodeImpl {
   elements;
   rest;
   encodingChecks;
-  constructor(isMutable2, elements, rest, annotations, checks, encoding, context3, encodingChecks) {
-    super(annotations, checks, encoding, context3);
+  constructor(isMutable2, elements, rest, annotations2, checks, encoding, context3, encodingChecks) {
+    super(annotations2, checks, encoding, context3);
     this.isMutable = isMutable2;
     this.elements = elements;
     this.rest = rest;
@@ -15889,16 +17252,16 @@ var Arrays = class extends ASTNodeImpl {
       if (ast.rest.length === 0 && len > elementLen) {
         for (let i = elementLen; i < len; i++) {
           const unexpected = new UnexpectedKey(ast, input[i], options);
-          const failure = addIssue(state, ast, new Pointer([i], unexpected));
-          if (failure) return failure;
+          const failure2 = addIssue(state, ast, new Pointer([i], unexpected));
+          if (failure2) return failure2;
         }
       }
       if (state.issues) {
-        return fail5(new Composite(ast, state.issues, input, options));
+        return fail7(new Composite(ast, state.issues, input, options));
       }
       return succeed8(state.output);
     };
-    const parse4 = (input, options) => {
+    const parse5 = (input, options) => {
       const len = input.length;
       const concurrency = options.concurrency === void 0 ? 1 : resolveConcurrency(options.concurrency);
       const output = [];
@@ -15933,7 +17296,7 @@ var Arrays = class extends ASTNodeImpl {
       if (effectIsExit(eff)) return flatMapEager2(eff, () => finish(state));
       let first = true;
       return suspend3(() => {
-        if (!first) return parse4(input, options);
+        if (!first) return parse5(input, options);
         first = false;
         return flatMap5(eff, () => finish(state));
       });
@@ -15942,7 +17305,7 @@ var Arrays = class extends ASTNodeImpl {
       if (input === missing) return missingExit;
       try {
         if (!Array.isArray(input)) {
-          return fail5(new InvalidType(ast, input, options));
+          return fail7(new InvalidType(ast, input, options));
         }
         if (!elements) {
           elements = ast.elements.map((ast2) => ({
@@ -15955,9 +17318,9 @@ var Arrays = class extends ASTNodeImpl {
           }));
           if (elementLen === 0 && rest.length === 1) itemRefinement = refinements.get(rest[0].parser);
         }
-        return parse4(input, options);
-      } catch (error) {
-        return die4(error);
+        return parse5(input, options);
+      } catch (error4) {
+        return die5(error4);
       }
     };
   }
@@ -16010,7 +17373,7 @@ var wrapPropertyKeyIssue = (s, ast, key5, exit3) => {
 };
 var addIssue = (s, ast, issue) => {
   if (s.options.errors !== "all") {
-    return fail4(new Composite(ast, [issue], s.input, s.options));
+    return fail5(new Composite(ast, [issue], s.input, s.options));
   }
   if (s.issues) s.issues.push(issue);
   else s.issues = [issue];
@@ -16093,8 +17456,8 @@ var Objects = class extends ASTNodeImpl {
   propertySignatures;
   indexSignatures;
   encodingChecks;
-  constructor(propertySignatures, indexSignatures, annotations, checks, encoding, context3, encodingChecks) {
-    super(annotations, checks, encoding, context3);
+  constructor(propertySignatures, indexSignatures, annotations2, checks, encoding, context3, encodingChecks) {
+    super(annotations2, checks, encoding, context3);
     this.propertySignatures = propertySignatures;
     this.indexSignatures = indexSignatures;
     this.encodingChecks = encodingChecks;
@@ -16168,7 +17531,7 @@ var Objects = class extends ASTNodeImpl {
           return missing;
         }
         if (!(typeof input === "object" && input !== null && !Array.isArray(input))) {
-          return yield* fail5(new InvalidType(ast, input, options));
+          return yield* fail7(new InvalidType(ast, input, options));
         }
         compileMembers();
         const record3 = input;
@@ -16195,8 +17558,8 @@ var Objects = class extends ASTNodeImpl {
             const key5 = inputKeys[i];
             if (!coveredKeys.has(key5)) {
               const unexpected = new UnexpectedKey(ast, record3[key5], options);
-              const failure = addIssue(state, ast, new Pointer([key5], unexpected));
-              if (failure) return yield* failure;
+              const failure2 = addIssue(state, ast, new Pointer([key5], unexpected));
+              if (failure2) return yield* failure2;
             }
           }
         }
@@ -16209,10 +17572,10 @@ var Objects = class extends ASTNodeImpl {
         if (indexCount && concurrency === 1) {
           for (let i = 0; i < indexCount; i++) {
             const index2 = indexes[i];
-            const parse4 = index2.is.parameter === string2 ? parseStringIndex : parseIndex;
+            const parse5 = index2.is.parameter === string2 ? parseStringIndex : parseIndex;
             const keys4 = indexKeys?.[i] ?? (index2.is.parameter === string2 ? Object.keys(record3) : getIndexSignatureKeys(record3, index2.is.parameter, options));
             for (let j = 0; j < keys4.length; j++) {
-              const eff = parse4(state, keys4[j], index2);
+              const eff = parse5(state, keys4[j], index2);
               if (!effectIsExit(eff)) yield* eff;
               else if (eff._tag === "Failure") return yield* eff;
             }
@@ -16232,7 +17595,7 @@ var Objects = class extends ASTNodeImpl {
           if (eff) yield* eff;
         }
         if (state.issues) {
-          return yield* fail5(new Composite(ast, state.issues, input, options));
+          return yield* fail7(new Composite(ast, state.issues, input, options));
         }
         return out;
       });
@@ -16261,7 +17624,7 @@ var Objects = class extends ASTNodeImpl {
         return (fallback ??= makeFallback())(input, options);
       }
       if (!(typeof input === "object" && input !== null && !Array.isArray(input))) {
-        return fail5(new InvalidType(ast, input, options));
+        return fail7(new InvalidType(ast, input, options));
       }
       const props = compileMembers();
       const record3 = input;
@@ -16290,8 +17653,8 @@ var Objects = class extends ASTNodeImpl {
           const terminal = stepProperty(state, property, exit3);
           if (terminal) return terminal;
         }
-      } catch (error) {
-        return die4(error);
+      } catch (error4) {
+        return die5(error4);
       }
       return succeed8(out);
     };
@@ -16356,10 +17719,10 @@ function combineChecks(a, b) {
   if (!b) return a;
   return [...a, ...b];
 }
-function struct(fields, checks, annotations) {
+function struct(fields, checks, annotations2) {
   return new Objects(ownEnumerableKeys(fields).map((key5) => {
     return new PropertySignature(key5, fields[key5].ast);
-  }), [], annotations, checks);
+  }), [], annotations2, checks);
 }
 function getAST(self) {
   return self.ast;
@@ -16561,12 +17924,12 @@ function getCandidateIndex(types2) {
     for (const [literal, indexes] of byValue) {
       candidates.set(literal, Object.freeze(Array.from(indexes)));
     }
-    const all4 = Object.freeze(types2.map((_, i) => i));
+    const all5 = Object.freeze(types2.map((_, i) => i));
     index2 = (input, isConstructor) => {
       if (isObjectKeyword(input)) {
         const value3 = hasPropertySignature(input, key5) ? input[key5] : void 0;
         if (value3 !== void 0) return candidates.get(value3) ?? emptyCandidates;
-        if (isConstructor) return all4;
+        if (isConstructor) return all5;
       }
       return emptyCandidates;
     };
@@ -16594,7 +17957,7 @@ function getCandidateIndex(types2) {
         }
       }
       if (directKey === void 0) {
-        for (const [key5, [byValue, all4]] of bySentinel) {
+        for (const [key5, [byValue, all5]] of bySentinel) {
           const hasKey = hasPropertySignature(input, key5);
           const value3 = hasKey ? input[key5] : void 0;
           if (hasKey && (!isConstructor || value3 !== void 0)) {
@@ -16603,18 +17966,18 @@ function getCandidateIndex(types2) {
               for (const i of match8) selected.add(i);
             }
           } else if (isConstructor) {
-            for (const i of all4) selected.add(i);
+            for (const i of all5) selected.add(i);
           }
         }
       }
-      for (const [key5, [byValue, all4]] of bySentinel) {
+      for (const [key5, [byValue, all5]] of bySentinel) {
         if (key5 === directKey) continue;
         const hasKey = hasPropertySignature(input, key5);
         const value3 = hasKey ? input[key5] : void 0;
         if (hasKey && (!isConstructor || value3 !== void 0)) {
           const match8 = byValue.get(value3);
           for (const i of selected) {
-            if (all4.has(i) && !match8?.has(i)) selected.delete(i);
+            if (all5.has(i) && !match8?.has(i)) selected.delete(i);
           }
         }
       }
@@ -16634,8 +17997,8 @@ var Union = class extends ASTNodeImpl {
   types;
   options;
   encodingChecks;
-  constructor(types2, options, annotations, checks, encoding, context3, encodingChecks) {
-    super(annotations, checks, encoding, context3);
+  constructor(types2, options, annotations2, checks, encoding, context3, encodingChecks) {
+    super(annotations2, checks, encoding, context3);
     this.types = types2;
     this.options = options;
     this.encodingChecks = encodingChecks;
@@ -16653,7 +18016,7 @@ var Union = class extends ASTNodeImpl {
       }
       const candidates = (index2 ??= getCandidateIndex(ast.types))(input, isConstructor);
       if (candidates.length === 0) {
-        return fail5(new AnyOf(ast, [], input, options));
+        return fail7(new AnyOf(ast, [], input, options));
       }
       if (candidates.length === 1) {
         const result4 = parser(candidates[0])(input, options);
@@ -16714,7 +18077,7 @@ var Union = class extends ASTNodeImpl {
 function failSingleUnionCandidate(ast, cause, input, options) {
   const issue = getSchemaIssue(cause);
   if (!issue) return failCause2(cause);
-  return fail4(new AnyOf(ast, [issue], input, options));
+  return fail5(new AnyOf(ast, [issue], input, options));
 }
 function catchSingleUnionCandidate(ast, result4, input, options) {
   return catchCause3(result4, (cause) => failSingleUnionCandidate(ast, cause, input, options));
@@ -16732,7 +18095,7 @@ function parseUnionCandidates(ast, parser, candidates, input, options) {
   const eff = parseUnion(state, candidates);
   if (!eff) {
     if (state.out) return state.out;
-    return fail5(new AnyOf(ast, state.issues ?? [], input, options));
+    return fail7(new AnyOf(ast, state.issues ?? [], input, options));
   }
   if (effectIsExit(eff)) return resumeUnion(eff, state);
   let first = true;
@@ -16745,7 +18108,7 @@ function parseUnionCandidates(ast, parser, candidates, input, options) {
 function resumeUnion(eff, state) {
   return flatMapEager2(eff, (_) => {
     if (state.out) return isSameExit(state.out) ? succeed7(state.input) : state.out;
-    return fail5(new AnyOf(state.ast, state.issues ?? [], state.input, state.options));
+    return fail7(new AnyOf(state.ast, state.issues ?? [], state.input, state.options));
   });
 }
 var parseUnion = /* @__PURE__ */ iterateEager()({
@@ -16763,7 +18126,7 @@ var parseUnion = /* @__PURE__ */ iterateEager()({
     } else {
       if (s.out && s.successes) {
         s.successes.push(s.ast.types[i]);
-        return fail4(new OneOf(s.ast, s.successes, s.input, s.options));
+        return fail5(new OneOf(s.ast, s.successes, s.input, s.options));
       }
       s.out = exit3;
       if (s.successes) {
@@ -16784,11 +18147,11 @@ function formatIsOptional(isOptional2) {
 var Suspend = class extends ASTNodeImpl {
   _tag = "Suspend";
   thunk;
-  constructor(thunk, annotations, checks, encoding, context3) {
+  constructor(thunk, annotations2, checks, encoding, context3) {
     if (checks) {
       throw new Error("Cannot add checks to Suspend");
     }
-    super(annotations, void 0, encoding, context3);
+    super(annotations2, void 0, encoding, context3);
     this.thunk = memoizeThunk(thunk);
   }
   /** @internal */
@@ -16817,56 +18180,56 @@ var Filter2 = class extends Class {
    * Whether the parsing process should be aborted after this check has failed.
    */
   aborted;
-  constructor(run4, annotations = void 0, aborted = false) {
+  constructor(run4, annotations2 = void 0, aborted = false) {
     super();
     this.run = run4;
-    this.annotations = annotations;
+    this.annotations = annotations2;
     this.aborted = aborted;
   }
-  annotate(annotations) {
+  annotate(annotations2) {
     return new Filter2(this.run, {
       ...this.annotations,
-      ...annotations
+      ...annotations2
     }, this.aborted);
   }
   abort() {
     return new Filter2(this.run, this.annotations, true);
   }
-  and(other, annotations) {
-    return new FilterGroup([this, other], annotations);
+  and(other, annotations2) {
+    return new FilterGroup([this, other], annotations2);
   }
 };
 var FilterGroup = class extends Class {
   _tag = "FilterGroup";
   checks;
   annotations;
-  constructor(checks, annotations = void 0) {
+  constructor(checks, annotations2 = void 0) {
     super();
     this.checks = checks;
-    this.annotations = annotations;
+    this.annotations = annotations2;
   }
-  annotate(annotations) {
+  annotate(annotations2) {
     return new FilterGroup(this.checks, {
       ...this.annotations,
-      ...annotations
+      ...annotations2
     });
   }
-  and(other, annotations) {
-    return new FilterGroup([this, other], annotations);
+  and(other, annotations2) {
+    return new FilterGroup([this, other], annotations2);
   }
 };
-function makeFilter(filter11, annotations, aborted = false) {
-  return new Filter2((input, ast, options) => normalizeFilterOutput(ast, filter11(input, ast, options), input, options), annotations, aborted);
+function makeFilter(filter11, annotations2, aborted = false) {
+  return new Filter2((input, ast, options) => normalizeFilterOutput(ast, filter11(input, ast, options), input, options), annotations2, aborted);
 }
-function makeFilterByGuard(is3, annotations) {
+function makeFilterByGuard(is3, annotations2) {
   return new Filter2(
     (input, _ast, options) => is3(input) ? void 0 : new InvalidValue(void 0, input, options),
-    annotations,
+    annotations2,
     true
     // after a guard, we always want to abort
   );
 }
-function isFinite2(annotations) {
+function isFinite2(annotations2) {
   return makeFilter((n) => globalThis.Number.isFinite(n), {
     expected: "a finite number",
     representation: {
@@ -16879,12 +18242,12 @@ function isFinite2(annotations) {
     arbitraryConstraint: {
       number: "finite"
     },
-    ...annotations
+    ...annotations2
   });
 }
 var finite = /* @__PURE__ */ appendChecks(number2, [/* @__PURE__ */ isFinite2()]);
 var numberToJson = /* @__PURE__ */ new Link(/* @__PURE__ */ new Union([finite, nonFiniteLiterals]), /* @__PURE__ */ new Transformation(/* @__PURE__ */ Number4(), /* @__PURE__ */ transform((n) => globalThis.Number.isFinite(n) ? n : globalThis.String(n))));
-function isPattern(regExp, annotations) {
+function isPattern(regExp, annotations2) {
   const copy3 = new globalThis.RegExp(regExp);
   const payload = {
     source: copy3.source,
@@ -16905,15 +18268,15 @@ function isPattern(regExp, annotations) {
     arbitraryConstraint: {
       patterns: [payload]
     },
-    ...annotations
+    ...annotations2
   });
 }
 var bodyOwners = /* @__PURE__ */ new WeakMap();
-function copy2(ast, changes2) {
-  return Object.assign(Object.create(Object.getPrototypeOf(ast)), ast, changes2);
+function copy2(ast, changes3) {
+  return Object.assign(Object.create(Object.getPrototypeOf(ast)), ast, changes3);
 }
-function copyBody(ast, changes2) {
-  const out = copy2(ast, changes2);
+function copyBody(ast, changes3) {
+  const out = copy2(ast, changes3);
   bodyOwners.set(out, getContextOwner(ast));
   return out;
 }
@@ -16947,14 +18310,14 @@ function replaceContext(ast, context3) {
 function getLastEncoding(ast) {
   return ast.encoding ? getLastEncoding(ast.encoding[ast.encoding.length - 1].to) : ast;
 }
-function annotate(ast, annotations) {
+function annotate2(ast, annotations2) {
   if (ast.checks) {
-    return replaceChecks(ast, mapLast(ast.checks, (check2) => check2.annotate(annotations)));
+    return replaceChecks(ast, mapLast(ast.checks, (check2) => check2.annotate(annotations2)));
   }
   return copy2(ast, {
     annotations: {
       ...ast.annotations,
-      ...annotations
+      ...annotations2
     }
   });
 }
@@ -16976,11 +18339,11 @@ function mapLink(link2, f) {
   const to = f(link2.to);
   return to === link2.to ? link2 : new Link(to, link2.transformation);
 }
-function mapLast(items, f) {
-  const last = items[items.length - 1];
+function mapLast(items2, f) {
+  const last = items2[items2.length - 1];
   const out = f(last);
-  if (last === out) return items;
-  const copy3 = [...items];
+  if (last === out) return items2;
+  const copy3 = [...items2];
   copy3[copy3.length - 1] = out;
   return copy3;
 }
@@ -17036,21 +18399,21 @@ function mapOrSame(as5, f) {
   }
   return out ?? as5;
 }
-function updateContext3(ast, optional3 = isOptional(ast), mutable3 = isMutable(ast), constructorDefault = ast.context?.constructorDefault, annotations = ast.context?.annotations) {
-  return replaceContext(ast, new Context(optional3, mutable3, constructorDefault, annotations));
+function updateContext3(ast, optional3 = isOptional(ast), mutable3 = isMutable(ast), constructorDefault = ast.context?.constructorDefault, annotations2 = ast.context?.annotations) {
+  return replaceContext(ast, new Context(optional3, mutable3, constructorDefault, annotations2));
 }
 function setContextFlag(key5) {
   const optional3 = key5 === "isOptional" ? true : void 0;
   const mutable3 = key5 === "isMutable" ? true : void 0;
-  const set7 = memoizeIdempotent((ast) => last(ast.context?.[key5] ? ast : updateContext3(ast, optional3, mutable3)));
-  const last = applyToLastLink(set7);
-  return set7;
+  const set8 = memoizeIdempotent((ast) => last(ast.context?.[key5] ? ast : updateContext3(ast, optional3, mutable3)));
+  const last = applyToLastLink(set8);
+  return set8;
 }
-function annotateKey(ast, annotations) {
+function annotateKey(ast, annotations2) {
   return updateContext3(ast, void 0, void 0, void 0, ast.context ? {
     ...ast.context.annotations,
-    ...annotations
-  } : annotations);
+    ...annotations2
+  } : annotations2);
 }
 var optionalKey = /* @__PURE__ */ setContextFlag("isOptional");
 var optional = /* @__PURE__ */ memoize((ast) => optionalKey(new Union([ast, undefined_3])));
@@ -17265,7 +18628,7 @@ function fromConst(ast, value3) {
   return (input, options) => {
     if (input === missing) return missingExit;
     if (input === value3) return succeed11;
-    return fail5(new InvalidType(ast, input, options));
+    return fail7(new InvalidType(ast, input, options));
   };
 }
 var refinements = /* @__PURE__ */ new WeakMap();
@@ -17273,7 +18636,7 @@ function fromRefinement(ast, refinement) {
   const parser = (input, options) => {
     if (input === missing) return missingExit;
     if (refinement(input)) return sameExit;
-    return fail5(new InvalidType(ast, input, options));
+    return fail7(new InvalidType(ast, input, options));
   };
   refinements.set(parser, refinement);
   return parser;
@@ -17362,7 +18725,7 @@ var partFromString = /* @__PURE__ */ applyToSelfOrLastLinkEncodingIdempotent((as
 var STRING_PATTERN = "[\\s\\S]*?";
 var isStringFiniteRegExp = /* @__PURE__ */ new globalThis.RegExp(`^${FINITE_PATTERN}$`);
 var isStringNumberRegExp = /* @__PURE__ */ new globalThis.RegExp(`^(?:${FINITE_PATTERN}|Infinity|-Infinity|NaN)$`);
-function isStringFinite(annotations) {
+function isStringFinite(annotations2) {
   return isPattern(isStringFiniteRegExp, {
     expected: "a string representing a finite number",
     representation: {
@@ -17372,7 +18735,7 @@ function isStringFinite(annotations) {
     toJsonSchema: () => ({
       pattern: isStringFiniteRegExp.source
     }),
-    ...annotations
+    ...annotations2
   });
 }
 var finiteString = /* @__PURE__ */ appendChecks(string2, [/* @__PURE__ */ isStringFinite()]);
@@ -17380,7 +18743,7 @@ var finiteToString = /* @__PURE__ */ new Link(finiteString, numberFromString);
 var numberToString = /* @__PURE__ */ new Link(/* @__PURE__ */ new Union([finiteString, nonFiniteLiterals]), numberFromString);
 var BIGINT_PATTERN = "-?\\d+";
 var isStringBigIntRegExp = /* @__PURE__ */ new globalThis.RegExp(`^${BIGINT_PATTERN}$`);
-function isStringBigInt(annotations) {
+function isStringBigInt(annotations2) {
   return isPattern(isStringBigIntRegExp, {
     expected: "a string representing a bigint",
     representation: {
@@ -17390,7 +18753,7 @@ function isStringBigInt(annotations) {
     toJsonSchema: () => ({
       pattern: isStringBigIntRegExp.source
     }),
-    ...annotations
+    ...annotations2
   });
 }
 var bigIntString = /* @__PURE__ */ appendChecks(string2, [/* @__PURE__ */ isStringBigInt({
@@ -17405,11 +18768,11 @@ var symbolToString = /* @__PURE__ */ new Link(symbolString, /* @__PURE__ */ new 
   if (key5 !== void 0) {
     return succeed7(globalThis.String(sym));
   }
-  return fail5(new Forbidden({
+  return fail7(new Forbidden({
     message: "cannot serialize to string, Symbol is not registered"
   }, sym, options));
 })));
-function isStringSymbol(annotations) {
+function isStringSymbol(annotations2) {
   return isPattern(isStringSymbolRegExp, {
     expected: "a string representing a symbol",
     representation: {
@@ -17419,7 +18782,7 @@ function isStringSymbol(annotations) {
     toJsonSchema: () => ({
       pattern: isStringSymbolRegExp.source
     }),
-    ...annotations
+    ...annotations2
   });
 }
 function collectIssues(checks, value3, issues, ast, options) {
@@ -17516,7 +18879,7 @@ function isTree(u, isLeaf) {
 function isJson(u) {
   return isTree(u, isJsonLeaf);
 }
-var Json = /* @__PURE__ */ new Declaration([], () => (input, ast, options) => isJson(input) ? sameExit : fail5(new InvalidType(ast, input, options)), {
+var Json = /* @__PURE__ */ new Declaration([], () => (input, ast, options) => isJson(input) ? sameExit : fail7(new InvalidType(ast, input, options)), {
   representation: {
     id: "effect/schema/Json",
     payload: null
@@ -17525,7 +18888,7 @@ var Json = /* @__PURE__ */ new Declaration([], () => (input, ast, options) => is
   toCodecJson: () => void 0,
   toCodecStringTree: () => unknownToStringTree
 });
-var MutableJson = /* @__PURE__ */ annotate(Json, {
+var MutableJson = /* @__PURE__ */ annotate2(Json, {
   representation: {
     id: "effect/schema/MutableJson",
     payload: null
@@ -17536,7 +18899,7 @@ var objectKeywordToJson = /* @__PURE__ */ new Link(/* @__PURE__ */ new Union([/*
 function isStringTree(u) {
   return isTree(u, isStringTreeLeaf);
 }
-var StringTree = /* @__PURE__ */ new Declaration([], () => (input, ast, options) => isStringTree(input) ? sameExit : fail5(new InvalidType(ast, input, options)), {
+var StringTree = /* @__PURE__ */ new Declaration([], () => (input, ast, options) => isStringTree(input) ? sameExit : fail7(new InvalidType(ast, input, options)), {
   expected: "StringTree",
   toCodecStringTree: () => void 0
 });
@@ -17549,15 +18912,15 @@ function compileTransformation(transformation) {
   return (result4, current, options) => {
     try {
       return apply2(result4, current, options);
-    } catch (error) {
-      return die4(error);
+    } catch (error4) {
+      return die5(error4);
     }
   };
 }
 function compileTransformationUnsafe(transformation) {
   if (transformation._tag === "Middleware") {
     return (result4, current, options) => {
-      const transformed = isSameExit(result4) ? transformation.decode(succeed8(toOption(current)), options) : transformation.decode(mapEager2(result4, toOption), options);
+      const transformed = isSameExit(result4) ? transformation.decode(succeed8(toOption2(current)), options) : transformation.decode(mapEager2(result4, toOption2), options);
       return fromOptionalEffect(transformed);
     };
   }
@@ -17570,17 +18933,17 @@ function compileTransformationUnsafe(transformation) {
       return (result4, current) => flatMapTransformation(result4, current, transform3);
     }
     case "TransformOptional": {
-      const transform3 = (value3) => fromOptionExit(getter.transform(toOption(value3)));
+      const transform3 = (value3) => fromOptionExit(getter.transform(toOption2(value3)));
       return (result4, current) => flatMapTransformation(result4, current, transform3);
     }
     case "TransformEffect":
       return (result4, current, options) => flatMapTransformation(result4, current, (value3) => value3 === missing ? missingExit : getter.transform(value3, options));
     case "TransformOptionalEffect":
-      return (result4, current, options) => flatMapTransformation(result4, current, (value3) => fromOptionalEffect(getter.transform(toOption(value3), options)));
+      return (result4, current, options) => flatMapTransformation(result4, current, (value3) => fromOptionalEffect(getter.transform(toOption2(value3), options)));
   }
 }
 var fromOptionalEffect = (effect2) => flatMapEager2(effect2, fromOptionExit);
-var wrapEncoding = (ast, input, options, effect2) => catchCause3(effect2, (cause) => failCauseSync2(() => map5(cause, (issue) => new Encoding(ast, issue, input, options))));
+var wrapEncoding = (ast, input, options, effect2) => catchCause3(effect2, (cause) => failCauseSync3(() => map5(cause, (issue) => new Encoding(ast, issue, input, options))));
 function makeConstructorParser(descriptor, compile2) {
   const transform3 = compileTransformation(descriptor.link.transformation);
   let sourceParser;
@@ -17634,7 +18997,7 @@ function compile(ast, compile2, compileField2, base, specialize) {
             if (input !== missing && output !== missing) {
               const issues = collectIssues(encodingChecks, input, void 0, ast, options);
               if (issues) {
-                result4 = fail5(new Composite(ast, issues, input, options));
+                result4 = fail7(new Composite(ast, issues, input, options));
               }
             }
           }
@@ -17643,7 +19006,7 @@ function compile(ast, compile2, compileField2, base, specialize) {
             if (input !== missing && value3 !== missing) {
               const issues = collectIssues(encodingChecks, input, void 0, ast, options);
               if (issues) {
-                return fail5(new Composite(ast, issues, input, options));
+                return fail7(new Composite(ast, issues, input, options));
               }
             }
             return succeed7(value3);
@@ -17657,7 +19020,7 @@ function compile(ast, compile2, compileField2, base, specialize) {
             if (value3 === missing) return result4;
             const issues = collectIssues(checks, value3, void 0, ast, options);
             if (issues) {
-              result4 = fail5(new Composite(ast, issues, value3, options));
+              result4 = fail7(new Composite(ast, issues, value3, options));
             }
           }
         } else {
@@ -17665,7 +19028,7 @@ function compile(ast, compile2, compileField2, base, specialize) {
             if (value3 !== missing) {
               const issues = collectIssues(checks, value3, void 0, ast, options);
               if (issues) {
-                return fail5(new Composite(ast, issues, value3, options));
+                return fail7(new Composite(ast, issues, value3, options));
               }
             }
             return succeed7(value3);
@@ -17673,8 +19036,8 @@ function compile(ast, compile2, compileField2, base, specialize) {
         }
       }
       return result4;
-    } catch (error) {
-      return die4(error);
+    } catch (error4) {
+      return die5(error4);
     }
   };
   const parseLocal = specialize === void 0 ? parseChecks : specialize(parseChecks);
@@ -17688,13 +19051,13 @@ function compile(ast, compile2, compileField2, base, specialize) {
     for (let i = links.length - 1; i >= 0; i--) {
       result4 = transformations[i](result4, current, options);
       if (i !== 0) {
-        const next = parsers[i - 1];
+        const next2 = parsers[i - 1];
         if (result4._tag === "Success") {
           current = result4[args];
-          result4 = next(current, options);
+          result4 = next2(current, options);
         } else {
           result4 = flatMapEager2(result4, (value3) => {
-            const nextResult = next(value3, options);
+            const nextResult = next2(value3, options);
             return isSameExit(nextResult) ? succeed8(value3) : nextResult;
           });
         }
@@ -17770,8 +19133,8 @@ var CompilerEntry = class extends InterpretedEntry {
     return this.save("decodeEffect", this.operation("decodeEffect") ?? compile(this.ast, (ast) => lazyParser(this.resolve, ast, "parser")));
   }
   get parser() {
-    const decode5 = this.decode;
-    return decode5 === void 0 ? this.decodeEffect : this.save("parser", withDecode(decode5, () => this.decodeEffect));
+    const decode6 = this.decode;
+    return decode6 === void 0 ? this.decodeEffect : this.save("parser", withDecode(decode6, () => this.decodeEffect));
   }
   get makeEffect() {
     const makeEffect2 = this.compiledMakeEffect;
@@ -17787,8 +19150,8 @@ function withDecode(fastDecode, decodeEffect3) {
       try {
         const value3 = fastDecode(input, options);
         if (value3 !== invalid3) return value3 === input ? sameExit : succeed8(value3);
-      } catch (error) {
-        return die4(error);
+      } catch (error4) {
+        return die5(error4);
       }
     }
     return (detailed ??= decodeEffect3())(input, options);
@@ -17820,7 +19183,7 @@ function makeOption(schema2) {
   const parser = makeEffect(schema2);
   return (input, options) => exitToOption(runSyncExit2(parser(input, options)));
 }
-function make25(schema2) {
+function make26(schema2) {
   return makeConstructorSync(toType(schema2.ast));
 }
 function is(schema2) {
@@ -17842,8 +19205,8 @@ function makeIs(ast) {
     return (input) => {
       try {
         return guard(input, defaultParseOptions);
-      } catch (error) {
-        getSchemaIssueOrThrow(die2(error), "Type guard adapter can only return false for schema issues");
+      } catch (error4) {
+        getSchemaIssueOrThrow(die2(error4), "Type guard adapter can only return false for schema issues");
         return false;
       }
     };
@@ -17925,15 +19288,15 @@ function encodeUnknownSync(schema2, options) {
   return compilerAdaptersEnabled ? makeSync(flip3(schema2.ast), options) : asSync(encodeUnknownEffect(schema2, options));
 }
 var encodeSync = encodeUnknownSync;
-function withParseOptions(parse4, options) {
-  return options === void 0 ? parse4 : (input, overrides) => parse4(input, overrides ? {
+function withParseOptions(parse5, options) {
+  return options === void 0 ? parse5 : (input, overrides) => parse5(input, overrides ? {
     ...options,
     ...overrides
   } : options);
 }
 var getValue = (value3) => {
   if (value3 === missing) {
-    return fail5(new InvalidValue());
+    return fail7(new InvalidValue());
   }
   return succeed7(value3);
 };
@@ -17989,18 +19352,18 @@ function makeSync(ast, options) {
   return (input, overrideOptions) => (run4 ??= makeSyncEntry(resolve2(ast), options))(input, overrideOptions);
 }
 function makeSyncEntry(entry, options) {
-  const decode5 = entry.decode;
+  const decode6 = entry.decode;
   let detailed;
-  const run4 = decode5 === void 0 ? (input, parseOptions = defaultParseOptions) => (detailed ??= makeDetailedSync(entry))(input, parseOptions) : (input, parseOptions = defaultParseOptions) => {
+  const run4 = decode6 === void 0 ? (input, parseOptions = defaultParseOptions) => (detailed ??= makeDetailedSync(entry))(input, parseOptions) : (input, parseOptions = defaultParseOptions) => {
     if (input === missing) {
       return (detailed ??= makeDetailedSync(entry))(input, parseOptions);
     }
     let output;
     try {
-      output = decode5(input, parseOptions);
-    } catch (error) {
-      getSchemaIssueOrThrow(die2(error), "Sync adapter can only throw schema issues");
-      throw error;
+      output = decode6(input, parseOptions);
+    } catch (error4) {
+      getSchemaIssueOrThrow(die2(error4), "Sync adapter can only throw schema issues");
+      throw error4;
     }
     if (output !== invalid3) return output;
     return (detailed ??= makeDetailedSync(entry))(input, parseOptions);
@@ -18024,9 +19387,9 @@ function runSync3(effect2, message) {
   });
 }
 var constructorDefectMessage = "Constructor adapter can only throw schema issues";
-function throwConstructorDefect(error) {
+function throwConstructorDefect(error4) {
   throw new Error(constructorDefectMessage, {
-    cause: die2(error)
+    cause: die2(error4)
   });
 }
 function makeConstructorSync(ast) {
@@ -18044,13 +19407,13 @@ function constructEffect(entry, input, options) {
 }
 function constructSync(entry, input, options) {
   const parseOptions = constructorParseOptions(options);
-  const make51 = compilerAdaptersEnabled ? entry.make : void 0;
-  if (make51 !== void 0 && input !== missing) {
+  const make53 = compilerAdaptersEnabled ? entry.make : void 0;
+  if (make53 !== void 0 && input !== missing) {
     let output;
     try {
-      output = make51(input, parseOptions);
-    } catch (error) {
-      throwConstructorDefect(error);
+      output = make53(input, parseOptions);
+    } catch (error4) {
+      throwConstructorDefect(error4);
     }
     if (output !== invalid3 && output !== missing) return output;
   }
@@ -18066,19 +19429,19 @@ function makeClassSync(ast, input, options, construct) {
   const fields = constructSync((entry.resolve ?? resolve2)(descriptor.link.to), input, options);
   try {
     return construct(fields);
-  } catch (error) {
-    throwConstructorDefect(error);
+  } catch (error4) {
+    throwConstructorDefect(error4);
   }
 }
 var normalCompiler = (ast) => resolve2(ast).parser;
 
 // ../../node_modules/effect/dist/internal/schema/make.js
-var TypeId30 = "~effect/Schema/Schema";
+var TypeId32 = "~effect/Schema/Schema";
 var RebuildOptions = /* @__PURE__ */ Symbol();
 var SchemaProto = {
-  [TypeId30]: TypeId30,
+  [TypeId32]: TypeId32,
   get make() {
-    const value3 = make25(this);
+    const value3 = make26(this);
     Object.defineProperty(this, "make", {
       value: value3,
       enumerable: true
@@ -18104,20 +19467,20 @@ var SchemaProto = {
   pipe() {
     return pipeArguments(this, arguments);
   },
-  annotate(annotations) {
-    return this.rebuild(annotate(this.ast, annotations));
+  annotate(annotations2) {
+    return this.rebuild(annotate2(this.ast, annotations2));
   },
-  annotateKey(annotations) {
-    return this.rebuild(annotateKey(this.ast, annotations));
+  annotateKey(annotations2) {
+    return this.rebuild(annotateKey(this.ast, annotations2));
   },
   check(...checks) {
     return this.rebuild(appendChecks(this.ast, checks));
   },
   rebuild(ast) {
-    return make26(ast, this[RebuildOptions]);
+    return make27(ast, this[RebuildOptions]);
   }
 };
-function make26(ast, options) {
+function make27(ast, options) {
   function Schema() {
   }
   const self = Object.setPrototypeOf(Schema, SchemaProto);
@@ -18252,7 +19615,7 @@ function mapObject(value3, f) {
   }
   return out;
 }
-function runConverter(adapter, options, use) {
+function runConverter(adapter, options, use2) {
   const locations = /* @__PURE__ */ new Map();
   const references = [];
   let rootUri = ROOT_URI;
@@ -18282,7 +19645,7 @@ function runConverter(adapter, options, use) {
       assignProperty(out2, "$ref", reference);
     }
   }
-  const out = use(convert);
+  const out = use2(convert);
   finish();
   return out;
   function loop(node, sourcePath, targetPath, resourceScope) {
@@ -18411,7 +19774,7 @@ function draft07Adapter(source, context3) {
   const out = {};
   let reference = void 0;
   let prefixItems = void 0;
-  let items = void 0;
+  let items2 = void 0;
   for (const key5 of Object.keys(source)) {
     const value3 = source[key5];
     if (convertSubschemaKeyword(out, key5, value3, context3, JSON_SCHEMA_SINGLE_KEYWORDS)) continue;
@@ -18432,7 +19795,7 @@ function draft07Adapter(source, context3) {
         prefixItems = value3;
         break;
       case "items":
-        items = value3;
+        items2 = value3;
         break;
       case "dependentRequired":
       case "dependentSchemas":
@@ -18454,7 +19817,7 @@ function draft07Adapter(source, context3) {
         assignProperty(out, key5, value3);
     }
   }
-  convertTuple(out, prefixItems, items, context3);
+  convertTuple(out, prefixItems, items2, context3);
   if (Object.hasOwn(source, "contains")) {
     const minContains = source.minContains;
     const maxContains = source.maxContains;
@@ -18474,14 +19837,14 @@ function draft07Adapter(source, context3) {
   convertReference(out, reference, context3);
   return out;
 }
-function convertTuple(out, prefixItems, items, context3) {
+function convertTuple(out, prefixItems, items2, context3) {
   if (prefixItems === void 0) {
-    if (items !== void 0) assignProperty(out, "items", context3.schema(items, "items"));
+    if (items2 !== void 0) assignProperty(out, "items", context3.schema(items2, "items"));
     return;
   }
   assignProperty(out, "items", context3.schemaArray(prefixItems, "prefixItems", "items"));
-  if (items !== void 0) {
-    assignProperty(out, "additionalItems", context3.schema(items, "items", "additionalItems"));
+  if (items2 !== void 0) {
+    assignProperty(out, "additionalItems", context3.schema(items2, "items", "additionalItems"));
   }
 }
 function convertReference(out, reference, context3) {
@@ -18544,7 +19907,7 @@ function convertLegacyId(source, out, targetKey, dialect) {
 
 // ../../node_modules/effect/dist/internal/schema/toCodec.js
 function toCodecJson(schema2) {
-  return make26(toCodecJsonAST(schema2.ast), {
+  return make27(toCodecJsonAST(schema2.ast), {
     schema: schema2
   });
 }
@@ -18598,7 +19961,7 @@ function toCodecJsonASTStep(ast, recur2) {
       if (!isFunction(getLink)) {
         return replaceEncoding(ast, [unknownToJson]);
       }
-      const typeParameters = ast.typeParameters.map((tp) => make26(toEncoded(tp)));
+      const typeParameters = ast.typeParameters.map((tp) => make27(toEncoded(tp)));
       const link2 = getLink(typeParameters);
       return link2 === void 0 ? ast : replaceEncoding(ast, [mapLink(link2, recur2)]);
     }
@@ -18633,7 +19996,7 @@ function toCodecJsonASTStep(ast, recur2) {
   return ast;
 }
 function toCodecIso(schema2) {
-  return make26(toCodecIsoAST(toType(schema2.ast)));
+  return make27(toCodecIsoAST(toType(schema2.ast)));
 }
 var toCodecIsoAST = /* @__PURE__ */ memoize((ast) => {
   const out = toCodecIsoASTStep(ast, toCodecIsoAST);
@@ -18644,7 +20007,7 @@ function toCodecIsoASTStep(ast, recur2) {
     case "Declaration": {
       const getLink = ast.annotations?.toCodecIso ?? ast.annotations?.toCodec;
       if (isFunction(getLink)) {
-        const link2 = getLink(ast.typeParameters.map((tp) => make26(tp)));
+        const link2 = getLink(ast.typeParameters.map((tp) => make27(tp)));
         return replaceEncoding(ast, [mapLink(link2, recur2)]);
       }
       return ast;
@@ -18658,12 +20021,12 @@ function toCodecIsoASTStep(ast, recur2) {
   return ast;
 }
 function toCodecStringTree(schema2) {
-  return make26(toCodecStringTreeAST(schema2.ast), {
+  return make27(toCodecStringTreeAST(schema2.ast), {
     schema: schema2
   });
 }
 function toCodecArrayFromSingle(schema2) {
-  return make26(toCodecArrayFromSingleAST(schema2.ast));
+  return make27(toCodecArrayFromSingleAST(schema2.ast));
 }
 var toStringTreeReorder = /* @__PURE__ */ makeReorder((ast) => {
   switch (ast._tag) {
@@ -18681,7 +20044,7 @@ var toStringTreeReorder = /* @__PURE__ */ makeReorder((ast) => {
 function toCodecStringTreeASTStep(ast, recur2, onMissingAnnotation) {
   switch (ast._tag) {
     case "Declaration": {
-      const typeParameters = ast.typeParameters.map((tp) => make26(recur2(toEncoded(tp))));
+      const typeParameters = ast.typeParameters.map((tp) => make27(recur2(toEncoded(tp))));
       const getStringTreeLink = ast.annotations?.toCodecStringTree;
       if (isFunction(getStringTreeLink)) {
         const link3 = getStringTreeLink(typeParameters);
@@ -18750,7 +20113,7 @@ var toCodecArrayFromSingleAST = /* @__PURE__ */ applyToSelfOrLastLinkEncodingIde
   stopAt: isCodecArrayFromSingleLink
 });
 function toCodecGoJson(schema2) {
-  return make26(toCodecGoJsonAST(schema2.ast), {
+  return make27(toCodecGoJsonAST(schema2.ast), {
     schema: schema2
   });
 }
@@ -18793,14 +20156,14 @@ function acceptsNull(ast) {
     case "Unknown":
     case "Any":
     case "Declaration":
-      return is(make26(replaceContext(encoded2, void 0)))(null);
+      return is(make27(replaceContext(encoded2, void 0)))(null);
   }
   return false;
 }
 function orNull(ast, member) {
   return replaceContext(new Union([replaceContext(ast, void 0), member]), ast.context);
 }
-var nullTo = (decode5) => new Transformation(decode5, forbidden(() => "Go nil values are never encoded"));
+var nullTo = (decode6) => new Transformation(decode6, forbidden(() => "Go nil values are never encoded"));
 var nullAsMissing = /* @__PURE__ */ nullTo(/* @__PURE__ */ transformOptional(() => none2()));
 var nullAsEmptyArray = /* @__PURE__ */ nullTo(/* @__PURE__ */ transform(() => []));
 var nullAsEmptyRecord = /* @__PURE__ */ nullTo(/* @__PURE__ */ transform(() => ({})));
@@ -18836,29 +20199,29 @@ function formatDefinitionReference(key5) {
   return `#/$defs/${formatUriFragmentToken(key5)}`;
 }
 var jsonSchemaAnnotationExcludedKeys = /* @__PURE__ */ new Set([...annotationExcludedKeys, IDENTIFIER_FALLBACK_KEY, ...jsonSchemaAnnotationKeys]);
-function collectJsonSchemaAnnotations(annotations, options) {
-  if (annotations === void 0) return void 0;
+function collectJsonSchemaAnnotations(annotations2, options) {
+  if (annotations2 === void 0) return void 0;
   const out = {};
   for (const key5 of ["title", "description", "format", "contentEncoding", "contentMediaType"]) {
-    const value3 = annotations[key5];
+    const value3 = annotations2[key5];
     if (typeof value3 === "string") out[key5] = value3;
   }
   for (const key5 of ["readOnly", "writeOnly"]) {
-    const value3 = annotations[key5];
+    const value3 = annotations2[key5];
     if (typeof value3 === "boolean") out[key5] = value3;
   }
-  const expected = annotations.expected;
+  const expected = annotations2.expected;
   if (out.description === void 0 && options?.generateDescriptions === true && typeof expected === "string") {
     out.description = expected;
   }
-  const defaultValue = annotations.default;
+  const defaultValue = annotations2.default;
   if (isJson(defaultValue)) out.default = defaultValue;
-  const examples = annotations.examples;
+  const examples = annotations2.examples;
   if (Array.isArray(examples) && isJson(examples)) out.examples = examples;
-  const contentSchema = annotations.contentSchema;
+  const contentSchema = annotations2.contentSchema;
   if (isJson(contentSchema)) out.contentSchema = contentSchema;
   if (options?.includeAnnotationKey !== void 0) {
-    for (const [key5, value3] of Object.entries(annotations)) {
+    for (const [key5, value3] of Object.entries(annotations2)) {
       if (jsonSchemaAnnotationExcludedKeys.has(key5) || !options.includeAnnotationKey(key5)) {
         continue;
       }
@@ -19052,8 +20415,8 @@ function compileJsonSchema(representations, rootPaths, references, options) {
   }
   function compileAnnotatedMember(member, path, dependencies) {
     const schema2 = recur2(member.type, [...path, "type"], dependencies);
-    const annotations = collectJsonSchemaAnnotations(member.annotations, options);
-    return annotations === void 0 ? schema2 : registerPendingOneOf(appendJsonSchema(schema2, annotations));
+    const annotations2 = collectJsonSchemaAnnotations(member.annotations, options);
+    return annotations2 === void 0 ? schema2 : registerPendingOneOf(appendJsonSchema(schema2, annotations2));
   }
   function compileDefinition(key5, path) {
     if (!Object.hasOwn(references, key5)) {
@@ -19087,12 +20450,12 @@ function compileJsonSchema(representations, rootPaths, references, options) {
   }
   function getIdentifierFallback(representation) {
     if (representation._tag === "Reference") return void 0;
-    const annotations = representation.checks.length === 0 ? representation.annotations : representation.checks[representation.checks.length - 1].annotations;
-    return typeof annotations?.identifier !== "string" && typeof annotations?.[IDENTIFIER_FALLBACK_KEY] === "string" ? annotations[IDENTIFIER_FALLBACK_KEY] : void 0;
+    const annotations2 = representation.checks.length === 0 ? representation.annotations : representation.checks[representation.checks.length - 1].annotations;
+    return typeof annotations2?.identifier !== "string" && typeof annotations2?.[IDENTIFIER_FALLBACK_KEY] === "string" ? annotations2[IDENTIFIER_FALLBACK_KEY] : void 0;
   }
   function compileCheck(check2, type, path, dependencies) {
-    const annotations = check2.annotations;
-    const callback4 = annotations?.toJsonSchema;
+    const annotations2 = check2.annotations;
+    const callback4 = annotations2?.toJsonSchema;
     if (callback4 !== void 0) {
       const schemas3 = check2.representation?.schemas?.map((schema4, index2) => recur2(schema4, [...path, "representation", "schemas", index2], dependencies)) ?? [];
       const result4 = callback4({
@@ -19104,7 +20467,7 @@ function compileJsonSchema(representations, rootPaths, references, options) {
         dependencies.push(false);
       }
       const fragment = approximate ? result4[0] : result4;
-      const ordinary2 = collectJsonSchemaAnnotations(annotations, options);
+      const ordinary2 = collectJsonSchemaAnnotations(annotations2, options);
       const schema3 = ordinary2 === void 0 ? fragment : {
         ...fragment,
         ...ordinary2
@@ -19121,7 +20484,7 @@ function compileJsonSchema(representations, rootPaths, references, options) {
       return result4 === void 0 ? [] : [result4[0]];
     });
     if (schemas2.length === 0) return void 0;
-    const ordinary = collectJsonSchemaAnnotations(annotations, options);
+    const ordinary = collectJsonSchemaAnnotations(annotations2, options);
     const schema2 = {
       allOf: schemas2
     };
@@ -19445,8 +20808,8 @@ function compileJsonSchema(representations, rootPaths, references, options) {
       case "Reference": {
         compileDefinition(parameter.$ref, path);
         if (seenReferences.has(parameter.$ref)) return void 0;
-        const next = new Set(seenReferences).add(parameter.$ref);
-        return getParameterPatterns(references[parameter.$ref], ["references", parameter.$ref], next);
+        const next2 = new Set(seenReferences).add(parameter.$ref);
+        return getParameterPatterns(references[parameter.$ref], ["references", parameter.$ref], next2);
       }
       case "String": {
         if (parameter.checks.length === 0) return [];
@@ -19571,9 +20934,9 @@ function toJsonSchemaDocument(document, options) {
 var defaultReferencePolicy = ({
   identifier: identifier2
 }) => identifier2;
-function annotationsField(annotations) {
-  return annotations === void 0 ? void 0 : {
-    annotations
+function annotationsField(annotations2) {
+  return annotations2 === void 0 ? void 0 : {
+    annotations: annotations2
   };
 }
 function toRepresentation(ast, options) {
@@ -19624,11 +20987,11 @@ function toRepresentations(asts, options) {
   function annotateReference(ast, candidate, reference) {
     const fallback = candidate.fallback;
     if (fallback !== void 0) {
-      return resolveIdentifierFallback(ast) === fallback ? ast : annotate(ast, {
+      return resolveIdentifierFallback(ast) === fallback ? ast : annotate2(ast, {
         [IDENTIFIER_FALLBACK_KEY]: fallback
       });
     }
-    return reference === candidate.identifier ? ast : annotate(ast, {
+    return reference === candidate.identifier ? ast : annotate2(ast, {
       identifier: reference
     });
   }
@@ -19779,11 +21142,11 @@ function toRepresentations(asts, options) {
           _tag: ast._tag,
           elements: ast.elements.map((element) => {
             const projected = getLastEncoding(element);
-            const annotations = projected.context?.annotations;
+            const annotations2 = projected.context?.annotations;
             return {
               isOptional: isOptional(projected),
               type: recur2(element),
-              ...annotationsField(annotations)
+              ...annotationsField(annotations2)
             };
           }),
           rest: ast.rest.map(recur2),
@@ -19794,13 +21157,13 @@ function toRepresentations(asts, options) {
           _tag: ast._tag,
           propertySignatures: ast.propertySignatures.map((property) => {
             const projected = getLastEncoding(property.type);
-            const annotations = projected.context?.annotations;
+            const annotations2 = projected.context?.annotations;
             return {
               name: property.name,
               type: recur2(property.type),
               isOptional: isOptional(projected),
               isMutable: isMutable(projected),
-              ...annotationsField(annotations)
+              ...annotationsField(annotations2)
             };
           }),
           indexSignatures: ast.indexSignatures.map((index2) => ({
@@ -19839,12 +21202,12 @@ function toRepresentations(asts, options) {
       ...fromAnnotations(check2.annotations, true)
     };
   }
-  function fromAnnotations(annotations, projectSchemas = false) {
-    if (annotations === void 0) return void 0;
+  function fromAnnotations(annotations2, projectSchemas = false) {
+    if (annotations2 === void 0) return void 0;
     const {
       representation,
       ...ordinary
-    } = annotations;
+    } = annotations2;
     const projected = projectSchemas && representation?.schemas !== void 0 ? {
       ...representation,
       schemas: representation.schemas.map((schema2) => recur2(toType(schema2)))
@@ -20153,16 +21516,16 @@ function rebuildFromStack(stack, newParent) {
 // ../../node_modules/effect/dist/internal/schema/toDifferJsonPatch.js
 function toDifferJsonPatch(schema2) {
   const serializer = toCodecJson(schema2);
-  const get11 = encodeSync(serializer);
-  const set7 = decodeSync(serializer);
+  const get12 = encodeSync(serializer);
+  const set8 = decodeSync(serializer);
   return {
     empty: [],
-    diff: (oldValue, newValue) => get4(get11(oldValue), get11(newValue)),
+    diff: (oldValue, newValue) => get4(get12(oldValue), get12(newValue)),
     combine: (first, second) => [...first, ...second],
     patch: (oldValue, patch) => {
-      const value3 = get11(oldValue);
+      const value3 = get12(oldValue);
       const patched = apply(patch, value3);
-      return Object.is(patched, value3) ? oldValue : set7(patched);
+      return Object.is(patched, value3) ? oldValue : set8(patched);
     }
   };
 }
@@ -20171,7 +21534,7 @@ function toDifferJsonPatch(schema2) {
 function toEncoderXml(codec, options) {
   const rootName = resolveIdentifier(codec.ast) ?? resolveTitle(codec.ast);
   const serialize = encodeEffect(toCodecStringTree(codec));
-  return (value3) => serialize(value3).pipe(map6((stringTree) => stringTreeToXml(stringTree, {
+  return (value3) => serialize(value3).pipe(map8((stringTree) => stringTreeToXml(stringTree, {
     rootName,
     ...options
   })));
@@ -20186,8 +21549,8 @@ function stringTreeToXml(value3, options) {
   const lines = [];
   recur2(rootName, value3, 0);
   return lines.join(pretty2 ? "\n" : "");
-  function push(depth, text3) {
-    lines.push(pretty2 ? indent.repeat(depth) + text3 : text3);
+  function push(depth, text4) {
+    lines.push(pretty2 ? indent.repeat(depth) + text4 : text4);
   }
   function recur2(tagName, node, depth, originalNameForMeta) {
     const {
@@ -20216,8 +21579,8 @@ function stringTreeToXml(value3, options) {
           push(depth, `</${safe}>`);
           return;
         }
-        const object = node;
-        const keys4 = Object.keys(object);
+        const object2 = node;
+        const keys4 = Object.keys(object2);
         if (sortKeys) keys4.sort();
         if (keys4.length === 0) {
           push(depth, `<${safe}${attrs}/>`);
@@ -20225,7 +21588,7 @@ function stringTreeToXml(value3, options) {
         }
         push(depth, `<${safe}${attrs}>`);
         for (const key5 of keys4) {
-          recur2(xml.parseTagName(key5).safe, object[key5], depth + 1, key5);
+          recur2(xml.parseTagName(key5).safe, object2[key5], depth + 1, key5);
         }
         push(depth, `</${safe}>`);
       } finally {
@@ -20399,20 +21762,20 @@ function declarationEquivalence(ast) {
       return (a, b) => a._tag === b._tag && (a._tag === "None" || value3(a.value, b.value));
     }
     case "effect/schema/Result": {
-      const [success, failure] = declarationTypeParameters(ast);
-      return (a, b) => a._tag === b._tag && (a._tag === "Success" ? success(a.success, b.success) : failure(a.failure, b.failure));
+      const [success, failure2] = declarationTypeParameters(ast);
+      return (a, b) => a._tag === b._tag && (a._tag === "Success" ? success(a.success, b.success) : failure2(a.failure, b.failure));
     }
     case "effect/schema/CauseReason": {
-      const [error, defect] = declarationTypeParameters(ast);
-      return causeReasonEquivalence(error, defect);
+      const [error4, defect] = declarationTypeParameters(ast);
+      return causeReasonEquivalence(error4, defect);
     }
     case "effect/schema/Cause": {
-      const [error, defect] = declarationTypeParameters(ast);
-      return causeEquivalence(error, defect);
+      const [error4, defect] = declarationTypeParameters(ast);
+      return causeEquivalence(error4, defect);
     }
     case "effect/schema/Exit": {
-      const [value3, error, defect] = declarationTypeParameters(ast);
-      const cause = causeEquivalence(error, defect);
+      const [value3, error4, defect] = declarationTypeParameters(ast);
+      const cause = causeEquivalence(error4, defect);
       return (a, b) => a._tag === b._tag && (a._tag === "Success" ? value3(a.value, b.value) : cause(a.cause, b.cause));
     }
     case "effect/schema/ReadonlyMap": {
@@ -20432,12 +21795,12 @@ function declarationEquivalence(ast) {
 function declarationTypeParameters(ast) {
   return ast.typeParameters.map(recur);
 }
-function causeReasonEquivalence(error, defect) {
+function causeReasonEquivalence(error4, defect) {
   return (a, b) => {
     if (a._tag !== b._tag) return false;
     switch (a._tag) {
       case "Fail":
-        return error(a.error, b.error);
+        return error4(a.error, b.error);
       case "Die":
         return defect(a.defect, b.defect);
       case "Interrupt":
@@ -20445,17 +21808,17 @@ function causeReasonEquivalence(error, defect) {
     }
   };
 }
-function causeEquivalence(error, defect) {
-  const reasons = Array_(causeReasonEquivalence(error, defect));
+function causeEquivalence(error4, defect) {
+  const reasons = Array_(causeReasonEquivalence(error4, defect));
   return (a, b) => reasons(a.reasons, b.reasons);
 }
 
 // ../../node_modules/effect/dist/internal/schema/toFormatter.js
-function causeReasonToFormatter(error, defect) {
+function causeReasonToFormatter(error4, defect) {
   return (reason) => {
     switch (reason._tag) {
       case "Fail":
-        return `Fail(${error(reason.error)})`;
+        return `Fail(${error4(reason.error)})`;
       case "Die":
         return `Die(${defect(reason.defect)})`;
       case "Interrupt":
@@ -20463,8 +21826,8 @@ function causeReasonToFormatter(error, defect) {
     }
   };
 }
-function causeToFormatter(error, defect) {
-  const causeReason = causeReasonToFormatter(error, defect);
+function causeToFormatter(error4, defect) {
+  const causeReason = causeReasonToFormatter(error4, defect);
   return (cause) => `Cause([${cause.reasons.map(causeReason).join(", ")}])`;
 }
 function toFormatter(ast, options) {
@@ -20513,10 +21876,10 @@ function toFormatter(ast, options) {
             });
           }
           case "effect/schema/Result": {
-            const [success, failure] = typeParameters;
+            const [success, failure2] = typeParameters;
             return match2({
               onSuccess: (value3) => `success(${success(value3)})`,
-              onFailure: (error) => `failure(${failure(error)})`
+              onFailure: (error4) => `failure(${failure2(error4)})`
             });
           }
           case "effect/schema/CauseReason":
@@ -20524,8 +21887,8 @@ function toFormatter(ast, options) {
           case "effect/schema/Cause":
             return causeToFormatter(typeParameters[0], typeParameters[1]);
           case "effect/schema/Exit": {
-            const [value3, error, defect] = typeParameters;
-            const cause = causeToFormatter(error, defect);
+            const [value3, error4, defect] = typeParameters;
+            const cause = causeToFormatter(error4, defect);
             return (exit3) => {
               switch (exit3._tag) {
                 case "Success":
@@ -20537,37 +21900,37 @@ function toFormatter(ast, options) {
           }
           case "effect/schema/ReadonlyMap": {
             const [key5, value3] = typeParameters;
-            return (map12) => {
-              const size9 = map12.size;
+            return (map14) => {
+              const size9 = map14.size;
               if (size9 === 0) return "ReadonlyMap(0) {}";
-              const entries3 = globalThis.Array.from(map12.entries()).map(([key_, value_]) => `${key5(key_)} => ${value3(value_)}`).sort();
+              const entries3 = globalThis.Array.from(map14.entries()).map(([key_, value_]) => `${key5(key_)} => ${value3(value_)}`).sort();
               return `ReadonlyMap(${size9}) { ${entries3.join(", ")} }`;
             };
           }
           case "effect/schema/HashMap": {
             const [key5, value3] = typeParameters;
-            return (map12) => {
-              const size9 = size5(map12);
+            return (map14) => {
+              const size9 = size5(map14);
               if (size9 === 0) return "HashMap(0) {}";
-              const entries3 = toEntries(map12).map(([key_, value_]) => `${key5(key_)} => ${value3(value_)}`).sort();
+              const entries3 = toEntries(map14).map(([key_, value_]) => `${key5(key_)} => ${value3(value_)}`).sort();
               return `HashMap(${size9}) { ${entries3.join(", ")} }`;
             };
           }
           case "effect/schema/ReadonlySet": {
             const [value3] = typeParameters;
-            return (set7) => {
-              const size9 = set7.size;
+            return (set8) => {
+              const size9 = set8.size;
               if (size9 === 0) return "ReadonlySet(0) {}";
-              const values2 = globalThis.Array.from(set7.values()).map((item) => `${value3(item)}`).sort();
+              const values2 = globalThis.Array.from(set8.values()).map((item) => `${value3(item)}`).sort();
               return `ReadonlySet(${size9}) { ${values2.join(", ")} }`;
             };
           }
           case "effect/schema/HashSet": {
             const [value3] = typeParameters;
-            return (set7) => {
-              const size9 = size7(set7);
+            return (set8) => {
+              const size9 = size7(set8);
               if (size9 === 0) return "HashSet(0) {}";
-              const values2 = globalThis.Array.from(set7).map((item) => `${value3(item)}`).sort();
+              const values2 = globalThis.Array.from(set8).map((item) => `${value3(item)}`).sort();
               return `HashSet(${size9}) { ${values2.join(", ")} }`;
             };
           }
@@ -20683,7 +22046,7 @@ var renameKeys = /* @__PURE__ */ dual(2, (self, mapping) => {
   return buildStruct(self, (k, v) => [Object.hasOwn(mapping, k) ? mapping[k] : k, v]);
 });
 var lambda = (f) => f;
-var map9 = /* @__PURE__ */ dual(2, (self, lambda2) => {
+var map11 = /* @__PURE__ */ dual(2, (self, lambda2) => {
   return buildStruct(self, (k, v) => [k, lambda2(v)]);
 });
 function hasPropertyKey(keys4, key5) {
@@ -20702,18 +22065,18 @@ function buildStruct(source, f) {
 }
 
 // ../../node_modules/effect/dist/Optic.js
-function makeIso(get11, set7) {
-  return make27(primitiveNode("Iso", get11, set7));
+function makeIso(get12, set8) {
+  return make28(primitiveNode("Iso", get12, set8));
 }
-function makeLens(get11, replace) {
-  return make27(primitiveNode("Lens", get11, replace));
+function makeLens(get12, replace) {
+  return make28(primitiveNode("Lens", get12, replace));
 }
-function primitiveNode(kind, get11, set7) {
+function primitiveNode(kind, get12, set8) {
   return [{
     _tag: "PrimitiveNode",
     kind,
-    get: get11,
-    set: set7
+    get: get12,
+    set: set8
   }];
 }
 var identityOperation = {
@@ -20778,8 +22141,8 @@ function compose2(a, b) {
   }
   return nodes;
 }
-function makeOptional(getResult, set7) {
-  return make27(primitiveNode("Optional", getResult, set7));
+function makeOptional(getResult, set8) {
+  return make28(primitiveNode("Optional", getResult, set8));
 }
 var OptionalImpl = class {
   /** @internal */
@@ -20798,13 +22161,13 @@ var OptionalImpl = class {
     return (s) => getOrElse3(flatMap2(this.getResult(s), (a) => this.replaceResult(f(a), s)), () => s);
   }
   compose(that) {
-    return make27(compose2(this.node, that.node));
+    return make28(compose2(this.node, that.node));
   }
   key(key5) {
-    return make27(compose2(this.node, [new PathNode([key5])]));
+    return make28(compose2(this.node, [new PathNode([key5])]));
   }
   optionalKey(key5) {
-    return make27(compose2(this.node, primitiveNode("Lens", (s) => s[key5], (a, s) => {
+    return make28(compose2(this.node, primitiveNode("Lens", (s) => s[key5], (a, s) => {
       const copy3 = cloneShallow(s);
       if (a === void 0) {
         if (Array.isArray(copy3) && (typeof key5 === "number" || typeof key5 === "string" && isCanonicalArrayIndex(key5))) {
@@ -20819,20 +22182,20 @@ var OptionalImpl = class {
     })));
   }
   check(...checks) {
-    return make27(compose2(this.node, [new CheckNode(checks)]));
+    return make28(compose2(this.node, [new CheckNode(checks)]));
   }
-  refine(refinement, annotations) {
-    return make27(compose2(this.node, [new CheckNode([makeFilterByGuard(refinement, annotations)])]));
+  refine(refinement, annotations2) {
+    return make28(compose2(this.node, [new CheckNode([makeFilterByGuard(refinement, annotations2)])]));
   }
   tag(tag2) {
     const err = fail2(new InvalidValue({
       expected: `${JSON.stringify(tag2)} tag`
     }));
-    return make27(compose2(this.node, primitiveNode("Prism", (s) => s._tag === tag2 ? succeed2(s) : err, identity)));
+    return make28(compose2(this.node, primitiveNode("Prism", (s) => s._tag === tag2 ? succeed2(s) : err, identity)));
   }
   at(key5, ..._rest) {
     const err = fail2(new Pointer([key5], new MissingKey(void 0)));
-    return make27(compose2(this.node, primitiveNode("Optional", (s) => Object.hasOwn(s, key5) ? succeed2(s[key5]) : err, (a, s) => {
+    return make28(compose2(this.node, primitiveNode("Optional", (s) => Object.hasOwn(s, key5) ? succeed2(s[key5]) : err, (a, s) => {
       if (Object.hasOwn(s, key5)) {
         const copy3 = cloneShallow(s);
         assignProperty(copy3, key5, a);
@@ -20902,10 +22265,10 @@ var OptionalImpl = class {
 var IsoImpl = class extends OptionalImpl {
   get;
   set;
-  constructor(node, get11, set7) {
-    super(node, (s) => succeed2(get11(s)), (a) => succeed2(set7(a)));
-    this.get = get11;
-    this.set = set7;
+  constructor(node, get12, set8) {
+    super(node, (s) => succeed2(get12(s)), (a) => succeed2(set8(a)));
+    this.get = get12;
+    this.set = set8;
   }
   replace(a, _) {
     return this.set(a);
@@ -20916,9 +22279,9 @@ var IsoImpl = class extends OptionalImpl {
 };
 var LensImpl = class extends OptionalImpl {
   get;
-  constructor(node, get11, replace) {
-    super(node, (s) => succeed2(get11(s)), (a, s) => succeed2(replace(a, s)));
-    this.get = get11;
+  constructor(node, get12, replace) {
+    super(node, (s) => succeed2(get12(s)), (a, s) => succeed2(replace(a, s)));
+    this.get = get12;
     this.replace = replace;
   }
   modify(f) {
@@ -20927,9 +22290,9 @@ var LensImpl = class extends OptionalImpl {
 };
 var PrismImpl = class extends OptionalImpl {
   set;
-  constructor(node, getResult, set7) {
-    super(node, getResult, (a, _) => succeed2(set7(a)));
-    this.set = set7;
+  constructor(node, getResult, set8) {
+    super(node, getResult, (a, _) => succeed2(set8(a)));
+    this.set = set8;
   }
   replace(a, _) {
     return this.set(a);
@@ -20938,7 +22301,7 @@ var PrismImpl = class extends OptionalImpl {
     return (s) => getOrElse3(map2(this.getResult(s), (a) => this.set(f(a))), () => s);
   }
 };
-function make27(node) {
+function make28(node) {
   let op = node[0] ?? identityOperation;
   if (node.length > 1) {
     const kind = node.reduce((kind2, step) => composeKind(kind2, step.kind), "Iso");
@@ -21042,7 +22405,7 @@ function composeKind(a, b) {
   if (b === "Iso" || a === b) return a;
   return "Optional";
 }
-var identityIso = /* @__PURE__ */ make27([]);
+var identityIso = /* @__PURE__ */ make28([]);
 function id() {
   return identityIso;
 }
@@ -21066,7 +22429,7 @@ function isSchemaError(u) {
 }
 
 // ../../node_modules/effect/dist/Bytes.js
-var concat2 = (chunks2) => {
+var concat3 = (chunks2) => {
   let length2 = 0;
   for (let i = 0; i < chunks2.length; i++) {
     length2 += chunks2[i].length;
@@ -21079,7 +22442,7 @@ var concat2 = (chunks2) => {
   }
   return out;
 };
-var Equivalence7 = /* @__PURE__ */ make3((self, that) => {
+var Equivalence8 = /* @__PURE__ */ make3((self, that) => {
   if (self.length !== that.length) {
     return false;
   }
@@ -21092,13 +22455,13 @@ var Equivalence7 = /* @__PURE__ */ make3((self, that) => {
 });
 
 // ../../node_modules/effect/dist/net/NetAddress.js
-var TypeId31 = "~effect/net/NetAddress";
+var TypeId33 = "~effect/net/NetAddress";
 var ipv4Value = (self) => self.value;
 var ipv6Words = (self) => self;
 var getMacBytes = (self) => self.bytes;
 var NetAddressError = class extends (/* @__PURE__ */ TaggedError2("NetAddressError")) {
 };
-var isAddress = (u) => hasProperty2(u, TypeId31);
+var isAddress = (u) => hasProperty2(u, TypeId33);
 var isIpv4Address = (u) => isAddress(u) && u._tag === "Ipv4Address";
 var isIpv6Address = (u) => isAddress(u) && u._tag === "Ipv6Address";
 var isIpAddress = (u) => isIpv4Address(u) || isIpv6Address(u);
@@ -21112,7 +22475,7 @@ var isSocketAddress = (u) => isInetAddress(u) || isUnixPathAddress(u);
 var Ipv4Proto = {
   ...BaseProto,
   _tag: "Ipv4Address",
-  [TypeId31]: TypeId31,
+  [TypeId33]: TypeId33,
   [symbol2](that) {
     return isIpv4Address(that) && ipv4Value(this) === ipv4Value(that);
   },
@@ -21129,7 +22492,7 @@ var Ipv4Proto = {
 var Ipv6Proto = {
   ...BaseProto,
   _tag: "Ipv6Address",
-  [TypeId31]: TypeId31,
+  [TypeId33]: TypeId33,
   [symbol2](that) {
     if (!isIpv6Address(that)) return false;
     const self = ipv6Words(this);
@@ -21153,9 +22516,9 @@ var Ipv6Proto = {
 var MacProto = {
   ...BaseProto,
   _tag: "MacAddress",
-  [TypeId31]: TypeId31,
+  [TypeId33]: TypeId33,
   [symbol2](that) {
-    return isMacAddress(that) && Equivalence7(getMacBytes(this), getMacBytes(that));
+    return isMacAddress(that) && Equivalence8(getMacBytes(this), getMacBytes(that));
   },
   [symbol]() {
     return combine2(macHashSeed, array(getMacBytes(this)));
@@ -21195,10 +22558,10 @@ var addressError = (input, message) => fail2(new NetAddressError({
   input,
   message
 }));
-var allIntegersInRange = (values2, max5) => {
+var allIntegersInRange = (values2, max7) => {
   for (let i = 0; i < values2.length; i++) {
     const n = values2[i];
-    if (!Number.isInteger(n) || n < 0 || n > max5) return false;
+    if (!Number.isInteger(n) || n < 0 || n > max7) return false;
   }
   return true;
 };
@@ -21264,9 +22627,9 @@ var parseIpv6Segments = (input) => {
   if (halves.length === 1 ? explicit !== 8 : explicit >= 8) {
     return addressError(input, halves.length === 1 ? "expected eight segments" : "compression must replace at least one segment");
   }
-  const parse4 = (part) => /^[0-9a-fA-F]{1,4}$/.test(part) ? Number.parseInt(part, 16) : void 0;
-  const parsedHead = head3.map(parse4);
-  const parsedTail = tail.map(parse4);
+  const parse5 = (part) => /^[0-9a-fA-F]{1,4}$/.test(part) ? Number.parseInt(part, 16) : void 0;
+  const parsedHead = head3.map(parse5);
+  const parsedTail = tail.map(parse5);
   if (parsedHead.some((part) => part === void 0) || parsedTail.some((part) => part === void 0)) {
     return addressError(input, "segments must contain one through four hexadecimal digits");
   }
@@ -21398,7 +22761,7 @@ var isIpv4Mapped = (self) => {
 var InetV4Proto = {
   ...BaseProto,
   _tag: "InetAddressV4",
-  [TypeId31]: TypeId31,
+  [TypeId33]: TypeId33,
   [symbol2](that) {
     return isInetAddressV4(that) && this.port === that.port && equals(this.address, that.address);
   },
@@ -21415,7 +22778,7 @@ var InetV4Proto = {
 var InetV6Proto = {
   ...BaseProto,
   _tag: "InetAddressV6",
-  [TypeId31]: TypeId31,
+  [TypeId33]: TypeId33,
   [symbol2](that) {
     return isInetAddressV6(that) && this.port === that.port && this.scopeId === that.scopeId && equals(this.address, that.address);
   },
@@ -21508,7 +22871,7 @@ var formatInet = (self) => {
 var UnixPathProto = {
   ...BaseProto,
   _tag: "UnixPathAddress",
-  [TypeId31]: TypeId31,
+  [TypeId33]: TypeId33,
   [symbol2](that) {
     return isUnixPathAddress(that) && this.path === that.path;
   },
@@ -21529,7 +22892,7 @@ var unixPathAddress = (path) => {
 };
 
 // ../../node_modules/effect/dist/net/Host.js
-var TypeId32 = "~effect/net/Host";
+var TypeId34 = "~effect/net/Host";
 var hostError = (input, message) => fail2(new NetAddressError({
   input,
   message
@@ -21566,12 +22929,12 @@ var toAsciiDomainName = (input) => {
   }
 };
 var isDomainName = (u) => typeof u === "string" && /^[a-z0-9_.-]+$/.test(u) && validateDomainName(u) === void 0;
-var isHostPort = (u) => hasProperty2(u, TypeId32);
+var isHostPort = (u) => hasProperty2(u, TypeId34);
 var domainNameFromString = (input) => {
   const name = toAsciiDomainName(input);
   if (name === void 0) return hostError(input, "invalid domain name");
-  const error = validateDomainName(name);
-  return error === void 0 ? succeed2(name) : hostError(input, error);
+  const error4 = validateDomainName(name);
+  return error4 === void 0 ? succeed2(name) : hostError(input, error4);
 };
 var hostFromString = (input) => {
   if (input.includes("%")) return scopedIpv6LiteralFromString(input);
@@ -21586,7 +22949,7 @@ var formatHost2 = (self) => typeof self === "string" ? self : formatIp(self);
 var HostPortProto = {
   ...BaseProto,
   _tag: "HostPort",
-  [TypeId32]: TypeId32,
+  [TypeId34]: TypeId34,
   [symbol2](that) {
     return isHostPort(that) && this.port === that.port && equals(this.host, that.host);
   },
@@ -21753,15 +23116,15 @@ var quote = (value3) => {
   return out + '"';
 };
 var nameSpecials = [34, 36, 40, 41, 59, 64];
-var formatName = (text3) => {
-  const bytes2 = encoder4.encode(text3);
+var formatName = (text4) => {
+  const bytes2 = encoder4.encode(text4);
   let out = "";
   for (let i = 0; i < bytes2.length; i++) {
     const byte = bytes2[i];
     if (byte === 92) {
-      const next = bytes2[i + 1];
-      if (next === 46 || next === 92) {
-        out += `\\${String.fromCharCode(next)}`;
+      const next2 = bytes2[i + 1];
+      if (next2 === 46 || next2 === 92) {
+        out += `\\${String.fromCharCode(next2)}`;
         i++;
       } else {
         out += "\\\\";
@@ -21803,14 +23166,14 @@ var formatRecord = (self) => {
 };
 
 // ../../node_modules/effect/dist/net/IpInterface.js
-var TypeId33 = "~effect/net/IpInterface";
+var TypeId35 = "~effect/net/IpInterface";
 var isIpv4Interface = (u) => isIpInterface(u) && isIpv4Address(u.address);
 var isIpv6Interface = (u) => isIpInterface(u) && isIpv6Address(u.address);
-var isIpInterface = (u) => hasProperty2(u, TypeId33);
+var isIpInterface = (u) => hasProperty2(u, TypeId35);
 var IpInterfaceProto = {
   ...BaseProto,
   _tag: "IpInterface",
-  [TypeId33]: TypeId33,
+  [TypeId35]: TypeId35,
   [symbol2](that) {
     return isIpInterface(that) && this.prefixLength === that.prefixLength && equals(this.address, that.address);
   },
@@ -21828,10 +23191,10 @@ var interfaceError = (input, message) => fail2(new NetAddressError({
   input,
   message
 }));
-var make28 = (address, prefixLength) => {
-  const max5 = width(address);
-  if (!Number.isInteger(prefixLength) || prefixLength < 0 || prefixLength > max5) {
-    return interfaceError(address, `prefix length must be an integer from 0 through ${max5}`);
+var make29 = (address, prefixLength) => {
+  const max7 = width(address);
+  if (!Number.isInteger(prefixLength) || prefixLength < 0 || prefixLength > max7) {
+    return interfaceError(address, `prefix length must be an integer from 0 through ${max7}`);
   }
   const self = Object.assign(Object.create(IpInterfaceProto), {
     address,
@@ -21859,20 +23222,20 @@ var parseAddressWithPrefix = (input, options) => {
     prefixLength: Number(prefix)
   });
 };
-var ipv4FromString2 = (input, options) => flatMap2(parseAddressWithPrefix(input, options), (parts2) => flatMap2(ipv4FromString(parts2.address), (address) => make28(address, parts2.prefixLength ?? width(address))));
-var ipv6FromString2 = (input, options) => flatMap2(parseAddressWithPrefix(input, options), (parts2) => flatMap2(ipv6FromString(parts2.address), (address) => make28(address, parts2.prefixLength ?? width(address))));
-var fromString3 = (input, options) => flatMap2(parseAddressWithPrefix(input, options), (parts2) => flatMap2(ipFromString(parts2.address), (address) => make28(address, parts2.prefixLength ?? width(address))));
+var ipv4FromString2 = (input, options) => flatMap2(parseAddressWithPrefix(input, options), (parts2) => flatMap2(ipv4FromString(parts2.address), (address) => make29(address, parts2.prefixLength ?? width(address))));
+var ipv6FromString2 = (input, options) => flatMap2(parseAddressWithPrefix(input, options), (parts2) => flatMap2(ipv6FromString(parts2.address), (address) => make29(address, parts2.prefixLength ?? width(address))));
+var fromString3 = (input, options) => flatMap2(parseAddressWithPrefix(input, options), (parts2) => flatMap2(ipFromString(parts2.address), (address) => make29(address, parts2.prefixLength ?? width(address))));
 var format5 = (self) => `${formatIp(self.address)}/${self.prefixLength}`;
 
 // ../../node_modules/effect/dist/net/IpNetwork.js
-var TypeId34 = "~effect/net/IpNetwork";
+var TypeId36 = "~effect/net/IpNetwork";
 var isIpv4Network = (u) => isIpNetwork(u) && isIpv4Address(u.address);
 var isIpv6Network = (u) => isIpNetwork(u) && isIpv6Address(u.address);
-var isIpNetwork = (u) => hasProperty2(u, TypeId34);
+var isIpNetwork = (u) => hasProperty2(u, TypeId36);
 var IpNetworkProto = {
   ...BaseProto,
   _tag: "IpNetwork",
-  [TypeId34]: TypeId34,
+  [TypeId36]: TypeId36,
   [symbol2](that) {
     return isIpNetwork(that) && this.prefixLength === that.prefixLength && equals(this.address, that.address);
   },
@@ -21903,8 +23266,8 @@ var maskBytes = (bytes2, prefixLength) => {
     return 0;
   });
 };
-var make29 = (address, prefixLength) => {
-  return flatMap2(make28(address, prefixLength), (value3) => {
+var make30 = (address, prefixLength) => {
+  return flatMap2(make29(address, prefixLength), (value3) => {
     const bytes2 = toBytes11(address);
     const masked = maskBytes(bytes2, prefixLength);
     if (bytes2.some((byte, index2) => byte !== masked[index2])) {
@@ -21919,32 +23282,32 @@ var make29 = (address, prefixLength) => {
 var ipv4FromString3 = (input) => {
   return flatMap2(ipv4FromString2(input, {
     prefix: "required"
-  }), (value3) => make29(value3.address, value3.prefixLength));
+  }), (value3) => make30(value3.address, value3.prefixLength));
 };
 var ipv6FromString3 = (input) => {
   return flatMap2(ipv6FromString2(input, {
     prefix: "required"
-  }), (value3) => make29(value3.address, value3.prefixLength));
+  }), (value3) => make30(value3.address, value3.prefixLength));
 };
 var fromString4 = (input) => {
   return flatMap2(fromString3(input, {
     prefix: "required"
-  }), (value3) => make29(value3.address, value3.prefixLength));
+  }), (value3) => make30(value3.address, value3.prefixLength));
 };
 var format6 = (self) => `${formatIp(self.address)}/${self.prefixLength}`;
 
 // ../../node_modules/effect/dist/Rational.js
-var TypeId35 = "~effect/Rational";
+var TypeId37 = "~effect/Rational";
 var bigint06 = /* @__PURE__ */ BigInt(0);
 var bigint14 = /* @__PURE__ */ BigInt(1);
 var FRACTION_REGEXP = /^([+-]?\d+)(?:\/([+-]?\d+))?$/;
 var RationalProto = {
-  [TypeId35]: TypeId35,
+  [TypeId37]: TypeId37,
   [symbol]() {
     return combine2(hash(this.numerator), hash(this.denominator));
   },
   [symbol2](that) {
-    return isRational(that) && Equivalence8(this, that);
+    return isRational(that) && Equivalence9(this, that);
   },
   toString() {
     return `Rational(${format7(this)})`;
@@ -21977,8 +23340,8 @@ var reduce6 = (numerator, denominator) => {
   const divisor = gcd(numerator, denominator);
   return canonical(numerator / divisor, denominator / divisor);
 };
-var isRational = (u) => hasProperty2(u, TypeId35);
-var make30 = (numerator, denominator) => denominator === bigint06 ? none2() : some2(reduce6(numerator, denominator));
+var isRational = (u) => hasProperty2(u, TypeId37);
+var make31 = (numerator, denominator) => denominator === bigint06 ? none2() : some2(reduce6(numerator, denominator));
 var makeUnsafe8 = (numerator, denominator) => {
   if (denominator === bigint06) {
     throw new RangeError("Denominator must be non-zero");
@@ -21990,13 +23353,13 @@ var fromString5 = (s) => {
   if (match8 === null) {
     return none2();
   }
-  return make30(BigInt(match8[1]), match8[2] === void 0 ? bigint14 : BigInt(match8[2]));
+  return make31(BigInt(match8[1]), match8[2] === void 0 ? bigint14 : BigInt(match8[2]));
 };
-var Equivalence8 = /* @__PURE__ */ make3((self, that) => self.numerator === that.numerator && self.denominator === that.denominator);
+var Equivalence9 = /* @__PURE__ */ make3((self, that) => self.numerator === that.numerator && self.denominator === that.denominator);
 var format7 = (n) => `${n.numerator}/${n.denominator}`;
 
 // ../../node_modules/effect/dist/SemVer.js
-var TypeId36 = "~effect/SemVer";
+var TypeId38 = "~effect/SemVer";
 var SemVerErrorTypeId = "~effect/SemVer/SemVerError";
 var SemVerError = class extends (/* @__PURE__ */ TaggedError2("SemVerError")) {
   [SemVerErrorTypeId] = SemVerErrorTypeId;
@@ -22009,13 +23372,13 @@ var invalid4 = (message) => {
 };
 var attempt = (evaluate2) => try_({
   try: evaluate2,
-  catch: (error) => {
-    if (!isSemVerError(error)) throw error;
-    return error;
+  catch: (error4) => {
+    if (!isSemVerError(error4)) throw error4;
+    return error4;
   }
 });
-var tryParse = (label, input, parse4) => mapError(attempt(() => parse4(input)), (error) => new SemVerError({
-  message: `Invalid ${label} ${JSON.stringify(input)}: ${error.message}`,
+var tryParse = (label, input, parse5) => mapError(attempt(() => parse5(input)), (error4) => new SemVerError({
+  message: `Invalid ${label} ${JSON.stringify(input)}: ${error4.message}`,
   input
 }));
 var numericPattern = /^(?:0|[1-9]\d*)$/;
@@ -22047,9 +23410,9 @@ var buildIdentifier = (identifier2) => {
   return identifier2;
 };
 var SemVerProto = {
-  [TypeId36]: TypeId36,
+  [TypeId38]: TypeId38,
   [symbol2](that) {
-    return isSemVer(that) && Equivalence9(this, that);
+    return isSemVer(that) && Equivalence10(this, that);
   },
   [symbol]() {
     return string(format8(this));
@@ -22079,8 +23442,8 @@ var unchecked = (major, minor, patch, prerelease, build2) => {
   self.build = build2;
   return self;
 };
-var isSemVer = (u) => hasProperty2(u, TypeId36);
-var make31 = (components) => unchecked(checkComponent(components.major, "major"), checkComponent(components.minor, "minor"), checkComponent(components.patch, "patch"), components.prerelease?.map(prereleaseIdentifier) ?? [], components.build?.map(buildIdentifier) ?? []);
+var isSemVer = (u) => hasProperty2(u, TypeId38);
+var make32 = (components) => unchecked(checkComponent(components.major, "major"), checkComponent(components.minor, "minor"), checkComponent(components.patch, "patch"), components.prerelease?.map(prereleaseIdentifier) ?? [], components.build?.map(buildIdentifier) ?? []);
 var parseOrThrow = (input) => {
   let rest = input;
   let build2 = [];
@@ -22099,7 +23462,7 @@ var parseOrThrow = (input) => {
   if (core.length !== 3) return invalid4("expected MAJOR.MINOR.PATCH");
   return unchecked(parseComponent(core[0], "major"), parseComponent(core[1], "minor"), parseComponent(core[2], "patch"), prerelease, build2);
 };
-var parse2 = (input) => tryParse("SemVer", input, parseOrThrow);
+var parse3 = (input) => tryParse("SemVer", input, parseOrThrow);
 var format8 = (self) => {
   let out = `${self.major}.${self.minor}.${self.patch}`;
   if (self.prerelease.length > 0) out += `-${self.prerelease.join(".")}`;
@@ -22107,12 +23470,12 @@ var format8 = (self) => {
   return out;
 };
 var identifiersEqual = /* @__PURE__ */ Array_(/* @__PURE__ */ strictEqual());
-var Equivalence9 = /* @__PURE__ */ make3((self, that) => self.major === that.major && self.minor === that.minor && self.patch === that.patch && identifiersEqual(self.prerelease, that.prerelease) && identifiersEqual(self.build, that.build));
+var Equivalence10 = /* @__PURE__ */ make3((self, that) => self.major === that.major && self.minor === that.minor && self.patch === that.patch && identifiersEqual(self.prerelease, that.prerelease) && identifiersEqual(self.build, that.build));
 
 // ../../node_modules/effect/dist/SemVerRange.js
-var TypeId37 = "~effect/SemVerRange";
+var TypeId39 = "~effect/SemVerRange";
 var SemVerRangeProto = {
-  [TypeId37]: TypeId37,
+  [TypeId39]: TypeId39,
   [symbol2](that) {
     return isSemVerRange(that) && format9(this) === format9(that);
   },
@@ -22135,7 +23498,7 @@ var SemVerRangeProto = {
     return pipeArguments(this, arguments);
   }
 };
-var isSemVerRange = (u) => hasProperty2(u, TypeId37);
+var isSemVerRange = (u) => hasProperty2(u, TypeId39);
 var wildcard = {
   components: [],
   prerelease: []
@@ -22202,8 +23565,8 @@ var parseOrThrow2 = (input) => {
   if (input.trim().length === 0) return any2;
   return makeRange(input.split("||").map(parseComparatorSet));
 };
-var parse3 = (input) => tryParse("SemVer range", input, parseOrThrow2);
-var parseUnsafe = (input) => getOrThrow2(parse3(input));
+var parse4 = (input) => tryParse("SemVer range", input, parseOrThrow2);
+var parseUnsafe = (input) => getOrThrow2(parse4(input));
 var any2 = /* @__PURE__ */ makeRange([[{
   _tag: "Comparator",
   operator: "=",
@@ -22215,30 +23578,30 @@ var formatPartial = (self) => {
   return self.prerelease.length === 0 ? core : `${core}-${self.prerelease.join(".")}`;
 };
 var formatComparator = (self) => self._tag === "Hyphen" ? `${formatPartial(self.from)} - ${formatPartial(self.to)}` : `${self.operator === "=" ? "" : self.operator}${formatPartial(self.version)}`;
-var format9 = (self) => self.sets.map((set7) => set7.map(formatComparator).join(" ")).join(" || ");
+var format9 = (self) => self.sets.map((set8) => set8.map(formatComparator).join(" ")).join(" || ");
 
 // ../../node_modules/effect/dist/Schema.js
-var TypeId38 = TypeId30;
+var TypeId40 = TypeId32;
 function declareConstructor() {
-  return (typeParameters, run4, annotations) => {
-    return make32(new Declaration(typeParameters.map(getAST), (typeParameters2) => run4(typeParameters2.map((ast) => make32(ast))), annotations));
+  return (typeParameters, run4, annotations2) => {
+    return make33(new Declaration(typeParameters.map(getAST), (typeParameters2) => run4(typeParameters2.map((ast) => make33(ast))), annotations2));
   };
 }
-function declare(is3, annotations) {
-  return declareConstructor()([], () => (input, ast, options) => is3(input) ? succeed7(input) : fail5(new InvalidType(ast, input, options)), annotations);
+function declare(is3, annotations2) {
+  return declareConstructor()([], () => (input, ast, options) => is3(input) ? succeed7(input) : fail7(new InvalidType(ast, input, options)), annotations2);
 }
 function revealBottom(bottom) {
   return bottom;
 }
-function annotate2(annotations) {
-  return (self) => self.annotate(annotations);
+function annotate3(annotations2) {
+  return (self) => self.annotate(annotations2);
 }
-function annotateEncoded(annotations) {
-  return (self) => flip4(flip4(self).annotate(annotations));
+function annotateEncoded(annotations2) {
+  return (self) => flip4(flip4(self).annotate(annotations2));
 }
-function annotateKey2(annotations) {
+function annotateKey2(annotations2) {
   return (self) => {
-    return self.rebuild(annotateKey(self.ast, annotations));
+    return self.rebuild(annotateKey(self.ast, annotations2));
   };
 }
 function revealCodec(codec) {
@@ -22280,7 +23643,7 @@ function fromIssueEffect(self) {
   if (effectIsExit(self)) {
     return fromIssueExit(self);
   }
-  return catchCause3(self, (cause) => failCauseSync2(() => map5(cause, (issue) => new SchemaError(issue))));
+  return catchCause3(self, (cause) => failCauseSync3(() => map5(cause, (issue) => new SchemaError(issue))));
 }
 function fromIssueExit(exit3) {
   return isSuccess4(exit3) ? exit3 : failCause2(map5(exit3.cause, (issue) => new SchemaError(issue)));
@@ -22399,29 +23762,29 @@ function encodeUnknownSync2(schema2, options) {
   };
 }
 var encodeSync2 = encodeUnknownSync2;
-var make32 = make26;
+var make33 = make27;
 function isSchema(u) {
-  return hasProperty2(u, TypeId38) && u[TypeId38] === TypeId38;
+  return hasProperty2(u, TypeId40) && u[TypeId40] === TypeId40;
 }
-var optionalKey2 = /* @__PURE__ */ lambda((schema2) => make32(optionalKey(schema2.ast), {
+var optionalKey2 = /* @__PURE__ */ lambda((schema2) => make33(optionalKey(schema2.ast), {
   schema: schema2
 }));
 var requiredKey = /* @__PURE__ */ lambda((self) => self.schema);
 var optional2 = /* @__PURE__ */ lambda((self) => {
   const schema2 = UndefinedOr(self);
-  return make32(optional(self.ast), {
+  return make33(optional(self.ast), {
     schema: schema2
   });
 });
 var required = /* @__PURE__ */ lambda((self) => self.schema.members[0]);
-var mutableKey2 = /* @__PURE__ */ lambda((schema2) => make32(mutableKey(schema2.ast), {
+var mutableKey2 = /* @__PURE__ */ lambda((schema2) => make33(mutableKey(schema2.ast), {
   schema: schema2
 }));
 var readonlyKey = /* @__PURE__ */ lambda((self) => self.schema);
-var toType2 = /* @__PURE__ */ lambda((schema2) => make32(toType(schema2.ast), {
+var toType2 = /* @__PURE__ */ lambda((schema2) => make33(toType(schema2.ast), {
   schema: schema2
 }));
-var toEncoded2 = /* @__PURE__ */ lambda((schema2) => make32(toEncoded(schema2.ast), {
+var toEncoded2 = /* @__PURE__ */ lambda((schema2) => make33(toEncoded(schema2.ast), {
   schema: schema2
 }));
 var FlipTypeId = "~effect/Schema/flip";
@@ -22432,13 +23795,13 @@ function flip4(schema2) {
   if (isFlip$(schema2)) {
     return schema2.schema.rebuild(flip3(schema2.ast));
   }
-  return make32(flip3(schema2.ast), {
+  return make33(flip3(schema2.ast), {
     [FlipTypeId]: FlipTypeId,
     schema: schema2
   });
 }
 function Literal2(literal) {
-  const out = make32(new Literal(literal), {
+  const out = make33(new Literal(literal), {
     literal,
     transform(to) {
       return out.pipe(decodeTo2(Literal2(to), {
@@ -22453,38 +23816,38 @@ function templateLiteralParts(parts2) {
   return parts2.map((part) => isSchema(part) ? part.ast : new Literal(part));
 }
 function TemplateLiteral2(parts2) {
-  return make32(new TemplateLiteral(templateLiteralParts(parts2)), {
+  return make33(new TemplateLiteral(templateLiteralParts(parts2)), {
     parts: parts2
   });
 }
 function TemplateLiteralParser(parts2) {
-  return make32(templateLiteralParser(templateLiteralParts(parts2)), {
+  return make33(templateLiteralParser(templateLiteralParts(parts2)), {
     parts: parts2
   });
 }
 function Enum2(enums) {
-  return make32(new Enum(Object.keys(enums).filter((key5) => typeof enums[enums[key5]] !== "number").map((key5) => [key5, enums[key5]])), {
+  return make33(new Enum(Object.keys(enums).filter((key5) => typeof enums[enums[key5]] !== "number").map((key5) => [key5, enums[key5]])), {
     enums
   });
 }
-var Never2 = /* @__PURE__ */ make32(never3);
-var Any2 = /* @__PURE__ */ make32(any);
-var Unknown2 = /* @__PURE__ */ make32(unknown);
-var Null2 = /* @__PURE__ */ make32(null_);
-var Undefined2 = /* @__PURE__ */ make32(undefined_3);
-var String6 = /* @__PURE__ */ make32(string2);
+var Never2 = /* @__PURE__ */ make33(never3);
+var Any2 = /* @__PURE__ */ make33(any);
+var Unknown2 = /* @__PURE__ */ make33(unknown);
+var Null2 = /* @__PURE__ */ make33(null_);
+var Undefined2 = /* @__PURE__ */ make33(undefined_3);
+var String6 = /* @__PURE__ */ make33(string2);
 var StringForLiteralAutocomplete = String6;
-var Number6 = /* @__PURE__ */ make32(number2);
-var Boolean3 = /* @__PURE__ */ make32(boolean);
-var Symbol3 = /* @__PURE__ */ make32(symbol3);
-var BigInt6 = /* @__PURE__ */ make32(bigInt);
-var Void2 = /* @__PURE__ */ make32(void_5);
-var ObjectKeyword2 = /* @__PURE__ */ make32(objectKeyword);
+var Number6 = /* @__PURE__ */ make33(number2);
+var Boolean3 = /* @__PURE__ */ make33(boolean);
+var Symbol3 = /* @__PURE__ */ make33(symbol3);
+var BigInt6 = /* @__PURE__ */ make33(bigInt);
+var Void2 = /* @__PURE__ */ make33(void_5);
+var ObjectKeyword2 = /* @__PURE__ */ make33(objectKeyword);
 function UniqueSymbol2(symbol6) {
-  return make32(new UniqueSymbol(symbol6));
+  return make33(new UniqueSymbol(symbol6));
 }
 function makeStruct(ast, fields) {
-  return make32(ast, {
+  return make33(ast, {
     fields,
     mapFields(f, options) {
       const fields2 = f(this.fields);
@@ -22528,7 +23891,7 @@ function encodeKeys(mapping) {
 }
 function extendTo(fields, derive) {
   return (self) => {
-    const f = map9(self.fields, toType2);
+    const f = map11(self.fields, toType2);
     const to = Struct({
       ...f,
       ...fields
@@ -22561,19 +23924,19 @@ function extendTo(fields, derive) {
   };
 }
 function Record(key5, value3) {
-  return make32(record(key5.ast, value3.ast), {
+  return make33(record(key5.ast, value3.ast), {
     key: key5,
     value: value3
   });
 }
 function StructWithRest(schema2, records) {
-  return make32(structWithRest(schema2.ast, records.map(getAST)), {
+  return make33(structWithRest(schema2.ast, records.map(getAST)), {
     schema: schema2,
     records
   });
 }
 function makeTuple(ast, elements) {
-  return make32(ast, {
+  return make33(ast, {
     elements,
     mapElements(f, options) {
       const elements2 = f(this.elements);
@@ -22585,12 +23948,12 @@ function Tuple2(elements) {
   return makeTuple(tuple(elements), elements);
 }
 function TupleWithRest(schema2, rest) {
-  return make32(tupleWithRest(schema2.ast, rest.map(getAST)), {
+  return make33(tupleWithRest(schema2.ast, rest.map(getAST)), {
     schema: schema2,
     rest
   });
 }
-var ArraySchema = /* @__PURE__ */ lambda((schema2) => make32(new Arrays(false, [], [schema2.ast]), {
+var ArraySchema = /* @__PURE__ */ lambda((schema2) => make33(new Arrays(false, [], [schema2.ast]), {
   value: schema2
 }));
 function withArrayLengthConstraints(self, minimum, maximum) {
@@ -22601,7 +23964,7 @@ function withArrayLengthConstraints(self, minimum, maximum) {
   if (maximum !== void 0) return self.check(isMaxLength(maximum));
   return self;
 }
-var NonEmptyArray = /* @__PURE__ */ lambda((schema2) => make32(new Arrays(false, [schema2.ast], [schema2.ast]), {
+var NonEmptyArray = /* @__PURE__ */ lambda((schema2) => make33(new Arrays(false, [schema2.ast], [schema2.ast]), {
   value: schema2
 }));
 function ArrayEnsure(schema2) {
@@ -22611,7 +23974,7 @@ function ArrayEnsure(schema2) {
     decode: (value3) => [value3],
     encode: ([value3]) => value3
   }))(schema2);
-  return make32(Union2([one, many]).pipe(decodeTo2(to)).ast, {
+  return make33(Union2([one, many]).pipe(decodeTo2(to)).ast, {
     from: Union2([schema2, many]),
     to
   });
@@ -22619,11 +23982,11 @@ function ArrayEnsure(schema2) {
 function UniqueArray(item) {
   return ArraySchema(item).check(isUnique());
 }
-var mutable2 = /* @__PURE__ */ lambda((schema2) => make32(mutable(schema2.ast), {
+var mutable2 = /* @__PURE__ */ lambda((schema2) => make33(mutable(schema2.ast), {
   schema: schema2
 }));
 function makeUnion(ast, members) {
-  return make32(ast, {
+  return make33(ast, {
     members,
     mapMembers(f, options) {
       const members2 = f(this.members);
@@ -22636,7 +23999,7 @@ function Union2(members, options) {
 }
 function Literals(literals) {
   const members = literals.map(Literal2);
-  return make32(union3(members, void 0, void 0), {
+  return make33(union3(members, void 0, void 0), {
     literals,
     members,
     mapMembers(f) {
@@ -22654,18 +24017,18 @@ var NullOr = /* @__PURE__ */ lambda((self) => Union2([self, Null2]));
 var UndefinedOr = /* @__PURE__ */ lambda((self) => Union2([self, Undefined2]));
 var NullishOr = /* @__PURE__ */ lambda((self) => Union2([self, Null2, Undefined2]));
 function suspend4(f) {
-  return make32(new Suspend(() => f().ast));
+  return make33(new Suspend(() => f().ast));
 }
 function check(...checks) {
   return (self) => self.check(...checks);
 }
-function refine(refinement, annotations) {
-  return (schema2) => make32(appendChecks(schema2.ast, [makeFilterByGuard(refinement, annotations)]), {
+function refine(refinement, annotations2) {
+  return (schema2) => make33(appendChecks(schema2.ast, [makeFilterByGuard(refinement, annotations2)]), {
     schema: schema2
   });
 }
 function brand(identifier2) {
-  return (schema2) => make32(schema2.ast, {
+  return (schema2) => make33(schema2.ast, {
     schema: schema2,
     identifier: identifier2
   });
@@ -22676,13 +24039,13 @@ function fromBrand(identifier2, ctor) {
     (ctor.checks ? self.check(...ctor.checks) : self).pipe(brand(identifier2))
   );
 }
-function middlewareDecoding2(decode5) {
-  return (schema2) => make32(middlewareDecoding(schema2.ast, new Middleware(decode5, identity)), {
+function middlewareDecoding2(decode6) {
+  return (schema2) => make33(middlewareDecoding(schema2.ast, new Middleware(decode6, identity)), {
     schema: schema2
   });
 }
 function middlewareEncoding2(encode7) {
-  return (schema2) => make32(middlewareEncoding(schema2.ast, new Middleware(identity, encode7)), {
+  return (schema2) => make33(middlewareEncoding(schema2.ast, new Middleware(identity, encode7)), {
     schema: schema2
   });
 }
@@ -22700,15 +24063,15 @@ function catchEncodingWithContext(f) {
 }
 function decodeTo2(to, transformation) {
   return (from) => {
-    return make32(decodeTo(from.ast, to.ast, transformation ? makeTransformation(transformation) : passthrough3()), {
+    return make33(decodeTo(from.ast, to.ast, transformation ? makeTransformation(transformation) : passthrough3()), {
       from,
       to
     });
   };
 }
 function linkDecoding() {
-  return (to, decode5) => link()(to, {
-    decode: decode5,
+  return (to, decode6) => link()(to, {
+    decode: decode6,
     encode: forbiddenEncoding
   });
 }
@@ -22734,7 +24097,7 @@ function encode6(transformation) {
   };
 }
 function withConstructorDefault2(defaultValue) {
-  return (schema2) => make32(withConstructorDefault(schema2.ast, defaultValue), {
+  return (schema2) => make33(withConstructorDefault(schema2.ast, defaultValue), {
     schema: schema2
   });
 }
@@ -22742,7 +24105,7 @@ function toIssueEffect(self) {
   if (effectIsExit(self) && self._tag === "Success") {
     return self;
   }
-  return catchCause3(self, (cause) => failCauseSync2(() => map5(cause, (error) => error.issue)));
+  return catchCause3(self, (cause) => failCauseSync3(() => map5(cause, (error4) => error4.issue)));
 }
 function withDecodingDefaultKey(defaultValue, options) {
   const encode7 = options?.encodingStrategy === "omit" ? omit2() : passthrough2();
@@ -22875,7 +24238,7 @@ function TaggedUnion(casesByTag) {
     match: match8,
     matchOrElse
   } = toTaggedUnion("_tag")(union4);
-  return make32(union4.ast, {
+  return make33(union4.ast, {
     tag: tag2,
     cases,
     isAnyOf,
@@ -22887,8 +24250,8 @@ function TaggedUnion(casesByTag) {
 function Opaque() {
   return (schema2) => schema2;
 }
-function instanceOf(constructor, annotations) {
-  return declare((u) => u instanceof constructor, annotations);
+function instanceOf(constructor, annotations2) {
+  return declare((u) => u instanceof constructor, annotations2);
 }
 function link() {
   return (encodeTo2, transformation) => {
@@ -22896,11 +24259,11 @@ function link() {
   };
 }
 var makeFilter2 = makeFilter;
-function makeFilterGroup(checks, annotations = void 0) {
-  return new FilterGroup(checks, annotations);
+function makeFilterGroup(checks, annotations2 = void 0) {
+  return new FilterGroup(checks, annotations2);
 }
 var TRIMMED_PATTERN = "^\\S[\\s\\S]*\\S$|^\\S$|^$";
-function isTrimmed(annotations) {
+function isTrimmed(annotations2) {
   const regExp = new globalThis.RegExp(TRIMMED_PATTERN);
   return makeFilter2((s) => s.trim() === s, {
     expected: "a string with no leading or trailing whitespace",
@@ -22917,10 +24280,10 @@ function isTrimmed(annotations) {
         flags: ""
       }]
     },
-    ...annotations
+    ...annotations2
   });
 }
-function isPattern2(regExp, annotations) {
+function isPattern2(regExp, annotations2) {
   const source = regExp.source;
   const flags = regExp.flags;
   const canExport = /^[dg]*uy?$/.test(flags);
@@ -22928,17 +24291,17 @@ function isPattern2(regExp, annotations) {
     toJsonSchema: () => canExport ? {
       pattern: flags.endsWith("y") ? `^(?:${source})` : source
     } : [{}, true],
-    ...annotations
+    ...annotations2
   });
 }
-function isStringFinite2(annotations) {
-  return isStringFinite(annotations);
+function isStringFinite2(annotations2) {
+  return isStringFinite(annotations2);
 }
-function isStringBigInt2(annotations) {
-  return isStringBigInt(annotations);
+function isStringBigInt2(annotations2) {
+  return isStringBigInt(annotations2);
 }
-function isStringSymbol2(annotations) {
-  return isStringSymbol(annotations);
+function isStringSymbol2(annotations2) {
+  return isStringSymbol(annotations2);
 }
 var getUUIDRegExp = (version) => {
   if (version) {
@@ -22946,7 +24309,7 @@ var getUUIDRegExp = (version) => {
   }
   return /^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$/;
 };
-function isUUID(version, annotations) {
+function isUUID(version, annotations2) {
   const regExp = getUUIDRegExp(version);
   return isPattern2(regExp, {
     expected: version ? `a UUID v${version}` : "a UUID",
@@ -22960,42 +24323,42 @@ function isUUID(version, annotations) {
       pattern: regExp.source,
       format: "uuid"
     }),
-    ...annotations
+    ...annotations2
   });
 }
 var GUID_REGEXP = /^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/u;
-function isGUID(annotations) {
+function isGUID(annotations2) {
   return isPattern2(GUID_REGEXP, {
     expected: "a GUID",
     representation: {
       id: "effect/schema/isGUID",
       payload: null
     },
-    ...annotations
+    ...annotations2
   });
 }
 var ULID_REGEXP = /^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$/u;
-function isULID(annotations) {
+function isULID(annotations2) {
   return isPattern2(ULID_REGEXP, {
     representation: {
       id: "effect/schema/isULID",
       payload: null
     },
-    ...annotations
+    ...annotations2
   });
 }
 var ASCII_REGEXP = /^[\x00-\x7F]*$/u;
-function isAscii(annotations) {
+function isAscii(annotations2) {
   return isPattern2(ASCII_REGEXP, {
     expected: "an ASCII string",
     representation: {
       id: "effect/schema/isAscii",
       payload: null
     },
-    ...annotations
+    ...annotations2
   });
 }
-function isBase64(annotations) {
+function isBase64(annotations2) {
   const pattern = "^([0-9a-zA-Z+/]{4})*(([0-9a-zA-Z+/]{2}==)|([0-9a-zA-Z+/]{3}=))?$";
   const regExp = /^[0-9a-zA-Z+/]*={0,2}$/;
   return makeFilter2((s) => s.length % 4 === 0 && regExp.test(s), {
@@ -23013,10 +24376,10 @@ function isBase64(annotations) {
         flags: ""
       }]
     },
-    ...annotations
+    ...annotations2
   });
 }
-function isBase64Url(annotations) {
+function isBase64Url(annotations2) {
   const pattern = "^([0-9a-zA-Z-_]{4})*(([0-9a-zA-Z-_]{2}(==)?)|([0-9a-zA-Z-_]{3}(=)?))?$";
   const regExp = /^[0-9a-zA-Z-_]*={0,2}$/;
   return makeFilter2((s) => regExp.test(s) && (s.endsWith("=") ? s.length % 4 === 0 : s.length % 4 !== 1), {
@@ -23034,7 +24397,7 @@ function isBase64Url(annotations) {
         flags: ""
       }]
     },
-    ...annotations
+    ...annotations2
   });
 }
 function literalToJsonSchema(literal, original, pattern) {
@@ -23044,7 +24407,7 @@ function literalToJsonSchema(literal, original, pattern) {
   };
   return literal === original ? constraint : [constraint, true];
 }
-function isStartingWith(startsWith, annotations) {
+function isStartingWith(startsWith, annotations2) {
   const formatted = JSON.stringify(startsWith);
   const regExp = new globalThis.RegExp(`^${escape(startsWith)}`);
   const jsonSchemaLiteral = startsWith.replace(/[\uD800-\uDBFF]$/, "");
@@ -23063,10 +24426,10 @@ function isStartingWith(startsWith, annotations) {
         flags: regExp.flags
       }]
     },
-    ...annotations
+    ...annotations2
   });
 }
-function isEndingWith(endsWith, annotations) {
+function isEndingWith(endsWith, annotations2) {
   const formatted = JSON.stringify(endsWith);
   const regExp = new globalThis.RegExp(`${escape(endsWith)}$`);
   const jsonSchemaLiteral = endsWith.replace(/^[\uDC00-\uDFFF]/, "");
@@ -23085,10 +24448,10 @@ function isEndingWith(endsWith, annotations) {
         flags: regExp.flags
       }]
     },
-    ...annotations
+    ...annotations2
   });
 }
-function isIncluding(includes, annotations) {
+function isIncluding(includes, annotations2) {
   const formatted = JSON.stringify(includes);
   const regExp = new globalThis.RegExp(escape(includes));
   const jsonSchemaLiteral = includes.replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/g, "");
@@ -23107,11 +24470,11 @@ function isIncluding(includes, annotations) {
         flags: regExp.flags
       }]
     },
-    ...annotations
+    ...annotations2
   });
 }
 var UPPERCASED_PATTERN = "^[^a-z]*$";
-function isUppercased(annotations) {
+function isUppercased(annotations2) {
   const regExp = new globalThis.RegExp(UPPERCASED_PATTERN);
   return makeFilter2((s) => s.toUpperCase() === s, {
     expected: "a string with all characters in uppercase",
@@ -23128,11 +24491,11 @@ function isUppercased(annotations) {
         flags: ""
       }]
     },
-    ...annotations
+    ...annotations2
   });
 }
 var LOWERCASED_PATTERN = "^[^A-Z]*$";
-function isLowercased(annotations) {
+function isLowercased(annotations2) {
   const regExp = new globalThis.RegExp(LOWERCASED_PATTERN);
   return makeFilter2((s) => s.toLowerCase() === s, {
     expected: "a string with all characters in lowercase",
@@ -23149,11 +24512,11 @@ function isLowercased(annotations) {
         flags: ""
       }]
     },
-    ...annotations
+    ...annotations2
   });
 }
 var CAPITALIZED_PATTERN = "^(?:[^a-z][\\s\\S]*)?$";
-function isCapitalized(annotations) {
+function isCapitalized(annotations2) {
   return makeFilter2((s) => {
     const [first = ""] = s;
     return first.toUpperCase() === first;
@@ -23172,11 +24535,11 @@ function isCapitalized(annotations) {
         flags: ""
       }]
     },
-    ...annotations
+    ...annotations2
   });
 }
 var UNCAPITALIZED_PATTERN = "^(?:[^A-Z][\\s\\S]*)?$";
-function isUncapitalized(annotations) {
+function isUncapitalized(annotations2) {
   return makeFilter2((s) => {
     const [first = ""] = s;
     return first.toLowerCase() === first;
@@ -23195,15 +24558,15 @@ function isUncapitalized(annotations) {
         flags: ""
       }]
     },
-    ...annotations
+    ...annotations2
   });
 }
-var Finite = /* @__PURE__ */ make32(finite);
+var Finite = /* @__PURE__ */ make33(finite);
 var isFinite3 = isFinite2;
 function makeIsGreaterThan(options) {
   const gt = isGreaterThan(options.order);
   const formatter = options.formatter ?? format;
-  return (exclusiveMinimum, annotations) => {
+  return (exclusiveMinimum, annotations2) => {
     return makeFilter2((input) => gt(input, exclusiveMinimum), {
       expected: `a value greater than ${formatter(exclusiveMinimum)}`,
       arbitraryConstraint: {
@@ -23212,14 +24575,14 @@ function makeIsGreaterThan(options) {
         exclusiveMinimum: true
       },
       ...options.annotate?.(exclusiveMinimum),
-      ...annotations
+      ...annotations2
     });
   };
 }
 function makeIsGreaterThanOrEqualTo(options) {
   const gte = isGreaterThanOrEqualTo(options.order);
   const formatter = options.formatter ?? format;
-  return (minimum, annotations) => {
+  return (minimum, annotations2) => {
     return makeFilter2((input) => gte(input, minimum), {
       expected: `a value greater than or equal to ${formatter(minimum)}`,
       arbitraryConstraint: {
@@ -23227,14 +24590,14 @@ function makeIsGreaterThanOrEqualTo(options) {
         minimum
       },
       ...options.annotate?.(minimum),
-      ...annotations
+      ...annotations2
     });
   };
 }
 function makeIsLessThan(options) {
   const lt = isLessThan(options.order);
   const formatter = options.formatter ?? format;
-  return (exclusiveMaximum, annotations) => {
+  return (exclusiveMaximum, annotations2) => {
     return makeFilter2((input) => lt(input, exclusiveMaximum), {
       expected: `a value less than ${formatter(exclusiveMaximum)}`,
       arbitraryConstraint: {
@@ -23243,14 +24606,14 @@ function makeIsLessThan(options) {
         exclusiveMaximum: true
       },
       ...options.annotate?.(exclusiveMaximum),
-      ...annotations
+      ...annotations2
     });
   };
 }
 function makeIsLessThanOrEqualTo(options) {
   const lte = isLessThanOrEqualTo(options.order);
   const formatter = options.formatter ?? format;
-  return (maximum, annotations) => {
+  return (maximum, annotations2) => {
     return makeFilter2((input) => lte(input, maximum), {
       expected: `a value less than or equal to ${formatter(maximum)}`,
       arbitraryConstraint: {
@@ -23258,7 +24621,7 @@ function makeIsLessThanOrEqualTo(options) {
         maximum
       },
       ...options.annotate?.(maximum),
-      ...annotations
+      ...annotations2
     });
   };
 }
@@ -23268,7 +24631,7 @@ function makeIsBetween(deriveOptions) {
   const lessThanOrEqualTo = isLessThanOrEqualTo(deriveOptions.order);
   const lessThan = isLessThan(deriveOptions.order);
   const formatter = deriveOptions.formatter ?? format;
-  return (options, annotations) => {
+  return (options, annotations2) => {
     const gte = options.exclusiveMinimum ? greaterThan : greaterThanOrEqualTo;
     const lte = options.exclusiveMaximum ? lessThan : lessThanOrEqualTo;
     return makeFilter2((input) => gte(input, options.minimum) && lte(input, options.maximum), {
@@ -23285,17 +24648,17 @@ function makeIsBetween(deriveOptions) {
         }
       },
       ...deriveOptions.annotate?.(options),
-      ...annotations
+      ...annotations2
     });
   };
 }
 function makeIsMultipleOf(options) {
-  return (divisor, annotations) => {
+  return (divisor, annotations2) => {
     const formatter = options.formatter ?? format;
     return makeFilter2((input) => options.remainder(input, divisor) === options.zero, {
       expected: `a value that is a multiple of ${formatter(divisor)}`,
       ...options.annotate?.(divisor),
-      ...annotations
+      ...annotations2
     });
   };
 }
@@ -23305,7 +24668,7 @@ function encodeNumberPayload(number3) {
   }
   return number3;
 }
-var isGreaterThan4 = /* @__PURE__ */ makeIsGreaterThan({
+var isGreaterThan5 = /* @__PURE__ */ makeIsGreaterThan({
   order: Number2,
   annotate: (exclusiveMinimum) => ({
     representation: {
@@ -23319,7 +24682,7 @@ var isGreaterThan4 = /* @__PURE__ */ makeIsGreaterThan({
     })
   })
 });
-var isGreaterThanOrEqualTo4 = /* @__PURE__ */ makeIsGreaterThanOrEqualTo({
+var isGreaterThanOrEqualTo5 = /* @__PURE__ */ makeIsGreaterThanOrEqualTo({
   order: Number2,
   annotate: (minimum) => ({
     representation: {
@@ -23333,7 +24696,7 @@ var isGreaterThanOrEqualTo4 = /* @__PURE__ */ makeIsGreaterThanOrEqualTo({
     })
   })
 });
-var isLessThan4 = /* @__PURE__ */ makeIsLessThan({
+var isLessThan5 = /* @__PURE__ */ makeIsLessThan({
   order: Number2,
   annotate: (exclusiveMaximum) => ({
     representation: {
@@ -23388,7 +24751,7 @@ var isBetween2 = /* @__PURE__ */ makeIsBetween({
     };
   }
 });
-function isMultipleOf(divisor, annotations) {
+function isMultipleOf(divisor, annotations2) {
   if (!globalThis.Number.isFinite(divisor) || divisor === 0) {
     throw new globalThis.RangeError(`Expected a finite non-zero number, got ${globalThis.String(divisor)}`);
   }
@@ -23404,10 +24767,10 @@ function isMultipleOf(divisor, annotations) {
     toJsonSchema: () => ({
       multipleOf: divisor
     }),
-    ...annotations
+    ...annotations2
   });
 }
-function isInt(annotations) {
+function isInt(annotations2) {
   return makeFilter2((n) => globalThis.Number.isSafeInteger(n), {
     expected: "an integer",
     representation: {
@@ -23422,27 +24785,27 @@ function isInt(annotations) {
     arbitraryConstraint: {
       number: "integer"
     },
-    ...annotations
+    ...annotations2
   });
 }
 var Int = /* @__PURE__ */ Number6.check(/* @__PURE__ */ isInt());
-var Natural = /* @__PURE__ */ Int.check(/* @__PURE__ */ isGreaterThanOrEqualTo4(0));
-function isInt32(annotations) {
+var Natural = /* @__PURE__ */ Int.check(/* @__PURE__ */ isGreaterThanOrEqualTo5(0));
+function isInt32(annotations2) {
   return new FilterGroup([isInt(), isBetween2({
     minimum: -2147483648,
     maximum: 2147483647
   })], {
     expected: "a 32-bit integer",
-    ...annotations
+    ...annotations2
   });
 }
-function isUint322(annotations) {
+function isUint322(annotations2) {
   return new FilterGroup([isInt(), isBetween2({
     minimum: 0,
     maximum: 4294967295
   })], {
     expected: "a 32-bit unsigned integer",
-    ...annotations
+    ...annotations2
   });
 }
 function encodeDatePayload(date) {
@@ -23619,11 +24982,11 @@ var isBetweenBigInt = /* @__PURE__ */ makeIsBetween({
     };
   }
 });
-function isMinLength(minLength, annotations) {
+function isMinLength(minLength, annotations2) {
   minLength = normalizeCardinality(minLength);
-  return makeIsMinLength(minLength, Math.ceil(minLength / 2), annotations);
+  return makeIsMinLength(minLength, Math.ceil(minLength / 2), annotations2);
 }
-function makeIsMinLength(minLength, minCodePoints, annotations) {
+function makeIsMinLength(minLength, minCodePoints, annotations2) {
   return makeFilter2((input) => input.length >= minLength, {
     expected: `a value with a length of at least ${minLength}`,
     representation: {
@@ -23648,13 +25011,13 @@ function makeIsMinLength(minLength, minCodePoints, annotations) {
     arbitraryConstraint: {
       minLength
     },
-    ...annotations
+    ...annotations2
   });
 }
-function isNonEmpty2(annotations) {
-  return makeIsMinLength(1, 1, annotations);
+function isNonEmpty2(annotations2) {
+  return makeIsMinLength(1, 1, annotations2);
 }
-function isMaxLength(maxLength, annotations) {
+function isMaxLength(maxLength, annotations2) {
   maxLength = normalizeCardinality(maxLength);
   return makeFilter2((input) => input.length <= maxLength, {
     expected: `a value with a length of at most ${maxLength}`,
@@ -23680,10 +25043,10 @@ function isMaxLength(maxLength, annotations) {
     arbitraryConstraint: {
       maxLength
     },
-    ...annotations
+    ...annotations2
   });
 }
-function isBetweenLength(minimum, maximum, annotations) {
+function isBetweenLength(minimum, maximum, annotations2) {
   minimum = normalizeCardinality(minimum);
   maximum = normalizeCardinality(maximum);
   return makeFilter2((input) => input.length >= minimum && input.length <= maximum, {
@@ -23717,10 +25080,10 @@ function isBetweenLength(minimum, maximum, annotations) {
       minLength: minimum,
       maxLength: maximum
     },
-    ...annotations
+    ...annotations2
   });
 }
-function isMinCodePoints(minCodePoints, annotations) {
+function isMinCodePoints(minCodePoints, annotations2) {
   minCodePoints = normalizeCardinality(minCodePoints);
   return makeFilter2((input) => countCodePointsUpTo(input, minCodePoints) >= minCodePoints, {
     expected: `a string with at least ${minCodePoints} code points`,
@@ -23736,10 +25099,10 @@ function isMinCodePoints(minCodePoints, annotations) {
     arbitraryConstraint: {
       minCodePoints
     },
-    ...annotations
+    ...annotations2
   });
 }
-function isMaxCodePoints(maxCodePoints, annotations) {
+function isMaxCodePoints(maxCodePoints, annotations2) {
   maxCodePoints = normalizeCardinality(maxCodePoints);
   return makeFilter2((input) => countCodePointsUpTo(input, maxCodePoints + 1) <= maxCodePoints, {
     expected: `a string with at most ${maxCodePoints} code points`,
@@ -23755,10 +25118,10 @@ function isMaxCodePoints(maxCodePoints, annotations) {
     arbitraryConstraint: {
       maxCodePoints
     },
-    ...annotations
+    ...annotations2
   });
 }
-function isBetweenCodePoints(minimum, maximum, annotations) {
+function isBetweenCodePoints(minimum, maximum, annotations2) {
   minimum = normalizeCardinality(minimum);
   maximum = normalizeCardinality(maximum);
   return makeFilter2((input) => {
@@ -23784,7 +25147,7 @@ function isBetweenCodePoints(minimum, maximum, annotations) {
       minCodePoints: minimum,
       maxCodePoints: maximum
     },
-    ...annotations
+    ...annotations2
   });
 }
 function countCodePointsUpTo(input, limit) {
@@ -23801,7 +25164,7 @@ function normalizeCardinality(value3) {
   }
   return Math.max(0, Math.floor(value3));
 }
-function isMinSize(minSize, annotations) {
+function isMinSize(minSize, annotations2) {
   minSize = normalizeCardinality(minSize);
   return makeFilter2((input) => input.size >= minSize, {
     expected: `a value with a size of at least ${minSize}`,
@@ -23816,10 +25179,10 @@ function isMinSize(minSize, annotations) {
     arbitraryConstraint: {
       minSize
     },
-    ...annotations
+    ...annotations2
   });
 }
-function isMaxSize(maxSize, annotations) {
+function isMaxSize(maxSize, annotations2) {
   maxSize = normalizeCardinality(maxSize);
   return makeFilter2((input) => input.size <= maxSize, {
     expected: `a value with a size of at most ${maxSize}`,
@@ -23834,10 +25197,10 @@ function isMaxSize(maxSize, annotations) {
     arbitraryConstraint: {
       maxSize
     },
-    ...annotations
+    ...annotations2
   });
 }
-function isBetweenSize(minimum, maximum, annotations) {
+function isBetweenSize(minimum, maximum, annotations2) {
   minimum = normalizeCardinality(minimum);
   maximum = normalizeCardinality(maximum);
   return makeFilter2((input) => input.size >= minimum && input.size <= maximum, {
@@ -23855,10 +25218,10 @@ function isBetweenSize(minimum, maximum, annotations) {
       minSize: minimum,
       maxSize: maximum
     },
-    ...annotations
+    ...annotations2
   });
 }
-function isMinProperties(minProperties, annotations) {
+function isMinProperties(minProperties, annotations2) {
   minProperties = normalizeCardinality(minProperties);
   return makeFilter2((input) => ownEnumerableKeys(input).length >= minProperties, {
     expected: `a value with at least ${minProperties === 1 ? "1 entry" : `${minProperties} entries`}`,
@@ -23879,10 +25242,10 @@ function isMinProperties(minProperties, annotations) {
     arbitraryConstraint: {
       minProperties
     },
-    ...annotations
+    ...annotations2
   });
 }
-function isMaxProperties(maxProperties, annotations) {
+function isMaxProperties(maxProperties, annotations2) {
   maxProperties = normalizeCardinality(maxProperties);
   return makeFilter2((input) => ownEnumerableKeys(input).length <= maxProperties, {
     expected: `a value with at most ${maxProperties === 1 ? "1 entry" : `${maxProperties} entries`}`,
@@ -23903,10 +25266,10 @@ function isMaxProperties(maxProperties, annotations) {
     arbitraryConstraint: {
       maxProperties
     },
-    ...annotations
+    ...annotations2
   });
 }
-function isBetweenProperties(minimum, maximum, annotations) {
+function isBetweenProperties(minimum, maximum, annotations2) {
   minimum = normalizeCardinality(minimum);
   maximum = normalizeCardinality(maximum);
   return makeFilter2((input) => {
@@ -23935,10 +25298,10 @@ function isBetweenProperties(minimum, maximum, annotations) {
       minProperties: minimum,
       maxProperties: maximum
     },
-    ...annotations
+    ...annotations2
   });
 }
-function isPropertyNames(keySchema, annotations) {
+function isPropertyNames(keySchema, annotations2) {
   const propertyNames = toEncoded2(keySchema);
   const parser = _issue(propertyNames.ast);
   return makeFilter2((input, ast, options) => {
@@ -23971,10 +25334,10 @@ function isPropertyNames(keySchema, annotations) {
       propertyNames: schemas[0]
     }, true],
     [STRUCTURAL_ANNOTATION_KEY]: true,
-    ...annotations
+    ...annotations2
   });
 }
-function isUnique(annotations) {
+function isUnique(annotations2) {
   return makeFilter2((input) => dedupe(input).length === input.length, {
     expected: "an array with unique items",
     representation: {
@@ -23987,10 +25350,10 @@ function isUnique(annotations) {
     arbitraryConstraint: {
       uniqueBy: identity
     },
-    ...annotations
+    ...annotations2
   });
 }
-function isUniqueKey(annotations) {
+function isUniqueKey(annotations2) {
   return makeFilter2((input) => dedupe(input.map(([key5]) => key5)).length === input.length, {
     expected: "an array with unique keys",
     representation: {
@@ -24000,7 +25363,7 @@ function isUniqueKey(annotations) {
     arbitraryConstraint: {
       uniqueBy: (entry) => entry[0]
     },
-    ...annotations
+    ...annotations2
   });
 }
 var NonEmptyString = /* @__PURE__ */ String6.check(/* @__PURE__ */ isNonEmpty2());
@@ -24065,7 +25428,7 @@ function ReadonlyMap(key5, value3) {
           onFailure: (issue) => makeCompositeAtKey(ast, "entries", issue, input, options)
         });
       }
-      return fail5(new InvalidType(ast, input, options));
+      return fail7(new InvalidType(ast, input, options));
     };
   }, {
     representation: {
@@ -24075,10 +25438,10 @@ function ReadonlyMap(key5, value3) {
     expected: "ReadonlyMap",
     toCodec: ([key6, value4]) => link()(ArraySchema(Tuple2([key6, value4])), transform2({
       decode: (entries3) => new globalThis.Map(entries3),
-      encode: (map12) => [...map12.entries()]
+      encode: (map14) => [...map14.entries()]
     }))
   });
-  return make32(schema2.ast, {
+  return make33(schema2.ast, {
     key: key5,
     value: value3
   });
@@ -24093,7 +25456,7 @@ function ReadonlySet(value3) {
           onFailure: (issue) => makeCompositeAtKey(ast, "values", issue, input, options)
         });
       }
-      return fail5(new InvalidType(ast, input, options));
+      return fail7(new InvalidType(ast, input, options));
     };
   }, {
     representation: {
@@ -24103,10 +25466,10 @@ function ReadonlySet(value3) {
     expected: "ReadonlySet",
     toCodec: ([value4]) => link()(ArraySchema(value4), transform2({
       decode: (values2) => new globalThis.Set(values2),
-      encode: (set7) => [...set7.values()]
+      encode: (set8) => [...set8.values()]
     }))
   });
-  return make32(schema2.ast, {
+  return make33(schema2.ast, {
     value: value3
   });
 }
@@ -24177,7 +25540,7 @@ var File = /* @__PURE__ */ instanceOf(globalThis.File, {
     lastModified: Int
   }), transformEffect2({
     decode: (e, options) => match2(decode3(e.data), {
-      onFailure: () => fail5(new InvalidValue({
+      onFailure: () => fail7(new InvalidValue({
         expected: "a valid Base64 string"
       }, e.data, options)),
       onSuccess: (bytes2) => {
@@ -24266,7 +25629,7 @@ var NumberFromString = /* @__PURE__ */ String6.annotate({
 var FiniteFromString = /* @__PURE__ */ String6.annotate({
   expected: "a string that will be decoded as a finite number"
 }).pipe(/* @__PURE__ */ decodeTo2(Finite, numberFromString));
-var BigIntFromString = /* @__PURE__ */ make32(bigIntString).pipe(/* @__PURE__ */ decodeTo2(BigInt6, bigintFromString));
+var BigIntFromString = /* @__PURE__ */ make33(bigIntString).pipe(/* @__PURE__ */ decodeTo2(BigInt6, bigintFromString));
 var Trimmed = /* @__PURE__ */ String6.check(/* @__PURE__ */ isTrimmed());
 var Trim = /* @__PURE__ */ String6.annotate({
   expected: "a string that will be decoded as a trimmed string"
@@ -24325,30 +25688,30 @@ var Uint8ArrayFromHex = /* @__PURE__ */ String6.annotate({
 var bigDecimalFromString = /* @__PURE__ */ transformEffect2({
   decode: (s, options) => {
     const result4 = fromString(s);
-    return isNone2(result4) ? fail5(new InvalidValue({
+    return isNone2(result4) ? fail7(new InvalidValue({
       expected: "a valid BigDecimal string"
     }, s, options)) : succeed7(result4.value);
   },
   encode: (bd) => succeed7(format3(bd))
 });
 var isGreaterThanBigDecimal = /* @__PURE__ */ makeIsGreaterThan({
-  order: Order2,
+  order: Order3,
   formatter: (bd) => format3(bd)
 });
 var isGreaterThanOrEqualToBigDecimal = /* @__PURE__ */ makeIsGreaterThanOrEqualTo({
-  order: Order2,
+  order: Order3,
   formatter: (bd) => format3(bd)
 });
 var isLessThanBigDecimal = /* @__PURE__ */ makeIsLessThan({
-  order: Order2,
+  order: Order3,
   formatter: (bd) => format3(bd)
 });
 var isLessThanOrEqualToBigDecimal = /* @__PURE__ */ makeIsLessThanOrEqualTo({
-  order: Order2,
+  order: Order3,
   formatter: (bd) => format3(bd)
 });
 var isBetweenBigDecimal = /* @__PURE__ */ makeIsBetween({
-  order: Order2,
+  order: Order3,
   formatter: (bd) => format3(bd)
 });
 var BigDecimalString = /* @__PURE__ */ String6.annotate({
@@ -24367,7 +25730,7 @@ var BigDecimalFromString = /* @__PURE__ */ BigDecimalString.pipe(/* @__PURE__ */
 var rationalFromString = /* @__PURE__ */ transformEffect2({
   decode: (s, options) => {
     const result4 = fromString5(s);
-    return isNone2(result4) ? fail5(new InvalidValue({
+    return isNone2(result4) ? fail7(new InvalidValue({
       expected: "a valid Rational string"
     }, s, options)) : succeed7(result4.value);
   },
@@ -24411,14 +25774,14 @@ var ByteSizeString = /* @__PURE__ */ String6.annotate({
 var ByteSizeFromString = /* @__PURE__ */ ByteSizeString.pipe(/* @__PURE__ */ decodeTo2(ByteSize, byteSizeFromString));
 var ByteSizeFromBigInt = /* @__PURE__ */ BigInt6.pipe(/* @__PURE__ */ decodeTo2(ByteSize, byteSizeFromBigInt));
 var ByteSizeFromNumber = /* @__PURE__ */ Number6.pipe(/* @__PURE__ */ decodeTo2(ByteSize, byteSizeFromNumber));
-function CauseReason(error, defect) {
-  const schema2 = declareConstructor()([error, defect], ([error2, defect2]) => (input, ast, options) => {
+function CauseReason(error4, defect) {
+  const schema2 = declareConstructor()([error4, defect], ([error5, defect2]) => (input, ast, options) => {
     if (!isReason(input)) {
-      return fail5(new InvalidType(ast, input, options));
+      return fail7(new InvalidType(ast, input, options));
     }
     switch (input._tag) {
       case "Fail":
-        return mapBothEager2(decodeUnknownEffect(error2)(input.error, options), {
+        return mapBothEager2(decodeUnknownEffect(error5)(input.error, options), {
           onSuccess: makeFailReason,
           onFailure: (issue) => makeCompositeAtKey(ast, "error", issue, input, options)
         });
@@ -24436,9 +25799,9 @@ function CauseReason(error, defect) {
       payload: null
     },
     expected: "Cause.Failure",
-    toCodec: ([error2, defect2]) => link()(Union2([Struct({
+    toCodec: ([error5, defect2]) => link()(Union2([Struct({
       _tag: Literal2("Fail"),
-      error: error2
+      error: error5
     }), Struct({
       _tag: Literal2("Die"),
       defect: defect2
@@ -24477,17 +25840,17 @@ function CauseReason(error, defect) {
       }
     }))
   });
-  return make32(schema2.ast, {
-    error,
+  return make33(schema2.ast, {
+    error: error4,
     defect
   });
 }
-function Cause(error, defect) {
-  const schema2 = declareConstructor()([error, defect], ([error2, defect2]) => {
-    const failures = ArraySchema(CauseReason(error2, defect2));
+function Cause(error4, defect) {
+  const schema2 = declareConstructor()([error4, defect], ([error5, defect2]) => {
+    const failures = ArraySchema(CauseReason(error5, defect2));
     return (input, ast, options) => {
       if (!isCause2(input)) {
-        return fail5(new InvalidType(ast, input, options));
+        return fail7(new InvalidType(ast, input, options));
       }
       return mapBothEager2(decodeUnknownEffect(failures)(input.reasons, options), {
         onSuccess: fromReasons,
@@ -24500,15 +25863,15 @@ function Cause(error, defect) {
       payload: null
     },
     expected: "Cause",
-    toCodec: ([error2, defect2]) => link()(ArraySchema(CauseReason(error2, defect2)), transform2({
+    toCodec: ([error5, defect2]) => link()(ArraySchema(CauseReason(error5, defect2)), transform2({
       decode: fromReasons,
       encode: ({
         reasons: failures
       }) => failures
     }))
   });
-  return make32(schema2.ast, {
-    error,
+  return make33(schema2.ast, {
+    error: error4,
     defect
   });
 }
@@ -24528,7 +25891,7 @@ function Chunk(value3) {
           onFailure: (issue) => makeCompositeAtKey(ast, "values", issue, input, options)
         });
       }
-      return fail5(new InvalidType(ast, input, options));
+      return fail7(new InvalidType(ast, input, options));
     };
   }, {
     representation: {
@@ -24543,14 +25906,14 @@ function Chunk(value3) {
     }) => chunkLink(withArrayLengthConstraints(ArraySchema(value4), constraint?.minLength, constraint?.maxLength)),
     toEquivalence: ([value4]) => makeEquivalence5(value4)
   });
-  return make32(schema2.ast, {
+  return make33(schema2.ast, {
     value: value3
   });
 }
 function dateTimeUtcFromInput() {
   return transformEffect((input, options) => {
-    return match(make17(input), {
-      onNone: () => fail5(new InvalidValue({
+    return match(make18(input), {
+      onNone: () => fail7(new InvalidValue({
         message: "Invalid DateTime input"
       }, input, options)),
       onSome: (dt) => succeed7(toUtc2(dt))
@@ -24564,7 +25927,7 @@ var timeZoneOffsetFromNumber = /* @__PURE__ */ transform2({
 var timeZoneNamedFromString = /* @__PURE__ */ transformEffect2({
   decode: (s, options) => {
     return match(zoneMakeNamed2(s), {
-      onNone: () => fail5(new InvalidValue({
+      onNone: () => fail7(new InvalidValue({
         expected: "a valid IANA time zone"
       }, s, options)),
       onSome: succeed7
@@ -24575,7 +25938,7 @@ var timeZoneNamedFromString = /* @__PURE__ */ transformEffect2({
 var timeZoneFromString = /* @__PURE__ */ transformEffect2({
   decode: (s, options) => {
     return match(zoneFromString2(s), {
-      onNone: () => fail5(new InvalidValue({
+      onNone: () => fail7(new InvalidValue({
         expected: "a valid time zone"
       }, s, options)),
       onSome: succeed7
@@ -24585,8 +25948,8 @@ var timeZoneFromString = /* @__PURE__ */ transformEffect2({
 });
 var dateTimeUtcFromString = /* @__PURE__ */ transformEffect2({
   decode: (s, options) => {
-    return match(make17(s), {
-      onNone: () => fail5(new InvalidValue({
+    return match(make18(s), {
+      onNone: () => fail7(new InvalidValue({
         expected: "a valid UTC DateTime string"
       }, s, options)),
       onSome: (result4) => succeed7(toUtc2(result4))
@@ -24597,7 +25960,7 @@ var dateTimeUtcFromString = /* @__PURE__ */ transformEffect2({
 var dateTimeZonedFromString = /* @__PURE__ */ transformEffect2({
   decode: (s, options) => {
     return match(makeZonedFromString2(s), {
-      onNone: () => fail5(new InvalidValue({
+      onNone: () => fail7(new InvalidValue({
         expected: "a valid Zoned DateTime string"
       }, s, options)),
       onSome: succeed7
@@ -24650,7 +26013,7 @@ var DateTimeUtcFromString = /* @__PURE__ */ String6.annotate({
 }).pipe(/* @__PURE__ */ decodeTo2(DateTimeUtc, dateTimeUtcFromString));
 var dateTimeUtcFromHttpDate = /* @__PURE__ */ transformEffect2({
   decode: (s, options) => match2(parseHttpDate(s), {
-    onFailure: () => fail5(new InvalidValue({
+    onFailure: () => fail7(new InvalidValue({
       expected: "an HTTP date (RFC 9110 \xA75.6.7)"
     }, s, options)),
     onSuccess: succeed7
@@ -24726,13 +26089,13 @@ var DateTimeZoned = /* @__PURE__ */ declare((u) => isDateTime2(u) && isZoned2(u)
   },
   toCodecJson: () => link()(DateTimeZonedString, dateTimeZonedFromString),
   toFormatter: () => (zoned) => formatIsoZoned2(zoned),
-  toEquivalence: () => Equivalence4
+  toEquivalence: () => Equivalence5
 });
 var DateTimeZonedFromString = /* @__PURE__ */ DateTimeZonedString.pipe(/* @__PURE__ */ decodeTo2(DateTimeZoned, dateTimeZonedFromString));
-var netAddressFromString = (declaration, parse4, encode7, identifier2) => String6.pipe(decodeTo2(declaration, transformEffect2({
+var netAddressFromString = (declaration, parse5, encode7, identifier2) => String6.pipe(decodeTo2(declaration, transformEffect2({
   decode: (input, options) => {
-    const result4 = parse4(input);
-    return isSuccess2(result4) ? succeed7(result4.success) : fail5(new InvalidValue({
+    const result4 = parse5(input);
+    return isSuccess2(result4) ? succeed7(result4.success) : fail7(new InvalidValue({
       message: result4.failure.message
     }, input, options));
   },
@@ -24863,17 +26226,17 @@ var Port = /* @__PURE__ */ Int.check(/* @__PURE__ */ isBetween2({
 }));
 var durationFromString = /* @__PURE__ */ transformEffect2({
   decode: (s, options) => match(fromInput(s), {
-    onNone: () => fail5(new InvalidValue({
+    onNone: () => fail7(new InvalidValue({
       expected: "a valid Duration string"
     }, s, options)),
     onSome: succeed7
   }),
-  encode: (duration) => succeed7(globalThis.String(duration))
+  encode: (duration2) => succeed7(globalThis.String(duration2))
 });
 var durationFromNanos = /* @__PURE__ */ transformEffect2({
   decode: (i) => succeed7(nanos(i)),
   encode: (a, options) => match(toNanos(a), {
-    onNone: () => fail5(new InvalidValue({
+    onNone: () => fail7(new InvalidValue({
       expected: "a Duration representable as a bigint"
     }, a, options)),
     onSome: (nanos2) => succeed7(nanos2)
@@ -24885,13 +26248,13 @@ var durationFromMillis = /* @__PURE__ */ transform2({
 });
 var durationFromIsoString = /* @__PURE__ */ transformEffect2({
   decode: (s, options) => match(fromIso(s), {
-    onNone: () => fail5(new InvalidValue({
+    onNone: () => fail7(new InvalidValue({
       expected: "an ISO 8601 duration without years or months"
     }, s, options)),
     onSome: succeed7
   }),
   encode: (a, options) => match(formatIso(a), {
-    onNone: () => fail5(new InvalidValue({
+    onNone: () => fail7(new InvalidValue({
       expected: "a finite Duration"
     }, a, options)),
     onSome: succeed7
@@ -24926,8 +26289,8 @@ var Duration = /* @__PURE__ */ declare(isDuration, {
           return millis(e.value);
       }
     },
-    encode: (duration) => {
-      switch (duration.value._tag) {
+    encode: (duration2) => {
+      switch (duration2.value._tag) {
         case "Infinity":
           return {
             _tag: "Infinity"
@@ -24939,12 +26302,12 @@ var Duration = /* @__PURE__ */ declare(isDuration, {
         case "Nanos":
           return {
             _tag: "Nanos",
-            value: duration.value.nanos
+            value: duration2.value.nanos
           };
         case "Millis":
           return {
             _tag: "Millis",
-            value: duration.value.millis
+            value: duration2.value.millis
           };
       }
     }
@@ -24960,15 +26323,15 @@ var DurationFromIsoString = /* @__PURE__ */ String6.annotate({
   expected: "an ISO 8601 duration string that will be decoded as a Duration"
 }).pipe(/* @__PURE__ */ decodeTo2(Duration, durationFromIsoString));
 var DnsRecordType = /* @__PURE__ */ Literals(recordTypes);
-var dnsCanonicalAddress = (schema2, parse4) => String6.pipe(decodeTo2(schema2, transformEffect2({
+var dnsCanonicalAddress = (schema2, parse5) => String6.pipe(decodeTo2(schema2, transformEffect2({
   decode: (input, options) => {
-    const result4 = parse4(input);
+    const result4 = parse5(input);
     if (isFailure2(result4)) {
-      return fail5(new InvalidValue({
+      return fail7(new InvalidValue({
         message: result4.failure.message
       }, input, options));
     }
-    return formatIp(result4.success) === input ? succeed7(result4.success) : fail5(new InvalidValue({
+    return formatIp(result4.success) === input ? succeed7(result4.success) : fail7(new InvalidValue({
       message: "expected a canonical address"
     }, input, options));
   },
@@ -25001,7 +26364,7 @@ var dnsRecordOfType = (type, fields) => declare((u) => isDnsRecord(u) && u._tag 
           ...rest
         } = input;
         const result4 = makeRecord(type, rest);
-        return isSuccess2(result4) ? succeed7(result4.success) : fail5(new InvalidValue({
+        return isSuccess2(result4) ? succeed7(result4.success) : fail7(new InvalidValue({
           message: result4.failure.message
         }, input, options));
       },
@@ -25102,16 +26465,16 @@ var declareCryptoKey = (name, family4, type, is3, algorithm) => {
     toEquivalence: () => (self, that) => self === that
   });
 };
-var cryptoIssue = (error, input, options) => new InvalidValue({
-  message: error.message,
-  cause: error
+var cryptoIssue = (error4, input, options) => new InvalidValue({
+  message: error4.message,
+  cause: error4
 }, input, options);
-var cryptoForbiddenEncode = (name, key5, options) => fail5(new Forbidden({
+var cryptoForbiddenEncode = (name, key5, options) => fail7(new Forbidden({
   message: `Schema.${name} only decodes, pass { allowEncode: true } to encode the key`
 }, key5, options));
 var cryptoKeyFromBytes = (name, to, fromBytes2, toBytes12) => Uint8Array2.pipe(decodeTo2(to, transformEffect2({
-  decode: (bytes2, options) => mapError3(fromBytes2(bytes2), (error) => cryptoIssue(error, bytes2, options)),
-  encode: (key5, options) => toBytes12 === void 0 ? cryptoForbiddenEncode(name, key5, options) : mapError3(toBytes12(key5), (error) => cryptoIssue(error, key5, options))
+  decode: (bytes2, options) => mapError4(fromBytes2(bytes2), (error4) => cryptoIssue(error4, bytes2, options)),
+  encode: (key5, options) => toBytes12 === void 0 ? cryptoForbiddenEncode(name, key5, options) : mapError4(toBytes12(key5), (error4) => cryptoIssue(error4, key5, options))
 })));
 var CryptoJsonWebKeyMember = /* @__PURE__ */ optionalKey2(String6);
 var CryptoJsonWebKey = /* @__PURE__ */ Struct({
@@ -25139,14 +26502,14 @@ var CryptoJsonWebKey = /* @__PURE__ */ Struct({
   })))
 });
 var cryptoFormatData = (format10) => format10._tag === "jwk" ? CryptoJsonWebKey : format10.pem ? String6 : Uint8Array2;
-var cryptoKeyFromFormat = (name, to, format10, decode5, canEncode) => {
+var cryptoKeyFromFormat = (name, to, format10, decode6, canEncode) => {
   const writable = canEncode && format10._tag !== "pkcs1" && format10._tag !== "sec1";
   return cryptoFormatData(format10).pipe(decodeTo2(to, transformEffect2({
     decode: (data, options) => (
       // Secret JWK decoding is synchronous, but all format schemas are async-only.
-      flatMap5(promise2(() => Promise.resolve()), () => mapError3(decode5(data), (error) => cryptoIssue(error, data, options)))
+      flatMap5(promise2(() => Promise.resolve()), () => mapError4(decode6(data), (error4) => cryptoIssue(error4, data, options)))
     ),
-    encode: (key5, options) => writable ? mapError3(encode5(format10, key5), (error) => cryptoIssue(error, key5, options)) : cryptoForbiddenEncode(name, key5, options)
+    encode: (key5, options) => writable ? mapError4(encode5(format10, key5), (error4) => cryptoIssue(error4, key5, options)) : cryptoForbiddenEncode(name, key5, options)
   })));
 };
 var MacKey = (algorithm) => declareCryptoKey("MacKey", "Mac", "Key", isKey4, algorithm);
@@ -25177,12 +26540,12 @@ var KeyWrapPublicKey = (algorithm) => declareCryptoKey("KeyWrapPublicKey", "KeyW
 var KeyWrapPublicKeyFromFormat = (format10, algorithm) => cryptoKeyFromFormat("KeyWrapPublicKeyFromFormat", KeyWrapPublicKey(algorithm), format10, (data) => decodePublic(format10, algorithm, data), true);
 var KeyWrapPrivateKey = (algorithm) => declareCryptoKey("KeyWrapPrivateKey", "KeyWrap", "PrivateKey", isPrivateKey2, algorithm);
 var KeyWrapPrivateKeyFromFormat = (format10, algorithm, options) => cryptoKeyFromFormat("KeyWrapPrivateKeyFromFormat", KeyWrapPrivateKey(algorithm), format10, (data) => decodePrivate(format10, algorithm, data), options?.allowEncode === true);
-function Exit(value3, error, defect) {
-  const schema2 = declareConstructor()([value3, error, defect], ([value4, error2, defect2]) => {
-    const cause = Cause(error2, defect2);
+function Exit(value3, error4, defect) {
+  const schema2 = declareConstructor()([value3, error4, defect], ([value4, error5, defect2]) => {
+    const cause = Cause(error5, defect2);
     return (input, ast, options) => {
       if (!isExit2(input)) {
-        return fail5(new InvalidType(ast, input, options));
+        return fail7(new InvalidType(ast, input, options));
       }
       switch (input._tag) {
         case "Success":
@@ -25203,12 +26566,12 @@ function Exit(value3, error, defect) {
       payload: null
     },
     expected: "Exit",
-    toCodec: ([value4, error2, defect2]) => link()(Union2([Struct({
+    toCodec: ([value4, error5, defect2]) => link()(Union2([Struct({
       _tag: Literal2("Success"),
       value: value4
     }), Struct({
       _tag: Literal2("Failure"),
-      cause: Cause(error2, defect2)
+      cause: Cause(error5, defect2)
     })]), transform2({
       decode: (e) => e._tag === "Success" ? succeed4(e.value) : failCause2(e.cause),
       encode: (exit3) => isSuccess4(exit3) ? {
@@ -25220,9 +26583,9 @@ function Exit(value3, error, defect) {
       }
     }))
   });
-  return make32(schema2.ast, {
+  return make33(schema2.ast, {
     value: value3,
-    error,
+    error: error4,
     defect
   });
 }
@@ -25247,7 +26610,7 @@ function graphDecode(input, options) {
   for (let i = 0; i < input.nodes.length; i++) {
     const index2 = input.nodes[i].index;
     if (index2 <= previous) {
-      return fail5(new Pointer(["nodes", i, "index"], new InvalidValue({
+      return fail7(new Pointer(["nodes", i, "index"], new InvalidValue({
         expected: "a strictly increasing node index"
       }, index2, options)));
     }
@@ -25258,18 +26621,18 @@ function graphDecode(input, options) {
   for (let i = 0; i < input.edges.length; i++) {
     const edge = input.edges[i];
     if (edge.index <= previous) {
-      return fail5(new Pointer(["edges", i, "index"], new InvalidValue({
+      return fail7(new Pointer(["edges", i, "index"], new InvalidValue({
         expected: "a strictly increasing edge index"
       }, edge.index, options)));
     }
     previous = edge.index;
     if (!indexes.has(edge.source)) {
-      return fail5(new Pointer(["edges", i, "source"], new InvalidValue({
+      return fail7(new Pointer(["edges", i, "source"], new InvalidValue({
         expected: "an encoded node index"
       }, edge.source, options)));
     }
     if (!indexes.has(edge.target)) {
-      return fail5(new Pointer(["edges", i, "target"], new InvalidValue({
+      return fail7(new Pointer(["edges", i, "target"], new InvalidValue({
         expected: "an encoded node index"
       }, edge.target, options)));
     }
@@ -25278,7 +26641,7 @@ function graphDecode(input, options) {
 }
 function graphEncode(input, type, options) {
   if (!isGraph(input) || input.mutable || input.type !== type) {
-    return fail5(new InvalidValue({
+    return fail7(new InvalidValue({
       expected: `an immutable ${type} Graph`
     }, input, options));
   }
@@ -25332,7 +26695,7 @@ function Graph(type, node, edge) {
     const encoded2 = graphEncodedSchema(type, node2, edge2);
     return (input, ast, options) => {
       if (!isGraph(input) || input.mutable || input.type !== type) {
-        return fail5(new InvalidType(ast, input, options));
+        return fail7(new InvalidType(ast, input, options));
       }
       return flatMap5(decodeUnknownEffect(encoded2)(snapshot(input), options), (snapshot2) => graphDecode(snapshot2, options));
     };
@@ -25351,7 +26714,7 @@ function Graph(type, node, edge) {
     }) => graphToArbitrary(type, node2, edge2),
     toEquivalence: ([node2, edge2]) => graphToEquivalence(node2, edge2)
   });
-  return make32(schema2.ast, {
+  return make33(schema2.ast, {
     type,
     node,
     edge
@@ -25373,7 +26736,7 @@ function HashMap(key5, value3) {
           onFailure: (issue) => makeCompositeAtKey(ast, "entries", issue, input, options)
         });
       }
-      return fail5(new InvalidType(ast, input, options));
+      return fail7(new InvalidType(ast, input, options));
     };
   }, {
     representation: {
@@ -25388,7 +26751,7 @@ function HashMap(key5, value3) {
     }) => hashMapLink(withArrayLengthConstraints(ArraySchema(Tuple2([key6, value4])).check(isUniqueKey()), constraint?.minSize, constraint?.maxSize)),
     toEquivalence: ([key6, value4]) => makeCompareMap(key6, value4)
   });
-  return make32(schema2.ast, {
+  return make33(schema2.ast, {
     key: key5,
     value: value3
   });
@@ -25409,7 +26772,7 @@ function HashSet(value3) {
           onFailure: (issue) => makeCompositeAtKey(ast, "values", issue, input, options)
         });
       }
-      return fail5(new InvalidType(ast, input, options));
+      return fail7(new InvalidType(ast, input, options));
     };
   }, {
     representation: {
@@ -25424,7 +26787,7 @@ function HashSet(value3) {
     }) => hashSetLink(withArrayLengthConstraints(ArraySchema(value4).check(isUnique()), constraint?.minSize, constraint?.maxSize)),
     toEquivalence: ([value4]) => makeCompareSet(value4)
   });
-  return make32(schema2.ast, {
+  return make33(schema2.ast, {
     value: value3
   });
 }
@@ -25439,7 +26802,7 @@ function Option(value3) {
         onFailure: (issue) => makeCompositeAtKey(ast, "value", issue, input, options)
       });
     }
-    return fail5(new InvalidType(ast, input, options));
+    return fail7(new InvalidType(ast, input, options));
   }, {
     representation: {
       id: "effect/schema/Option",
@@ -25461,7 +26824,7 @@ function Option(value3) {
       }
     }))
   });
-  return make32(schema2.ast, {
+  return make33(schema2.ast, {
     value: value3
   });
 }
@@ -25506,7 +26869,7 @@ var Headers = /* @__PURE__ */ declare(isHeaders, {
     payload: null
   },
   expected: "Headers",
-  toEquivalence: () => Equivalence5,
+  toEquivalence: () => Equivalence6,
   toCodec: () => link()(Record(String6, String6), transform2({
     decode: fromInput3,
     encode: (headers) => ({
@@ -25525,7 +26888,7 @@ var RetryAfter = /* @__PURE__ */ Union2([/* @__PURE__ */ Struct({
 })]);
 var retryAfterFromString = /* @__PURE__ */ transformEffect2({
   decode: (s, options) => match2(parseRetryAfter(s), {
-    onFailure: () => fail5(new InvalidValue({
+    onFailure: () => fail7(new InvalidValue({
       expected: "whole non-negative seconds or an HTTP date (RFC 9110 \xA710.2.3)"
     }, s, options)),
     onSuccess: succeed7
@@ -25551,18 +26914,18 @@ var UrlParams = /* @__PURE__ */ declare(isUrlParams, {
     payload: null
   },
   expected: "UrlParams",
-  toEquivalence: () => Equivalence6,
+  toEquivalence: () => Equivalence7,
   toCodec: () => link()(ArraySchema(Tuple2([String6, String6])), transform2({
-    decode: make23,
+    decode: make24,
     encode: (self) => self.params.map(([key5, value3]) => [key5, unwrap2(value3)])
   }))
 });
 var JsonFromUrlParamsField = (field, options) => UrlParams.pipe(decodeTo2(fromJsonString2(Unknown2, options), transformEffect2({
   decode: (params2) => match(getFirst(params2, field), {
-    onNone: () => fail5(new Pointer([field], new MissingKey(void 0))),
+    onNone: () => fail7(new Pointer([field], new MissingKey(void 0))),
     onSome: succeed7
   }),
-  encode: (value3) => succeed7(make23([[field, value3]]))
+  encode: (value3) => succeed7(make24([[field, value3]]))
 })));
 var RecordFromUrlParams = /* @__PURE__ */ UrlParams.pipe(/* @__PURE__ */ decodeTo2(/* @__PURE__ */ Record(String6, /* @__PURE__ */ Union2([String6, /* @__PURE__ */ NonEmptyArray(String6)])), /* @__PURE__ */ transform2({
   decode: toReadonlyRecord,
@@ -25598,7 +26961,7 @@ function Redacted(value3, options) {
     if (isRedacted(input)) {
       const label2 = decodeLabel !== void 0 ? mapErrorEager2(decodeLabel(input.label, poptions), (issue) => new Pointer(["label"], issue)) : void_4;
       return flatMapEager2(label2, () => mapBothEager2(decodeUnknownEffect(value4)(value2(input), poptions), {
-        onSuccess: (value5) => make21(value5, {
+        onSuccess: (value5) => make22(value5, {
           label: input.label
         }),
         onFailure: () => {
@@ -25606,7 +26969,7 @@ function Redacted(value3, options) {
         }
       }));
     }
-    return fail5(new InvalidType(ast, input, poptions));
+    return fail7(new InvalidType(ast, input, poptions));
   }, {
     representation: {
       id: "effect/schema/Redacted",
@@ -25614,14 +26977,14 @@ function Redacted(value3, options) {
     },
     expected: "Redacted",
     toCodecJson: ([value4]) => link()(value4, {
-      decode: transform((e) => make21(e, {
+      decode: transform((e) => make22(e, {
         label
       })),
       encode: disallowJsonEncode ? forbidden((oe) => "Cannot serialize Redacted" + (isSome2(oe) && typeof oe.value.label === "string" ? ` with label: "${oe.value.label}"` : "")) : transform(value2)
     }),
     toEquivalence: ([value4]) => makeEquivalence6(value4)
   });
-  return make32(schema2.ast, {
+  return make33(schema2.ast, {
     value: value3
   });
 }
@@ -25630,16 +26993,16 @@ function RedactedFromValue(value3, options) {
     label: options?.label,
     disallowJsonEncode: options?.disallowEncode
   }), {
-    decode: transform((t) => make21(t, {
+    decode: transform((t) => make22(t, {
       label: options?.label
     })),
     encode: options?.disallowEncode ? forbidden((oe) => "Cannot encode Redacted" + (isSome2(oe) && typeof oe.value.label === "string" ? ` with label: "${oe.value.label}"` : "")) : transform(value2)
   })(value3);
 }
-function Result(success, failure) {
-  const schema2 = declareConstructor()([success, failure], ([success2, failure2]) => (input, ast, options) => {
+function Result(success, failure2) {
+  const schema2 = declareConstructor()([success, failure2], ([success2, failure3]) => (input, ast, options) => {
     if (!isResult2(input)) {
-      return fail5(new InvalidType(ast, input, options));
+      return fail7(new InvalidType(ast, input, options));
     }
     switch (input._tag) {
       case "Success":
@@ -25648,7 +27011,7 @@ function Result(success, failure) {
           onFailure: (issue) => makeCompositeAtKey(ast, "success", issue, input, options)
         });
       case "Failure":
-        return mapBothEager2(decodeEffect(failure2)(input.failure, options), {
+        return mapBothEager2(decodeEffect(failure3)(input.failure, options), {
           onSuccess: fail2,
           onFailure: (issue) => makeCompositeAtKey(ast, "failure", issue, input, options)
         });
@@ -25659,12 +27022,12 @@ function Result(success, failure) {
       payload: null
     },
     expected: "Result",
-    toCodec: ([success2, failure2]) => link()(Union2([Struct({
+    toCodec: ([success2, failure3]) => link()(Union2([Struct({
       _tag: Literal2("Success"),
       success: success2
     }), Struct({
       _tag: Literal2("Failure"),
-      failure: failure2
+      failure: failure3
     })]), transform2({
       decode: (e) => e._tag === "Success" ? succeed2(e.success) : fail2(e.failure),
       encode: (r) => isSuccess2(r) ? {
@@ -25676,14 +27039,14 @@ function Result(success, failure) {
       }
     }))
   });
-  return make32(schema2.ast, {
+  return make33(schema2.ast, {
     success,
-    failure
+    failure: failure2
   });
 }
-var semVerStringTransformation = (parse4, format10) => transformEffect2({
-  decode: (input, options) => mapErrorEager2(fromResult2(parse4(input)), (error) => new InvalidValue({
-    message: error.message
+var semVerStringTransformation = (parse5, format10) => transformEffect2({
+  decode: (input, options) => mapErrorEager2(fromResult2(parse5(input)), (error4) => new InvalidValue({
+    message: error4.message
   }, input, options)),
   encode: (value3) => succeed7(format10(value3))
 });
@@ -25693,7 +27056,7 @@ var SemVerCoreArbitrary = /* @__PURE__ */ Struct({
   patch: Natural,
   prerelease: /* @__PURE__ */ ArraySchema(/* @__PURE__ */ Union2([Natural, /* @__PURE__ */ String6.check(/* @__PURE__ */ isPattern2(/^[0-9]*[A-Za-z-][0-9A-Za-z-]*$/))]))
 });
-var semVerFromString = /* @__PURE__ */ semVerStringTransformation(parse2, format8);
+var semVerFromString = /* @__PURE__ */ semVerStringTransformation(parse3, format8);
 var SemVerString = /* @__PURE__ */ String6.annotate({
   expected: "a string that will be decoded as a SemVer"
 });
@@ -25706,12 +27069,12 @@ var SemVer = /* @__PURE__ */ declare(isSemVer, {
   toCodecArbitrary: () => linkDecoding()(Struct({
     ...SemVerCoreArbitrary.fields,
     build: ArraySchema(String6.check(isPattern2(/^[0-9A-Za-z-]+$/)))
-  }), transform(make31)),
+  }), transform(make32)),
   toCodecJson: () => link()(SemVerString, semVerFromString),
   toFormatter: () => format8
 });
 var SemVerFromString = /* @__PURE__ */ SemVerString.pipe(/* @__PURE__ */ decodeTo2(SemVer, semVerFromString));
-var semVerRangeFromString = /* @__PURE__ */ semVerStringTransformation(parse3, format9);
+var semVerRangeFromString = /* @__PURE__ */ semVerStringTransformation(parse4, format9);
 var SemVerRangeString = /* @__PURE__ */ String6.annotate({
   expected: "a string that will be decoded as a SemVer range"
 });
@@ -25724,18 +27087,18 @@ var SemVerRange = /* @__PURE__ */ declare(isSemVerRange, {
   toCodecArbitrary: () => linkDecoding()(ArraySchema(ArraySchema(Struct({
     operator: Literals(["", "=", "<", "<=", ">", ">=", "~", "^"]),
     version: SemVerCoreArbitrary
-  })).check(isMinLength(1))), transform((sets) => parseUnsafe(sets.map((set7) => set7.map(({
+  })).check(isMinLength(1))), transform((sets) => parseUnsafe(sets.map((set8) => set8.map(({
     operator,
     version
-  }) => `${operator}${format8(make31(version))}`).join(" ")).join(" || ")))),
+  }) => `${operator}${format8(make32(version))}`).join(" ")).join(" || ")))),
   toCodecJson: () => link()(SemVerRangeString, semVerRangeFromString),
   toFormatter: () => format9
 });
 var SemVerRangeFromString = /* @__PURE__ */ SemVerRangeString.pipe(/* @__PURE__ */ decodeTo2(SemVerRange, semVerRangeFromString));
 var immerable = /* @__PURE__ */ globalThis.Symbol.for("immer-draftable");
 var payloadToken = {};
-function makeClass(Inherited, identifier2, struct2, annotations, proto) {
-  const getClassSchema = getClassSchemaFactory(struct2, identifier2, annotations);
+function makeClass(Inherited, identifier2, struct2, annotations2, proto) {
+  const getClassSchema = getClassSchemaFactory(struct2, identifier2, annotations2);
   const ClassTypeId = getClassTypeId(identifier2);
   const out = class extends Inherited {
     constructor(...[input, options]) {
@@ -25751,7 +27114,7 @@ function makeClass(Inherited, identifier2, struct2, annotations, proto) {
         }
       });
     }
-    static [TypeId38] = TypeId38;
+    static [TypeId40] = TypeId40;
     get [ClassTypeId]() {
       return ClassTypeId;
     }
@@ -25776,17 +27139,17 @@ function makeClass(Inherited, identifier2, struct2, annotations, proto) {
     static makeEffect(input, options) {
       return getClassSchema(this).makeEffect(input ?? {}, options);
     }
-    static annotate(annotations2) {
-      return this.rebuild(annotate(this.ast, annotations2));
+    static annotate(annotations3) {
+      return this.rebuild(annotate2(this.ast, annotations3));
     }
-    static annotateKey(annotations2) {
-      return this.rebuild(annotateKey(this.ast, annotations2));
+    static annotateKey(annotations3) {
+      return this.rebuild(annotateKey(this.ast, annotations3));
     }
     static check(...checks) {
       return this.rebuild(appendChecks(this.ast, checks));
     }
     static extend(identifier3) {
-      return (schema2, annotations2) => {
+      return (schema2, annotations3) => {
         const extension = isStruct(schema2) ? schema2 : Struct(schema2);
         const fields = {
           ...struct2.fields,
@@ -25795,7 +27158,7 @@ function makeClass(Inherited, identifier2, struct2, annotations, proto) {
         const ast = struct(fields, struct2.ast.checks, {
           identifier: identifier3
         });
-        return makeClass(this, identifier3, makeStruct(appendChecks(ast, extension.ast.checks), fields), annotations2, proto);
+        return makeClass(this, identifier3, makeStruct(appendChecks(ast, extension.ast.checks), fields), annotations3, proto);
       };
     }
     static mapFields(f, options) {
@@ -25821,7 +27184,7 @@ function getClassTransformation(self) {
 function getClassTypeId(identifier2) {
   return `~effect/Schema/Class/${identifier2}`;
 }
-function getClassSchemaFactory(from, identifier2, annotations) {
+function getClassSchemaFactory(from, identifier2, annotations2) {
   let memo;
   return (self) => {
     if (memo !== void 0) {
@@ -25830,8 +27193,8 @@ function getClassSchemaFactory(from, identifier2, annotations) {
     const ClassTypeId = getClassTypeId(identifier2);
     const isClassValue = (input) => input instanceof self || hasProperty2(input, ClassTypeId);
     const transformation = getClassTransformation(self);
-    const to = make32(new Declaration([from.ast], () => (input, ast, options) => {
-      return isClassValue(input) ? succeed7(input) : fail5(new InvalidType(ast, input, options));
+    const to = make33(new Declaration([from.ast], () => (input, ast, options) => {
+      return isClassValue(input) ? succeed7(input) : fail7(new InvalidType(ast, input, options));
     }, {
       identifier: identifier2,
       [CONSTRUCTOR_ANNOTATION_KEY]: ([from2]) => ({
@@ -25842,7 +27205,7 @@ function getClassSchemaFactory(from, identifier2, annotations) {
       toEquivalence: ([from2]) => from2,
       toFormatter: ([from2]) => (t) => `${self.identifier}(${from2(t)})`,
       [SENTINELS_ANNOTATION_KEY]: collectSentinels(from.ast),
-      ...annotations
+      ...annotations2
     }));
     return memo = decodeTo2(to, transformation)(from);
   };
@@ -25850,9 +27213,9 @@ function getClassSchemaFactory(from, identifier2, annotations) {
 function isStruct(schema2) {
   return isSchema(schema2);
 }
-var Class4 = (identifier2) => (schema2, annotations) => {
+var Class4 = (identifier2) => (schema2, annotations2) => {
   const struct2 = isStruct(schema2) ? schema2 : Struct(schema2);
-  return makeClass(Class3, identifier2, struct2, annotations, (identifier3) => ({
+  return makeClass(Class3, identifier2, struct2, annotations2, (identifier3) => ({
     toString() {
       return `${identifier3}(${format({
         ...this
@@ -25861,32 +27224,32 @@ var Class4 = (identifier2) => (schema2, annotations) => {
   }));
 };
 var TaggedClass = (identifier2) => {
-  return (tagValue, schema2, annotations) => {
+  return (tagValue, schema2, annotations2) => {
     const struct2 = isStruct(schema2) ? schema2.mapFields((fields) => ({
       _tag: tag(tagValue),
       ...fields
     }), {
       unsafePreserveChecks: true
     }) : TaggedStruct(tagValue, schema2);
-    return Class4(identifier2 ?? tagValue)(struct2, annotations);
+    return Class4(identifier2 ?? tagValue)(struct2, annotations2);
   };
 };
-var Error4 = (identifier2) => (schema2, annotations) => {
+var Error4 = (identifier2) => (schema2, annotations2) => {
   const struct2 = isStruct(schema2) ? schema2 : Struct(schema2);
-  const self = makeClass(Error2, identifier2, struct2, annotations, (identifier3) => ({
+  const self = makeClass(Error2, identifier2, struct2, annotations2, (identifier3) => ({
     name: identifier3
   }));
   return self;
 };
 var TaggedError3 = (identifier2) => {
-  return (tagValue, schema2, annotations) => {
+  return (tagValue, schema2, annotations2) => {
     const struct2 = isStruct(schema2) ? schema2.mapFields((fields) => ({
       _tag: tag(tagValue),
       ...fields
     }), {
       unsafePreserveChecks: true
     }) : TaggedStruct(tagValue, schema2);
-    return Error4(identifier2 ?? tagValue)(struct2, annotations);
+    return Error4(identifier2 ?? tagValue)(struct2, annotations2);
   };
 };
 function overrideToFormatter(toFormatter3) {
@@ -25931,7 +27294,7 @@ function toIsoFocus2(schema2) {
 }
 function overrideToCodecIso(to, transformation) {
   return (schema2) => {
-    return make32(annotate(schema2.ast, {
+    return make33(annotate2(schema2.ast, {
       toCodecIso: () => new Link(to.ast, makeTransformation(transformation))
     }), {
       schema: schema2
@@ -25946,7 +27309,7 @@ function Tree(node) {
   const Tree2 = Union2([node, ArraySchema(Tree$ref), Record(String6, Tree$ref)]);
   return Tree2;
 }
-var Json2 = /* @__PURE__ */ make32(Json);
+var Json2 = /* @__PURE__ */ make33(Json);
 var JsonObject = /* @__PURE__ */ Record(String6, Json2);
 var JsonError = /* @__PURE__ */ Struct({
   message: String6,
@@ -25954,7 +27317,7 @@ var JsonError = /* @__PURE__ */ Struct({
   stack: /* @__PURE__ */ optionalKey2(String6),
   cause: /* @__PURE__ */ optionalKey2(Json2)
 });
-var MutableJson2 = /* @__PURE__ */ make32(MutableJson);
+var MutableJson2 = /* @__PURE__ */ make33(MutableJson);
 function resolveAnnotations(schema2) {
   return resolve(schema2.ast);
 }
@@ -25964,12 +27327,12 @@ function resolveAnnotationsKey(schema2) {
 
 // ../../node_modules/effect/dist/Latch.js
 var makeUnsafe9 = makeLatchUnsafe;
-var make33 = makeLatch;
+var make34 = makeLatch;
 
 // ../../node_modules/effect/dist/MutableRef.js
-var TypeId39 = "~effect/MutableRef";
+var TypeId41 = "~effect/MutableRef";
 var MutableRefProto = {
-  [TypeId39]: TypeId39,
+  [TypeId41]: TypeId41,
   ...PipeInspectableProto,
   toJSON() {
     return {
@@ -25978,7 +27341,7 @@ var MutableRefProto = {
     };
   }
 };
-var make34 = (value3) => {
+var make35 = (value3) => {
   const ref = Object.create(MutableRefProto);
   ref.current = value3;
   return ref;
@@ -26007,7 +27370,7 @@ __export(PubSub_exports, {
   isShutdown: () => isShutdown,
   isShutdownUnsafe: () => isShutdownUnsafe,
   isSubscription: () => isSubscription,
-  make: () => make35,
+  make: () => make36,
   makeAtomicBounded: () => makeAtomicBounded,
   makeAtomicUnbounded: () => makeAtomicUnbounded,
   publish: () => publish,
@@ -26026,24 +27389,24 @@ __export(PubSub_exports, {
   takeUpTo: () => takeUpTo,
   unbounded: () => unbounded2
 });
-var TypeId40 = "~effect/PubSub";
-var isPubSub = (u) => hasProperty2(u, TypeId40);
+var TypeId42 = "~effect/PubSub";
+var isPubSub = (u) => hasProperty2(u, TypeId42);
 var SubscriptionTypeId = "~effect/PubSub/Subscription";
 var isSubscription = (u) => hasProperty2(u, SubscriptionTypeId);
-var make35 = (options) => sync3(() => makePubSubUnsafe(options.atomicPubSub(), /* @__PURE__ */ new Map(), makeUnsafe3(), makeUnsafe9(false), make34(false), options.strategy(), make34(none2())));
-var bounded2 = (capacity2) => make35({
+var make36 = (options) => sync4(() => makePubSubUnsafe(options.atomicPubSub(), /* @__PURE__ */ new Map(), makeUnsafe3(), makeUnsafe9(false), make35(false), options.strategy(), make35(none2())));
+var bounded2 = (capacity2) => make36({
   atomicPubSub: () => makeAtomicBounded(capacity2),
   strategy: () => new BackPressureStrategy()
 });
-var dropping2 = (capacity2) => make35({
+var dropping2 = (capacity2) => make36({
   atomicPubSub: () => makeAtomicBounded(capacity2),
   strategy: () => new DroppingStrategy()
 });
-var sliding2 = (capacity2) => make35({
+var sliding2 = (capacity2) => make36({
   atomicPubSub: () => makeAtomicBounded(capacity2),
   strategy: () => new SlidingStrategy()
 });
-var unbounded2 = (options) => make35({
+var unbounded2 = (options) => make36({
   atomicPubSub: () => makeAtomicUnbounded(options),
   strategy: () => new DroppingStrategy()
 });
@@ -26069,20 +27432,20 @@ var makeAtomicUnbounded = (options) => {
   return new UnboundedPubSub(replay && replay > 0 ? new ReplayBuffer(Math.ceil(replay)) : void 0);
 };
 var capacity = (self) => self.pubsub.capacity;
-var size8 = (self) => sync3(() => sizeUnsafe2(self));
+var size8 = (self) => sync4(() => sizeUnsafe2(self));
 var sizeUnsafe2 = (self) => {
   if (get5(self.shutdownFlag)) {
     return 0;
   }
   return self.pubsub.size();
 };
-var isFull2 = (self) => map6(size8(self), (size9) => size9 === self.pubsub.capacity);
-var isEmpty3 = (self) => map6(size8(self), (size9) => size9 === 0);
+var isFull2 = (self) => map8(size8(self), (size9) => size9 === self.pubsub.capacity);
+var isEmpty3 = (self) => map8(size8(self), (size9) => size9 === 0);
 var shutdown2 = (self) => uninterruptible2(withFiber2((fiber3) => {
   set4(self.shutdownFlag, true);
-  return close(self.scope, interrupt2(fiber3.id)).pipe(andThen3(self.strategy.shutdown), when2(self.shutdownHook.open), asVoid3);
+  return close(self.scope, interrupt3(fiber3.id)).pipe(andThen3(self.strategy.shutdown), when2(self.shutdownHook.open), asVoid4);
 }));
-var end2 = /* @__PURE__ */ dual(2, (self, value3) => sync3(() => endUnsafe2(self, value3)));
+var end2 = /* @__PURE__ */ dual(2, (self, value3) => sync4(() => endUnsafe2(self, value3)));
 var endUnsafe2 = /* @__PURE__ */ dual(2, (self, value3) => {
   if (self.shutdownFlag.current || isSome2(self.ended.current)) return false;
   set4(self.ended, some2(value3));
@@ -26103,7 +27466,7 @@ var endUnsafe2 = /* @__PURE__ */ dual(2, (self, value3) => {
   self.subscribers.clear();
   return true;
 });
-var isShutdown = (self) => sync3(() => isShutdownUnsafe(self));
+var isShutdown = (self) => sync4(() => isShutdownUnsafe(self));
 var isShutdownUnsafe = (self) => self.shutdownFlag.current;
 var awaitShutdown = (self) => self.shutdownHook.await;
 var publish = /* @__PURE__ */ dual(2, (self, value3) => suspend3(() => {
@@ -26146,16 +27509,16 @@ var unsubscribe = (self) => uninterruptible2(withFiber2((state) => {
   return forEach2(takeAll(self.pollers), (d) => interruptWith(d, state.id), {
     discard: true,
     concurrency: "unbounded"
-  }).pipe(tap4(() => sync3(() => {
+  }).pipe(tap5(() => sync4(() => {
     self.subscribers.delete(self.subscription);
     self.subscription.unsubscribe();
     self.replayWindow.close();
     self.strategy.onPubSubEmptySpaceUnsafe(self.pubsub, self.subscribers);
-  })), when2(self.shutdownHook.open), asVoid3);
+  })), when2(self.shutdownHook.open), asVoid4);
 }));
 var take4 = (self) => suspend3(() => {
   if (self.shutdownFlag.current) {
-    return interrupt3;
+    return interrupt5;
   }
   if (self.replayWindow.remaining > 0) {
     const message2 = self.replayWindow.take();
@@ -26171,7 +27534,7 @@ var take4 = (self) => suspend3(() => {
 });
 var takeAll3 = (self) => suspend3(function loop(value3) {
   if (self.shutdownFlag.current) {
-    return interrupt3;
+    return interrupt5;
   }
   let as5 = self.pollers.length === 0 ? self.subscription.pollUpTo(Number.POSITIVE_INFINITY) : [];
   if (value3) {
@@ -26186,7 +27549,7 @@ var takeAll3 = (self) => suspend3(function loop(value3) {
   return succeed7(as5);
 });
 var pollForItem = (self) => callbackNoSignal((resume) => {
-  if (self.shutdownFlag.current) return resume(interrupt3);
+  if (self.shutdownFlag.current) return resume(interrupt5);
   if (isSome2(self.ended.current)) {
     const message = self.pollers.length === 0 ? self.subscription.poll() : Empty;
     if (message !== Empty) {
@@ -26196,21 +27559,21 @@ var pollForItem = (self) => callbackNoSignal((resume) => {
     return resume(succeed7(self.ended.current.value));
   }
   const deferred = makeUnsafe2();
-  let set7 = self.subscribers.get(self.subscription);
-  if (!set7) {
-    set7 = /* @__PURE__ */ new Set();
-    self.subscribers.set(self.subscription, set7);
+  let set8 = self.subscribers.get(self.subscription);
+  if (!set8) {
+    set8 = /* @__PURE__ */ new Set();
+    self.subscribers.set(self.subscription, set8);
   }
-  set7.add(self.pollers);
+  set8.add(self.pollers);
   append(self.pollers, deferred);
   self.strategy.completePollersUnsafe(self.pubsub, self.subscribers, self.subscription, self.pollers);
   if (deferred.effect) return resume(deferred.effect);
   deferred.resumes = [resume];
-  return sync3(() => remove2(self.pollers, deferred));
+  return sync4(() => remove2(self.pollers, deferred));
 }, self);
-var takeUpTo = /* @__PURE__ */ dual(2, (self, max5) => suspend3(() => {
-  if (self.shutdownFlag.current) return interrupt3;
-  let limit = normalize(max5);
+var takeUpTo = /* @__PURE__ */ dual(2, (self, max7) => suspend3(() => {
+  if (self.shutdownFlag.current) return interrupt5;
+  let limit = normalize(max7);
   let replay = void 0;
   if (self.replayWindow.remaining >= limit) {
     return succeed7(self.replayWindow.takeN(limit));
@@ -26222,18 +27585,18 @@ var takeUpTo = /* @__PURE__ */ dual(2, (self, max5) => suspend3(() => {
   self.strategy.onPubSubEmptySpaceUnsafe(self.pubsub, self.subscribers);
   return replay ? succeed7(replay.concat(as5)) : succeed7(as5);
 }));
-var takeBetween2 = /* @__PURE__ */ dual(3, (self, min6, max5) => suspend3(() => takeRemainderLoop(self, normalize(min6), normalize(max5), [])));
-var takeRemainderLoop = (self, min6, max5, acc) => {
-  if (max5 < min6) {
+var takeBetween2 = /* @__PURE__ */ dual(3, (self, min7, max7) => suspend3(() => takeRemainderLoop(self, normalize(min7), normalize(max7), [])));
+var takeRemainderLoop = (self, min7, max7, acc) => {
+  if (max7 < min7) {
     return succeed7(acc);
   }
-  return flatMap5(takeUpTo(self, max5), (bs) => {
+  return flatMap5(takeUpTo(self, max7), (bs) => {
     for (let i = 0; i < bs.length; i++) {
       acc.push(bs[i]);
     }
-    const remaining2 = min6 - bs.length;
+    const remaining2 = min7 - bs.length;
     if (remaining2 === 1) {
-      return map6(take4(self), (b) => {
+      return map8(take4(self), (b) => {
         acc.push(b);
         return acc;
       });
@@ -26241,13 +27604,13 @@ var takeRemainderLoop = (self, min6, max5, acc) => {
     if (remaining2 > 1) {
       return flatMap5(take4(self), (b) => {
         acc.push(b);
-        return takeRemainderLoop(self, remaining2 - 1, max5 - bs.length - 1, acc);
+        return takeRemainderLoop(self, remaining2 - 1, max7 - bs.length - 1, acc);
       });
     }
     return succeed7(acc);
   });
 };
-var remaining = (self) => suspend3(() => self.shutdownFlag.current ? interrupt3 : succeed7(self.subscription.size() + self.replayWindow.remaining));
+var remaining = (self) => suspend3(() => self.shutdownFlag.current ? interrupt5 : succeed7(self.subscription.size() + self.replayWindow.remaining));
 var remainingUnsafe = (self) => {
   if (self.shutdownFlag.current) {
     return none2();
@@ -26259,20 +27622,20 @@ var addSubscribers = (subscribers, subscription, pollers) => {
   if (!subscribers.has(subscription)) {
     subscribers.set(subscription, /* @__PURE__ */ new Set());
   }
-  const set7 = subscribers.get(subscription);
-  set7.add(pollers);
+  const set8 = subscribers.get(subscription);
+  set8.add(pollers);
 };
 var removeSubscribers = (subscribers, subscription, pollers) => {
   if (!subscribers.has(subscription)) {
     return;
   }
-  const set7 = subscribers.get(subscription);
-  set7.delete(pollers);
-  if (set7.size === 0) {
+  const set8 = subscribers.get(subscription);
+  set8.delete(pollers);
+  if (set8.size === 0) {
     subscribers.delete(subscription);
   }
 };
-var makeSubscriptionUnsafe = (pubsub, subscribers, strategy, ended) => new SubscriptionImpl(pubsub, subscribers, pubsub.subscribe(), make11(), makeUnsafe9(false), make34(false), strategy, pubsub.replayWindow(), ended);
+var makeSubscriptionUnsafe = (pubsub, subscribers, strategy, ended) => new SubscriptionImpl(pubsub, subscribers, pubsub.subscribe(), make12(), makeUnsafe9(false), make35(false), strategy, pubsub.replayWindow(), ended);
 var BoundedPubSubArb = class {
   array;
   replayIndices;
@@ -26823,14 +28186,14 @@ var UnboundedPubSubSubscription = class {
     if (this.unsubscribed) {
       return true;
     }
-    let empty16 = true;
+    let empty17 = true;
     let loop = true;
     while (loop) {
       if (this.subscriberHead === this.self.publisherTail) {
         loop = false;
       } else {
         if (this.subscriberHead.next.value !== AbsentValue) {
-          empty16 = false;
+          empty17 = false;
           loop = false;
         } else {
           this.subscriberHead = this.subscriberHead.next;
@@ -26838,7 +28201,7 @@ var UnboundedPubSubSubscription = class {
         }
       }
     }
-    return empty16;
+    return empty17;
   }
   size() {
     if (this.unsubscribed) {
@@ -26935,7 +28298,7 @@ var SubscriptionImpl = class {
   }
 };
 var PubSubImpl = class {
-  [TypeId40] = {
+  [TypeId42] = {
     _A: identity
   };
   pubsub;
@@ -26965,7 +28328,7 @@ var ensureCapacity = (capacity2) => {
   }
 };
 var BackPressureStrategy = class {
-  publishers = /* @__PURE__ */ make11();
+  publishers = /* @__PURE__ */ make12();
   get shutdown() {
     return withFiber2((fiber3) => forEach2(takeAll(this.publishers), ([_, deferred, last]) => last ? interruptWith(deferred, fiber3.id) : void_4, {
       concurrency: "unbounded",
@@ -26981,11 +28344,11 @@ var BackPressureStrategy = class {
       this.completeSubscribersUnsafe(pubsub, subscribers);
       if (get5(isShutdown2)) {
         this.removeUnsafe(deferred);
-        return resume(interrupt3);
+        return resume(interrupt5);
       }
       if (deferred.effect) return resume(deferred.effect);
       deferred.resumes = [resume];
-      return sync3(() => this.removeUnsafe(deferred));
+      return sync4(() => this.removeUnsafe(deferred));
     }, owner);
   }
   onPubSubEmptySpaceUnsafe(pubsub, subscribers) {
@@ -27011,12 +28374,12 @@ var BackPressureStrategy = class {
   }
   offerUnsafe(elements, deferred) {
     const iterator = elements[Symbol.iterator]();
-    let next = iterator.next();
-    if (!next.done) {
+    let next2 = iterator.next();
+    if (!next2.done) {
       while (1) {
-        const value3 = next.value;
-        next = iterator.next();
-        if (next.done) {
+        const value3 = next2.value;
+        next2 = iterator.next();
+        if (next2.done) {
           append(this.publishers, [value3, deferred, true]);
           break;
         }
@@ -27049,7 +28412,7 @@ var SlidingStrategy = class {
     return void_4;
   }
   handleSurplus(pubsub, subscribers, elements, _isShutdown, ended) {
-    return sync3(() => {
+    return sync4(() => {
       if (isSome2(ended.current)) return false;
       this.slidingPublishUnsafe(pubsub, elements);
       this.completeSubscribersUnsafe(pubsub, subscribers);
@@ -27066,15 +28429,15 @@ var SlidingStrategy = class {
   }
   slidingPublishUnsafe(pubsub, elements) {
     const it = elements[Symbol.iterator]();
-    let next = it.next();
-    if (!next.done && pubsub.capacity > 0) {
-      let a = next.value;
+    let next2 = it.next();
+    if (!next2.done && pubsub.capacity > 0) {
+      let a = next2.value;
       let loop = true;
       while (loop) {
         pubsub.slide();
         const pub = pubsub.publish(a);
-        if (pub && (next = it.next()) && !next.done) {
-          a = next.value;
+        if (pub && (next2 = it.next()) && !next2.done) {
+          a = next2.value;
         } else if (pub) {
           loop = false;
         }
@@ -27216,11 +28579,11 @@ var ReplayWindowImpl = class {
   takeN(n) {
     n = normalize(n);
     const len = Math.min(n, this.remaining);
-    const items = new Array(len);
+    const items2 = new Array(len);
     for (let i = 0; i < len; i++) {
-      items[i] = this.take();
+      items2[i] = this.take();
     }
-    return items;
+    return items2;
   }
   takeAll() {
     return this.takeN(this.remaining);
@@ -27238,10 +28601,10 @@ var emptyReplayWindow = {
 var toPull = (take7) => isExit2(take7) ? isSuccess4(take7) ? done2(take7.value) : take7 : succeed7(take7);
 
 // ../../node_modules/effect/dist/Channel.js
-var TypeId41 = "~effect/Channel";
-var isChannel = (u) => hasProperty2(u, TypeId41);
+var TypeId43 = "~effect/Channel";
+var isChannel = (u) => hasProperty2(u, TypeId43);
 var ChannelProto = {
-  [TypeId41]: {
+  [TypeId43]: {
     _Env: identity,
     _InErr: identity,
     _InElem: identity,
@@ -27267,37 +28630,37 @@ var fromTransformBracket = (f) => fromTransform(fnUntraced2(function* (upstream,
 }));
 var toTransform = (channel) => channel.transform;
 var DefaultChunkSize = 4096;
-var asyncQueue = (scope3, f, options) => make12({
+var asyncQueue = (scope3, f, options) => make13({
   capacity: options?.bufferSize,
   strategy: options?.strategy
-}).pipe(tap4((queue) => addFinalizer2(scope3, shutdown(queue))), tap4((queue) => provide(f(queue), scope3).pipe(catchCause3((cause) => failCause5(queue, cause)), forkIn2(scope3, {
+}).pipe(tap5((queue) => addFinalizer2(scope3, shutdown(queue))), tap5((queue) => provide(f(queue), scope3).pipe(catchCause3((cause) => failCause5(queue, cause)), forkIn2(scope3, {
   startImmediately: true
 }))));
-var callbackArray = (f, options) => fromTransform((_, scope3) => map6(asyncQueue(scope3, f, options), takeAll2));
+var callbackArray = (f, options) => fromTransform((_, scope3) => map8(asyncQueue(scope3, f, options), takeAll2));
 var suspend5 = (evaluate2) => fromTransform((upstream, scope3) => suspend3(() => toTransform(evaluate2())(upstream, scope3)));
-var acquireUseRelease3 = (acquire, use, release4) => fromTransformBracket(fnUntraced2(function* (upstream, scope3, forkedScope) {
+var acquireUseRelease3 = (acquire, use2, release4) => fromTransformBracket(fnUntraced2(function* (upstream, scope3, forkedScope) {
   let option3 = none2();
   yield* addFinalizerExit(forkedScope, (exit3) => isSome2(option3) ? release4(option3.value, exit3) : void_4);
-  const value3 = yield* uninterruptible2(map6(acquire, (value4) => {
+  const value3 = yield* uninterruptible2(map8(acquire, (value4) => {
     option3 = some2(value4);
     return value4;
   }));
-  return yield* toTransform(use(value3))(upstream, scope3);
+  return yield* toTransform(use2(value3))(upstream, scope3);
 }));
-var fromIterator = (iterator) => fromPull(sync3(() => {
+var fromIterator = (iterator) => fromPull(sync4(() => {
   const iter = iterator();
   return suspend3(() => {
     const state = iter.next();
     return state.done ? done2(state.value) : succeed7(state.value);
   });
 }));
-var fromArray = (array2) => fromPull(sync3(() => {
+var fromArray = (array2) => fromPull(sync4(() => {
   let index2 = 0;
   return suspend3(() => index2 >= array2.length ? done2() : succeed7(array2[index2++]));
 }));
 var fromIteratorArray = (iterator, chunkSize = DefaultChunkSize) => {
   const size9 = normalizeNonEmpty(chunkSize);
-  return fromPull(sync3(() => {
+  return fromPull(sync4(() => {
     const iter = iterator();
     let done4 = none2();
     return suspend3(() => {
@@ -27320,15 +28683,15 @@ var fromIteratorArray = (iterator, chunkSize = DefaultChunkSize) => {
 };
 var fromIterableArray = (iterable, chunkSize = DefaultChunkSize) => fromIteratorArray(() => iterable[Symbol.iterator](), chunkSize);
 var succeed9 = (value3) => fromEffect(succeed7(value3));
-var sync4 = (evaluate2) => fromEffect(sync3(evaluate2));
-var empty11 = /* @__PURE__ */ fromPull(/* @__PURE__ */ succeed7(/* @__PURE__ */ done2()));
+var sync5 = (evaluate2) => fromEffect(sync4(evaluate2));
+var empty12 = /* @__PURE__ */ fromPull(/* @__PURE__ */ succeed7(/* @__PURE__ */ done2()));
 var never4 = /* @__PURE__ */ fromPull(/* @__PURE__ */ succeed7(never2));
-var fail11 = (error) => fromPull(succeed7(fail5(error)));
-var failSync3 = (evaluate2) => fromPull(failSync2(evaluate2));
+var fail13 = (error4) => fromPull(succeed7(fail7(error4)));
+var failSync4 = (evaluate2) => fromPull(failSync3(evaluate2));
 var failCause6 = (cause) => fromPull(failCause4(cause));
-var failCauseSync3 = (evaluate2) => fromPull(failCauseSync2(evaluate2));
-var die5 = (defect) => failCause6(die2(defect));
-var fromEffect = (effect2) => fromPull(sync3(() => {
+var failCauseSync4 = (evaluate2) => fromPull(failCauseSync3(evaluate2));
+var die6 = (defect) => failCause6(die2(defect));
+var fromEffect = (effect2) => fromPull(sync4(() => {
   let done4 = false;
   return suspend3(() => {
     if (done4) return done2();
@@ -27340,8 +28703,8 @@ var fromEffectDrain = (effect2) => fromPull(flatMap5(effect2, () => done2()));
 var fromEffectTake = (effect2) => fromPull(succeed7(flatMap5(effect2, toPull)));
 var fromQueueArray = (queue) => fromPull(succeed7(takeAll2(queue)));
 var fromSubscriptionArray = (subscription) => fromPull(succeed7(onInterrupt2(takeAll3(subscription), () => done2())));
-var fromPubSubArray = (pubsub) => unwrap3(map6(subscribe(pubsub), fromSubscriptionArray));
-var fromPubSubTake = (pubsub) => unwrap3(map6(subscribe(pubsub), (sub) => fromEffectTake(take4(sub))));
+var fromPubSubArray = (pubsub) => unwrap3(map8(subscribe(pubsub), fromSubscriptionArray));
+var fromPubSubTake = (pubsub) => unwrap3(map8(subscribe(pubsub), (sub) => fromEffectTake(take4(sub))));
 var fromReadableStream = (options) => fromTransform((_, scope3) => readableStreamToPullUnsafe({
   scope: scope3,
   readable: options.evaluate(),
@@ -27350,7 +28713,7 @@ var fromReadableStream = (options) => fromTransform((_, scope3) => readableStrea
 }));
 var readableStreamToPullUnsafe = (options) => {
   const reader = options.readable.getReader();
-  const exit3 = options.exit ?? make34(void 0);
+  const exit3 = options.exit ?? make35(void 0);
   const pull = suspend3(() => {
     if (exit3.current) return exit3.current;
     return matchCauseEffect2(tryPromise2({
@@ -27367,17 +28730,17 @@ var readableStreamToPullUnsafe = (options) => {
       }
     });
   });
-  return as3(addFinalizer2(options.scope, options.releaseLockOnEnd ? sync3(() => reader.releaseLock()) : promise2(() => reader.cancel().catch((error) => (
+  return as3(addFinalizer2(options.scope, options.releaseLockOnEnd ? sync4(() => reader.releaseLock()) : promise2(() => reader.cancel().catch((error4) => (
     // `closed` resolves only when the cancel hook failed. An errored
     // stream rejects it with an error that was already reported.
-    reader.closed.then(() => Promise.reject(error), constVoid)
-  ))).pipe(ensuring2(sync3(() => reader.releaseLock())))), pull);
+    reader.closed.then(() => Promise.reject(error4), constVoid)
+  ))).pipe(ensuring2(sync4(() => reader.releaseLock())))), pull);
 };
 var fromAsyncIterable = (iterable, onError5) => fromTransform(fnUntraced2(function* (_, scope3) {
   const iter = iterable[Symbol.asyncIterator]();
   let pulling = false;
   if (iter.return) {
-    yield* addFinalizer2(scope3, suspend3(() => pulling ? sync3(() => void iter.return().catch(constVoid)) : promise2(() => iter.return())));
+    yield* addFinalizer2(scope3, suspend3(() => pulling ? sync4(() => void iter.return().catch(constVoid)) : promise2(() => iter.return())));
   }
   return flatMap5(tryPromise2({
     try: () => {
@@ -27390,17 +28753,17 @@ var fromAsyncIterable = (iterable, onError5) => fromTransform(fnUntraced2(functi
     catch: onError5
   }), (result4) => result4.done ? done2(result4.value) : succeed7(result4.value));
 }));
-var fromAsyncIterableArray = (iterable, onError5) => map10(fromAsyncIterable(iterable, onError5), of);
-var map10 = /* @__PURE__ */ dual(2, (self, f) => transformPull(self, (pull) => sync3(() => {
+var fromAsyncIterableArray = (iterable, onError5) => map12(fromAsyncIterable(iterable, onError5), of);
+var map12 = /* @__PURE__ */ dual(2, (self, f) => transformPull(self, (pull) => sync4(() => {
   let i = 0;
-  return map6(pull, (o) => f(o, i++));
+  return map8(pull, (o) => f(o, i++));
 })));
 var mapDoneEffect = /* @__PURE__ */ dual(2, (self, f) => transformPull(self, (pull) => succeed7(catchDone(pull, (done4) => flatMap5(f(done4), done2)))));
 var concurrencyIsSequential = (concurrency) => concurrency === void 0 || concurrency !== "unbounded" && concurrency <= 1;
 var mapEffect = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, f, options) => concurrencyIsSequential(options?.concurrency) ? mapEffectSequential(self, f) : mapEffectConcurrent(self, f, options));
 var mapEffectSequential = (self, f) => fromTransform((upstream, scope3) => {
   let i = 0;
-  return map6(toTransform(self)(upstream, scope3), flatMap5((o) => f(o, i++)));
+  return map8(toTransform(self)(upstream, scope3), flatMap5((o) => f(o, i++)));
 });
 var mapEffectConcurrent = (self, f, options) => fromTransformBracket(fnUntraced2(function* (upstream, scope3, forkedScope) {
   let i = 0;
@@ -27450,7 +28813,7 @@ var mapEffectConcurrent = (self, f, options) => fromTransformBracket(fnUntraced2
   return take2(queue);
 }));
 var flatMap7 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, f, options) => concurrencyIsSequential(options?.concurrency) ? flatMapSequential(self, f) : flatMapConcurrent(self, f, options));
-var flatMapSequential = (self, f) => fromTransform((upstream, scope3) => map6(toTransform(self)(upstream, scope3), (pull) => {
+var flatMapSequential = (self, f) => fromTransform((upstream, scope3) => map8(toTransform(self)(upstream, scope3), (pull) => {
   let childPull;
   let childScope;
   const makePull = flatMap5(pull, (value3) => {
@@ -27471,8 +28834,8 @@ var flatMapSequential = (self, f) => fromTransform((upstream, scope3) => map6(to
   });
   return suspend3(() => childPull ?? makePull);
 }));
-var flatMapConcurrent = (self, f, options) => self.pipe(map10(f), mergeAll3(options));
-var concatWith = /* @__PURE__ */ dual(2, (self, f) => fromTransform((upstream, scope3) => sync3(() => {
+var flatMapConcurrent = (self, f, options) => self.pipe(map12(f), mergeAll3(options));
+var concatWith = /* @__PURE__ */ dual(2, (self, f) => fromTransform((upstream, scope3) => sync4(() => {
   let currentPull;
   const forkedScope = forkUnsafe2(scope3);
   const makePull = flatMap5(toTransform(self)(upstream, forkedScope), (pull) => {
@@ -27486,31 +28849,31 @@ var concatWith = /* @__PURE__ */ dual(2, (self, f) => fromTransform((upstream, s
   });
   return suspend3(() => currentPull ?? makePull);
 })));
-var combine4 = /* @__PURE__ */ dual(4, (self, that, s, f) => fromTransform(fnUntraced2(function* (upstream, scope3) {
+var combine5 = /* @__PURE__ */ dual(4, (self, that, s, f) => fromTransform(fnUntraced2(function* (upstream, scope3) {
   const leftPull = yield* toTransform(self)(upstream, scope3);
   const rightPull = yield* toTransform(that)(upstream, scope3);
   let state = s();
   return suspend3(() => {
     const combinedPull = f(state, leftPull, rightPull);
-    return map6(combinedPull, ([a, s1]) => {
+    return map8(combinedPull, ([a, s1]) => {
       state = s1;
       return a;
     });
   });
 })));
-var orElseIfEmpty = /* @__PURE__ */ dual(2, (self, f) => fromTransform((upstream, scope3) => sync3(() => {
+var orElseIfEmpty = /* @__PURE__ */ dual(2, (self, f) => fromTransform((upstream, scope3) => sync4(() => {
   let currentPull;
   const forkedScope = forkUnsafe2(scope3);
   const makePull = flatMap5(toTransform(self)(upstream, forkedScope), (pull) => {
-    const next = pull.pipe(tap4(() => {
+    const next2 = pull.pipe(tap5(() => {
       currentPull = pull;
       return void_4;
     }), catchDone((leftover) => close(forkedScope, succeed4(leftover)).pipe(andThen3(toTransform(f(leftover))(upstream, scope3)), flatMap5((pull2) => {
       currentPull = pull2;
       return pull2;
     }))));
-    currentPull = next;
-    return next;
+    currentPull = next2;
+    return next2;
   });
   return suspend3(() => currentPull ?? makePull);
 })));
@@ -27533,12 +28896,12 @@ var flattenArray = (self) => transformPull(self, (pull) => {
         }
       });
     }
-    const next = array2[index2++];
+    const next2 = array2[index2++];
     if (index2 >= array2.length) {
       array2 = void 0;
       index2 = 0;
     }
-    return succeed7(next);
+    return succeed7(next2);
   });
   return succeed7(pump);
 });
@@ -27546,13 +28909,13 @@ var flattenTake = (self) => mapEffectSequential(self, toPull);
 var drain = (self) => transformPull(self, (pull) => succeed7(forever4(pull, {
   disableYield: true
 })));
-var repeat4 = /* @__PURE__ */ dual(2, (self, schedule4) => toStepWithMetadata(typeof schedule4 === "function" ? schedule4(identity) : schedule4).pipe(map6((step) => {
+var repeat4 = /* @__PURE__ */ dual(2, (self, schedule4) => toStepWithMetadata(typeof schedule4 === "function" ? schedule4(identity) : schedule4).pipe(map8((step) => {
   let meta = CurrentMetadata.defaultValue();
-  return repeatLoop(provideServiceEffect3(self, CurrentMetadata, sync3(() => meta)), (exit3) => isFailure4(exit3) ? failCause4(exit3.cause) : step(exit3.value).pipe(map6((meta_) => {
+  return repeatLoop(provideServiceEffect3(self, CurrentMetadata, sync4(() => meta)), (exit3) => isFailure4(exit3) ? failCause4(exit3.cause) : step(exit3.value).pipe(map8((meta_) => {
     meta = meta_;
   }), catchDone(() => done2(exit3.value))));
 }), unwrap3));
-var repeatLoop = (self, onExit5) => fromTransform((upstream, scope3) => sync3(() => {
+var repeatLoop = (self, onExit5) => fromTransform((upstream, scope3) => sync4(() => {
   let currentPull;
   const makePull = () => {
     const runScope = forkUnsafe2(scope3);
@@ -27567,11 +28930,11 @@ var repeatLoop = (self, onExit5) => fromTransform((upstream, scope3) => sync3(()
   return suspend3(() => currentPull ?? makePull());
 }));
 var forever5 = (self) => repeatLoop(self, (exit3) => isFailure4(exit3) ? failCause4(exit3.cause) : void_4);
-var schedule2 = /* @__PURE__ */ dual(2, (self, schedule4) => transformPull(self, (pull, _scope) => map6(toStepWithSleep(schedule4), (step) => {
-  const pullWithStep = tap4(pull, step);
+var schedule2 = /* @__PURE__ */ dual(2, (self, schedule4) => transformPull(self, (pull, _scope) => map8(toStepWithSleep(schedule4), (step) => {
+  const pullWithStep = tap5(pull, step);
   return pullWithStep;
 })));
-var filter9 = /* @__PURE__ */ dual(2, (self, predicate) => fromTransform((upstream, scope3) => map6(toTransform(self)(upstream, scope3), (pull) => flatMap5(pull, function loop(elem) {
+var filter9 = /* @__PURE__ */ dual(2, (self, predicate) => fromTransform((upstream, scope3) => map8(toTransform(self)(upstream, scope3), (pull) => flatMap5(pull, function loop(elem) {
   return predicate(elem) ? succeed7(elem) : flatMap5(pull, loop);
 }))));
 var filterArray = /* @__PURE__ */ dual(2, (self, predicate) => transformPull(self, (pull) => succeed7(flatMap5(pull, function loop(arr) {
@@ -27602,7 +28965,7 @@ var filterArrayEffect = /* @__PURE__ */ dual(2, (self, predicate) => transformPu
 var filterMapArrayEffect = /* @__PURE__ */ dual(2, (self, filter11) => transformPull(self, (pull) => succeed7(flatMap5(pull, function loop(arr) {
   return flatMap5(filterMapEffect2(arr, filter11), (passes) => isReadonlyArrayNonEmpty(passes) ? succeed7(passes) : flatMap5(pull, loop));
 }))));
-var mapAccum = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, initial, f, options) => fromTransform((upstream, scope3) => map6(toTransform(self)(upstream, scope3), (pull) => {
+var mapAccum = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, initial, f, options) => fromTransform((upstream, scope3) => map8(toTransform(self)(upstream, scope3), (pull) => {
   let state = initial();
   let current;
   let index2 = 0;
@@ -27632,16 +28995,16 @@ var mapAccum = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, initi
         return loop();
       });
     }
-    const next = current[index2++];
+    const next2 = current[index2++];
     if (index2 >= current.length) {
       current = void 0;
       index2 = 0;
     }
-    return succeed7(next);
+    return succeed7(next2);
   });
   return pump;
 })));
-var scanEffect = /* @__PURE__ */ dual(3, (self, initial, f) => fromTransform((upstream, scope3) => map6(toTransform(self)(upstream, scope3), (pull) => {
+var scanEffect = /* @__PURE__ */ dual(3, (self, initial, f) => fromTransform((upstream, scope3) => map8(toTransform(self)(upstream, scope3), (pull) => {
   let state = initial;
   let isFirst = true;
   return suspend3(() => {
@@ -27649,7 +29012,7 @@ var scanEffect = /* @__PURE__ */ dual(3, (self, initial, f) => fromTransform((up
       isFirst = false;
       return succeed7(state);
     }
-    return map6(flatMap5(pull, (a) => f(state, a)), (newState) => {
+    return map8(flatMap5(pull, (a) => f(state, a)), (newState) => {
       state = newState;
       return state;
     });
@@ -27657,7 +29020,7 @@ var scanEffect = /* @__PURE__ */ dual(3, (self, initial, f) => fromTransform((up
 })));
 var catchCause4 = /* @__PURE__ */ dual(2, (self, f) => fromTransform((upstream, scope3) => {
   let forkedScope = forkUnsafe2(scope3);
-  return map6(toTransform(self)(upstream, forkedScope), (pull) => {
+  return map8(toTransform(self)(upstream, forkedScope), (pull) => {
     let currentPull = pull.pipe(catchCause3((cause) => {
       if (isDoneCause(cause)) {
         return failCause4(cause);
@@ -27682,48 +29045,48 @@ var catchCauseFilter3 = /* @__PURE__ */ dual(3, (self, filter11, f) => catchCaus
   return isFailure2(result4) ? failCause6(result4.failure) : f(result4.success, cause);
 }));
 var catch_4 = /* @__PURE__ */ dual(2, (self, f) => catchCauseFilter3(self, findRecoverableError, (e) => f(e)));
-var tapError4 = /* @__PURE__ */ dual(2, (self, f) => transformPull(self, (pull) => succeed7(tapError3(pull, (err) => isDone2(err) ? void_4 : asVoid3(f(err))))));
+var tapError4 = /* @__PURE__ */ dual(2, (self, f) => transformPull(self, (pull) => succeed7(tapError3(pull, (err) => isDone2(err) ? void_4 : asVoid4(f(err))))));
 var catchIf3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, predicate, f, orElse2) => catch_4(self, (err) => {
-  return predicate(err) ? f(err) : orElse2 ? orElse2(err) : fail11(err);
+  return predicate(err) ? f(err) : orElse2 ? orElse2(err) : fail13(err);
 }));
 var catchFilter3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, filter11, f, orElse2) => catch_4(self, (err) => {
   const result4 = filter11(err);
-  return isFailure2(result4) ? orElse2 ? orElse2(result4.failure) : fail11(result4.failure) : f(result4.success);
+  return isFailure2(result4) ? orElse2 ? orElse2(result4.failure) : fail13(result4.failure) : f(result4.success);
 }));
-var catchReason3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, errorTag, reasonTag, f, orElse2) => catch_4(self, (error) => {
-  if (isTagged(error, errorTag) && hasProperty2(error, "reason")) {
-    const reason = error.reason;
+var catchReason3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, errorTag, reasonTag, f, orElse2) => catch_4(self, (error4) => {
+  if (isTagged(error4, errorTag) && hasProperty2(error4, "reason")) {
+    const reason = error4.reason;
     if (isTagged(reason, reasonTag)) {
-      return f(reason, error);
+      return f(reason, error4);
     }
-    return orElse2 ? orElse2(reason, error) : fail11(error);
+    return orElse2 ? orElse2(reason, error4) : fail13(error4);
   }
-  return fail11(error);
+  return fail13(error4);
 }));
 var catchReasons3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, errorTag, cases, orElse2) => {
   let keys4;
-  return catch_4(self, (error) => {
-    if (isTagged(error, errorTag) && hasProperty2(error, "reason") && hasProperty2(error.reason, "_tag") && isString2(error.reason._tag)) {
-      const reason = error.reason;
+  return catch_4(self, (error4) => {
+    if (isTagged(error4, errorTag) && hasProperty2(error4, "reason") && hasProperty2(error4.reason, "_tag") && isString2(error4.reason._tag)) {
+      const reason = error4.reason;
       keys4 ??= new Set(Object.keys(cases));
       if (keys4.has(reason._tag)) {
-        return cases[reason._tag](reason, error);
+        return cases[reason._tag](reason, error4);
       }
-      return orElse2 ? orElse2(reason, error) : fail11(error);
+      return orElse2 ? orElse2(reason, error4) : fail13(error4);
     }
-    return fail11(error);
+    return fail13(error4);
   });
 });
-var mapError4 = /* @__PURE__ */ dual(2, (self, f) => transformPull(self, (pull) => succeed7(mapError3(pull, (err) => isDone2(err) ? err : f(err)))));
-var orDie4 = (self) => catch_4(self, die5);
+var mapError5 = /* @__PURE__ */ dual(2, (self, f) => transformPull(self, (pull) => succeed7(mapError4(pull, (err) => isDone2(err) ? err : f(err)))));
+var orDie4 = (self) => catch_4(self, die6);
 var ignore3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, options) => {
   if (!options?.log) {
-    return catch_4(self, () => empty11);
+    return catch_4(self, () => empty12);
   }
   const logEffect = ignoreCauseLogger(options.log);
-  return catch_4(tapCause4(self, (cause) => hasFails2(cause) ? logEffect(cause) : void_4), () => empty11);
+  return catch_4(tapCause4(self, (cause) => hasFails2(cause) ? logEffect(cause) : void_4), () => empty12);
 });
-var ignoreCause_ = (self) => catchCause4(self, () => empty11);
+var ignoreCause_ = (self) => catchCause4(self, () => empty12);
 var ignoreCause3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, options) => {
   if (!options?.log) return ignoreCause_(self);
   const logEffect = ignoreCauseLogger(options.log);
@@ -27732,7 +29095,7 @@ var ignoreCause3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, o
 var retry3 = /* @__PURE__ */ dual(2, (self, schedule4) => suspend5(() => {
   let step = void 0;
   let meta = CurrentMetadata.defaultValue();
-  const selfWithMeta = provideServiceEffect3(self, CurrentMetadata, sync3(() => meta));
+  const selfWithMeta = provideServiceEffect3(self, CurrentMetadata, sync4(() => meta));
   const withReset = onFirst(selfWithMeta, () => {
     step = void 0;
     return void_4;
@@ -27740,17 +29103,17 @@ var retry3 = /* @__PURE__ */ dual(2, (self, schedule4) => suspend5(() => {
   const resolvedSchedule = typeof schedule4 === "function" ? schedule4(identity) : schedule4;
   return repeatLoop(withReset, (exit3, scope3) => {
     if (isSuccess4(exit3)) return done2(exit3.value);
-    const error = findRecoverableError(exit3.cause);
-    if (isFailure2(error)) return failCause4(error.failure);
+    const error4 = findRecoverableError(exit3.cause);
+    if (isFailure2(error4)) return failCause4(error4.failure);
     return gen3(function* () {
       if (!step) {
         step = yield* toStepWithMetadata(resolvedSchedule);
       }
-      meta = yield* step(error.success);
-    }).pipe(catchDone(() => fail5(error.success)), provide(scope3));
+      meta = yield* step(error4.success);
+    }).pipe(catchDone(() => fail7(error4.success)), provide(scope3));
   });
 }));
-var switchMap = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, f, options) => self.pipe(map10(f), mergeAll3({
+var switchMap = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, f, options) => self.pipe(map12(f), mergeAll3({
   ...options,
   concurrency: options?.concurrency ?? 1,
   switch: true
@@ -27762,7 +29125,7 @@ var mergeAll3 = /* @__PURE__ */ dual(2, (channels, {
 }) => fromTransformBracket(fnUntraced2(function* (upstream, scope3, forkedScope) {
   const concurrencyN = concurrency === "unbounded" ? Number.MAX_SAFE_INTEGER : Math.max(1, concurrency);
   const semaphore = switch_ ? void 0 : makeUnsafe5(concurrencyN);
-  const doneLatch = yield* make33(true);
+  const doneLatch = yield* make34(true);
   const fibers = /* @__PURE__ */ new Map();
   const queue = yield* bounded(bufferSize);
   yield* addFinalizer2(forkedScope, shutdown(queue));
@@ -27785,17 +29148,17 @@ var mergeAll3 = /* @__PURE__ */ dual(2, (channels, {
         const [fiber4, fiberScope] = headUnsafe(fibers);
         fibers.delete(fiber4);
         if (fibers.size === 0) yield* doneLatch.open;
-        yield* interrupt4(fiber4);
-        yield* ignoreCause2(close(fiberScope, interrupt2()));
+        yield* interrupt6(fiber4);
+        yield* ignoreCause2(close(fiberScope, interrupt3()));
       }
-      const fiber3 = yield* childPull.pipe(tap4(() => yieldNow2), flatMap5((value3) => offer(queue, value3)), forever4({
+      const fiber3 = yield* childPull.pipe(tap5(() => yieldNow2), flatMap5((value3) => offer(queue, value3)), forever4({
         disableYield: true
       }), onError2(fnUntraced2(function* (cause) {
         const exit3 = doneExitFromCause(cause);
         const closeExit = yield* exit2(close(childScope, exit3));
         if (!fibers.has(fiber3)) return;
-        const failure = asVoidAll([exit3, closeExit]);
-        if (isFailure4(failure)) yield* failCause5(queue, failure.cause);
+        const failure2 = asVoidAll([exit3, closeExit]);
+        if (isFailure4(failure2)) yield* failCause5(queue, failure2.cause);
         fibers.delete(fiber3);
         if (semaphore) yield* semaphore.release(1);
         if (fibers.size === 0) yield* doneLatch.open;
@@ -27812,7 +29175,7 @@ var mergeAll3 = /* @__PURE__ */ dual(2, (channels, {
   }), forkIn2(forkedScope));
   return take2(queue);
 })));
-var merge4 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]) && isChannel(args2[1]), (left, right, options) => fromTransformBracket(fnUntraced2(function* (upstream, _scope, forkedScope) {
+var merge5 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]) && isChannel(args2[1]), (left, right, options) => fromTransformBracket(fnUntraced2(function* (upstream, _scope, forkedScope) {
   const strategy = options?.haltStrategy ?? "both";
   const queue = yield* bounded(0);
   yield* addFinalizer2(forkedScope, shutdown(queue));
@@ -27845,10 +29208,10 @@ var merge4 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]) && isChannel(ar
   yield* runSide("right", right, forkUnsafe2(forkedScope));
   return take2(queue);
 })));
-var mergeEffect = /* @__PURE__ */ dual(2, (self, effect2) => merge4(self, fromEffectDrain(effect2), {
+var mergeEffect = /* @__PURE__ */ dual(2, (self, effect2) => merge5(self, fromEffectDrain(effect2), {
   haltStrategy: "left"
 }));
-var splitLines = () => fromTransform((upstream, _scope) => sync3(() => {
+var splitLines = () => fromTransform((upstream, _scope) => sync4(() => {
   let stringBuilder = "";
   let midCRLF = false;
   let done4 = none2();
@@ -27923,12 +29286,12 @@ var splitLines = () => fromTransform((upstream, _scope) => sync3(() => {
   }
   return pullOrFlush;
 }));
-var decodeText = (encoding, options) => fromTransform((upstream, _scope) => sync3(() => {
+var decodeText = (encoding, options) => fromTransform((upstream, _scope) => sync4(() => {
   const decoder4 = new TextDecoder(encoding, options);
   const streamOptions = {
     stream: true
   };
-  let pull = upstream.pipe(map6(map3((bytes2) => decoder4.decode(bytes2, streamOptions))), catchDone((leftover) => {
+  let pull = upstream.pipe(map8(map3((bytes2) => decoder4.decode(bytes2, streamOptions))), catchDone((leftover) => {
     pull = done2(leftover);
     const last = decoder4.decode();
     return last.length > 0 ? succeed7(of(last)) : pull;
@@ -27936,10 +29299,10 @@ var decodeText = (encoding, options) => fromTransform((upstream, _scope) => sync
   return suspend3(() => pull);
 }));
 var pipeTo = /* @__PURE__ */ dual(2, (self, that) => fromTransform((upstream, scope3) => flatMap5(toTransform(self)(upstream, scope3), (upstream2) => toTransform(that)(upstream2, scope3))));
-var pipeToOrFail = /* @__PURE__ */ dual(2, (self, that) => fromTransform((upstream, scope3) => flatMap5(toTransform(self)(upstream, scope3), (upstream2) => map6(toTransform(that)(upstreamFailureToDefect(upstream2), scope3), restoreUpstreamFailure))));
+var pipeToOrFail = /* @__PURE__ */ dual(2, (self, that) => fromTransform((upstream, scope3) => flatMap5(toTransform(self)(upstream, scope3), (upstream2) => map8(toTransform(that)(upstreamFailureToDefect(upstream2), scope3), restoreUpstreamFailure))));
 var isUpstreamFailure = (reason) => reason._tag === "Die" && isDone2(reason.defect) && isCause2(reason.defect.value);
 var hasUpstreamFailure = (cause) => cause.reasons.some(isUpstreamFailure);
-var upstreamFailureToDefect = (pull) => catchCause3(pull, (cause) => isDoneCause(cause) ? failCause4(cause) : die4(Done2(cause)));
+var upstreamFailureToDefect = (pull) => catchCause3(pull, (cause) => isDoneCause(cause) ? failCause4(cause) : die5(Done2(cause)));
 var unwrapUpstreamFailure = (cause) => hasUpstreamFailure(cause) ? fromReasons(cause.reasons.flatMap((reason) => isUpstreamFailure(reason) ? reason.defect.value.reasons : [reason])) : cause;
 var restoreUpstreamFailure = (effect2) => catchCause3(effect2, (cause) => failCause4(unwrapUpstreamFailure(cause)));
 var unwrap3 = (channel) => fromTransform((upstream, scope3) => {
@@ -27949,10 +29312,10 @@ var unwrap3 = (channel) => fromTransform((upstream, scope3) => {
     return channel.pipe(provide(scope3), flatMap5((channel2) => toTransform(channel2)(upstream, scope3)), flatMap5((pull_) => pull = pull_));
   }));
 });
-var scoped3 = (self) => fromTransformBracket((upstream, scope3, forkedScope) => map6(provide(toTransform(self)(upstream, scope3), forkedScope), provide(forkedScope)));
+var scoped3 = (self) => fromTransformBracket((upstream, scope3, forkedScope) => map8(provide(toTransform(self)(upstream, scope3), forkedScope), provide(forkedScope)));
 var buffer = /* @__PURE__ */ dual(2, (self, options) => fromTransform(fnUntraced2(function* (upstream, scope3) {
   const pull = yield* toTransform(self)(upstream, scope3);
-  const queue = yield* make12({
+  const queue = yield* make13({
     capacity: options.capacity === "unbounded" ? void 0 : options.capacity,
     strategy: options.capacity === "unbounded" ? void 0 : options.strategy
   });
@@ -27964,7 +29327,7 @@ var buffer = /* @__PURE__ */ dual(2, (self, options) => fromTransform(fnUntraced
 })));
 var bufferArray = /* @__PURE__ */ dual(2, (self, options) => fromTransform(fnUntraced2(function* (upstream, scope3) {
   const pull = yield* toTransform(self)(upstream, scope3);
-  const queue = yield* make12({
+  const queue = yield* make13({
     capacity: options.capacity === "unbounded" ? void 0 : options.capacity,
     strategy: options.capacity === "unbounded" ? void 0 : options.strategy
   });
@@ -27974,7 +29337,7 @@ var bufferArray = /* @__PURE__ */ dual(2, (self, options) => fromTransform(fnUnt
   }), onError2((cause) => failCause5(queue, cause)), forkIn2(scope3));
   return takeAll2(queue);
 })));
-var interruptWhen = /* @__PURE__ */ dual(2, (self, effect2) => merge4(self, fromPull(succeed7(flatMap5(effect2, done2))), {
+var interruptWhen = /* @__PURE__ */ dual(2, (self, effect2) => merge5(self, fromPull(succeed7(flatMap5(effect2, done2))), {
   haltStrategy: "either"
 }));
 var haltWhen = /* @__PURE__ */ dual(2, (self, effect2) => fromTransformBracket(fnUntraced2(function* (upstream, scope3, forkedScope) {
@@ -27993,9 +29356,9 @@ var haltWhen = /* @__PURE__ */ dual(2, (self, effect2) => fromTransformBracket(f
 var onError3 = /* @__PURE__ */ dual(2, (self, finalizer) => onExit3(self, (exit3) => isFailure4(exit3) ? finalizer(exit3.cause) : void_4));
 var onExit3 = /* @__PURE__ */ dual(2, (self, finalizer) => fromTransformBracket((upstream, scope3, forkedScope) => addFinalizerExit(forkedScope, finalizer).pipe(andThen3(toTransform(self)(upstream, scope3)))));
 var onStart = /* @__PURE__ */ dual(2, (self, onStart3) => unwrap3(as3(onStart3, self)));
-var onFirst = /* @__PURE__ */ dual(2, (self, onFirst3) => transformPull(self, (pull) => sync3(() => {
+var onFirst = /* @__PURE__ */ dual(2, (self, onFirst3) => transformPull(self, (pull) => sync4(() => {
   let isFirst = true;
-  const pullFirst = tap4(pull, (element) => {
+  const pullFirst = tap5(pull, (element) => {
     isFirst = false;
     return onFirst3(element);
   });
@@ -28008,10 +29371,10 @@ var runWith = (self, f, onHalt) => suspend3(() => {
   const makePull = toTransform(self)(done2(), scope3);
   return catchDone(flatMap5(makePull, f), onHalt ? onHalt : succeed7).pipe(onExit2((exit3) => close(scope3, exit3)));
 });
-var provideContext3 = /* @__PURE__ */ dual(2, (self, context3) => fromTransform((upstream, scope3) => map6(provideContext2(toTransform(self)(upstream, scope3), context3), provideContext2(context3))));
-var provideService3 = /* @__PURE__ */ dual(3, (self, key5, service4) => fromTransform((upstream, scope3) => map6(provideService2(toTransform(self)(upstream, scope3), key5, service4), provideService2(key5, service4))));
+var provideContext3 = /* @__PURE__ */ dual(2, (self, context3) => fromTransform((upstream, scope3) => map8(provideContext2(toTransform(self)(upstream, scope3), context3), provideContext2(context3))));
+var provideService3 = /* @__PURE__ */ dual(3, (self, key5, service4) => fromTransform((upstream, scope3) => map8(provideService2(toTransform(self)(upstream, scope3), key5, service4), provideService2(key5, service4))));
 var provideServiceEffect3 = /* @__PURE__ */ dual(3, (self, key5, service4) => fromTransform((upstream, scope3) => flatMap5(service4, (s) => toTransform(provideService3(self, key5, s))(upstream, scope3))));
-var provide5 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, layer2, options) => isContext(layer2) ? provideContext3(self, layer2) : fromTransform((upstream, scope3) => flatMap5(options?.local ? buildWithMemoMap(layer2, makeMemoMapUnsafe(), scope3) : buildWithScope(layer2, scope3), (context3) => map6(provideContext2(toTransform(self)(upstream, scope3), context3), provideContext2(context3)))));
+var provide5 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, layer2, options) => isContext(layer2) ? provideContext3(self, layer2) : fromTransform((upstream, scope3) => flatMap5(options?.local ? buildWithMemoMap(layer2, makeMemoMapUnsafe(), scope3) : buildWithScope(layer2, scope3), (context3) => map8(provideContext2(toTransform(self)(upstream, scope3), context3), provideContext2(context3)))));
 var updateContext4 = /* @__PURE__ */ dual(2, (self, f) => fromTransform((upstream, scope3) => contextWith2((context3) => {
   const toProvide = f(context3);
   return toTransform(provideContext3(self, toProvide))(upstream, scope3);
@@ -28040,7 +29403,7 @@ var runForEach = /* @__PURE__ */ dual(2, (self, f) => runWith(self, (pull) => fo
 var runForEachWhile = /* @__PURE__ */ dual(2, (self, f) => runWith(self, (pull) => pull.pipe(flatMap5(f), flatMap5((cont) => cont ? void_4 : done2()), forever4({
   disableYield: true
 }))));
-var mkUint8Array = (self) => map6(runFold(self, () => ({
+var mkUint8Array = (self) => map8(runFold(self, () => ({
   bytes: 0,
   arrays: []
 }), (acc, chunk) => {
@@ -28093,7 +29456,7 @@ var runFoldEffect = /* @__PURE__ */ dual(3, (self, initial, f) => suspend3(() =>
   let state = initial();
   return runWith(self, (pull) => whileLoop2({
     while: constTrue,
-    body: constant(pull.pipe(flatMap5((o) => f(state, o)), map6((s) => {
+    body: constant(pull.pipe(flatMap5((o) => f(state, o)), map8((s) => {
       state = s;
     }))),
     step: constVoid
@@ -28121,7 +29484,7 @@ var runIntoQueueArray = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (se
 }))));
 var toQueueArray = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), /* @__PURE__ */ fnUntraced2(function* (self, options) {
   const scope3 = yield* scope2;
-  const queue = yield* make12({
+  const queue = yield* make13({
     capacity: typeof options.capacity === "number" ? options.capacity : void 0,
     strategy: typeof options.capacity === "number" ? options.strategy : void 0
   });
@@ -28145,7 +29508,7 @@ var toPubSubTake = /* @__PURE__ */ dual(2, /* @__PURE__ */ fnUntraced2(function*
 }));
 
 // ../../node_modules/effect/dist/internal/stream.js
-var TypeId42 = "~effect/Stream";
+var TypeId44 = "~effect/Stream";
 var streamVariance = {
   _R: identity,
   _E: identity,
@@ -28155,7 +29518,7 @@ var Stream = function(channel) {
   this.channel = channel;
 };
 Stream.prototype = {
-  [TypeId42]: streamVariance,
+  [TypeId44]: streamVariance,
   pipe() {
     return pipeArguments(this, arguments);
   }
@@ -28163,7 +29526,7 @@ Stream.prototype = {
 var fromChannel = (channel) => new Stream(channel);
 
 // ../../node_modules/effect/dist/Sink.js
-var TypeId43 = "~effect/Sink";
+var TypeId45 = "~effect/Sink";
 var sinkVariance = {
   _A: identity,
   _In: identity,
@@ -28172,7 +29535,7 @@ var sinkVariance = {
   _R: identity
 };
 var SinkProto = {
-  [TypeId43]: sinkVariance,
+  [TypeId45]: sinkVariance,
   pipe() {
     return pipeArguments(this, arguments);
   }
@@ -28222,7 +29585,7 @@ var Stream_exports = {};
 __export(Stream_exports, {
   DefaultChunkSize: () => DefaultChunkSize2,
   Do: () => Do4,
-  TypeId: () => TypeId46,
+  TypeId: () => TypeId48,
   accumulate: () => accumulate,
   aggregate: () => aggregate,
   aggregateWithin: () => aggregateWithin,
@@ -28251,14 +29614,14 @@ __export(Stream_exports, {
   changesWithEffect: () => changesWithEffect,
   chunks: () => chunks,
   collect: () => collect2,
-  combine: () => combine5,
+  combine: () => combine6,
   combineArray: () => combineArray,
-  concat: () => concat3,
+  concat: () => concat4,
   cross: () => cross,
   crossWith: () => crossWith,
   debounce: () => debounce,
   decodeText: () => decodeText2,
-  die: () => die6,
+  die: () => die7,
   drain: () => drain2,
   drainFork: () => drainFork,
   drop: () => drop,
@@ -28268,13 +29631,13 @@ __export(Stream_exports, {
   dropWhile: () => dropWhile,
   dropWhileEffect: () => dropWhileEffect,
   dropWhileFilter: () => dropWhileFilter,
-  empty: () => empty12,
+  empty: () => empty13,
   encodeText: () => encodeText,
   ensuring: () => ensuring4,
-  fail: () => fail12,
+  fail: () => fail14,
   failCause: () => failCause7,
-  failCauseSync: () => failCauseSync4,
-  failSync: () => failSync4,
+  failCauseSync: () => failCauseSync5,
+  failSync: () => failSync5,
   filter: () => filter10,
   filterEffect: () => filterEffect,
   filterMap: () => filterMap5,
@@ -28324,18 +29687,18 @@ __export(Stream_exports, {
   iterate: () => iterate,
   let: () => let_5,
   limitBytes: () => limitBytes,
-  make: () => make39,
-  map: () => map11,
+  make: () => make40,
+  map: () => map13,
   mapAccum: () => mapAccum2,
   mapAccumArray: () => mapAccumArray,
   mapAccumArrayEffect: () => mapAccumArrayEffect,
   mapAccumEffect: () => mapAccumEffect,
   mapArray: () => mapArray,
   mapArrayEffect: () => mapArrayEffect,
-  mapBoth: () => mapBoth3,
+  mapBoth: () => mapBoth4,
   mapEffect: () => mapEffect2,
-  mapError: () => mapError5,
-  merge: () => merge5,
+  mapError: () => mapError6,
+  merge: () => merge6,
   mergeAll: () => mergeAll4,
   mergeEffect: () => mergeEffect2,
   mergeLeft: () => mergeLeft,
@@ -28402,7 +29765,7 @@ __export(Stream_exports, {
   succeed: () => succeed10,
   suspend: () => suspend6,
   switchMap: () => switchMap2,
-  sync: () => sync5,
+  sync: () => sync6,
   take: () => take6,
   takeRight: () => takeRight,
   takeUntil: () => takeUntil,
@@ -28410,7 +29773,7 @@ __export(Stream_exports, {
   takeWhile: () => takeWhile,
   takeWhileEffect: () => takeWhileEffect,
   takeWhileFilter: () => takeWhileFilter,
-  tap: () => tap5,
+  tap: () => tap6,
   tapBoth: () => tapBoth,
   tapCause: () => tapCause5,
   tapDefect: () => tapDefect3,
@@ -28460,9 +29823,9 @@ __export(Stream_exports, {
 });
 
 // ../../node_modules/effect/dist/RcMap.js
-var TypeId44 = "~effect/RcMap";
+var TypeId46 = "~effect/RcMap";
 var makeUnsafe10 = (options) => ({
-  [TypeId44]: TypeId44,
+  [TypeId46]: TypeId46,
   lookup: options.lookup,
   context: options.context,
   scope: options.scope,
@@ -28470,13 +29833,13 @@ var makeUnsafe10 = (options) => ({
   capacity: options.capacity,
   state: {
     _tag: "Open",
-    map: empty4()
+    map: empty5()
   },
   pipe() {
     return pipeArguments(this, arguments);
   }
 });
-var make36 = (options) => withFiber2((fiber3) => {
+var make37 = (options) => withFiber2((fiber3) => {
   const context3 = fiber3.context;
   const scope3 = get(context3, Scope);
   const self = makeUnsafe10({
@@ -28490,18 +29853,18 @@ var make36 = (options) => withFiber2((fiber3) => {
     if (self.state._tag === "Closed") {
       return void_4;
     }
-    const map12 = self.state.map;
+    const map14 = self.state.map;
     self.state = {
       _tag: "Closed"
     };
-    return forEach2(map12, ([, entry]) => exit2(closeEntry(entry))).pipe(tap4(() => sync3(() => {
-      clear(map12);
+    return forEach2(map14, ([, entry]) => exit2(closeEntry(entry))).pipe(tap5(() => sync4(() => {
+      clear(map14);
     })), flatMap5(asVoidAll));
   }), self);
 });
 var get6 = /* @__PURE__ */ dual(2, (self, key5) => uninterruptibleMask2((restore) => {
   if (self.state._tag === "Closed") {
-    return interrupt3;
+    return interrupt5;
   }
   const state = self.state;
   const parent = getCurrent();
@@ -28511,7 +29874,7 @@ var get6 = /* @__PURE__ */ dual(2, (self, key5) => uninterruptibleMask2((restore
     entry = o.value;
     entry.refCount++;
   } else if (Number.isFinite(self.capacity) && size(self.state.map) >= self.capacity) {
-    return fail5(new ExceededCapacityError2(`RcMap attempted to exceed capacity of ${self.capacity}`));
+    return fail7(new ExceededCapacityError2(`RcMap attempted to exceed capacity of ${self.capacity}`));
   } else {
     entry = {
       deferred: makeUnsafe2(),
@@ -28549,7 +29912,7 @@ var removeInterrupted = (self, key5, entry, context3) => {
     message: "Unhandled error in RcMap finalizer"
   }), runForkWith2(context3), runIn(self.scope));
 };
-var closeEntry = (entry) => entry.fiber ? interrupt4(entry.fiber).pipe(andThen3(close(entry.scope, void_3))) : close(entry.scope, void_3);
+var closeEntry = (entry) => entry.fiber ? interrupt6(entry.fiber).pipe(andThen3(close(entry.scope, void_3))) : close(entry.scope, void_3);
 var resetExpiresAt = (entry, clock) => {
   entry.expiresAt = clock.currentTimeMillisUnsafe() + toMillis(entry.idleTimeToLive);
 };
@@ -28586,14 +29949,14 @@ var release2 = (self, key5, entry) => suspend3(() => {
       });
     }
     return flatMap5(restore(clock.sleep(millis(remaining2))), () => loop(restore));
-  }).pipe(ensuring2(sync3(() => {
+  }).pipe(ensuring2(sync4(() => {
     entry.fiber = void 0;
   })), runForkWith2(self.context), runIn(self.scope));
   return void_4;
 });
 
 // ../../node_modules/effect/dist/internal/rcRef.js
-var TypeId45 = "~effect/RcRef";
+var TypeId47 = "~effect/RcRef";
 var stateEmpty = {
   _tag: "Empty"
 };
@@ -28605,7 +29968,7 @@ var variance2 = {
   _E: identity
 };
 var RcRefImpl = class {
-  [TypeId45] = variance2;
+  [TypeId47] = variance2;
   pipe() {
     return pipeArguments(this, arguments);
   }
@@ -28621,7 +29984,7 @@ var RcRefImpl = class {
     this.idleTimeToLive = idleTimeToLive;
   }
 };
-var make37 = (options) => withFiber2((fiber3) => {
+var make38 = (options) => withFiber2((fiber3) => {
   const context3 = fiber3.context;
   const scope3 = get(context3, Scope);
   const ref = new RcRefImpl(options.acquire, context3, scope3, options.idleTimeToLive !== void 0 ? fromInputUnsafe(options.idleTimeToLive) : void 0);
@@ -28629,19 +29992,19 @@ var make37 = (options) => withFiber2((fiber3) => {
     const state = ref.state;
     ref.state = stateClosed;
     if (state._tag === "Acquired") return close(state.scope, void_3);
-    if (state._tag === "Acquiring") return interrupt4(state.fiber);
+    if (state._tag === "Acquiring") return interrupt6(state.fiber);
     return void_4;
   }), ref);
 });
 var getState = (self, restore) => {
   switch (self.state._tag) {
     case "Closed": {
-      return interrupt3;
+      return interrupt5;
     }
     case "Acquired": {
       const state = self.state;
       state.refCount++;
-      return state.fiber ? as3(interrupt4(state.fiber), state) : succeed7(state);
+      return state.fiber ? as3(interrupt6(state.fiber), state) : succeed7(state);
     }
     case "Acquiring": {
       const state = self.state;
@@ -28659,7 +30022,7 @@ var getState = (self, restore) => {
       const scope3 = makeUnsafe3();
       const acquire = provideContext2(self.acquire, add(self.context, Scope, scope3)).pipe(flatMap5((value3) => {
         if (self.state !== acquiring) {
-          return interrupt3;
+          return interrupt5;
         }
         const state = {
           _tag: "Acquired",
@@ -28690,7 +30053,7 @@ var awaitAcquiring = (self, acquiring, restore) => onExit2(restore(join(acquirin
   }
   if (--acquiring.awaiters > 0 || self.state !== acquiring) return void_4;
   self.state = stateEmpty;
-  return interrupt4(acquiring.fiber);
+  return interrupt6(acquiring.fiber);
 });
 var get7 = (self_) => {
   const self = self_;
@@ -28719,33 +30082,33 @@ var release3 = (self, state) => {
       });
     }
     return void_4;
-  })).pipe(ensuring2(sync3(() => {
+  })).pipe(ensuring2(sync4(() => {
     state.fiber = void 0;
   })), runForkWith2(self.context), runIn(self.scope));
   return void_4;
 };
 
 // ../../node_modules/effect/dist/RcRef.js
-var make38 = make37;
+var make39 = make38;
 var get8 = get7;
 
 // ../../node_modules/effect/dist/Stream.js
-var TypeId46 = "~effect/Stream";
-var isStream = (u) => hasProperty2(u, TypeId46);
+var TypeId48 = "~effect/Stream";
+var isStream = (u) => hasProperty2(u, TypeId48);
 var DefaultChunkSize2 = DefaultChunkSize;
 var fromChannel2 = fromChannel;
-var fromEffect2 = (effect2) => fromChannel2(fromEffect(map6(effect2, of)));
+var fromEffect2 = (effect2) => fromChannel2(fromEffect(map8(effect2, of)));
 var service3 = (service4) => fromEffect2(service2(service4));
 var serviceOption3 = (service4) => fromEffect2(serviceOption2(service4));
 var fromEffectDrain2 = (effect2) => fromPull2(succeed7(flatMap5(effect2, () => done2())));
-var fromEffectRepeat = (effect2) => fromPull2(succeed7(map6(effect2, of)));
+var fromEffectRepeat = (effect2) => fromPull2(succeed7(map8(effect2, of)));
 var fromEffectSchedule = (effect2, schedule4) => fromPull2(gen3(function* () {
   const step = yield* toStepWithMetadata(schedule4);
   let s = yield* provideService2(effect2, CurrentMetadata, CurrentMetadata.defaultValue());
   let initial = true;
-  const pull = suspend3(() => step(s)).pipe(flatMap5((meta) => provideService2(effect2, CurrentMetadata, meta)), map6((next) => {
-    s = next;
-    return of(next);
+  const pull = suspend3(() => step(s)).pipe(flatMap5((meta) => provideService2(effect2, CurrentMetadata, meta)), map8((next2) => {
+    s = next2;
+    return of(next2);
   }));
   return suspend3(() => {
     if (initial) {
@@ -28755,7 +30118,7 @@ var fromEffectSchedule = (effect2, schedule4) => fromPull2(gen3(function* () {
     return pull;
   });
 }));
-var tick = (interval) => fromPull2(sync3(() => {
+var tick = (interval) => fromPull2(sync4(() => {
   let first = true;
   const effect2 = succeed7(of(void 0));
   const delayed = delay2(effect2, interval);
@@ -28772,54 +30135,54 @@ var transformPull2 = (self, f) => fromChannel2(fromTransform((_, scope3) => flat
 var transformPullBracket = (self, f) => fromChannel2(fromTransformBracket((_, scope3, forkedScope) => flatMap5(toPullScoped(self.channel, scope3), (pull) => f(pull, scope3, forkedScope))));
 var toChannel2 = (stream3) => stream3.channel;
 var callback3 = (f, options) => fromChannel2(callbackArray(f, options));
-var empty12 = /* @__PURE__ */ fromChannel2(empty11);
+var empty13 = /* @__PURE__ */ fromChannel2(empty12);
 var succeed10 = (value3) => fromChannel2(succeed9(of(value3)));
-var make39 = (...values2) => fromArray2(values2);
-var sync5 = (evaluate2) => fromChannel2(sync4(() => of(evaluate2())));
+var make40 = (...values2) => fromArray2(values2);
+var sync6 = (evaluate2) => fromChannel2(sync5(() => of(evaluate2())));
 var suspend6 = (stream3) => {
   const suspended = fromChannel2(suspend5(() => stream3().channel));
   suspendedStreams.set(suspended, stream3);
   return suspended;
 };
 var suspendedStreams = /* @__PURE__ */ new WeakMap();
-var fail12 = (error) => fromChannel2(fail11(error));
-var failSync4 = (evaluate2) => fromChannel2(failSync3(evaluate2));
+var fail14 = (error4) => fromChannel2(fail13(error4));
+var failSync5 = (evaluate2) => fromChannel2(failSync4(evaluate2));
 var failCause7 = (cause) => fromChannel2(failCause6(cause));
-var die6 = (defect) => fromChannel2(die5(defect));
-var failCauseSync4 = (evaluate2) => fromChannel2(failCauseSync3(evaluate2));
+var die7 = (defect) => fromChannel2(die6(defect));
+var failCauseSync5 = (evaluate2) => fromChannel2(failCauseSync4(evaluate2));
 var fromIteratorSucceed = (iterator, maxChunkSize) => fromChannel2(fromIteratorArray(() => iterator, maxChunkSize));
 var fromIterable8 = (iterable, options) => Array.isArray(iterable) && options?.chunkSize === void 0 ? fromArray2(iterable) : fromChannel2(fromIterableArray(iterable, options?.chunkSize));
-var fromIterableEffect = (iterable) => unwrap4(map6(iterable, fromIterable8));
+var fromIterableEffect = (iterable) => unwrap4(map8(iterable, fromIterable8));
 var fromIterableEffectRepeat = (iterable) => flatMap8(fromEffectRepeat(iterable), fromIterable8);
-var fromArray2 = (array2) => isReadonlyArrayNonEmpty(array2) ? fromChannel2(succeed9(array2)) : empty12;
-var fromArrayEffect = (effect2) => unwrap4(map6(effect2, fromArray2));
+var fromArray2 = (array2) => isReadonlyArrayNonEmpty(array2) ? fromChannel2(succeed9(array2)) : empty13;
+var fromArrayEffect = (effect2) => unwrap4(map8(effect2, fromArray2));
 var fromArrays = (...arrays) => fromChannel2(fromArray(filter3(arrays, isReadonlyArrayNonEmpty)));
 var fromQueue = (queue) => fromChannel2(fromQueueArray(queue));
 var fromPubSub = (pubsub) => fromChannel2(fromPubSubArray(pubsub));
 var fromPubSubTake2 = (pubsub) => fromChannel2(fromPubSubTake(pubsub));
 var fromReadableStream2 = (options) => fromChannel2(fromReadableStream(options));
 var fromAsyncIterable2 = (iterable, onError5) => fromChannel2(fromAsyncIterableArray(iterable, onError5));
-var fromSchedule = (schedule4) => fromPull2(map6(toStepWithSleep(schedule4), (step) => catchDone(map6(step(void 0), of), () => done2())));
+var fromSchedule = (schedule4) => fromPull2(map8(toStepWithSleep(schedule4), (step) => catchDone(map8(step(void 0), of), () => done2())));
 var fromSubscription = (pubsub) => fromChannel2(fromSubscriptionArray(pubsub));
 var fromEventListener = (target, type, options) => callback3((queue) => {
-  const once = typeof options === "object" && options.once;
+  const once2 = typeof options === "object" && options.once;
   function emit(event) {
     offerUnsafe(queue, event);
-    if (once) endUnsafe(queue);
+    if (once2) endUnsafe(queue);
   }
-  return acquireRelease2(sync3(() => target.addEventListener(type, emit, options)), () => sync3(() => target.removeEventListener(type, emit, options)));
+  return acquireRelease2(sync4(() => target.addEventListener(type, emit, options)), () => sync4(() => target.removeEventListener(type, emit, options)));
 }, {
   bufferSize: typeof options === "object" ? options.bufferSize : void 0
 });
-var unfold = (s, f) => fromPull2(sync3(() => {
+var unfold = (s, f) => fromPull2(sync4(() => {
   let state = s;
-  return flatMap5(suspend3(() => f(state)), (next) => {
-    if (next === void 0) return done2();
-    state = next[1];
-    return succeed7(of(next[0]));
+  return flatMap5(suspend3(() => f(state)), (next2) => {
+    if (next2 === void 0) return done2();
+    state = next2[1];
+    return succeed7(of(next2[0]));
   });
 }));
-var paginate = (s, f) => fromPull2(sync3(() => {
+var paginate = (s, f) => fromPull2(sync4(() => {
   let state = s;
   let done4 = false;
   return suspend3(function loop() {
@@ -28835,14 +30198,14 @@ var paginate = (s, f) => fromPull2(sync3(() => {
     });
   });
 }));
-var iterate = (value3, next) => unfold(value3, (a) => succeed7([a, next(a)]));
-var range2 = (min6, max5, chunkSize = DefaultChunkSize) => min6 > max5 ? empty12 : fromPull2(sync3(() => {
+var iterate = (value3, next2) => unfold(value3, (a) => succeed7([a, next2(a)]));
+var range2 = (min7, max7, chunkSize = DefaultChunkSize) => min7 > max7 ? empty13 : fromPull2(sync4(() => {
   const size9 = normalizeNonEmpty(chunkSize);
-  let start = min6;
+  let start = min7;
   let done4 = false;
   return suspend3(() => {
     if (done4) return done2();
-    const remaining2 = max5 - start + 1;
+    const remaining2 = max7 - start + 1;
     if (remaining2 > size9) {
       const chunk2 = range(start, start + size9 - 1);
       start += size9;
@@ -28854,21 +30217,21 @@ var range2 = (min6, max5, chunkSize = DefaultChunkSize) => min6 > max5 ? empty12
   });
 }));
 var never5 = /* @__PURE__ */ fromChannel2(never4);
-var unwrap4 = (effect2) => fromChannel2(unwrap3(map6(effect2, toChannel2)));
+var unwrap4 = (effect2) => fromChannel2(unwrap3(map8(effect2, toChannel2)));
 var scoped4 = (self) => fromChannel2(scoped3(self.channel));
-var map11 = /* @__PURE__ */ dual(2, (self, f) => suspend6(() => {
+var map13 = /* @__PURE__ */ dual(2, (self, f) => suspend6(() => {
   let i = 0;
-  return fromChannel2(map10(self.channel, map3((o) => f(o, i++))));
+  return fromChannel2(map12(self.channel, map3((o) => f(o, i++))));
 }));
-var as4 = /* @__PURE__ */ dual(2, (self, value3) => map11(self, () => value3));
-var mapBoth3 = /* @__PURE__ */ dual(2, (self, options) => self.pipe(map11(options.onElement), mapError5(options.onError)));
-var mapArray = /* @__PURE__ */ dual(2, (self, f) => fromChannel2(map10(self.channel, f)));
-var mapEffect2 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, f, options) => self.channel.pipe(flattenArray, mapEffect(f, options), map10(of), fromChannel2));
+var as4 = /* @__PURE__ */ dual(2, (self, value3) => map13(self, () => value3));
+var mapBoth4 = /* @__PURE__ */ dual(2, (self, options) => self.pipe(map13(options.onElement), mapError6(options.onError)));
+var mapArray = /* @__PURE__ */ dual(2, (self, f) => fromChannel2(map12(self.channel, f)));
+var mapEffect2 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, f, options) => self.channel.pipe(flattenArray, mapEffect(f, options), map12(of), fromChannel2));
 var flattenEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, options) => mapEffect2(self, identity, options));
 var mapArrayEffect = /* @__PURE__ */ dual(2, (self, f) => fromChannel2(mapEffect(self.channel, f)));
-var result3 = (self) => self.pipe(map11(succeed2), catch_5((e) => succeed10(fail2(e))));
-var tap5 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, f, options) => mapEffect2(self, (a) => as3(f(a), a), options));
-var tapBoth = /* @__PURE__ */ dual(2, (self, options) => self.pipe(tapError5(options.onError), tap5(options.onElement, {
+var result3 = (self) => self.pipe(map13(succeed2), catch_5((e) => succeed10(fail2(e))));
+var tap6 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, f, options) => mapEffect2(self, (a) => as3(f(a), a), options));
+var tapBoth = /* @__PURE__ */ dual(2, (self, options) => self.pipe(tapError5(options.onError), tap6(options.onElement, {
   concurrency: options.concurrency
 })));
 var tapSink = /* @__PURE__ */ dual(2, (self, sink) => transformPullBracket(self, fnUntraced2(function* (pull, _, scope3) {
@@ -28925,27 +30288,27 @@ var flattenArray2 = (self) => fromChannel2(flattenArray(self.channel));
 var drain2 = (self) => fromChannel2(drain(self.channel));
 var drainFork = /* @__PURE__ */ dual(2, (self, that) => mergeEffect2(self, runDrain2(that)));
 var repeat5 = /* @__PURE__ */ dual(2, (self, schedule4) => fromChannel2(repeat4(self.channel, schedule4)));
-var schedule3 = /* @__PURE__ */ dual(2, (self, schedule4) => self.channel.pipe(flattenArray, schedule2(schedule4), map10(of), fromChannel2));
-var timeout3 = /* @__PURE__ */ dual(2, (self, duration) => timeoutOrElse3(self, {
-  duration,
-  orElse: () => empty12
+var schedule3 = /* @__PURE__ */ dual(2, (self, schedule4) => self.channel.pipe(flattenArray, schedule2(schedule4), map12(of), fromChannel2));
+var timeout3 = /* @__PURE__ */ dual(2, (self, duration2) => timeoutOrElse3(self, {
+  duration: duration2,
+  orElse: () => empty13
 }));
 var timeoutOrElse3 = /* @__PURE__ */ dual(2, (self, options) => {
-  const duration = fromInputUnsafe(options.duration);
-  if (!isFinite(duration)) return self;
-  if (isZero(duration)) return suspend6(options.orElse);
+  const duration2 = fromInputUnsafe(options.duration);
+  if (!isFinite(duration2)) return self;
+  if (isZero(duration2)) return suspend6(options.orElse);
   const timeoutSymbol = Symbol();
   return catchCause5(suspend6(() => {
     const parent = getCurrent();
     const clock = parent.getRef(Clock);
-    const durationMs = toMillis(duration);
+    const durationMs = toMillis(duration2);
     let deadline = void 0;
     const latch = makeUnsafe9(false);
-    return merge5(transformPull2(self, (pull, _scope) => suspend3(() => {
+    return merge6(transformPull2(self, (pull, _scope) => suspend3(() => {
       deadline = clock.currentTimeMillisUnsafe() + durationMs;
       latch.openUnsafe();
       return pull;
-    }).pipe(map6((arr) => {
+    }).pipe(map8((arr) => {
       latch.closeUnsafe();
       deadline = void 0;
       return arr;
@@ -28957,7 +30320,7 @@ var timeoutOrElse3 = /* @__PURE__ */ dual(2, (self, options) => {
         if (deadline === void 0) continue;
         const remaining2 = deadline - clock.currentTimeMillisUnsafe();
         if (remaining2 > 0) continue;
-        return yield* die4(timeoutSymbol);
+        return yield* die5(timeoutSymbol);
       }
     })), {
       haltStrategy: "left"
@@ -28968,7 +30331,7 @@ var timeoutOrElse3 = /* @__PURE__ */ dual(2, (self, options) => {
     return failCause7(cause);
   });
 });
-var repeatElements = /* @__PURE__ */ dual(2, (self, schedule4) => fromChannel2(fromTransform((upstream, scope3) => map6(toTransform(flattenArray(self.channel))(upstream, scope3), (pullElement) => {
+var repeatElements = /* @__PURE__ */ dual(2, (self, schedule4) => fromChannel2(fromTransform((upstream, scope3) => map8(toTransform(flattenArray(self.channel))(upstream, scope3), (pullElement) => {
   let pullRepeat = void 0;
   const pull = gen3(function* () {
     const element = yield* pullElement;
@@ -29016,10 +30379,10 @@ var flattenIterable = (self) => transformPull2(self, (pull, scope3) => {
       }
     }
   }
-  return as3(addFinalizer2(scope3, sync3(() => iterator?.return?.())), suspend3(loop));
+  return as3(addFinalizer2(scope3, sync4(() => iterator?.return?.())), suspend3(loop));
 });
 var flattenTake2 = (self) => self.channel.pipe(flattenArray, flattenTake, fromChannel2);
-var concat3 = /* @__PURE__ */ dual(2, (self, that) => {
+var concat4 = /* @__PURE__ */ dual(2, (self, that) => {
   const stream3 = fromChannel2(flatten6(fromIterator(() => concatChannels(self, that))));
   concatParts.set(stream3, [self, that]);
   return stream3;
@@ -29042,20 +30405,20 @@ function* concatChannels(self, that) {
     try {
       stack.push(evaluate2());
     } catch (defect) {
-      stack.push(die6(defect));
+      stack.push(die7(defect));
     }
-    yield empty11;
+    yield empty12;
   }
 }
-var prepend2 = /* @__PURE__ */ dual(2, (self, values2) => concat3(fromIterable8(values2), self));
-var merge5 = /* @__PURE__ */ dual((args2) => isStream(args2[0]) && isStream(args2[1]), (self, that, options) => fromChannel2(merge4(toChannel2(self), toChannel2(that), options)));
+var prepend2 = /* @__PURE__ */ dual(2, (self, values2) => concat4(fromIterable8(values2), self));
+var merge6 = /* @__PURE__ */ dual((args2) => isStream(args2[0]) && isStream(args2[1]), (self, that, options) => fromChannel2(merge5(toChannel2(self), toChannel2(that), options)));
 var mergeEffect2 = /* @__PURE__ */ dual(2, (self, effect2) => self.channel.pipe(mergeEffect(effect2), fromChannel2));
-var mergeResult = /* @__PURE__ */ dual(2, (self, that) => merge5(map11(self, succeed2), map11(that, fail2)));
+var mergeResult = /* @__PURE__ */ dual(2, (self, that) => merge6(map13(self, succeed2), map13(that, fail2)));
 var mergeLeft = /* @__PURE__ */ dual(2, (left, right) => mergeEffect2(left, runDrain2(right)));
 var mergeRight = /* @__PURE__ */ dual(2, (left, right) => mergeEffect2(right, runDrain2(left)));
 var mergeAll4 = /* @__PURE__ */ dual(2, (streams, options) => flatten7(fromIterable8(streams), options));
 var cross = /* @__PURE__ */ dual(2, (left, right) => crossWith(left, right, (l, r) => [l, r]));
-var crossWith = /* @__PURE__ */ dual(3, (left, right, f) => flatMap8(left, (l) => map11(right, (r) => f(l, r))));
+var crossWith = /* @__PURE__ */ dual(3, (left, right, f) => flatMap8(left, (l) => map13(right, (r) => f(l, r))));
 var zipWith4 = /* @__PURE__ */ dual(3, (left, right, f) => suspend6(() => {
   let leftIndex = 0;
   let rightIndex = 0;
@@ -29094,7 +30457,7 @@ var zip3 = /* @__PURE__ */ dual(2, (self, that) => zipWith4(self, that, (a, a2) 
 var zipLeft2 = /* @__PURE__ */ dual(2, (left, right) => zipWith4(left, right, (a) => a));
 var zipRight2 = /* @__PURE__ */ dual(2, (left, right) => zipWith4(left, right, (_, a) => a));
 var zipFlatten = /* @__PURE__ */ dual(2, (self, that) => zipWith4(self, that, (a, a2) => [...a, a2]));
-var zipWithIndex = (self) => map11(self, (a, i) => [a, i]);
+var zipWithIndex = (self) => map13(self, (a, i) => [a, i]);
 var zipWithNext = (self) => mapAccumArray(self, none2, (acc, arr) => {
   let i = 0;
   if (acc._tag === "None") {
@@ -29176,8 +30539,8 @@ var zipLatestAll = (...streams) => fromChannel2(suspend5(() => {
   }).pipe(interruptWhen(emptyLatch.await));
 }));
 var zipLatest = /* @__PURE__ */ dual(2, (left, right) => zipLatestAll(left, right));
-var zipLatestWith = /* @__PURE__ */ dual(3, (left, right, f) => map11(zipLatestAll(left, right), ([a, a2]) => f(a, a2)));
-var raceAll3 = (...streams) => fromChannel2(fromTransform((_, scope3) => sync3(() => {
+var zipLatestWith = /* @__PURE__ */ dual(3, (left, right, f) => map13(zipLatestAll(left, right), ([a, a2]) => f(a, a2)));
+var raceAll3 = (...streams) => fromChannel2(fromTransform((_, scope3) => sync4(() => {
   let winner;
   const race4 = raceAll2(streams.map((stream3) => {
     const childScope = forkUnsafe2(scope3);
@@ -29190,7 +30553,7 @@ var raceAll3 = (...streams) => fromChannel2(fromTransform((_, scope3) => sync3((
         return void_4;
       }
       return close(childScope, exit3);
-    }), map6(([, chunk]) => chunk));
+    }), map8(([, chunk]) => chunk));
   }));
   return suspend3(() => winner ?? race4);
 })));
@@ -29206,10 +30569,10 @@ var partitionQueue = /* @__PURE__ */ dual((args2) => isStream(args2[0]), /* @__P
   const scope3 = yield* scope2;
   const pull = yield* toPullScoped(self.channel, scope3);
   const capacity2 = options?.capacity === "unbounded" ? void 0 : options?.capacity ?? DefaultChunkSize2;
-  const passes = yield* make12({
+  const passes = yield* make13({
     capacity: capacity2
   });
-  const fails = yield* make12({
+  const fails = yield* make13({
     capacity: capacity2
   });
   yield* gen3(function* () {
@@ -29248,11 +30611,11 @@ var partitionQueue = /* @__PURE__ */ dual((args2) => isStream(args2[0]), /* @__P
   return [passes, fails];
 }));
 var fromQueueShutdownOnEnd = (queue) => fromChannel2(fromTransform((_, scope3) => as3(addFinalizer2(scope3, shutdown(queue)), takeAll2(queue))));
-var partitionEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, filter11, options) => map6(partitionQueue(mapEffect2(self, (a) => filter11(a), options), (result4) => result4, options), ([passes, fails]) => [fromQueueShutdownOnEnd(passes), fromQueueShutdownOnEnd(fails)]));
-var partition4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, filter11, options) => map6(partitionQueue(self, filter11, {
+var partitionEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, filter11, options) => map8(partitionQueue(mapEffect2(self, (a) => filter11(a), options), (result4) => result4, options), ([passes, fails]) => [fromQueueShutdownOnEnd(passes), fromQueueShutdownOnEnd(fails)]));
+var partition4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, filter11, options) => map8(partitionQueue(self, filter11, {
   capacity: options?.capacity ?? 16
 }), ([passes, fails]) => [fromQueueShutdownOnEnd(passes), fromQueueShutdownOnEnd(fails)]));
-var when3 = /* @__PURE__ */ dual(2, (self, test) => test.pipe(map6((pass) => pass ? self : empty12), unwrap4));
+var when3 = /* @__PURE__ */ dual(2, (self, test) => test.pipe(map8((pass) => pass ? self : empty13), unwrap4));
 var peel = /* @__PURE__ */ dual(2, /* @__PURE__ */ fnUntraced2(function* (self, sink) {
   let cause = void 0;
   const originalPull = yield* toPull2(self.channel);
@@ -29261,9 +30624,9 @@ var peel = /* @__PURE__ */ dual(2, /* @__PURE__ */ fnUntraced2(function* (self, 
     return failCause4(cause_);
   });
   const [result4, leftover] = yield* scopedWith2((scope3) => runSink(sink, pull, scope3));
-  let stream3 = cause ? empty12 : fromPull2(succeed7(originalPull));
+  let stream3 = cause ? empty13 : fromPull2(succeed7(originalPull));
   if (leftover) {
-    stream3 = concat3(fromArray2(leftover), stream3);
+    stream3 = concat4(fromArray2(leftover), stream3);
   }
   return [result4, stream3];
 }));
@@ -29272,11 +30635,11 @@ var bufferArray2 = /* @__PURE__ */ dual(2, (self, options) => fromChannel2(buffe
 var catchCause5 = /* @__PURE__ */ dual(2, (self, f) => self.channel.pipe(catchCause4((cause) => f(cause).channel), fromChannel2));
 var catchDefect4 = /* @__PURE__ */ dual(2, (self, f) => self.channel.pipe(catchDefect3((defect) => f(defect).channel), fromChannel2));
 var tapCause5 = /* @__PURE__ */ dual(2, (self, f) => self.channel.pipe(tapCause4(f), fromChannel2));
-var catch_5 = /* @__PURE__ */ dual(2, (self, f) => fromChannel2(catch_4(self.channel, (error) => f(error).channel)));
+var catch_5 = /* @__PURE__ */ dual(2, (self, f) => fromChannel2(catch_4(self.channel, (error4) => f(error4).channel)));
 var tapError5 = /* @__PURE__ */ dual(2, (self, f) => self.channel.pipe(tapError4(f), fromChannel2));
 var tapErrorTag3 = /* @__PURE__ */ dual(3, (self, k, f) => {
   const predicate = Array.isArray(k) ? (e) => hasProperty2(e, "_tag") && k.includes(e._tag) : isTagged(k);
-  return tapError5(self, (error) => predicate(error) ? f(error) : void_4);
+  return tapError5(self, (error4) => predicate(error4) ? f(error4) : void_4);
 });
 var tapDefect3 = /* @__PURE__ */ dual(2, (self, f) => tapCause5(self, (cause) => {
   const defect = findDefect2(cause);
@@ -29295,14 +30658,14 @@ var catchTags3 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, case
     return hasProperty2(e, "_tag") && isString2(e["_tag"]) && keys4.includes(e["_tag"]) ? succeed2(e) : fail2(e);
   }, (e) => cases[e["_tag"]](e), orElse2);
 });
-var catchReason4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, errorTag, reasonTag, f, orElse2) => fromChannel2(catchReason3(toChannel2(self), errorTag, reasonTag, (reason, error) => f(reason, error).channel, orElse2 && ((reason, error) => orElse2(reason, error).channel))));
+var catchReason4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, errorTag, reasonTag, f, orElse2) => fromChannel2(catchReason3(toChannel2(self), errorTag, reasonTag, (reason, error4) => f(reason, error4).channel, orElse2 && ((reason, error4) => orElse2(reason, error4).channel))));
 var catchReasons4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, errorTag, cases, orElse2) => {
   const handlers2 = /* @__PURE__ */ Object.create(null);
   for (const key5 of Object.keys(cases)) {
     const handler = cases[key5];
-    handlers2[key5] = (reason, error) => handler(reason, error).channel;
+    handlers2[key5] = (reason, error4) => handler(reason, error4).channel;
   }
-  const orElseHandler = orElse2 && ((reason, error) => orElse2(reason, error).channel);
+  const orElseHandler = orElse2 && ((reason, error4) => orElse2(reason, error4).channel);
   return fromChannel2(catchReasons3(self.channel, errorTag, handlers2, orElseHandler));
 });
 var unwrapReason3 = /* @__PURE__ */ dual(2, (self, errorTag) => catchFilter4(self, (e) => {
@@ -29310,22 +30673,22 @@ var unwrapReason3 = /* @__PURE__ */ dual(2, (self, errorTag) => catchFilter4(sel
     return succeed2(e.reason);
   }
   return fail2(e);
-}, fail12));
-var mapError5 = /* @__PURE__ */ dual(2, (self, f) => fromChannel2(mapError4(self.channel, f)));
+}, fail14));
+var mapError6 = /* @__PURE__ */ dual(2, (self, f) => fromChannel2(mapError5(self.channel, f)));
 var catchCauseIf4 = /* @__PURE__ */ dual(3, (self, predicate, f) => fromChannel2(catchCauseIf3(self.channel, predicate, (cause) => f(cause).channel)));
-var catchCauseFilter4 = /* @__PURE__ */ dual(3, (self, filter11, f) => fromChannel2(catchCauseFilter3(self.channel, filter11, (failure, cause) => f(failure, cause).channel)));
+var catchCauseFilter4 = /* @__PURE__ */ dual(3, (self, filter11, f) => fromChannel2(catchCauseFilter3(self.channel, filter11, (failure2, cause) => f(failure2, cause).channel)));
 var orElseIfEmpty2 = /* @__PURE__ */ dual(2, (self, orElse2) => fromChannel2(orElseIfEmpty(self.channel, (_) => toChannel2(orElse2()))));
 var orElseSucceed3 = /* @__PURE__ */ dual(2, (self, f) => catch_5(self, (e) => succeed10(f(e))));
 var orDie5 = (self) => fromChannel2(orDie4(self.channel));
 var ignore4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, options) => fromChannel2(ignore3(self.channel, options)));
 var ignoreCause4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, options) => fromChannel2(ignoreCause3(self.channel, options)));
 var retry4 = /* @__PURE__ */ dual(2, (self, policy) => fromChannel2(retry3(self.channel, policy)));
-var retryWithoutReset = (self, schedule4) => unwrap4(map6(toStepWithMetadata(schedule4), (step) => {
+var retryWithoutReset = (self, schedule4) => unwrap4(map8(toStepWithMetadata(schedule4), (step) => {
   let meta = CurrentMetadata.defaultValue();
-  const loop = () => catch_5(provideServiceEffect4(self, CurrentMetadata, sync3(() => meta)), (error) => unwrap4(catchDone(map6(step(error), (meta_) => {
+  const loop = () => catch_5(provideServiceEffect4(self, CurrentMetadata, sync4(() => meta)), (error4) => unwrap4(catchDone(map8(step(error4), (meta_) => {
     meta = meta_;
     return unwrap4(as3(yieldNow2, loop()));
-  }), () => succeed7(fail12(error)))));
+  }), () => succeed7(fail14(error4)))));
   return loop();
 }));
 var withExecutionPlan3 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, policy, options) => suspend6(() => {
@@ -29335,7 +30698,7 @@ var withExecutionPlan3 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (se
     attempt: 0,
     stepIndex: 0
   };
-  const provideMeta = provideServiceEffect4(CurrentMetadata2, sync3(() => {
+  const provideMeta = provideServiceEffect4(CurrentMetadata2, sync4(() => {
     meta = {
       attempt: meta.attempt + 1,
       stepIndex: i
@@ -29344,7 +30707,7 @@ var withExecutionPlan3 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (se
   }));
   const emitter = options?.onEvent === void 0 ? void 0 : makeEventEmitter(options.onEvent, () => meta);
   let attemptState;
-  const instrument = emitter === void 0 ? identity : (attempt2) => onExit4(onStart2(attempt2, map6(emitter.begin, (state) => {
+  const instrument = emitter === void 0 ? identity : (attempt2) => onExit4(onStart2(attempt2, map8(emitter.begin, (state) => {
     attemptState = state;
   })), (exit3) => suspend3(() => {
     if (attemptState === void 0) return void_4;
@@ -29356,18 +30719,18 @@ var withExecutionPlan3 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (se
   const loop = suspend6(() => {
     const step = policy.steps[i];
     if (!step) {
-      return fail12(getOrThrow(lastError));
+      return fail14(getOrThrow(lastError));
     }
     let nextStream = provideMeta(instrument(provide6(self, step.provide)));
     let receivedElements = false;
     if (isSome2(lastError)) {
-      const error = lastError.value;
+      const error4 = lastError.value;
       let attempted = false;
       const wrapped = nextStream;
       nextStream = suspend6(() => {
         if (attempted) return wrapped;
         attempted = true;
-        return fail12(error);
+        return fail14(error4);
       });
       nextStream = retryWithoutReset(nextStream, scheduleFromStep(step, false));
     } else {
@@ -29377,12 +30740,12 @@ var withExecutionPlan3 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (se
     return catch_5(preventFallbackOnPartialStream ? onFirst2(nextStream, (_) => {
       receivedElements = true;
       return void_4;
-    }) : nextStream, (error) => {
+    }) : nextStream, (error4) => {
       i++;
       if (preventFallbackOnPartialStream && receivedElements) {
-        return fail12(error);
+        return fail14(error4);
       }
-      lastError = some2(error);
+      lastError = some2(error4);
       return loop;
     });
   });
@@ -29390,13 +30753,13 @@ var withExecutionPlan3 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (se
 }));
 var take6 = /* @__PURE__ */ dual(2, (self, n) => {
   const count = normalize(n);
-  return count === 0 ? empty12 : takeUntil(self, (_, i) => i === count - 1);
+  return count === 0 ? empty13 : takeUntil(self, (_, i) => i === count - 1);
 });
 var limitBytes = /* @__PURE__ */ dual(3, (self, bytes2, onLimitReached) => suspend6(() => {
   const limit = fromInputUnsafe2(bytes2);
   let size9 = BigInt(0);
   let limitReached = false;
-  return concat3(takeWhile(self, (chunk) => {
+  return concat4(takeWhile(self, (chunk) => {
     const nextSize = size9 + BigInt(chunk.length);
     if (nextSize > limit) {
       limitReached = true;
@@ -29404,12 +30767,12 @@ var limitBytes = /* @__PURE__ */ dual(3, (self, bytes2, onLimitReached) => suspe
     }
     size9 = nextSize;
     return true;
-  }), suspend6(() => limitReached ? onLimitReached() : empty12));
+  }), suspend6(() => limitReached ? onLimitReached() : empty13));
 }));
 var takeRight = /* @__PURE__ */ dual(2, (self, n) => {
   const count = normalize(n);
-  if (count === 0) return empty12;
-  return mapAccumArray(self, make11, (list2, arr) => {
+  if (count === 0) return empty13;
+  return mapAccumArray(self, make12, (list2, arr) => {
     appendAllUnsafe(list2, arr);
     if (list2.length > count) {
       takeNVoid(list2, list2.length - count);
@@ -29421,7 +30784,7 @@ var takeRight = /* @__PURE__ */ dual(2, (self, n) => {
     }
   });
 });
-var takeUntil = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, predicate, options) => transformPull2(self, (pull, _scope) => sync3(() => {
+var takeUntil = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, predicate, options) => transformPull2(self, (pull, _scope) => sync4(() => {
   let i = 0;
   let done4 = false;
   const pump = flatMap5(suspend3(() => done4 ? done2() : pull), (chunk) => {
@@ -29435,7 +30798,7 @@ var takeUntil = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, predi
   });
   return pump;
 })));
-var takeUntilEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, predicate, options) => transformPull2(self, (pull, _scope) => sync3(() => {
+var takeUntilEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, predicate, options) => transformPull2(self, (pull, _scope) => sync4(() => {
   let i = 0;
   let done4 = false;
   return gen3(function* () {
@@ -29451,7 +30814,7 @@ var takeUntilEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self,
     return chunk;
   });
 })));
-var takeWhile = /* @__PURE__ */ dual(2, (self, predicate) => transformPull2(self, (pull, _scope) => sync3(() => {
+var takeWhile = /* @__PURE__ */ dual(2, (self, predicate) => transformPull2(self, (pull, _scope) => sync4(() => {
   let i = 0;
   let done4 = false;
   const pump = flatMap5(suspend3(() => done4 ? done2() : pull), (chunk) => {
@@ -29467,7 +30830,7 @@ var takeWhile = /* @__PURE__ */ dual(2, (self, predicate) => transformPull2(self
   });
   return pump;
 })));
-var takeWhileFilter = /* @__PURE__ */ dual(2, (self, filter11) => transformPull2(self, (pull, _scope) => sync3(() => {
+var takeWhileFilter = /* @__PURE__ */ dual(2, (self, filter11) => transformPull2(self, (pull, _scope) => sync4(() => {
   let done4 = false;
   const pump = flatMap5(suspend3(() => done4 ? done2() : pull), (chunk) => {
     const out = [];
@@ -29483,13 +30846,13 @@ var takeWhileFilter = /* @__PURE__ */ dual(2, (self, filter11) => transformPull2
   });
   return pump;
 })));
-var takeWhileEffect = /* @__PURE__ */ dual(2, (self, predicate) => takeUntilEffect(self, (a, n) => map6(predicate(a, n), (b) => !b), {
+var takeWhileEffect = /* @__PURE__ */ dual(2, (self, predicate) => takeUntilEffect(self, (a, n) => map8(predicate(a, n), (b) => !b), {
   excludeLast: true
 }));
 var drop = /* @__PURE__ */ dual(2, (self, n) => {
   const count = normalize(n);
   if (count === 0) return self;
-  return transformPull2(self, (pull, _scope) => sync3(() => {
+  return transformPull2(self, (pull, _scope) => sync4(() => {
     let dropped = 0;
     const pump = pull.pipe(flatMap5((chunk) => {
       if (dropped >= count) return succeed7(chunk);
@@ -29501,8 +30864,8 @@ var drop = /* @__PURE__ */ dual(2, (self, n) => {
   }));
 });
 var dropUntil = /* @__PURE__ */ dual(2, (self, predicate) => drop(dropWhile(self, (a, i) => !predicate(a, i)), 1));
-var dropUntilEffect = /* @__PURE__ */ dual(2, (self, predicate) => drop(dropWhileEffect(self, (a, i) => map6(predicate(a, i), (b) => !b)), 1));
-var dropWhile = /* @__PURE__ */ dual(2, (self, predicate) => transformPull2(self, (pull, _scope) => sync3(() => {
+var dropUntilEffect = /* @__PURE__ */ dual(2, (self, predicate) => drop(dropWhileEffect(self, (a, i) => map8(predicate(a, i), (b) => !b)), 1));
+var dropWhile = /* @__PURE__ */ dual(2, (self, predicate) => transformPull2(self, (pull, _scope) => sync4(() => {
   let dropping3 = true;
   let index2 = 0;
   const filtered = flatMap5(pull, (arr) => {
@@ -29513,7 +30876,7 @@ var dropWhile = /* @__PURE__ */ dual(2, (self, predicate) => transformPull2(self
   });
   return suspend3(() => dropping3 ? filtered : pull);
 })));
-var dropWhileFilter = /* @__PURE__ */ dual(2, (self, filter11) => transformPull2(self, (pull, _scope) => sync3(() => {
+var dropWhileFilter = /* @__PURE__ */ dual(2, (self, filter11) => transformPull2(self, (pull, _scope) => sync4(() => {
   let dropping3 = true;
   const filtered = flatMap5(pull, (arr) => {
     const found = arr.findIndex((a) => isFailure2(filter11(a)));
@@ -29523,7 +30886,7 @@ var dropWhileFilter = /* @__PURE__ */ dual(2, (self, filter11) => transformPull2
   });
   return suspend3(() => dropping3 ? filtered : pull);
 })));
-var dropWhileEffect = /* @__PURE__ */ dual(2, (self, predicate) => transformPull2(self, (pull, _scope) => sync3(() => {
+var dropWhileEffect = /* @__PURE__ */ dual(2, (self, predicate) => transformPull2(self, (pull, _scope) => sync4(() => {
   let dropping3 = true;
   let index2 = 0;
   const filtered = gen3(function* () {
@@ -29542,21 +30905,21 @@ var dropWhileEffect = /* @__PURE__ */ dual(2, (self, predicate) => transformPull
 var dropRight = /* @__PURE__ */ dual(2, (self, n) => {
   const count = normalize(n);
   if (count === 0) return self;
-  return transformPull2(self, (pull, _scope) => sync3(() => {
-    const list2 = make11();
+  return transformPull2(self, (pull, _scope) => sync4(() => {
+    const list2 = make12();
     const emit = flatMap5(pull, (arr) => {
       appendAllUnsafe(list2, arr);
       const toTake = list2.length - count;
-      const items = takeN(list2, toTake);
-      return isArrayNonEmpty2(items) ? succeed7(items) : emit;
+      const items2 = takeN(list2, toTake);
+      return isArrayNonEmpty2(items2) ? succeed7(items2) : emit;
     });
     return emit;
   }));
 });
-var chunks = (self) => self.channel.pipe(map10(of), fromChannel2);
+var chunks = (self) => self.channel.pipe(map12(of), fromChannel2);
 var rechunk = /* @__PURE__ */ dual(2, (self, target) => {
   target = normalizeNonEmpty(target);
-  return transformPull2(self, (pull, _scope) => sync3(() => {
+  return transformPull2(self, (pull, _scope) => sync4(() => {
     let chunk = empty2();
     let index2 = 0;
     let current;
@@ -29601,9 +30964,9 @@ var sliding3 = /* @__PURE__ */ dual(2, (self, chunkSize) => slidingSize(self, ch
 var slidingSize = /* @__PURE__ */ dual(3, (self, chunkSize, stepSize) => {
   const windowSize = normalizeNonEmpty(chunkSize);
   const step = normalizeNonEmpty(stepSize);
-  return transformPull2(self, (upstream, _scope) => sync3(() => {
+  return transformPull2(self, (upstream, _scope) => sync4(() => {
     let cause = null;
-    const list2 = make11();
+    const list2 = make12();
     let emitted = false;
     let skip = 0;
     const pull = matchCauseEffect2(upstream, {
@@ -29656,8 +31019,8 @@ var split = /* @__PURE__ */ dual(2, (self, predicate) => mapAccumArray(self, emp
     return isArrayNonEmpty2(arr) ? of(arr) : emptyArr;
   }
 }));
-var combine5 = /* @__PURE__ */ dual(4, (self, that, s, f) => combine4(flattenArray(self.channel), flattenArray(that.channel), s, f).pipe(map10(of), fromChannel2));
-var combineArray = /* @__PURE__ */ dual(4, (self, that, s, f) => fromChannel2(combine4(self.channel, that.channel, s, f)));
+var combine6 = /* @__PURE__ */ dual(4, (self, that, s, f) => combine5(flattenArray(self.channel), flattenArray(that.channel), s, f).pipe(map12(of), fromChannel2));
+var combineArray = /* @__PURE__ */ dual(4, (self, that, s, f) => fromChannel2(combine5(self.channel, that.channel, s, f)));
 var mapAccum2 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, initial, f, options) => fromChannel2(mapAccum(self.channel, initial, (state, arr) => {
   const acc = empty2();
   for (let index2 = 0; index2 < arr.length; index2++) {
@@ -29685,13 +31048,13 @@ var mapAccumArray = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, i
   }
 } : void 0)));
 var emptyArr = /* @__PURE__ */ empty2();
-var mapAccumEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, initial, f, options) => self.channel.pipe(flattenArray, mapAccum(initial, (state, a) => map6(f(state, a), ([state2, values2]) => [state2, isReadonlyArrayNonEmpty(values2) ? of(values2) : empty2()]), options?.onHalt ? {
+var mapAccumEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, initial, f, options) => self.channel.pipe(flattenArray, mapAccum(initial, (state, a) => map8(f(state, a), ([state2, values2]) => [state2, isReadonlyArrayNonEmpty(values2) ? of(values2) : empty2()]), options?.onHalt ? {
   onHalt(state) {
     const arr = options.onHalt(state);
     return isReadonlyArrayNonEmpty(arr) ? of(arr) : emptyArr;
   }
 } : void 0), fromChannel2));
-var mapAccumArrayEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, initial, f, options) => self.channel.pipe(mapAccum(initial, (state, a) => map6(f(state, a), ([state2, values2]) => [state2, isReadonlyArrayNonEmpty(values2) ? of(values2) : emptyArr]), options?.onHalt ? {
+var mapAccumArrayEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, initial, f, options) => self.channel.pipe(mapAccum(initial, (state, a) => map8(f(state, a), ([state2, values2]) => [state2, isReadonlyArrayNonEmpty(values2) ? of(values2) : emptyArr]), options?.onHalt ? {
   onHalt(state) {
     const arr = options.onHalt(state);
     return isReadonlyArrayNonEmpty(arr) ? of(arr) : emptyArr;
@@ -29699,7 +31062,7 @@ var mapAccumArrayEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (s
 } : void 0), fromChannel2));
 var scan = /* @__PURE__ */ dual(3, (self, initial, f) => suspend6(() => {
   const seed = initial();
-  return concat3(succeed10(seed), fromChannel2(mapAccum(self.channel, () => seed, (state, arr) => {
+  return concat4(succeed10(seed), fromChannel2(mapAccum(self.channel, () => seed, (state, arr) => {
     const states = empty2();
     for (let index2 = 0; index2 < arr.length; index2++) {
       state = f(state, arr[index2]);
@@ -29708,10 +31071,10 @@ var scan = /* @__PURE__ */ dual(3, (self, initial, f) => suspend6(() => {
     return [state, of(states)];
   })));
 }));
-var scanEffect2 = /* @__PURE__ */ dual(3, (self, initial, f) => suspend6(() => self.channel.pipe(flattenArray, scanEffect(initial(), f), map10(of), fromChannel2)));
-var debounce = /* @__PURE__ */ dual(2, (self, duration) => transformPull2(self, fnUntraced2(function* (pull, scope3) {
+var scanEffect2 = /* @__PURE__ */ dual(3, (self, initial, f) => suspend6(() => self.channel.pipe(flattenArray, scanEffect(initial(), f), map12(of), fromChannel2)));
+var debounce = /* @__PURE__ */ dual(2, (self, duration2) => transformPull2(self, fnUntraced2(function* (pull, scope3) {
   const clock = yield* Clock;
-  const durationMs = toMillis(fromInputUnsafe(duration));
+  const durationMs = toMillis(fromInputUnsafe(duration2));
   let lastArr;
   let cause;
   let emitAtMs = Infinity;
@@ -29771,9 +31134,9 @@ var throttleEffect = /* @__PURE__ */ dual(2, (self, options) => {
   }
   return throttleShapeEffect(self, options.cost, options.units, options.duration, burst);
 });
-var throttleEnforceEffect = (self, cost, units, duration, burst) => transformPull2(self, (pull) => clockWith3((clock) => {
-  const durationMs = toMillis(fromInputUnsafe(duration));
-  const max5 = units + burst < 0 ? Number.POSITIVE_INFINITY : units + burst;
+var throttleEnforceEffect = (self, cost, units, duration2, burst) => transformPull2(self, (pull) => clockWith3((clock) => {
+  const durationMs = toMillis(fromInputUnsafe(duration2));
+  const max7 = units + burst < 0 ? Number.POSITIVE_INFINITY : units + burst;
   let tokens = units;
   let timestampMs = clock.currentTimeMillisUnsafe();
   return succeed7(flatMap5(pull, function loop(arr) {
@@ -29782,7 +31145,7 @@ var throttleEnforceEffect = (self, cost, units, duration, burst) => transformPul
       const elapsed = currentMs - timestampMs;
       const cycles = elapsed / durationMs;
       const sum3 = tokens + cycles * units;
-      const available = sum3 < 0 ? max5 : Math.min(sum3, max5);
+      const available = sum3 < 0 ? max7 : Math.min(sum3, max7);
       if (weight <= available) {
         tokens = available - weight;
         timestampMs = currentMs;
@@ -29792,9 +31155,9 @@ var throttleEnforceEffect = (self, cost, units, duration, burst) => transformPul
     });
   }));
 }));
-var throttleShapeEffect = (self, cost, units, duration, burst) => transformPull2(self, (pull) => clockWith3((clock) => {
-  const durationMs = toMillis(fromInputUnsafe(duration));
-  const max5 = units + burst < 0 ? Number.POSITIVE_INFINITY : units + burst;
+var throttleShapeEffect = (self, cost, units, duration2, burst) => transformPull2(self, (pull) => clockWith3((clock) => {
+  const durationMs = toMillis(fromInputUnsafe(duration2));
+  const max7 = units + burst < 0 ? Number.POSITIVE_INFINITY : units + burst;
   let tokens = units;
   let timestampNanos = clock.monotonicTimeNanosUnsafe();
   return succeed7(flatMap5(pull, (arr) => flatMap5(cost(arr), (weight) => {
@@ -29802,7 +31165,7 @@ var throttleShapeEffect = (self, cost, units, duration, burst) => transformPull2
     const elapsed = Number(currentNanos - timestampNanos) / 1e6;
     const cycles = elapsed / durationMs;
     const sum3 = tokens + cycles * units;
-    const available = Math.min(sum3, max5);
+    const available = Math.min(sum3, max7);
     const remaining2 = available - weight;
     if (remaining2 >= 0) {
       tokens = remaining2;
@@ -29828,7 +31191,7 @@ var throttle = /* @__PURE__ */ dual(2, (self, options) => throttleEffect(self, {
   cost: (arr) => succeed7(options.cost(arr))
 }));
 var grouped = /* @__PURE__ */ dual(2, (self, n) => chunks(rechunk(self, n)));
-var groupedWithin = /* @__PURE__ */ dual(3, (self, chunkSize, duration) => aggregateWithin(self, take5(normalizeNonEmpty(chunkSize)), spaced(duration)));
+var groupedWithin = /* @__PURE__ */ dual(3, (self, chunkSize, duration2) => aggregateWithin(self, take5(normalizeNonEmpty(chunkSize)), spaced(duration2)));
 var groupBy = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, f, options) => groupByImpl(self, fnUntraced2(function* (arr, useQueue) {
   for (let i = 0; i < arr.length; i++) {
     const [key5, value3] = yield* f(arr[i]);
@@ -29836,7 +31199,7 @@ var groupBy = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, f, opti
   }
 }), options));
 var groupByKey = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, f, options) => suspend6(() => {
-  const batch = empty4();
+  const batch = empty5();
   return groupByImpl(self, fnUntraced2(function* (arr, useQueue) {
     for (let i = 0; i < arr.length; i++) {
       const key5 = f(arr[i]);
@@ -29856,13 +31219,13 @@ var groupByKey = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, f, o
 var groupByImpl = (self, f, options) => transformPullBracket(self, fnUntraced2(function* (pull, scope3, forkedScope) {
   const out = yield* unbounded();
   yield* addFinalizer2(scope3, shutdown(out));
-  const queueMap = empty4();
+  const queueMap = empty5();
   const idleTimeToLive = fromInputUnsafe(options?.idleTimeToLive ?? infinity);
   const canExpire = isFinite(idleTimeToLive);
-  const queues = yield* make36({
-    lookup: (key5) => acquireRelease2(make12({
+  const queues = yield* make37({
+    lookup: (key5) => acquireRelease2(make13({
       capacity: options?.bufferSize ?? 4096
-    }).pipe(tap4((queue) => {
+    }).pipe(tap5((queue) => {
       set(queueMap, key5, queue);
       return offer(out, [key5, fromQueueShutdownOnEnd(queue)]);
     })), (queue) => {
@@ -29890,7 +31253,7 @@ var groupByImpl = (self, f, options) => transformPullBracket(self, fnUntraced2(f
   }), forkIn2(scope3));
   return takeAll2(out);
 }));
-var groupAdjacentBy = /* @__PURE__ */ dual(2, (self, f) => transformPull2(self, (pull, _scope) => sync3(() => {
+var groupAdjacentBy = /* @__PURE__ */ dual(2, (self, f) => transformPull2(self, (pull, _scope) => sync4(() => {
   let currentKey = void 0;
   let group;
   let toEmit = empty2();
@@ -29926,7 +31289,7 @@ var groupAdjacentBy = /* @__PURE__ */ dual(2, (self, f) => transformPull2(self, 
     return succeed7(out);
   });
 })));
-var transduce = /* @__PURE__ */ dual(2, (self, sink) => transformPull2(self, (upstream, scope3) => sync3(() => {
+var transduce = /* @__PURE__ */ dual(2, (self, sink) => transformPull2(self, (upstream, scope3) => sync4(() => {
   let done4;
   let leftover;
   const upstreamWithLeftover = suspend3(() => {
@@ -29936,11 +31299,11 @@ var transduce = /* @__PURE__ */ dual(2, (self, sink) => transformPull2(self, (up
       return succeed7(chunk);
     }
     return upstream;
-  }).pipe(catch_3((error) => {
-    done4 = fail4(error);
+  }).pipe(catch_3((error4) => {
+    done4 = fail5(error4);
     return done2();
   }));
-  const pull = map6(suspend3(() => sink.transform(upstreamWithLeftover, scope3)), ([value3, leftover_]) => {
+  const pull = map8(suspend3(() => sink.transform(upstreamWithLeftover, scope3)), ([value3, leftover_]) => {
     leftover = leftover_;
     return of(value3);
   });
@@ -29951,7 +31314,7 @@ var aggregateWithin = /* @__PURE__ */ dual(3, (self, sink, schedule4) => fromCha
   const pull = yield* toPullScoped(self.channel, _);
   const pullLatch = makeUnsafe9(false);
   const scheduleStep = Symbol();
-  const buffer4 = yield* make12({
+  const buffer4 = yield* make13({
     capacity: 0
   });
   yield* pull.pipe(
@@ -30030,21 +31393,21 @@ var broadcastN = /* @__PURE__ */ dual(2, /* @__PURE__ */ fnUntraced2(function* (
   return streams;
 }));
 var makePubSub2 = (options) => acquireRelease2(options.capacity === "unbounded" ? unbounded2(options) : options.strategy === "dropping" ? dropping2(options) : options.strategy === "sliding" ? sliding2(options) : bounded2(options), shutdown2);
-var broadcast = /* @__PURE__ */ dual(2, (self, options) => map6(toPubSubTake2(self, options), fromPubSubTake2));
-var share = /* @__PURE__ */ dual(2, (self, options) => map6(make38({
+var broadcast = /* @__PURE__ */ dual(2, (self, options) => map8(toPubSubTake2(self, options), fromPubSubTake2));
+var share = /* @__PURE__ */ dual(2, (self, options) => map8(make39({
   acquire: broadcast(self, options),
   idleTimeToLive: options.idleTimeToLive
 }), (ref) => unwrap4(get8(ref))));
 var pipeThroughChannel = /* @__PURE__ */ dual(2, (self, channel) => fromChannel2(pipeTo(self.channel, channel)));
 var pipeThroughChannelOrFail = /* @__PURE__ */ dual(2, (self, channel) => fromChannel2(pipeToOrFail(self.channel, channel)));
-var pipeThrough = /* @__PURE__ */ dual(2, (self, sink) => self.channel.pipe(pipeToOrFail(toChannel(sink)), concatWith(([_, leftover]) => leftover ? succeed9(leftover) : empty11), fromChannel2));
+var pipeThrough = /* @__PURE__ */ dual(2, (self, sink) => self.channel.pipe(pipeToOrFail(toChannel(sink)), concatWith(([_, leftover]) => leftover ? succeed9(leftover) : empty12), fromChannel2));
 var collect2 = (self) => fromEffect2(runCollect(self));
 var accumulate = (self) => mapAccumArray(self, empty2, (acc, as5) => {
   const combined = appendAll(acc, as5);
   return [combined, [combined]];
 });
 var changes = (self) => changesWith(self, equals);
-var changesWith = /* @__PURE__ */ dual(2, (self, f) => transformPull2(self, (pull, _scope) => sync3(() => {
+var changesWith = /* @__PURE__ */ dual(2, (self, f) => transformPull2(self, (pull, _scope) => sync4(() => {
   let first = true;
   let last;
   return flatMap5(pull, function loop(arr) {
@@ -30065,7 +31428,7 @@ var changesWith = /* @__PURE__ */ dual(2, (self, f) => transformPull2(self, (pul
     return isArrayNonEmpty2(out) ? succeed7(out) : flatMap5(pull, loop);
   });
 })));
-var changesWithEffect = /* @__PURE__ */ dual(2, (self, f) => transformPull2(self, (pull, _scope) => sync3(() => {
+var changesWithEffect = /* @__PURE__ */ dual(2, (self, f) => transformPull2(self, (pull, _scope) => sync4(() => {
   let first = true;
   let last;
   return flatMap5(pull, fnUntraced2(function* loop(arr) {
@@ -30089,7 +31452,7 @@ var changesWithEffect = /* @__PURE__ */ dual(2, (self, f) => transformPull2(self
 var decodeText2 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, options) => self.channel.pipe(pipeTo(decodeText(options?.encoding)), fromChannel2));
 var encodeText = (self) => suspend6(() => {
   const encoder6 = new TextEncoder();
-  return map11(self, (chunk) => encoder6.encode(chunk));
+  return map13(self, (chunk) => encoder6.encode(chunk));
 });
 var splitLines2 = (self) => self.channel.pipe(pipeTo(splitLines()), fromChannel2);
 var intersperse = /* @__PURE__ */ dual(2, (self, element) => mapArray(self, (arr, i) => {
@@ -30104,7 +31467,7 @@ var intersperse = /* @__PURE__ */ dual(2, (self, element) => mapArray(self, (arr
   }
   return out;
 }));
-var intersperseAffixes = /* @__PURE__ */ dual(2, (self, options) => succeed10(options.start).pipe(concat3(intersperse(self, options.middle)), concat3(succeed10(options.end))));
+var intersperseAffixes = /* @__PURE__ */ dual(2, (self, options) => succeed10(options.start).pipe(concat4(intersperse(self, options.middle)), concat4(succeed10(options.end))));
 var interleave = /* @__PURE__ */ dual(2, (self, that) => interleaveWith(self, that, fromIterable8(forever([true, false]))));
 var interleaveWith = /* @__PURE__ */ dual(3, (self, that, decider) => fromChannel2(fromTransform(fnUntraced2(function* (upstream, scope3) {
   const pullDecider = yield* toTransform(flattenArray(decider.channel))(upstream, scope3);
@@ -30158,22 +31521,22 @@ var withSpan5 = function() {
   return (self) => fromChannel2(withSpan4(self.channel, name, options));
 };
 var Do4 = /* @__PURE__ */ succeed10({});
-var let_5 = /* @__PURE__ */ dual(3, (self, name, f) => map11(self, (a) => ({
+var let_5 = /* @__PURE__ */ dual(3, (self, name, f) => map13(self, (a) => ({
   ...a,
   [name]: f(a)
 })));
-var bind5 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, name, f, options) => flatMap8(self, (a) => map11(f(a), (b) => ({
+var bind5 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, name, f, options) => flatMap8(self, (a) => map13(f(a), (b) => ({
   ...a,
   [name]: b
 })), options));
-var bindEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, name, f, options) => mapEffect2(self, (a) => map6(f(a), (b) => ({
+var bindEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, name, f, options) => mapEffect2(self, (a) => map8(f(a), (b) => ({
   ...a,
   [name]: b
 })), options));
-var bindTo5 = /* @__PURE__ */ dual(2, (self, name) => map11(self, (a) => ({
+var bindTo5 = /* @__PURE__ */ dual(2, (self, name) => map13(self, (a) => ({
   [name]: a
 })));
-var run3 = /* @__PURE__ */ dual(2, (self, sink) => scopedWith2((scope3) => toPullScoped(self.channel, scope3).pipe(flatMap5((upstream) => runSink(sink, upstream, scope3)), map6(([a]) => a))));
+var run3 = /* @__PURE__ */ dual(2, (self, sink) => scopedWith2((scope3) => toPullScoped(self.channel, scope3).pipe(flatMap5((upstream) => runSink(sink, upstream, scope3)), map8(([a]) => a))));
 var runSink = (sink, upstream, scope3) => restoreUpstreamFailure(
   // The upstream pull runs in this fiber, which already provides `R`.
   sink.transform(upstreamFailureToDefect(upstream), scope3)
@@ -30200,7 +31563,7 @@ var runFold2 = /* @__PURE__ */ dual(3, (self, initial, f) => runFold(self.channe
 var runFoldEffect2 = /* @__PURE__ */ dual(3, (self, initial, f) => runFoldEffect(self.channel, initial, (acc, arr) => {
   let i = 0;
   let s = acc;
-  return map6(whileLoop2({
+  return map8(whileLoop2({
     while: () => i < arr.length,
     body: () => f(s, arr[i]),
     step(z) {
@@ -30209,8 +31572,8 @@ var runFoldEffect2 = /* @__PURE__ */ dual(3, (self, initial, f) => runFoldEffect
     }
   }), () => s);
 }));
-var runHead2 = (self) => map6(runHead(self.channel), map(getUnsafe2(0)));
-var runLast2 = (self) => map6(runLast(self.channel), map(lastNonEmpty));
+var runHead2 = (self) => map8(runHead(self.channel), map(getUnsafe2(0)));
+var runLast2 = (self) => map8(runLast(self.channel), map(lastNonEmpty));
 var runForEach2 = /* @__PURE__ */ dual(2, (self, f) => runForEach(self.channel, (arr) => {
   let i = 0;
   return whileLoop2({
@@ -30222,7 +31585,7 @@ var runForEach2 = /* @__PURE__ */ dual(2, (self, f) => runForEach(self.channel, 
 var runForEachWhile2 = /* @__PURE__ */ dual(2, (self, f) => runForEachWhile(self.channel, (arr) => {
   let done4 = false;
   let i = 0;
-  return map6(whileLoop2({
+  return map8(whileLoop2({
     while: () => !done4 && i < arr.length,
     body: () => f(arr[i]),
     step(b) {
@@ -30235,7 +31598,7 @@ var runForEachArray = /* @__PURE__ */ dual(2, (self, f) => runForEach(self.chann
 var runDrain2 = (self) => runDrain(self.channel);
 var toPull3 = (self) => toPull2(self.channel);
 var mkString = (self) => runFold(self.channel, () => "", (acc, chunk) => acc + chunk.join(""));
-var mkArrayBuffer = (self) => map6(mkUint8Array(self.channel), (bytes2) => bytes2.buffer);
+var mkArrayBuffer = (self) => map8(mkUint8Array(self.channel), (bytes2) => bytes2.buffer);
 var mkUint8Array2 = (self) => mkUint8Array(self.channel);
 var toReadableStreamWith = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, context3, options) => {
   let currentResolve = void 0;
@@ -30246,7 +31609,7 @@ var toReadableStreamWith = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (
   const onAbort = () => fiber3.interruptUnsafe();
   return new ReadableStream({
     start(controller) {
-      fiber3 = runFork2(provideContext2(runForEach(transformPull(self.channel, (pull) => succeed7(latch.whenOpen(pull))), (chunk) => sync3(() => {
+      fiber3 = runFork2(provideContext2(runForEach(transformPull(self.channel, (pull) => succeed7(latch.whenOpen(pull))), (chunk) => sync4(() => {
         latch.closeUnsafe();
         for (let i = 0; i < chunk.length; i++) {
           controller.enqueue(chunk[i]);
@@ -30279,12 +31642,12 @@ var toReadableStreamWith = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (
     cancel() {
       if (!fiber3) return;
       cancelled = true;
-      return runPromise2(asVoid3(interrupt4(fiber3)));
+      return runPromise2(asVoid4(interrupt6(fiber3)));
     }
   }, options?.strategy);
 });
 var toReadableStream = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, options) => toReadableStreamWith(self, empty(), options));
-var toReadableStreamEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, options) => map6(context2(), (context3) => toReadableStreamWith(self, context3, options)));
+var toReadableStreamEffect = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, options) => map8(context2(), (context3) => toReadableStreamWith(self, context3, options)));
 var toAsyncIterableWith = /* @__PURE__ */ dual(2, (self, context3) => ({
   [Symbol.asyncIterator]() {
     const runPromise3 = runPromiseWith2(context3);
@@ -30299,7 +31662,7 @@ var toAsyncIterableWith = /* @__PURE__ */ dual(2, (self, context3) => ({
     const close2 = (exit3) => {
       if (closePromise) return closePromise;
       const fiber3 = currentFiber;
-      closePromise = runPromise3(as3(andThen3(fiber3 ? interrupt4(fiber3) : void_4, close(scope3, exit3)), {
+      closePromise = runPromise3(as3(andThen3(fiber3 ? interrupt6(fiber3) : void_4, close(scope3, exit3)), {
         done: true,
         value: void 0
       }));
@@ -30308,8 +31671,8 @@ var toAsyncIterableWith = /* @__PURE__ */ dual(2, (self, context3) => ({
     const closeAndReportError = async (exit3) => {
       try {
         await close2(exit3);
-      } catch (error) {
-        await runPromise3(logError("Suppressed error while closing Stream async iterator", error));
+      } catch (error4) {
+        await runPromise3(logError("Suppressed error while closing Stream async iterator", error4));
       }
     };
     const pullChunk = withFiber2((fiber3) => {
@@ -30328,8 +31691,8 @@ var toAsyncIterableWith = /* @__PURE__ */ dual(2, (self, context3) => ({
         try {
           if (closePromise) return closePromise;
           if (currentIter) {
-            const next = currentIter.next();
-            if (!next.done) return next;
+            const next2 = currentIter.next();
+            if (!next2.done) return next2;
             currentIter = void 0;
           }
           const exit3 = await runPromiseExit3(pullChunk);
@@ -30354,14 +31717,14 @@ var toAsyncIterableWith = /* @__PURE__ */ dual(2, (self, context3) => ({
       return() {
         return close2(void_3);
       },
-      async throw(error) {
-        await closeAndReportError(die3(error));
-        throw error;
+      async throw(error4) {
+        await closeAndReportError(die3(error4));
+        throw error4;
       }
     };
   }
 }));
-var toAsyncIterableEffect = (self) => map6(context2(), (context3) => toAsyncIterableWith(self, context3));
+var toAsyncIterableEffect = (self) => map8(context2(), (context3) => toAsyncIterableWith(self, context3));
 var toAsyncIterable = (self) => toAsyncIterableWith(self, empty());
 var runIntoPubSub = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, pubsub, options) => runIntoPubSubArray(self.channel, pubsub, options));
 var toPubSub = /* @__PURE__ */ dual(2, (self, options) => toPubSubArray(self.channel, options));
@@ -30382,7 +31745,7 @@ var ignore5 = "~effect/ErrorReporter/ignore";
 var symbol4 = "~effect/PrimaryKey";
 
 // ../../node_modules/effect/dist/Pool.js
-var TypeId47 = "~effect/Pool";
+var TypeId49 = "~effect/Pool";
 var Acquire = /* @__PURE__ */ Symbol();
 var AcquireContext = /* @__PURE__ */ Symbol();
 var PoolClock = /* @__PURE__ */ Symbol();
@@ -30390,7 +31753,7 @@ var Failures = /* @__PURE__ */ Symbol();
 var ResizePending = /* @__PURE__ */ Symbol();
 var Acquiring = /* @__PURE__ */ Symbol();
 var ReturnLease = /* @__PURE__ */ Symbol();
-var make40 = (options) => makeWithStrategy({
+var make41 = (options) => makeWithStrategy({
   ...options,
   min: options.size,
   max: options.size,
@@ -30426,7 +31789,7 @@ var makeWithStrategy = (options) => uninterruptibleMask2(fnUntraced2(function* (
     waiters: /* @__PURE__ */ new Set()
   };
   const self = {
-    [TypeId47]: TypeId47,
+    [TypeId49]: TypeId49,
     [Acquire]: options.acquire,
     [AcquireContext]: services,
     [PoolClock]: yield* Clock,
@@ -30441,12 +31804,12 @@ var makeWithStrategy = (options) => uninterruptibleMask2(fnUntraced2(function* (
   };
   yield* addFinalizer2(scope3, shutdown3(self));
   if (config.minSize > 0) {
-    yield* tap4(forkDetach2(restore(resize2(self)), {
+    yield* tap5(forkDetach2(restore(resize2(self)), {
       startImmediately: true
-    }), (fiber3) => addFinalizer2(scope3, interrupt4(fiber3)));
+    }), (fiber3) => addFinalizer2(scope3, interrupt6(fiber3)));
   }
   if (options.strategy !== strategyNoop) {
-    yield* tap4(forkDetach2(restore(options.strategy.run(self))), (fiber3) => addFinalizer2(scope3, interrupt4(fiber3)));
+    yield* tap5(forkDetach2(restore(options.strategy.run(self))), (fiber3) => addFinalizer2(scope3, interrupt6(fiber3)));
   }
   return self;
 }));
@@ -30457,7 +31820,7 @@ var shutdown3 = /* @__PURE__ */ fnUntraced2(function* (self) {
   const semaphore = makeUnsafe5(size9);
   for (const item of self.state.items) {
     if (item.refCount > 0) {
-      item.finalizer = tap4(item.finalizer, semaphore.release(1));
+      item.finalizer = tap5(item.finalizer, semaphore.release(1));
       self.state.invalidated.add(item);
       yield* semaphore.take(1);
     } else {
@@ -30582,11 +31945,11 @@ var firstFailureAfter = (self, failures) => {
   return item;
 };
 var makeWaiter = () => {
-  const waiter = (failure) => {
+  const waiter = (failure2) => {
     const resume = waiter.resume;
     if (resume === void 0) return;
     waiter.resume = void 0;
-    resume(failure ?? void_2);
+    resume(failure2 ?? void_2);
   };
   waiter.resume = void 0;
   waiter.failures = 0;
@@ -30680,13 +32043,13 @@ var invalidatePoolItem = (self, poolItem) => suspend3(() => {
     self.state.items.delete(poolItem);
     removeAvailable(self, poolItem);
     self.state.invalidated.delete(poolItem);
-    return asVoid3(flatMap5(poolItem.finalizer, () => forkIn2(interruptible2(resize2(self)), self.state.scope, {
+    return asVoid4(flatMap5(poolItem.finalizer, () => forkIn2(interruptible2(resize2(self)), self.state.scope, {
       startImmediately: true
     })));
   }
   self.state.invalidated.add(poolItem);
   removeAvailable(self, poolItem);
-  return asVoid3(forkIn2(interruptible2(resize2(self)), self.state.scope, {
+  return asVoid4(forkIn2(interruptible2(resize2(self)), self.state.scope, {
     startImmediately: true
   }));
 });
@@ -30702,7 +32065,7 @@ var resizeLoop = (self, failures) => suspend3(() => {
     return void_4;
   }
   const toAcquire = target - active;
-  const acquireOne = tap4(self.config.strategy === strategyNoop ? allocate(self) : flatMap5(self.config.strategy.reclaim(self), (item) => item ? sync3(() => {
+  const acquireOne = tap5(self.config.strategy === strategyNoop ? allocate(self) : flatMap5(self.config.strategy.reclaim(self), (item) => item ? sync4(() => {
     if (self.state.items.has(item) && !self.state.invalidated.has(item)) addAvailableFront(self, item);
     return item;
   }) : allocate(self)), (item) => withFiber((fiber3) => {
@@ -30721,7 +32084,7 @@ var allocate = (self) => uninterruptibleMask((restore) => withFiber((fiber3) => 
   fiber3.setContext(add(impl[AcquireContext], Scope, scope3));
   let acquiring = true;
   impl[Acquiring]++;
-  const use = flatMap5(exit2(impl[Acquire]), (exit3) => {
+  const use2 = flatMap5(exit2(impl[Acquire]), (exit3) => {
     acquiring = false;
     impl[Acquiring]--;
     const item = {
@@ -30764,7 +32127,7 @@ var allocate = (self) => uninterruptibleMask((restore) => withFiber((fiber3) => 
       startImmediately: true
     }), item);
   });
-  return onExitPrimitive(restore(use), (exit3) => {
+  return onExitPrimitive(restore(use2), (exit3) => {
     fiber3.setContext(previousContext);
     if (acquiring) impl[Acquiring]--;
     return exit3._tag === "Failure" ? scopeCloseUnsafe(scope3, exit3) : void 0;
@@ -30801,7 +32164,7 @@ var strategyCreationTTL = /* @__PURE__ */ fnUntraced2(function* (ttl) {
         const remaining2 = ttlMillis - (now2 - created);
         return remaining2 > 0 ? delay2(process(item), remaining2) : invalidatePoolItem(pool, item);
       });
-      return take2(queue).pipe(tap4(process), forever4({
+      return take2(queue).pipe(tap5(process), forever4({
         disableYield: true
       }));
     },
@@ -30844,8 +32207,163 @@ var InterruptExitCode = class extends (/* @__PURE__ */ Service()("effect/Runtime
 };
 
 // ../../node_modules/effect/dist/Stdio.js
-var TypeId48 = "~effect/Stdio";
-var Stdio = /* @__PURE__ */ Service(TypeId48);
+var TypeId50 = "~effect/Stdio";
+var Stdio = /* @__PURE__ */ Service(TypeId50);
+
+// ../../node_modules/effect/dist/SubscriptionRef.js
+var SubscriptionRef_exports = {};
+__export(SubscriptionRef_exports, {
+  changes: () => changes2,
+  get: () => get10,
+  getAndSet: () => getAndSet,
+  getAndUpdate: () => getAndUpdate,
+  getAndUpdateEffect: () => getAndUpdateEffect,
+  getAndUpdateSome: () => getAndUpdateSome,
+  getAndUpdateSomeEffect: () => getAndUpdateSomeEffect,
+  getUnsafe: () => getUnsafe4,
+  isSubscriptionRef: () => isSubscriptionRef,
+  make: () => make42,
+  modify: () => modify2,
+  modifyEffect: () => modifyEffect,
+  modifySome: () => modifySome,
+  modifySomeEffect: () => modifySomeEffect,
+  set: () => set5,
+  setAndGet: () => setAndGet,
+  update: () => update2,
+  updateAndGet: () => updateAndGet,
+  updateAndGetEffect: () => updateAndGetEffect,
+  updateEffect: () => updateEffect,
+  updateSome: () => updateSome,
+  updateSomeAndGet: () => updateSomeAndGet,
+  updateSomeAndGetEffect: () => updateSomeAndGetEffect,
+  updateSomeEffect: () => updateSomeEffect
+});
+var TypeId51 = "~effect/SubscriptionRef";
+var isSubscriptionRef = (u) => hasProperty2(u, TypeId51);
+var Proto8 = {
+  ...PipeInspectableProto,
+  [TypeId51]: {
+    _A: identity
+  },
+  toJSON() {
+    return {
+      _id: "SubscriptionRef",
+      value: this.value
+    };
+  }
+};
+var make42 = (value3) => map8(unbounded2({
+  replay: 1
+}), (pubsub) => {
+  const self = Object.create(Proto8);
+  self.semaphore = makeUnsafe5(1);
+  self.value = value3;
+  self.pubsub = pubsub;
+  publishUnsafe(self.pubsub, value3);
+  return self;
+});
+var changes2 = (self) => fromPubSub(self.pubsub);
+var getUnsafe4 = (self) => self.value;
+var get10 = (self) => sync4(() => self.value);
+var getAndSet = /* @__PURE__ */ dual(2, (self, value3) => self.semaphore.withPermit(sync4(() => {
+  const current = self.value;
+  setUnsafe(self, value3);
+  return current;
+})));
+var setUnsafe = (self, value3) => {
+  self.value = value3;
+  publishUnsafe(self.pubsub, value3);
+};
+var getAndUpdate = /* @__PURE__ */ dual(2, (self, update3) => self.semaphore.withPermit(sync4(() => {
+  const current = self.value;
+  const newValue = update3(current);
+  setUnsafe(self, newValue);
+  return current;
+})));
+var getAndUpdateEffect = /* @__PURE__ */ dual(2, (self, update3) => self.semaphore.withPermit(suspend3(() => {
+  const current = self.value;
+  return map8(update3(current), (newValue) => {
+    setUnsafe(self, newValue);
+    return current;
+  });
+})));
+var getAndUpdateSome = /* @__PURE__ */ dual(2, (self, update3) => self.semaphore.withPermit(sync4(() => {
+  const current = self.value;
+  const option3 = update3(current);
+  if (isNone2(option3)) {
+    return current;
+  }
+  setUnsafe(self, option3.value);
+  return current;
+})));
+var getAndUpdateSomeEffect = /* @__PURE__ */ dual(2, (self, update3) => self.semaphore.withPermit(suspend3(() => {
+  const current = self.value;
+  return map8(update3(current), (option3) => {
+    if (isNone2(option3)) return current;
+    setUnsafe(self, option3.value);
+    return current;
+  });
+})));
+var modify2 = /* @__PURE__ */ dual(2, (self, modify4) => self.semaphore.withPermit(sync4(() => {
+  const [b, newValue] = modify4(self.value);
+  setUnsafe(self, newValue);
+  return b;
+})));
+var modifyEffect = /* @__PURE__ */ dual(2, (self, modify4) => self.semaphore.withPermit(suspend3(() => map8(modify4(self.value), ([b, newValue]) => {
+  setUnsafe(self, newValue);
+  return b;
+}))));
+var modifySome = /* @__PURE__ */ dual(2, (self, modify4) => self.semaphore.withPermit(sync4(() => {
+  const [b, option3] = modify4(self.value);
+  if (isNone2(option3)) return b;
+  setUnsafe(self, option3.value);
+  return b;
+})));
+var modifySomeEffect = /* @__PURE__ */ dual(2, (self, modify4) => self.semaphore.withPermit(suspend3(() => map8(modify4(self.value), ([b, option3]) => {
+  if (isNone2(option3)) return b;
+  setUnsafe(self, option3.value);
+  return b;
+}))));
+var set5 = /* @__PURE__ */ dual(2, (self, value3) => self.semaphore.withPermit(sync4(() => setUnsafe(self, value3))));
+var setAndGet = /* @__PURE__ */ dual(2, (self, value3) => self.semaphore.withPermit(sync4(() => {
+  setUnsafe(self, value3);
+  return value3;
+})));
+var update2 = /* @__PURE__ */ dual(2, (self, update3) => self.semaphore.withPermit(sync4(() => setUnsafe(self, update3(self.value)))));
+var updateEffect = /* @__PURE__ */ dual(2, (self, update3) => self.semaphore.withPermit(suspend3(() => map8(update3(self.value), (newValue) => setUnsafe(self, newValue)))));
+var updateAndGet = /* @__PURE__ */ dual(2, (self, update3) => self.semaphore.withPermit(sync4(() => {
+  const newValue = update3(self.value);
+  setUnsafe(self, newValue);
+  return newValue;
+})));
+var updateAndGetEffect = /* @__PURE__ */ dual(2, (self, update3) => self.semaphore.withPermit(suspend3(() => map8(update3(self.value), (newValue) => {
+  setUnsafe(self, newValue);
+  return newValue;
+}))));
+var updateSome = /* @__PURE__ */ dual(2, (self, update3) => self.semaphore.withPermit(sync4(() => {
+  const option3 = update3(self.value);
+  if (isNone2(option3)) return;
+  setUnsafe(self, option3.value);
+})));
+var updateSomeEffect = /* @__PURE__ */ dual(2, (self, update3) => self.semaphore.withPermit(suspend3(() => map8(update3(self.value), (option3) => {
+  if (isNone2(option3)) return;
+  setUnsafe(self, option3.value);
+}))));
+var updateSomeAndGet = /* @__PURE__ */ dual(2, (self, update3) => self.semaphore.withPermit(sync4(() => {
+  const current = self.value;
+  const option3 = update3(current);
+  if (isNone2(option3)) return current;
+  setUnsafe(self, option3.value);
+  return option3.value;
+})));
+var updateSomeAndGetEffect = /* @__PURE__ */ dual(2, (self, update3) => self.semaphore.withPermit(suspend3(() => {
+  const current = self.value;
+  return map8(update3(current), (option3) => {
+    if (isNone2(option3)) return current;
+    setUnsafe(self, option3.value);
+    return option3.value;
+  });
+})));
 
 // ../../node_modules/effect/dist/rpc/Rpc.js
 var Rpc_exports = {};
@@ -30855,10 +32373,10 @@ __export(Rpc_exports, {
   TracingEnabled: () => TracingEnabled,
   custom: () => custom,
   exitSchema: () => exitSchema,
-  fork: () => fork,
+  fork: () => fork2,
   isRpc: () => isRpc,
   isWrapper: () => isWrapper,
-  make: () => make41,
+  make: () => make43,
   uninterruptible: () => uninterruptible3,
   unwrap: () => unwrap5,
   wrap: () => wrap,
@@ -30866,6 +32384,13 @@ __export(Rpc_exports, {
 });
 
 // ../../node_modules/effect/dist/rpc/RpcSchema.js
+var RpcSchema_exports = {};
+__export(RpcSchema_exports, {
+  ClientAbort: () => ClientAbort,
+  Stream: () => Stream2,
+  getStreamSchemas: () => getStreamSchemas,
+  isStreamSchema: () => isStreamSchema
+});
 var StreamSchemaTypeId = "~effect/rpc/RpcSchema/StreamSchema";
 function isStreamSchema(schema2) {
   return hasProperty2(schema2, StreamSchemaTypeId);
@@ -30877,11 +32402,11 @@ function getStreamSchemas(schema2) {
   }) : none2();
 }
 var schema = /* @__PURE__ */ declare(isStream);
-function Stream2(success, error) {
-  return make32(schema.ast, {
+function Stream2(success, error4) {
+  return make33(schema.ast, {
     [StreamSchemaTypeId]: StreamSchemaTypeId,
     success,
-    error
+    error: error4
   });
 }
 var ClientAbort = class extends (/* @__PURE__ */ Service()("effect/rpc/RpcSchema/ClientAbort")) {
@@ -30893,8 +32418,8 @@ var ClientAbort = class extends (/* @__PURE__ */ Service()("effect/rpc/RpcSchema
 };
 
 // ../../node_modules/effect/dist/rpc/Rpc.js
-var TypeId49 = "~effect/rpc/Rpc";
-var isRpc = (u) => hasProperty2(u, TypeId49);
+var TypeId52 = "~effect/rpc/Rpc";
+var isRpc = (u) => hasProperty2(u, TypeId52);
 var ServerClient = class {
   id;
   annotations;
@@ -30907,8 +32432,8 @@ var ServerClient = class {
     return this;
   }
 };
-var Proto8 = {
-  [TypeId49]: TypeId49,
+var Proto9 = {
+  [TypeId52]: TypeId52,
   pipe() {
     return pipeArguments(this, arguments);
   },
@@ -30993,12 +32518,12 @@ var Proto8 = {
 var makeProto2 = (options) => {
   function Rpc() {
   }
-  Object.setPrototypeOf(Rpc, Proto8);
+  Object.setPrototypeOf(Rpc, Proto9);
   Object.assign(Rpc, options);
   Rpc.key = `effect/rpc/Rpc/${options._tag}`;
   return Rpc;
 };
-var make41 = (tag2, options) => {
+var make43 = (tag2, options) => {
   const successSchema = options?.success ?? Void2;
   const errorSchema = options?.error ?? Never2;
   const defectSchema = options?.defect ?? Defect();
@@ -31024,14 +32549,14 @@ var make41 = (tag2, options) => {
 };
 var custom = (f) => (tag2, options) => {
   const success = options?.success ?? Void2;
-  const error = options?.error ?? Never2;
+  const error4 = options?.error ?? Never2;
   const defect = options?.defect ?? Defect();
   const out = f({
     success,
-    error,
+    error: error4,
     defect
   });
-  return make41(tag2, {
+  return make43(tag2, {
     ...out,
     primaryKey: options?.primaryKey,
     payload: options?.payload,
@@ -31082,7 +32607,7 @@ var wrapMap = (self, f) => {
   }
   return f(self);
 };
-var fork = /* @__PURE__ */ wrap({
+var fork2 = /* @__PURE__ */ wrap({
   fork: true
 });
 var uninterruptible3 = /* @__PURE__ */ wrap({
@@ -31098,7 +32623,7 @@ __export(RpcClient_exports, {
   layerProtocolHttp: () => layerProtocolHttp,
   layerProtocolSocket: () => layerProtocolSocket,
   layerProtocolWorker: () => layerProtocolWorker,
-  make: () => make44,
+  make: () => make46,
   makeNoSerialization: () => makeNoSerialization,
   makeProtocolHttp: () => makeProtocolHttp,
   makeProtocolSocket: () => makeProtocolSocket,
@@ -31107,7 +32632,7 @@ __export(RpcClient_exports, {
 });
 
 // ../../node_modules/effect/dist/http/HttpBody.js
-var TypeId50 = "~effect/http/HttpBody";
+var TypeId53 = "~effect/http/HttpBody";
 var HttpBodyErrorTypeId = "~effect/http/HttpBody/HttpBodyError";
 var HttpBodyError = class extends (/* @__PURE__ */ TaggedError2("HttpBodyError")) {
   /**
@@ -31118,10 +32643,10 @@ var HttpBodyError = class extends (/* @__PURE__ */ TaggedError2("HttpBodyError")
    */
   [HttpBodyErrorTypeId] = HttpBodyErrorTypeId;
 };
-var Proto9 = class {
-  [TypeId50];
+var Proto10 = class {
+  [TypeId53];
   constructor() {
-    this[TypeId50] = TypeId50;
+    this[TypeId53] = TypeId53;
   }
   [NodeInspectSymbol]() {
     return this.toJSON();
@@ -31132,7 +32657,7 @@ var Proto9 = class {
     });
   }
 };
-var Empty2 = class extends Proto9 {
+var Empty2 = class extends Proto10 {
   _tag = "Empty";
   toJSON() {
     return {
@@ -31141,18 +32666,18 @@ var Empty2 = class extends Proto9 {
     };
   }
 };
-var empty13 = /* @__PURE__ */ new Empty2();
-var Uint8Array3 = class extends Proto9 {
+var empty14 = /* @__PURE__ */ new Empty2();
+var Uint8Array3 = class extends Proto10 {
   _tag = "Uint8Array";
   contentType;
   contentLength;
   /** Original text retained for adapters that can skip encoding. */
   text;
   _body;
-  constructor(body, contentType, contentLength, text3) {
+  constructor(body, contentType, contentLength, text4) {
     super();
     this._body = body;
-    this.text = text3;
+    this.text = text4;
     this.contentType = contentType;
     this.contentLength = contentLength;
   }
@@ -31184,7 +32709,7 @@ var text = (body, contentType) => {
   const bytes2 = encoder5.encode(body);
   return new Uint8Array3(bytes2, contentType ?? "text/plain", bytes2.length, body);
 };
-var Stream3 = class extends Proto9 {
+var Stream3 = class extends Proto10 {
   _tag = "Stream";
   stream;
   contentType;
@@ -31222,7 +32747,7 @@ var redactClientPath = (url, path) => {
 };
 
 // ../../node_modules/effect/dist/http/HttpClientError.js
-var TypeId51 = "~effect/http/HttpClientError";
+var TypeId54 = "~effect/http/HttpClientError";
 var HttpClientError = class extends (/* @__PURE__ */ TaggedError2("HttpClientError")) {
   constructor(props) {
     if ("cause" in props.reason) {
@@ -31240,7 +32765,7 @@ var HttpClientError = class extends (/* @__PURE__ */ TaggedError2("HttpClientErr
    * @stability unstable
    * @since 4.0.0
    */
-  [TypeId51] = TypeId51;
+  [TypeId54] = TypeId54;
   /**
    * HTTP request associated with the client failure.
    *
@@ -31382,7 +32907,7 @@ var EmptyBodyError = class extends (/* @__PURE__ */ ReasonError("EmptyBodyError"
     return reasonToJSON(this, super.toJSON());
   }
 };
-var HttpClientErrorSchema = class _HttpClientErrorSchema extends (/* @__PURE__ */ Error4(TypeId51)({
+var HttpClientErrorSchema = class _HttpClientErrorSchema extends (/* @__PURE__ */ Error4(TypeId54)({
   _tag: /* @__PURE__ */ tag("HttpError"),
   kind: /* @__PURE__ */ Literals(["EncodeError", "DecodeError", "TransportError", "InvalidUrlError", "StatusCodeError", "EmptyBodyError"]),
   cause: /* @__PURE__ */ optional2(/* @__PURE__ */ Defect())
@@ -31393,11 +32918,11 @@ var HttpClientErrorSchema = class _HttpClientErrorSchema extends (/* @__PURE__ *
    * @stability unstable
    * @since 4.0.0
    */
-  static fromHttpClientError(error) {
+  static fromHttpClientError(error4) {
     return new _HttpClientErrorSchema({
       _tag: "HttpError",
-      kind: error.reason._tag,
-      cause: error.reason
+      kind: error4.reason._tag,
+      cause: error4.reason
     });
   }
   get message() {
@@ -31425,7 +32950,7 @@ var updateContentLength = (headers, body) => {
 // ../../node_modules/effect/dist/http/Url.js
 var UrlError = class extends (/* @__PURE__ */ TaggedError2("UrlError")) {
 };
-var make42 = (url, params2, hash2) => try_({
+var make44 = (url, params2, hash2) => try_({
   try: () => {
     const urlInstance = new URL(url, baseUrl());
     for (let i = 0; i < params2.params.length; i++) {
@@ -31456,9 +32981,9 @@ var baseUrl = () => {
 };
 
 // ../../node_modules/effect/dist/http/HttpClientRequest.js
-var TypeId52 = "~effect/http/HttpClientRequest";
-var Proto10 = {
-  [TypeId52]: TypeId52,
+var TypeId55 = "~effect/http/HttpClientRequest";
+var Proto11 = {
+  [TypeId55]: TypeId55,
   ...BaseProto,
   toJSON() {
     return {
@@ -31476,7 +33001,7 @@ var Proto10 = {
   }
 };
 function makeWith(method, url, urlParams2, hash2, headers, body) {
-  const self = Object.create(Proto10);
+  const self = Object.create(Proto11);
   self.method = method;
   self.url = url;
   self.urlParams = urlParams2;
@@ -31485,13 +33010,13 @@ function makeWith(method, url, urlParams2, hash2, headers, body) {
   self.body = body;
   return self;
 }
-var empty14 = /* @__PURE__ */ makeWith("GET", "", empty10, /* @__PURE__ */ none2(), empty9, empty13);
-var make43 = (method) => (url, options) => modify2(empty14, {
+var empty15 = /* @__PURE__ */ makeWith("GET", "", empty11, /* @__PURE__ */ none2(), empty10, empty14);
+var make45 = (method) => (url, options) => modify3(empty15, {
   method,
   url,
   ...options ?? void 0
 });
-var modify2 = /* @__PURE__ */ dual(2, (self, options) => {
+var modify3 = /* @__PURE__ */ dual(2, (self, options) => {
   let result4 = self;
   if (options.method) {
     result4 = setMethod(result4, options.method);
@@ -31552,7 +33077,7 @@ var setBody = /* @__PURE__ */ dual(2, (self, body) => {
   return makeWith(self.method, self.url, self.urlParams, self.hash, updateHeaders(self.headers, body), body);
 });
 function toUrl(self) {
-  const r = make42(self.url, self.urlParams, getOrUndefined(self.hash));
+  const r = make44(self.url, self.urlParams, getOrUndefined(self.hash));
   if (isSuccess2(r)) {
     return some2(r.success);
   }
@@ -31560,7 +33085,7 @@ function toUrl(self) {
 }
 
 // ../../node_modules/effect/dist/http/HttpIncomingMessage.js
-var TypeId53 = "~effect/http/HttpIncomingMessage";
+var TypeId56 = "~effect/http/HttpIncomingMessage";
 var MaxBodySize = /* @__PURE__ */ Reference("effect/http/HttpIncomingMessage/MaxBodySize", {
   defaultValue: () => void 0
 });
@@ -31577,18 +33102,18 @@ var WebSourceSymbol = "~effect/http/HttpClientResponse/WebSource";
 var getWebSource = (self) => self[WebSourceSymbol]?.();
 
 // ../../node_modules/effect/dist/http/HttpClientResponse.js
-var TypeId54 = "~effect/http/HttpClientResponse";
+var TypeId57 = "~effect/http/HttpClientResponse";
 var WebHttpClientResponse = class extends Class2 {
-  [TypeId53];
-  [TypeId54];
+  [TypeId56];
+  [TypeId57];
   request;
   source;
-  constructor(request3, source) {
+  constructor(request4, source) {
     super();
-    this.request = request3;
+    this.request = request4;
     this.source = source;
-    this[TypeId53] = TypeId53;
-    this[TypeId54] = TypeId54;
+    this[TypeId56] = TypeId56;
+    this[TypeId57] = TypeId57;
   }
   toJSON() {
     return inspect(this, {
@@ -31634,7 +33159,7 @@ var WebHttpClientResponse = class extends Class2 {
           cause
         })
       })
-    }) : fail12(new HttpClientError({
+    }) : fail14(new HttpClientError({
       reason: new EmptyBodyError({
         request: this.request,
         response: this,
@@ -31643,8 +33168,8 @@ var WebHttpClientResponse = class extends Class2 {
     }));
   }
   get json() {
-    return flatMap5(this.text, (text3) => try_3({
-      try: () => text3 === "" ? null : JSON.parse(text3),
+    return flatMap5(this.text, (text4) => try_3({
+      try: () => text4 === "" ? null : JSON.parse(text4),
       catch: (cause) => new HttpClientError({
         reason: new DecodeError({
           request: this.request,
@@ -31656,7 +33181,7 @@ var WebHttpClientResponse = class extends Class2 {
   }
   textBody;
   get text() {
-    return this.textBody ??= map6(this.arrayBuffer, (_) => new TextDecoder().decode(_));
+    return this.textBody ??= map8(this.arrayBuffer, (_) => new TextDecoder().decode(_));
   }
   get urlParamsBody() {
     return flatMap5(this.arrayBuffer, (bytes2) => try_3({
@@ -31701,7 +33226,7 @@ var WebHttpClientResponse = class extends Class2 {
     return this.arrayBufferBody;
   }
   get upgrade() {
-    return fail5(new HttpClientError({
+    return fail7(new HttpClientError({
       reason: new StatusCodeError({
         request: this.request,
         response: this,
@@ -31715,19 +33240,19 @@ var WebHttpClientResponse = class extends Class2 {
 };
 
 // ../../node_modules/effect/dist/http/HttpClient.js
-var TypeId55 = "~effect/http/HttpClient";
+var TypeId58 = "~effect/http/HttpClient";
 var HttpClient = /* @__PURE__ */ Service("effect/HttpClient");
 var makeWith2 = (postprocess, preprocess) => {
-  const self = Object.create(Proto11);
+  const self = Object.create(Proto12);
   self.preprocess = preprocess;
   self.postprocess = postprocess;
-  self.execute = function(request3) {
-    return postprocess(preprocess(request3));
+  self.execute = function(request4) {
+    return postprocess(preprocess(request4));
   };
   return self;
 };
-var Proto11 = {
-  [TypeId55]: TypeId55,
+var Proto12 = {
+  [TypeId58]: TypeId58,
   pipe() {
     return pipeArguments(this, arguments);
   },
@@ -31738,10 +33263,10 @@ var Proto11 = {
     };
   },
   .../* @__PURE__ */ Object.fromEntries(/* @__PURE__ */ allShort.map(([fullMethod, method]) => [method, function(url, options) {
-    return this.execute(make43(fullMethod)(url, options));
+    return this.execute(make45(fullMethod)(url, options));
   }]))
 };
-var mapRequest = /* @__PURE__ */ dual(2, (self, f) => makeWith2(self.postprocess, (request3) => map6(self.preprocess(request3), f)));
+var mapRequest = /* @__PURE__ */ dual(2, (self, f) => makeWith2(self.postprocess, (request4) => map8(self.preprocess(request4), f)));
 var responseRegistry = /* @__PURE__ */ (() => {
   if ("FinalizationRegistry" in globalThis && globalThis.FinalizationRegistry) {
     const registry = /* @__PURE__ */ new FinalizationRegistry((controller) => {
@@ -31779,12 +33304,12 @@ var InterruptibleResponse = class {
     this.original = original;
     this.controller = controller;
   }
-  [TypeId54] = TypeId54;
-  [TypeId53] = TypeId53;
+  [TypeId57] = TypeId57;
+  [TypeId56] = TypeId56;
   applyInterrupt(effect2) {
     return suspend3(() => {
       responseRegistry.unregister(this.original);
-      return onInterrupt2(effect2, () => sync3(() => {
+      return onInterrupt2(effect2, () => sync4(() => {
         this.controller.abort();
       }));
     });
@@ -31833,7 +33358,7 @@ var InterruptibleResponse = class {
   get stream() {
     return suspend6(() => {
       responseRegistry.unregister(this.original);
-      return ensuring4(this.original.stream, sync3(() => {
+      return ensuring4(this.original.stream, sync4(() => {
         this.controller.abort();
       }));
     });
@@ -31929,7 +33454,7 @@ var SocketUpgradeError = class _SocketUpgradeError extends (/* @__PURE__ */ Erro
    * @stability unstable
    * @since 4.0.0
    */
-  static unsupported = () => fail5(new SocketError({
+  static unsupported = () => fail7(new SocketError({
     reason: new _SocketUpgradeError({})
   }));
   get message() {
@@ -32000,16 +33525,16 @@ var makeCollectorUnsafe = () => {
   };
   return Collector.of({
     addAllUnsafe: unsafeAddAll,
-    addAll: (transferables) => sync3(() => unsafeAddAll(transferables)),
+    addAll: (transferables) => sync4(() => unsafeAddAll(transferables)),
     readUnsafe: unsafeRead,
-    read: sync3(unsafeRead),
+    read: sync4(unsafeRead),
     clearUnsafe: unsafeClear,
-    clear: sync3(unsafeClear)
+    clear: sync4(unsafeClear)
   });
 };
 
 // ../../node_modules/effect/dist/workers/WorkerError.js
-var TypeId56 = "~effect/workers/WorkerError";
+var TypeId59 = "~effect/workers/WorkerError";
 var WorkerSpawnError = class extends (/* @__PURE__ */ Error4("effect/workers/WorkerError/WorkerSpawnError")({
   _tag: /* @__PURE__ */ tag("WorkerSpawnError"),
   message: String6,
@@ -32035,7 +33560,7 @@ var WorkerUnknownError = class extends (/* @__PURE__ */ Error4("effect/workers/W
 })) {
 };
 var WorkerErrorReason = /* @__PURE__ */ Union2([WorkerSpawnError, WorkerSendError, WorkerReceiveError, WorkerUnknownError]);
-var WorkerError = class extends (/* @__PURE__ */ Error4(TypeId56)({
+var WorkerError = class extends (/* @__PURE__ */ Error4(TypeId59)({
   _tag: /* @__PURE__ */ tag("WorkerError"),
   reason: WorkerErrorReason
 })) {
@@ -32052,7 +33577,7 @@ var WorkerError = class extends (/* @__PURE__ */ Error4(TypeId56)({
    * @stability unstable
    * @since 4.0.0
    */
-  [TypeId56] = TypeId56;
+  [TypeId59] = TypeId59;
   get message() {
     return this.reason.message;
   }
@@ -32076,14 +33601,14 @@ __export(RpcClientError_exports, {
   RpcClientDefect: () => RpcClientDefect,
   RpcClientError: () => RpcClientError
 });
-var TypeId57 = "~effect/rpc/RpcClientError";
+var TypeId60 = "~effect/rpc/RpcClientError";
 var RpcClientDefect = class extends (/* @__PURE__ */ Error4("effect/rpc/RpcClientError/RpcClientDefect")({
   _tag: /* @__PURE__ */ tag("RpcClientDefect"),
   message: String6,
   cause: /* @__PURE__ */ Defect()
 })) {
 };
-var RpcClientError = class extends (/* @__PURE__ */ Error4(TypeId57)({
+var RpcClientError = class extends (/* @__PURE__ */ Error4(TypeId60)({
   _tag: /* @__PURE__ */ tag("RpcClientError"),
   reason: /* @__PURE__ */ Union2([WorkerErrorReason, SocketErrorReason, HttpClientErrorSchema, RpcClientDefect])
 })) {
@@ -32093,7 +33618,7 @@ var RpcClientError = class extends (/* @__PURE__ */ Error4(TypeId57)({
    * @stability unstable
    * @since 4.0.0
    */
-  [TypeId57] = TypeId57;
+  [TypeId60] = TypeId60;
   get message() {
     return `${this.reason._tag}: ${this.reason.message}`;
   }
@@ -32160,7 +33685,7 @@ var withRun = () => (f) => suspend3(() => {
     buffer4.push([args2, context3]);
     return void_4;
   });
-  return map6(f((...args2) => write(...args2)), (a) => ({
+  return map8(f((...args2) => write(...args2)), (a) => ({
     ...a,
     run(f2) {
       return semaphore.withPermits(1)(gen3(function* () {
@@ -32191,7 +33716,7 @@ var withRunClient = (f) => suspend3(() => {
     buffer4.push([data, context3]);
     return void_4;
   });
-  return map6(f((clientId, data) => {
+  return map8(f((clientId, data) => {
     const clientWrite = clientWrites.get(clientId);
     if (clientWrite) {
       return clientWrite(data);
@@ -32234,7 +33759,7 @@ var makeNoSerialization = /* @__PURE__ */ fnUntraced2(function* (group, options)
   let isShutdown2 = false;
   yield* addFinalizer2(scope3, withFiber2((parent) => {
     isShutdown2 = true;
-    return clearEntries(interrupt2(parent.id));
+    return clearEntries(interrupt3(parent.id));
   }));
   const clearEntries = fnUntraced2(function* (exit3) {
     const pending = Array.from(entries3.values());
@@ -32263,7 +33788,7 @@ var makeNoSerialization = /* @__PURE__ */ fnUntraced2(function* (group, options)
     const tracing = get(rpc.annotations, TracingEnabled);
     const createSpan = !disableTracing && (tracing === "both" || tracing === "client");
     return (payload, opts) => {
-      const headers = opts?.headers ? fromInput3(opts.headers) : empty9;
+      const headers = opts?.headers ? fromInput3(opts.headers) : empty10;
       const context3 = opts?.context ?? empty();
       if (!isStream2) {
         const onRequest2 = (span2) => onEffectRequest(rpc, middleware2, span2, rpc.payloadSchema.make(payload), headers, context3, opts?.discard ?? false);
@@ -32275,12 +33800,12 @@ var makeNoSerialization = /* @__PURE__ */ fnUntraced2(function* (group, options)
       }
       const queue = onStreamRequest(rpc, createSpan, middleware2, rpc.payloadSchema.make(payload), headers, opts?.streamBufferSize ?? 16, context3);
       if (opts?.asQueue) return queue;
-      return unwrap4(map6(queue, fromQueue));
+      return unwrap4(map8(queue, fromQueue));
     };
   };
   const onEffectRequest = (rpc, middleware2, span2, payload, headers, context3, discard) => withFiber2((parentFiber) => {
     if (isShutdown2) {
-      return interrupt3;
+      return interrupt5;
     }
     const id2 = generateRequestId();
     const send = middleware2((message) => options.onFromClient({
@@ -32292,7 +33817,7 @@ var makeNoSerialization = /* @__PURE__ */ fnUntraced2(function* (group, options)
       tag: rpc._tag,
       payload,
       ...traceFields(parentFiber, span2),
-      headers: merge3(parentFiber.getRef(CurrentHeaders), headers),
+      headers: merge4(parentFiber.getRef(CurrentHeaders), headers),
       ...discard ? {
         discard: true
       } : {}
@@ -32332,12 +33857,12 @@ var makeNoSerialization = /* @__PURE__ */ fnUntraced2(function* (group, options)
       });
     }), (interruptors2) => {
       entries3.delete(id2);
-      return andThen3(interrupt4(fiber3), sendInterrupt(id2, Array.from(interruptors2), context3));
+      return andThen3(interrupt6(fiber3), sendInterrupt(id2, Array.from(interruptors2), context3));
     });
   });
   const onStreamRequest = fnUntraced2(function* (rpc, createSpan, middleware2, payload, headers, streamBufferSize, context3) {
     if (isShutdown2) {
-      return yield* interrupt3;
+      return yield* interrupt5;
     }
     const span2 = !createSpan ? void 0 : yield* makeSpanScoped2(spanName(spanPrefix, rpc._tag), {
       kind: "client",
@@ -32369,7 +33894,7 @@ var makeNoSerialization = /* @__PURE__ */ fnUntraced2(function* (group, options)
       tag: rpc._tag,
       payload,
       ...traceFields(fiber3, span2),
-      headers: merge3(fiber3.getRef(CurrentHeaders), headers)
+      headers: merge4(fiber3.getRef(CurrentHeaders), headers)
     }).pipe(span2 ? withParentSpan3(span2, {
       captureStackTrace: false
     }) : identity, onError2((cause) => {
@@ -32388,17 +33913,17 @@ var makeNoSerialization = /* @__PURE__ */ fnUntraced2(function* (group, options)
       middlewares.push(middleware2);
     }
     if (middlewares.length === 0) {
-      return (send, request3) => send(request3);
+      return (send, request4) => send(request4);
     }
-    return function loop(send, request3, index2 = middlewares.length - 1) {
+    return function loop(send, request4, index2 = middlewares.length - 1) {
       if (index2 === -1) {
-        return send(request3);
+        return send(request4);
       }
       return middlewares[index2]({
         rpc,
-        request: request3,
-        next(request4) {
-          return loop(send, request4, index2 - 1);
+        request: request4,
+        next(request5) {
+          return loop(send, request5, index2 - 1);
         }
       });
     };
@@ -32477,7 +34002,7 @@ var makeNoSerialization = /* @__PURE__ */ fnUntraced2(function* (group, options)
   };
 });
 var clientIdCounter = 0;
-var make44 = /* @__PURE__ */ fnUntraced2(function* (group, options) {
+var make46 = /* @__PURE__ */ fnUntraced2(function* (group, options) {
   const scope3 = yield* scope2;
   const clientId = clientIdCounter++;
   const {
@@ -32526,7 +34051,7 @@ var make44 = /* @__PURE__ */ fnUntraced2(function* (group, options) {
             flatMap5((payload) => {
               if (isDoneUnsafe(closing)) {
                 entries3.delete(message.id);
-                return interrupt3;
+                return interrupt5;
               }
               return send(clientId, {
                 ...message,
@@ -32536,7 +34061,7 @@ var make44 = /* @__PURE__ */ fnUntraced2(function* (group, options) {
               }, collector && collector.readUnsafe());
             }),
             // An interrupted request keeps its entry until the interrupt is sent.
-            onError2((cause) => hasInterruptsOnly2(cause) ? void_4 : sync3(() => entries3.delete(message.id)))
+            onError2((cause) => hasInterruptsOnly2(cause) ? void_4 : sync4(() => entries3.delete(message.id)))
           );
         }
         case "Ack": {
@@ -32628,7 +34153,7 @@ var make44 = /* @__PURE__ */ fnUntraced2(function* (group, options) {
         });
       }
       case "ClientProtocolError": {
-        const exit3 = fail4(message.error);
+        const exit3 = fail5(message.error);
         const requestIds = message.requestIds === void 0 ? Array.from(entries3.keys()) : message.requestIds.map(RequestId).filter((requestId) => entries3.has(requestId));
         for (const requestId of requestIds) entries3.delete(requestId);
         return forEach2(requestIds, (requestId) => write({
@@ -32669,9 +34194,9 @@ var makeRpcSchemas = (codecFor) => {
   };
 };
 var CurrentHeaders = /* @__PURE__ */ Reference("effect/rpc/RpcClient/CurrentHeaders", {
-  defaultValue: () => empty9
+  defaultValue: () => empty10
 });
-var withHeaders = /* @__PURE__ */ dual(2, (effect2, headers) => updateService3(effect2, CurrentHeaders, merge3(fromInput3(headers))));
+var withHeaders = /* @__PURE__ */ dual(2, (effect2, headers) => updateService3(effect2, CurrentHeaders, merge4(fromInput3(headers))));
 var Protocol = class extends (/* @__PURE__ */ Service()("effect/rpc/RpcClient/Protocol")) {
   /**
    * Creates a client protocol service from the supplied RPC request runner.
@@ -32686,7 +34211,7 @@ var makeProtocolHttpUnbatched = (client) => Protocol.make(fnUntraced2(function* 
   const serialization = yield* RpcSerialization;
   const exchange = makeHttpExchange(client, serialization, writeResponse);
   return {
-    send: (clientId, request3) => request3._tag === "Request" ? flatMap5(exchange.send(clientId, [request3]), (pending) => exchange.requestExit(request3, pending)) : void_4,
+    send: (clientId, request4) => request4._tag === "Request" ? flatMap5(exchange.send(clientId, [request4]), (pending) => exchange.requestExit(request4, pending)) : void_4,
     supportsAck: false,
     supportsTransferables: false,
     codecFor: serialization.codecFor
@@ -32696,13 +34221,13 @@ var withBatchSpan = (effect2, requests) => {
   const links = [];
   const seen2 = /* @__PURE__ */ new Set();
   let sampled = false;
-  for (const request3 of requests) {
-    if (request3.traceId === void 0 || request3.spanId === void 0 || seen2.has(request3.spanId)) continue;
-    seen2.add(request3.spanId);
+  for (const request4 of requests) {
+    if (request4.traceId === void 0 || request4.spanId === void 0 || seen2.has(request4.spanId)) continue;
+    seen2.add(request4.spanId);
     const span2 = externalSpan({
-      traceId: request3.traceId,
-      spanId: request3.spanId,
-      sampled: request3.sampled
+      traceId: request4.traceId,
+      spanId: request4.spanId,
+      sampled: request4.sampled
     });
     sampled ||= span2.sampled;
     links.push({
@@ -32753,11 +34278,11 @@ var makeProtocolHttpBatched = /* @__PURE__ */ fnUntraced2(function* (client, opt
       closeBatch(clientId, batch);
       return done3(batch.done, exit3);
     }));
-    const send = fnUntraced2(function* (clientId, request3) {
+    const send = fnUntraced2(function* (clientId, request4) {
       let batch = batches.get(clientId);
       if (batch === void 0) {
         batch = {
-          requests: [request3],
+          requests: [request4],
           full: makeUnsafe9(),
           done: makeUnsafe2()
         };
@@ -32771,16 +34296,16 @@ var makeProtocolHttpBatched = /* @__PURE__ */ fnUntraced2(function* (client, opt
           startImmediately: true
         });
       } else {
-        batch.requests.push(request3);
+        batch.requests.push(request4);
       }
       if (batch.requests.length === maxSize) {
         closeBatch(clientId, batch);
         batch.full.openUnsafe();
       }
-      return yield* exchange.requestExit(request3, yield* _await(batch.done));
+      return yield* exchange.requestExit(request4, yield* _await(batch.done));
     });
     return {
-      send: (clientId, request3) => request3._tag === "Request" ? send(clientId, request3) : void_4,
+      send: (clientId, request4) => request4._tag === "Request" ? send(clientId, request4) : void_4,
       supportsAck: false,
       supportsTransferables: false,
       codecFor: serialization.codecFor
@@ -32808,7 +34333,7 @@ var makeHttpExchange = (client, serialization, writeResponse) => {
     const body = typeof encoded2 === "string" ? text(encoded2, serialization.contentType) : uint8Array(encoded2, serialization.contentType);
     const response = yield* client.post("", {
       body
-    }).pipe(mapError3(httpClientError));
+    }).pipe(mapError4(httpClientError));
     const pending = /* @__PURE__ */ new Set();
     for (let i = 0; i < requests.length; i++) {
       pending.add(String(requests[i].id));
@@ -32822,9 +34347,9 @@ var makeHttpExchange = (client, serialization, writeResponse) => {
       return writeResponse(clientId, response2);
     };
     if (!isFramed) {
-      const text3 = yield* response.text.pipe(mapError3(httpClientError));
+      const text4 = yield* response.text.pipe(mapError4(httpClientError));
       const responses = yield* try_3({
-        try: () => parser.decode(text3),
+        try: () => parser.decode(text4),
         catch: (cause) => protocolDefect("Error decoding HTTP response", cause)
       });
       if (!Array.isArray(responses)) {
@@ -32851,14 +34376,14 @@ var makeHttpExchange = (client, serialization, writeResponse) => {
         body: () => onResponse(responses[i++]),
         step: constVoid
       });
-    }))).pipe(mapError3((cause) => isRpcClientError(cause) ? cause : httpClientError(cause)));
+    }))).pipe(mapError4((cause) => isRpcClientError(cause) ? cause : httpClientError(cause)));
     return hasResponse ? pending : void 0;
   });
-  const requestExit = (request3, pending) => {
+  const requestExit = (request4, pending) => {
     if (pending === void 0) {
-      return fail4(protocolDefect("Received empty HTTP response from RPC server", request3));
-    } else if (pending.has(String(request3.id))) {
-      return fail4(protocolDefect("HTTP response ended before RPC request completed", request3));
+      return fail5(protocolDefect("Received empty HTTP response from RPC server", request4));
+    } else if (pending.has(String(request4.id))) {
+      return fail5(protocolDefect("HTTP response ended before RPC request completed", request4));
     }
     return void_3;
   };
@@ -32892,11 +34417,11 @@ var makeProtocolSocket = (options) => Protocol.make(fnUntraced2(function* (write
     requestClientMap.clear();
     return uninterruptible2(deliver);
   };
-  const broadcastError = (error) => {
-    currentError = error;
+  const broadcastError = (error4) => {
+    currentError = error4;
     return broadcast2({
       _tag: "ClientProtocolError",
-      error
+      error: error4
     });
   };
   const processData = (data) => {
@@ -32961,56 +34486,56 @@ var makeProtocolSocket = (options) => Protocol.make(fnUntraced2(function* (write
       // timeout, after the socket has been cleaned up.
       raceFirst2(pinger.timeout),
       andThen3(() => connected ? onPingTimeout : void_4),
-      andThen3(() => fail5(new SocketError({
+      andThen3(() => fail7(new SocketError({
         reason: new SocketReadError({
           cause: new Error("ping timeout")
         })
       })))
     );
   }).pipe(isSome2(hooks) ? ensuring2(hooks.value.onDisconnect) : identity, tapCause3((cause) => {
-    const error = findError2(cause);
-    const hasError = isSuccess2(error);
+    const error4 = findError2(cause);
+    const hasError = isSuccess2(error4);
     const rpcError = new RpcClientError({
-      reason: hasError ? error.success.reason : new RpcClientDefect({
+      reason: hasError ? error4.success.reason : new RpcClientDefect({
         message: "Unknown socket error",
         cause: squash(cause)
       })
     });
-    if (options?.retryTransientErrors && hasError && error.success.reason._tag === "SocketOpenError") {
+    if (options?.retryTransientErrors && hasError && error4.success.reason._tag === "SocketOpenError") {
       return (options.onTransientError?.(rpcError) ?? void_4).pipe(ignoreCause2({
         log: true,
         message: "RpcClient onTransientError hook failed"
       }));
     }
     return broadcastError(rpcError);
-  }), retryOrElse2(options?.retryPolicy ?? defaultRetryPolicy, (error) => broadcastError(new RpcClientError({
-    reason: error.reason
+  }), retryOrElse2(options?.retryPolicy ?? defaultRetryPolicy, (error4) => broadcastError(new RpcClientError({
+    reason: error4.reason
   }))), annotateLogs({
     module: "RpcClient",
     method: "makeProtocolSocket"
   }), forkScoped2);
-  const write = (request3) => suspend3(() => {
-    const encoded2 = parser.encode(request3);
-    return encoded2 === void 0 ? void_4 : mapError3(writer.write(encoded2), (error) => new RpcClientError({
-      reason: error.reason
+  const write = (request4) => suspend3(() => {
+    const encoded2 = parser.encode(request4);
+    return encoded2 === void 0 ? void_4 : mapError4(writer.write(encoded2), (error4) => new RpcClientError({
+      reason: error4.reason
     }));
   });
   return {
-    send(clientId, request3) {
+    send(clientId, request4) {
       if (currentError) {
-        return fail5(currentError);
+        return fail7(currentError);
       }
-      if (request3._tag === "Interrupt") requestClientMap.delete(request3.requestId);
-      if (request3._tag !== "Request") return write(request3);
-      requestClientMap.set(request3.id, clientId);
-      return onError2(write(request3), () => sync3(() => requestClientMap.delete(request3.id)));
+      if (request4._tag === "Interrupt") requestClientMap.delete(request4.requestId);
+      if (request4._tag !== "Request") return write(request4);
+      requestClientMap.set(request4.id, clientId);
+      return onError2(write(request4), () => sync4(() => requestClientMap.delete(request4.id)));
     },
     supportsAck: true,
     supportsTransferables: false,
     codecFor: serialization.codecFor
   };
 }));
-var defaultRetryPolicy = /* @__PURE__ */ min3([/* @__PURE__ */ exponential(500, 1.5), /* @__PURE__ */ spaced(5e3)]);
+var defaultRetryPolicy = /* @__PURE__ */ min4([/* @__PURE__ */ exponential(500, 1.5), /* @__PURE__ */ spaced(5e3)]);
 var makePinger = /* @__PURE__ */ fnUntraced2(function* (writePing, options) {
   const clock = yield* Clock;
   const interval = options?.pingInterval ?? "5 seconds";
@@ -33086,7 +34611,7 @@ var makeProtocolWorker = (options) => Protocol.make(fnUntraced2(function* (write
         else requestIdsByClient.set(entry.clientId, [requestId]);
       }
       const found = findError2(cause);
-      const error = new RpcClientError({
+      const error4 = new RpcClientError({
         reason: isSuccess2(found) ? found.success.reason : new RpcClientDefect({
           message: "Error in worker",
           cause: squash(cause)
@@ -33094,7 +34619,7 @@ var makeProtocolWorker = (options) => Protocol.make(fnUntraced2(function* (write
       });
       return forEach2(requestIdsByClient, ([clientId, requestIds]) => writeResponse(clientId, {
         _tag: "ClientProtocolError",
-        error,
+        error: error4,
         requestIds
       }));
     }), retry2(spaced(1e3)), annotateLogs({
@@ -33110,50 +34635,50 @@ var makeProtocolWorker = (options) => Protocol.make(fnUntraced2(function* (write
     concurrency: options.concurrency,
     targetUtilization: options.targetUtilization,
     timeToLive: options.timeToLive
-  }) : yield* make40({
+  }) : yield* make41({
     acquire,
     size: options.size,
     concurrency: options.concurrency,
     targetUtilization: options.targetUtilization
   });
-  yield* addFinalizer2(scope3, sync3(() => {
+  yield* addFinalizer2(scope3, sync4(() => {
     for (const entry of entries3.values()) {
       entry.latch.openUnsafe();
     }
     entries3.clear();
   }));
-  const send = (clientId, request3, transferables) => {
-    switch (request3._tag) {
+  const send = (clientId, request4, transferables) => {
+    switch (request4._tag) {
       case "Request": {
         return get9(pool).pipe(flatMap5((worker2) => {
           const latch = makeUnsafe9(false);
-          entries3.set(request3.id, {
+          entries3.set(request4.id, {
             clientId,
             worker: worker2,
             latch
           });
-          let message = request3;
-          if (request3.discard === true) {
+          let message = request4;
+          if (request4.discard === true) {
             const {
               discard: _,
               ...rest
-            } = request3;
+            } = request4;
             message = rest;
           }
           return flatMap5(worker2.send(message, transferables), () => latch.await);
         }), scoped2, orDie3);
       }
       case "Interrupt": {
-        const entry = entries3.get(request3.requestId);
+        const entry = entries3.get(request4.requestId);
         if (!entry) return void_4;
-        entries3.delete(request3.requestId);
+        entries3.delete(request4.requestId);
         entry.latch.openUnsafe();
-        return orDie3(entry.worker.send(request3));
+        return orDie3(entry.worker.send(request4));
       }
       case "Ack": {
-        const entry = entries3.get(request3.requestId);
+        const entry = entries3.get(request4.requestId);
         if (!entry) return void_4;
-        return orDie3(entry.worker.send(request3));
+        return orDie3(entry.worker.send(request4));
       }
     }
     return void_4;
@@ -33176,7 +34701,7 @@ var ConnectionHooks = class extends (/* @__PURE__ */ Service()("effect/rpc/RpcCl
 // ../../node_modules/effect/dist/rpc/RpcGroup.js
 var RpcGroup_exports = {};
 __export(RpcGroup_exports, {
-  make: () => make45
+  make: () => make47
 });
 var RpcGroupProto = {
   add(...rpcs) {
@@ -33191,18 +34716,18 @@ var RpcGroupProto = {
   },
   merge(...groups) {
     const requests = new Map(this.requests);
-    const annotations = new Map(this.annotations.mapUnsafe);
+    const annotations2 = new Map(this.annotations.mapUnsafe);
     for (const group of groups) {
       for (const [tag2, rpc] of group.requests) {
         requests.set(tag2, rpc);
       }
       for (const [key5, value3] of group.annotations.mapUnsafe) {
-        annotations.set(key5, value3);
+        annotations2.set(key5, value3);
       }
     }
     return makeProto3({
       requests,
-      annotations: makeUnsafe(annotations)
+      annotations: makeUnsafe(annotations2)
     });
   },
   omit(...tags) {
@@ -33319,7 +34844,7 @@ var makeProto3 = (options) => Object.assign(function() {
   requests: options.requests,
   annotations: options.annotations
 });
-var make45 = (...rpcs) => makeProto3({
+var make47 = (...rpcs) => makeProto3({
   requests: new Map(rpcs.map((rpc) => [rpc._tag, rpc])),
   annotations: empty()
 });
@@ -33335,7 +34860,7 @@ __export(RpcServer_exports, {
   layerProtocolStdio: () => layerProtocolStdio,
   layerProtocolWebsocket: () => layerProtocolWebsocket,
   layerProtocolWorkerRunner: () => layerProtocolWorkerRunner,
-  make: () => make50,
+  make: () => make52,
   makeNoSerialization: () => makeNoSerialization2,
   makeProtocolHttp: () => makeProtocolHttp2,
   makeProtocolSocketServer: () => makeProtocolSocketServer,
@@ -33349,24 +34874,24 @@ __export(RpcServer_exports, {
 });
 
 // ../../node_modules/effect/dist/http/internal/headers.js
-var Proto12 = /* @__PURE__ */ Object.getPrototypeOf(empty9);
-var emptyMutableUnsafe = () => Object.create(Proto12);
+var Proto13 = /* @__PURE__ */ Object.getPrototypeOf(empty10);
+var emptyMutableUnsafe = () => Object.create(Proto13);
 
 // ../../node_modules/effect/dist/http/HttpServerResponse.js
-var TypeId58 = "~effect/http/HttpServerResponse";
-var empty15 = (options) => makeResponse({
+var TypeId61 = "~effect/http/HttpServerResponse";
+var empty16 = (options) => makeResponse({
   status: options?.status ?? 204,
   statusText: options?.statusText,
   headers: options?.headers ? fromInput3(options.headers) : void 0,
   cookies: options?.cookies
 });
 var uint8Array2 = (body, options) => {
-  const headers = options?.headers ? fromInput3(options.headers) : empty9;
+  const headers = options?.headers ? fromInput3(options.headers) : empty10;
   return makeResponse({
     status: options?.status ?? 200,
     statusText: options?.statusText,
     headers,
-    cookies: options?.cookies ?? empty8,
+    cookies: options?.cookies ?? empty9,
     body: uint8Array(body, getContentType(options, headers))
   });
 };
@@ -33378,17 +34903,17 @@ var getContentType = (options, headers) => {
   }
 };
 var text2 = (body, options) => {
-  const headers = options?.headers ? fromInput3(options.headers) : empty9;
+  const headers = options?.headers ? fromInput3(options.headers) : empty10;
   return makeResponse({
     status: options?.status ?? 200,
     statusText: options?.statusText,
     headers,
-    cookies: options?.cookies ?? empty8,
+    cookies: options?.cookies ?? empty9,
     body: text(body, getContentType(options, headers))
   });
 };
 var stream2 = (body, options) => {
-  const headers = options?.headers ? fromInput3(options.headers) : empty9;
+  const headers = options?.headers ? fromInput3(options.headers) : empty10;
   return makeResponse({
     status: options?.status ?? 200,
     statusText: options?.statusText,
@@ -33398,16 +34923,16 @@ var stream2 = (body, options) => {
   });
 };
 var ServerHttpClientResponse = class extends Class2 {
-  [TypeId53];
-  [TypeId54];
+  [TypeId56];
+  [TypeId57];
   request;
   response;
-  constructor(request3, response) {
+  constructor(request4, response) {
     super();
-    this.request = request3;
+    this.request = request4;
     this.response = response;
-    this[TypeId53] = TypeId53;
-    this[TypeId54] = TypeId54;
+    this[TypeId56] = TypeId56;
+    this[TypeId57] = TypeId57;
   }
   toJSON() {
     return inspect(this, {
@@ -33420,7 +34945,7 @@ var ServerHttpClientResponse = class extends Class2 {
     return this.response.status;
   }
   get url() {
-    if (this.request === empty14) return "";
+    if (this.request === empty15) return "";
     const url = toUrl(this.request);
     if (isNone2(url)) return "";
     url.value.hash = "";
@@ -33428,7 +34953,7 @@ var ServerHttpClientResponse = class extends Class2 {
   }
   cachedHeaders;
   get headers() {
-    return this.cachedHeaders ??= this.response.body._tag === "FormData" ? merge3(this.response.headers, fromInput3(this.getFormDataResponse().headers)) : this.response.headers;
+    return this.cachedHeaders ??= this.response.body._tag === "FormData" ? merge4(this.response.headers, fromInput3(this.getFormDataResponse().headers)) : this.response.headers;
   }
   get cookies() {
     return this.response.cookies;
@@ -33440,10 +34965,10 @@ var ServerHttpClientResponse = class extends Class2 {
     const body = this.response.body;
     switch (body._tag) {
       case "Empty": {
-        return empty12;
+        return empty13;
       }
       case "Stream": {
-        return mapError5(body.stream, (cause) => this.decodeError(cause));
+        return mapError6(body.stream, (cause) => this.decodeError(cause));
       }
       case "Uint8Array": {
         return succeed10(body.body);
@@ -33454,7 +34979,7 @@ var ServerHttpClientResponse = class extends Class2 {
           return rawBody.body ? fromReadableStream2({
             evaluate: () => rawBody.body,
             onError: (cause) => this.decodeError(cause)
-          }) : empty12;
+          }) : empty13;
         }
         if (isReadableStream(rawBody)) {
           return fromReadableStream2({
@@ -33468,7 +34993,7 @@ var ServerHttpClientResponse = class extends Class2 {
             onError: (cause) => this.decodeError(cause)
           });
         }
-        return unwrap4(map6(this.bytes, succeed10));
+        return unwrap4(map8(this.bytes, succeed10));
       }
       case "FormData": {
         const response = this.getFormDataResponse();
@@ -33480,8 +35005,8 @@ var ServerHttpClientResponse = class extends Class2 {
     }
   }
   get json() {
-    return flatMap5(this.text, (text3) => try_3({
-      try: () => text3 === "" ? null : JSON.parse(text3),
+    return flatMap5(this.text, (text4) => try_3({
+      try: () => text4 === "" ? null : JSON.parse(text4),
       catch: (cause) => new HttpClientError({
         reason: new DecodeError({
           request: this.request,
@@ -33525,7 +35050,7 @@ var ServerHttpClientResponse = class extends Class2 {
     }
   }
   get text() {
-    return map6(this.bytes, (bytes2) => textDecoder.decode(bytes2));
+    return map8(this.bytes, (bytes2) => textDecoder.decode(bytes2));
   }
   get urlParamsBody() {
     return flatMap5(this.bytes, (bytes2) => try_3({
@@ -33555,7 +35080,7 @@ var ServerHttpClientResponse = class extends Class2 {
     });
   }
   get arrayBuffer() {
-    return map6(
+    return map8(
       this.bytes,
       // Copy this view because Buffer views may share a larger ArrayBuffer.
       (bytes2) => bytes2.buffer.slice(bytes2.byteOffset, bytes2.byteOffset + bytes2.byteLength)
@@ -33575,7 +35100,7 @@ var ServerHttpClientResponse = class extends Class2 {
     return this.formDataResponse ??= new Response(this.response.body.formData);
   }
   get upgrade() {
-    return fail5(new HttpClientError({
+    return fail7(new HttpClientError({
       reason: new StatusCodeError({
         request: this.request,
         response: this,
@@ -33589,9 +35114,9 @@ var ServerHttpClientResponse = class extends Class2 {
 };
 var textDecoder = /* @__PURE__ */ new TextDecoder();
 var isReadableStream = (u) => typeof ReadableStream !== "undefined" && u instanceof ReadableStream;
-var Proto13 = {
+var Proto14 = {
   ...PipeInspectableProto,
-  [TypeId58]: TypeId58,
+  [TypeId61]: TypeId61,
   [ignore5]: true,
   toJSON() {
     return {
@@ -33605,14 +35130,14 @@ var Proto13 = {
   }
 };
 var makeResponse = (options, ownedHeaders) => {
-  const self = Object.create(Proto13);
+  const self = Object.create(Proto14);
   self.status = options.status;
   self.statusText = options.statusText;
-  self.cookies = options.cookies ?? empty8;
-  self.body = options.body ?? empty13;
+  self.cookies = options.cookies ?? empty9;
+  self.body = options.body ?? empty14;
   if (self.body._tag !== "Empty" && (self.body.contentType || self.body.contentLength !== void 0)) {
     const owned = ownedHeaders !== void 0;
-    const newHeaders = owned ? ownedHeaders : options.headers === void 0 || options.headers === empty9 ? emptyMutableUnsafe() : fromRecordUnsafe({
+    const newHeaders = owned ? ownedHeaders : options.headers === void 0 || options.headers === empty10 ? emptyMutableUnsafe() : fromRecordUnsafe({
       ...options.headers
     });
     if (self.body.contentType && (!owned || newHeaders["content-type"] === void 0)) {
@@ -33623,7 +35148,7 @@ var makeResponse = (options, ownedHeaders) => {
     }
     self.headers = newHeaders;
   } else {
-    self.headers = ownedHeaders ?? options.headers ?? empty9;
+    self.headers = ownedHeaders ?? options.headers ?? empty10;
   }
   return self;
 };
@@ -33632,7 +35157,7 @@ var makeResponse = (options, ownedHeaders) => {
 var symbol5 = "~effect/http/HttpServerRespondable";
 
 // ../../node_modules/effect/dist/http/HttpServerError.js
-var TypeId59 = "~effect/http/HttpServerError";
+var TypeId62 = "~effect/http/HttpServerError";
 var HttpServerError = class extends (/* @__PURE__ */ TaggedError2("HttpServerError")) {
   constructor(props) {
     if ("cause" in props.reason) {
@@ -33644,7 +35169,7 @@ var HttpServerError = class extends (/* @__PURE__ */ TaggedError2("HttpServerErr
       super(props);
     }
   }
-  [TypeId59] = TypeId59;
+  [TypeId62] = TypeId62;
   stack = `${this.name}: ${this.message}`;
   get request() {
     return this.reason.request;
@@ -33671,7 +35196,7 @@ var RequestParseError = class extends (/* @__PURE__ */ TaggedError2("RequestPars
    * @since 4.0.0
    */
   [symbol5]() {
-    return succeed7(empty15({
+    return succeed7(empty16({
       status: this.reason === "BodyTooLarge" ? 413 : 400
     }));
   }
@@ -33684,7 +35209,7 @@ var RequestParseError = class extends (/* @__PURE__ */ TaggedError2("RequestPars
 };
 var RouteNotFound = class extends (/* @__PURE__ */ TaggedError2("RouteNotFound")) {
   [symbol5]() {
-    return succeed7(empty15({
+    return succeed7(empty16({
       status: 404
     }));
   }
@@ -33704,7 +35229,7 @@ var InternalError = class extends (/* @__PURE__ */ TaggedError2("InternalError")
    * @since 4.0.0
    */
   [symbol5]() {
-    return succeed7(empty15({
+    return succeed7(empty16({
       status: 500
     }));
   }
@@ -33717,7 +35242,7 @@ var InternalError = class extends (/* @__PURE__ */ TaggedError2("InternalError")
 };
 var ResponseError = class extends (/* @__PURE__ */ TaggedError2("ResponseError")) {
   [symbol5]() {
-    return succeed7(empty15({
+    return succeed7(empty16({
       status: 500
     }));
   }
@@ -33729,7 +35254,7 @@ var ResponseError = class extends (/* @__PURE__ */ TaggedError2("ResponseError")
     return this.description ? `${info}: ${this.description}` : info;
   }
 };
-var formatMethodAndUrl2 = (request3) => `${request3.method} ${toPath(request3.url)}`;
+var formatMethodAndUrl2 = (request4) => `${request4.method} ${toPath(request4.url)}`;
 var formatRequestMessage = (reason, description, info) => {
   const prefix = `${reason} (${info})`;
   return description ? `${prefix}: ${description}` : prefix;
@@ -33758,7 +35283,7 @@ for (let i = 32; i <= 126; i++) {
 for (let i = 128; i <= 255; i++) {
   constValueChars[i] = 1;
 }
-function make46() {
+function make48() {
   const decoder4 = new TextDecoder();
   const state = {
     state: State.key,
@@ -33781,7 +35306,7 @@ function make46() {
     state.size = 0;
     return value3;
   }
-  function error(reason) {
+  function error4(reason) {
     return reset({
       _tag: "Failure",
       reason,
@@ -33794,7 +35319,7 @@ function make46() {
     if (state.previousChunk !== void 0) {
       endOffset = state.previousChunk.length;
       previousCursor = endOffset;
-      chunk = concat2([state.previousChunk, chunk]);
+      chunk = concat3([state.previousChunk, chunk]);
       state.previousChunk = void 0;
     }
     const end3 = chunk.length;
@@ -33803,12 +35328,12 @@ function make46() {
         let i = start;
         for (; i < end3; i++) {
           if (state.size++ > constMaxSize) {
-            return error("HeaderTooLarge");
+            return error4("HeaderTooLarge");
           }
           if (chunk[i] === 58) {
             state.key += decoder4.decode(chunk.subarray(start, i)).toLowerCase();
             if (state.key.length === 0) {
-              return error("InvalidHeaderName");
+              return error4("InvalidHeaderName");
             }
             if (chunk[i + 1] === 32 && chunk[i + 2] !== 32 && chunk[i + 2] !== 9) {
               start = i + 2;
@@ -33823,7 +35348,7 @@ function make46() {
             }
             break;
           } else if (constNameChars[chunk[i]] !== 1) {
-            return error("InvalidHeaderName");
+            return error4("InvalidHeaderName");
           }
         }
         if (i === end3) {
@@ -33834,7 +35359,7 @@ function make46() {
       if (state.state === State.whitespace) {
         for (; start < end3; start++) {
           if (state.size++ > constMaxSize) {
-            return error("HeaderTooLarge");
+            return error4("HeaderTooLarge");
           }
           if (chunk[start] !== 32 && chunk[start] !== 9) {
             state.state = State.value;
@@ -33853,7 +35378,7 @@ function make46() {
         }
         for (; i < end3; i++) {
           if (state.size++ > constMaxSize) {
-            return error("HeaderTooLarge");
+            return error4("HeaderTooLarge");
           }
           if (chunk[i] === 13 || state.crlf > 0) {
             let byte = chunk[i];
@@ -33884,7 +35409,7 @@ function make46() {
               state.previousChunk = chunk.subarray(start);
               return constContinue;
             } else if (state.crlf >= 2) {
-              state.value = state.value === void 0 ? chunk.subarray(start, i - state.crlf) : concat2([state.value, chunk.subarray(start, i - state.crlf)]);
+              state.value = state.value === void 0 ? chunk.subarray(start, i - state.crlf) : concat3([state.value, chunk.subarray(start, i - state.crlf)]);
               const value3 = decoder4.decode(state.value);
               if (state.headers[state.key] === void 0) {
                 state.headers[state.key] = value3;
@@ -33897,9 +35422,9 @@ function make46() {
               start = i;
               state.size--;
               if (state.crlf !== 4 && state.pairs === constMaxPairs) {
-                return error("TooManyHeaders");
+                return error4("TooManyHeaders");
               } else if (state.crlf === 3) {
-                return error("InvalidHeaderValue");
+                return error4("InvalidHeaderValue");
               } else if (state.crlf === 4) {
                 return reset({
                   _tag: "Headers",
@@ -33915,11 +35440,11 @@ function make46() {
               continue outer;
             }
           } else if (constValueChars[chunk[i]] !== 1) {
-            return error("InvalidHeaderValue");
+            return error4("InvalidHeaderValue");
           }
         }
         if (i === end3) {
-          state.value = state.value === void 0 ? chunk.subarray(start, end3) : concat2([state.value, chunk.subarray(start, end3)]);
+          state.value = state.value === void 0 ? chunk.subarray(start, end3) : concat3([state.value, chunk.subarray(start, end3)]);
           return constContinue;
         }
       }
@@ -33951,7 +35476,7 @@ function makeState(needle_) {
     matchIndex: 0
   };
 }
-function make47(needle, callback4, seed, minimumChunkLength) {
+function make49(needle, callback4, seed, minimumChunkLength) {
   const state = makeState(needle);
   const minChunkLength = minimumChunkLength ?? state.needleLength;
   if (seed !== void 0) {
@@ -34083,13 +35608,13 @@ function defaultIsFile(info) {
   return info.filename !== void 0 || info.contentType === "application/octet-stream";
 }
 function parseBoundary(headers) {
-  const contentType = parse(headers["content-type"]);
+  const contentType = parse2(headers["content-type"]);
   return contentType.parameters.boundary;
 }
 function noopOnChunk(_chunk) {
 }
 var toLimit = (input) => input === Infinity ? Infinity : Number(fromInputUnsafe2(input));
-function make48({
+function make50({
   headers,
   onFile: onPart,
   onField,
@@ -34135,15 +35660,15 @@ function make48({
     state.isFile = true;
     state.onChunk = noopOnChunk;
   }
-  function stop(error) {
+  function stop(error4) {
     state.stopped = true;
     if (state.state === State2.body && state.isFile) {
       state.onChunk(null);
     }
-    onError5(error);
+    onError5(error4);
   }
-  const headerParser = make46();
-  const split2 = make47(`\r
+  const headerParser = make48();
+  const split2 = make49(`\r
 --${boundary}`, function(index2, chunk) {
     if (state.stopped) {
       return;
@@ -34156,7 +35681,7 @@ function make48({
         if (state.isFile) {
           state.onChunk(null);
         } else {
-          onField(state.info, state.fieldChunks.length === 1 ? state.fieldChunks[0] : concat2(state.fieldChunks));
+          onField(state.info, state.fieldChunks.length === 1 ? state.fieldChunks[0] : concat3(state.fieldChunks));
           state.fieldSize = 0;
           state.fieldChunks = [];
         }
@@ -34189,7 +35714,7 @@ function make48({
           error: result4
         });
       }
-      const contentType = parse(result4.headers["content-type"]);
+      const contentType = parse2(result4.headers["content-type"]);
       const contentDisposition = parseDisposition(result4.headers["content-disposition"]);
       if (contentDisposition === void 0 || "form-data" === contentDisposition.value && !("name" in contentDisposition.parameters)) {
         skipBody();
@@ -34265,7 +35790,7 @@ function getDecoder(charset) {
   }
   try {
     return new TextDecoder(charset);
-  } catch (error) {
+  } catch (error4) {
     return utf8Decoder;
   }
 }
@@ -34274,12 +35799,12 @@ function decodeField(info, value3) {
 }
 
 // ../../node_modules/effect/dist/http/MultipartParser.js
-var make49 = make48;
+var make51 = make50;
 var defaultIsFile2 = defaultIsFile;
 var decodeField2 = decodeField;
 
 // ../../node_modules/effect/dist/http/Multipart.js
-var TypeId60 = "~effect/http/Multipart";
+var TypeId63 = "~effect/http/Multipart";
 var MultipartErrorTypeId = "~effect/http/Multipart/MultipartError";
 var toMultipartError = (cause) => isMultipartError(cause) ? cause : MultipartError.fromReason("InternalError", cause);
 var MultipartErrorReason = class extends Error3 {
@@ -34327,7 +35852,7 @@ var MultipartError = class _MultipartError extends (/* @__PURE__ */ TaggedError2
    * @since 4.0.0
    */
   [symbol5]() {
-    return succeed7(empty15({
+    return succeed7(empty16({
       status: responseStatusByReason[this.reason._tag]
     }));
   }
@@ -34353,11 +35878,11 @@ var makeConfig = (headers) => withFiber2((fiber3) => {
     isFile: mimeTypes.length === 0 ? void 0 : (info) => !mimeTypes.some((_) => info.contentType.includes(_)) && defaultIsFile2(info)
   });
 });
-var makeChannel = (headers) => fromTransform((upstream) => map6(makeConfig(headers), (config) => {
+var makeChannel = (headers) => fromTransform((upstream) => map8(makeConfig(headers), (config) => {
   let partsBuffer = [];
   let exit3 = none2();
   let ended = false;
-  const parser = make49({
+  const parser = make51({
     ...config,
     onField(info, value3) {
       partsBuffer.push(new FieldImpl(info.name, info.contentType, decodeField2(info, value3)));
@@ -34379,7 +35904,7 @@ var makeChannel = (headers) => fromTransform((upstream) => map6(makeConfig(heade
         chunks2 = [];
         return succeed7(chunk);
       })));
-      partsBuffer.push(new FileImpl(info, mapError4(pullChunks, toMultipartError)));
+      partsBuffer.push(new FileImpl(info, mapError5(pullChunks, toMultipartError)));
       return function(chunk) {
         if (chunk === null) {
           finished = true;
@@ -34389,11 +35914,11 @@ var makeChannel = (headers) => fromTransform((upstream) => map6(makeConfig(heade
       };
     },
     onError(error_) {
-      exit3 = some2(fail4(convertError(error_)));
+      exit3 = some2(fail5(convertError(error_)));
     },
     onDone() {
       if (isNone2(exit3)) {
-        exit3 = some2(fail4(Done2()));
+        exit3 = some2(fail5(Done2()));
       }
     }
   });
@@ -34449,10 +35974,10 @@ function convertError(cause) {
   }
 }
 var PartBase = class extends Class2 {
-  [TypeId60];
+  [TypeId63];
   constructor() {
     super();
-    this[TypeId60] = TypeId60;
+    this[TypeId63] = TypeId63;
   }
 };
 var FieldImpl = class extends PartBase {
@@ -34501,7 +36026,7 @@ var FileImpl = class extends PartBase {
     };
   }
 };
-var defaultWriteFile = (path, file2) => flatMap5(FileSystem, (fs) => mapError3(run3(file2.content, fs.sink(path)), toMultipartError));
+var defaultWriteFile = (path, file2) => flatMap5(FileSystem, (fs) => mapError4(run3(file2.content, fs.sink(path)), toMultipartError));
 var maxPersistedFileNameBytes = 128;
 var fileNameEncoder = /* @__PURE__ */ new TextEncoder();
 var persistedFileName = (baseName) => {
@@ -34553,7 +36078,7 @@ var toPersisted = (stream3, writeFile = defaultWriteFile) => gen3(function* () {
     return writeFile(path, file2);
   });
   return persisted;
-}).pipe(catchTag3("PlatformError", (cause) => fail5(MultipartError.fromReason("InternalError", cause))));
+}).pipe(catchTag3("PlatformError", (cause) => fail7(MultipartError.fromReason("InternalError", cause))));
 var PersistedFileImpl = class extends PartBase {
   _tag = "PersistedFile";
   key;
@@ -34592,7 +36117,7 @@ var FieldMimeTypes = /* @__PURE__ */ Reference("effect/http/Multipart/FieldMimeT
 });
 
 // ../../node_modules/effect/dist/http/HttpServerRequest.js
-var TypeId61 = "~effect/http/HttpServerRequest";
+var TypeId64 = "~effect/http/HttpServerRequest";
 var HttpServerRequest = /* @__PURE__ */ Service("effect/http/HttpServerRequest");
 var removeHost = (url) => {
   if (url[0] === "/") {
@@ -34602,8 +36127,8 @@ var removeHost = (url) => {
   return index2 === -1 ? "/" : url.slice(index2);
 };
 var ServerRequestImpl = class _ServerRequestImpl extends Class2 {
-  [TypeId61];
-  [TypeId53];
+  [TypeId64];
+  [TypeId56];
   source;
   url;
   headersOverride;
@@ -34612,8 +36137,8 @@ var ServerRequestImpl = class _ServerRequestImpl extends Class2 {
   protocol;
   constructor(source, url, headersOverride, remoteAddressOverride, peerAddressOverride, protocol) {
     super();
-    this[TypeId61] = TypeId61;
-    this[TypeId53] = TypeId53;
+    this[TypeId64] = TypeId64;
+    this[TypeId56] = TypeId56;
     this.source = source;
     this.url = url;
     this.headersOverride = headersOverride;
@@ -34659,11 +36184,11 @@ var ServerRequestImpl = class _ServerRequestImpl extends Class2 {
   }
   textEffect;
   get text() {
-    return this.textEffect ??= map6(this.arrayBuffer, (buffer4) => textDecoder2.decode(buffer4));
+    return this.textEffect ??= map8(this.arrayBuffer, (buffer4) => textDecoder2.decode(buffer4));
   }
   get json() {
-    return flatMap5(this.text, (text3) => try_3({
-      try: () => JSON.parse(text3),
+    return flatMap5(this.text, (text4) => try_3({
+      try: () => JSON.parse(text4),
       catch: (cause) => new HttpServerError({
         reason: new RequestParseError({
           request: this,
@@ -34692,7 +36217,7 @@ var ServerRequestImpl = class _ServerRequestImpl extends Class2 {
     return this.multipartEffect;
   }
   get multipartStream() {
-    return pipeThroughChannel(mapError5(this.stream, (cause) => MultipartError.fromReason("InternalError", cause)), makeChannel(this.headers));
+    return pipeThroughChannel(mapError6(this.stream, (cause) => MultipartError.fromReason("InternalError", cause)), makeChannel(this.headers));
   }
   arrayBufferEffect;
   get arrayBuffer() {
@@ -34718,7 +36243,7 @@ var ServerRequestImpl = class _ServerRequestImpl extends Class2 {
     return this.upgradeWith({});
   }
   upgradeWith(_options) {
-    return fail5(new HttpServerError({
+    return fail7(new HttpServerError({
       reason: new RequestParseError({
         request: this,
         description: "Not an upgradeable ServerRequest"
@@ -34727,8 +36252,8 @@ var ServerRequestImpl = class _ServerRequestImpl extends Class2 {
   }
 };
 var ClientRequestImpl = class _ClientRequestImpl extends Class2 {
-  [TypeId61];
-  [TypeId53];
+  [TypeId64];
+  [TypeId56];
   source;
   originalUrl;
   headersOverride;
@@ -34738,8 +36263,8 @@ var ClientRequestImpl = class _ClientRequestImpl extends Class2 {
   urlOverride;
   constructor(source, originalUrl, urlOverride, headersOverride, remoteAddressOverride, peerAddressOverride, protocol) {
     super();
-    this[TypeId61] = TypeId61;
-    this[TypeId53] = TypeId53;
+    this[TypeId64] = TypeId64;
+    this[TypeId56] = TypeId56;
     this.source = source;
     this.originalUrl = originalUrl;
     this.urlOverride = urlOverride;
@@ -34784,13 +36309,13 @@ var ClientRequestImpl = class _ClientRequestImpl extends Class2 {
     const body = this.source.body;
     switch (body._tag) {
       case "Empty": {
-        return empty12;
+        return empty13;
       }
       case "Uint8Array": {
         return succeed10(body.body);
       }
       case "Stream": {
-        return mapError5(body.stream, (cause) => requestParseError(this, void 0, cause));
+        return mapError6(body.stream, (cause) => requestParseError(this, void 0, cause));
       }
       case "FormData": {
         return streamFromReadable(this, new Response(body.formData).body);
@@ -34818,7 +36343,7 @@ var ClientRequestImpl = class _ClientRequestImpl extends Class2 {
         return succeed7(new Uint8Array(0));
       }
       case "Uint8Array": {
-        return maxBytes !== void 0 && body.body.byteLength > maxBytes ? fail5(bodyTooLargeError(this, new BodyTooLargeError(maxBytes))) : succeed7(body.body);
+        return maxBytes !== void 0 && body.body.byteLength > maxBytes ? fail7(bodyTooLargeError(this, new BodyTooLargeError(maxBytes))) : succeed7(body.body);
       }
       case "FormData": {
         return bytesFromWeb(this, () => new Response(body.formData), maxBytes);
@@ -34832,11 +36357,11 @@ var ClientRequestImpl = class _ClientRequestImpl extends Class2 {
     }
   }
   get text() {
-    return map6(this.bytes, (bytes2) => textDecoder2.decode(bytes2));
+    return map8(this.bytes, (bytes2) => textDecoder2.decode(bytes2));
   }
   get json() {
-    return flatMap5(this.text, (text3) => try_3({
-      try: () => text3 === "" ? null : JSON.parse(text3),
+    return flatMap5(this.text, (text4) => try_3({
+      try: () => text4 === "" ? null : JSON.parse(text4),
       catch: (cause) => requestParseError(this, void 0, cause)
     }));
   }
@@ -34859,10 +36384,10 @@ var ClientRequestImpl = class _ClientRequestImpl extends Class2 {
     if (formData2) {
       return fromIterable8(formDataToParts(formData2));
     }
-    return pipeThroughChannel(mapError5(this.stream, (cause) => MultipartError.fromReason("InternalError", cause)), makeChannel(this.headers));
+    return pipeThroughChannel(mapError6(this.stream, (cause) => MultipartError.fromReason("InternalError", cause)), makeChannel(this.headers));
   }
   get arrayBuffer() {
-    return map6(
+    return map8(
       this.bytes,
       // Copy this view because Buffer views may share a larger ArrayBuffer.
       (bytes2) => bytes2.buffer.slice(bytes2.byteOffset, bytes2.byteOffset + bytes2.byteLength)
@@ -34872,45 +36397,45 @@ var ClientRequestImpl = class _ClientRequestImpl extends Class2 {
     return this.upgradeWith({});
   }
   upgradeWith(_options) {
-    return fail5(requestParseError(this, "Not an upgradeable ServerRequest"));
+    return fail7(requestParseError(this, "Not an upgradeable ServerRequest"));
   }
 };
-var rawBodyStream = (request3, body) => {
+var rawBodyStream = (request4, body) => {
   if (body instanceof Request) {
-    return streamFromReadable(request3, body.body);
+    return streamFromReadable(request4, body.body);
   }
   if (isReadableStream2(body)) {
-    return streamFromReadable(request3, body);
+    return streamFromReadable(request4, body);
   }
   if (isBodyInit(body)) {
-    return streamFromReadable(request3, new Response(body).body);
+    return streamFromReadable(request4, new Response(body).body);
   }
-  return fail12(requestParseError(request3, "Unsupported body type"));
+  return fail14(requestParseError(request4, "Unsupported body type"));
 };
-var rawBodyBytes = (request3, body, maxBytes) => {
+var rawBodyBytes = (request4, body, maxBytes) => {
   if (body instanceof Request) {
-    return bytesFromWeb(request3, () => body, maxBytes);
+    return bytesFromWeb(request4, () => body, maxBytes);
   }
   if (isBodyInit(body)) {
-    return bytesFromWeb(request3, () => new Response(body), maxBytes);
+    return bytesFromWeb(request4, () => new Response(body), maxBytes);
   }
-  return fail5(requestParseError(request3, "Unsupported body type"));
+  return fail7(requestParseError(request4, "Unsupported body type"));
 };
-var bytesFromWeb = (request3, evaluate2, maxBytes) => tryPromise2({
+var bytesFromWeb = (request4, evaluate2, maxBytes) => tryPromise2({
   try: async (signal) => {
     const source = evaluate2();
     const buffer4 = maxBytes === void 0 ? await source.arrayBuffer() : await readArrayBufferLimited(source, maxBytes, signal);
     return new Uint8Array(buffer4);
   },
-  catch: (cause) => cause instanceof BodyTooLargeError ? bodyTooLargeError(request3, cause) : requestParseError(request3, void 0, cause)
+  catch: (cause) => cause instanceof BodyTooLargeError ? bodyTooLargeError(request4, cause) : requestParseError(request4, void 0, cause)
 });
-var streamFromReadable = (request3, body) => body ? fromReadableStream2({
+var streamFromReadable = (request4, body) => body ? fromReadableStream2({
   evaluate: () => body,
-  onError: (cause) => requestParseError(request3, void 0, cause)
-}) : empty12;
-var requestParseError = (request3, description, cause) => new HttpServerError({
+  onError: (cause) => requestParseError(request4, void 0, cause)
+}) : empty13;
+var requestParseError = (request4, description, cause) => new HttpServerError({
   reason: new RequestParseError({
-    request: request3,
+    request: request4,
     ...description === void 0 ? void 0 : {
       description
     },
@@ -34919,16 +36444,16 @@ var requestParseError = (request3, description, cause) => new HttpServerError({
     }
   })
 });
-var limitStream = (request3, stream3, maxBytes) => suspend6(() => {
+var limitStream = (request4, stream3, maxBytes) => suspend6(() => {
   let bytes2 = 0;
   return mapEffect2(stream3, (chunk) => {
     bytes2 += chunk.byteLength;
-    return bytes2 > maxBytes ? fail5(bodyTooLargeError(request3, new BodyTooLargeError(maxBytes))) : succeed7(chunk);
+    return bytes2 > maxBytes ? fail7(bodyTooLargeError(request4, new BodyTooLargeError(maxBytes))) : succeed7(chunk);
   });
 });
-var bodyTooLargeError = (request3, cause) => new HttpServerError({
+var bodyTooLargeError = (request4, cause) => new HttpServerError({
   reason: new RequestParseError({
-    request: request3,
+    request: request4,
     reason: "BodyTooLarge",
     cause
   })
@@ -34941,14 +36466,14 @@ var formDataToParts = (formData2) => {
   return parts2;
 };
 var MultipartFieldPart = class extends Class2 {
-  [TypeId60];
+  [TypeId63];
   _tag = "Field";
   contentType = "text/plain";
   key;
   value;
   constructor(key5, value3) {
     super();
-    this[TypeId60] = TypeId60;
+    this[TypeId63] = TypeId63;
     this.key = key5;
     this.value = value3;
   }
@@ -34963,7 +36488,7 @@ var MultipartFieldPart = class extends Class2 {
   }
 };
 var MultipartFilePart = class extends Class2 {
-  [TypeId60];
+  [TypeId63];
   _tag = "File";
   key;
   name;
@@ -34972,7 +36497,7 @@ var MultipartFilePart = class extends Class2 {
   contentEffect;
   constructor(key5, file2) {
     super();
-    this[TypeId60] = TypeId60;
+    this[TypeId63] = TypeId63;
     this.key = key5;
     this.name = file2.name;
     this.contentType = file2.type;
@@ -35074,7 +36599,7 @@ var makeMiddleware = (middleware2, options) => options?.global ? effectDiscard(g
   const router = yield* HttpRouter;
   const fn3 = isEffect2(middleware2) ? yield* middleware2 : middleware2;
   yield* router.addGlobalMiddleware(fn3);
-})) : new MiddlewareImpl(isEffect2(middleware2) ? effectContext(map6(middleware2, (fn3) => makeUnsafe(/* @__PURE__ */ new Map([[fnContextKey, fn3]])))) : succeedContext(makeUnsafe(/* @__PURE__ */ new Map([[fnContextKey, middleware2]]))));
+})) : new MiddlewareImpl(isEffect2(middleware2) ? effectContext(map8(middleware2, (fn3) => makeUnsafe(/* @__PURE__ */ new Map([[fnContextKey, fn3]])))) : succeedContext(makeUnsafe(/* @__PURE__ */ new Map([[fnContextKey, middleware2]]))));
 var middlewareId = 0;
 var fnContextKey = "effect/http/HttpRouter/MiddlewareFn";
 var MiddlewareImpl = class _MiddlewareImpl {
@@ -35180,7 +36705,7 @@ var makeNoSerialization2 = /* @__PURE__ */ fnUntraced2(function* (group, options
   const services = yield* context2();
   const scope3 = get(services, Scope);
   const trackFiber = runIn(forkUnsafe2(scope3, "parallel"));
-  const concurrencySemaphore = concurrency === "unbounded" ? void 0 : yield* make13(concurrency);
+  const concurrencySemaphore = concurrency === "unbounded" ? void 0 : yield* make14(concurrency);
   const clients = /* @__PURE__ */ new Map();
   let isShutdown2 = false;
   const shutdownLatch = makeUnsafe9(false);
@@ -35211,7 +36736,7 @@ var makeNoSerialization2 = /* @__PURE__ */ fnUntraced2(function* (group, options
     return void_4;
   });
   const write = (clientId, message, opts) => catchDefect2(withFiber2((requestFiber) => {
-    if (isShutdown2) return interrupt3;
+    if (isShutdown2) return interrupt5;
     let client = clients.get(clientId);
     if (!client) {
       client = {
@@ -35223,7 +36748,7 @@ var makeNoSerialization2 = /* @__PURE__ */ fnUntraced2(function* (group, options
       };
       clients.set(clientId, client);
     } else if (client.ended && (message._tag !== "Interrupt" && message._tag !== "Ack" || !client.fibers.has(message.requestId))) {
-      return interrupt3;
+      return interrupt5;
     }
     switch (message._tag) {
       case "Request": {
@@ -35231,7 +36756,7 @@ var makeNoSerialization2 = /* @__PURE__ */ fnUntraced2(function* (group, options
       }
       case "Ack": {
         const latch = client.latches?.get(message.requestId);
-        return latch ? asVoid3(latch.open) : void_4;
+        return latch ? asVoid4(latch.open) : void_4;
       }
       case "Interrupt": {
         const fiber3 = client.fibers.get(message.requestId);
@@ -35243,7 +36768,7 @@ var makeNoSerialization2 = /* @__PURE__ */ fnUntraced2(function* (group, options
           _tag: "Exit",
           clientId,
           requestId: message.requestId,
-          exit: interrupt2()
+          exit: interrupt3()
         });
       }
       case "Eof": {
@@ -35267,23 +36792,23 @@ var makeNoSerialization2 = /* @__PURE__ */ fnUntraced2(function* (group, options
     }
     return write2;
   };
-  const handleRequest = (requestFiber, client, request3, opts) => {
-    if (client.fibers.has(request3.id)) {
-      return interrupt3;
+  const handleRequest = (requestFiber, client, request4, opts) => {
+    if (client.fibers.has(request4.id)) {
+      return interrupt5;
     }
-    const isNotification = request3.isNotification === true;
-    const isDiscard = !isNotification && request3.discard === true;
+    const isNotification = request4.isNotification === true;
+    const isDiscard = !isNotification && request4.discard === true;
     let acknowledged = false;
     const respond = (exit3) => isNotification || acknowledged ? void_4 : options.onFromServer({
       _tag: "Exit",
       clientId: client.id,
-      requestId: request3.id,
+      requestId: request4.id,
       exit: exit3
     });
-    const rpc = group.requests.get(request3.tag);
+    const rpc = group.requests.get(request4.tag);
     const entry = getOrUndefinedUnsafe(services, rpc?.key);
     if (!rpc || !entry) {
-      const write2 = catchDefect2(respond(die3(`Unknown request tag: ${request3.tag}`)), (defect) => sendDefect(client, defect));
+      const write2 = catchDefect2(respond(die3(`Unknown request tag: ${request4.tag}`)), (defect) => sendDefect(client, defect));
       if (!client.ended || client.fibers.size > 0) return write2;
       return ensuring2(write2, endClient(client));
     }
@@ -35291,21 +36816,21 @@ var makeNoSerialization2 = /* @__PURE__ */ fnUntraced2(function* (group, options
     const metadata2 = {
       rpc,
       client: client.serverClient,
-      requestId: request3.id,
-      remoteParentSpan: enableSpanPropagation && request3.traceId && request3.spanId ? externalSpan({
-        traceId: request3.traceId,
-        spanId: request3.spanId,
-        sampled: request3.sampled
+      requestId: request4.id,
+      remoteParentSpan: enableSpanPropagation && request4.traceId && request4.spanId ? externalSpan({
+        traceId: request4.traceId,
+        spanId: request4.spanId,
+        sampled: request4.sampled
       }) : void 0,
-      headers: request3.headers,
-      payload: request3.payload
+      headers: request4.headers,
+      payload: request4.payload
     };
     let handlerResult;
     let constructionFailed = false;
     try {
-      handlerResult = entry.handler(request3.payload, metadata2);
+      handlerResult = entry.handler(request4.payload, metadata2);
     } catch (defect) {
-      handlerResult = die4(defect);
+      handlerResult = die5(defect);
       constructionFailed = true;
     }
     const result4 = handlerResult;
@@ -35314,7 +36839,7 @@ var makeNoSerialization2 = /* @__PURE__ */ fnUntraced2(function* (group, options
     const isUninterruptible = isWrapper2 && result4.uninterruptible;
     const streamOrEffect = isWrapper2 ? result4.value : result4;
     let writeFailure;
-    let handler = isStream2 && !constructionFailed ? streamEffect(client, request3, streamOrEffect, (cause) => {
+    let handler = isStream2 && !constructionFailed ? streamEffect(client, request4, streamOrEffect, (cause) => {
       writeFailure = cause;
     }) : streamOrEffect;
     if (isDiscard && !constructionFailed) {
@@ -35353,15 +36878,15 @@ var makeNoSerialization2 = /* @__PURE__ */ fnUntraced2(function* (group, options
       return close2 ? ensuring2(write2, close2) : write2;
     });
     if (opts?.onRequest) {
-      effect2 = opts.onRequest(effect2, request3);
+      effect2 = opts.onRequest(effect2, request4);
     }
     const tracing = get(rpc.annotations, TracingEnabled);
     if (enableTracing && (tracing === "both" || tracing === "server")) {
       const parentSpan2 = getOrUndefined2(requestFiber.context, ParentSpan);
-      effect2 = withSpan3(effect2, spanName(spanPrefix, request3.tag), {
+      effect2 = withSpan3(effect2, spanName(spanPrefix, request4.tag), {
         captureStackTrace: false,
         kind: "server",
-        attributes: spanAttributes(request3.tag, options.spanAttributes),
+        attributes: spanAttributes(request4.tag, options.spanAttributes),
         parent: metadata2.remoteParentSpan,
         links: enableSpanPropagation && parentSpan2 ? [{
           span: parentSpan2,
@@ -35376,7 +36901,7 @@ var makeNoSerialization2 = /* @__PURE__ */ fnUntraced2(function* (group, options
     const fiber3 = trackFiber(runFork3(
       // Register before the handler runs to catch synchronous cancellation.
       withFiber2((fiber4) => {
-        client.fibers.set(request3.id, fiber4);
+        client.fibers.set(request4.id, fiber4);
         return effect2;
       }),
       isUninterruptible ? {
@@ -35391,28 +36916,28 @@ var makeNoSerialization2 = /* @__PURE__ */ fnUntraced2(function* (group, options
           }
           return respond(exit4);
         })));
-        client.fibers.set(request3.id, fiber4);
+        client.fibers.set(request4.id, fiber4);
         deferred = void 0;
         fiber4.addObserver(onExit5);
         return;
       }
       if (!responded && !isNotification && !acknowledged && exit3._tag === "Failure") {
-        trackFiber(runFork3(respond(interrupt2())));
+        trackFiber(runFork3(respond(interrupt3())));
       }
-      client.fibers.delete(request3.id);
-      client.latches?.delete(request3.id);
+      client.fibers.delete(request4.id);
+      client.latches?.delete(request4.id);
       if (client.ended && client.fibers.size === 0) {
         trackFiber(runFork3(endClient(client)));
       }
     });
     return void_4;
   };
-  const streamEffect = (client, request3, stream3, onWriteFailure) => {
-    const silent = request3.isNotification === true || request3.discard === true;
+  const streamEffect = (client, request4, stream3, onWriteFailure) => {
+    const silent = request4.isNotification === true || request4.discard === true;
     const writeChunk = (values2) => silent ? void_4 : onError2(options.onFromServer({
       _tag: "Chunk",
       clientId: client.id,
-      requestId: request3.id,
+      requestId: request4.id,
       values: values2
     }), (cause) => {
       if (!hasInterruptsOnly2(cause)) onWriteFailure(cause);
@@ -35421,10 +36946,10 @@ var makeNoSerialization2 = /* @__PURE__ */ fnUntraced2(function* (group, options
     let latch;
     if (supportsAck && !silent) {
       client.latches ??= /* @__PURE__ */ new Map();
-      latch = client.latches.get(request3.id);
+      latch = client.latches.get(request4.id);
       if (!latch) {
         latch = makeUnsafe9(false);
-        client.latches.set(request3.id, latch);
+        client.latches.set(request4.id, latch);
       }
     }
     if (isEffect2(stream3)) {
@@ -35505,12 +37030,12 @@ var applyMiddleware = (context3, handler, options) => {
       const middleware2 = getUnsafe(context3, service4);
       handler = middleware2(handler, options);
     } catch (defect) {
-      handler = die4(defect);
+      handler = die5(defect);
     }
   }
   return handler;
 };
-var make50 = /* @__PURE__ */ fnUntraced2(function* (group, options) {
+var make52 = /* @__PURE__ */ fnUntraced2(function* (group, options) {
   const {
     codecFor,
     disconnects,
@@ -35612,8 +37137,8 @@ var make50 = /* @__PURE__ */ fnUntraced2(function* (group, options) {
   const handleEncode = (client, requestId, schemas, effect2, tag2) => {
     const collector = schemas.collector;
     let encodeFailed = false;
-    const write = isExit2(effect2) && isSuccess4(effect2) ? send(client.id, responseEnvelope(requestId, tag2, effect2.value), collector && collector.clearUnsafe()) : flatMap5(catch_3(provideContext2(collector ? provideService2(effect2, Collector, collector) : effect2, schemas.context), (error) => withFiber2((fiber3) => {
-      const defect = die2(`Failed to encode response for RPC "${schemas.tag}": ${defaultFormatter(error.issue)}`);
+    const write = isExit2(effect2) && isSuccess4(effect2) ? send(client.id, responseEnvelope(requestId, tag2, effect2.value), collector && collector.clearUnsafe()) : flatMap5(catch_3(provideContext2(collector ? provideService2(effect2, Collector, collector) : effect2, schemas.context), (error4) => withFiber2((fiber3) => {
+      const defect = die2(`Failed to encode response for RPC "${schemas.tag}": ${defaultFormatter(error4.issue)}`);
       reportCauseUnsafe(fiber3, defect);
       encodeFailed = true;
       return failCause4(defect);
@@ -35637,40 +37162,40 @@ var make50 = /* @__PURE__ */ fnUntraced2(function* (group, options) {
     method: "dropNotification"
   });
   const onInvalidRequest = options?.onInvalidRequest;
-  const rejectRequest = (client, request3, reason, message, requestId, encodeExit2 = encodeUnknownRequestExit) => {
-    const isNotification = request3.isNotification === true;
+  const rejectRequest = (client, request4, reason, message, requestId, encodeExit2 = encodeUnknownRequestExit) => {
+    const isNotification = request4.isNotification === true;
     const reply = () => isNotification ? dropNotification(message) : requestId === void 0 ? sendDefect(client, message) : sendRequestDefect(client, requestId, encodeExit2, message);
     return onInvalidRequest ? andThen3(ignoreCause2(suspend3(() => onInvalidRequest({
       reason,
       message,
       clientId: client.id,
-      request: request3
+      request: request4
     })), {
       log: "Unhandled",
       message: "RpcServer onInvalidRequest hook failed"
     }), reply) : reply();
   };
-  const writeDecodedRequest = (client, requestId, schemas, request3, payload) => {
+  const writeDecodedRequest = (client, requestId, schemas, request4, payload) => {
     let headers;
     try {
-      headers = fromInput3(request3.headers);
+      headers = fromInput3(request4.headers);
     } catch {
-      return rejectRequest(client, request3, "InvalidHeaders", "Invalid request headers", requestId, schemas.encodeExit);
+      return rejectRequest(client, request4, "InvalidHeaders", "Invalid request headers", requestId, schemas.encodeExit);
     }
-    if (request3.isNotification !== true) {
+    if (request4.isNotification !== true) {
       client.schemas.set(requestId, supportsTransferables ? {
         ...schemas,
         collector: makeCollectorUnsafe()
       } : schemas);
     }
-    const decoded = request3;
+    const decoded = request4;
     decoded.id = requestId;
     decoded.payload = payload;
     decoded.headers = headers;
     return server.write(client.id, decoded, writeOptions);
   };
   let notificationCount = 0;
-  return yield* run4((clientId, request3) => {
+  return yield* run4((clientId, request4) => {
     let client = clients.get(clientId);
     if (!client) {
       client = {
@@ -35679,63 +37204,63 @@ var make50 = /* @__PURE__ */ fnUntraced2(function* (group, options) {
       };
       clients.set(clientId, client);
     }
-    switch (request3._tag) {
+    switch (request4._tag) {
       case "Request": {
-        const tag2 = Object.hasOwn(request3, "tag") ? request3.tag : "";
-        const isNotification = request3.isNotification === true;
+        const tag2 = Object.hasOwn(request4, "tag") ? request4.tag : "";
+        const isNotification = request4.isNotification === true;
         let requestId;
         if (isNotification) {
           requestId = RequestId(`@effect/rpc/notification/${notificationCount++}`);
         } else {
-          switch (typeof request3.id) {
+          switch (typeof request4.id) {
             case "number":
             case "string": {
-              requestId = RequestId(request3.id);
+              requestId = RequestId(request4.id);
               break;
             }
             default: {
-              return rejectRequest(client, request3, "InvalidId", `Invalid request id: ${request3.id}`);
+              return rejectRequest(client, request4, "InvalidId", `Invalid request id: ${request4.id}`);
             }
           }
         }
         const rpc = group.requests.get(tag2);
         if (!rpc) {
-          return rejectRequest(client, request3, "UnknownTag", `Unknown request tag: ${tag2}`, requestId);
+          return rejectRequest(client, request4, "UnknownTag", `Unknown request tag: ${tag2}`, requestId);
         }
         const schemas = getSchemas(rpc);
-        const replySchemas = !isNotification && request3.discard === true ? getDiscardSchemas(rpc, schemas) : schemas;
-        const decoded = schemas.decode(request3.payload);
+        const replySchemas = !isNotification && request4.discard === true ? getDiscardSchemas(rpc, schemas) : schemas;
+        const decoded = schemas.decode(request4.payload);
         if (isExit2(decoded) && isSuccess4(decoded)) {
-          return writeDecodedRequest(client, requestId, replySchemas, request3, decoded.value);
+          return writeDecodedRequest(client, requestId, replySchemas, request4, decoded.value);
         }
         return matchEffect3(provideContext2(decoded, schemas.context), {
-          onFailure: (error) => rejectRequest(client, request3, "InvalidPayload", defaultFormatter(error.issue), requestId, replySchemas.encodeExit),
-          onSuccess: (payload) => writeDecodedRequest(client, requestId, replySchemas, request3, payload)
+          onFailure: (error4) => rejectRequest(client, request4, "InvalidPayload", defaultFormatter(error4.issue), requestId, replySchemas.encodeExit),
+          onSuccess: (payload) => writeDecodedRequest(client, requestId, replySchemas, request4, payload)
         });
       }
       case "Ping": {
         return catchCause3(send(client.id, constPong), (cause) => sendDefect(client, squash(cause)));
       }
       case "Eof": {
-        return server.write(clientId, request3);
+        return server.write(clientId, request4);
       }
       case "Ack": {
-        return server.write(clientId, request3);
+        return server.write(clientId, request4);
       }
       case "Interrupt": {
         return server.write(clientId, {
-          ...request3,
-          requestId: RequestId(request3.requestId),
+          ...request4,
+          requestId: RequestId(request4.requestId),
           interruptors: []
         });
       }
       default: {
-        return sendDefect(client, `Unknown request tag: ${request3._tag}`);
+        return sendDefect(client, `Unknown request tag: ${request4._tag}`);
       }
     }
   }).pipe(tapCause3((cause) => logFatal("BUG: RpcServer protocol crashed", cause)), onExit2((exit3) => close(scope3, exit3)));
 });
-var layer = (group, options) => effectDiscard(forkScoped2(make50(group, options)));
+var layer = (group, options) => effectDiscard(forkScoped2(make52(group, options)));
 var layerHttp = (options) => layer(options.group, options).pipe(provide2(options.protocol === "http" ? layerProtocolHttp2(options) : layerProtocolWebsocket(options)));
 var Protocol2 = class extends (/* @__PURE__ */ Service()("effect/rpc/RpcServer/Protocol")) {
   /**
@@ -35762,10 +37287,10 @@ var makeProtocolWithHttpEffectWebsocket = /* @__PURE__ */ gen3(function* () {
     protocol
   } = yield* makeSocketProtocol;
   const httpEffect = gen3(function* () {
-    const request3 = yield* HttpServerRequest;
-    const socket = yield* orDie3(request3.upgrade);
-    yield* onSocket(socket, Object.entries(request3.headers));
-    return empty15();
+    const request4 = yield* HttpServerRequest;
+    const socket = yield* orDie3(request4.upgrade);
+    yield* onSocket(socket, Object.entries(request4.headers));
+    return empty16();
   });
   return {
     protocol,
@@ -35791,7 +37316,7 @@ var makeProtocolWithHttpEffect = /* @__PURE__ */ fnUntraced2(function* (options 
   } = defectCodecs(serialization.codecFor);
   const includesFraming = serialization.includesFraming;
   const isBinary = !serialization.contentType.includes("json");
-  const disconnects = yield* make12();
+  const disconnects = yield* make13();
   let writeRequest;
   let clientId = 0;
   const clients = /* @__PURE__ */ new Map();
@@ -35799,12 +37324,12 @@ var makeProtocolWithHttpEffect = /* @__PURE__ */ fnUntraced2(function* (options 
   const encoder6 = new TextEncoder();
   const httpEffect = gen3(function* () {
     const fiber3 = getCurrent();
-    const request3 = getUnsafe(fiber3.context, HttpServerRequest);
+    const request4 = getUnsafe(fiber3.context, HttpServerRequest);
     const scope3 = getUnsafe(fiber3.context, Scope);
-    const requestHeaders = Object.entries(request3.headers);
-    const data = yield* orDie3(isBinary ? map6(request3.arrayBuffer, (buf) => new Uint8Array(buf)) : request3.text);
+    const requestHeaders = Object.entries(request4.headers);
+    const data = yield* orDie3(isBinary ? map8(request4.arrayBuffer, (buf) => new Uint8Array(buf)) : request4.text);
     const id2 = clientId++;
-    const queue = yield* make12({
+    const queue = yield* make13({
       capacity: includesFraming && options.streamBufferSize !== "unbounded" ? options.streamBufferSize ?? 16 : void 0
     });
     const parser = serialization.makeUnsafe();
@@ -35874,11 +37399,11 @@ var makeProtocolWithHttpEffect = /* @__PURE__ */ fnUntraced2(function* (options 
     const initialChunk = yield* interruptible2(catchDone(takeAll2(queue), () => succeed7([])));
     if (queue.state._tag === "Done") {
       yield* doneExitFromCause(queue.state.exit.cause);
-      return uint8Array2(initialChunk.length === 1 ? initialChunk[0] : concat2(initialChunk), {
+      return uint8Array2(initialChunk.length === 1 ? initialChunk[0] : concat3(initialChunk), {
         contentType: serialization.contentType
       });
     }
-    return stream2(fromArray2(initialChunk).pipe(concat3(fromQueue(queue))), {
+    return stream2(fromArray2(initialChunk).pipe(concat4(fromQueue(queue))), {
       contentType: serialization.contentType
     });
   });
@@ -35896,7 +37421,7 @@ var makeProtocolWithHttpEffect = /* @__PURE__ */ fnUntraced2(function* (options 
         if (!client) return void_4;
         return client.end;
       },
-      clientIds: sync3(() => clientIds),
+      clientIds: sync4(() => clientIds),
       initialMessage: succeedNone2,
       supportsAck: false,
       supportsTransferables: false,
@@ -35927,7 +37452,7 @@ var toHttpEffect = /* @__PURE__ */ fnUntraced2(function* (group, options) {
     httpEffect,
     protocol
   } = yield* makeProtocolWithHttpEffect(options);
-  yield* make50(group, options).pipe(provideService2(Protocol2, protocol), forkScoped2);
+  yield* make52(group, options).pipe(provideService2(Protocol2, protocol), forkScoped2);
   return httpEffect;
 });
 var toHttpEffectWebsocket = /* @__PURE__ */ fnUntraced2(function* (group, options) {
@@ -35935,7 +37460,7 @@ var toHttpEffectWebsocket = /* @__PURE__ */ fnUntraced2(function* (group, option
     httpEffect,
     protocol
   } = yield* makeProtocolWithHttpEffectWebsocket;
-  yield* make50(group, options).pipe(provideService2(Protocol2, protocol), forkScoped2);
+  yield* make52(group, options).pipe(provideService2(Protocol2, protocol), forkScoped2);
   return httpEffect;
 });
 var makeProtocolStdio = /* @__PURE__ */ fnUntraced2(function* (options) {
@@ -35949,7 +37474,7 @@ var makeProtocolStdio = /* @__PURE__ */ fnUntraced2(function* (options) {
     const queue = yield* bounded(8);
     const errors = [];
     const parser = serialization.makeUnsafe({
-      onDecodeError: (error) => errors.push(error)
+      onDecodeError: (error4) => errors.push(error4)
     });
     const write = (response) => {
       const encoded2 = parser.encode(response);
@@ -35969,18 +37494,18 @@ var makeProtocolStdio = /* @__PURE__ */ fnUntraced2(function* (options) {
         step: constVoid
       });
       if (errors.length === 0) return requests;
-      return andThen3(forEach2(errors.splice(0), (error) => write(ResponseDefectEncoded(encodeDefectUnsafe(error))), {
+      return andThen3(forEach2(errors.splice(0), (error4) => write(ResponseDefectEncoded(encodeDefectUnsafe(error4))), {
         discard: true
       }), requests);
     }), sandbox2, tapError3(logError), retry2(spaced(500)), andThen3(() => options?.onStdinEnd === "interrupt" ? end(queue) : writeRequest(0, constEof)), forkScoped2);
     yield* fromQueue(queue).pipe(run3(stdio.stdout()), retry2(spaced(500)), onExit2((exit3) => {
       if (isFailure4(exit3) && hasInterruptsOnly2(exit3.cause)) return void_4;
-      return forkDetach2(isSuccess4(exit3) ? interruptAs(fiber3, void 0, make5(InterruptExitCode, 0)) : interrupt4(fiber3), {
+      return forkDetach2(isSuccess4(exit3) ? interruptAs(fiber3, void 0, make5(InterruptExitCode, 0)) : interrupt6(fiber3), {
         startImmediately: true
       });
     }), forkScoped2);
     return {
-      disconnects: yield* make12(),
+      disconnects: yield* make13(),
       send: (_clientId, response) => write(response),
       end(_clientId) {
         return end(queue);
@@ -36002,18 +37527,18 @@ var makeProtocolWorkerRunner = /* @__PURE__ */ Protocol2.make(/* @__PURE__ */ fn
   const backing = yield* runner.start();
   const initialMessage = yield* make8();
   const clientIds = /* @__PURE__ */ new Set();
-  const disconnects = yield* make12();
+  const disconnects = yield* make13();
   yield* backing.run((clientId, message) => {
     clientIds.add(clientId);
     if (message._tag === "InitialMessage") {
       return succeed5(initialMessage, message.value);
     }
     return writeRequest(clientId, message);
-  }).pipe(tapCause3(logError), onExit2(() => sync3(() => {
+  }).pipe(tapCause3(logError), onExit2(() => sync4(() => {
     fiber3.currentDispatcher.scheduleTask(() => fiber3.interruptUnsafe(fiber3.id), 0);
   })), forkScoped2);
   if (backing.disconnects) {
-    yield* take2(backing.disconnects).pipe(tap4((clientId) => {
+    yield* take2(backing.disconnects).pipe(tap5((clientId) => {
       clientIds.delete(clientId);
       return offer(disconnects, clientId);
     }), forever4, forkScoped2);
@@ -36024,7 +37549,7 @@ var makeProtocolWorkerRunner = /* @__PURE__ */ Protocol2.make(/* @__PURE__ */ fn
     end(_clientId) {
       return void_4;
     },
-    clientIds: sync3(() => clientIds),
+    clientIds: sync4(() => clientIds),
     initialMessage: asSome2(_await(initialMessage)),
     supportsAck: true,
     supportsTransferables: true,
@@ -36041,7 +37566,7 @@ var makeSocketProtocol = /* @__PURE__ */ gen3(function* () {
   const {
     encodeDefectUnsafe
   } = defectCodecs(serialization.codecFor);
-  const disconnects = yield* make12();
+  const disconnects = yield* make13();
   let clientId = 0;
   const clients = /* @__PURE__ */ new Map();
   const clientIds = /* @__PURE__ */ new Set();
@@ -36119,7 +37644,7 @@ var makeSocketProtocol = /* @__PURE__ */ gen3(function* () {
       end(_clientId) {
         return void_4;
       },
-      clientIds: sync3(() => clientIds),
+      clientIds: sync4(() => clientIds),
       initialMessage: succeedNone2,
       supportsAck: true,
       supportsTransferables: false,
@@ -36284,6 +37809,7627 @@ function layerDuplexProtocol(transport, endpoint, serialization = jsonFrameSeria
   );
 }
 
+// src/host/http.ts
+var HostErrorKind = Schema_exports.Literals([
+  "connection",
+  "timeout",
+  "network",
+  "cancelled",
+  "other"
+]);
+var HostError = class extends Schema_exports.TaggedError()("HostError", {
+  kind: HostErrorKind
+}) {
+};
+var HostHeaders = Schema_exports.Record(Schema_exports.String, Schema_exports.String);
+var HostHttpRequest = Schema_exports.Struct({
+  method: Schema_exports.String,
+  url: Schema_exports.String,
+  headers: HostHeaders,
+  body: Schema_exports.NullOr(Schema_exports.String),
+  timeoutMs: Schema_exports.Int
+});
+var HostHttpResponse = Schema_exports.Struct({
+  status: Schema_exports.Int,
+  headers: HostHeaders,
+  body: Schema_exports.String
+});
+var HostDownloadRequest = Schema_exports.Struct({
+  request: HostHttpRequest,
+  destPath: Schema_exports.String
+});
+var HostDownloadEvent = Schema_exports.Union([
+  Schema_exports.TaggedStruct("progress", {
+    bytesReceived: Schema_exports.Int,
+    totalBytes: Schema_exports.NullOr(Schema_exports.Int)
+  }),
+  Schema_exports.TaggedStruct("completed", { path: Schema_exports.String })
+]);
+var HostHttp = class extends Context_exports.Service()("@aonsoku/core/HostHttp") {
+};
+var HostHttpRequestRpc = Rpc_exports.make("Host.httpRequest", {
+  payload: HostHttpRequest,
+  success: HostHttpResponse,
+  error: HostError
+});
+
+// src/host/index.ts
+var HostWebSocketRequest = Schema_exports.Struct({
+  url: Schema_exports.String,
+  headers: HostHeaders
+});
+var HostWebSocketEvent = Schema_exports.Union([
+  Schema_exports.TaggedStruct("open", { connectionId: Schema_exports.String }),
+  Schema_exports.TaggedStruct("message", { payload: Schema_exports.String }),
+  Schema_exports.TaggedStruct("closed", {
+    code: Schema_exports.Int,
+    reason: Schema_exports.String
+  }),
+  Schema_exports.TaggedStruct("error", { kind: HostErrorKind })
+]);
+var WebSocketSend = Schema_exports.Struct({
+  connectionId: Schema_exports.String,
+  payload: Schema_exports.String
+});
+var WebSocketClose = Schema_exports.Struct({
+  connectionId: Schema_exports.String,
+  code: Schema_exports.Int,
+  reason: Schema_exports.String
+});
+var HostWebSocket = class extends Context_exports.Service()("@aonsoku/core/HostWebSocket") {
+};
+var HostSecureStorage = class extends Context_exports.Service()("@aonsoku/core/HostSecureStorage") {
+};
+var SqlValue = Schema_exports.Union([
+  Schema_exports.TaggedStruct("null", {}),
+  Schema_exports.TaggedStruct("int", { value: Schema_exports.Int }),
+  Schema_exports.TaggedStruct("real", { value: Schema_exports.Finite }),
+  Schema_exports.TaggedStruct("text", { value: Schema_exports.String }),
+  Schema_exports.TaggedStruct("blobBase64", { value: Schema_exports.String })
+]);
+var SqlStatement = Schema_exports.Struct({
+  sql: Schema_exports.String,
+  params: Schema_exports.Array(SqlValue)
+});
+var SqlExecuteResult = Schema_exports.Struct({
+  rowsAffected: Schema_exports.Int,
+  lastInsertRowId: Schema_exports.NullOr(Schema_exports.Int)
+});
+var SqlQueryResult = Schema_exports.Struct({
+  columns: Schema_exports.Array(Schema_exports.String),
+  rows: Schema_exports.Array(Schema_exports.Array(SqlValue))
+});
+var HostSql = class extends Context_exports.Service()("@aonsoku/core/HostSql") {
+};
+var HostCoreRpcs = RpcGroup_exports.make(
+  HostHttpRequestRpc,
+  Rpc_exports.make("Host.downloadToFile", {
+    payload: HostDownloadRequest,
+    success: HostDownloadEvent,
+    error: HostError,
+    stream: true
+  }),
+  Rpc_exports.make("Host.wsConnect", {
+    payload: HostWebSocketRequest,
+    success: HostWebSocketEvent,
+    error: HostError,
+    stream: true
+  }),
+  Rpc_exports.make("Host.wsSend", { payload: WebSocketSend, error: HostError }),
+  Rpc_exports.make("Host.wsClose", { payload: WebSocketClose, error: HostError }),
+  Rpc_exports.make("Host.secureGet", {
+    payload: { key: Schema_exports.String },
+    success: Schema_exports.NullOr(Schema_exports.String),
+    error: HostError
+  }),
+  Rpc_exports.make("Host.secureSet", {
+    payload: { key: Schema_exports.String, value: Schema_exports.String },
+    error: HostError
+  }),
+  Rpc_exports.make("Host.secureDelete", {
+    payload: { key: Schema_exports.String },
+    error: HostError
+  }),
+  Rpc_exports.make("Host.sqlExecute", {
+    payload: SqlStatement,
+    success: SqlExecuteResult,
+    error: HostError
+  }),
+  Rpc_exports.make("Host.sqlQuery", {
+    payload: SqlStatement,
+    success: SqlQueryResult,
+    error: HostError
+  }),
+  Rpc_exports.make("Host.sqlTransaction", {
+    payload: { statements: Schema_exports.Array(SqlStatement) },
+    success: Schema_exports.Array(SqlExecuteResult),
+    error: HostError
+  })
+);
+function hostError2(error4) {
+  return error4 instanceof HostError ? error4 : new HostError({ kind: "other" });
+}
+var layerCoreHostBridge = Layer_exports.effectContext(
+  Effect_exports.gen(function* () {
+    const host = yield* RpcClient_exports.make(HostCoreRpcs);
+    return Context_exports.make(HostHttp, {
+      httpRequest: (request4) => Effect_exports.mapError(host["Host.httpRequest"](request4), hostError2),
+      downloadToFile: (request4) => Stream_exports.mapError(host["Host.downloadToFile"](request4), hostError2)
+    }).pipe(
+      Context_exports.add(HostWebSocket, {
+        connect: (request4) => Stream_exports.mapError(host["Host.wsConnect"](request4), hostError2),
+        send: (request4) => Effect_exports.mapError(host["Host.wsSend"](request4), hostError2),
+        close: (request4) => Effect_exports.mapError(host["Host.wsClose"](request4), hostError2)
+      }),
+      Context_exports.add(HostSecureStorage, {
+        get: (key5) => Effect_exports.mapError(host["Host.secureGet"]({ key: key5 }), hostError2),
+        set: (key5, value3) => Effect_exports.mapError(host["Host.secureSet"]({ key: key5, value: value3 }), hostError2),
+        delete: (key5) => Effect_exports.mapError(host["Host.secureDelete"]({ key: key5 }), hostError2)
+      }),
+      Context_exports.add(HostSql, {
+        execute: (statement2) => Effect_exports.mapError(host["Host.sqlExecute"](statement2), hostError2),
+        query: (statement2) => Effect_exports.mapError(host["Host.sqlQuery"](statement2), hostError2),
+        withTransaction: (statements) => Effect_exports.mapError(
+          host["Host.sqlTransaction"]({ statements }),
+          hostError2
+        )
+      })
+    );
+  })
+);
+
+// src/session/account.ts
+var AccountScope = Schema_exports.Struct({
+  primaryServerUrl: Schema_exports.String,
+  username: Schema_exports.String
+});
+function normalizeServerUrl(value3) {
+  const address = value3.trim().split(/[?#]/, 1)[0];
+  const match8 = /^(https?):\/\/(\[[\da-f:.]+\]|[^\s\\/:@[\]]+)(?::(\d{1,5}))?(\/[^\s\\]*)?$/i.exec(
+    address
+  );
+  if (!match8) return null;
+  const [, rawScheme, host, rawPort, path = ""] = match8;
+  const scheme = rawScheme.toLowerCase();
+  const port = rawPort === void 0 ? null : Number(rawPort);
+  if (port !== null && (port < 1 || port > 65535)) return null;
+  const portSuffix = port === null || port === (scheme === "http" ? 80 : 443) ? "" : `:${port}`;
+  return `${scheme}://${host.toLowerCase()}${portSuffix}${path.replace(/\/+$/, "")}`;
+}
+function sameAccount(left, right) {
+  return left.primaryServerUrl === right.primaryServerUrl && left.username === right.username;
+}
+
+// src/subsonic/md5.ts
+var shifts = [
+  [7, 12, 17, 22],
+  [5, 9, 14, 20],
+  [4, 11, 16, 23],
+  [6, 10, 15, 21]
+];
+var constants = Array.from(
+  { length: 64 },
+  (_, index2) => Math.floor(Math.abs(Math.sin(index2 + 1)) * 4294967296)
+);
+function md5(input) {
+  const blockSize = 64;
+  const length2 = Math.ceil((input.length + 9) / blockSize) * blockSize;
+  const bytes2 = new Uint8Array(length2);
+  const message = new DataView(bytes2.buffer);
+  bytes2.set(input);
+  bytes2[input.length] = 128;
+  message.setBigUint64(length2 - 8, BigInt(input.length) * 8n, true);
+  let a = 1732584193;
+  let b = 4023233417;
+  let c = 2562383102;
+  let d = 271733878;
+  for (let offset = 0; offset < length2; offset += blockSize) {
+    let aa = a;
+    let bb = b;
+    let cc = c;
+    let dd = d;
+    for (let i = 0; i < 64; i++) {
+      const round = i >>> 4;
+      let mixed;
+      let word;
+      switch (round) {
+        case 0:
+          mixed = bb & cc | ~bb & dd;
+          word = i;
+          break;
+        case 1:
+          mixed = dd & bb | ~dd & cc;
+          word = (5 * i + 1) % 16;
+          break;
+        case 2:
+          mixed = bb ^ cc ^ dd;
+          word = (3 * i + 5) % 16;
+          break;
+        default:
+          mixed = cc ^ (bb | ~dd);
+          word = 7 * i % 16;
+      }
+      const sum3 = aa + mixed + constants[i] + message.getUint32(offset + word * 4, true);
+      const shift = shifts[round][i % 4];
+      aa = dd;
+      dd = cc;
+      cc = bb;
+      bb = bb + (sum3 << shift | sum3 >>> 32 - shift) | 0;
+    }
+    a = a + aa | 0;
+    b = b + bb | 0;
+    c = c + cc | 0;
+    d = d + dd | 0;
+  }
+  const digest = new Uint8Array(16);
+  const words = new DataView(digest.buffer);
+  [a, b, c, d].forEach((word, index2) => words.setInt32(index2 * 4, word, true));
+  return hex(digest);
+}
+function hex(bytes2) {
+  return Array.from(bytes2, (byte) => byte.toString(16).padStart(2, "0")).join(
+    ""
+  );
+}
+
+// src/subsonic/models.ts
+var SubsonicErrorKind = Schema_exports.Literals([
+  "notSignedIn",
+  "connection",
+  "timeout",
+  "network",
+  "transport",
+  "http",
+  "authentication",
+  "protocol",
+  "server",
+  "invalidResponse",
+  "invalidRequest",
+  "storage"
+]);
+var SubsonicError = class extends Schema_exports.TaggedError()(
+  "SubsonicError",
+  {
+    kind: SubsonicErrorKind,
+    code: Schema_exports.optional(Schema_exports.Int),
+    protocolVersion: Schema_exports.optional(Schema_exports.String)
+  }
+) {
+};
+var AuthType = Schema_exports.Literals(["token", "password"]);
+var SubsonicServerInfo = Schema_exports.Struct({
+  protocolVersion: Schema_exports.String,
+  serverType: Schema_exports.String,
+  openSubsonic: Schema_exports.Boolean
+});
+var Text = Schema_exports.NullOr(Schema_exports.String);
+var Integer = Schema_exports.NullOr(Schema_exports.Int);
+var ID = { id: Schema_exports.String };
+var Artwork = { coverArt: Text };
+var Starred = { starred: Text };
+var SubsonicAlbum = Schema_exports.Struct({
+  ...ID,
+  ...Artwork,
+  ...Starred,
+  name: Schema_exports.String,
+  artist: Schema_exports.String,
+  artistId: Text,
+  songCount: Schema_exports.Int,
+  duration: Schema_exports.Int,
+  year: Integer,
+  genre: Text,
+  playCount: Integer,
+  created: Text,
+  played: Text
+});
+var SubsonicArtist = Schema_exports.Struct({
+  ...ID,
+  ...Artwork,
+  ...Starred,
+  name: Schema_exports.String,
+  albumCount: Schema_exports.Int,
+  artistImageUrl: Text,
+  musicBrainzId: Schema_exports.optional(Text),
+  sortName: Schema_exports.optional(Text)
+});
+var SubsonicSong = Schema_exports.Struct({
+  ...ID,
+  ...Artwork,
+  ...Starred,
+  title: Schema_exports.String,
+  album: Schema_exports.String,
+  albumId: Text,
+  artist: Schema_exports.String,
+  artistId: Text,
+  track: Integer,
+  discNumber: Integer,
+  year: Integer,
+  genre: Text,
+  duration: Schema_exports.Int,
+  bitRate: Integer,
+  size: Integer,
+  contentType: Text,
+  suffix: Text,
+  path: Text,
+  playCount: Integer,
+  created: Text,
+  played: Text,
+  parent: Schema_exports.optional(Text),
+  playedAt: Schema_exports.optional(Integer),
+  bpm: Schema_exports.optional(Integer),
+  comment: Schema_exports.optional(Text),
+  sortName: Schema_exports.optional(Text),
+  mediaType: Schema_exports.optional(Text),
+  musicBrainzId: Schema_exports.optional(Text),
+  genresJson: Schema_exports.optional(Text),
+  replayGainJson: Schema_exports.optional(Text)
+});
+var SubsonicPlaylist = Schema_exports.Struct({
+  ...ID,
+  ...Artwork,
+  ...Starred,
+  name: Schema_exports.String,
+  comment: Text,
+  owner: Text,
+  isPublic: Schema_exports.NullOr(Schema_exports.Boolean),
+  songCount: Schema_exports.Int,
+  duration: Schema_exports.Int,
+  created: Text,
+  changed: Text
+});
+var SubsonicGenre = Schema_exports.Struct({
+  name: Schema_exports.String,
+  songCount: Schema_exports.Int,
+  albumCount: Schema_exports.Int
+});
+var SubsonicAlbumDetail = Schema_exports.Struct({
+  album: SubsonicAlbum,
+  songs: Schema_exports.Array(SubsonicSong)
+});
+var SubsonicArtistDetail = Schema_exports.Struct({
+  artist: SubsonicArtist,
+  albums: Schema_exports.Array(SubsonicAlbum)
+});
+var SubsonicPlaylistDetail = Schema_exports.Struct({
+  playlist: SubsonicPlaylist,
+  songs: Schema_exports.Array(SubsonicSong)
+});
+var SubsonicSearchResult = Schema_exports.Struct({
+  artists: Schema_exports.Array(SubsonicArtist),
+  albums: Schema_exports.Array(SubsonicAlbum),
+  songs: Schema_exports.Array(SubsonicSong)
+});
+var AlbumListOptions = Schema_exports.Struct({
+  type: Schema_exports.Literals([
+    "random",
+    "newest",
+    "frequent",
+    "recent",
+    "starred",
+    "alphabeticalByName",
+    "alphabeticalByArtist",
+    "byYear",
+    "byGenre"
+  ]),
+  size: Schema_exports.optional(Schema_exports.Int),
+  offset: Schema_exports.optional(Schema_exports.Int),
+  fromYear: Schema_exports.optional(Schema_exports.Int),
+  toYear: Schema_exports.optional(Schema_exports.Int),
+  genre: Schema_exports.optional(Schema_exports.String)
+});
+var SearchOptions = Schema_exports.Struct({
+  query: Schema_exports.String,
+  artistCount: Schema_exports.optional(Schema_exports.Int),
+  artistOffset: Schema_exports.optional(Schema_exports.Int),
+  albumCount: Schema_exports.optional(Schema_exports.Int),
+  albumOffset: Schema_exports.optional(Schema_exports.Int),
+  songCount: Schema_exports.optional(Schema_exports.Int),
+  songOffset: Schema_exports.optional(Schema_exports.Int)
+});
+var StarTarget = Schema_exports.Struct({
+  songIds: Schema_exports.optional(Schema_exports.Array(Schema_exports.String)),
+  albumIds: Schema_exports.optional(Schema_exports.Array(Schema_exports.String)),
+  artistIds: Schema_exports.optional(Schema_exports.Array(Schema_exports.String))
+});
+
+// src/subsonic/auth.ts
+var SUBSONIC_SALT = "40n50kuPl4y3r";
+var DEFAULT_PROTOCOL_VERSION = "1.16.0";
+var SubsonicCredentials = Schema_exports.Struct({
+  account: AccountScope,
+  fallbackUrl: Schema_exports.NullOr(Schema_exports.String),
+  activeUrl: Schema_exports.String,
+  authType: AuthType,
+  secret: Schema_exports.String,
+  server: SubsonicServerInfo
+});
+function signingSecret(password, authType) {
+  const encoder6 = new TextEncoder();
+  return authType === "token" ? md5(encoder6.encode(password + SUBSONIC_SALT)) : `enc:${hex(encoder6.encode(password))}`;
+}
+function authParams(username, secret, authType, protocolVersion2 = DEFAULT_PROTOCOL_VERSION) {
+  return {
+    u: username,
+    v: protocolVersion2,
+    c: "Aonsoku",
+    f: "json",
+    ...authType === "token" ? { t: secret, s: SUBSONIC_SALT } : { p: secret }
+  };
+}
+function protocolVersion(value3) {
+  return typeof value3 === "string" && /^\d{1,4}(\.\d{1,4}){1,2}$/.test(value3) ? value3 : void 0;
+}
+function supportsToken(version) {
+  const [major, minor] = version.split(".").map(Number);
+  return major > 1 || major === 1 && minor >= 13;
+}
+
+// src/subsonic/response.ts
+function object(value3) {
+  return typeof value3 === "object" && value3 !== null && !Array.isArray(value3) ? value3 : {};
+}
+function text3(value3) {
+  if (typeof value3 === "string") return value3 || null;
+  if (typeof value3 === "number" && Number.isFinite(value3)) return String(value3);
+  return null;
+}
+function integer2(value3) {
+  const number3 = typeof value3 === "string" && /^-?\d+$/.test(value3) ? Number(value3) : value3;
+  return typeof number3 === "number" && Number.isSafeInteger(number3) ? number3 : null;
+}
+function boolean2(value3) {
+  if (value3 === true || value3 === "true" || value3 === 1 || value3 === "1")
+    return true;
+  if (value3 === false || value3 === "false" || value3 === 0 || value3 === "0")
+    return false;
+  return null;
+}
+function items(value3, read2) {
+  const results2 = [];
+  for (const item of Array.isArray(value3) ? value3 : [value3]) {
+    if (typeof item !== "object" || item === null || Array.isArray(item))
+      continue;
+    const result4 = read2(object(item));
+    if (result4 !== null) results2.push(result4);
+  }
+  return results2;
+}
+function decodeResponse(response) {
+  return Effect_exports.suspend(() => {
+    const status = response.status;
+    if (status === 401 || status === 403) {
+      return Effect_exports.fail(
+        new SubsonicError({ kind: "authentication", code: status })
+      );
+    }
+    let envelope;
+    try {
+      envelope = object(object(JSON.parse(response.body))["subsonic-response"]);
+    } catch {
+      envelope = {};
+    }
+    const code = integer2(object(envelope.error).code) ?? 0;
+    if (envelope.status === "failed" && (code === 40 || code === 41)) {
+      return Effect_exports.fail(
+        new SubsonicError({
+          kind: "authentication",
+          code,
+          protocolVersion: protocolVersion(envelope.version)
+        })
+      );
+    }
+    if (status < 200 || status >= 300) {
+      return Effect_exports.fail(new SubsonicError({ kind: "http", code: status }));
+    }
+    if (envelope.status === "ok") return Effect_exports.succeed(envelope);
+    if (envelope.status !== "failed") {
+      return Effect_exports.fail(new SubsonicError({ kind: "invalidResponse" }));
+    }
+    return Effect_exports.fail(
+      code === 30 ? new SubsonicError({
+        kind: "protocol",
+        code,
+        protocolVersion: protocolVersion(envelope.version)
+      }) : new SubsonicError({ kind: "server", code })
+    );
+  });
+}
+function serverInfo(response) {
+  return {
+    protocolVersion: protocolVersion(response.version) ?? DEFAULT_PROTOCOL_VERSION,
+    serverType: text3(response.type)?.toLowerCase() ?? "subsonic",
+    openSubsonic: boolean2(response.openSubsonic) ?? false
+  };
+}
+function album(value3) {
+  const id2 = text3(value3.id);
+  if (id2 === null) return null;
+  return {
+    id: id2,
+    name: text3(value3.name) ?? "",
+    artist: text3(value3.artist) ?? "",
+    artistId: text3(value3.artistId),
+    coverArt: text3(value3.coverArt),
+    songCount: integer2(value3.songCount) ?? 0,
+    duration: integer2(value3.duration) ?? 0,
+    year: integer2(value3.year),
+    genre: text3(value3.genre),
+    playCount: integer2(value3.playCount),
+    created: text3(value3.created),
+    played: text3(value3.played),
+    starred: text3(value3.starred)
+  };
+}
+function artist(value3) {
+  const id2 = text3(value3.id);
+  if (id2 === null) return null;
+  return {
+    id: id2,
+    name: text3(value3.name) ?? "",
+    coverArt: text3(value3.coverArt),
+    albumCount: integer2(value3.albumCount) ?? 0,
+    artistImageUrl: text3(value3.artistImageUrl),
+    musicBrainzId: text3(value3.musicBrainzId),
+    sortName: text3(value3.sortName),
+    starred: text3(value3.starred)
+  };
+}
+function song(value3) {
+  const id2 = text3(value3.id);
+  if (id2 === null) return null;
+  return {
+    id: id2,
+    title: text3(value3.title) ?? "",
+    album: text3(value3.album) ?? "",
+    albumId: text3(value3.albumId),
+    artist: text3(value3.artist) ?? "",
+    artistId: text3(value3.artistId),
+    track: integer2(value3.track),
+    discNumber: integer2(value3.discNumber),
+    year: integer2(value3.year),
+    genre: text3(value3.genre),
+    coverArt: text3(value3.coverArt),
+    duration: integer2(value3.duration) ?? 0,
+    bitRate: integer2(value3.bitRate),
+    size: integer2(value3.size),
+    contentType: text3(value3.contentType),
+    suffix: text3(value3.suffix),
+    path: text3(value3.path),
+    playCount: integer2(value3.playCount),
+    created: text3(value3.created),
+    played: text3(value3.played),
+    starred: text3(value3.starred),
+    parent: text3(value3.parent),
+    playedAt: integer2(value3.playedAt) ?? timestamp(text3(value3.playedAt) ?? text3(value3.played)),
+    bpm: integer2(value3.bpm),
+    comment: text3(value3.comment),
+    sortName: text3(value3.sortName),
+    mediaType: text3(value3.mediaType),
+    musicBrainzId: text3(value3.musicBrainzId),
+    genresJson: Array.isArray(value3.genres) ? JSON.stringify(value3.genres) : text3(value3.genresJson),
+    replayGainJson: Object.keys(object(value3.replayGain)).length ? JSON.stringify(value3.replayGain) : text3(value3.replayGainJson)
+  };
+}
+function playlist(value3) {
+  const id2 = text3(value3.id);
+  if (id2 === null) return null;
+  return {
+    id: id2,
+    name: text3(value3.name) ?? "",
+    comment: text3(value3.comment),
+    owner: text3(value3.owner),
+    isPublic: boolean2(value3.public),
+    songCount: integer2(value3.songCount) ?? 0,
+    duration: integer2(value3.duration) ?? 0,
+    created: text3(value3.created),
+    changed: text3(value3.changed),
+    starred: text3(value3.starred),
+    coverArt: text3(value3.coverArt)
+  };
+}
+function genre(value3) {
+  const name = text3(value3.value);
+  if (name === null) return null;
+  return {
+    name,
+    songCount: integer2(value3.songCount) ?? 0,
+    albumCount: integer2(value3.albumCount) ?? 0
+  };
+}
+function searchResult(value3) {
+  return {
+    artists: items(value3.artist, artist),
+    albums: items(value3.album, album),
+    songs: items(value3.song, song)
+  };
+}
+function timestamp(value3) {
+  if (!value3) return null;
+  const iso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(value3) ? value3 + "Z" : value3;
+  const parsed = Date.parse(iso);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+// src/subsonic/server-url-fallback.ts
+var REQUEST_TIMEOUT_MS = 3e4;
+var ALTERNATE_AVAILABLE_TIMEOUT_MS = 1e4;
+function canTryAlternate(error4, readOnly2) {
+  if (error4.kind === "connection") return true;
+  if (!readOnly2) return false;
+  return error4.kind === "timeout" || error4.kind === "network" || error4.kind === "http" && (error4.code === 502 || error4.code === 503 || error4.code === 504);
+}
+function serverURLFallback(addresses, readOnly2, request4, stillCurrent = () => true) {
+  const { primaryServerUrl, fallbackUrl, activeUrl } = addresses;
+  const alternate = fallbackUrl && fallbackUrl !== primaryServerUrl ? activeUrl === primaryServerUrl ? fallbackUrl : primaryServerUrl : null;
+  return request4(
+    activeUrl,
+    alternate && readOnly2 ? ALTERNATE_AVAILABLE_TIMEOUT_MS : REQUEST_TIMEOUT_MS
+  ).pipe(
+    Effect_exports.map((value3) => ({ value: value3, activeUrl })),
+    Effect_exports.catch((error4) => {
+      if (!alternate || !canTryAlternate(error4, readOnly2)) {
+        return Effect_exports.fail(error4);
+      }
+      return Effect_exports.suspend(
+        () => stillCurrent() ? Effect_exports.map(request4(alternate, REQUEST_TIMEOUT_MS), (value3) => ({
+          value: value3,
+          activeUrl: alternate
+        })) : Effect_exports.interrupt
+      );
+    })
+  );
+}
+
+// src/subsonic/client.ts
+function queryParams(values2) {
+  return Object.entries(values2).flatMap(
+    ([key5, value3]) => value3 === void 0 ? [] : [[key5, String(value3)]]
+  );
+}
+function request3(http, baseUrl2, endpoint, signed, query, timeoutMs2) {
+  return Effect_exports.try({
+    try: () => {
+      const params2 = [...Object.entries(signed), ...query].map(
+        ([key5, value3]) => `${encodeURIComponent(key5)}=${encodeURIComponent(value3)}`
+      ).join("&");
+      return `${baseUrl2}/rest/${endpoint}.view?${params2}`;
+    },
+    catch: () => new SubsonicError({ kind: "invalidRequest" })
+  }).pipe(
+    Effect_exports.flatMap(
+      (url) => Effect_exports.suspend(
+        () => http.httpRequest({
+          method: "GET",
+          url,
+          headers: { Accept: "application/json" },
+          body: null,
+          timeoutMs: timeoutMs2
+        })
+      ).pipe(
+        Effect_exports.catch(({ kind }) => {
+          if (kind === "cancelled") return Effect_exports.interrupt;
+          return Effect_exports.fail(
+            new SubsonicError({ kind: kind === "other" ? "transport" : kind })
+          );
+        })
+      )
+    ),
+    Effect_exports.flatMap(decodeResponse)
+  );
+}
+function authenticate(http, account, fallbackUrl, password) {
+  return Effect_exports.gen(function* () {
+    const token = signingSecret(password, "token");
+    let legacy;
+    function probe(url, timeoutMs2, authType, version) {
+      const ping = (type, protocol) => {
+        const secret = type === "token" ? token : legacy ??= signingSecret(password, "password");
+        return request3(
+          http,
+          url,
+          "ping",
+          authParams(account.username, secret, type, protocol),
+          [],
+          timeoutMs2
+        ).pipe(
+          Effect_exports.map((response) => ({ response, authType: type, secret }))
+        );
+      };
+      return ping(authType, version).pipe(
+        Effect_exports.catch((error4) => {
+          const advertised = error4.protocolVersion;
+          if (error4.kind !== "protocol" || !advertised || advertised === version) {
+            return Effect_exports.fail(error4);
+          }
+          return ping(
+            supportsToken(advertised) ? authType : "password",
+            advertised
+          );
+        })
+      );
+    }
+    const { value: value3, activeUrl } = yield* serverURLFallback(
+      { ...account, fallbackUrl, activeUrl: account.primaryServerUrl },
+      true,
+      (url, timeoutMs2) => probe(url, timeoutMs2, "token", DEFAULT_PROTOCOL_VERSION).pipe(
+        Effect_exports.catch(
+          (error4) => error4.kind === "authentication" ? probe(
+            url,
+            timeoutMs2,
+            "password",
+            error4.protocolVersion ?? DEFAULT_PROTOCOL_VERSION
+          ).pipe(
+            Effect_exports.mapError(
+              (legacyError) => legacyError.kind === "authentication" || legacyError.kind === "server" ? legacyError : error4
+            )
+          ) : Effect_exports.fail(error4)
+        ),
+        Effect_exports.flatMap((result4) => {
+          const version = serverInfo(result4.response).protocolVersion;
+          return result4.authType === "token" && !supportsToken(version) ? probe(url, timeoutMs2, "password", version) : Effect_exports.succeed(result4);
+        })
+      )
+    );
+    return {
+      account,
+      fallbackUrl,
+      activeUrl,
+      authType: value3.authType,
+      secret: value3.secret,
+      server: serverInfo(value3.response)
+    };
+  });
+}
+
+// src/subsonic/subsonic-service.ts
+function makeSubsonicService(routing2) {
+  return Effect_exports.gen(function* () {
+    const http = yield* HostHttp;
+    function send(endpoint, query = [], readOnly2 = true) {
+      return Effect_exports.gen(function* () {
+        const credentials = routing2.credentials();
+        const { account, activeUrl, fallbackUrl, authType, secret, server } = credentials;
+        const signed = authParams(
+          account.username,
+          secret,
+          authType,
+          server.protocolVersion
+        );
+        const result4 = yield* serverURLFallback(
+          { ...account, fallbackUrl, activeUrl },
+          readOnly2,
+          (url, timeoutMs2) => request3(http, url, endpoint, signed, query, timeoutMs2),
+          () => routing2.credentials() === credentials
+        );
+        if (result4.activeUrl !== activeUrl) {
+          yield* routing2.activate(result4.activeUrl, credentials);
+        }
+        return result4.value;
+      });
+    }
+    function annotate4(endpoint, target) {
+      const query = [
+        ...(target.songIds ?? []).map((id2) => ["id", id2]),
+        ...(target.albumIds ?? []).map((id2) => ["albumId", id2]),
+        ...(target.artistIds ?? []).map((id2) => ["artistId", id2])
+      ];
+      return query.length ? Effect_exports.asVoid(send(endpoint, query, false)) : Effect_exports.void;
+    }
+    function playlistDetail(payload) {
+      const summary = playlist(payload);
+      return summary ? { playlist: summary, songs: items(payload.entry, song) } : null;
+    }
+    function readContainer(response, key5, read2) {
+      const payload = response[key5];
+      return payload && typeof payload === "object" && !Array.isArray(payload) ? Effect_exports.succeed(read2(object(payload))) : Effect_exports.fail(new SubsonicError({ kind: "invalidResponse" }));
+    }
+    return {
+      getAccount: () => routing2.credentials().account,
+      getServerInfo: () => routing2.credentials().server,
+      ping: () => Effect_exports.map(send("ping"), serverInfo),
+      getStarred2: () => Effect_exports.flatMap(
+        send("getStarred2"),
+        (response) => readContainer(response, "starred2", searchResult)
+      ),
+      getAlbums: ({
+        type,
+        size: size9 = 10,
+        offset = 0,
+        fromYear,
+        toYear,
+        genre: genre2
+      }) => Effect_exports.flatMap(
+        send(
+          "getAlbumList2",
+          queryParams({
+            type,
+            size: size9,
+            offset,
+            fromYear: type === "byYear" ? fromYear : void 0,
+            toYear: type === "byYear" ? toYear : void 0,
+            genre: type === "byGenre" ? genre2 : void 0
+          })
+        ),
+        (response) => readContainer(
+          response,
+          "albumList2",
+          (list2) => items(list2.album, album)
+        )
+      ),
+      getAlbum: (id2) => Effect_exports.flatMap(send("getAlbum", [["id", id2]]), (response) => {
+        const payload = object(response.album);
+        const summary = album(payload);
+        return summary ? Effect_exports.succeed({
+          album: summary,
+          songs: items(payload.song, song)
+        }) : Effect_exports.fail(new SubsonicError({ kind: "invalidResponse" }));
+      }),
+      getArtists: () => Effect_exports.flatMap(
+        send("getArtists"),
+        (response) => readContainer(
+          response,
+          "artists",
+          (artists) => items(artists.index, (index2) => items(index2.artist, artist)).flat()
+        )
+      ),
+      getArtist: (id2) => Effect_exports.flatMap(send("getArtist", [["id", id2]]), (response) => {
+        const payload = object(response.artist);
+        const summary = artist(payload);
+        return summary ? Effect_exports.succeed({
+          artist: summary,
+          albums: items(payload.album, album)
+        }) : Effect_exports.fail(new SubsonicError({ kind: "invalidResponse" }));
+      }),
+      getPlaylists: () => Effect_exports.flatMap(
+        send("getPlaylists"),
+        (response) => readContainer(
+          response,
+          "playlists",
+          (playlists) => items(playlists.playlist, playlist)
+        )
+      ),
+      getPlaylist: (id2) => Effect_exports.flatMap(send("getPlaylist", [["id", id2]]), (response) => {
+        const detail = playlistDetail(object(response.playlist));
+        return detail && detail.playlist.id === id2 ? Effect_exports.succeed(detail) : Effect_exports.fail(new SubsonicError({ kind: "invalidResponse" }));
+      }),
+      createPlaylist: (name, songIds2) => Effect_exports.map(
+        send(
+          "createPlaylist",
+          [["name", name], ...songIds2.map((id2) => ["songId", id2])],
+          false
+        ),
+        (response) => playlistDetail(object(response.playlist))
+      ),
+      updatePlaylist: (id2, changes3) => {
+        const query = [
+          ...queryParams({
+            name: changes3.name,
+            comment: changes3.comment,
+            public: changes3.isPublic
+          }),
+          ...(changes3.songIdsToAdd ?? []).map(
+            (id3) => ["songIdToAdd", id3]
+          ),
+          ...(changes3.songIndexesToRemove ?? []).map(
+            (index2) => ["songIndexToRemove", String(index2)]
+          )
+        ];
+        return query.length ? Effect_exports.asVoid(
+          send("updatePlaylist", [["playlistId", id2], ...query], false)
+        ) : Effect_exports.void;
+      },
+      deletePlaylist: (id2) => Effect_exports.asVoid(send("deletePlaylist", [["id", id2]], false)),
+      getGenres: () => Effect_exports.flatMap(
+        send("getGenres"),
+        (response) => readContainer(
+          response,
+          "genres",
+          (genres) => items(genres.genre, genre)
+        )
+      ),
+      search3: (options) => Effect_exports.flatMap(
+        send("search3", queryParams(options)),
+        (response) => readContainer(response, "searchResult3", searchResult)
+      ),
+      star: (target) => annotate4("star", target),
+      unstar: (target) => annotate4("unstar", target),
+      scrobble: (songId, submission, timeMs) => Effect_exports.asVoid(
+        send(
+          "scrobble",
+          queryParams({ id: songId, submission, time: timeMs }),
+          false
+        )
+      )
+    };
+  });
+}
+var SubsonicService = class _SubsonicService extends Context_exports.Service()("@aonsoku/core/SubsonicService") {
+  static layer(routing2) {
+    return Layer_exports.effect(_SubsonicService, makeSubsonicService(routing2));
+  }
+};
+
+// src/session/models.ts
+var PENDING_ACCOUNT_SWITCH_KEY = "session.pending-account-switch.v1";
+var PendingAccountSwitch = Schema_exports.Struct({
+  reason: Schema_exports.Literals(["differentServer", "differentAccount"]),
+  previousOwner: AccountScope,
+  nextAccount: AccountScope
+});
+var SessionAccount = Schema_exports.Struct({
+  account: AccountScope,
+  fallbackUrl: Schema_exports.NullOr(Schema_exports.String),
+  activeUrl: Schema_exports.String,
+  authType: AuthType,
+  server: SubsonicServerInfo
+});
+var SessionState = Schema_exports.Union([
+  Schema_exports.TaggedStruct("signedOut", {}),
+  Schema_exports.TaggedStruct("signedIn", { session: SessionAccount }),
+  Schema_exports.TaggedStruct("pendingSwitch", {
+    pendingAccountSwitch: PendingAccountSwitch
+  })
+]);
+var SignInInput = Schema_exports.Struct({
+  ...AccountScope.fields,
+  fallbackUrl: Schema_exports.optional(Schema_exports.NullOr(Schema_exports.String)),
+  password: Schema_exports.String
+});
+var AccountSwitchDecision = Schema_exports.Literals([
+  "keep",
+  "erase",
+  "cancel"
+]);
+var SessionError = class extends Schema_exports.TaggedError()(
+  "SessionError",
+  {
+    kind: Schema_exports.Literals([
+      "invalidAccount",
+      "invalidServerUrl",
+      "storage",
+      "libraryBelongsToAnotherAccount",
+      "accountDataEraseFailed",
+      "decisionPending",
+      "notSignedIn"
+    ])
+  }
+) {
+};
+
+// src/session/session-scope.ts
+var SESSION_STORAGE_KEY = "session.state.v1";
+var StoredSession = Schema_exports.Union([
+  Schema_exports.TaggedStruct("signedOut", { owner: Schema_exports.NullOr(AccountScope) }),
+  Schema_exports.TaggedStruct("signedIn", { credentials: SubsonicCredentials }),
+  Schema_exports.TaggedStruct("pendingSwitch", {
+    owner: AccountScope,
+    credentials: SubsonicCredentials
+  })
+]);
+var decodeStored = Schema_exports.decodeUnknownSync(StoredSession);
+var signedOut = { _tag: "signedOut" };
+function pendingSwitch(record3) {
+  const nextAccount = record3.credentials.account;
+  return {
+    reason: record3.owner.username === nextAccount.username ? "differentServer" : "differentAccount",
+    previousOwner: record3.owner,
+    nextAccount
+  };
+}
+function publicState(record3) {
+  switch (record3._tag) {
+    case "signedOut":
+      return signedOut;
+    case "pendingSwitch":
+      return {
+        _tag: "pendingSwitch",
+        pendingAccountSwitch: pendingSwitch(record3)
+      };
+    case "signedIn": {
+      const { account, fallbackUrl, activeUrl, authType, server } = record3.credentials;
+      return {
+        _tag: "signedIn",
+        session: { account, fallbackUrl, activeUrl, authType, server }
+      };
+    }
+  }
+}
+function parseFallback(value3, primary) {
+  if (!value3?.trim()) return Effect_exports.succeed(null);
+  const url = normalizeServerUrl(value3);
+  return url === null ? Effect_exports.fail(new SessionError({ kind: "invalidServerUrl" })) : Effect_exports.succeed(url === primary ? null : url);
+}
+function runInScope(scope3, effect2) {
+  return Effect_exports.uninterruptibleMask(
+    (restore) => Effect_exports.gen(function* () {
+      const fiber3 = yield* Effect_exports.forkIn(effect2, scope3);
+      return yield* restore(Fiber_exports.join(fiber3)).pipe(
+        Effect_exports.onInterrupt(() => Fiber_exports.interrupt(fiber3))
+      );
+    })
+  );
+}
+function makeSessionScope(options) {
+  return Effect_exports.gen(function* () {
+    const http = yield* HostHttp;
+    const secureStorage = yield* HostSecureStorage;
+    const semaphore = yield* Semaphore_exports.make(1);
+    const locked = (effect2) => semaphore.withPermit(Effect_exports.uninterruptible(effect2));
+    function storage2(effect2) {
+      return Effect_exports.mapError(
+        effect2,
+        () => new SessionError({ kind: "storage" })
+      );
+    }
+    const saved = yield* storage2(secureStorage.get(SESSION_STORAGE_KEY));
+    let record3 = saved === null ? { ...signedOut, owner: null } : yield* Effect_exports.try({
+      try: () => decodeStored(JSON.parse(saved)),
+      catch: () => new SessionError({ kind: "storage" })
+    });
+    const state = yield* SubscriptionRef_exports.make(publicState(record3));
+    let active;
+    let attempt2;
+    function persist(next2) {
+      return storage2(
+        secureStorage.set(SESSION_STORAGE_KEY, JSON.stringify(next2))
+      );
+    }
+    function publish2(next2) {
+      return Effect_exports.gen(function* () {
+        record3 = next2;
+        if (next2._tag !== "signedOut" || SubscriptionRef_exports.getUnsafe(state)._tag !== "signedOut") {
+          yield* SubscriptionRef_exports.set(state, publicState(next2));
+        }
+        return SubscriptionRef_exports.getUnsafe(state);
+      });
+    }
+    function closeScope(scope3) {
+      return scope3 ? Scope_exports.close(scope3, Exit_exports.void) : Effect_exports.void;
+    }
+    function closeSessions() {
+      return Effect_exports.gen(function* () {
+        const running = active?.scope;
+        const signingIn = attempt2;
+        active = void 0;
+        attempt2 = void 0;
+        yield* closeScope(running);
+        yield* closeScope(signingIn);
+      });
+    }
+    function stopSession() {
+      return Effect_exports.gen(function* () {
+        const owner = record3._tag === "signedIn" ? record3.credentials.account : record3.owner;
+        const next2 = { ...signedOut, owner };
+        yield* closeSessions();
+        yield* publish2(next2);
+        yield* persist(next2);
+        yield* storage2(secureStorage.delete(PENDING_ACCOUNT_SWITCH_KEY));
+        return owner;
+      });
+    }
+    function setActiveCredentials(current, credentials) {
+      return Effect_exports.gen(function* () {
+        const next2 = { _tag: "signedIn", credentials };
+        yield* persist(next2);
+        current.credentials = credentials;
+        return yield* publish2(next2);
+      });
+    }
+    function startSession(credentials, restore = false) {
+      return Effect_exports.gen(function* () {
+        const scope3 = yield* Scope_exports.make("parallel");
+        return yield* Effect_exports.gen(function* () {
+          const routing2 = {
+            credentials: () => current.credentials,
+            activate: (url, original) => locked(
+              Effect_exports.gen(function* () {
+                if (active !== current || current.credentials !== original)
+                  return;
+                yield* setActiveCredentials(current, {
+                  ...original,
+                  activeUrl: url
+                });
+              })
+            ).pipe(
+              Effect_exports.mapError(() => new SubsonicError({ kind: "storage" }))
+            )
+          };
+          const context3 = yield* Layer_exports.buildWithScope(
+            SubsonicService.layer(routing2),
+            scope3
+          ).pipe(Effect_exports.provideService(HostHttp, http));
+          const current = {
+            scope: scope3,
+            service: Context_exports.get(context3, SubsonicService),
+            credentials
+          };
+          if (!restore) yield* persist({ _tag: "signedIn", credentials });
+          active = current;
+          return yield* publish2({ _tag: "signedIn", credentials });
+        }).pipe(
+          Effect_exports.onExit(
+            (exit3) => Exit_exports.isFailure(exit3) ? closeScope(scope3) : Effect_exports.void
+          )
+        );
+      });
+    }
+    yield* Effect_exports.addFinalizer(() => locked(closeSessions()));
+    if (record3._tag === "signedIn")
+      yield* startSession(record3.credentials, true);
+    return {
+      getState: SubscriptionRef_exports.get(state),
+      watchState: SubscriptionRef_exports.changes(state),
+      signIn: (input) => Effect_exports.gen(function* () {
+        const username = input.username.trim();
+        if (!username)
+          return yield* new SessionError({ kind: "invalidAccount" });
+        const primaryServerUrl = normalizeServerUrl(input.primaryServerUrl);
+        if (!primaryServerUrl)
+          return yield* new SessionError({ kind: "invalidServerUrl" });
+        const account = { primaryServerUrl, username };
+        const fallbackUrl = yield* parseFallback(
+          input.fallbackUrl,
+          primaryServerUrl
+        );
+        return yield* Effect_exports.acquireUseRelease(
+          locked(
+            Effect_exports.gen(function* () {
+              yield* stopSession();
+              attempt2 = yield* Scope_exports.make();
+              return attempt2;
+            })
+          ),
+          (scope3) => runInScope(
+            scope3,
+            authenticate(http, account, fallbackUrl, input.password)
+          ).pipe(
+            Effect_exports.flatMap(
+              (credentials) => locked(
+                Effect_exports.gen(function* () {
+                  if (attempt2 !== scope3) return yield* Effect_exports.interrupt;
+                  if (record3._tag !== "signedOut")
+                    return yield* Effect_exports.interrupt;
+                  const owner = record3.owner;
+                  if (!owner || sameAccount(owner, account))
+                    return yield* startSession(credentials);
+                  const next2 = {
+                    _tag: "pendingSwitch",
+                    owner,
+                    credentials
+                  };
+                  yield* storage2(
+                    secureStorage.set(
+                      PENDING_ACCOUNT_SWITCH_KEY,
+                      JSON.stringify(pendingSwitch(next2))
+                    )
+                  );
+                  yield* persist(next2);
+                  return yield* publish2(next2);
+                })
+              )
+            )
+          ),
+          (scope3) => locked(
+            Effect_exports.gen(function* () {
+              if (attempt2 !== scope3) return;
+              attempt2 = void 0;
+              yield* closeScope(scope3);
+            })
+          )
+        );
+      }),
+      resolveAccountSwitch: (decision) => locked(
+        Effect_exports.gen(function* () {
+          if (record3._tag !== "pendingSwitch")
+            return yield* SubscriptionRef_exports.get(state);
+          if (decision === "cancel") {
+            yield* stopSession();
+            return signedOut;
+          }
+          if (decision === "keep" && pendingSwitch(record3).reason === "differentAccount") {
+            return yield* new SessionError({
+              kind: "libraryBelongsToAnotherAccount"
+            });
+          }
+          yield* closeSessions();
+          if (decision === "erase")
+            yield* options.eraseAccountData(record3.owner);
+          yield* storage2(secureStorage.delete(PENDING_ACCOUNT_SWITCH_KEY));
+          return yield* startSession(record3.credentials);
+        })
+      ),
+      updateFallbackUrl: (value3) => locked(
+        Effect_exports.gen(function* () {
+          if (record3._tag === "pendingSwitch") {
+            return yield* new SessionError({ kind: "decisionPending" });
+          }
+          if (!active)
+            return yield* new SessionError({ kind: "notSignedIn" });
+          const previous = active.credentials;
+          const primary = previous.account.primaryServerUrl;
+          const fallbackUrl = yield* parseFallback(value3, primary);
+          if (previous.fallbackUrl === fallbackUrl)
+            return yield* SubscriptionRef_exports.get(state);
+          return yield* setActiveCredentials(active, {
+            ...previous,
+            fallbackUrl,
+            activeUrl: previous.activeUrl === fallbackUrl ? fallbackUrl : primary
+          });
+        })
+      ),
+      signOut: () => Effect_exports.asVoid(locked(stopSession())),
+      withAccount: (use2) => Effect_exports.suspend(() => {
+        const session = active;
+        return session ? runInScope(session.scope, use2(session.credentials, session.scope)) : Effect_exports.fail(new SessionError({ kind: "notSignedIn" }));
+      }),
+      run: (effect2) => Effect_exports.suspend(
+        () => {
+          const session = active;
+          return session ? runInScope(
+            session.scope,
+            Effect_exports.provideService(
+              effect2,
+              SubsonicService,
+              session.service
+            )
+          ) : Effect_exports.fail(new SubsonicError({ kind: "notSignedIn" }));
+        }
+      )
+    };
+  });
+}
+var SessionScope = class _SessionScope extends Context_exports.Service()("@aonsoku/core/SessionScope") {
+  static layer(options) {
+    return Layer_exports.effect(_SessionScope, makeSessionScope(options));
+  }
+};
+
+// src/coordination/models.ts
+var COORDINATION_PROTOCOL_VERSION = 1;
+var CoordinationCapability = {
+  NONE: 0,
+  HISTORY: 1 << 0,
+  OBSERVE: 1 << 1,
+  CONTROL: 1 << 2,
+  HANDOFF: 1 << 3
+};
+var CoordinationRepeatMode = Schema_exports.Literals(["off", "one", "all"]);
+var HandoffPhase = Schema_exports.Literals([
+  "prepare",
+  "prepare_relinquish",
+  "relinquish",
+  "commit",
+  "committed",
+  "failed"
+]);
+var PlaybackSnapshot = Schema_exports.Struct({
+  sessionId: Schema_exports.String,
+  logicalPlaybackSessionId: Schema_exports.String,
+  mediaKind: Schema_exports.Literal("song"),
+  songId: Schema_exports.String,
+  progressSeconds: Schema_exports.Finite,
+  durationSeconds: Schema_exports.Finite,
+  isPlaying: Schema_exports.Boolean,
+  sampledAt: Schema_exports.Finite,
+  contextQueue: Schema_exports.Array(Schema_exports.String),
+  contextIndex: Schema_exports.NullOr(Schema_exports.Int),
+  sourceId: Schema_exports.NullOr(Schema_exports.String),
+  sourceName: Schema_exports.NullOr(Schema_exports.String),
+  userQueue: Schema_exports.Array(Schema_exports.String),
+  inUserQueue: Schema_exports.Boolean,
+  restorePrevious: Schema_exports.Array(Schema_exports.String),
+  shuffle: Schema_exports.Boolean,
+  repeat: CoordinationRepeatMode,
+  volume: Schema_exports.NullOr(Schema_exports.Finite),
+  accumulatedPlaySeconds: Schema_exports.Finite,
+  historyWritten: Schema_exports.Boolean,
+  nowPlayingSent: Schema_exports.Boolean,
+  scrobbleSent: Schema_exports.Boolean
+});
+var collectionOptions = {
+  index: Schema_exports.optional(Schema_exports.Int),
+  shuffle: Schema_exports.optional(Schema_exports.Boolean)
+};
+var songIds = Schema_exports.Array(Schema_exports.String);
+var RemoteCommand = Schema_exports.Union([
+  Schema_exports.TaggedStruct("play", {}),
+  Schema_exports.TaggedStruct("pause", {}),
+  Schema_exports.TaggedStruct("togglePlayPause", {}),
+  Schema_exports.TaggedStruct("previous", {}),
+  Schema_exports.TaggedStruct("next", {}),
+  Schema_exports.TaggedStruct("seek", { seconds: Schema_exports.Finite }),
+  Schema_exports.TaggedStruct("setVolume", { volume: Schema_exports.Finite }),
+  Schema_exports.TaggedStruct("setShuffle", { enabled: Schema_exports.Boolean }),
+  Schema_exports.TaggedStruct("setRepeat", { mode: CoordinationRepeatMode }),
+  Schema_exports.TaggedStruct("toggleLike", {}),
+  Schema_exports.TaggedStruct("playSong", { songId: Schema_exports.String }),
+  Schema_exports.TaggedStruct("playAlbum", {
+    albumId: Schema_exports.String,
+    ...collectionOptions
+  }),
+  Schema_exports.TaggedStruct("playPlaylist", {
+    playlistId: Schema_exports.String,
+    ...collectionOptions
+  }),
+  Schema_exports.TaggedStruct("addToQueueNext", { songIds }),
+  Schema_exports.TaggedStruct("addToQueueLast", { songIds }),
+  Schema_exports.TaggedStruct("removeFromQueue", { songIds }),
+  Schema_exports.TaggedStruct("reorderQueue", { from: Schema_exports.Int, to: Schema_exports.Int }),
+  Schema_exports.TaggedStruct("clearQueue", {}),
+  Schema_exports.TaggedStruct("playAtIndex", { songIds, index: Schema_exports.Int })
+]);
+function snakeCase(value3) {
+  return value3.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+}
+function camelCase(value3) {
+  return value3.replace(
+    /_([a-z])/g,
+    (_, letter) => letter.toUpperCase()
+  );
+}
+function encodeRemoteCommand({ _tag, ...fields }) {
+  return {
+    ...Object.fromEntries(
+      Object.entries(fields).map(([name, value3]) => [snakeCase(name), value3])
+    ),
+    type: snakeCase(_tag)
+  };
+}
+var decodeCommand = Schema_exports.decodeUnknownOption(RemoteCommand);
+function decodeRemoteCommand(wire) {
+  if (!wire || typeof wire !== "object" || !("type" in wire)) return;
+  const { type, ...fields } = wire;
+  if (typeof type !== "string" || !/^[a-z]+(?:_[a-z]+)*$/.test(type)) return;
+  return Option_exports.getOrUndefined(
+    decodeCommand({
+      ...Object.fromEntries(
+        Object.entries(fields).filter(
+          ([name, value3]) => /^[a-z]+(?:_[a-z]+)*$/.test(name) && // Rust serializes absent collection options as null.
+          !(value3 === null && (name === "index" || name === "shuffle") && (type === "play_album" || type === "play_playlist"))
+        ).map(([name, value3]) => [camelCase(name), value3])
+      ),
+      _tag: camelCase(type)
+    })
+  );
+}
+var CoordinationDevice = Schema_exports.Struct({
+  id: Schema_exports.String,
+  name: Schema_exports.String,
+  platform: Schema_exports.String,
+  clientVersion: Schema_exports.NullOr(Schema_exports.String),
+  capabilities: Schema_exports.Int,
+  createdAt: Schema_exports.String,
+  lastOnlineAt: Schema_exports.NullOr(Schema_exports.String),
+  revokedAt: Schema_exports.NullOr(Schema_exports.String),
+  historySyncCursor: Schema_exports.Int,
+  legacyHistoryImported: Schema_exports.Boolean,
+  isControlling: Schema_exports.optional(Schema_exports.Boolean)
+});
+var CoordinationProjection = Schema_exports.Struct({
+  deviceId: Schema_exports.String,
+  sessionId: Schema_exports.String,
+  generation: Schema_exports.Int,
+  snapshotRevision: Schema_exports.Int,
+  snapshot: PlaybackSnapshot,
+  isOnline: Schema_exports.Boolean,
+  lastConfirmedAt: Schema_exports.Finite
+});
+var CoordinationConnectionState = Schema_exports.Literals([
+  "disconnected",
+  "connecting",
+  "authenticating",
+  "connected",
+  "reconnecting",
+  "error"
+]);
+var CoordinationErrorCode = Schema_exports.Literals([
+  "authentication_failed",
+  "device_revoked",
+  "target_offline",
+  "unsupported_media",
+  "snapshot_expired",
+  "stale_epoch",
+  "handoff_conflict",
+  "source_changed",
+  "source_pause_timeout",
+  "payload_too_large",
+  "protocol_incompatible",
+  "rate_limited",
+  "bad_message",
+  "not_found",
+  "forbidden",
+  "internal",
+  "challenge_expired",
+  "ticket_expired",
+  "invalid_identity",
+  "ssrf_blocked",
+  "verification_failed",
+  "not_ready",
+  "not_connected",
+  "not_signed_in",
+  "timeout",
+  "storage",
+  "transport"
+]);
+var CoordinationError = class extends Schema_exports.TaggedError()(
+  "CoordinationError",
+  { code: CoordinationErrorCode }
+) {
+};
+var CoordinationState = Schema_exports.Struct({
+  connectionState: CoordinationConnectionState,
+  deviceId: Schema_exports.NullOr(Schema_exports.String),
+  accountId: Schema_exports.NullOr(Schema_exports.String),
+  devices: Schema_exports.Array(CoordinationDevice),
+  deviceSnapshots: Schema_exports.Record(Schema_exports.String, CoordinationProjection),
+  localSnapshot: Schema_exports.NullOr(PlaybackSnapshot),
+  generation: Schema_exports.Int,
+  snapshotRevision: Schema_exports.Int,
+  handoffPhase: Schema_exports.NullOr(HandoffPhase),
+  lastError: Schema_exports.NullOr(CoordinationErrorCode)
+});
+var CoordinationEvent = Schema_exports.Union([
+  Schema_exports.TaggedStruct("remoteCommand", {
+    messageId: Schema_exports.String,
+    command: RemoteCommand,
+    sourceDeviceId: Schema_exports.NullOr(Schema_exports.String)
+  }),
+  Schema_exports.TaggedStruct("sessionSuperseded", {
+    supersededGeneration: Schema_exports.Int,
+    transferredToDevice: Schema_exports.NullOr(Schema_exports.String)
+  }),
+  Schema_exports.TaggedStruct("handoffPrepared", {
+    transactionId: Schema_exports.String,
+    role: Schema_exports.Literals(["source", "target"]),
+    snapshot: PlaybackSnapshot,
+    deadline: Schema_exports.Finite
+  }),
+  Schema_exports.TaggedStruct("handoffCommitted", {
+    transactionId: Schema_exports.String,
+    newGeneration: Schema_exports.Int,
+    snapshot: PlaybackSnapshot
+  }),
+  Schema_exports.TaggedStruct("handoffFailed", {
+    transactionId: Schema_exports.NullOr(Schema_exports.String),
+    code: CoordinationErrorCode,
+    rollbackSnapshot: Schema_exports.NullOr(PlaybackSnapshot)
+  }),
+  Schema_exports.TaggedStruct("deviceRevoked", {
+    deviceId: Schema_exports.NullOr(Schema_exports.String)
+  })
+]);
+
+// src/coordination/coordination-service.ts
+var CoordinationConnectInput = Schema_exports.Struct({
+  serverUrl: Schema_exports.String,
+  deviceName: Schema_exports.String,
+  platform: Schema_exports.String,
+  clientVersion: Schema_exports.optional(Schema_exports.String),
+  capabilities: Schema_exports.optional(Schema_exports.Int)
+});
+var defaultCapabilities = CoordinationCapability.HISTORY | CoordinationCapability.OBSERVE | CoordinationCapability.CONTROL | CoordinationCapability.HANDOFF;
+var snapshotInterval = 1e3;
+var handoffTimeout = 15e3;
+var backoff = Schedule_exports.exponential("1 second").pipe(
+  Schedule_exports.modifyDelay(
+    ({ duration: duration2 }) => Effect_exports.succeed(Duration_exports.min(duration2, Duration_exports.seconds(30)))
+  )
+);
+var TokenPair = Schema_exports.Struct({
+  accessToken: Schema_exports.String,
+  refreshToken: Schema_exports.String,
+  expiresIn: Schema_exports.Int
+});
+var RegisterResponse = Schema_exports.Struct({
+  ...TokenPair.fields,
+  deviceId: Schema_exports.String,
+  accountId: Schema_exports.String
+});
+var Registration = Schema_exports.Struct({
+  deviceId: Schema_exports.String,
+  accountId: Schema_exports.String,
+  accessToken: Schema_exports.String,
+  refreshToken: Schema_exports.String,
+  expiresAt: Schema_exports.Finite
+});
+var Challenge = Schema_exports.Struct({ challengeId: Schema_exports.String });
+var Ticket = Schema_exports.Struct({ ticket: Schema_exports.String });
+var ErrorResponse = Schema_exports.Struct({ code: CoordinationErrorCode });
+var optionalId = Schema_exports.optional(Schema_exports.NullOr(Schema_exports.String));
+var routing = {
+  version: Schema_exports.Int,
+  messageId: Schema_exports.String,
+  sourceDeviceId: optionalId,
+  sessionId: optionalId,
+  seq: Schema_exports.optional(Schema_exports.NullOr(Schema_exports.Int)),
+  serverTime: Schema_exports.optional(Schema_exports.NullOr(Schema_exports.Int))
+};
+var Candidate = Schema_exports.Struct({
+  ...routing,
+  type: Schema_exports.Literal("handoff_candidate"),
+  transactionId: Schema_exports.String,
+  snapshot: PlaybackSnapshot,
+  generation: Schema_exports.Int,
+  snapshotRevision: Schema_exports.Int,
+  deadline: Schema_exports.Int
+});
+var Message = Schema_exports.Union([
+  Schema_exports.Struct({
+    ...routing,
+    type: Schema_exports.Literal("welcome"),
+    serverProtocolVersion: Schema_exports.Int,
+    deviceId: Schema_exports.String
+  }),
+  Schema_exports.Struct({
+    ...routing,
+    type: Schema_exports.Literal("devices_changed"),
+    devices: Schema_exports.Array(CoordinationDevice)
+  }),
+  Schema_exports.Struct({
+    ...routing,
+    ...CoordinationProjection.fields,
+    type: Schema_exports.Literal("snapshot_projection")
+  }),
+  Schema_exports.Struct({
+    ...routing,
+    type: Schema_exports.Literal("command"),
+    expectedGeneration: Schema_exports.Int,
+    command: Schema_exports.Unknown
+  }),
+  Schema_exports.Struct({
+    ...routing,
+    type: Schema_exports.Literal("command_ack"),
+    result: Schema_exports.Struct({
+      status: Schema_exports.Literals(["ok", "error"]),
+      code: Schema_exports.optional(Schema_exports.String)
+    })
+  }),
+  Schema_exports.Struct({
+    ...routing,
+    type: Schema_exports.Literal("session_superseded"),
+    supersededGeneration: Schema_exports.Int,
+    transferredToDevice: optionalId
+  }),
+  Candidate,
+  Schema_exports.Struct({
+    ...routing,
+    type: Schema_exports.Literal("prepare_relinquish"),
+    transactionId: Schema_exports.String,
+    expectedGeneration: Schema_exports.optional(Schema_exports.NullOr(Schema_exports.Int)),
+    expectedSnapshotRevision: Schema_exports.Int,
+    deadline: Schema_exports.Int
+  }),
+  Schema_exports.Struct({
+    ...routing,
+    type: Schema_exports.Literal("handoff_committed"),
+    transactionId: Schema_exports.String,
+    newGeneration: Schema_exports.Int,
+    snapshot: PlaybackSnapshot
+  }),
+  Schema_exports.Struct({
+    ...routing,
+    type: Schema_exports.Literal("handoff_failed"),
+    transactionId: Schema_exports.String,
+    code: CoordinationErrorCode
+  }),
+  Schema_exports.Struct({
+    ...routing,
+    type: Schema_exports.Literal("error"),
+    code: CoordinationErrorCode
+  })
+]);
+var initialState = {
+  connectionState: "disconnected",
+  deviceId: null,
+  accountId: null,
+  devices: [],
+  deviceSnapshots: {},
+  localSnapshot: null,
+  generation: 1,
+  snapshotRevision: 0,
+  handoffPhase: null,
+  lastError: null
+};
+function decode5(schema2, body) {
+  return Option_exports.getOrUndefined(
+    Schema_exports.decodeUnknownOption(Schema_exports.fromJsonString(schema2))(body)
+  );
+}
+function failure(code) {
+  return new CoordinationError({ code });
+}
+function storageResult(effect2) {
+  return Effect_exports.mapError(effect2, () => failure("storage"));
+}
+function transportResult(effect2) {
+  return Effect_exports.mapError(effect2, () => failure("transport"));
+}
+function messageId() {
+  const bytes2 = crypto.getRandomValues(new Uint8Array(16));
+  bytes2[6] = bytes2[6] & 15 | 64;
+  bytes2[8] = bytes2[8] & 63 | 128;
+  const id2 = hex(bytes2);
+  return `${id2.slice(0, 8)}-${id2.slice(8, 12)}-${id2.slice(12, 16)}-${id2.slice(16, 20)}-${id2.slice(20)}`;
+}
+function makeAccountCoordination(credentials, accountScope, http, ws, secure) {
+  return Effect_exports.gen(function* () {
+    const state = yield* SubscriptionRef_exports.make(initialState);
+    const events = yield* PubSub_exports.sliding(256);
+    const closed = yield* Deferred_exports.make();
+    const lifecycle = yield* Semaphore_exports.make(1);
+    const mutations = yield* Semaphore_exports.make(1);
+    const current = () => SubscriptionRef_exports.getUnsafe(state);
+    const update3 = (patch) => SubscriptionRef_exports.update(state, (previous) => ({ ...previous, ...patch }));
+    const emit = (event) => PubSub_exports.publish(events, event);
+    let worker;
+    let endpoint;
+    let connection;
+    let ready = false;
+    let lastSeq = 0;
+    let snapshotDirty = false;
+    let lastPublishedAt = -Infinity;
+    let handoff;
+    const seenCommands = /* @__PURE__ */ new Map();
+    const superseded = /* @__PURE__ */ new Set();
+    const commandReplies = /* @__PURE__ */ new Map();
+    yield* Scope_exports.addFinalizer(
+      accountScope,
+      Deferred_exports.succeed(closed, void 0)
+    );
+    function post(server, path, body, schema2, accessToken) {
+      return Effect_exports.gen(function* () {
+        const result4 = yield* transportResult(
+          http.httpRequest({
+            url: server + path,
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
+            },
+            body: JSON.stringify(body),
+            timeoutMs: 1e4
+          })
+        );
+        if (result4.status < 200 || result4.status >= 300) {
+          const code = decode5(ErrorResponse, result4.body)?.code;
+          return yield* failure(
+            code === "device_revoked" ? code : result4.status === 401 ? "authentication_failed" : code ?? "internal"
+          );
+        }
+        const decoded = decode5(schema2, result4.body);
+        return decoded === void 0 ? yield* failure("bad_message") : decoded;
+      });
+    }
+    function withExpiry(identity2, tokens) {
+      return Effect_exports.map(
+        Clock_exports.currentTimeMillis,
+        (now2) => ({
+          deviceId: identity2.deviceId,
+          accountId: identity2.accountId,
+          accessToken: tokens.accessToken,
+          refreshToken: tokens.refreshToken,
+          expiresAt: now2 + tokens.expiresIn * 1e3
+        })
+      );
+    }
+    function register(config, key5) {
+      return Effect_exports.gen(function* () {
+        const { account, authType, secret } = credentials;
+        const identity2 = {
+          identityUrl: account.primaryServerUrl,
+          username: account.username
+        };
+        const { challengeId } = yield* post(
+          config.serverUrl,
+          "/v1/auth/challenge",
+          identity2,
+          Challenge
+        );
+        const response = yield* post(
+          config.serverUrl,
+          "/v1/auth/register",
+          {
+            ...identity2,
+            challengeId,
+            authMode: authType,
+            ...authType === "token" ? { token: secret, salt: SUBSONIC_SALT } : { password: secret },
+            deviceName: config.deviceName,
+            platform: config.platform,
+            clientVersion: config.clientVersion,
+            capabilities: config.capabilities ?? defaultCapabilities
+          },
+          RegisterResponse
+        );
+        const registered = yield* withExpiry(response, response);
+        yield* storageResult(secure.set(key5, JSON.stringify(registered)));
+        return registered;
+      });
+    }
+    function refresh(config, key5, saved) {
+      return Effect_exports.gen(function* () {
+        const response = yield* post(
+          config.serverUrl,
+          "/v1/auth/token",
+          {
+            deviceId: saved.deviceId,
+            refreshToken: saved.refreshToken
+          },
+          TokenPair
+        ).pipe(
+          Effect_exports.catch(
+            (error4) => error4.code === "authentication_failed" ? Effect_exports.succeed(null) : Effect_exports.fail(error4)
+          )
+        );
+        if (!response) {
+          yield* storageResult(secure.delete(key5));
+          yield* update3({ deviceId: null, accountId: null });
+          return yield* register(config, key5);
+        }
+        const rotated = yield* withExpiry(saved, response);
+        yield* storageResult(secure.set(key5, JSON.stringify(rotated)));
+        return rotated;
+      });
+    }
+    function getTicket(config, key5) {
+      return Effect_exports.gen(function* () {
+        const setIdentity = (registration2) => update3({
+          deviceId: registration2.deviceId,
+          accountId: registration2.accountId
+        });
+        const stored = yield* storageResult(secure.get(key5));
+        const saved = stored === null ? void 0 : decode5(Registration, stored);
+        const now2 = yield* Clock_exports.currentTimeMillis;
+        let registration = saved === void 0 ? yield* register(config, key5) : saved.expiresAt - now2 <= 6e4 ? yield* refresh(config, key5, saved) : saved;
+        yield* setIdentity(registration);
+        function ticket(accessToken) {
+          return post(
+            config.serverUrl,
+            "/v1/auth/ws-ticket",
+            {},
+            Ticket,
+            accessToken
+          );
+        }
+        const response = yield* ticket(registration.accessToken).pipe(
+          Effect_exports.catch((error4) => {
+            if (error4.code !== "authentication_failed")
+              return Effect_exports.fail(error4);
+            return Effect_exports.gen(function* () {
+              registration = yield* refresh(config, key5, registration);
+              yield* setIdentity(registration);
+              return yield* ticket(registration.accessToken);
+            });
+          })
+        );
+        return { ticket: response.ticket, deviceId: registration.deviceId };
+      });
+    }
+    function sendRaw(type, fields = {}, id2 = messageId()) {
+      return Effect_exports.suspend(
+        () => connection === void 0 ? Effect_exports.fail(failure("not_connected")) : transportResult(
+          ws.send({
+            connectionId: connection,
+            payload: JSON.stringify({
+              ...fields,
+              version: COORDINATION_PROTOCOL_VERSION,
+              type,
+              messageId: id2
+            })
+          }).pipe(Effect_exports.timeout("5 seconds"))
+        )
+      );
+    }
+    function send(type, fields, id2) {
+      return Effect_exports.suspend(
+        () => ready ? sendRaw(type, fields, id2) : Effect_exports.fail(failure("not_connected"))
+      );
+    }
+    const flushSnapshot = Effect_exports.gen(function* () {
+      const { localSnapshot, generation, snapshotRevision } = current();
+      if (!ready || !snapshotDirty || !localSnapshot || handoff) return;
+      const now2 = yield* Clock_exports.currentTimeMillis;
+      if (now2 - lastPublishedAt < snapshotInterval) return;
+      const revision = snapshotRevision + 1;
+      yield* send("snapshot", {
+        sessionId: localSnapshot.sessionId,
+        generation,
+        snapshotRevision: revision,
+        snapshot: localSnapshot
+      });
+      snapshotDirty = false;
+      lastPublishedAt = now2;
+      yield* update3({ snapshotRevision: revision });
+    });
+    function finishHandoff(transaction) {
+      return Effect_exports.gen(function* () {
+        handoff = void 0;
+        yield* Deferred_exports.succeed(transaction.completed, void 0);
+      });
+    }
+    function rollback(code) {
+      return Effect_exports.gen(function* () {
+        const transaction = handoff;
+        if (!transaction) return;
+        yield* finishHandoff(transaction);
+        yield* update3({
+          handoffPhase: "failed",
+          localSnapshot: transaction.rollbackSnapshot,
+          lastError: code
+        });
+        yield* emit({
+          _tag: "handoffFailed",
+          transactionId: transaction.transactionId,
+          rollbackSnapshot: transaction.rollbackSnapshot,
+          code
+        });
+      });
+    }
+    function armDeadline(transaction, remaining2) {
+      return Effect_exports.forkIn(
+        Deferred_exports.await(transaction.completed).pipe(
+          Effect_exports.timeout(Duration_exports.millis(Math.max(0, remaining2))),
+          Effect_exports.catchTag(
+            "TimeoutError",
+            () => mutations.withPermit(
+              Effect_exports.suspend(
+                () => handoff === transaction ? rollback("timeout") : Effect_exports.void
+              )
+            )
+          )
+        ),
+        accountScope
+      );
+    }
+    function handoffExpired(transaction) {
+      return Effect_exports.map(
+        Clock_exports.currentTimeMillis,
+        (now2) => now2 >= transaction.deadlineMs
+      );
+    }
+    function prepare(role, sourceDeviceId, transactionId, remaining2 = handoffTimeout) {
+      return Effect_exports.gen(function* () {
+        const now2 = yield* Clock_exports.currentTimeMillis;
+        const transaction = {
+          role,
+          sourceDeviceId,
+          transactionId,
+          completed: yield* Deferred_exports.make(),
+          deadlineMs: now2 + remaining2,
+          rollbackSnapshot: current().localSnapshot
+        };
+        handoff = transaction;
+        yield* update3({
+          handoffPhase: role === "target" ? "prepare" : "prepare_relinquish"
+        });
+        yield* armDeadline(transaction, remaining2);
+        return transaction;
+      });
+    }
+    function handle(json3, deviceId, welcomed) {
+      return Effect_exports.gen(function* () {
+        const message = decode5(Message, json3);
+        if (!message) return;
+        if (message.version !== COORDINATION_PROTOCOL_VERSION)
+          return yield* failure("protocol_incompatible");
+        if (message.type === "error") {
+          if (message.code === "device_revoked" || message.code === "protocol_incompatible" || message.code === "authentication_failed" || message.code === "ticket_expired")
+            return yield* failure(message.code);
+          if (handoff?.transactionId === null || handoff?.role === "source")
+            yield* rollback(message.code);
+          yield* update3({ lastError: message.code });
+          return;
+        }
+        if (message.type === "welcome") {
+          if (ready) return;
+          if (message.serverProtocolVersion !== COORDINATION_PROTOCOL_VERSION)
+            return yield* failure("protocol_incompatible");
+          if (message.deviceId !== deviceId)
+            return yield* failure("authentication_failed");
+          ready = true;
+          yield* Deferred_exports.succeed(welcomed, void 0);
+          yield* update3({ connectionState: "connected", lastError: null });
+          yield* send("request_snapshots");
+          yield* flushSnapshot;
+          return;
+        }
+        if (!ready) return;
+        if (message.seq != null) lastSeq = Math.max(message.seq, lastSeq);
+        switch (message.type) {
+          case "devices_changed":
+            if (message.devices.some(
+              (device) => device.id === deviceId && device.revokedAt !== null
+            ))
+              return yield* failure("device_revoked");
+            yield* update3({ devices: message.devices });
+            return;
+          case "snapshot_projection": {
+            const {
+              deviceId: deviceId2,
+              sessionId,
+              generation,
+              snapshotRevision,
+              snapshot: snapshot2,
+              isOnline,
+              lastConfirmedAt
+            } = message;
+            const projections = current().deviceSnapshots;
+            yield* update3({
+              deviceSnapshots: {
+                ...projections,
+                [deviceId2]: {
+                  deviceId: deviceId2,
+                  sessionId,
+                  generation,
+                  snapshotRevision,
+                  snapshot: snapshot2,
+                  isOnline,
+                  lastConfirmedAt
+                }
+              }
+            });
+            return;
+          }
+          case "command": {
+            const id2 = message.messageId;
+            if (seenCommands.has(id2)) return;
+            const command = decodeRemoteCommand(message.command);
+            if (!command) {
+              yield* send(
+                "command_ack",
+                {
+                  result: {
+                    status: "error",
+                    code: "bad_message",
+                    reason: "Invalid command"
+                  }
+                },
+                id2
+              );
+              return;
+            }
+            if (seenCommands.size >= 256) {
+              const oldest = seenCommands.keys().next();
+              if (!oldest.done) seenCommands.delete(oldest.value);
+            }
+            seenCommands.set(id2, false);
+            yield* emit({
+              _tag: "remoteCommand",
+              messageId: id2,
+              command,
+              sourceDeviceId: message.sourceDeviceId ?? null
+            });
+            return;
+          }
+          case "command_ack": {
+            const reply = commandReplies.get(message.messageId);
+            if (!reply) return;
+            if (message.result.status === "ok") {
+              yield* Deferred_exports.succeed(reply, void 0);
+            } else {
+              const code = Option_exports.getOrUndefined(
+                Schema_exports.decodeUnknownOption(CoordinationErrorCode)(
+                  message.result.code
+                )
+              );
+              yield* Deferred_exports.fail(reply, failure(code ?? "internal"));
+            }
+            return;
+          }
+          case "session_superseded": {
+            const local = current().localSnapshot;
+            if (local && (message.sessionId && message.sessionId !== local.sessionId || message.supersededGeneration < current().generation))
+              return;
+            const sessionId = message.sessionId ?? local?.sessionId;
+            if (sessionId && superseded.has(sessionId)) return;
+            if (sessionId) superseded.add(sessionId);
+            snapshotDirty = false;
+            if (handoff?.role === "source") {
+              yield* finishHandoff(handoff);
+              yield* update3({ handoffPhase: "committed" });
+            } else if (handoff) {
+              handoff.rollbackSnapshot = null;
+            }
+            yield* update3({
+              localSnapshot: null,
+              generation: 1,
+              snapshotRevision: 0
+            });
+            yield* emit({
+              _tag: "sessionSuperseded",
+              supersededGeneration: message.supersededGeneration,
+              transferredToDevice: message.transferredToDevice ?? null
+            });
+            return;
+          }
+          case "handoff_candidate": {
+            if (handoff?.role !== "target" || handoff.transactionId !== null || handoff.sourceDeviceId !== message.sourceDeviceId || message.snapshot.sessionId !== message.sessionId)
+              return;
+            const now2 = yield* Clock_exports.currentTimeMillis;
+            handoff.transactionId = message.transactionId;
+            handoff.candidate = message;
+            const remaining2 = Math.min(
+              handoff.deadlineMs - now2,
+              remainingDeadline(message.deadline, message.serverTime, now2)
+            );
+            if (remaining2 <= 0) return yield* rollback("timeout");
+            if (now2 + remaining2 < handoff.deadlineMs) {
+              handoff.deadlineMs = now2 + remaining2;
+              yield* armDeadline(handoff, remaining2);
+            }
+            yield* emit({
+              _tag: "handoffPrepared",
+              transactionId: message.transactionId,
+              role: "target",
+              snapshot: message.snapshot,
+              deadline: handoff.deadlineMs / 1e3
+            });
+            return;
+          }
+          case "prepare_relinquish": {
+            const { localSnapshot, snapshotRevision, generation } = current();
+            if (handoff || !localSnapshot || message.sessionId && message.sessionId !== localSnapshot.sessionId || message.expectedGeneration != null && message.expectedGeneration !== generation || message.expectedSnapshotRevision > snapshotRevision)
+              return;
+            const now2 = yield* Clock_exports.currentTimeMillis;
+            const remaining2 = remainingDeadline(
+              message.deadline,
+              message.serverTime,
+              now2
+            );
+            if (remaining2 <= 0) return;
+            const transaction = yield* prepare(
+              "source",
+              null,
+              message.transactionId,
+              remaining2
+            );
+            yield* emit({
+              _tag: "handoffPrepared",
+              transactionId: message.transactionId,
+              role: "source",
+              snapshot: localSnapshot,
+              deadline: transaction.deadlineMs / 1e3
+            });
+            return;
+          }
+          case "handoff_committed":
+            if (handoff?.role !== "target" || handoff.transactionId !== message.transactionId || current().handoffPhase !== "commit" || message.snapshot.sessionId !== handoff.candidate?.snapshot.sessionId || message.newGeneration <= handoff.candidate.generation)
+              return;
+            if (yield* handoffExpired(handoff))
+              return yield* rollback("timeout");
+            yield* finishHandoff(handoff);
+            superseded.delete(message.snapshot.sessionId);
+            snapshotDirty = false;
+            yield* update3({
+              handoffPhase: "committed",
+              localSnapshot: message.snapshot,
+              generation: message.newGeneration,
+              snapshotRevision: 0,
+              lastError: null
+            });
+            yield* emit({
+              _tag: "handoffCommitted",
+              transactionId: message.transactionId,
+              newGeneration: message.newGeneration,
+              snapshot: message.snapshot
+            });
+            return;
+          case "handoff_failed":
+            if (handoff?.transactionId === message.transactionId)
+              yield* rollback(message.code);
+        }
+      });
+    }
+    function remainingDeadline(deadline, serverTime, now2) {
+      return Math.min(
+        handoffTimeout,
+        (deadline - (serverTime ?? now2 / 1e3)) * 1e3
+      );
+    }
+    function connectSocket(config, key5, welcomed) {
+      return Effect_exports.gen(function* () {
+        const { ticket, deviceId } = yield* getTicket(config, key5);
+        const url = config.serverUrl.replace(/^http/, "ws") + "/v1/realtime?ticket=" + encodeURIComponent(ticket);
+        const receive = ws.connect({ url, headers: {} }).pipe(
+          Stream_exports.mapError(() => failure("transport")),
+          Stream_exports.runForEach(
+            (event) => mutations.withPermit(
+              Effect_exports.gen(function* () {
+                switch (event._tag) {
+                  case "open":
+                    connection = event.connectionId;
+                    yield* update3({ connectionState: "authenticating" });
+                    yield* sendRaw("hello", {
+                      protocolVersion: COORDINATION_PROTOCOL_VERSION,
+                      capabilities: config.capabilities ?? defaultCapabilities,
+                      deviceId,
+                      ticket,
+                      lastSeq
+                    });
+                    return;
+                  case "message":
+                    yield* handle(event.payload, deviceId, welcomed);
+                    return;
+                  case "closed":
+                    return yield* failure(
+                      event.code === 1008 && (event.reason === "device revoked" || event.reason === "device_revoked") ? "device_revoked" : "transport"
+                    );
+                  case "error":
+                    return yield* failure("transport");
+                }
+              })
+            )
+          ),
+          Effect_exports.andThen(Effect_exports.fail(failure("transport")))
+        );
+        const maintain = Deferred_exports.await(welcomed).pipe(
+          Effect_exports.timeout("10 seconds"),
+          Effect_exports.mapError(() => failure("timeout")),
+          Effect_exports.andThen(
+            Effect_exports.all(
+              [
+                Effect_exports.forever(
+                  Effect_exports.sleep("15 seconds").pipe(
+                    Effect_exports.andThen(mutations.withPermit(send("heartbeat")))
+                  )
+                ),
+                Effect_exports.forever(
+                  Effect_exports.sleep(Duration_exports.millis(snapshotInterval)).pipe(
+                    Effect_exports.andThen(mutations.withPermit(flushSnapshot))
+                  )
+                )
+              ],
+              { concurrency: "unbounded" }
+            )
+          )
+        );
+        return yield* Effect_exports.raceFirst(receive, maintain);
+      }).pipe(
+        Effect_exports.ensuring(
+          mutations.withPermit(
+            Effect_exports.gen(function* () {
+              const id2 = connection;
+              ready = false;
+              connection = void 0;
+              snapshotDirty = current().localSnapshot !== null;
+              for (const reply of commandReplies.values())
+                yield* Deferred_exports.fail(reply, failure("not_connected"));
+              commandReplies.clear();
+              if (id2 !== void 0) {
+                yield* ws.close({ connectionId: id2, code: 1e3, reason: "Closing" }).pipe(Effect_exports.timeout("5 seconds"), Effect_exports.ignore);
+              }
+              yield* rollback("not_connected");
+            })
+          )
+        )
+      );
+    }
+    function run4(config) {
+      return Effect_exports.gen(function* () {
+        const { primaryServerUrl, username } = credentials.account;
+        const key5 = `coordination.registration.v1:${JSON.stringify([config.serverUrl, primaryServerUrl, username])}`;
+        let step = yield* Schedule_exports.toStep(backoff);
+        while (true) {
+          const welcomed = yield* Deferred_exports.make();
+          const result4 = yield* Effect_exports.result(
+            connectSocket(config, key5, welcomed)
+          );
+          if (result4._tag !== "Failure") return;
+          const { code } = result4.failure;
+          if (code === "device_revoked") {
+            const deviceId = current().deviceId;
+            const deleted = yield* Effect_exports.result(
+              storageResult(secure.delete(key5)).pipe(Effect_exports.uninterruptible)
+            );
+            seenCommands.clear();
+            superseded.clear();
+            lastSeq = 0;
+            yield* SubscriptionRef_exports.set(state, {
+              ...initialState,
+              connectionState: "error",
+              lastError: deleted._tag === "Failure" ? "storage" : code
+            });
+            yield* emit({ _tag: "deviceRevoked", deviceId });
+            return;
+          }
+          if (code !== "transport" && code !== "timeout" && code !== "ticket_expired" && code !== "rate_limited" && code !== "internal") {
+            yield* update3({ connectionState: "error", lastError: code });
+            return;
+          }
+          yield* update3({ connectionState: "reconnecting", lastError: code });
+          if (Deferred_exports.isDoneUnsafe(welcomed))
+            step = yield* Schedule_exports.toStep(backoff);
+          const now2 = yield* Clock_exports.currentTimeMillis;
+          const [, delay3] = yield* step(now2, void 0).pipe(Effect_exports.orDie);
+          yield* Effect_exports.sleep(delay3);
+        }
+      });
+    }
+    return {
+      closed,
+      getState: SubscriptionRef_exports.get(state),
+      watchState: SubscriptionRef_exports.changes(state),
+      watchEvents: Stream_exports.fromPubSub(events),
+      connect: (input) => lifecycle.withPermit(
+        Effect_exports.gen(function* () {
+          const serverUrl = normalizeServerUrl(input.serverUrl);
+          if (!serverUrl || /[?#]/.test(input.serverUrl))
+            return yield* failure("invalid_identity");
+          if (worker) yield* Fiber_exports.interrupt(worker);
+          yield* mutations.withPermit(
+            Effect_exports.gen(function* () {
+              if (serverUrl !== endpoint) {
+                endpoint = serverUrl;
+                seenCommands.clear();
+                superseded.clear();
+                snapshotDirty = false;
+                lastPublishedAt = -Infinity;
+                lastSeq = 0;
+                yield* SubscriptionRef_exports.set(state, initialState);
+              }
+              yield* update3({
+                connectionState: "connecting",
+                lastError: null
+              });
+            })
+          );
+          worker = yield* Effect_exports.forkIn(
+            run4({ ...input, serverUrl }),
+            accountScope
+          );
+        })
+      ),
+      disconnect: lifecycle.withPermit(
+        Effect_exports.gen(function* () {
+          if (worker) yield* Fiber_exports.interrupt(worker);
+          worker = void 0;
+          yield* update3({ connectionState: "disconnected" });
+        })
+      ),
+      publishSnapshot: (snapshot2) => mutations.withPermit(
+        Effect_exports.gen(function* () {
+          if (superseded.has(snapshot2.sessionId))
+            return yield* failure("stale_epoch");
+          if (handoff) return yield* failure("handoff_conflict");
+          const local = current().localSnapshot;
+          if (local?.sessionId !== snapshot2.sessionId) {
+            lastPublishedAt = -Infinity;
+            yield* update3({
+              generation: 1,
+              snapshotRevision: 0,
+              handoffPhase: null
+            });
+          }
+          snapshotDirty = true;
+          yield* update3({ localSnapshot: snapshot2 });
+          yield* flushSnapshot;
+        })
+      ),
+      acknowledgeCommand: (id2, succeeded) => mutations.withPermit(
+        Effect_exports.gen(function* () {
+          if (seenCommands.get(id2) !== false) return;
+          yield* send(
+            "command_ack",
+            {
+              result: succeeded ? { status: "ok" } : {
+                status: "error",
+                code: "internal",
+                reason: "Command execution failed"
+              }
+            },
+            id2
+          );
+          seenCommands.set(id2, true);
+        })
+      ),
+      sendCommand: (targetDeviceId, expectedGeneration, command) => Effect_exports.gen(function* () {
+        const id2 = messageId();
+        const reply = yield* Deferred_exports.make();
+        yield* mutations.withPermit(
+          Effect_exports.gen(function* () {
+            commandReplies.set(id2, reply);
+            yield* send(
+              "command",
+              {
+                targetDeviceId,
+                expectedGeneration,
+                command: encodeRemoteCommand(command)
+              },
+              id2
+            );
+          })
+        ).pipe(
+          Effect_exports.andThen(Deferred_exports.await(reply)),
+          Effect_exports.timeout("10 seconds"),
+          Effect_exports.catchTag(
+            "TimeoutError",
+            () => Effect_exports.fail(failure("timeout"))
+          ),
+          Effect_exports.ensuring(
+            Effect_exports.sync(() => {
+              commandReplies.delete(id2);
+            })
+          )
+        );
+      }),
+      requestHandoff: (sourceDeviceId, expectedGeneration, expectedSnapshotRevision) => mutations.withPermit(
+        Effect_exports.gen(function* () {
+          if (handoff) return yield* failure("handoff_conflict");
+          yield* send("handoff_candidate_request", {
+            sourceDeviceId,
+            expectedGeneration,
+            expectedSnapshotRevision
+          });
+          yield* prepare("target", sourceDeviceId, null);
+        })
+      ),
+      targetReady: (transactionId) => mutations.withPermit(
+        Effect_exports.gen(function* () {
+          const transaction = handoff;
+          const candidate = transaction?.candidate;
+          if (!transaction || !candidate || candidate.transactionId !== transactionId || current().handoffPhase !== "prepare")
+            return yield* failure("not_ready");
+          if (yield* handoffExpired(transaction)) {
+            yield* rollback("timeout");
+            return yield* failure("timeout");
+          }
+          yield* send("target_ready", {
+            transactionId,
+            generation: candidate.generation,
+            snapshotRevision: candidate.snapshotRevision,
+            sourceDeviceId: candidate.sourceDeviceId,
+            sessionId: candidate.sessionId
+          });
+          yield* update3({ handoffPhase: "commit" });
+        })
+      ),
+      relinquish: (transactionId, snapshot2) => mutations.withPermit(
+        Effect_exports.gen(function* () {
+          if (handoff?.role !== "source" || handoff.transactionId !== transactionId || current().handoffPhase !== "prepare_relinquish" || snapshot2.isPlaying || snapshot2.sessionId !== handoff.rollbackSnapshot?.sessionId || snapshot2.logicalPlaybackSessionId !== handoff.rollbackSnapshot.logicalPlaybackSessionId)
+            return yield* failure("not_ready");
+          if (yield* handoffExpired(handoff)) {
+            yield* rollback("timeout");
+            return yield* failure("timeout");
+          }
+          yield* send("relinquish_ack", { transactionId, snapshot: snapshot2 });
+          yield* update3({ handoffPhase: "relinquish" });
+        })
+      ),
+      cancelHandoff: (transactionId) => mutations.withPermit(
+        Effect_exports.suspend(() => {
+          if (!handoff || handoff.transactionId !== transactionId || current().handoffPhase === "commit" || current().handoffPhase === "relinquish")
+            return Effect_exports.fail(failure("not_ready"));
+          return rollback("not_ready");
+        })
+      )
+    };
+  });
+}
+var makeCoordinationService = Effect_exports.gen(function* () {
+  const session = yield* SessionScope;
+  const http = yield* HostHttp;
+  const ws = yield* HostWebSocket;
+  const secure = yield* HostSecureStorage;
+  const accounts = /* @__PURE__ */ new WeakMap();
+  const initialize = yield* Semaphore_exports.make(1);
+  function withRuntime(use2) {
+    return session.withAccount(
+      (credentials, scope3) => initialize.withPermit(
+        Effect_exports.gen(function* () {
+          const existing = accounts.get(scope3);
+          if (existing) return existing;
+          const runtime = yield* makeAccountCoordination(
+            credentials,
+            scope3,
+            http,
+            ws,
+            secure
+          );
+          accounts.set(scope3, runtime);
+          return runtime;
+        })
+      ).pipe(Effect_exports.flatMap(use2))
+    ).pipe(
+      Effect_exports.catchTag(
+        "SessionError",
+        () => Effect_exports.fail(failure("not_signed_in"))
+      )
+    );
+  }
+  function watch(select2) {
+    return Stream_exports.unwrap(
+      withRuntime(
+        (runtime) => Effect_exports.succeed(
+          select2(runtime).pipe(
+            Stream_exports.interruptWhen(Deferred_exports.await(runtime.closed))
+          )
+        )
+      )
+    );
+  }
+  return {
+    getState: withRuntime((runtime) => runtime.getState),
+    watchState: watch((runtime) => runtime.watchState),
+    watchEvents: watch((runtime) => runtime.watchEvents),
+    connect: (input) => withRuntime((runtime) => runtime.connect(input)),
+    disconnect: withRuntime((runtime) => runtime.disconnect),
+    publishSnapshot: (snapshot2) => withRuntime((runtime) => runtime.publishSnapshot(snapshot2)),
+    acknowledgeCommand: (messageId2, succeeded) => withRuntime(
+      (runtime) => runtime.acknowledgeCommand(messageId2, succeeded)
+    ),
+    sendCommand: (targetDeviceId, expectedGeneration, command) => withRuntime(
+      (runtime) => runtime.sendCommand(targetDeviceId, expectedGeneration, command)
+    ),
+    requestHandoff: (sourceDeviceId, expectedGeneration, expectedSnapshotRevision) => withRuntime(
+      (runtime) => runtime.requestHandoff(
+        sourceDeviceId,
+        expectedGeneration,
+        expectedSnapshotRevision
+      )
+    ),
+    targetReady: (transactionId) => withRuntime((runtime) => runtime.targetReady(transactionId)),
+    relinquish: (transactionId, snapshot2) => withRuntime((runtime) => runtime.relinquish(transactionId, snapshot2)),
+    cancelHandoff: (transactionId) => withRuntime((runtime) => runtime.cancelHandoff(transactionId))
+  };
+});
+var CoordinationService = class _CoordinationService extends Context_exports.Service()("@aonsoku/core/CoordinationService") {
+  static layer = Layer_exports.effect(_CoordinationService, makeCoordinationService);
+};
+
+// src/coordination/rpcs.ts
+var error = CoordinationError;
+var CoordinationRpcs = RpcGroup_exports.make(
+  Rpc_exports.make("Coordination.connect", {
+    payload: CoordinationConnectInput,
+    error
+  }),
+  Rpc_exports.make("Coordination.disconnect", { error }),
+  Rpc_exports.make("Coordination.getState", { success: CoordinationState, error }),
+  Rpc_exports.make("Coordination.watchState", {
+    success: CoordinationState,
+    error,
+    stream: true
+  }),
+  Rpc_exports.make("Coordination.watchEvents", {
+    success: CoordinationEvent,
+    error,
+    stream: true
+  }),
+  Rpc_exports.make("Coordination.publishSnapshot", {
+    payload: PlaybackSnapshot,
+    error
+  }),
+  Rpc_exports.make("Coordination.sendCommand", {
+    payload: {
+      targetDeviceId: Schema_exports.String,
+      expectedGeneration: Schema_exports.Int,
+      command: RemoteCommand
+    },
+    error
+  }),
+  Rpc_exports.make("Coordination.acknowledgeCommand", {
+    payload: { messageId: Schema_exports.String, succeeded: Schema_exports.Boolean },
+    error
+  }),
+  Rpc_exports.make("Coordination.requestHandoff", {
+    payload: {
+      sourceDeviceId: Schema_exports.String,
+      expectedGeneration: Schema_exports.Int,
+      expectedSnapshotRevision: Schema_exports.Int
+    },
+    error
+  }),
+  Rpc_exports.make("Coordination.targetReady", {
+    payload: { transactionId: Schema_exports.String },
+    error
+  }),
+  Rpc_exports.make("Coordination.relinquish", {
+    payload: { transactionId: Schema_exports.String, snapshot: PlaybackSnapshot },
+    error
+  }),
+  Rpc_exports.make("Coordination.cancelHandoff", {
+    payload: { transactionId: Schema_exports.NullOr(Schema_exports.String) },
+    error
+  })
+);
+var CoordinationRpcHandlers = CoordinationRpcs.toLayer(
+  Effect_exports.gen(function* () {
+    const coordination = yield* CoordinationService;
+    return {
+      "Coordination.connect": coordination.connect,
+      "Coordination.disconnect": () => coordination.disconnect,
+      "Coordination.getState": () => coordination.getState,
+      "Coordination.watchState": () => coordination.watchState,
+      "Coordination.watchEvents": () => coordination.watchEvents,
+      "Coordination.publishSnapshot": coordination.publishSnapshot,
+      "Coordination.sendCommand": ({
+        targetDeviceId,
+        expectedGeneration,
+        command
+      }) => coordination.sendCommand(targetDeviceId, expectedGeneration, command),
+      "Coordination.acknowledgeCommand": ({ messageId: messageId2, succeeded }) => coordination.acknowledgeCommand(messageId2, succeeded),
+      "Coordination.requestHandoff": ({
+        sourceDeviceId,
+        expectedGeneration,
+        expectedSnapshotRevision
+      }) => coordination.requestHandoff(
+        sourceDeviceId,
+        expectedGeneration,
+        expectedSnapshotRevision
+      ),
+      "Coordination.targetReady": ({ transactionId }) => coordination.targetReady(transactionId),
+      "Coordination.relinquish": ({ transactionId, snapshot: snapshot2 }) => coordination.relinquish(transactionId, snapshot2),
+      "Coordination.cancelHandoff": ({ transactionId }) => coordination.cancelHandoff(transactionId)
+    };
+  })
+);
+
+// src/library/models.ts
+var Text2 = Schema_exports.NullOr(Schema_exports.String);
+var Integer2 = Schema_exports.NullOr(Schema_exports.Int);
+var StarredAt = { starredAt: Integer2 };
+var Letter = { letter: Schema_exports.String };
+var FAVORITE_SONGS_ID = "__aonsoku_favorites__";
+var FAVORITE_SONGS_NAME = "Favorite Songs";
+var LibraryError = class extends Schema_exports.TaggedError()(
+  "LibraryError",
+  {
+    kind: Schema_exports.Literals(["storage", "readOnlyPlaylist"])
+  }
+) {
+};
+var AlbumRow = Schema_exports.Struct({
+  ...SubsonicAlbum.fields,
+  ...StarredAt
+});
+var ArtistRow = Schema_exports.Struct({
+  ...SubsonicArtist.fields,
+  ...StarredAt
+});
+var SongRow = Schema_exports.Struct({
+  ...SubsonicSong.fields,
+  album: Text2,
+  artist: Text2,
+  ...StarredAt
+});
+var PlaylistRow = Schema_exports.Struct({
+  ...SubsonicPlaylist.fields,
+  isPublic: Schema_exports.Int,
+  ...StarredAt
+});
+var GenreRow = Schema_exports.Struct({
+  value: Schema_exports.String,
+  songCount: Integer2,
+  albumCount: Integer2
+});
+var LibraryAlbum = Schema_exports.Struct({ ...AlbumRow.fields, ...Letter });
+var LibraryArtist = Schema_exports.Struct({ ...ArtistRow.fields, ...Letter });
+var LibrarySong = Schema_exports.Struct({ ...SongRow.fields, ...Letter });
+var LibraryPlaylist = Schema_exports.Struct({
+  ...PlaylistRow.fields,
+  isPublic: Schema_exports.Boolean,
+  ...Letter
+});
+var LibraryGenre = Schema_exports.Struct({ ...GenreRow.fields, ...Letter });
+var LibrarySearchResult = Schema_exports.Struct({
+  albums: Schema_exports.Array(LibraryAlbum),
+  artists: Schema_exports.Array(LibraryArtist),
+  songs: Schema_exports.Array(LibrarySong)
+});
+var Page = {
+  limit: Schema_exports.optional(Schema_exports.Int),
+  offset: Schema_exports.optional(Schema_exports.Int),
+  wholeList: Schema_exports.optional(Schema_exports.Boolean)
+};
+var Filters = {
+  ...Page,
+  ascending: Schema_exports.optional(Schema_exports.Boolean),
+  search: Schema_exports.optional(Schema_exports.String),
+  favoritesOnly: Schema_exports.optional(Schema_exports.Boolean)
+};
+var AlbumQuery = Schema_exports.Struct({
+  ...Filters,
+  artistId: Schema_exports.optional(Schema_exports.String),
+  genre: Schema_exports.optional(Schema_exports.String),
+  playedOnly: Schema_exports.optional(Schema_exports.Boolean),
+  sort: Schema_exports.optional(
+    Schema_exports.Literals([
+      "name",
+      "artist",
+      "recentlyAdded",
+      "recentlyPlayed",
+      "mostPlayed",
+      "starred",
+      "yearNewest",
+      "yearOldest",
+      "random"
+    ])
+  )
+});
+var ArtistQuery = Schema_exports.Struct(Filters);
+var SongQuery = Schema_exports.Struct({
+  ...Filters,
+  artistId: Schema_exports.optional(Schema_exports.String),
+  albumId: Schema_exports.optional(Schema_exports.String),
+  genre: Schema_exports.optional(Schema_exports.String),
+  sort: Schema_exports.optional(
+    Schema_exports.Literals([
+      "title",
+      "artist",
+      "album",
+      "genre",
+      "lastAdded",
+      "duration",
+      "playCount",
+      "starred",
+      "albumOrder"
+    ])
+  )
+});
+var PlaylistQuery = Schema_exports.Struct({
+  ...Filters,
+  sort: Schema_exports.optional(
+    Schema_exports.Literals([
+      "name",
+      "created",
+      "changed",
+      "songCount",
+      "duration",
+      "starred"
+    ])
+  )
+});
+var GenreQuery = Schema_exports.Struct({
+  ...Filters,
+  sort: Schema_exports.optional(Schema_exports.Literals(["name", "songCount", "albumCount"]))
+});
+var LibrarySearch = Schema_exports.Struct({
+  ...Filters,
+  query: Schema_exports.String
+});
+var PlaylistSongsQuery = Schema_exports.Struct({ ...Page, id: Schema_exports.String });
+var PlaylistCreate = Schema_exports.Struct({
+  name: Schema_exports.String,
+  songIds: Schema_exports.optional(Schema_exports.Array(Schema_exports.String))
+});
+var PlaylistUpdate = Schema_exports.Struct({
+  id: Schema_exports.String,
+  name: Schema_exports.optional(Schema_exports.String),
+  comment: Schema_exports.optional(Schema_exports.String),
+  isPublic: Schema_exports.optional(Schema_exports.Boolean),
+  songIdsToAdd: Schema_exports.optional(Schema_exports.Array(Schema_exports.String)),
+  songIndexesToRemove: Schema_exports.optional(Schema_exports.Array(Schema_exports.Int))
+});
+var HomeSection = Schema_exports.Literals([
+  "recentlyPlayed",
+  "mostPlayed",
+  "recentlyAdded",
+  "explore"
+]);
+var HomeSnapshot = Schema_exports.Struct({
+  carousel: Schema_exports.Array(LibraryAlbum),
+  carouselUpdatedAt: Integer2,
+  sections: Schema_exports.Record(Schema_exports.String, Schema_exports.Array(LibraryAlbum))
+});
+var SyncMode = Schema_exports.Literals(["full", "incremental"]);
+var SyncProgress = Schema_exports.Struct({
+  phase: Schema_exports.Literals([
+    "idle",
+    "genres",
+    "playlists",
+    "favorites",
+    "artists",
+    "albums",
+    "songs",
+    "done",
+    "cancelled"
+  ]),
+  tier: Schema_exports.NullOr(Schema_exports.Literals(["t1", "t2", "t3"])),
+  isSyncing: Schema_exports.Boolean,
+  processedItems: Schema_exports.Int,
+  totalItems: Schema_exports.Int,
+  progress: Schema_exports.Int
+});
+
+// src/library/letter-index-data.ts
+var letterRanges = [
+  [
+    192,
+    "AAAAAAACEEEEIIIIDNOOOOO#OUUUUYTSAAAAAAACEEEEIIIIDNOOOOO#OUUUUYTYAAAAAACCCCCCCCDDDDEEEEEEEEEEGGGGGGGGH"
+  ],
+  [
+    293,
+    "HHHIIIIIIIIIIIIJJKKQLLLLLLLLLLNNNNNNNNNOOOOOOOORRRRRRSSSSSSSSTTTTTTUUUUUUUUUUUUWWYYYZZZZZZSBBBB###CCD"
+  ],
+  [394, "DDD###EFFG#HIIKKL##NN#OOOOPP#####TTTTUU#VYYZZ"],
+  [
+    452,
+    "DDDLLLNNNAAIIOOUUUUUUUUUU#AAAAAAGGGGKKOOOO##JDDDGG##NNAAAAOOAAAAEEEEIIIIOOOORRRRUUUUSSTT##HH#D##ZZAAE"
+  ],
+  [
+    553,
+    "EOOOOOOOOYYLNTJDQACCLTSZ##BU#EEJJ##RRYY###B#CDD###E###JGGG###HHI#ILLL###MNNN#O#####RRR#R#S#####TU#V###Y"
+  ],
+  [656, "ZZ#######B#GHJ#LQ##D#DT###LL"],
+  [
+    890,
+    "I###########A#EEI#O#YOIABGDEZETIKLMNXOPR#STYPCPOIYAEEIYABGDEZETIKLMNXOPRSSTYPCPOIYOYO#BTYYYPP"
+  ],
+  [
+    1008,
+    "KRSJTE#SSSSS####EEDGEZIIJLNCKIUDABVGDEZZIJKLMNOPRSTUFHCCSS#Y#EUAABVGDEZZIJKLMNOPRSTUFHCCSS#Y#EUAEEDGE"
+  ],
+  [1109, "ZIIJLNCKIUD"],
+  [1168, "GGGGGG##ZZKK######NN##########UUUU########HH#####ZZ"],
+  [1232, "AAAAAAEE####ZZZZ##IIIIOOOO##EEUUUUUUCC##YY"],
+  [
+    1329,
+    "ABGDEZE#TZILXCKHJGCMYNSOCPJRSVTRCWPKOF##########ABGDEZE#TZILXCKHJGCMYNSOCPJRSVTRCWPKOFE"
+  ],
+  [1456, "EEAOIEEAAO#U"],
+  [1489, "BGDHWZHTYKKLMMNNS#PPZZQRST#####WWY"],
+  [1570, "AAWAYABTTTJHKDDRZSSSDTZ#G######FQKLMNHWYY"],
+  [
+    1653,
+    "AW#YTTBTTPTBD#NJTCCDDD#DD#D#R#R##Z#ZRS#########V#P##KKG#N#G#N#G#######NN###HHHH#######VYA##E#AA#H"
+  ],
+  [1810, "BGGDDHWZHTTYYKLMNSS#PPSQRST###AAAOOAEEEEIIUUUO"],
+  [1920, "HSNRBLK#VMFDTLGNSDZTYPJCTHKD#SSDT##GQ#AAIIUUEEOO"],
+  [
+    2305,
+    "MMH#AAIIUURLEEEAOOOAKKGGNCCJJNTTDDNTTDDNNPPBBMYRRLLLVSSSH####AIIUURREEEAOOOA###O#######QKGZRRFYRLLL"
+  ],
+  [2418, "A"],
+  [
+    2433,
+    "MMH#AAIIUURL##EA##OAKKGGNCCJJNTTDDNTTDDN#PPBBMYR#L###SSSH####AIIUURR##EA##OA#T"
+  ],
+  [2524, "RR#YRLLL############RR"],
+  [
+    2561,
+    "MM##AAIIUU####EA##OAKKGGNCCJJNTTDDNTTDDN#PPBBMYR#LL#VS#SH####AIIUU####EA##OA############KGZR#F"
+  ],
+  [
+    2689,
+    "MMH#AAIIUURLE#EAO#OAKKGGNCCJJNTTDDNTTDDN#PPBBMYR#LL#VSSSH####AIIUURRE#EAO#OA###O"
+  ],
+  [2784, "RL"],
+  [
+    2817,
+    "MMH#AAIIUURL##EA##OAKKGGNCCJJNTTDDNTTDDN#PPBBMYR#LL#VSSSH####AIIUUR###EA##OA"
+  ],
+  [2908, "RR#YRL"],
+  [2929, "W"],
+  [
+    2946,
+    "MH#AAIIUU###EEA#OOAK###NC#J#NT###NT###NNP###MYRRLLLVSSSH####AIIUU###EEA#OOA"
+  ],
+  [
+    3073,
+    "MMH#AAIIUURL#EEA#OOAKKGGNCCJJNTTDDNTTDDN#PPBBMYRRLL#VSSSH####AIIUURR#EEA#OOA"
+  ],
+  [3168, "RL"],
+  [
+    3202,
+    "MH#AAIIUURL#EEA#OOAKKGGNCCJJNTTDDNTTDDN#PPBBMYRRLL#VSSSH####AIIUURR#EEA#OOA"
+  ],
+  [3294, "L#RL"],
+  [
+    3330,
+    "MH#AAIIUURL#EEA#OOAKKGGNCCJJNTTDDNTTDDN#PPBBMYRRLLLVSSSH####AIIUUR##EEA#EEE"
+  ],
+  [3424, "RL"],
+  [3450, "NNRLL"],
+  [
+    3585,
+    "KKKKKKNCCCSCYDTTTTNDTTTTNBPPFPFPMYRVLLWSSSHLXH#AAAAIIUUUU######EAOIII"
+  ],
+  [4096, "KHGGNHSJJNNTHDDNTHDDNPHBBMYRLWSHLA#IIUUE#AAAAIEUUAE###A####YYWHS"],
+  [4304, "ABGDEVZTIKLMNOPZRSTUPKGQSCTDTCKJH##UQ###########GKNDTLMBPSS#JJCKTPH"],
+  [4449, "AAYYEEYYOWWOYUWWWYEUI"],
+  [4520, "GKGNNNDLLLLLLLLMBBSSNJCKTPH"],
+  [
+    4608,
+    "HHHHHHH#LLLLLLLLHHHHHHHHMMMMMMMMSSSSSSSSRRRRRRRRSSSSSSSSSSSSSSSSQQQQQQQ#Q#QQQQ##QQQQQQQ#Q#QQQQ##BBBBB"
+  ],
+  [
+    4709,
+    "BBBVVVVVVVVTTTTTTTTCCCCCCCCHHHHHHH#H#HHHH##NNNNNNNNNNNNNNNNAUIAE#OAKKKKKKK#K#KKKK##KKKKKKK#K#KKKK##WW"
+  ],
+  [
+    4810,
+    "WWWWW#########ZZZZZZZZZZZZZZZZYYYYYYY#DDDDDDDD########GGGGGGGGGGGGGGG#G#GGGG##NNNNNNNNTTTTTTTTCCCCCCC"
+  ],
+  [4911, "CPPPPPPPPSSSSSSSSDDDDDDD#FFFFFFFFPPPPPPPPRMF"],
+  [7424, "AA#BCDDE##JKLM#O########P##TU###VWZ"],
+  [7531, "UBDFMNPRRSTZ###TI#PU#BDFGKLMNPRS#VXZA#DEE##I##U"],
+  [
+    7680,
+    "AABBBBBBCCDDDDDDDDDDEEEEEEEEEEFFGGHHHHHHHHHHIIIIKKKKKKLLLLLLLLMMMMMMNNNNNNNNOOOOOOOOPPPPRRRRRRRRSSSSS"
+  ],
+  [
+    7781,
+    "SSSSSTTTTTTTTUUUUUUUUUUVVVVWWWWWWWWWWXXXXYYZZZZZZHTWYASSSS#AAAAAAAAAAAAAAAAAAAAAAAAEEEEEEEEEEEEEEEEII"
+  ],
+  [
+    7882,
+    "IIOOOOOOOOOOOOOOOOOOOOOOOOUUUUUUUUUUUUUUYYYYYYYYLLVVYYAHAHAHAHAHAHAHAHEHEHEH##EHEHEH##EHEHEHEHEHEHEHE"
+  ],
+  [
+    7983,
+    "HIHIHIHIHIHIHIHIHOHOHOH##OHOHOH##YHYHYHYH#H#H#H#HOHOHOHOHOHOHOHOHAAEEEEIIOOYYOO##AHAHAHAHAHAHAHAHEHEH"
+  ],
+  [
+    8084,
+    "EHEHEHEHEHEHOHOHOHOHOHOHOHOHAAAAA#AAAAAAA#I###EEE#EEEEEEE###IIII##IIIIII####YYYYRRYYYYYYR#####OOO#OOO"
+  ],
+  [8185, "OOOO"],
+  [
+    8450,
+    "C#######GHXHH#IILL#N###PQRRR######Z#O#Z#KABC#EEF#MO####I###########DDEIJ"
+  ],
+  [8544, "IIIIVVVVIXXXLCDMIIIIVVVVIXXXLCDM"],
+  [11360, "LLLPRATHHKKZZ#M##VWWV###E#O###SZ"],
+  [11667, "NNNN"],
+  [12295, "L"],
+  [
+    12344,
+    "SNS######AAIIUUEEOOKGKGKGKGKGSZSJSZSZSZTDCDTTDTDTDNNNNNHBPHBPFBPHBPHBPMMMMMYYYYYYRRRRRWWWWWNV############A"
+  ],
+  [
+    12450,
+    "AIIUUEEOOKGKGKGKGKGSZSJSZSZSZTDCDTTDTDTDNNNNNHBPHBPFBPHBPHBPMMMMMYYYYYYRRRRRWWWWWNVKKVVVV##########BP"
+  ],
+  [
+    12551,
+    "MFDTNLGKHJQXZCSRZCSAOEEAEAOAEAEEYWY#######GKGNNNDTLLLLLLL#MBP#SS#JJCKTPHAAYYEEYYOWWOYUWWWYEUI"
+  ],
+  [
+    13312,
+    "QT##KWY#####Y#########X#####C####N##D###XX#XLLXYXZDWPR#MQYYNCF###ZFAWZ#ZDSYQKLNZS###X##SJDNSYLYB###LM"
+  ],
+  [
+    13413,
+    "YLJYLC###HXHR#Z#HXTYHJMLTYZZYZERQCWHTSSQLS##KPTSYOT#MYDYMJNXY##CFLL#L#J####Q#CLGM#GS##MMQSL#WKDZT##BH"
+  ],
+  [
+    13514,
+    "DGC#QJLX#NX#BJS#G#YXQPDFLQQTBGCXL##SDLHTPDREQYZRJ#CCX#LDLJSXZ##ZZJZCXL#CXJ#J#FCBJ#BLK#XBJLXBYLBEL##CN"
+  ],
+  [
+    13615,
+    "XHY#GYXGLTLS#SYXZ#QYXZJHLYKFQA#KCXCW##HSY#JZXS#SKSHGYQSHXFPDFGAFNXYH#CGNHLFXP#S##LLYH#XQE##X####NWXTH"
+  ],
+  [
+    13716,
+    "TNNYZ#####WSNYQTHJDHLJHL#TL######GYSXPCNDZEXYESWKHGXMLJHZ##W#BAZQGDBBCLXX#####HTCKLZXX#QZX##CJHTYXPS###G"
+  ],
+  [
+    13820,
+    "YXXHZYC#LXTRYZXXJJH#PL#LSHYQ#YHKCNH#BXWXWYQXNBHJAA##ZTJ#ZBJAZCF####NLMDBBB#CXTC##DWFDYYKWK#WYLXBCXNLY"
+  ],
+  [
+    13921,
+    "ZMZXGX#JLYJY#DYXHYKCTTZBMKCL#X#XQNY#LFZ#GKDHK#GT#SLNFGQBJKXYZSCXJNXYYYYSRHSJY#XPQC#BDSE#MYJ#QXPCPNJYE"
+  ],
+  [
+    14022,
+    "D###D##QLQSCDXFYSQPXTXYBL####YLTLMQZYXLXSF#WFYNCTJSPAKC#XZ##FLXXMHMYZYNTXYSFYD#LCCJLSNAAQ#CC#RNMXYNAS"
+  ],
+  [
+    14123,
+    "M##LXYZWHMNWMNQZLZZHXHXZMCG#CLZSLJXDJRM#KYNYLYYYS#LYMMZYYGMJW#KDL#XCQMMQ#WDA#BNLJYCZBHYTJALJWBZXNY#BZ"
+  ],
+  [
+    14224,
+    "JWXQYXCQDNQJT#SDLZ##YCJHZLNJQD#JXCYDC#MHSKZHCXNCLAMSXYHCQLFDMLTHMBQQH#LBTZQZMPZXG#Q#LCYEDMWQSMT#MYJLK"
+  ],
+  [
+    14325,
+    "GYD#LLQABYMD#A#XFDJRTQEQJJHJZBMBWYAYHDWNC#LLNHL#LFMY#J##ZPY#JB#RHFGKJS#STYZBKLHXN#ZWXQYM#SS#QZKWYCTLB"
+  ],
+  [
+    14426,
+    "GMXFLZZCML#YPZJLNY#JJZYJHZLLZBZJDLYZXCCCYLDLC#TCAC#YZT#TCYZ#PQLQLYKSYCJJ#J#D#JHD##H#CDB#XL#XB#B#XRBEJ"
+  ],
+  [
+    14528,
+    "ZBEYQZMYS###STMJBRCCD####DTTXSDXT#TSJZWY##HZQZ#XXZW##TZN##XYRSCZ#MJFPAFAQQXFGQGTCYGBFCZ#Z#HNJCCKLLY#Y"
+  ],
+  [
+    14629,
+    "HLHGKYDHJGJZFQBCCMHXQH##CSYZDTMLSTCDCPYJJLTY#CQYLC###YJWMSXXCQH#YQSSDL#PTZYSFCYYHSYMFH#YCNAFLCCMDHLAY"
+  ],
+  [
+    14730,
+    "HZHEHSNXLXYLMJJ#BYHMCM#LJWYXXCLYXZLLQHJW##GZDYJYRXSYYQJQTSQMJMYGPXMFYGSHYGGLEZZBWLL##K#HYZCXX#QPGEGQH"
+  ],
+  [
+    14831,
+    "LLCSZWPKTPTTZBGH#BZDDZNLPJMWCGBRTBZKLHYZJXXXSQXSHMHP#HNSBCJHL#HDHGYCGJJDJMHMCLPYJJQ#QS#JHYDXXFCY#D#QH"
+  ],
+  [
+    14932,
+    "T#QXNSMTLHCZALM#F#XBHQX##BQPJJKSJENQDD#QZQZKYQKHFGDXGHQHTBSBLYNCSDLTLKSZCLM#QKSXBZYXSSSRCLLC#H##JBHD#L"
+  ],
+  [
+    15034,
+    "JJKSLZDDZYPC####Y##YHYYZGQG##HMFHGTD#Y##Q#CMTBA##X###MLNBC#FZJJS#KDL####YTCMMHWNHHJBXLJ#MPHY#XSWCXJCH"
+  ],
+  [
+    15135,
+    "FSL#DQPYB#HDYJJNLYTTWHXH#TZ#HF##T#RJ#X##YJH#BM#GW#MSBLQ##GZLPRQLGXXX#N###XLFCZBZZZHJ#J###TXYTTDJAHXJW"
+  ],
+  [
+    15236,
+    "BZNTN##YM##NSCYGCRJQMELCZHJN#GHG#BSWJXQHWXJHPSCZ#ZSJSZB###LBXPDQZPCBSHHJCJNGF##TCXDXKZTHCLJLQPZ#LCQ##T"
+  ],
+  [
+    15338,
+    "LQLLSGZPJQ##ZPJBJG#BZLLLSMJDB#L#XPQLZ#JSX#X#LQYNLY#YCJHXKZHXQHXHGCXXSKXSYYPZYZLXXYSYJXCSKYHYXSJYYQYLK"
+  ],
+  [
+    15439,
+    "Z####X#CXAXCCZ#YPKSLTXLQWLDMLWDKAZHYMZFP#BLLLHZGQZKCJJJL#SQRCNZLP##BRXLXFQ#SZTRSYMNB#STHSR#DPJT#RNLDD"
+  ],
+  [
+    15540,
+    "Z#LDXGJNYNYWGZYCXJTFP#YQYBBSZYB#DLYCCXXYX###TG###LXCJTPZXXN#####MJNHHWYZBMQXFYTLY#JSYJ#S##NWMSYSJJLYM"
+  ],
+  [
+    15641,
+    "ZSZBL#######QGXZYNJXYXZN#SLCMQDS###SXBDZ#SSHTG###NMXMJCJHFSCSNPM####YC#KBLKSMSGPYXNYZCFXPWLCZZBYHPX#L"
+  ],
+  [
+    15742,
+    "QXJG##YXZHYX##LXHY#LSCBJSFD#BY##NLYD#CCGJN###LMY#LH#YJCRN##HT#AGBBQ#SCHCFHEWFT#LHYH#YZYQZJT######TLJZ"
+  ],
+  [
+    15843,
+    "XH#X###CQM#ZBC##YGMBJDZ#WY#JXTH#DJJKZ#XLFHXNMRCYM#JQTWZLSKXZZTSBYPCHKJACQBBFKTTZL#GYSHLSS#BRDBLQFJZHH"
+  ],
+  [
+    15944,
+    "LYYXCDLJCSPYJHHTRWYRYSYJTXJZQZD#Y##YSYM##QXWGYTSNGTWJCPZHNYGYH#SCHYWXPRLLSXZHFHCZ#TZNHYZYLHXXCL#SJPQG"
+  ],
+  [
+    16045,
+    "ZY##RNMBJ#XPBM####YY#PQBH###BMLTWLL#JJZDJDB#####LBSTX#####D##SBTSCTMJL##ZBJZXL##SYS##E###YQLZTGYLBNPL"
+  ],
+  [
+    16146,
+    "TLWDLTWZGXAFPBTSYBQTGTHCJHXDCDPRLSODYCRKTCPCLTZLSPS#DHYXXLL#TG#T###YN#GJCGWLLLXBAYJRXZCCZYFR#XSJJXZ##S"
+  ],
+  [
+    16248,
+    "CFJZ#GW#QSHTDZRMFLJXXNYJLDRYLSLLGXXQQCYBKQAQQCPKYGSP#ZHHHB##ZJGXGCMZTZXL###ZAXGX#TCSXJFQ#YDJLYLTYPLLB"
+  ],
+  [
+    16350,
+    "MBH#YHCHNCLTHBBCYDAX#ZDRBCWTBGYXZYFYATMSJGJQJYXKMXSWQHRZTJXQAMG#TFJCSBMSGHHLHJQGHBGFMAYSLJCJCPCYDD#LX"
+  ],
+  [
+    16451,
+    "BXMYMQQWXYQCYYYJZXMLKYYSGHYSCL#XCCNQMHYZHCBQXJKMMZBJJNBSSMLMMXCQJHXXNTHY#CBZDZJQ#XHSK#DYYBJZJSDDCFMZZ"
+  ],
+  [
+    16553,
+    "YQHGQLGLRFCYGJGGSWZNDLTCYG##D#MJMJYZZZX#BHGHLWBKLCLYQS#XJQHSCDL#NTDWGDLCXPLZNHYXLMB#GBFHYLYYJHCDE#YZZ"
+  ],
+  [
+    16654,
+    "QYQHNHJS##PMCLLC#CSDQ#LLLRYYDQYNFJYFRX##BSPNZTTTRYLAHQLGZSYYCWJTYHJRMJZJASLHQCDKNCTXJHQJMY#ZT#APCTEHQ"
+  ],
+  [
+    16755,
+    "CSZNTSLBLMXCHMGLDZZ##ZBCQ#LXFGCJECYHYYYTZYXYKHLYC##S#NMHCYXJZYTKQ#CJXZCPQ#QLYRSQS#F#MH##HQCQDLBJXL#YZ"
+  ],
+  [
+    16856,
+    "HYPZQ#GJZZKNRZAZGYCJZLRRZNC##YJBCJDWYZY#SLPZHYDZFSLTQMYBGGNG#SKSCZTKQXDCHCSZQJZW##XNPSJZSTBTQWRLHSZPM"
+  ],
+  [
+    16957,
+    "JSMSLLJLZD#SGFMSJTXKWFLCCLYCYMYZYDHWTSXSSQLY#LLFLLXXOMXRZSYBLHQLBBHH#CPQMJBMSW##LQ#HX#SY#NHJY#STXZMXM"
+  ],
+  [
+    17059,
+    "HTXYBLFLCCDDKCXCMQQZ###HGCGMBHGYMW###RXZMJ#ZZYL#ZBRY#CEYMQ#WJB#BFYLFQFEEZTYJQJLCBNYXMXF#NTBZWKYOXGTGH"
+  ],
+  [
+    17160,
+    "T#YDQJLMMJLFOMJFBHSYNJLBJTLZSYDCCMYLCJSQNL#SLZ#CJJEYRCRFLSYYDLZTPZJCBKC#HHMHGDFXMMLGZTYZLLWLJLL#PYWTP"
+  ],
+  [
+    17262,
+    "ZG#XNQWZDWB#HXZLYHXHBRXPLZYXLKC#NHCLZTFHZQSPG#HC#EERQSJ#YBYZNCBCTHZBZWGBEZWWZZLWGQLZSMDQCPLSLSQYFXJDP"
+  ],
+  [
+    17363,
+    "GNRZGPTCCHZMBQSBJS#GNHXEXM#XZRJTZSMBHYXPNCB#QJZLJXXCWZZKCTCDCQZZRBJXZJGJDCSRXHQZSCWKKGGFCCZCLXZZYGGZD"
+  ],
+  [
+    17464,
+    "HSTGXMDAPWAMPMYZBYWRLYCQZP#TFS#DCTTCTJSHL##CJEGFD#EBTD#DBWZLQMQ#ZS#YZT#SBXJCFTCFFWXYMPMSMCTKBXXQ##SHN"
+  ],
+  [
+    17565,
+    "XCDFYARRMFQSHBDMD##K#CDYH#GXLJQQWYL##YYYQZXYYWZZHCFCPKC#TQCGKQQZMLZTZGLHLDCY##QZCMDYCRHRFLXJYM#MJSH#L"
+  ],
+  [
+    17666,
+    "ZZYGLQGLBS##SCJXBXJPLXZDCQNZLYSYHLP##L##S#YNSKFYDRC#TQBSWDSAQZKF#Y#SDHXZTTZYFE#JJCXM#BLJKJ#CLXFLZHJNY"
+  ],
+  [
+    17767,
+    "XTLZK#QJPFTLMZXHMJZCLRZYH#YLYRLNYN#YNYQXCYMXNKZXYTTWSYCZMYNMZWLQNSBZB#JXKPKXZYKHXEYTYJL#LCJHZFCGJMCTM"
+  ],
+  [
+    17868,
+    "XLYSSYBCHWDJGHBXLCCYXYZHYZ#KYQZM##SJGPL#TJLYYCYJXWXNFG#MZNXWLCMJNCWXNMZKKH##YWZ##Y#DFBZZSXN#JXCNRZS#S"
+  ],
+  [
+    17969,
+    "Y#J#LHBYZZYWNGJBC#DQYKRHXX#K#XBKCXBOZ#TCCNGFXDWJKZSDLM#GML#Y#GCLD#BQX#DDXL#SXSW##HYLLYSJQJY#Q#LJMCNBL"
+  ],
+  [
+    18070,
+    "LGCXXHBZDDHSCT#NZLFJGXLXRTPXSZWTTYXPYYNHNYFNYWYXZYSMXJTFXNCMBJNYEZRXLHXNHJDHTPCXSMXWQZTXJJHTMYJSLWCCJ"
+  ],
+  [
+    18171,
+    "YHZSGNX#DCWZGCCZHLLLTHWASSMTXJATCWTJCCYXX###N#YQJSJLJ#ML#CCXQMSCCGYY#LLSZSH##E#SZJJTLWCZL#ZZ#YCNBSYHY"
+  ],
+  [
+    18272,
+    "HMMQLHZMXZSZZGXYZXJC#BLZJWGJJAFGHYRZBYSDGSXCSQ##CHDCWRSCJZQYFYFPZTZCQYHHGEJYTCTFZH#BZJTJFHCYCSCQCXMCQ"
+  ],
+  [
+    18373,
+    "JBJZZQZJB#LLYQCFCTSHQQBNTCCYZCCBMBTMLFCQTFKJ###ZQZCKLBDW#ZLT#CLTKCJTHFB#XWJQKHQSC#QPPWYRXCDCCMXDBZCCG"
+  ],
+  [
+    18474,
+    "DZDLTYQZLCZFSTKA#QSHSWZLJL#CRYJKFQHFLHTMTJQZQGTLMYLYJP#XBHZRSWCKSPMX#CKZCSCSBK#ZWMLZNLQY#YXC#RCNYJBF##C"
+  ],
+  [
+    18577,
+    "DJYHXYQ#BGJ#YSYSYCYSYSLCYBS#YLLTDYJ#Y##JJCCGXXAGYL#TCXQH#DCDYZ#YC#LSMM#TPLQCTECJYJDJBLYCCPLZTPCJXF#XE"
+  ],
+  [
+    18678,
+    "HZRFJHLZMY#CMYMTK##MRYQMJPJWJMJXBGCLLQDYYCZR#LKGYHPCDCSSSXYSCYHFYYZSJDXGTQCHMYCQJSMY#PZZCYMMJQSPTKCS#J"
+  ],
+  [
+    18780,
+    "JAJY#YLZBL#HLWXTBZZBMXOY#XLZM#Y##PX###SZ#SJJJ#NACWGXTXDZTPXXXSKZWHRCDHKFCXQQL#YYQHCZ#WYXYNZC#SDZJXY##X"
+  ],
+  [
+    18882,
+    "DTGYHY#LKXSXX##DLZNCJBZLHBTCMXSYQ#PHWYY#CHB#XCH#HCZQKR#YX#HC#QDWQ#YLB#B#YNBYHCQTYLB#JFXCHSBQYWAHDGDHP"
+  ],
+  [
+    18984,
+    "ZLMMLXXZPFNXDDYXYSDBHFFZBFXSMZZZHFWMQL#MHHYQDA#BDXDBZPTY#JZTXDTXCYGLB#LJXSDSHYCBREWBFYZFGBGDHDTBQLLWZ"
+  ],
+  [
+    19085,
+    "LSNBTZDBJPXWPDFCHZ#####FXHCBY#JBRCYYGKYZYJHMBGBZHZSGBDCCSCRCMPWPFZQLYMWQDCXHSGHAFQHPYSXMKG#ASSLZHC#LN"
+  ],
+  [
+    19186,
+    "HDJMFECHHYXPBCYYXSXLLYDHSLPHGBRWSAYXHYXY#B#HTL#Z#XZYDYJ#BTY#YNSBGBMGES#ZYJYSTWXZYRSHNYJSYBHHY#YLXEDZZ"
+  ],
+  [
+    19287,
+    "YYJCD#KYYJENCQXBMSMLQQSFBBBYWHFQMFAAFQQTYBPB#X##YCLYL#NXW#LPZZZCAEYLFZHCSBBZ#HL#HZGCLMMMAZZHFDT#DWWJC"
+  ],
+  [
+    19388,
+    "LBLJNLS#GNYKWWQBKLGGHKHKZTLBHPYWTSKDAJMKKAMQQ#KHDXNSJPPSCNMSCXK#DPTZWFCPS#RQCPBMZCKJL#MMPLZJLYWLLZZHS"
+  ],
+  [
+    19489,
+    "CXWDHPHMCMCJN#YRLY#QZ#BGZJYQBBTYQYZJMSSQSMGYGGTFXYTTMLCLSLHCPLJZJZZXZ##L##LXGEMZTYZGWLYSZHHZCLCZWXZMG"
+  ],
+  [
+    19590,
+    "S##SDCKTNLLYXYQPCXGJLMYCLYCQTY##DDH#X#Q#YJYFGHZQ##JPGXSSQCDBDWCZBWBDBT#GJGCYYLJFNEEXKYTPBMSYQYB#XHHYJ"
+  ],
+  [
+    19691,
+    "KEJMCBWZXTCXCMKYC#HDRTYXNSFPLAHYHMYLYBDLSJLJJTPGXWCDHYLMHSJYW#PLLYCSHSTMHTBPHFGBLCPCMSQZKBAMXKTTWX#TL"
+  ],
+  [
+    19792,
+    "CNNLDJQBSZTQNYJGDJMDJYXZMLGXTZYTSXQWYCQW#ZTGSCFTTTZHPHZZBLNXPDHTWTQJCBJKLJQLGQQXJSJAHZZYZJCYJ#Y#JTNY#C"
+  ],
+  [19895, "JYZ"],
+  [
+    19968,
+    "YDKQSXHWZSSXJBYMGCCZQPSSQBYCDSCDQLDYLYBSGJGYQZJJFGCCLZZBWDWZJLJPFYYNWJJTMYYZWZHFLYPPQHGCCYYYMJQYXXGJX"
+  ],
+  [
+    20069,
+    "HSDSJNJJSMHMLZRXYFSNGSYCZQZGGLLYJLMYZSSECYKYYHQWJSSGGYXYQYJTWKDJHYCHMYXJTLXJYQBYXDLDWRRJJWYSRLDZJPCBZ"
+  ],
+  [
+    20170,
+    "JJBRCFSLBCZSTZFXXTHTRQGGBDLYCCSCYMMRFCYQZPWWJJYFCRWFDFZQPYDDWYXKYJAWJFFXJPDFTZYHHYCYSWCCYQSCLCXXWZZXN"
+  ],
+  [
+    20271,
+    "BGNNXBXLZSQCBSJPYSYZDHMDZBQBZCWDZZYYTZHBTSYYFZGNTNXQYWQSKBPHHLXGYBFMJNBJHHGQTJCYSXSTKZGLYCKGLYSMZXYAL"
+  ],
+  [
+    20372,
+    "MELDCCXGZYRCXSDLTJZCQKCNNJWHJCZZCQLJSTSTBNXBTYXCEQXGKWJYFLZQLYHJQSPSFXLFPBYQXXXYDCCZYLLLSJXFHJXPJBCFF"
+  ],
+  [
+    20473,
+    "YABYXBHCZBJYCLWLCZGGBTSSMDTJCXPTHYQTGJJSCJFZKJZJQNLZWLSLHDZBWJNCJZYZSQNYCQYRZCJJWYBRTWPYFTWEXCSKDZCTB"
+  ],
+  [
+    20574,
+    "XHYZCYYJXZCFBZZMJYXXCDCZOTTBZLJWFCKSZSXFYRLNYJMBDTHJXSQJCCSBXYYTSYFBJDZTGBCNCLCYZZBSACYZZSCJCSHZQYDXL"
+  ],
+  [
+    20675,
+    "BPJLLMQXTYDZXSQJTZPXLCGLQCCWJBHCTDJJSFXJEJJTLBGXSXJMYJJQPFZASYJNCYDJXKJCDJSZCBARTCCLNJQMWNQNCLLLKBYBZ"
+  ],
+  [
+    20776,
+    "ZSYHQCLTWLCCRSHLLZNTYLNEWYZYXCZXXGDKDMTCEDEJTSYYS#DQDFMSD#JLHRWNQLYBGLXHLGTGXBQJDZFYJSJYJCJMRNYMGRCJC"
+  ],
+  [
+    20877,
+    "ZGJMZMGXMMRYXKJNYMSGMZJYMKLFXMBDTGFBHCJHKYLPFMDXLQJJSMTQGZSJLQDLDGJYCALCMZCSDJLLNXDJFFFFJCZFMZFFPFKHK"
+  ],
+  [
+    20978,
+    "GDPQXKTACJDHHZDDDRRCFQYJKQCCWJDXHWJLYLLZGCFCQDSMLZPBJJPLSBCJGGDCKKDEZSQSCKJGCGKDJTJLLZYCXKLQSCGJCLTFP"
+  ],
+  [
+    21079,
+    "CQCZGWBJDQSDJJBYJHSJDDWGFSJGDKCCCTLLPSPKJGQJHZZLJPLGJGJJTHJJYJZCJMLZLYQBGJWMLJKXZDZNJQSYZMLJLLJKYWXMK"
+  ],
+  [
+    21180,
+    "JLHSKJGBMCLYYMKXJQLBMCLKMDXXKWYXWSLMLPSJQJCQXYJFJTJDXMXXLLCRQBSYJBGWYWXGGBCYXPJTGPEPFGDJGBHBNSFJYZJKJ"
+  ],
+  [
+    21281,
+    "KHXQFGQZKFHYGKHDGLLSDJJXPQYKYBNQSXQNSZSWHBSXWHXWBZZXDMNDJBSBKBBZKLYLXGWXJJWAQZMYWSJQLCJXXJQWJEQXSCWET"
+  ],
+  [
+    21382,
+    "LZHLYYYSDZPYQYZCMTLSHTZCFYCYXYLJSDCJJAGYSLCLLYYYSGLRQQELDXZSCCCCADYCJYSFSGBFRSSZQSBXXPSJWSDRCKGJLGDKZ"
+  ],
+  [
+    21483,
+    "JZBDKTCSYQPYHSTCLDJLHMXMCGXYZHJDCTMHLTXZXYLAMOHYJCLTYFBQQJBFBDFEHTKSQHZYWWCNXXCDWHHWGYJLEGMDMCWGFJHCS"
+  ],
+  [
+    21584,
+    "NTFYDOLBYGWQWESJPWNMLRYDZSZTXYQPZGCWXHNXPYXSHMDQJHZTDPPBFYHZHHJYFDZWKGKZBLDNTSXHQEEGZXYLZMMZYJZGSZXHH"
+  ],
+  [
+    21685,
+    "KHTXEXXGYLYAPSTHXDWHZYDPXAGKYDXBHNHXKDFJNMYHYLPMGOCSLNZHKXXLBZZLBMLSFBHHGSGYYGGBHSCYAJTXWLXTZQCWZYDQD"
+  ],
+  [
+    21786,
+    "QMMHDQLLSZHLSJZWFJHQSWSCELQAZYNYTLSXTHAZNKZZSDHLACXTWWCSGQQTDDYZBCCHYQZFLXPSLZYGPZSZNGLYDQCBDLXJTCTAJ"
+  ],
+  [
+    21887,
+    "DKYWNSYZLJHHDZCWNYYZYOMHYCHHHXHJKZWSXHDNXLYSCQYDPCLYZWMYPBKXYJLKZHTYHSXQSYSHXASMCHKDSCRSWJPWQSGZJLWWS"
+  ],
+  [
+    21988,
+    "CHS#HSQNHZSNGNDAQTBAALZZMSSTDQJCJKTSCJAXPLGGXHHGOXZCXPDMMHLDGTYBYSJMXHMRZPLXJZCKZXSHFLQXCCDHXEZFCHZCC"
+  ],
+  [
+    22089,
+    "DYTCJYXQHLXDHYPJQXNLSYYDZOZJNHXQEZYSJYAYXKYPDGHDDXSPPYZNDLTHRHXYDPCJJHTCXMCTLHBYNYHMHZLLHNXMYLLLMDCPP"
+  ],
+  [
+    22190,
+    "XHMXDKYCYRDLTXJCHHZNXCLCCLYLNZSXZJZZLNNLLWHYQSNJHXYNTTDKYJPYCHHYEGKCTTWLGQRLGGTGTYGYHPYHYLQYQGCWYQKPY"
+  ],
+  [
+    22291,
+    "YYTTTTLHYHLLTYTTSPLKYZWGTWGPYDQQZZDQXSKCQNMJJZZBXYQMJRTFBBTKHZKBJDJJKDJJTLBWFZPBTKQTZTGPDGNTPJYFALQMK"
+  ],
+  [
+    22392,
+    "GXBDCLZFHZCLLLLADPMXDJHLCCLGYHDZFGYDDGCYYFGYDXKSSEBDHYKDKDKHNAXXYBFBYYHXCQGABFQYJJDMLJCSJZLLBCHBSXGJY"
+  ],
+  [
+    22493,
+    "NDYBYQSPQWJLZKTDDTACCBKZDYZYPJZQSJNKKTKNJDJGYEPGTLFYQKASDNTCYHBLGDZHBBYDMJREGKZYHEYYBJMCDTYFZJJHGCJPL"
+  ],
+  [
+    22594,
+    "XHLDWXJJKYTCYKSSSMTWCTTQZLZBSZDTWZXGZAGYKTYWXLHLCPBCLLOQMMZSSLCMBJCSZZKYDCZXGQJDSMCYTZQQLWZQZXSSBPKDF"
+  ],
+  [
+    22695,
+    "QMDDZDSDDTDMFHTDYZJAQJQKYPBDJYYXTLJHDRQXXXHAYDHRJLKLYTWHLLRLLRCXYLBWSRSZZSYMKZZHHKYHXKSMZSYZGCJFBZBSQ"
+  ],
+  [
+    22796,
+    "LFCXXXNXKXWYMSDDYQWGGQMMYHCDZTTFGYYHGSTTTYBYKJDHKYJBELHDYPJQNFXFDQKZHQKZBYJTZBXHFDXBDASWHAWAJLDYJSFHB"
+  ],
+  [
+    22897,
+    "LDNNDNQJTJNCHXFJSRFWHZFMDRFJYHWZPDJKZYJYMFCYZNYNXFBYTFYFWYGDBNZZZDNYTXZEMMQBSQEHXFZMBMFLZZSRSYMJGSXWZ"
+  ],
+  [
+    22998,
+    "JSPRYDJSJGXHJJGLJJYNZJJXHGJKYMLPEYYCSYSGQZSWHWLYRJLPXSLCXMFSMWKCCTNXNYNPNJSZHDZEPTXMWYWAYYSYWLXJQZQXZ"
+  ],
+  [
+    23099,
+    "DCLAEELMCPJPCLWBXSQHFWRTFFJTNQJHJQDXHWLBYZCFJLALKYYJLDXHHYCSTDYWNRJTXYWDRMDRQHWQCMFJDYZMHMAYXJWMYZQSX"
+  ],
+  [
+    23200,
+    "TLMRSPWWCHAJBXTGCYPXYYRRCLMPAMGKQJSZYJRMYJSNXTPLNBAPPYPYLXMYZKYNLDGYJZCZHNLMZHHANQMPGWQTZMXXMLLHGDZXY"
+  ],
+  [
+    23301,
+    "HXKRXYCJMFFXYHJFSBSSQLHXNDYCANNMTCJCYPRRNYTYQNYYMBMSXNDLYLYSLJNLXYSHQMLLYZLZJJJKYMZCSFBZXXMSTBJGNXYZH"
+  ],
+  [
+    23402,
+    "LSNMCQSCYZNFZLXBRNNNYLMNRTGZQYSATSWRYHYJZMZDHZGZDWYBSSCSKXSYHYTSXGCQGXZZBHYXJSCRHMKKBSCZJYJYMKQHZJFNB"
+  ],
+  [
+    23503,
+    "HMQHYSNJNZYBKNQMCJGQHWLSNZSWXKHLJHYYBQCBFCDSXDLDSPFZFSKJJZWZXSDDXJSEEEGJSCSSMGCLXXKWWYLLYMWWWGYDKZJGG"
+  ],
+  [
+    23604,
+    "GTGGSYCKNJWNJPCXBJJTQTJWDSSPJXZXNZXWMELPTFSXTLLXCLJXJJLJSXCTNSWXLEHHLYQRWHSYCSQRYBYAYWJEJQFWQCQQCJQGX"
+  ],
+  [
+    23705,
+    "ALDBZZYJGKGXPLTQYFXJLTPADKYQHPMATLCPDHKXMTXYBHBLEFXDLEEGQDYMSAWHZMLJTWYQXLYJZLJEEYXBQQFFNLYXRDSCTGJGX"
+  ],
+  [
+    23806,
+    "YWLKLLXQKCCTLHJLQMKKZGCYYGLLLJDZGYDHZWXPYSJBZKDZGYZZHYWYFQYTYZSZYEZKLYMHJJHTSMQWYZLKYYWZCSRKQYQLTDXWC"
+  ],
+  [
+    23907,
+    "DRJKLWSQZWBDCQYNCJSRSZJLKCDCDTLZZZACQQCZDDXYPLXCBQJYLZLLLJDDZJGYJYJSYXNYYYNXJXKXDAZWYRDLJYYYRJLGLLDRX"
+  ],
+  [
+    24008,
+    "JCYKYWNQCCLDDNYYYKYCKCZHJXCCLGZQJGJWPPCQQJYSBZZXYJXJBXJFZBSBDSFNSFPZXHDWZTDMPPTBLZZBZDMYYPQJRSDZSQZSQ"
+  ],
+  [
+    24109,
+    "XBDGCPZSWDWCSQZGMDHZXMWWFYBPDGPHTMJTHZSMMBGZMBZJCFZHFCBBZMQCFMBCMCJXLGPNJBBXGYHYYJGPTZGZMQBQDCGYBJXLW"
+  ],
+  [
+    24210,
+    "ZKYDPDYMGCFTPFXYZTZXDZXTGKMTYBBCLBJASKYTSSQYYMSCXFJEWLSLLSZBQJJJAKLYLDLYCCTSXMCWFGKKBQXLLLLJYXTYLTYXY"
+  ],
+  [
+    24311,
+    "TDPJHNHGNKBYQNFJYYZBYYESSESSGDYHFHWTCJBSDZJTFDMXHCNJZYMQWSRXJDZJQPDQBBSDJGGFBKJBXDGJHMGWJJJGDLLTHZHHY"
+  ],
+  [
+    24412,
+    "YYYYYSXWTYYYCCBDBPYPZYCCZTJPZYWCBDLFWZCWJDXXHYHLHWCZXJTCZLCDPXDJCZCZLYXJJSJBHFXWPYWXZPTDZZBDCCJHJHMLX"
+  ],
+  [
+    24513,
+    "BQXXBYLRDDGJRRCTTTGQSCZWMXFYTMWZCWJWXJYWCSKYBZQCCTTQNHXNKXXKHKFHTSWOCCJYBCMPZZYJBNNZPBTHHJDLSCDDYTYFJ"
+  ],
+  [
+    24614,
+    "PXYNGFXBYQXCBHXCBSXTYZDMZYSNXSXLHKMZXLTHDHKGHXJSSHQYHHCJYXGLHZXCSNHEKDTGQXQYPKDHEXTYKCNYMYYYPKQYYTJXZ"
+  ],
+  [
+    24715,
+    "LTHHQTBYQHXBMYHSQCKWWYLLHCYYLNNEQXQWMCFBDCCMLJGGXDQKTLXKGNQCDGZJWYJJLYHHQTTTNWCHHXCXWHESZJYDJCCDBQCDG"
+  ],
+  [
+    24816,
+    "DNYXZDHCQRXCBMZTQCBXWGQWYYBXHMBYMYKDYECMQKYAQYNGYZSLFYKKQGYSSQYSHJGJCNXKZYCXSBKYXHYYLSTYCXQTHYSMGSCPM"
+  ],
+  [
+    24917,
+    "MGCCCCCMTZTASMGQZJHKLOSQYLSWTMQSYQKDZLJQQYPLCYCZTCQQPBBQJZCLPKHQCYYXXDTDDDSJCXFFLLCHQXMJLWCJCXTSPYCXN"
+  ],
+  [
+    25018,
+    "DTJSHJWXDQQJCKXYAMYLSJHMLALYKXCYYDMAMDQMLMCZNNYYBZKKYFLMCHCMLHXRCJJHSYLNMTJGGZGYWJXSRXCWJGJQHQZDQJDZJ"
+  ],
+  [
+    25119,
+    "JZKJKGDZQGJJYJYLHZXXCDQHHHESTMHLFSBDJSYYSHFYSSCZQLPBDRFRZTZDKYKHSCTGKWDQZRKMSYNBCRXQBJYFAXPZZEDZCJYKB"
+  ],
+  [
+    25220,
+    "CJWHYJBQDZYWNYSZPTDKZPFPBAZTKLQYHBBZPNBPTYZZYBHNYDCPJMMCYCQMCJFZZDCMNLFPBPLNGQJTBTTAJZPZBBDNJKLJQYLNB"
+  ],
+  [
+    25321,
+    "ZQHKSJZNGGQSCZKYXCHPZSNBCGZKDDZQANZGJKDNTLZLDWJLJZLYWTXNDJZJHXYATNCBGTZCSSKMNJPJYTSRWXCFJWJJTKHTZPLBH"
+  ],
+  [
+    25422,
+    "SNJZSYJBWBZYZLSTLSBJHDWWQPSLMMFBJDWAJYZCCJTBNNRZWQXCDSLQGDSDPDZHJTQQPSQLYYJZLGYHYZLCTCBJTKTYCZJTQKBPJ"
+  ],
+  [
+    25523,
+    "LGMJZDMCSGPYNJZJJYYKNHRPWSZXMTNCSZZYXYBYHYZAXYWKCJTLLCKJJTJHGCXDXYQYCZBYWBLWQCGLZGJGQRQCCZSSBCRBCSKYD"
+  ],
+  [
+    25624,
+    "ZNLJSQGXSSJMECNSTZTPBDLTHZWHQWQTZEXNQCZGWESKSSBYBSTSCSJCCGBFSDQSZLCCGLLLZGHZCTHCNMJGYZAZNMCKCSTJMMZCK"
+  ],
+  [
+    25725,
+    "BJYGQLJYJPPLDXRGZYXCCSNHSHGDZNLZHZJJCDDCBCJFLBFQBCZZWPQDNHXLJCTHQWJGYLNLSZZPCJDSCQQHJQKDXKPBAJYEMSMJT"
+  ],
+  [
+    25826,
+    "ZDXLCJYRYYNWJBNGZZKMJXLTBSLLRTPYLCSZNXJHLLHYLLQQZQLXYMRCWCXSLJMCZLTZLDWDJJLLNZGGQXPPSKYGYGGBFZPDKMWGH"
+  ],
+  [
+    25927,
+    "CXMCGDXJMCJSDYCABXJDLNBCDDYGSKYDJTXDJJYXMSAQAZDZFSLQXYJSJZYLBLXXWXQQZBJZLFBBLYLWDSLJHXJYZJWTDJCYFQZQZ"
+  ],
+  [
+    26028,
+    "ZDCSXZZQLZCDZFCHYSPYMPQZMLPPLFFXJJNZZYLSJYYQZFPFZKSYWJJJHRDJZZXTXXGLGHTDXCSKYSWMMTCWYBAZBJKSHFHGCXMHF"
+  ],
+  [
+    26129,
+    "QHYXXYZFTSJYZBXYXPZLCHMZMBXHZZSSYFDMNCWDABAZLXKTCSHHXKXJJZJSTHYGXSXYYHHHJWXKZXCSBZZWWHHCWTZZZPJXSNXQQ"
+  ],
+  [
+    26230,
+    "JGZYZAWLLCWXZFXGYXYHXMKYYSWSQMNJNAYCYSPMJKGWCQHYLAJJMZXHMMCNZHBHXCLXTJPLTXYJHDYYLTTXFSZHYXXSJBJYAYRSM"
+  ],
+  [
+    26331,
+    "XYPLCKDLYHLXRLNLLSTYZYYQYGYHHSCCSMCCTZCXHYQFPYYRPFFLFQTNTSZLLZMHWTCJQYZWTLLMLMDWMBZSSMZRBPDDDLGJJBXCC"
+  ],
+  [
+    26432,
+    "SRZQQYGWCSXFWZLXCCRBTDZMCYGGDLQSGTJMWLJMYMMSYHFBJDGYXCCPSHXCZCSBSJWJGJMPBWAFFYFNXHYDXZYLREMZGZCYHSSZD"
+  ],
+  [
+    26533,
+    "LLJCSQFZXXKPTXZGXJJGBMYYYSNBTYLBNLHBFZDCYFBMGQRRMSSZXYSGTZNNYDZZCDGBJAFJBDKNZBLCSSZPSGZYCJSZLMLRZZBZZ"
+  ],
+  [
+    26634,
+    "LDLSLLYSXSQZQLYXZLSGKBRXBRBZCYCXZJZEEYFGKLZLYYHGYSGZLFJHGTGWKRAAJYZKZQTSSHJJXDZYZ#YJLZYRZDQQHGJZXSSZB"
+  ],
+  [
+    26735,
+    "TKJPBFRTJXLLFQWJGSLQTYMBLPZDXTZAGBDHZZRBGJHWNJTJXLHSCFSMWLLDQYSJTXKZSCFWJLBXFTZLLJZLLQBLCQMQQCGCDFPBB"
+  ],
+  [
+    26836,
+    "HZCZJLPYYGJDTGWDCFCZQYYYQYSRCLQZFKLZZZGFFSQNWGLHJYCJJCZLQZZYJBJZZBPDCCMHJGXDQDGDLZQMFGPSYTSDYFWWDJZJY"
+  ],
+  [
+    26937,
+    "SXYYCJCYHZWPBYHXRYLYBHKJKSFXTZJMMCHHLLTNYYMSXXYZPDJJYCDYZWMTJJKQYRHLLQXPSGTLWYCLJSCBXJYZFNMLRGJJTYZBS"
+  ],
+  [
+    27038,
+    "YZMSJYJHGFZQMSYXRSZCWTLRTQZSSTKXGQGGSPTGCDNJSGCQCQHMXGGZTQYDJKZDLBZSXJLHYQGGGTHQSCPYHJHHGNYGKGGCMJDZL"
+  ],
+  [
+    27139,
+    "LCCLXQSFTGZSLLLMLCSKCTBLJZZSZMMNYTPZSXQHJCJYQXYEXZQZCPSHKZZYSXCDFGMWQRLLQXRFZTLYSDCTMJCSJJDHJNXTNRZTZ"
+  ],
+  [
+    27240,
+    "FQRHQGLLGCXSZSJDJLJCYTSJTLNYXHSZXCGJZYQPYLFHDJSBPCCZGJJJQZJQDYBSSLLCMYTTMQTBHJQNNYGKYNQYQMZGCJKPDCGMY"
+  ],
+  [
+    27341,
+    "ZHQLLSLLCLMHOLZGDYLFZSLJCQZLYLZCJESHNYLLJXGJXLYJYYYXNBCLJSSWCQQCJYLLCLDJYLLZLLBNYLGQCHXYYQOXCCQKYJXXH"
+  ],
+  [
+    27442,
+    "YKLKSXAQQXCQKKKKCSGYXXYQXYGWTJOHTHXPXXCSSHCYEYCHZZCBWQBBWJQCSCSZSSLZYLGDESJZMMYMCYTSDSXXSCJPQQSQYLYFZ"
+  ],
+  [
+    27543,
+    "YCHDJDZYWCBTJSYDJHCYDDJLBDJJSODZYQYSQKXXDHHGQJYOHDYXWGMMMAJDYBBBPPBCMHCPLJZSMTXERXJMHQDSTPJDCBSSMSSST"
+  ],
+  [
+    27644,
+    "HJTSLMMTRCPLZSZMLQDSDMJMQPNQDXCFYNBFSDQQYXHYAYKQYDDLQYYYSSZBYDSLNTFJTZQBZMCHDHCZCWFDXTMQQSPHQWWXSRGJC"
+  ],
+  [
+    27745,
+    "WTJTZZQMGWJJRJHTQJBBGWZFXJHNQFXXQYWYYHYSCDYDHHQMNMDMMCPBSZPPZZGLMZFOLLCFWHMMSJZTTTHLMYFFYTZZGZYSKJJXQ"
+  ],
+  [
+    27846,
+    "YJZQPHMBZZLYGHGFMSHPCFZSNCLPBQSNJSZSLXJFPMTYJYGBXLLDLXPZJYPJYHHZCYWHJYLSJEXFSQZYWXKZJLLADTMLYMQJPWXXH"
+  ],
+  [
+    27947,
+    "XSKTQJEZRPXXZGHMHWQPWQLYJJQJJZSZCFHJLCHHNXJLQWZJHBMZYXBDHHYPYLHLHLGFWLCFYYTLHJJCJMSCPXSTKPNHJXSNTYXXT"
+  ],
+  [
+    28048,
+    "ESTJCTLSSLSTDLLLWWYHDHRJZSFGXSSYCZYKWHTDHWJSLHTZDQDJZXXQGGYLTZPHCSQFZLNJTCLZPFSTPDYNYLGMJLLYCQHYNSBCH"
+  ],
+  [
+    28149,
+    "YLHQYQTMZYBBYWRFQYKJSYSLZDYJMPXYYSSRHZJNYQTQDFZBWWDWWRXCWHGYHXMKMYYYHMSMZHNGCEPMLQQMTCWCTMHMXJPJJHFXY"
+  ],
+  [
+    28250,
+    "YZSJCHTYBMSTSYJDTJJQYTLHYNBYQZLCXCNZWSMYLKFJXLWGBYPJYTYSYLYMZCKTDWLGSMZSYLMPWLZWXWQZSSAQSYXYRHSSNTSRA"
+  ],
+  [
+    28351,
+    "PCCPWCMGDHHXZDZXFJHGZTTSBJHGYGLZYSMYCLLLYBTYXHBBZJKSSDMALHHYCFYGMQYPJYCQXJLLLJGCLZGQLYCJCCTOTYXMTMSHL"
+  ],
+  [
+    28452,
+    "LWCGFXYMZMKLPSZZCXHHJYSLCTYJCYHXSGYXZKXLZWPYJPDHJWPJPWSQQXLXXDHMRSLZCYZWSTCXKYSTZSHBSCCSTPLWSSCJCHJLC"
+  ],
+  [
+    28553,
+    "GCHSSPHYLHFHHXJSXYLLNYLMZDHZXYLSXLWZYHCLDYAHZCMDDYSPJTQJZLNGJFSJSHCTSDSZLBLMSSMNYYMJQBJHRCWTYYDCHQLJA"
+  ],
+  [
+    28654,
+    "PZWBGQYBKFCMJWLZLLYYLSZYDWHXPSBCMLJPSCGBHXLQHYRLJXYSWXHXZLLDFHLSLYMJLJYFLYJYCDRJLFSYZFSLLCQYQFGJYHYSZ"
+  ],
+  [
+    28755,
+    "LYLMSTDJCYHBZLLNWLXXYGYYHBMGDHXXHHLZZJZXCZZZCYQZFNJWPYLCPKPYKPMCLQKDGXZGGWQBDXZZKZFBXXLZXJTPJPTTBYTSZ"
+  ],
+  [
+    28856,
+    "ZDWSLCHZHSLTJXHQLHYXXXYWZYSWTMZKHLXZXZPYHGCHKJFSYH#TJRLXFJXPTZTWHPLYXFCRHXSHXKJXXYHZJDXJWYLHYHMJTBFLK"
+  ],
+  [
+    28957,
+    "HTXCWHCFWJCFPQRXQXCYYYJYGRPXGSCSXNGWCHKZDXHFLXXHJJBYZWTSXNNCYJJYMSWZJQRMHXZWFQSYLZJZGBHYNSLBGTTCSEBHX"
+  ],
+  [
+    29058,
+    "XWXYHHXYXNSQYXMLYWRGYQLXBBCLJSYLPSYTJZYHYZAWLHORJMKSCZJXXXYXCHCYTRYXQJDDSJFSLYLTSFFYXLMTYJMJJYYYXLTZC"
+  ],
+  [
+    29159,
+    "SXQZLHZXLWYXZHDNLRXHXJCDYHLBRLMBRLLAXKSLLLJLYXXLYCRYLCJCGJCMTLZLLCYZZPZPCYAWHJJFYBDYYZSEPCKZDQYQPBPCJ"
+  ],
+  [
+    29260,
+    "PDCYZBDBBCYYDYCNNPJMTMLRMFMMGWYGBSJGYGSMDQQQZTXMKQWGXLLPJGZBQCDJJJFPKJKCXBLJMSWMDTQJXLDLPPBXCWKCQQBFQ"
+  ],
+  [
+    29361,
+    "JCZAGZGMYKBHYYHZYKNDKZMBPJYSPXTHLFPNYYGXJDBKXNHHJHZJXSTRSTLDXSKZYSYBMXJLXYSLBZYSLHXJPFXBQNBYLLJQKYGZM"
+  ],
+  [
+    29462,
+    "CYZZYMCCSLDLHZGWFWYXZMWCXTYNXJHBYYMCYSBMHYSMYDYSHQYZCHMJJMZCAAHCBJBBHPLXTYLSXSDJGJDHKXXTXXNBHNMLNGSLT"
+  ],
+  [
+    29563,
+    "XMRHNLXQJXMZLLYSWQGDLBJHDCGJYQYYMHWFWJYBBBYJMJWJMDPWHXQLDYAPDFXXBCGJSPCKRSSYZJMSLBZZJFLJJJLGXZGYXYXLS"
+  ],
+  [
+    29664,
+    "ZQYXBEXYXHGCXBPLDYHWECDWWCJMBTXCHXYQXLLXFLYXLLJLSSFWDPZSMYJCLMSWTCZBCHQEKCQBWLCGYDBLQPPQZQFJQDJHYMMCX"
+  ],
+  [
+    29765,
+    "TXDRMJWRHXCJZCLQXDYYNHYYHRSLSRSYWWZJYMTLTLLGTQCJZYABSCKZCJYCCQLJSQXALMZYYYWLWDXZXQDLLQSHGPJFJLJHJABCQ"
+  ],
+  [
+    29866,
+    "ZDJGTHHSSTCYJLBSWZLXZXRWGLDLZRLZQTGSLLLLZLYMXQGDZHGBDBHZPBRLW#XQBPFDWO##WHLYPCBJCC#DMBZPBZZ#CYQXLDOMZ"
+  ],
+  [
+    29967,
+    "BLZWPDWYYGDSTTHCSQSCCRSSSYSLFYBFNTYJSZDFNDPTHTZZMBBLXLCMYFFGTJJQWFTMDPJWDNLBZCMMCTGBDZLQLPYFHSYMJYLSD"
+  ],
+  [
+    30068,
+    "CHDZJWJCCTLJCLDTLJJCPDDPJDSSZYNNDBJLGGJZXSXNLYCYBJJQXCBYLZCFZPPGKCXZDZFZTJJFJSJXZBNZYJQTTYJWHTYCZHYMD"
+  ],
+  [
+    30169,
+    "JXTTMPXSFLZCDWSLSHXYBZGTFMLCJTACBBMGDEWYCYZCDSZCYHFLYCTYGWHKJYYLSJCXGYWJCBHLCSNDDBTZBSCLYZCZZSSQDLLMQ"
+  ],
+  [
+    30270,
+    "YYHFLLQLLXFDYHABXGGNYWYYPLLSDLDLLBJCYXJZMLHLJDXYYQYTDLLLBBGBFDFBBBJZZMDPJHGCLGMJJPGAEHHBWCQXAXHHHZCHX"
+  ],
+  [
+    30371,
+    "YPHJAXHLPHJPGPZJQCQZGJJZZGZDMQYYBZZPHYHYBWHAZYJHYKFGDPFQSDLZMLJXJPGALXZDAGLMDGXMWZQYTXDXXPFDMMSSYMPFM"
+  ],
+  [
+    30472,
+    "DMMKXKSYZYSHDZKJSYSMMZZZMSYDNZZCZXBMLSTMDDNMXCKJMZTYYMZMZZMSSHHDCCJEMXXKLJSTGWLSQLYJZLLSJSSDBPMHNLYJC"
+  ],
+  [
+    30573,
+    "ZYHMXXHGZCJMDHXTKGRMXFWMCKMWKDCKSXQMMMFZZYDKMSCLCMPCGMWRPXQPZDSSLCXKYXTMLGJYAHZJGZQMCSNXYHMMPMLKJXMHL"
+  ],
+  [
+    30674,
+    "MLGMXCTKZMJJYSZJSYSZHSYJZJCDAJZYBSDQJZGWZKGXFKDMSDJLFMEHKZQKJBEYPZYSZCDWYJFFMZJYKTTDZZEFMZLBNPPLPLPBP"
+  ],
+  [
+    30775,
+    "SZALLTYLKCKQZKGENQLHAGYXYDPXLHSXQQWQYKXQCLHYXXMLYCCWLYMQYSKYCHLCJNSZKPYZKCQZQLJBDHDJHLASQLBYDWQLWDNBQ"
+  ],
+  [
+    30876,
+    "CRYDDZTJYBKBWSZDXDTNPJDTCTQDFXQQMGNSECLSTBHPWSLCTXXLPWYDZKLZYGZCQAPLLKCCYLBQMQCZQCLJSLQZDJXLDTHPZQDLJ"
+  ],
+  [
+    30977,
+    "JXZQDJYZHKZLJCYQDYJPPYPEAKJYRMPCBYMCXKLLZLLFQPYLLLMBSGLCYSSLRSYSQTMXYXQQZBDZRYSYZTFFMZZSMZQHZSSCCMLYX"
+  ],
+  [
+    31078,
+    "WTPZGXZJGZGSJSGKDDHTQGGZLLBJDZLCBZHYXYZHZFYWXYZYMSDBZZYJGTSMTFXQYXJSCDGSLNMDLRYTZLRYYLXQHTXSRTZCGYXBN"
+  ],
+  [
+    31179,
+    "QQZFHYKMZJBZYMKBPNLYZPBLMCNQYZZZSJZHJCTZHHYZZJRDYZHNFXGLFXSLKGJTCTSSYLLGZRZBBJZZKLPKBCZYSLXYXBJFPNJZZ"
+  ],
+  [
+    31280,
+    "XCDWXZYJXZZDJJGGGRSRJKMCMZJLSJYWQSHYHQJSXPJZTZLSNSHRNYPJTWCHKLBSRZLCXWJQXQKYSJYCZTLQZYBBYBWZJQDWGYZCY"
+  ],
+  [
+    31381,
+    "TJCJXCKCWDKKZXSGKDZYWWYYJQYYTCYTDJLXWKCZKKLCCLZCQQDZLQLCSFQCHQHSFSMQZZLLBJJZBSJHTSJDYSJQJPDLZCDCWJKJZ"
+  ],
+  [
+    31482,
+    "ZLPYCGMZWDJJBSJQZSYZYHHXCBBJYDSSDDZNCGLQMBTSFCBFDZDLZNFGFJGFSMPTJQLMBLGQCYYXBQKDXJQSRFKZTJDHCZKLBSDZC"
+  ],
+  [
+    31583,
+    "FYTPLLJGJHTXZCSSZZXSTCYGKGCKGYOQXJPLZBBBGTGYJDGCZQSZLBJLSJFZGKQQJCGYCZBZQTLDXRJXBSXXPZXHYZYCLWDSJJHXM"
+  ],
+  [
+    31684,
+    "FCZPFZHQHQMQGKSLYHTYCGFRZGNQXCLPDLBZCSCZQLLJBLHBDCYPCZPPDYMTZSGYHCKCPZJGSLCLNSCDSLDZXBMSDLDDFJMKDJDHS"
+  ],
+  [
+    31785,
+    "LZXLSZQPQPGJLLYBDSZGQLBZLSLKYYHZTTNCJYQTZZFSZQZTLLJTYYLLQLLQYZQLBDZLSLYYZYMDFSZSNHLXZNCZQZBBWSKRFBCYZ"
+  ],
+  [
+    31886,
+    "MTHBLGJPMCZZCSTLXSHTZCYZLZBLFEQHLXFLCJLYLJQCBZLZJGHSSTBRMHXZHJZCLXFNBGXGTQJCZTMSFZKJMSSNXLJKBHSZXNTNL"
+  ],
+  [
+    31987,
+    "ZDNTLMSJXGZJYJCZXYHYHWRWWQNZTNFJSCPZSHZJFYRDJSFSCJZBJFZQZCHZLXFXSBZQLZSGYFTZDCSZXZJBQMSZKJRHXJZCGBJKH"
+  ],
+  [
+    32088,
+    "CHGTJKJQGLXBXFGDRTYLXJXGDTSJXHJZJJCMZLCQSBTXHQGXTTXHXFTSDKFJHZYJFJXRZCDLLLCQSQQZQWQXSWQTWGWBZCGCLLQZB"
+  ],
+  [
+    32189,
+    "CLMQQTZGZXZXLJFRMYZFLXYSQXXJKXRMJDCDMMYXBSQBHGCMWFWTGMXLZBYYTGZYCCDXYZXSWGXYJYZNBGPZJCQSYXCXRTFYCGRHZ"
+  ],
+  [
+    32290,
+    "TXSZZTHCBFCLSYXZLJQMZLMPLMXZJSSFLBYSMYQHXJSXRXSQZZZSSLYFLCZJRCRXHHZXQYDSHXSJJHZCXJBDYNSYSXJBQLPXZQPYM"
+  ],
+  [
+    32391,
+    "LXZKYXLXCJLCYCRXZZLLDLLLSJYHZXHYJWKJRWYHCPSGNRZLFZWFZZNSXGXFLZSXZZZBFCSYJDBRJKRDHHGXJLJJTGXJXXSTJTJXL"
+  ],
+  [
+    32492,
+    "YXQFCSGSWMSBCTLQZZWLZZKXJMLTMJYHSDDBXGZHDLBMYJFRZFCGCLYJBPMLYSMSXLSZJQQHJZFXGFQFQBPXZGYYQXGZTCQWYLTLG"
+  ],
+  [
+    32593,
+    "WWGWHLLFSFGZJMGMGBGTJFSYZZGZYZAFLSSPMLBFLCWBJZCLJJMZLPJJLYMQDMYYYFBGYGQZGLYZDXQYXRQQQHSXYYQQYGJTYXFSF"
+  ],
+  [
+    32694,
+    "SLLGNQCYGYCWFHCCCFXBYLYPLLZQXXXXXKQHHXSHJDCFDSCZJXCPZWHHHHHAPYLHALPQAFYHXDYLLKMZQGGGDDESRNNDLTZGCHYBP"
+  ],
+  [
+    32795,
+    "YSQJJHCLLJTOLNJPZLJLHYMHEYDYDSQYCDDHGZPNDZCLZYWLLZNTEYTGXLHSLPJJBDGWXPCDNTJCKLKCLWKLLCASSTKNZDNQNTTLY"
+  ],
+  [
+    32896,
+    "YZSSYSSZZRYLJQKCGBHHCRXRZYDGRGCWCGZHFFFPPJFZYNAKRGYWYQPQXXFKJTSZZXSWZDDFBBQTBGTZFZNPZFPZXZPJSZBMQHKCY"
+  ],
+  [
+    32997,
+    "XYLDKLJNYPKYGHGDCJXXEAHPNZGCTZCMXCXMMJXNKSZQNMNLWBWWXJJYHCLSTMCSQDJCXXTPCNPDTNNPGLLLZCJLSPBLPLKCDTNJN"
+  ],
+  [
+    33098,
+    "LYYRSCFFJFQWDPGZDWMNZCCLODAXNSSNYZRESTYJWJYJDBCFXNMWTTBQLWSTSZGYBLJPXGLBOCLGPCBJFTMXZLJYLZXCLTPNCLCGX"
+  ],
+  [
+    33199,
+    "TFZJSHCRXSFYSZDKNTLBYJCYJLLSTGQCBXNWZXBXKLYLHZLQZLNZCQWGZLGZJNCJGCMNZZGJDZXTZJXYCYYCXXJYYXJJXSSSJSTSS"
+  ],
+  [
+    33300,
+    "TTPPGHTCSXWZDCSYFPTFBCHFBBLZJCLZZDBXGCXLQPXKFZFLSYLTYWBMNJHSKBMDDBCYSCCLDXYCDDQLYJJHMQLLCSGLJJSYFPYYC"
+  ],
+  [
+    33401,
+    "CYLTJANTJJPWYCMMGQYYSXDHQMZHSZXBFTWWZQSWQRFKJLXJQQYFBRXJHHFWJGZYQACMYFRHCYYBYQWLPEXCCZSTYRLTSDMQLYKMB"
+  ],
+  [
+    33502,
+    "BGMYYJPRKNNBBSXYXBHYZDJDNGHPMFSGBWFZMFJMMBCMZDCJJLCNYXYQGMLRYGQCCYHZLWJGCJCGGMCJJFYZZJHYCFRRCMTZQZXHF"
+  ],
+  [
+    33603,
+    "QGDJXCCJEAQCRJTHPLJLSZDJRBCQHJDZRHXLYXJSYMHZYDWLDFRYHBBYDTSSCCWBXGLPZMLZZTQSSCPJMMXJCSJYTYCGHYCJWSNSX"
+  ],
+  [
+    33704,
+    "LFEMWJNMKLLSWTXHYYYGCMMCWJDQDJZGLLJWJNKHPZGGFLCCSCZMCBLTBHBQJXQDJPDJQTGHGLFQAWBZYZJLTSTDHQHCTCBCHFLQM"
+  ],
+  [
+    33805,
+    "PWDSHYYTQWCNZTJTLBYPBPDYYYXSQKXWYYFLXXNCWCXYBMAELYKKJMZZZBRXYAQJFLJPFHHHYTZZXRGQQMHSPGDZJWBWPJHZJDYJC"
+  ],
+  [
+    33906,
+    "QWZKTHXSQLZYYMYSDZGRXCKKHJLWPYSYSCSYZLRMLQSYLJXBCXTLHDQZPCYCYKPPPNSXFYZJJRCEMHSZMSXLXGLRWGCSTLRSXBYGB"
+  ],
+  [
+    34007,
+    "ZGZTCPLDJLSLYLYMDTMTCPALCXPQJCJWTCYYZLBLXBZLQMYLJPGHDSLSSDMXMBDCZSXWHAMLCZCPJMCNHJYJNSYGCHSKQMZZQDLLK"
+  ],
+  [
+    34108,
+    "ABLWJQSBMOCDXJRRLYQCHJMYBYQLRHETFJZFRFKSRYXFJDWDSXXLWSQJYSLYXWJHSNLXYAXHBHAWHHJCXWMYLJCSQLKYDTTXBZSXF"
+  ],
+  [
+    34209,
+    "DXGXSJHHSXXYBSSXDPWNCMRPTJZCZENYGCXQFJXKJBDMLJCMQQXLOXSLYXXLYLLJDZBTYMHBFSTTQQWLHOGYBLSCALZXQLHTWRRQH"
+  ],
+  [
+    34310,
+    "LSTMYPYXJJXMQSJPNBRYXYJLLYQYLTHYLQYFMHKLJDMLLHFZWKZHLJMLHLJKLJSTLQXYLMBHHLNLSXQCHXCFXXLHYHJJGBYZZKBXS"
+  ],
+  [
+    34411,
+    "CQDJQDSXJZSYHZHHMGSXCSYMXFEBCQWWRBPYYJQTYQCYJHQQZYHMWFFHGZFRJFCDBXNDQYZPCYHHJLFRZGPPXZDBBGZQSTLGDGYLC"
+  ],
+  [
+    34512,
+    "QMGCHHMFYWLZYXKJLYPQHSYWMQQGQZMLZJNSQXJQSYJTCBEHSXFSSFXZWFLLBCYYJDYTDTHWZSFJMQQYJLMQSXLLDTTKHHYBFPWDY"
+  ],
+  [
+    34613,
+    "YSQQRNQWLGWDEBDWCYYGCDLKJXTMXMYJSXHYBRWFYMWFRXYQMXYSCTZZTFYKMLDHQDLWYQNLCRYJBLPSXCXYWLSBRRJWXHQYBHTYD"
+  ],
+  [
+    34714,
+    "NHHGMMYWYTZCSQMTSSCCDALWZTCPQPYJLLQZYJSWXWZZMMGLMXCLMXCZMXMZSQTZPPJQBLPGXJZHFLJJHYCJSNXWCXSCCDLXSYJDC"
+  ],
+  [
+    34815,
+    "QCXSLQYCLZXLZZXMXQRJMHRHZJPHMFLJLMLCLQNLDXZLLLFYPNGJYSXCQQDCMQJZZXHNPNXZMEKMXXYKYQLXSXTXJXYHWDCWDZHQY"
+  ],
+  [
+    34916,
+    "YBGYBCYSCFGFSJNZDYZZJZXRZRQJJYMCANHRJTLDBPYZBSTJHXXZYPBDWFGZZRPYMTNGXZQBYXMBBFCCKRJQJBJEGRZGYCLKXZDXK"
+  ],
+  [
+    35017,
+    "KNSJKCLJSPGYYZLQQJYBZSSQLLLKJFCBKTYLCCCDBLSPPFYLGYDTZJYQGGKQTTFCXBDKDXXHYBBFYTYHBCLPDYTGDHRYRNJSBTCSN"
+  ],
+  [
+    35118,
+    "YJQHKLLLZSLYDXXWBCJQSBXBFJZJCJDZFBXXBRMLAZGCSNCLBJDSTBLFRZDSWSBXBCLLXXLZDJZSJPYLYXXYFTFFFBHJJJGBYGJPM"
+  ],
+  [
+    35219,
+    "MMMSSCLJMTLYZJXSWXTYLEDQPJMYGQZJGDJLQJWJQLLSDGJGYGMSCLJJXDTYGJQJQJCJZCJGDZDSHQGSJGGCJHQXSNJLZZBXHSGZX"
+  ],
+  [
+    35320,
+    "CXYLJXYXYYDFQQJHJFXDHCTXJYRXYSQTJXYEFYYSSYXJXNCYZXFXCSYSZXYYSCHSHXZZZGZZZGFJDLDYLNPZGYJYZYYQZPBXQBDZT"
+  ],
+  [
+    35421,
+    "ZCZYXXYHHSCXSHCGGQHJHGXWSZTMZMEHYXGEBTYLZKKWYTJZRCLEKESTDBCYKQQSAYXCJXWWGSBHJSZSDHCSJKQCXSWXFCTYNYDPZ"
+  ],
+  [
+    35522,
+    "CCZJQTZWJQDZZZQZLJCHLSBHPYDXPSXSHHEZDXFPTJQYZZXHYAXNCFZYYHXGNQMYWXTZSJPKHHGYMXMXQCXTSBCQSJYXHTYYLYBCQ"
+  ],
+  [
+    35623,
+    "LMMSZMJZJLLCOGXZAAJZYHJMCHHCXZSXZDZNLEYJJZJBHZWZZSQTZPSXZTDSXJJJZNYAZPHHYYSRNQDTHZHAYJYJHDZXZLSWCLYBZ"
+  ],
+  [
+    35724,
+    "YECWCYCRYLCXNHZYDZYDYJDFRJJHTRSQTXYXJRJHOJYNXELXSFSFJZGHPZSXZSZDZCQZBYYKLSGSJHCZSHDGQGXYZGXCHXZJWYQWG"
+  ],
+  [
+    35825,
+    "YHKSSEQZZNDZFKWYSSDCLZSTSYMCDHJXXYWEYXCZAYDMPXMDSXYBSQMJMZJMTZQLPJYQZCGQHXJHHHXXHLHDLDJQCLDWBSXFZZYYS"
+  ],
+  [
+    35926,
+    "CHTYTYJBHECXHJKGJFXBHYZJFXBWHBDZFYZBCAPNPGNYDMSXHKHHMAMLNBYJTMPXYJMCTHJBZYFCGTYHWPHFTGZZEZSBZEGPBMDSK"
+  ],
+  [
+    36027,
+    "FTYCMHBLLHGPZJXZJGZJYXZSBBQSCZZLZCCSTPGXMJSFTCCZJZDJXCYBZLFCJSYZFGSZLYBCWZZBYZDZYPSWYJGXZBDSYSXLGZBZF"
+  ],
+  [
+    36128,
+    "YGCZXBZHZFTPBGZGEJBSTGKDMFHYZZJHZLLZZGJQZLSFDJSSCBZGPDLFZFZSZYZYZSYGCXSNTXCHCZXTZZLJFZGQSQYXZJQCCCCDJ"
+  ],
+  [
+    36229,
+    "CDXZJYQJCCGXZTDLGSCXZSYJJQTCCLQDQZTQCHQQJZTEZZZPBKKDJFCJFZTYBQYQTTYNLMBDKTJCPQZJDZFPJSBNJLGYJDXJDZQKZ"
+  ],
+  [
+    36330,
+    "GQKXCLPZJTCJDQBXDJJJSTCJNXBXCMSLYJCQMTJQWWCJJNJNLLLHJCWQTBZQYCZCZPZZDZYDDCYZDZCCJGTJFZDPRNTCTJDCQTQND"
+  ],
+  [
+    36431,
+    "TJNPLZBCLLCTDSXKJZQDPZLBZNBTJDCXFCZDBCCJJLTQJPLDCGZDBBZJCQDCJWYNLLZLZCCDWLLXWZLXRSNTQJCCXKJLSGDFQTDDG"
+  ],
+  [
+    36532,
+    "LRLAJJTKLYMKQLLDZYTDYYCYGJWYXDXFRSKSTCDENQMRKQZHHQKDLDAZFKYPBGGPZREBZZYKYZSPEGJJGLKQZZZSLYSYWYZWFQZNL"
+  ],
+  [
+    36633,
+    "ZZLZHWCGKYPQGNPGBLPLRRJYXCCCGYHSFZFWBZYWTGZXYLJCZWHXZJZBLFFLGSKHYJZEYJHLPLLLLCYGXDRZELRHGKLZZYHZLYQSZ"
+  ],
+  [
+    36734,
+    "ZJZQLJZFLNBHGWLCZCFJWSPYXZLZLXGCCPZBLLCXBBBBXBBCBBCRNNCCCYRBBSYLDCGQYYQXYGMQZWTZYDYJHYFWDEHZDJYWLCCNT"
+  ],
+  [
+    36835,
+    "ZYJJCDEDPZDZTSTQJHDYMBJNYJZLXTSSTPHNDJXXBYXQTZQDDTJTDYZTGWSCSZQFLSHLGLBCJBHDLYZJYCKWTYDYLBNYDSDSYCCTY"
+  ],
+  [
+    36936,
+    "SZYYEBGEXHQDDWNYGYCLXTDCYSTQMYGZASCCSZZDDLCCLZRQXYYELJSBYMXSHZTEMBBLLYYLLYTDQYSHYMRQXKFKBFXNXSBYCHXBW"
+  ],
+  [
+    37037,
+    "JYHTQBPBSBWDZYLKGZSKYGHQZJHHXJXGNLJKZLYYCDXLFWFGHLJGJYBXBLYBXQPQGZTZPLNCYBXDJYQYDYMRBESJYYHKXXSTMXRCZ"
+  ],
+  [
+    37138,
+    "ZYWXYHYBMCFLYZHQYZMQXDBXBZWZMSLPDMYCKFMZKLZCYJYCZLHXFZLYDQZPZYGYJYZMZXDZFYFYTTQTZHGSPCZMLCCYTZXJCYTJM"
+  ],
+  [
+    37239,
+    "KSLPZHYSNWLLYTPZCTZZCKTXDHXXTQCYPKSMQCCYYAZHTJPCYLZLYJBJXTFNYLJYYNRXCYLMMNXJSMYBCSYSSLZYLXJJGYLDZDPQB"
+  ],
+  [
+    37340,
+    "FZZBLFNDSQKCZFHHHGQMRDSXYCSTXNQQJPYJBFCXDYQFBNXEJDGYQBSRCNFYYQPGHYJDYZXGRHTKYLEQDZNTSMGKLBSGBPYSZBYTJ"
+  ],
+  [
+    37441,
+    "ZSSZJCSSXZBHBSCSBZCZPTQFZMQFLYPYBBJGSZMXXDJMTHYSKKBJTXHJCEGBSMJYJZCXTMLJYXRZZQSCXXQPTZXMKYXXXJCLJPRMY"
+  ],
+  [
+    37542,
+    "YGADYSKQLSADHRSKQXZXZTCGHZTLMLWXYBWSYCDBHJHCFCWZSXHYTKZLXQSHLYCZJXEMPLPRCGLTBZZTLZJCYJGDTCLGLPLLQPJMZ"
+  ],
+  [
+    37643,
+    "PAPXYZLAKTKDNCZZBNZCTDQQZJYJGMCTXLTGCSZLMLHBGLKFWNWZHDXPHLFMKYDLGXDTWZFRJEJCTZHYDXYKSHWFZCQSHKTMQQHTC"
+  ],
+  [
+    37744,
+    "HYMJDJSKHXZJZBZZXYMPAJQMSDBXLSKLYYNWRTSQLSCBPDBSGZWYHTLKSSSWHZZLYYTNXJGMJSZSXFWNLSOZTXGXLSAMMLBWLDSZY"
+  ],
+  [
+    37845,
+    "LAKQCQCTMYCFJBSLXCLZJCLXXKSBZQCLHJPHQPLSXSCKSLNHPSFQQYTXJJZLQLDXZJJZDYYDJNZPTFCDSKJFSLJHYLZQJZLBTHYDG"
+  ],
+  [
+    37946,
+    "DJFDBYAZXDZHZJNHHQBYKNXJJQCZMLLJZKSPLDSCLBBLXKLELXJLBJYCXJXGCNLCQPLZLZNJTZLJGYZDZPLTQCSSFDMNYCXGBTJDC"
+  ],
+  [
+    38047,
+    "ZNBGBQYQJWGKFHDNBYQZQGBKPBBYZMTJDYTBLSQMBSXTBNPDXKLEMYYCJYNZDTLDYKZZXTDXHQSHDGMZSJYCCTAYRZLPWLTLKXSLZ"
+  ],
+  [
+    38148,
+    "CGGEXCLFXLKJRTLQJAQZNCMBQDKKCXGLCZJZXJHPTDJJMZQYKQSECQZDSHHADMLZFMMZBGNTJNNLGBYJBRBTMLBYJDZXLCJLPLDLP"
+  ],
+  [
+    38249,
+    "CQDHLHZLYCBLCXZCJADQLMZMMSSHMYBHBSKKBHRSXXJMXSDZNZPXLBBRAGGGFCHGMSKLLTSJYYCQLCSKYWYEHYWHBHQYWBAWYKQLD"
+  ],
+  [
+    38350,
+    "QFTNTKHQCGDQKTGPKXHCPDHTWTMSSYHBWCRWXHJMKMZNGWTMLKFGHKJYLDYYCXWHYYCLQHKQHTTQKHFFLDXQWGZYYDESBPKYRZPJF"
+  ],
+  [
+    38451,
+    "YYZJCEQDZZDLATTPBFJLLCXDLMJSDXEGYGSJQXCFBXSSZPDYZCXDNYXPFZYDLYJCCPLTXLSXYZYRXCYYSDYLWWNDSAHJSYGYHGYWW"
+  ],
+  [
+    38552,
+    "AXTJZDAXYSRLTDJSSAXFNEJDXYZHLXLLLZHZSJNYQYQQXYJGHZGJCYJCHZLYCDSHWSGCZYJXCLLNXZJJYYXNFSMWFPYLCYLLABWDD"
+  ],
+  [
+    38653,
+    "HWDXJMCXZTZPMLQZHSFHZYNZTLLDYWLSLXHYMMYLMBWWKYXYADTXYLLDJPYBPWFXJMMMLLHAFDLLAFLBHHHBQQJTZJCQJJDJTFFKM"
+  ],
+  [
+    38754,
+    "MMBYTHYGDCQRDDWRQJXNBYSNMZDBYYTBJHPYBYGTJXAAHGQDQTMYSTQXKBTSBKJLXRBEQQHQMJJBDJWTGTBXPGBKTLGQXJJJCDHXQ"
+  ],
+  [
+    38855,
+    "DWJLWRFMQGWQHCKRYSWGBTGYGBWSDWDWRFHWYTJJXXXJYZYSLPHYYPAYXHYDQKXSHXYXESKQHYWBDDDPPLCJLHQEEWXKSYYHDYPLF"
+  ],
+  [
+    38956,
+    "JTHKJLTCYYHHJTTPLTZZCDLTHQKCXQYSTEEYWKYZYXXYYSDDJKLLPWMCYHQGXYHCRMBXPLLNQYDQHXSXXWGDQBSHYLLPJJJTHYJKY"
+  ],
+  [
+    39057,
+    "PHTHYYKTYEZYENMDSHLCRPQFBGFXZBSBTLGXSJBSWYYSKSFLXLPPLBBBLBSFXFYZBSJSSYLPBBFFFFSSCJDSTZSXTRYJCYFFSYTYZ"
+  ],
+  [
+    39158,
+    "BJTBCTSBSDHRTJJBYTCXYJEYLXCBNEBJDSYSYHGSJZBXBYTFZWGENYHHTHJHATFWGCSTBGXKLSTYWMTMBYXJSKZSCDYJRCYTWXZFH"
+  ],
+  [
+    39259,
+    "MYMCXLZNSDJTXTXRYCFYJSBSDYERXHLJXBBDEYNJGHXGCKGSCYMBLXJMSZNSKGXFBNBBTHFJAAFXYXFPXMYFHDTZCXZZPXRSYWZDL"
+  ],
+  [
+    39360,
+    "YBBJTYQWQJPZYPZJZNJPZJLZTFYSBTTSLMPTZRTDXQSJEHBZYLZDHLJSQMLHTXTJECXALZZSPKTLZKQQYFSYGYWPCPQFHQHYTQXZK"
+  ],
+  [
+    39461,
+    "RSGTGSQCZLPTXCDYYZSSQZSLXLZMACBCQBZYXHBSXLZDLTCDJTYLZJYYTPZYLLTXJSJXHLBMYTXCQRBLZSSFJZZTNJYDXMYJHLHPB"
+  ],
+  [
+    39562,
+    "LCYXQJQQKZZSCPZKSWALQSBLCCZJSXGWWWYGYATJBBCTDKHQHKGTGPBKQYSLBXBBCKBMLLXDZSTBKLGGQKQLSBKKDFXRMDKBFTPZF"
+  ],
+  [
+    39663,
+    "RTBBMFERQGXKJPZSSTLBZDPSZQZSJTHLJQLZBPMSMMSXLQQNHKNBLRDDNHXDHDDJCYYGYFQGZLGSYGMJQGKHBPMXYXLYTQWLWGCPB"
+  ],
+  [
+    39764,
+    "MJXCYZYDRJBHTDJXEESHTMJSBYPLWHLZFFNYPMHXQHPLTBQPFBCWJDBYGPNXTBFZJGSDDTJSHXEAWZZYLLTTYBWJKGXGHLFKXDJTM"
+  ],
+  [
+    39865,
+    "SZSQYNZGGSWQSPHTLSSKMCLZXYSZQZXNCJDQGZDLFNYKLJCJLLZLMZZNHYDSSHTHXZLZZBBHQZWWYCRDHLYQQJBEYFSGXTHSRXWQH"
+  ],
+  [
+    39966,
+    "WFSLMSSGZTTYEYQQWRSLALHMJTQJSMXQBJJZJXZYZKXBYQXBJXSHZSSFGLXMXZXFGHKZSZGGYLCLSARJXHSLLLMZXELGLXYDJYTLF"
+  ],
+  [
+    40067,
+    "BHBPNLYZFBBHPTGJKWETZHKJJXZXXGLLJLSTGSHJJYQLQZFKCGNNDJSSZFDBCTWWSEQFHQJBSAQTGYPJLBXBMMYWXGSLZHGLZGNYF"
+  ],
+  [
+    40168,
+    "LJBYFDJFRGSFMBYZHQFBWJSYFYJJPHZBYYZFFWODGRLMFTMLBZGYCQXCDJYGZYYYYTYTYDWEGAZYHXJLZYTHLRMGRJXZCLHNELJJT"
+  ],
+  [
+    40269,
+    "HTBWJYBJJBXJJTJTEEKHWSLJPLPSFAZPQQBDLQJJTYYQLYZKDKSQJYYJZLDQCGJJYZJSYCMRAQTHTEJMFCTYHYPKMHYCWJDCFHYYX"
+  ],
+  [
+    40370,
+    "WSHCTXRLJGJSHCCYYYJLTKTTYTMXGTCJTZAYYOCZLYLBSZYWJYTSJYHBYSHFJLYGJXXTMZYYLTXXYPSLXYJZYZYYPNHMYMDYYLBLH"
+  ],
+  [
+    40471,
+    "LSYYGQLLNJJYMSOYCBZGDLYXYLCQYXTSZEGXHZGLHWBLJGEYXTWQMAKBPQCGYSHHEGQCMWYYWLJYJHYYZLLJJYLHZYHMGSLJLJXCJ"
+  ],
+  [
+    40572,
+    "JYCLYCJPCPZJZJMMYLCJLNQLJJJLXXJMLSZLJQLYCMMHCFMMFPQQMFXLQMCFFQMMMMHMZNFHHJGTTHHKHSLNCHHYQDXTMMQDCYDYX"
+  ],
+  [
+    40673,
+    "YQMYQYLDDCYYYDAZDCYMZYDLZFFFMMYCQCWZZMABTBYCTDMNDZGGDFTYPCGQYTTSSFFWBDTZQSSYSTWJJHJYTSXXYLBYQHWWHXEZX"
+  ],
+  [
+    40774,
+    "WZNNQZJZJJQJCCCHYYXBZXCCYJTLLCQXKNJYCYYCYNZZQYYOEWYCZDCJYCCHYJLBTZYYCQWLPGPYLLGKDLDLGKGQBGYCHJXY####Z"
+  ],
+  [40876, "W###Z####S#####L#######SL##Z####LGTM####GD"],
+  [40939, "ATN##HBLTDZLATMMBJ#LX"],
+  [
+    42800,
+    "FSAAAAAAAAAAAA##KKKKKKLLLLOOOOOOPPPPPPQQQQ####VVVV##TTTT#########DLMNRRT#DDFF#########TT########NNCC############G"
+  ],
+  [42913, "GKKNNRRSSH"],
+  [
+    44032,
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+  ],
+  [
+    44133,
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+  ],
+  [
+    44234,
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+  ],
+  [
+    44335,
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+  ],
+  [
+    44436,
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+  ],
+  [
+    44537,
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGKKKKKKKKKKKKKKKKKK"
+  ],
+  [
+    44638,
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK"
+  ],
+  [
+    44739,
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK"
+  ],
+  [
+    44840,
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK"
+  ],
+  [
+    44941,
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK"
+  ],
+  [
+    45042,
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK"
+  ],
+  [
+    45143,
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN"
+  ],
+  [
+    45244,
+    "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN"
+  ],
+  [
+    45345,
+    "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN"
+  ],
+  [
+    45446,
+    "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN"
+  ],
+  [
+    45547,
+    "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN"
+  ],
+  [
+    45648,
+    "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN"
+  ],
+  [
+    45749,
+    "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD"
+  ],
+  [
+    45850,
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD"
+  ],
+  [
+    45951,
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD"
+  ],
+  [
+    46052,
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD"
+  ],
+  [
+    46153,
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD"
+  ],
+  [
+    46254,
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD"
+  ],
+  [
+    46355,
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+  ],
+  [
+    46456,
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+  ],
+  [
+    46557,
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+  ],
+  [
+    46658,
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+  ],
+  [
+    46759,
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+  ],
+  [
+    46860,
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+  ],
+  [
+    46961,
+    "TTTTTTTTTTTLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL"
+  ],
+  [
+    47062,
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL"
+  ],
+  [
+    47163,
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL"
+  ],
+  [
+    47264,
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL"
+  ],
+  [
+    47365,
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL"
+  ],
+  [
+    47466,
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLMMMMMMM"
+  ],
+  [
+    47567,
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM"
+  ],
+  [
+    47668,
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM"
+  ],
+  [
+    47769,
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM"
+  ],
+  [
+    47870,
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM"
+  ],
+  [
+    47971,
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM"
+  ],
+  [
+    48072,
+    "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMBBBBBBBBBBBBBBBBBBBBBBBBB"
+  ],
+  [
+    48173,
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+  ],
+  [
+    48274,
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+  ],
+  [
+    48375,
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+  ],
+  [
+    48476,
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+  ],
+  [
+    48577,
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+  ],
+  [
+    48678,
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+  ],
+  [
+    48779,
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+  ],
+  [
+    48880,
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+  ],
+  [
+    48981,
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+  ],
+  [
+    49082,
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+  ],
+  [
+    49183,
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+  ],
+  [
+    49284,
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+  ],
+  [
+    49385,
+    "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+  ],
+  [
+    49486,
+    "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+  ],
+  [
+    49587,
+    "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+  ],
+  [
+    49688,
+    "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+  ],
+  [
+    49789,
+    "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+  ],
+  [
+    49890,
+    "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+  ],
+  [
+    49991,
+    "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+  ],
+  [
+    50092,
+    "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+  ],
+  [
+    50193,
+    "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+  ],
+  [
+    50294,
+    "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+  ],
+  [
+    50395,
+    "SSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+  ],
+  [
+    50496,
+    "SSSSAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY"
+  ],
+  [
+    50597,
+    "YYYYYYYYYYYYYYYEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY"
+  ],
+  [
+    50698,
+    "YYYYYYYYYYYYYYYYYYYYYYYYYYOOOOOOOOOOOOOOOOOOOOOOOOOOOOWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+  ],
+  [
+    50799,
+    "WWWWWWWWWOOOOOOOOOOOOOOOOOOOOOOOOOOOOYYYYYYYYYYYYYYYYYYYYYYYYYYYYUUUUUUUUUUUUUUUUUUUUUUUUUUUUWWWWWWWW"
+  ],
+  [
+    50900,
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWYYYYYYYYYYYYYYYYYYYYYYYYY"
+  ],
+  [
+    51001,
+    "YYYEEEEEEEEEEEEEEEEEEEEEEEEEEEEUUUUUUUUUUUUUUUUUUUUUUUUUUUUIIIIIIIIIIIIIIIIIIIIIIIIIIIIJJJJJJJJJJJJJJ"
+  ],
+  [
+    51102,
+    "JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ"
+  ],
+  [
+    51203,
+    "JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ"
+  ],
+  [
+    51304,
+    "JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ"
+  ],
+  [
+    51405,
+    "JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ"
+  ],
+  [
+    51506,
+    "JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ"
+  ],
+  [
+    51607,
+    "JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ"
+  ],
+  [
+    51708,
+    "JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ"
+  ],
+  [
+    51809,
+    "JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ"
+  ],
+  [
+    51910,
+    "JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ"
+  ],
+  [
+    52011,
+    "JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ"
+  ],
+  [
+    52112,
+    "JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJ"
+  ],
+  [
+    52213,
+    "JJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJJCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+  ],
+  [
+    52314,
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+  ],
+  [
+    52415,
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+  ],
+  [
+    52516,
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+  ],
+  [
+    52617,
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+  ],
+  [
+    52718,
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+  ],
+  [
+    52819,
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK"
+  ],
+  [
+    52920,
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK"
+  ],
+  [
+    53021,
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK"
+  ],
+  [
+    53122,
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK"
+  ],
+  [
+    53223,
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK"
+  ],
+  [
+    53324,
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK"
+  ],
+  [
+    53425,
+    "KKKKKKKKKKKKKKKTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+  ],
+  [
+    53526,
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+  ],
+  [
+    53627,
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+  ],
+  [
+    53728,
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+  ],
+  [
+    53829,
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT"
+  ],
+  [
+    53930,
+    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTPPP"
+  ],
+  [
+    54031,
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+  ],
+  [
+    54132,
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+  ],
+  [
+    54233,
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+  ],
+  [
+    54334,
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+  ],
+  [
+    54435,
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP"
+  ],
+  [
+    54536,
+    "PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPHHHHHHHHHHHHHHHHHHHHH"
+  ],
+  [
+    54637,
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH"
+  ],
+  [
+    54738,
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH"
+  ],
+  [
+    54839,
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH"
+  ],
+  [
+    54940,
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH"
+  ],
+  [
+    55041,
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH"
+  ],
+  [55142, "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH"],
+  [
+    63744,
+    "QGCJHCJGGQJLNLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLNLLLLLLLLLLLLLLLLLLLLLLDNLNDNNLYBP"
+  ],
+  [
+    63845,
+    "BFBMSSCSSYSSCSSRLLLLLLLLLLLLNLLLLLLLLLLLLNLLNLLLNLLNLLLLLYLLSLNNLLLLLNLLLYLLLLLLLLLLELLLNLLLLLLLYRLCL"
+  ],
+  [
+    63946,
+    "LLLLLNLLLLLLLLLLLLLLLLYLLNLLLLLLLNNLLLLLLLLLLLLLZZSSCCQDTTZDBFXJJKWH##Z#Q##XZYLSXFJJY#Q#Z##YD###FSGHL"
+  ],
+  [
+    64047,
+    "LWSMMQBHTQPMCCHKZCMJSMHZHZZZBSZQYZZHZGTJLJFSZCCCZHSYJBZCYNXPH#G##BKQXCJYSHTHWZFYBBCAYCYWSYZACDYSBAQLW"
+  ],
+  [
+    64148,
+    "ZDSLYZHJZQJFZTCHGWYSZJZTTJLTLPZHHYQFSDZQYNYJBZSCSXZNJBXEPZG###HXJ#QBEP"
+  ],
+  [64256, "FFFFFSS"],
+  [
+    64285,
+    "Y#Y##DHKLMRT#SSSSAA#BGDHWZ#TYKKL#M#NS#PP#ZQRSTWBKPL##BBBBPPPPBBBBTTTTTTTTTTTTVVVVPPPPJJJJNNNNCCCCCCCC"
+  ],
+  [64386, "DDDD##DDZZRRKKKKGGGGGGGGNNNN##NNNNHHHHHH####AAAA"],
+  [
+    64467,
+    "NNNN#######VV####EEEEYYYYYYYYYYYYYYYYYYYYYYYYYYYYYBBBBBBTTTTTTTTTTJJHHKKKSSSSSSDDDDTTZ##GGFFFFFFQQQQK"
+  ],
+  [
+    64568,
+    "KKKKKKKLLLLLLMMMMMMNNNNNNHHHHYYYYYYDRYUIAUI#YYYYYYBBBBBBTTTTTTTTTTTTFFQQKKKKKLLLMMNNNNNNYYYYYYYYYYYYB"
+  ],
+  [
+    64669,
+    "BBBBTTTTTTJJHHKKSSSSSSSDDDDTZ##GGFFFFQQKKKKKLLLLLMMMMNNNNNHHHYYYYYYYBBTTTTSSSSKKLNNYYAUITT##GGSSSSHHJ"
+  ],
+  [64770, "JKKSSDDSSSSSSSDTT##GGSSSSHHJJKKSSDDSSSSSSSDSSSSSSTSSSSSSTZAA"],
+  [
+    64848,
+    "TTTTTTTTJJHHSSSSSSSSSSSSSSSSSSDDDTTTT####GGGFFQQLLLLLLLLLMMMMMMM##MHHNNNNNNNYYBTTTTTTJJJSSSDLLYYYMQNQ"
+  ],
+  [64949, "L#KNMLKLNJHMFBK#SSN"],
+  [65008, "SQAAMSR#WSSJ"],
+  [
+    65136,
+    "AAU#I#AAUUII#####AAAAWWAAYYYYAABBBBTTTTTTTTTTJJJJHHHHKKKKDDDDRRZZSSSSSSSSSSSSDDDDTTTTZZZZ####GGGGFFFF"
+  ],
+  [65237, "QQQQKKKKLLLLMMMMNNNNHHHHWWYYYYYYLLLLLLLL"],
+  [
+    65313,
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ######ABCDEFGHIJKLMNOPQRSTUVWXYZ###########WAIUEOYYYT#AIUEOKKKKKSSSSSTCTTTN"
+  ],
+  [
+    65414,
+    "NNNNHHFHHMMMMMYYYRRRRRWN###GKGNNNDTLLLLLLL#MBP#SS#JJCKTPH###AAYYEE##YYOWWO##YUWWWY##EUI"
+  ],
+  [
+    126464,
+    "ABJD#WZHTYKLMNS#FSQRSTTKDDZG#####BJ#H##H#YKLMNS#FSQ#STTK#D#G######J####H#Y#L#NS##SQ#S##K#D#G#####BJ#H"
+  ],
+  [
+    126567,
+    "HTYK#MNS#FSQ#STTK#DZG####ABJDHWZHTY#LMNS#FSQRSTTKDDZG#####BJD#WZHTY#LMNS#FSQRSTTKDDZG"
+  ],
+  [
+    131072,
+    "HQ#Q#H###QC##S#####SJ######Y#K####Z###X##########M#####JYJ##QL###D#######C"
+  ],
+  [
+    131159,
+    "S########Q####G#######Q#########C############H#YZJ########Z##Z########Z#J##P#DC#S"
+  ],
+  [131256, "H"],
+  [131274, "Y#G######Y##J"],
+  [131307, "S"],
+  [131322, "J##########Y###D##JJ#D#JC###L###T########G##########Y##Y"],
+  [131391, "W##J#########Y##########D##Q#########X#######B####X#######Z"],
+  [131468, "Y###X########D#D###W###G#####F####M##XY##ND"],
+  [131531, "D###TY#G####KC"],
+  [131567, "Q#M#S#G#S#J#######T###S####N"],
+  [131620, "YG######XL##DS###MY#T#B#######T"],
+  [131671, "L##########XHD##J#D##A"],
+  [131721, "M##R#AY##J#Q##########M###ZZZNB#ZSXJQ##G#T###YZ######K#######C"],
+  [131798, "LY####GMSY#SS#Z##Q#F##JB#B##S##QMC##SJ"],
+  [131861, "GQ###R###SSY#########C##SZLGSZ#Z########F#####JD"],
+  [131927, "H##JYZ###########MYDY###B##QY#Y###Z###S"],
+  [131993, "L"],
+  [
+    132014,
+    "J#Q##Y##ZSS##D###JK##Y###JY##########X#XQ###YQ#####XL#G##CCY#Z#ZD#Z"
+  ],
+  [132095, "FYM######BJSLBS###D"],
+  [
+    132129,
+    "BW####M#C###########D####PJLGQH###JXZC#########YC######DCNN##ZB#C########X####CXJQ#Q####G##########W"
+  ],
+  [132252, "YB####W"],
+  [
+    132272,
+    "N####L##R#####FD##########HYX#########LF#X##LTJ###JZS#####QB#LL#######ZBS####S#Q##BX#####J#J#XQ##H###L"
+  ],
+  [
+    132384,
+    "Y#######L######B##H###Q###QZM####C##N#####T#Z########JZ########NC##Q##YJ#####Z#####DJ###S##Y###W##L#T"
+  ],
+  [
+    132486,
+    "M####Y#######S#######L###Y#####C#####GJ#########QJ#X########H###T#QXJNJ##J########T#CD#Q#######PP#DL#########L"
+  ],
+  [
+    132596,
+    "HPT###YXSLSS#BS##QS###NTJ########XZ######LLL##HJ#Y#S##S######Z#Y######SW#####CC###J#######S#####JW########H"
+  ],
+  [
+    132708,
+    "J#######Z#########O#####G######HLZX##BC########YH#######T###B####D#EJ####DYK#Z#KZJ###SSDBJ##Z##Y#KW###G"
+  ],
+  [
+    132811,
+    "B##G##XGLCGC#LCS######B###BL##JTD#YQ##L#K#GZ#F########Y#JXJ##LJ#C##X#KD####LXQB##########Q############P"
+  ],
+  [
+    132914,
+    "YBGG###J##Q#J#####L###########HJ######Q#ZQ#ZCY##Y#C###C#W#S#####KY#########C#ST##ZT#W#DLC##########RG"
+  ],
+  [
+    133015,
+    "Q#L####T#####L##M#C##GLCSJJ###FZ#######JC##CZ#Z##PZXYFC#####C###G###########J##SZLSY#####J#####T###RZ"
+  ],
+  [
+    133116,
+    "H####X#QZ######C##KLR###D##L####YL##D#L#######W####D###J#LKK#Z######H#B#P#####H######ZD#Y#######KYM#C"
+  ],
+  [
+    133217,
+    "C#GKS#######LB##D####JNZ##Z#######T##XH####LQ#####MOH###ZJC####LZYDJB###YP######JKSYJ###K##########C##N"
+  ],
+  [
+    133321,
+    "WL#####YYB##JX#Z#######K#########QSS###D#KP######B###FJR###J#####Q##ZHB#####Y#YY####M########R####C##H"
+  ],
+  [
+    133424,
+    "C###X####QT#D#H########Y#####EW#CD###ED#SQ##EOX###W###Y#M#######H###H##########S###S####B#HJX#QCC#B####D"
+  ],
+  [133532, "X##########ZL#HJG#####P"],
+  [
+    133568,
+    "Z####B#Y##########Q##HC##SCB###RY###N####HTB####X###YC#########H###W##X###J#SQZ######J##B#X#####J#J##L"
+  ],
+  [
+    133670,
+    "Y######J####Y##B##P##Z##YD##Q#S#C#ZY#####J####S##YX#######Y####G#K##CY#########L#D##X####B##BML##S########L"
+  ],
+  [
+    133777,
+    "GK####Y#XY####K###S###W######P#######YH##LF#######JX####D##L######T####J##BDZ#####Y####D####CT#######T"
+  ],
+  [
+    133879,
+    "JQSN###########G#B##X#######Z#####S#M#F####TBY#####B#X#J#######J#######Q#########SJ#C###########J"
+  ],
+  [
+    133989,
+    "S#########ZL###Z####B#####T###B##F###D#Z####J#######Y##Y##CGZ######R##Y#B#JP##YYM#######LNSC#CWR###DJ"
+  ],
+  [
+    134091,
+    "Y#R##HG#ZP##ZBJ##H##XH########ZDG#P#PSLYHB##R#R##########YZ#JWC#Q#Z#ZPA#H#CY###SHE"
+  ],
+  [134196, "S##L#TDWPRJ#B"],
+  [134224, "YD#GS##SNZLBZYR#LS##LE#ZJ##E###Z##NY"],
+  [134282, "XZSDFR#BHHY#Y##KYHZ"],
+  [134318, "J##G##NQ#D#JYY#FSSYKHH###H##HQQ#S#B"],
+  [134366, "Q"],
+  [134380, "JK#####AL#T##C##SC#W##N#J##B"],
+  [134433, "XSH##Z#GJ#J#X#SOHTX#Z##BQWTD#N"],
+  [134496, "Z##Y##WZDH#APSFG###P###XHGBZM#H"],
+  [134567, "DX##DN###DLK####YJH#J##HNRQDSKZ#SLJPHJTCWJPZX##B##X####GJ##X"],
+  [134648, "E#BP###Z#PT#Y"],
+  [134702, "X##NGBX###ZYN#####XW#AHHD#N#CJNYX#CY#GTBC#X##H#C#JZ###WDP"],
+  [134800, "H#X#PLMMLTB##G#K##JB"],
+  [134861, "H#ZL######L#HM#SSKCLL##YZCGQ#TFT####L##L"],
+  [134934, "LZW####LALZCJ#J####LY#S"],
+  [134971, "J"],
+  [135004, "YN###H#Z##H#YBAXN###DJP##YCZ#C#ZS#PGZ#####LD#C#ZP##SL"],
+  [135074, "S#JL##KL#XJ#C###Y"],
+  [135110, "MXJJ#Y###J#H#SHQ#SZ##LHCSWJZXYGK"],
+  [135185, "Z##L#BSYK"],
+  [135225, "ZX##YELHY####LCFZYWWAY##H#LJZ"],
+  [135271, "ZD#J###W#JX#ZT"],
+  [135306, "Y####L##ZS#LLWPCYD#D#BQS#Z#####L#P#Z"],
+  [135359, "O##XJLYC"],
+  [135382, "L######L###LX###L##G#########X###LC"],
+  [
+    135431,
+    "Q#########JDJQXY########H#ZSMH############CRSHY#D#L#Y######BPTEZC###########Z#XM#LY#######E###D#######G"
+  ],
+  [135537, "H###SJ##ZJH#########WL########D#####L"],
+  [
+    135587,
+    "NNJY##YC###CLDNN#####R####Y##Y#Y#G###D########ZMD##Z###K#HSHJZ###B#WT#T##GLQHZQ#H#DHTG#Y#Y##WQ####JO##Q"
+  ],
+  [
+    135690,
+    "Z##LWXD#YY###M#Y#Y##W#Z##X##RGY#####XBY#Y#XYL#####T##Z####ZGL##Q####J#CDTA###Z##HY"
+  ],
+  [
+    135785,
+    "BC##R######L##JS#Z######Y##FF###M###S###X#########A#PPPJZ#Q###YT##R#M########Y#R##LQ"
+  ],
+  [135897, "HJ####G####J##YCDY#YB#B"],
+  [135956, "Q#####C#X#C####ZK#F##TG##D####G#Z"],
+  [136012, "CN##H#T"],
+  [136033, "Y##NZH#D#QC##C###D###ZG###W"],
+  [136073, "D###C###AK#W###Y#P"],
+  [136107, "ZZ#S####N######ZC##BNZH"],
+  [136152, "X#ZX##J##########DF##JCB#####L######A"],
+  [136203, "ZC##T##HKY#X######FB#K###QS"],
+  [
+    136255,
+    "DY###Z#L#D####LX#########Z#K###SW###K###########J######J####Z#SY##S#YL#####Y#QJ#L##SX##G###########T####T"
+  ],
+  [
+    136367,
+    "M#D#M##########H##########D###L####LYL#J#H##########G##Z######M##K######D#######Y#######L"
+  ],
+  [
+    136469,
+    "G#####TY#W####J####X#S######W##Y############Z#######A#####SC#K###JH##########M####H##C###L#Z"
+  ],
+  [
+    136585,
+    "K##Z#Z#DGYDN######B#RC###RYC##Z##GNS##S##WC######MZ##Q##G####L#Z####D#X#R#####P######X###K#GCJ###########J"
+  ],
+  [136691, "X#K#GZF##X"],
+  [
+    136717,
+    "H#NX##########C#G###X#####Q##M##Z##J###B###########B####Q#####X##J#QZTK####S##Z#######J######B#DZ########Y"
+  ],
+  [136833, "B###K#YW#H#H####G##M##L#D#BH##WJ#######C####BJ########D#Z#DSH"],
+  [136908, "Y##########BPY##DCPYQP"],
+  [136949, "TX######Y##FGHR#####RFH"],
+  [136986, "R#######M##DHXX##RY##Z#JGY#P"],
+  [137032, "CCZN#Q##C#NS#####CCYDW#NM#####NX#Y#C"],
+  [137099, "C############XMK#C#SPH#KX#HQZ##FN#N#K"],
+  [137150, "N"],
+  [137165, "G###H#A#S########XCJ#ZXLQ##SX#GMC#E###D"],
+  [137222, "K###TS###S##G###HZYTB#M#FZ#####Q"],
+  [137273, "Z##S##NJ#Y#H###BMC###LSBZS#ZYZL"],
+  [137317, "Q"],
+  [137338, "M#####Z#######D#Y#######J##HQ#Y#M#M"],
+  [
+    137393,
+    "P#J#####Y######CNS#####S##P########H###########Y#N#######S#Y#CJ#########X###YX############XL#F########Z"
+  ],
+  [137497, "N#Z##K###L########Q##########W######S#C#Y####H#J##H#XC"],
+  [
+    137566,
+    "J#######NJNT############J#M####L#Z#X#QF#B###J##QX#####DE#####STX#P########D#J########X###C###BR"
+  ],
+  [137677, "M####M#SXBW#P#########G#HH#ZG###G###########D##BH##C###XJ#Y"],
+  [137750, "FZ###F######JY#####H########JX#N#####N#S#Y##HGW#TQ"],
+  [
+    137816,
+    "Y#J######S#JXW###M############Y#Y####MO##A###L###########EZ####E#A####H#C"
+  ],
+  [137904, "XJ#Z#Q####Z#####JQJN"],
+  [
+    137951,
+    "S#####HRQ####J##L#####S##NXF##R###XG#J#MF#SYJMLQ#M##Y#LHNLS##L#Y######N#####W###B##BX#J##B#########D####Z"
+  ],
+  [138059, "R####S#######J##H##Z###BL#X#######JS####K###GL#####NC"],
+  [
+    138126,
+    "L##########NR###Z#######C#########L##########L###C#W##L##WPY#G###AXSR#####BY########H##H##ZX#M####GY#B"
+  ],
+  [
+    138228,
+    "CT#B#####G#TN####HN####HL#T#QQZ###D###L##QZ#L#X##R##D#DN###S##X######Z###ACP#S###QSD#XS#H###YJ##Z#######Z"
+  ],
+  [
+    138339,
+    "X###########L#Z#S###D##Q#KHJ#Q############B#######T#J##Q########J######Y##MP#Q###########M##T##K#B#Q########T"
+  ],
+  [138449, "C######J#X###L"],
+  [138477, "CJ#####L###L#####J######ZL#######N#####Q"],
+  [138541, "Y#E#H"],
+  [138560, "M########W##C####QJH#DEZHAJFYZF"],
+  [138604, "M#########SC###K######YAB#P#SF#JP#WKQG"],
+  [138658, "KSBJY###KN#X#X#LD#C"],
+  [138696, "S##D#JYLE##G#WCHB##HTNQ#TYW#WG##K#Y"],
+  [138744, "X#GYSS#Z##TX####ZL##Z#J##T##XQ#YJ##YZ#KZ#K#NQWZ#J#Z"],
+  [
+    138820,
+    "Y##L#Q####H####Q#YS#QG########QE#Z##ZQJ#TD#HM#X##HYXCH##A#B####Q###D########ZDYQSXYKQ##QP##Q#Y#####S###T"
+  ],
+  [
+    138925,
+    "HPY####TC#XQ#Q##J##########Z###Z#X#WZ###S##KKK##CBMZHYYM##QGMLLZLHCQL"
+  ],
+  [139009, "C#PD#####L###Y####D##DGH#XGP"],
+  [
+    139052,
+    "S####W#########DCYKK#ZG##YZ##JC###########XX###ZAH##P#DY###N#########JBLC#B####ZQ#####N##L#K#M#LP#####L"
+  ],
+  [
+    139155,
+    "C#DL##E#BJ########XN#H#####X#JMN########CSZY###C#C####LNL##LL###T##NN#J#L#N##LL##XY#ZQL#####YH#########N"
+  ],
+  [
+    139260,
+    "X#JH#Y########XSJY#######SJWYJ##G####H########E##########H######F###FZJ############B##QS#DPXS####CY#G"
+  ],
+  [
+    139362,
+    "W#F##C#NJ#Z#Q##A####WZ#H#BZBCZFK#ZX#F###Y##B#BXSY#HC#YZ####C######P###Y########Y####J##MQ#Y###W############B"
+  ],
+  [
+    139470,
+    "HCK####T#HQ###Z#####S##QG##G##JZMGSMEBL###Z#J#####Z###ZY#G##GYSHBMM##WD##J####H##TKLZHZ#DC#########Z#K"
+  ],
+  [
+    139573,
+    "XHLCQJ#XE#TTZ######NMDC##JL#SD##SLG##B#CDLNYL##GC###BZH#LXFH########YZ#N#L#Y#N######R"
+  ],
+  [
+    139676,
+    "G#JP###B##J##B#####MH###D#YYB#CJ#Y#########GY############C#SYYYC##HH####SSRTZ#FF####T#MPBNTBY#########Y"
+  ],
+  [
+    139780,
+    "T#YSKT#X#######Y#B###XLKZQ##CZL#X##########S##P#JQY#ND#JSZC##BGS#JD##########D#N#N#JY#N#DWP###H#JYJLL"
+  ],
+  [
+    139881,
+    "Y###T#######N####Z####MSZ##HZ#H#####C#C##XL#CSMYYXZB##########Y#L####TW#FS########L######SDJYXYS#########H"
+  ],
+  [
+    139988,
+    "Q#####M##K###L#Y##########X##########W#YX##ZX###Q###L####Q######LL####C###########Z#Y#########YK###Q#F"
+  ],
+  [
+    140091,
+    "Y#####Q####QJY#####GJ#Q#G#Q####W############Z###J#S##YQ##########L##ZY#CYG#D#ZY#ZD#S#####JCQ#HX######Q"
+  ],
+  [
+    140193,
+    "J###J####D##J######BH###J#Y#######LQSK#Z####FS###C##T#Y#Y##TZJ#####X#SX#####LYHZ##P###J##########ZPY#J"
+  ],
+  [
+    140298,
+    "P###Z#X#B#C#M###G###CQ######B##Q#Z######FB##########BR#####DQJY##########X##Z######D#WT#H####X####L#F"
+  ],
+  [
+    140409,
+    "H############X##S###F##C#F#C########DL##########X#####BYSX####P#S####J#Y##WJ#WT###A#TC###R#SYPCTY##GT"
+  ],
+  [
+    140510,
+    "ZZ#YKS###D####X#XGTFW##X#########Y#LY##DQTH#CS#####Q##H##########RQKYCCY#B#CZ#Y####JLSY"
+  ],
+  [
+    140613,
+    "S#####Y##Z##S#CZSX#CMD###ZA######X#P#JKSXZD#######Y##HS########CYXZT#PX##XS#C#####S###H#X#Y#Y##T#JN#D"
+  ],
+  [140715, "YB######XYR#G##Y####ZX#J#X###ZNX###Y####Y"],
+  [140779, "F#S#YF#FWXH###JC####MP##MQM#D#XSTHB###########L###N#Q#######R"],
+  [140856, "JCM##Y#S#WX##X#Y########NMXW"],
+  [140910, "K##LLZ######Z#X#GJXJC#LFJ####MX####S"],
+  [
+    140968,
+    "Z#HK#SN###########TZ#####D#QY#X##N###ZB###CLDQX#XWRWN#BY#####SY#Y#####LH"
+  ],
+  [141079, "B###########X#J##XQNXDJWMYQNCH#S#N##CCK#JTHD##XZHCD##MY#####J"],
+  [
+    141164,
+    "S##Y###GW###GT#H###########R#Y#T###QH#Q##HTP##G#X#MGTX#S##F#####ZL"
+  ],
+  [141253, "Y####CD"],
+  [141282, "LYL##LMSA##K#ZAT#LTB######M#HH"],
+  [141339, "K#X###S#########SQBT###FB#T#X#SB#MD#GHXDY#B#GCS###GYN#LZ"],
+  [141424, "Z###JR###C########J#########CZ####SY##QZ##K#Y#Q"],
+  [141497, "X"],
+  [141513, "YC###TAP##LMA#MWYN###B#L"],
+  [141555, "R#C#####LC##C#SL#S#L####X#YC#L#######M#Z#########Z##M#L#J###XXLL"],
+  [141634, "TZ#######CX##YP#######X#J###C"],
+  [141683, "H#########T#######H##M#J#QDQZ#SZ##Y####H####K"],
+  [
+    141744,
+    "YNS#W###C#J#MS#RG####Q#SZ######SZT####ZZ#####FM#Z###ZQHG######C#GJ#YA######Z#X###XW############JJ#C#W"
+  ],
+  [
+    141846,
+    "MZ####JS#X#E###HH#L##C##YMXZ#Y######L####JJJ##Z###W######KKLBG#XSLK#####BBSQS###J#Q#####YJZ#X####THX#T"
+  ],
+  [141948, "Y######C###JN##P#JXH###Y"],
+  [141989, "YNY##Y#K#########XX####N#Z"],
+  [142032, "J##NS###L#########J####ZR##LSN#BZ#Q#CZ#WW##N###XH############Y"],
+  [142123, "TJ####JHTZPJN####D#XX#XLDJCC#G#####XD"],
+  [142181, "BXX"],
+  [142209, "YXLQ##M#QY#QQ#BZ#########ZS##S"],
+  [142277, "L###X#FZ"],
+  [142313, "Z#D#DY#L#WXJYZW#GJ#YCM#######FA##X#GA####J#####PZ##N"],
+  [142399, "P#Y##J#Z#JW##J"],
+  [142431, "C#SSJS#TPP#####M#####Y#QJ##J##YR"],
+  [142484, "B"],
+  [142512, "B###WZQSL###DCBZMFPYX#AZZ##B#####L#T#####TJ####T"],
+  [142589, "DD###B"],
+  [142624, "Z#F###KZZBK#BJQ#QLXT########S#B########YJ"],
+  [142693, "Z########L"],
+  [142720, "Z##F#S#Q#P#TSZ###NGC"],
+  [142753, "Q#D"],
+  [142771, "PC#B"],
+  [142797, "Y###X##YMDZ#K########Z"],
+  [142838, "L#ZCDY##SJLG##########B##########GLS#########N#CW#T##S#L#####XY"],
+  [142915, "Q#########X#Y#ZXCF#G#JLX##L"],
+  [
+    142958,
+    "L###JX########Z#######GQLYLT#######L############BC#Z#########T###WL###YQ#Q####JB#SF#G##D#H#G#Q#######C"
+  ],
+  [
+    143060,
+    "H##XSZQ#H##JL#L#Q###S#QS##J######BBBJP##D##TKK#K#####SSJB###KK####M##LEG###WD##QH#H##P#J####QZZK#S#JW"
+  ],
+  [143161, "PX#S#####LZT##D"],
+  [143189, "YJZ##Z#ZC####M###KZHP###J##########CM####X#DW#CYDKP##C###C#SYK#Y"],
+  [
+    143270,
+    "QZ#KQZL####PNP######F####W##M#####S###X#DB##########Y#M#L##XLQD#CC#####C##########C#######LZLLQ########C"
+  ],
+  [
+    143375,
+    "CG#ZCC#######LSL####F#L#S###S###S###N##ZL###S##F##########B###D####S###GT####M##L##B###P#Y####J#GL##W"
+  ],
+  [
+    143476,
+    "QD#L#J#L#####T##G#PQ#DY#######L###SX####XXL#####BT######X#D####DTZ#####O#W###Z##XR##ZD###C###Z#####CC"
+  ],
+  [
+    143581,
+    "Y#########Y###########Y#Z#######NY######F###YY##TFB#Y#H#####H##GY#HB######S######ZJEJK#L###H#WZ###T###Z"
+  ],
+  [
+    143684,
+    "Y####R###M############N##T#D#J##XD##########X######X##YG##X#########H####D##L#X#ZXHCSGNA###X#######H##########Q"
+  ],
+  [143795, "GSF#######Z#########D"],
+  [143830, "DS#Z########B###CZD##WQ###L#HJ"],
+  [143877, "C####M##DW"],
+  [143904, "BT#Y#T"],
+  [143926, "G"],
+  [143940, "CCT###########HQSSXAN#YSS####T#######YH###B"],
+  [143996, "A#OC#A#M"],
+  [144020, "M#T######SXK#######L"],
+  [144054, "BC##X#########T####YDY#Z#P########H#####AM##JL"],
+  [144114, "LP#BQ##B#####Y#####L#######N#D###H###Y##C#L#ZLC######CX###JH"],
+  [
+    144190,
+    "T#######NJ#######C######Z####Y###K######KF#######YQ###Q###P#P#########GYL##########K#XN#####HJ"
+  ],
+  [144297, "Y####X##YTPDB##L#######Y"],
+  [144334, "Y##J##K#ZS##S###YPXJT"],
+  [144374, "QH##K#######YC######KY##WN#C#Y#J"],
+  [144420, "J######YL#DC#####Y####H####Y#CHZ"],
+  [144477, "T########QD"],
+  [144504, "TX#####F##DXXZQT####G##########Q"],
+  [144567, "HKS#ST###Z##N#QY#LSZPG##JY#S#MO#H###Y#M"],
+  [144639, "L"],
+  [144656, "Z##B###SQXPK"],
+  [144683, "SP#ZZ#SJ##CFXYHMTGJ###Y#YJP#X#G##GSXZ"],
+  [144754, "H###########C#####QTY##SL#Z###P"],
+  [144803, "JL###Z#QGJZAQPZ#Q#C#JTR#HX#BZ#D########MD####R"],
+  [144882, "G##GT#TYKZ"],
+  [144912, "J#####JNSBSD#QHQG##CCBYFE#LHL####TS#Y##J###C"],
+  [144983, "NC##Y###T##J"],
+  [145008, "CG##JZHM###ZS##FZZ#JS#CP###YD#LXR#PJXYA#YJZ#SW#SZBZ###JH#CD"],
+  [145107, "BJC#L##R"],
+  [145131, "H#####D##HQSZZCQD#ZT##CS#L##J"],
+  [145186, "LQ###QJ###AJ###########TW##Q###PH##A#SLD#TJBYGPYS##J#H##L#BSJ"],
+  [145272, "Z####H#########D########XMFLT##LXS##CZ#C"],
+  [145328, "L###L###########PT##T#LXCHNQL##PTLW"],
+  [145380, "Y#Z#########Y#XXSX##MSL#JL"],
+  [
+    145422,
+    "XZ##########L#Z#Z#L############D#########JSZQ#L############YYN##C######Y#R######YDM######L#W######N#####Y"
+  ],
+  [
+    145530,
+    "L##SH##XX#YH#H#WXPTXXBQXYX#CQX##WEYXNHBS##ZDY#O#GWQY##Z#QDK#CY##HK############DXZLZ#YH#SK#######A#YJH"
+  ],
+  [
+    145631,
+    "QHH#D#####X###SS###XYD#XCYHS####T#Z#A###QZ#LLC#Y#######T#S########XX#####HCY####SYCEXXYZZ##Z#######TW"
+  ],
+  [145735, "X##WF####L"],
+  [
+    145758,
+    "J##Y#BKG##Z#####KZZ##T###T#CCCZ#D########B#J##Y##YG#####G#####Q###CCB###G##GBYZG#L#####ED#####C#####T"
+  ],
+  [
+    145859,
+    "DY###D#N#XNGK##C###ZY#BSDPQ###X#MKYJB####X#####ML#X#D#ES#KNMLL#D#QL#M#HCZ#GC####WT##XYW#ZMYPYQYJJXB####L"
+  ],
+  [
+    145963,
+    "Z######DX##H###GKT#XHB###KK##C######L#ZZJG####YE#Q##DSSL####S#BWY#Z#YDA##J##S#HY##R##DZB#Q##J#P##T###C"
+  ],
+  [
+    146069,
+    "G##########J#######X#D##BZT######S#GQ######G#######HK##G#S#C#K#D####Y##DQ#####L#L#LQ#W#M####Q#JX####D"
+  ],
+  [
+    146171,
+    "L######G###P##P#J#BJJS####X##RJPS####J########FBJS#P#####DMBBTLSZPW#ZB######L"
+  ],
+  [146262, "HDFN###G##RX##B#########M###RQ###B#HNY#######PS#T#QLD#JJGJB"],
+  [146336, "SBC###NB##RJS###D"],
+  [
+    146366,
+    "XZM##Z#JQ####RSRWRR#########T#S######ML##CZMX#MN#S#P##BDS#QQ#FS######X###RJ##QL########S##K#CYB#J#QQ###M"
+  ],
+  [
+    146470,
+    "R#BC##D#########RX##TQN##SL#K#####MM###D##Y##X###J####YD########FZ###G#####C#L##B###PSDZ##S#C#J#####K"
+  ],
+  [146571, "C#####HLS##PWW###Y####SD##D###########THP#ZNN#####RG#Z##J##P"],
+  [146652, "F##JH###Z#X##Z##XP##B#J"],
+  [146707, "J##Z#######BM##ZZ#K##B#P"],
+  [146748, "MT"],
+  [146782, "TL##T"],
+  [146801, "A#####HZ#DDG#########Q#W#MZWZ#JP#######S####J##QC#TS#T##H#Y"],
+  [
+    146912,
+    "MZ###S###YWA##########S#######GTH##XZ#ZB#DYQ##HNZ#T#####YTSS#X##Y##F"
+  ],
+  [147015, "K###F######M#######P#JQZGYC###Q#Z#XM#H#PX#XT##NC#########W"],
+  [147116, "HXT#Q##J########DB"],
+  [147149, "DK#JSJ##MN#S#SZF##ZXLT######Z##C#Y##Z"],
+  [147226, "T###YLY#####ZS"],
+  [147269, "GZ#RR##KJG###X##OJ###ZZ#H#K#B##SAJ#T##S#MYTG##RW##S"],
+  [147341, "L"],
+  [147364, "Q#Z"],
+  [147397, "DFSSYL#H#Z#Z#CC#########FLK###XY"],
+  [147459, "H#####HK"],
+  [147485, "Y#####HS#L#DJPB####X#B####W"],
+  [147553, "DJB#NXS##HC##OLDC#Z#L###H##LY#WBG#P##B"],
+  [147616, "Y###Z"],
+  [147634, "H###LE#YL#Y##XL"],
+  [147688, "LLXH#JZ###Z##BTA##XLZH"],
+  [
+    147726,
+    "XH#FJCZ#C#Y##DP########T#P###FX#########YL##B#JL############YD##M#GRC"
+  ],
+  [147811, "M"],
+  [
+    147825,
+    "GS#####YB######BCK#H########C#W#CZ######S##GPXS#WL###########F#S##HHP######Z#Y####LS"
+  ],
+  [147932, "M#G#H############L#EF##XY#########Y"],
+  [147988, "C####Y###########DHH#Z############YX"],
+  [148044, "XLSSZ"],
+  [148068, "BJWJF#XK"],
+  [148146, "N#HJL####FSLMC##M############L"],
+  [148200, "D##N#J##Z"],
+  [148226, "SD###J##ZHYHLWH###N"],
+  [148279, "X#G####HJXS"],
+  [148304, "T#ZS#YJ#####Z###R###Z"],
+  [148349, "R######Y######C###########JS##########ELT#Z#####L#Z#JH########X"],
+  [148439, "SH###K"],
+  [148465, "CZ###A#Z####X#MH"],
+  [148500, "T####B#########D#####K#B####HLC"],
+  [148547, "XR"],
+  [148563, "Y#X#L###########S##S###X########X###YLY#####L"],
+  [148628, "BC#######Y########L"],
+  [148667, "T"],
+  [
+    148689,
+    "J##XZ####X##Y######X#Z########Z#####Z#N######DLN########P#J########L#L##SS##L#F###B####L##X##########D"
+  ],
+  [
+    148800,
+    "C###Z##S##S#######G#####Y#HC#JZS##X###N######J#J#######D#####QQ#F#####ZK##########DZ##GSF##J#YZ###L###L"
+  ],
+  [
+    148906,
+    "Y#QPG#JH#P#J#C##LSPX#PLC#Y###KX####WYP###C####TCBLJ#T###T#####D#SLLX#C###BTP#LF#BC##DTD##L#YYZ##Y#Q#######H"
+  ],
+  [
+    149014,
+    "T#K##CYF#NTJPCP#JG##########Z##HCSTPRR#HP######B#X###QN#TQ##X#ZHX#S##T#LBC#X#XF####J###F#LTS##CC######R"
+  ],
+  [
+    149117,
+    "HB#C####M###XD##CYZ###LS#####D#MH#T#DTSM###ZQPTCY#XBG###B######GB###W##J#####L##CMCOY####MKMDHDJS####C"
+  ],
+  [
+    149219,
+    "T#HJX##X#MQL##ZW####S###Z#####AW#H##Z#YGH#Q#####LJBL#ML##LJ###HXSZ##B###C###CJBB##Y#H#Y#BC#J###M#MZ#Y"
+  ],
+  [
+    149320,
+    "DY###RY#H#NTFMZ#H#CT##CF##Z####B####DCLPDY#Y###XBZ#Y#L#K##ZH###WDSLZZN#########C##XZ##YDCXY#XB########Z"
+  ],
+  [
+    149424,
+    "Q#HZJ#H########AZ##S#XCY#A###ZJ##L#L##C#L#J##XXYX#DYHTNX##T############WC###H#TXZ######G###LCPJ#T##X##X"
+  ],
+  [
+    149528,
+    "SJSH#C#TS#########FL#S#T######D###B#GC#Q##LS##ZH#######CC##WXLY######B#H#XCXNY#XZ#S#XBRSBGKC##X#######E"
+  ],
+  [
+    149631,
+    "LXHS#C#####LY##DDY#ZJ#DSLS######Z###B##Y#H#L##HY#####SAQ##LX#S######L#QL#####X#Y##X######LY####DLX#######Y"
+  ],
+  [149740, "W#YTB#X##SJ#BF#MR"],
+  [149770, "DJ####SQB"],
+  [149798, "TY#T#WY#D##XK###QDD#Y"],
+  [149842, "XQS##L#W"],
+  [149869, "CZ#M######Q#####Y#YM##LZ"],
+  [149924, "N#B###D###Z"],
+  [149973, "Y##LYCDZ###R##J#####W#J#P"],
+  [150029, "LQ#XD####HL#L"],
+  [150070, "G####L######L#Z"],
+  [150120, "ZHX##HL##DG##########H######E#X####JQXY"],
+  [150177, "Z########Z###C"],
+  [
+    150217,
+    "X###########N#######JT####Y###HXL#BB####GL##KQJ#EYD#####HDP########Y##LX##LYXY#X##L#Y##Q####RWZFYDS#P"
+  ],
+  [
+    150319,
+    "H#X#G#D#N######DW##N#####DH##TF###WA#P####H#GL#DFN#C####J#Q#YX####H##S######GEX########X###KGJCLHZ####P"
+  ],
+  [
+    150424,
+    "DXL#S##########L#DJ##C#XWZ#Z###LL###DG######S##Y####G###Y#####S###Z#S####S###C"
+  ],
+  [150519, "HY##M######R##X##B###C####P#######KL##Q#HCM####Z###F#C######J"],
+  [
+    150595,
+    "L#NNT###RZPY#S##########LST#GST#N###TGD##########MB#XSTG##FG##########G#######Z#L#LTR##D"
+  ],
+  [
+    150696,
+    "JY##RD##M#####L#X#X#######MQ#C##SHP###J####L#YB#T####C##C###QXB###Y##G#Z###LLC##########G############D"
+  ],
+  [
+    150803,
+    "Y####NS#Z###Z##ZP#JJYY#J####H#D#########TQQXCJ#Q#######DZ##O#W#W#####B##B#MJTL####CZ#####CYKY########L"
+  ],
+  [
+    150905,
+    "Q#HSHC#JL######X#GB#######Z#TF#H#NYZ###C###S##Y######D#XCXJS###########WBFJQYDXNJ##ZQDY#JPXLCLBDD#####L"
+  ],
+  [151009, "XJ#X#J"],
+  [
+    151033,
+    "W#NXQQTXH###MW#YTD###KN#FYZ#HAF#########Y##S#C###CYS#SS#EZASB#QYY#NW##########LL#XJS#Y############CYB"
+  ],
+  [151134, "C##ZTHTYBNLXY#######B#MD#DQ#E#####S##XZZ#B#WX#D#XPN##BSFMQ"],
+  [
+    151210,
+    "SS###########J##DJL#A###YSSWWC##T#W#########B#YH##KN####A#L#Z##########L####BP#######GSMXL#Q#####CYH#L"
+  ],
+  [
+    151312,
+    "G#W####JLLL#P#####H###########G####J##D###F######Z#M#H###PB#P######E#H"
+  ],
+  [
+    151395,
+    "C#LF########C#ZNX#####BL#L##NZ###ZH##HTC######HD########M#B##D#DP#SC####YML####L##B####L####SZ###CLZP"
+  ],
+  [
+    151496,
+    "B##Q##PNPBBF#MMWZZC####XJG#C###HXQ#C#F####FQLQDQ####CTB##DBH####ZZ####QMH##LL#Z#PZ#Z#N##H##X#L#####NY"
+  ],
+  [
+    151597,
+    "RN#LGD##L###JXQ##X##GJM##XK######Y#HMY##W#########LJWQ###########DC##S##C##QS#######YMJ#######T######N"
+  ],
+  [
+    151699,
+    "M#####F########AGHCDHJ#######G####J##Y#######C###########H#######QK#########QY##KJ##CBGJZ##W#B###XF##Y"
+  ],
+  [
+    151801,
+    "CY##YDY#M#####CMJ#N#GX##FXFPMXWS##XQM########D#C########FM#XXSJMB#YGN#Y#Z##N############DFYS##CZ#####S"
+  ],
+  [
+    151903,
+    "JHE####LXG#S#J#######JW#SJ#XC#########JM##Y##J####T##X#D#GMWXWSJY#H#S#XLR#######B##N###WJQ###########N"
+  ],
+  [
+    152006,
+    "MS#Q##HZMX#LJDCZFJJHQJZ#DJY#Z##########Z#MHXSG###########X##J#C#MRXHSJ###K#HGG#MDBLLSLX##S############O"
+  ],
+  [152110, "L########KG##XPSJHGJ#NHGLGT#MTD###QYJMGMW#TQ##CD#P"],
+  [152176, "H###MMLQK#DQJKQMS######JLKX######MFCH"],
+  [
+    152231,
+    "K##WGJZHX####S#R#T###ZKXM#X##########S############EMZZM#X#T#JCJ########Z"
+  ],
+  [
+    152319,
+    "HCQMZKYZ#J#P##H#ML#######S#ML##SY####L###XTX##XLMWM########YLLYYLJG###GX##S#Z#######KL#####B##SNX###H"
+  ],
+  [
+    152424,
+    "G#ZLCZFQ#ZNNY##CSJZYY###R#RX#GK#W#QC#ZX#YZCLLXMXR##GRZ#M#QCCC#########W#FB######QZT#########ZZ#HC#Z###Y"
+  ],
+  [
+    152530,
+    "WB#HS#JK##YY##B###KQ##Z#KS##AZZ######Z#J######SPO#######Z######Y#H#Y##SPP###MC#########Y##G############D"
+  ],
+  [
+    152635,
+    "N#Z#H#####K#DT##G##QSJANPJ############ZBW#C####NK###DGQ#RYDL#ZKEXDNEYWK"
+  ],
+  [
+    152723,
+    "Z###ZX##Z##Y#HJN####YL##FSCW#FKSK#YH#######Y####L##LDE###QD##JCX###G"
+  ],
+  [152812, "D###H##########Z##QTHPG#N##K##Z######X"],
+  [
+    152865,
+    "SYJ#####QCS#SQH#SE########Q#K##WZJ####D#C###LKKDQ#M##GHCH########CZK#G#########XPJ##GS#SQ#WYPXP"
+  ],
+  [
+    152973,
+    "L#########BZJ##JLK#Z#######Z#LQB########YP####SL#DDLZ########C#######CT#####QD##R#P######ZX##JQLCQ######X"
+  ],
+  [153078, "L###L##L#L#L##Y#####JQJ##G##Y"],
+  [153120, "YZ##BSJ####HF#J"],
+  [153152, "ZY####XY#S#C##M"],
+  [153185, "Z#X##R#H###S###S"],
+  [153214, "YY##J######ZL"],
+  [153242, "CK####Z#####H##X"],
+  [153278, "ZY##Z##L###########N######B#C#ZFLP#####Z#ZSYLL###JLB"],
+  [
+    153347,
+    "YG#######A##GM#YL##B##ZY##########YN#####NGJ#S#X#QQK#########S#H#W#####FFJY###ZG#JMH#Y######DS#L##JNB"
+  ],
+  [
+    153448,
+    "Y#####Z#########HK####DJ#C#CHZ####M##HZZ##T#####Z#RDJ#########JH#BM####Z##B#KJ####Z#X#####LH#Q#######F"
+  ],
+  [153550, "S###ZKZX#BY#C"],
+  [153578, "M###########W######WKWXK#JDH##ZCRJ#Y"],
+  [153627, "JY####Z#######C#######SLGC#FL#JY##Z##CB"],
+  [
+    153682,
+    "J#########LJ#CS#LJJ#TZ##Y#CNJ#####J########A#########J##B#FSZDGGL#Z"
+  ],
+  [
+    153762,
+    "T###BJ######H###C###KDGX#J#C########Z#P##SB##########NYZ#M#B#X####LL###J#ML#ZYB#######M#R#######N#######Q"
+  ],
+  [
+    153867,
+    "Z####L######DJ###L#LY###YZQA#NM#######K#JYM#YWYWPS########K##H#MLYS#Z###########T#Y#WGH###S#X#A#######C"
+  ],
+  [153971, "KYYTDCL###QXSKT#Q#C####W#LA######K#Y#F###BLQD##JG#X##K"],
+  [
+    154038,
+    "XW##########G###OK###K#####TGM#L###WW######G#TN##M###LQMZ#HYJ#M##F###Q"
+  ],
+  [
+    154124,
+    "LFD#G#C##X######TS############Q########R#######L###JT###########T#####T#L#YR#P###C###YQZH############F"
+  ],
+  [
+    154226,
+    "H#######L#####BPL#######KFTW#J########Z#F#######L###XT###J###Y#C##PQ#####LJ#####TY#C#####G##D#######X"
+  ],
+  [
+    154329,
+    "T#ZYYZQ##C#########D##CLD#FSTJQSC##HS##Y#####L#MG###XM#S#PYQR###J##YBN#C#########RCNLJKCCZZY#######W"
+  ],
+  [154443, "JJ###LQDBC#B#CZM#JMY#WZP##C#####MFCM"],
+  [154509, "YMDD#Q##HZJN###MG#####ZNZ#YC#X#X##B"],
+  [154558, "C####Y"],
+  [154577, "J##JDD#YJKLWTYP#PD#WCJ#SZS#R#Y####E##K#Z#####X"],
+  [154651, "FTXCYLCSL#XJYT#H##CG#SSHX##X####MS#Z#FSNY"],
+  [
+    154727,
+    "QQ############HSDOMQCPJ##CLBKDCTDMHLX#CLCWM###Z#D##SFJZ#DWCQT#LBL##L"
+  ],
+  [154822, "BFCD#ZLXQJQ#JSDSBXD#R#YRLJDFDZ#N####STA##CDSDTJZZJDDS"],
+  [154896, "ZTZ##YP##########L##Q#SJAGJTBQBH#J##GS####CQ###Y"],
+  [154959, "D##M#########PLJZG##DZ#SQM#PCC##S######T"],
+  [155013, "LLLZ###LH#TTQLBPZ#L###TH#####L"],
+  [
+    155061,
+    "HQX#JDS#W#YYB#JNLHQZ########B##YDLLZJJ#F#Y#########LZQJG#Z##F#######S##C######H####DLY############SY#D"
+  ],
+  [
+    155169,
+    "GZSYB#DF#Y#S#####G#MT##L########ZP#M#MF#NSYJZ#####BY#P###HCJ###T########Z#MK####YDQBCQLB#KF#########D"
+  ],
+  [155273, "DG"],
+  [155289, "LX#NZZ####C"],
+  [
+    155316,
+    "NJ#Q############K##X#H#L#Z###OC####C#####ZB#####CXSXSM#FZ#C#####X#########NLZ#CZ#L"
+  ],
+  [
+    155416,
+    "Q#ZCP#FT#########ZZZRLT#######S###CZF####X######F######XJ#F####LM######Y#####H#Q####N###M##Q##H#L######Z"
+  ],
+  [
+    155522,
+    "L##Z#N##JRJG##Y##Z#W####GC#M###X#ZX##FH###D#JD#########S##W######NDSCS#WCF#GY##G########Q#ZDS#######Z"
+  ],
+  [
+    155623,
+    "XMZHM#XZPD###CM#C#YG############J###########ZPYJ#P##SZJ##LY#J####N"
+  ],
+  [155704, "M###########C#ZNKJH##XZYJ####HZS#Y#XD##C"],
+  [155762, "JJ##CH########D###KXHJZZFCBN###JQ#WOBS########JY"],
+  [155844, "F##L##LP######SLHHTSZB###X###PQ#M"],
+  [155901, "Y####D#######QDNS#SKS#DD#######G"],
+  [155951, "ZG###########XQ##X##JZ#DSB#SQ###X#X##M"],
+  [156021, "SLZZ#L#DJ#YCL##S#L#Z##LSQ##########D#####WM#J##C#N"],
+  [
+    156088,
+    "Y##L##L#SF##LW########C#####L#P#JJ#L###########J##M#YB###CS##S##H##########N#D##CY#XS#CMLYXWGTTFDNCZJ"
+  ],
+  [
+    156189,
+    "XBJYX#YX#QBXG##Z###J#K##XBSY#ZZ######Z###C#CL####S#Z########B###X#Y##L####Y####T############D#######P"
+  ],
+  [156290, "HC######TMJ#M#JL#L###LH"],
+  [
+    156326,
+    "FH##EGG####G#######L#FLMFL#####XG#XB#J#######QL#########S##MYH#####YD####YJ##G###########CSL####J##SS"
+  ],
+  [
+    156427,
+    "Z######L#XL#J##Y####L#MT###H##YT#W###J######DK#J####SNP##SQ######R##F##TT#Y##########L#####DC#GF##R###G"
+  ],
+  [
+    156530,
+    "X#XH#TSYZ#Y#######S##CX#B#M#FLL#JY####Y#C#CYS###JY##WCM####FJGGJ###X#JZL##G###R#S##JTY############JD#H"
+  ],
+  [
+    156635,
+    "SY#####M#ZYG#H#####Q##Y#Z###XYYHY###C#C##HSPTFC##HX########Z####Q####XF#SH#P#C#######C##H####PSX##XCT"
+  ],
+  [
+    156736,
+    "P######TC##ZHXYC#T######XXHHGCBHHC#C###########Z#ZT##PT#YFCDT#L##C#H#HL#S####THHPY##########XH#P######L"
+  ],
+  [
+    156839,
+    "H########T###L#S###DD############X##W#CN#J##EENN######Z####N#LL#B####C##GQG#GS####LZYGWL###SYSTB#ZZ#R"
+  ],
+  [
+    156940,
+    "QFC####LM#LB###CY###P####YK##B#CQMZSS######YGN##X##T######Y##S#####S##DX#####Q######HST"
+  ],
+  [
+    157040,
+    "D####L#HL#X##S##F#######YWQD#HQ#X############CS###E#X#TY#L##M###########Z#Z#HYLDTT#########R#A##AZGLZ"
+  ],
+  [157141, "MLZ###QC##T#TZH#P#DR#####N####NDJ#####JE"],
+  [157194, "L#GW####N#J"],
+  [157225, "PC#######PYDWX#QS##X##HP#P#X#CTZZQD"],
+  [
+    157273,
+    "S##NX#########CY##Z##JD#S##ZWG#SBJM############T#Q####ZT##P#########PKY#XYH#HZCSW#X############G############E"
+  ],
+  [157391, "KN##JXQCLHSN#HCYGN#GYG##ZL######DQQJ"],
+  [157441, "F#XT#HK##SZ#PZLW#FX##Y####JS"],
+  [157485, "M#TZXYJT##GJ"],
+  [
+    157519,
+    "Z##T#Z#J###YW#HTC##KQBCTNJ#Y#T#W#C##XY##B####L####ZD###NJH###G########HKG#HX##XHM#WHSXZH#G##SJW###DC##########X"
+  ],
+  [157634, "MZS"],
+  [157651, "TZW##YT#CZ#XMC##BX##Y######H#ZSHJ"],
+  [
+    157697,
+    "C##JXSC#Y####B###JL##P####ZY#BZZ#JZ##S###X############XNXGW##JS##DNDZK##M###########BH##Z"
+  ],
+  [
+    157800,
+    "S#TY#Y###YN#CH#D#QYBNH########Y###B###GLZ########C#########J###M#X#####X#L########Q####WN#P#L##L###L#G"
+  ],
+  [
+    157903,
+    "L##Q###L#N##LY#####S##MWCJW#####J####H###LZBS##W###S####GX#RY##G######Y##YWB####X##PB##HZW#YBH###########C"
+  ],
+  [
+    158011,
+    "Z#N###WA#####AYC##JZZZJ####H###P##Y#####YP#M#####ZP#XKYP########Z#######NQC######Y####F###X#JC##XC#####C"
+  ],
+  [
+    158115,
+    "C###Q#Y#Y###W#CY######ZD##JDY#F###W##JQ#Q#K#TX#T#K#T#HZZT#TTTHYT#TT######H#JQ#T##TH##ZH##L#########ZY"
+  ],
+  [
+    158216,
+    "FW#F#DT#######C##RQ#G####FDDY#J##L##YP#HQ#FWTH##T#####H#####T###Z##BXD#J#####HB#D###NWY#XFXQT##J#Y#DW"
+  ],
+  [
+    158317,
+    "X#P#SY#AJ#GR###G##ST######LA#QX#D###FW#DLFHJTZRCT##HX#Z###G##PCXD###J####L##P###LLXT##L####LRL###G#####P"
+  ],
+  [158421, "MP##B#######Q##Y#####WA#MMXM##G##J####G#####CWZRK"],
+  [158484, "ZZQGGPHM##T####W"],
+  [158520, "ZDXN##J##N######HS"],
+  [158556, "Z##T#S###Y######YQZLR#QYZYXMCHJJP####J#G#M##########XP"],
+  [
+    158639,
+    "J######WBYFSJJ#N#B####X##QB##WZ#WSZY##SN####B#######CQ#####XZS##ZP"
+  ],
+  [
+    158735,
+    "D######W#ZB#F#####N###B####QNBD#SXCXYM###XZF##PX#YXYY#JTK##ZMG#####MXB#F#####X###J##G############CJJ##S"
+  ],
+  [158839, "F"],
+  [158891, "F###WXB"],
+  [
+    158913,
+    "H#XPY#TP#SKJ##ZNM#FD##SC#CGMTBQ#ZWX#MZY#Y#SHLZ###JZ##MY#WB##JRCZ######Q#HY#JSK##Q##M#####T"
+  ],
+  [159056, "N"],
+  [159071, "C#X#H##DL#ZCSZS#X#X##JY#GG###JHJPW#Y##N#RN#PSDJHDKT#H#S###HF"],
+  [159154, "K"],
+  [
+    159193,
+    "N###C########Q###########XHSW#HRM#S#W#Y#TS###Q#GQX####SL##QD##QJYXC#####MLB######P###ZSCF####QS##Z"
+  ],
+  [159339, "Z"],
+  [
+    159357,
+    "P##C#####GD#FGSSJP#CBMZX#JSJL#CL#HHGZJX#DHJXJSLJS##TZS#JCJSLL#S#AR#TD#H#S"
+  ],
+  [159445, "Y"],
+  [
+    159494,
+    "RWJHLL##TZ###Q###X#########CS####S##MQ#BG#QJDCYH#J#B#M###DAJLMDH#J##HG##LFH#Z#JSQ#####D#WB####J######D"
+  ],
+  [159596, "JXB"],
+  [
+    159631,
+    "X#B###P##SBSW#CL##########D#GZBG##CJL#QJLDSYY#TYJCFYS#BDS##LQLP#MJ##J##L"
+  ],
+  [
+    159748,
+    "CMMJ##C#S#######HS#ZKGS#####TZXSCYLMLS##XFFSTCY#FJD##ZXD###Z###X####NFMM"
+  ],
+  [159870, "LD#ZJHDSJTJP#P#Z#LZ#Z#H####X#MJMX#KMJ###N#DS"],
+  [159951, "CZQL#Z###ZHSG#CJYY#######NNR###L##N"],
+  [160013, "QYFSKQDS#####LJR###Z###X"],
+  [160056, "MSDLDZ#LC##A##J#D##Y##########YDN#Y"],
+  [
+    160110,
+    "LLH#Y#######N#######C######FB####MGH#C#Y##Y###X####XHL#XY#######HHZ######GTWLGZ#######L###Z###TXH####Y"
+  ],
+  [
+    160217,
+    "NBHQSQZYG###BK#######HJHY####CDQH##H##Z#X##XX##S###GX###G##L#GK#SZ#TYN#######LS##C##W#Y#########Z#YXH"
+  ],
+  [160318, "QWCXTY#YJHF#F##JX#ST#D###Y###D##ZT#RXYFB#Q#BJZ#NS###L"],
+  [
+    160388,
+    "GG#D#######G##C#YSS#KZTQE#XRY##YYXFG####HY#H#D###########XF##########QS#DDLYXGTKHKNCT#T#####LN"
+  ],
+  [160497, "ZB"],
+  [160513, "T#ZESKPFLXXXLTTCQ#FZ#XZFMX##TQ#P#SE###H"],
+  [160571, "S#BDBSXXF"],
+  [160594, "CSYJS#YF##KD#MJ#Y##W##SJYWEQJFLDP#LHL########D###CM"],
+  [
+    160661,
+    "WJKYJ#######G#RSS##C#QS#YZQZBZSZX#CJZGW##LJ##XX##D####Q#####P#L##PC"
+  ],
+  [
+    160741,
+    "J#H###S############ZAXB#YNZ#S#XYQ##ZZZLWCM#J#SYXTLX#W#####M############H##LDCCLS###########L#####ZLF#J"
+  ],
+  [160843, "KYHCZYBTSDWCNDZH#PC##DP##Z#XZQX#S"],
+  [160896, "B#F#####L#####E#YS#S#QGS#FM#LZ##########C####W"],
+  [160957, "L#ZYAX#B######C##PCLQ#JJDFYT"],
+  [161e3, "MCY#######Y#T###Z#XL#L#M##X##S"],
+  [
+    161046,
+    "SX#####LY##Z#TXWYPMTP#DQY####TC##J####E######CYL#X#Q#YLYQ###FZ#####Q###NWS#F##MMTCZ#####LL#XJ#NM##H#S"
+  ],
+  [
+    161148,
+    "X##F#X####TY#Z#######QN#L###LXF#L###S#H#####T#Q#H#A######M#N###GO##X#J####Z#N##SH#ZH##J###Y"
+  ],
+  [
+    161254,
+    "X##LYJ#####SZ#Y#G#JX##H##S##CH####L####J#G#Z#####Q####Q#DP##H##N#QDD#L##X"
+  ],
+  [
+    161341,
+    "N#ZLZ#EBPXYCL##P##X###########P#CQ##Y#TDL#J#####ZY#######Y#G#H###Q#MHLXELFW#C#P###CW"
+  ],
+  [
+    161441,
+    "G###C##QLQQKB#S#######W############S##########Z##TQD##T##W###HX#SZ####C"
+  ],
+  [
+    161528,
+    "ZWCSX#K##SSS#J###GL#########X#####Z###M#SK#DY#SC#####S###CT##X#######X####HJ##TF#ZST##C#TZH#QW#DB###L"
+  ],
+  [
+    161629,
+    "L######S#####BXB#C###JH###KY#######S############N#YZMH#JL#######JX####Y#####JLSJL##Z#S#####WDS########X"
+  ],
+  [
+    161732,
+    "R#######L####Q######NL##J###M##G####X###X####B##########W#####K###W#C#MK##C###XM######HCSZEM#SQS#CY##H"
+  ],
+  [
+    161834,
+    "QZH#######Z#Y#####GYP########YCJ#A#D#S#J######QLX#L####YXCP#K#THDGC#SJ####LKS#DYQ#X#####YL##C####LG###Z"
+  ],
+  [
+    161938,
+    "W###J####YFLQ###Y###KW#Q##XQ##H####DC##S##ZEJ##T#P#######JQ####QJ##QT###NS###Y#GHPZ#J##XS#YZ#######L#Z"
+  ],
+  [
+    162040,
+    "JTNJH#Z####B#########CXJGJWT#QWD#S#ZN##XZZ#NX###J#####YG##D#HJ######JY######JXS#J#KWKBJ##B#C#ZL###FQY"
+  ],
+  [
+    162142,
+    "TM###KX#########HH#F##YG#RYFJ#Y##X#X############X##H########H##HPF####J##Y#####TN#########YY#########J"
+  ],
+  [
+    162244,
+    "WSDD#TWL###R##CXZZ######WY#JC########J###########ST#BXPZ##H#S#H#Y#W#L#ZH###########C#######E#C#####S#T"
+  ],
+  [
+    162352,
+    "ZTAZZK#STL####SZ###C#Y############MH######C##S#####N##JDH#CZY#X#BBL#C#Q#AS##C########N#J###########O#X"
+  ],
+  [162456, "C#A##SH#JCXZ##T#M##P##XQ#########X"],
+  [
+    162506,
+    "Y######JXL#Q#C###YJSL#JZW#BAYA####L############X####JT#HH##ZZYX#XFY##M#####G########Y#####Z#CCHZGJY###X"
+  ],
+  [162609, "H"],
+  [
+    162627,
+    "D###MN#M#LZPT###YTG####Q#LSLCX##GBLJ###E########H#M##XP#HCSH#######Y#J####A###TYT###L#Z#L#PX#ND##L#####Z"
+  ],
+  [
+    162731,
+    "JZJQ#HF#HHHH###ZCTQ#SY##Q##H#XHXXHL#L##C###JXH#####D#DW##DZJ#LC#Z###QKHL#######G#S#D####LT##YW#T###L###G"
+  ],
+  [
+    162840,
+    "TQ######LL#X####GTHC#T#XYMC#HD#M#N#L###AX###KSS###Y####YX#ZD####M###LJ###QL######PCDY###Z#XHMT###P#MM"
+  ],
+  [
+    162942,
+    "G#Q#LMWC#HS##JSM#########WXL##BW###LZ#YHWBJ####ZZBQY##DQ####PZ##SGBYF#XST##D##TXWPH####L###SCSZZWLB##D"
+  ],
+  [
+    163046,
+    "NXRTWYMYZ#######S#GS#ZP##T#CPCYS#W#PH#F#B####N#BWY#NG#####L#XYPP####S#RS####S#####D#M########S####G#H"
+  ],
+  [
+    163147,
+    "SY#G############K##J#PCBXC##LA###ML###X#S#######HN#######Z#LZ##Y##X######CWX##B##S###YM"
+  ],
+  [
+    163250,
+    "D##CFZC#T##########Y#####Y##K#FXC########K###B#L###YMX#########G#L##S#######JD##X##Z##B############ZZ"
+  ],
+  [
+    163351,
+    "XLS############LJMXZG######Z##########WQC########R#Y#Z###LGMCZJTW###Z##N####H####XL##YX####HGX#X###C##X"
+  ],
+  [
+    163454,
+    "H######Y########YCJ#Z#########JY#TCBTZQ##CX#######N#C#W#CSYJB#CDPC#Q#Y#########Z####XBKQZJQMY#GZ#########Q"
+  ],
+  [
+    163568,
+    "HQHFLSXBSYG#N##H##########M###EXYXQDLQLFQC##C##MB###D###JCCYCSTSZF#CFHZ"
+  ],
+  [
+    163652,
+    "JZZ##YHWHDYSQJXQJ#H#######YJC#TZPLZCMQ#L######L##ZESJ##JTLSD#ZZ###XL##D##ZXQJP##H#####YG#X##XCJJYD#HX"
+  ],
+  [
+    163753,
+    "X####LJYQGF#JQ####J#JJ######XP#KK#KZ##B##CHNEXDSWFZ#XZ#H####B#TBG#K######ZFMJTY#MJJGP##NL##WY"
+  ],
+  [
+    163860,
+    "CKH#XX#CTR#DC###LZ#ZZ##KZ#YQ###FX#J#C#######SXXTHXSTHKCDNYCPQYF####T#######WST"
+  ],
+  [
+    163956,
+    "T#YZLYJ##D#CZEZP#B#D########L#Y#########HPTKXZJW##C##PYT#D#PCHP#CZ####W####W###EWB#J###########C#CKTZ"
+  ],
+  [164057, "LTS##PP###SQ########Z#ZY#JN"],
+  [164100, "LQ#DLCQLDC##J##CSZ#K##QL"],
+  [164142, "SYZL"],
+  [164165, "P####ZX#TCL#XSZC##BP##Z#C#####QJ#####Z#L"],
+  [164225, "TSJZD#CJTB#FLZS#########S"],
+  [
+    164263,
+    "ZT#Q#C###TBW##P#######MC##K#CRBL######NL######JLLLG###C######X#C#XZ#####S###########MLL##D#######D#WY"
+  ],
+  [
+    164364,
+    "L#L####L#WDNSXP##########M#Y#B#Z##C#######MT#TY######H#R#Y#####T##########ZY##A#ZW###DZHHM###CQGTM###T"
+  ],
+  [
+    164468,
+    "R##RQG###XT######X##ZC##########L###S#LL#CNL#TH####G########QY#X####YBDJX##JN#######DJ######PGB#KYLNZ"
+  ],
+  [
+    164569,
+    "YNP#GBHRG###BXJHB#TZ#HYC#B####G##F##YX##H##ZCH#T###ZXX##Z##W###J####W##L#ZRCF#ETT#JCTD#Z##KT#K"
+  ],
+  [164677, "RYHZCQ###MDXKX########DK#Y###Z####H#P#L#BGJK#HYT#QRLHJ"],
+  [
+    164745,
+    "Z#TZK######Y#TH###L#C###NZ#D#JP#GEJJNZ####PD#QLML####F###H###K#YSJ#######L#L#####GR##P#L###ZX##LLSBL######X"
+  ],
+  [
+    164852,
+    "GML##JZ####K#D#Z#SJLGZXQ#S##YJ##SSS####X#####K#Q#GB#BQ######BB#ZP#H#######B###########N#C#P##FT#########P"
+  ],
+  [164957, "P##C##XQW##ZDCY"],
+  [
+    164985,
+    "C##DZ#ZC##PYQRJ#ZQY#S###H#######T##B#K###C#C#YSHR#YC#C##GM#J#######GZ###B#####XK#D##T############S###D"
+  ],
+  [165094, "L#YJ##TQYYJ#QYY##Q#######P"],
+  [165143, "J#T#T#####DCJCJS########T"],
+  [165205, "Z#Y##H#L###Z#C###QB"],
+  [
+    165241,
+    "HKS#J#W###H######ZZY#CJ##########LY####B#K#########CYZ#QX#YWJXS#Z##C#BW"
+  ],
+  [
+    165331,
+    "D#########YT##C###HQ#W#######Y###########D#D##YJTZ##H#S##H#######Y####X####X"
+  ],
+  [
+    165420,
+    "D#J###H#KY##L###C#C#H#Y#Y#########TZ###NZ############X#######S#KQTFC##TCCXPJQSNN#Q"
+  ],
+  [
+    165517,
+    "B#####BBBZNWH#######J#Z###Q######HTZSCHRZN#######X#########QJYLMSHCJJBLFYK#####X####Y#QHP#####LPSJYZC"
+  ],
+  [165619, "X#HR"],
+  [
+    165644,
+    "HQZYXQJZH#YZM###S############Q######JH#THWYP##WQLYCXW#####G#Y##ZGQKLSG#P#GL#H##TS#HL##L###D#ZS#S#FJTJ"
+  ],
+  [165745, "QGZHS##T"],
+  [
+    165772,
+    "T#L#CWZY#Z#QXQ#G######QX####GQSM######S###QC##L#WLXL##SZF#####Z####Y#L####MW#YR#####Q####L############D"
+  ],
+  [
+    165876,
+    "YBG#WYM#GQZ############GT#LTCYFPB#B########P#S##SWX#J###HY########YZYN#####Z#TXJY#######NTYTZCT####Z#D"
+  ],
+  [
+    165982,
+    "M##WYYL####P#HHMC##KC#Y###Z#KS######Y##ZSLHWMHL#M#BJ##########Q###M#MHHMS##SC#Z#ZN#####J##KZ#####DLZG"
+  ],
+  [
+    166083,
+    "LHC#JK####S######CT#HMPZC#G##Y#S###XJL###Y##M#M###C##L##Y##M###YCJ##S######Y##J###E##F#F######GM#L####C"
+  ],
+  [
+    166187,
+    "L#####Z##X##C#J###P####J####Z#####X###K#######J#H##Q####C##QWM#D#########K#D#N#H#######LDQ#Y"
+  ],
+  [166294, "LH###FM#Z##Y###########LJYLC#N############D"],
+  [166352, "TX###BCW#J###########XPZR#SZ#ZM#ZQ#C#Z"],
+  [166415, "B#######QQYCHR###JW##########CK#CRKCZJ#YTMDS"],
+  [166501, "FGDCMCBY##WZ#Z#CWW#Q##W#X######YJ##WTS#QSYJDCT##L#Z"],
+  [166579, "R##YG#LC###DLZP"],
+  [166610, "L#Z"],
+  [166657, "L###L#######D##JLL#RGCX##Z"],
+  [166721, "XBC#ZH##B####X####D##ZG##BL"],
+  [166778, "J#######G"],
+  [166802, "M#Y"],
+  [166826, "X#PS######D###CDJC###Z"],
+  [166867, "C##########J"],
+  [
+    166898,
+    "T##########L####Q###C########T#D#J#######ZJ#M#L#####B######Z#######Z##Y##B##MXHYEGTZ#QSLQLGLTDLHSJZGW"
+  ],
+  [
+    167001,
+    "KDSQY###S#G##DY###Q#SCM#M###N##C#NZC##SNC##J#S#ZDAB##T#PXQS###T###MP#TR#######C##JFWJLZPC#N#C########M"
+  ],
+  [167103, "GNCC###N##XJJZ####T##MY#ZTRXX#TN#WJ#F"],
+  [
+    167154,
+    "B####Y##DJG##JJ#####K###Q#NMXSSKQW###DN#RGD#N##CHY#####TB#HY#SC########XMLT#J###ZGG#Q#FYZWECX#G######Q"
+  ],
+  [
+    167256,
+    "H#XY#TWFJP###SYK#PXNXJX#B###N#L#P###J###TYA##XQWT#J#####K######L#N##DS#JN#Y#####C#J#HWYEGHJ#######L#S"
+  ],
+  [
+    167357,
+    "Y#DGN#SX#SC######R#Y#FJX###XS###########XL##T##MCH##ZY########L#YDXYTBSXDPP#T#JY#Y#RQQDQ##HYYJGHS#Q#########W"
+  ],
+  [167468, "ZPYGJT#####E##YLB###ZH#D#DX#S#SYR#######T##BXTC#DY###C"],
+  [167541, "JJ#ZB#T####P####F"],
+  [
+    167574,
+    "T#XNL##Z#ZSZFDPYSQEQ#Q#CX######Z##MJ#####ZPXYFN#Z#S#Y#LX#Y##W##JCD###########Y#X#LS########BXY#C#K##Q"
+  ],
+  [167675, "LB###########ZCWXCHJ#CCCZX"],
+  [
+    167715,
+    "GCY####CQX#ZK#J###########Q#MYZP#S####SC##D#GLY####NB#######T######NHQ######X##L####L#Y#LS##D##W##C###J"
+  ],
+  [
+    167818,
+    "H#Y#K###HGF##K##GC##J##S##D#######S###Q###G######Z##T##Y#####Z#######WC##########Z####S#D##########W"
+  ],
+  [
+    167935,
+    "C###########R##########J#####D#C#K##W###C##MO######S###W#####S##J############W"
+  ],
+  [168030, "CL"],
+  [
+    168047,
+    "Y####Y##C##S#######HST#F#QX###CF###YDFFZP#L###SP###YLHYBYS#XC########SD###Y#CGLPYYM#S#######J#SP#YSD##C"
+  ],
+  [
+    168150,
+    "X#TGX#L#L#DZ##########YS#YTT##BRBD#ZH###H######L####LR#########DMXWHZZSCL#DLG###P###Y#H#DW#######PH#L"
+  ],
+  [
+    168251,
+    "MFLZBDM#ZLPDB####CM########X######AZ#NTH##DWZCLS###C#S#D#H#######JNDFHHC#YST#######L##SLMD###P#L##L#N"
+  ],
+  [
+    168355,
+    "LS#F####S##LZ#BL##SRJZ##LLM#S####L##H######LJQ###NJC#####ZQ#QE##S#####B#F##FF####FK####ZH#F###D####PN"
+  ],
+  [
+    168456,
+    "PDDA#TCAMN##BYXM##P#D#D##XNHCSM#####WYDY#WS#ALN#QMNCC###LTY#N#S####C#J##G###JG#Z#L##JG###JJ##X#F###BQ"
+  ],
+  [
+    168559,
+    "YAD##EF##JNT#SFXQPWLMZB#Y####BM#J#Y#KJ#B###LGDZ###ZEZB###ZFDNBDSSB###ZZB###JX###X#ZBYCTQ#NYEJYX#N##B####G"
+  ],
+  [
+    168664,
+    "XD##JSDFMSXTY##XFZNXY#FZZX###Z#L#YGK#EWM###HC#STSTX#GJ#BTY######T####C##XHS####MCSZLZLXJS#X###########J"
+  ],
+  [
+    168770,
+    "BM#TX##R#SZ#JFD##YJ#YB#SS#DX###H###RNZG#L#######ZX#Z#JJ##YL##B##RX#####XL###G##ZH#JSQQPYCFP##M##T#KX#####D"
+  ],
+  [
+    168877,
+    "Y##S#XJ#W#Y#Y#BTTP###B##YYDRW#####WG#DX##HJS#S##LBYZG#KGD###XZS#KBB##S#YBJJ#JJ#NZTWXX###SJ##X##DZ##########Y"
+  ],
+  [
+    168985,
+    "QFPP#Y#HZ#GDHW#P##SKNHFEY##TDZS###MS#L#PEZY###XGRL##A##C#DQKXHYZTB##A#K#KPYAMM#####FQLDT##QYWHMHX#BP#D"
+  ],
+  [
+    169088,
+    "Z#SKC##XZ#Z####HC##HNNY#CFGQ#GT###TQ##JXQ#Z###Q#E##HHQ#C##F#HXWM##T##H##########B#QG##FK#####BJKG#GXA"
+  ],
+  [
+    169189,
+    "YWYJ#LQT#J###########JJPK##WHDYJ#GGPMZH########YQ#LAPW##Q#QMDMZ#QY#######B##J#ZXLMMOB#PX###A#####H##H"
+  ],
+  [
+    169290,
+    "Z#SG#PL####WX#####K##EHS##D#####X#EG#D#MYN#P###C####Y#EN##Y##Q#HL#CY####G#NXTJ###P#L##B##XTCG#HW##FP#N"
+  ],
+  [
+    169392,
+    "XX##LLXQHYH#FBY#B###HL###SX###SPHYBBNQ##WCY#WHS##CHSHP#F#LZP#L##CXZ#BZSY####QWL#ZL###J#HY#LH#YHY#YXY####Q"
+  ],
+  [
+    169500,
+    "TS#LSL##Y##Y#####XATSS#Y#F###STYZZ#T####L#CSS######GFLP###L#LCXHXS##LHXF#BBTSZBSTSXHS#F####NM####HZ###Y"
+  ],
+  [
+    169604,
+    "Y##YYC###########YNR###N#######T#B####EZEPJN#JJ##G###L#Z##B######SYP###NS#MS#T######G####LBYZLX##ZCJM"
+  ],
+  [
+    169705,
+    "JY##YY###MZ#ZT##XJZLT##ZL#J##JJ##Z#YD####N###C########A###G#BDW####QK##PKFY#TTYY#Y##Y##########X#T#S###C"
+  ],
+  [169812, "XWCY##CX#KCCQ##D#S##H"],
+  [169847, "WY####JXZSM#SCSCMZCJC"],
+  [
+    169881,
+    "L####H#####DXCSLH##D##L######Z###HL##DHYYGL#L#ADYNS#X##DYCWCB#J######MWM####SJSH##C#LH#T##Y##CYH#L####N"
+  ],
+  [
+    169984,
+    "BGYJ#DDXRJTXS#CC#D########H####W######Q#J#####KW######SF#T#B#THP###YT#######X#X####WHPY######T#BX##Y##P"
+  ],
+  [
+    170087,
+    "HMB#F###D#######F##J###S#####WG##F#T#WGD#ZCY#BBM#P##G##L##R######G#HM##XHFH#QJTYMZJ#SKQLF##########X###########L"
+  ],
+  [
+    170200,
+    "N#P#FBY##B#E#####Z#L##TD#LYDQWMZFQBAQ####Q######QHXK###C##Y###CZNCDYZ#TYXX#DSXX##E########L#####WYY##T"
+  ],
+  [
+    170303,
+    "J#TQ#DTLZWJAOQ###ST##M###Y#######Z##Y#######CLYCY##C#L########T#Z##X####X#BHQS#F#S#######H#######BYY#J"
+  ],
+  [
+    170417,
+    "KZ######XM########LZFLCDGXLQ##JT#JX####Q###Z####J####J#ZXLYRYLBHJDZQJ##L#JWB##BGC#QSWCLYLQDTZ#FLTJQH##Y"
+  ],
+  [
+    170520,
+    "QYW#BQSQYX######CF#KGQEQ##MKY##QCJ#Z#DW#N###YT##K##XGP###YH#Z##SY##J#QSCZLN#WZ#D######DBJQHCY#Y###STY"
+  ],
+  [
+    170622,
+    "K#ZGAH####SXB#FQM#G#####BJC##P###Y##QYEL#B#####HM##X##Y###L#T###L#KMX####A##T##M#G###GNH##########Q####C"
+  ],
+  [
+    170726,
+    "S####P######XXJ####CN#####N############M#S#D##L#ZY#FQQJBMZT###C######Z#SY#QDTZ#Y#NBKZDCBY########L##J"
+  ],
+  [
+    170827,
+    "WL##WSNMJ####X####W#D#XADZHCB#D#Z###Y##DH###M#SF#BKMRZQXSXN###M####ZCSW####ABH#SSTY#BR##########SW##A"
+  ],
+  [
+    170929,
+    "Z#PSYSDSL#########FZ#NDZCLJBCCB#SZ#####J##YL#C#########N#######JPZZ######L##L##C##Z#########BW####H###P"
+  ],
+  [
+    171033,
+    "S####NFX#S#J###J#Y#GG#HJ#LXEYH##J#K#ZF#PG#JN#XLC#EGYHFA###E####KKB##YJ#######CGR#Y#L####YYZX##M###GJ#T"
+  ],
+  [171137, "XWZWK##M#HHFNYH##L"],
+  [
+    171168,
+    "ZGBJT#LKZLQ#Z####GZ#YS#K#C#Y##Y######SLYD###WYFZF#SLYT#######G###LYQLZ#GH######J##C##JZ#M#######ZGXJ###S"
+  ],
+  [
+    171272,
+    "MY##GS##LYJN####JY##YTWCLG#LL##JYBQ###Y##BMC#G###QDL####L###HQ#L#K###QYH###L#RXS##DB####N#HP#FM##F##H"
+  ],
+  [
+    171373,
+    "WS#JW#######F#######BZ#ZC#SHB####R#######M#L##J##M##MMZXHGJ#M#R#W#R#Z"
+  ],
+  [
+    171457,
+    "NX#J######LSYDQJ##Z#LBKY#B############C#####J#WX####TM#FZ#Q#TQ#PBFTH##E###E##D#R#####E#######YS#####Y"
+  ],
+  [171558, "NNY"],
+  [
+    171577,
+    "M####YPC#W#HY#TZFY##KAB#H############NN##J##W###########C#STQTWG#G#H#NG####Z"
+  ],
+  [171671, "T###S#NS############X###ZYNQ##S######B"],
+  [
+    171723,
+    "KL#G#######YBJ#WCLZ#H#TZ#H##G#########J###D#Y####Z#####W#JR##ADLYW#####Q######GJ###########Z#Y##Z#L######Y"
+  ],
+  [
+    171836,
+    "Z###CB####XY#####XWL###########BJCK##Q#####SXQ######L##DNL#B#EFFHZA##QCMXTNHS#XZK#Y###XXCC#DY#D##HW#Y"
+  ],
+  [
+    171937,
+    "BY####X####X######B##JGZ#ZHXXXFZ#MXQ###FBH######J#BYY#####X#J#QYTTMZQ#F#QC#Y##########T##W##T#C#G#######G"
+  ],
+  [
+    172042,
+    "Q####J##DYSY#GJ#SQ#EHHX##J#ZCL#QX#HT############F##XJMY#######ZJZC#JXCLY#ZLWQ#W#YYL#TAJY###J#Z#ZM###X"
+  ],
+  [
+    172145,
+    "CC#####QFC#MSA#F###WZMCYY#FTJ#F##HJ#Y#####QM##BG###M#WW############JYX##CJ#XPF###L#SXZ#J##Z#YYMMMDF#######J"
+  ],
+  [172262, "M#A####K########H###G#X#RGPYX##SP#QYQ#G#GX#S###BQH###X#W"],
+  [172333, "QHG#DSMMJXXJCKC######ZPSLLMCT#L#C########C##C###N#Y"],
+  [172398, "M#S#X#EZ##JJHSL#Q#ZSQ########X###########S###X####F"],
+  [172463, "NYLJGKCCC#G#D###J#DH#K#CQA#P######XJM#BLGC##YGYZ"],
+  [
+    172525,
+    "C#LBLJZMG#J#L######S##G##MQL#HT#####H######H###L##J#####G##YH######L###J###G##QN##M##YWCCZ#CZHJQTMMYA"
+  ],
+  [
+    172626,
+    "B#PZLCT#J#Z#####JL##JTC#C##WCK#B######W##Q###G##H#G#JG#H###S##F####P#C####B#####S##H#G##O########P#YT"
+  ],
+  [
+    172727,
+    "X#Z#Y#####J##QWKZ#YGPZZ#ZNZ####PM####BS###PM########YY#Y#Z##L######N###L#L#T#BNQ#PDNT#J#L###KS###T#####N"
+  ],
+  [
+    172831,
+    "Z##TGD##J#TTCQ#S#BL#L#LSD#CM#TH#N#JH#LY#MC###S#KF#C##S##Q###S#Y#SKB#LM#LXSMB#######T#LTS#QDHS###K###N"
+  ],
+  [
+    172933,
+    "NLZYXCTL#####S#M##M###W#BQ#M##LW#M#T##M#M####Z#TKT###CZ#CT#ZCC##QTHQZJC#H#HC#HHY#TB#HY####MG#G#G#C#QR"
+  ],
+  [
+    173034,
+    "KP##R###NHJNB#N#BHL##ZN#QFBLBND##LNLMZ###JY#L#Y####DD####Y#THS####W#SYE#Z#######DJ###PH#CSLHY#YWQLY##T"
+  ],
+  [
+    173136,
+    "W#T##HBQ#JL#ZY#C######YDCDM#DWNLBW#Z##RWMJ#H#ZRZP#M#M#QM##ZB#M#L#QC#LY##DC#DMY#ZYDP##Y###HMJNQ#Q##Y#T"
+  ],
+  [
+    173241,
+    "J##C#DTL##NCZ####Y#ZB##C#######R#RYB####C##########M#K#C######X#M#SD##S##DJ#YG###HJ#P#D#B##PT#YGY#####J"
+  ],
+  [
+    173347,
+    "K##D##XQ#S###Y##L##TL##R##YPPYR#F###HMHZ#LJR###PGE########CJ#######X#ET#Y#AHX#H#SL#YG#T######QZL#J##F"
+  ],
+  [
+    173448,
+    "PS#JLLC#Y####H###HDQJ#P###K##XT##X#####B##HL##SL####J####LC##QQ##Z#Z#Q#QZ#ZZP#J##Y##HN######Y#ZSZ####Z"
+  ],
+  [
+    173556,
+    "RZ#YMY#Z#KX#PT#Y##XZ#DE###Y#ESAC#T#TX##C#S#######JQZZYZ#Y#####YY#####HQ###C####O####H#Y#QBQJ###########N"
+  ],
+  [
+    173662,
+    "CQ#Z##YX#QJ##X#Z#E###ZY####ZL##LY##L#C#J#Z######ZP#L#L####L####L##L#M##Z######GGRCJ######B#ZQY####X#H"
+  ],
+  [173763, "Q####L#Y###P###L"],
+  [173838, "Q"],
+  [173981, "D"],
+  [174030, "J"],
+  [174045, "J"],
+  [174080, "K"],
+  [174095, "Y"],
+  [174111, "Z#S"],
+  [174131, "C#L##H####D##Q##M####B##Y###Z###########H##K"],
+  [174202, "L"],
+  [174220, "L#####S##C##########L"],
+  [174254, "L"],
+  [174278, "D###########H##########Z"],
+  [174331, "L"],
+  [174359, "L##L"],
+  [174432, "R##########S####N"],
+  [174463, "D"],
+  [174528, "Y"],
+  [174552, "J"],
+  [174599, "T##S############J"],
+  [174631, "L#Y######Q#####SY#T"],
+  [174663, "L######Y#########Y##N"],
+  [174712, "F"],
+  [174737, "Q###########YQ"],
+  [174772, "Z"],
+  [174796, "L"],
+  [174817, "L"],
+  [174839, "CQ#X"],
+  [174874, "P"],
+  [174941, "W####C####E#######G#####L########X####C#######X##########J"],
+  [175030, "L"],
+  [175051, "S"],
+  [175158, "F"],
+  [175205, "F"],
+  [175223, "B"],
+  [175246, "J#####L######J"],
+  [175278, "F"],
+  [175309, "S"],
+  [175385, "C"],
+  [175407, "E"],
+  [175441, "X"],
+  [175459, "X"],
+  [175473, "L"],
+  [175492, "S"],
+  [175506, "L"],
+  [175565, "Q"],
+  [175613, "Z"],
+  [175637, "X"],
+  [175657, "H"],
+  [175680, "Y"],
+  [175731, "Z#####T"],
+  [175779, "D#########Q#########C#N#N#Y"],
+  [175824, "C"],
+  [175848, "D#########K#######G"],
+  [175883, "B"],
+  [175943, "K"],
+  [175978, "Z##JL#####S##Y"],
+  [176020, "X"],
+  [176034, "X###L"],
+  [176056, "P"],
+  [176074, "Y"],
+  [176107, "P"],
+  [176140, "S######M"],
+  [176168, "J###C#D"],
+  [176194, "B"],
+  [176223, "Z#L"],
+  [176242, "WW###S###########M##G#F"],
+  [176278, "A##S"],
+  [176319, "S"],
+  [176343, "J####K"],
+  [176409, "JHJMDBSHDFNDLJYCFSLXFT#BSMXLBQYXZ###########J"],
+  [176471, "F"],
+  [176493, "P"],
+  [176508, "L"],
+  [176527, "N"],
+  [176614, "Y###G##W######C########N###########J####Q"],
+  [176671, "C"],
+  [176688, "Q####J###########A##S"],
+  [176810, "C###L##J######J##X###########X####T###G"],
+  [176882, "O####Z#R#G####J######Z###S"],
+  [176936, "L#ML#W#J"],
+  [176976, "P########YYFQ#HYYTNTJTNCZHJYW#QXXZXZLAZKSJSXZXNJ######Z#####J"],
+  [177062, "LGLCCDGC###L#B######C########C##B####JL###ZL###Q"],
+  [177128, "X"],
+  [177156, "YSKNBLFZPTYZNGHRKWJBKL"],
+  [177207, "L"],
+  [177240, "Z########M"],
+  [177271, "Y"],
+  [177334, "H"],
+  [177381, "BZFGCQ#ZYLJXQJ#MSX#WJLNHCY#LFD#RSBBS#XKSFJC#Z##X#N"],
+  [177453, "K#DBLX#LZN"],
+  [177509, "Y"],
+  [177539, "H#L#X#########QBBBGZ"],
+  [177578, "KZZ#YFDGHYZYQ#YCF############YBBAS"],
+  [177626, "J###ZYZ#ZBSYBSLLWHNWHHDL#QZX"],
+  [177691, "HWJTPZJ#HAKTLTHYYXSZCZX###########K"],
+  [177800, "XHYZSFBQYBFLHSCG#PZTGHL##ZYBZXYQB#YS#L"],
+  [
+    177882,
+    "JZFHJLZFNYJJW#PYRYTKBFQZDFTQCHT#HDKLC#CBZYZH####W######FT#PK###Y#####C########BNY#ZCYJY#LR###SH"
+  ],
+  [177992, "H##S"],
+  [178012, "Z#########BSHCGLKYL######D"],
+  [178053, "X"],
+  [178071, "M##ZZ#J##LRZC#BJLLM"],
+  [
+    178103,
+    "K###########RHLC##########L###J########ZPCCT#TKS####LZ#####QSFYSLSHKZDZZCCHL##GKXB#XLB##MHSZ#########N"
+  ],
+  [178213, "LS"],
+  [178257, "Y"],
+  [178284, "W#########D"],
+  [178322, "L#G###DD"],
+  [178346, "L#LW##########DCC"],
+  [178377, "LA"],
+  [178395, "Q"],
+  [178411, "S"],
+  [178488, "M####G"],
+  [178509, "YC"],
+  [178547, "L#L####Y#Y####S###X###L##J"],
+  [178601, "L#########J"],
+  [178671, "X"],
+  [178687, "D######X"],
+  [178773, "H####GC########YH###C#Y###H##########J#####GLYLJ"],
+  [178840, "O#Z############J##Z"],
+  [178874, "T##J#########E"],
+  [178918, "D"],
+  [178933, "L########P"],
+  [178960, "S########G#####D"],
+  [179038, "ZO##L#####F#Q###CX##Y#########L######S#C"],
+  [179100, "Y"],
+  [179116, "J"],
+  [179154, "N"],
+  [179173, "H"],
+  [179190, "Y###########D##########W"],
+  [179227, "X#####HH#####M#######X########G"],
+  [179285, "L"],
+  [179327, "Q"],
+  [179351, "Z"],
+  [179384, "F##########Y"],
+  [179538, "T#####B"],
+  [179573, "Y#LK"],
+  [179591, "D##L##########Y"],
+  [179634, "K"],
+  [179653, "K##XX##L"],
+  [179692, "L#Y########X#L####Y"],
+  [179753, "K"],
+  [179822, "Y#####W#######DS###QQ###H###Q#G######M####L"],
+  [179882, "Y############N#########X"],
+  [
+    179995,
+    "D#C#####PZH#H###B##N##G###LS#########NL#####H##JL####J########K#########J#Q#F######D###NB"
+  ],
+  [180097, "Y#S"],
+  [180146, "L"],
+  [180183, "S"],
+  [180261, "H###WX###D##K#####S"],
+  [180320, "X"],
+  [180341, "O####Y##S##R#L##D###S"],
+  [180384, "M########J####S#N"],
+  [180416, "G#########Z"],
+  [180440, "E"],
+  [180454, "J####X##F###LY"],
+  [180521, "Y"],
+  [180578, "X##G#####P"],
+  [180635, "N##########J#######K"],
+  [180670, "M####JB##D"],
+  [180693, "W##TB"],
+  [180720, "M########G#######T"],
+  [180757, "F######Y##########S#########P############H###F####S###W"],
+  [180832, "L######H"],
+  [180860, "O#####C#####XD###CG#######MJ############C#S"],
+  [180917, "TL###W###R####L#########L"],
+  [181015, "H#####C"],
+  [181038, "Y########S"],
+  [181081, "Z#L#####D##X"],
+  [181126, "Y##########L"],
+  [181159, "C"],
+  [181212, "M##J######F####W##G########F"],
+  [181274, "H#####Y"],
+  [181318, "GC#####C#Y##KYZH#X#M#######C#####M"],
+  [181382, "YLQ####YK#####GS#LX"],
+  [181472, "J##########Q#####B######S###T"],
+  [181551, "O"],
+  [181570, "L#S#####J"],
+  [181595, "K##########O#####L"],
+  [181635, "Z"],
+  [181649, "X####C#S#######L"],
+  [181678, "X"],
+  [181779, "XMQJ#DYWQZZDXGYK#LQPJZTLHQCMZRYZX#GQCN#TXSZS##YYQ#ZFRLDMX##L"],
+  [181853, "B"],
+  [181869, "W"],
+  [181892, "S"],
+  [182008, "ND##Y"],
+  [182036, "D"],
+  [182053, "L#FH###M##L########H#####XG#Y#L######SJ"],
+  [182112, "Z"],
+  [182127, "P####R"],
+  [182155, "J#########L##T######P###S#######L"],
+  [182209, "Y"],
+  [182250, "X"],
+  [182266, "C##D#####B#D##G#######S"],
+  [182304, "Z"],
+  [182327, "T"],
+  [182343, "N#####DZ###JDSS##########L"],
+  [182391, "Z###C###########HDCSTZ#DDQYM#D"],
+  [182442, "Z####Y###C############W"],
+  [
+    182489,
+    "XKZHJZTGJTZJTAFYWH#HDMRHCBH##ZSHC#TLLZLXTT#CJGY#HSCCHXDGGGC#TG#CHYCZHYLYAZDZZY#ZATHTHZJHT"
+  ],
+  [182596, "Z###M"],
+  [182643, "CHYBZC#YRZHLZ#####TT"],
+  [182691, "L#B#L#Z#D###X####BZ#####G####Q##T"],
+  [182737, "N########D#######L#L####G"],
+  [182785, "MQ#YNGKWT#ZPGYXHSGCP"],
+  [182862, "H"],
+  [182909, "XL"],
+  [182925, "M"],
+  [182951, "YZN"],
+  [182970, "G"],
+  [183047, "Z"],
+  [
+    183079,
+    "HHYKPWLCRQJZQ#C#SSSCL#ZNZSMHP#XDGCJD#HHHY#Z#TCDPN##CBLSDCCZGXHZN#CWXZHQ#PY#SXJ#HCL#BJSB#J#B#ZJ"
+  ],
+  [183192, "H######LXMHKGC##HQS##K#QEYYBAX###DMW###GJ####X########T"],
+  [183299, "M"],
+  [183329, "L#JZL###########J#D##SCY#Y"],
+  [183379, "QYMDD#P#ZLG#WG#WC#HQ###YDSPASPZ#Y#W#XX###KX#GH####LY"],
+  [
+    183445,
+    "J######C#########S###SN#JDGS#NYM#CEGMBTY#H#YYZB#SJ##DTXQT##CYDYM##########F"
+  ],
+  [183538, "CFPPJGW##K#SCTLAFH#PQC##LTMBTJH"],
+  [183592, "NN"],
+  [183656, "M"],
+  [183680, "JRD#D#BJ#WGJDTJWZ##TKT#L###S##HLL#XZT#YRJ#NHQJXG#JX#PG####GB"],
+  [183765, "B"],
+  [
+    183804,
+    "YXH#WOG##CS#CQR#SCLLCYQ##YY#YMYHPAL#GLGXPCZYQAF#KYKPHQ###ZCCBG####Q######C#B#H#HNMS######ZNLT##########Z"
+  ],
+  [183930, "YNXH##ZZNAKC#CYZYZYJCB##YCJCJ#####L##Y"],
+  [184342, "L"],
+  [184603, "Z"],
+  [184796, "P"],
+  [184815, "L"],
+  [184840, "MY"],
+  [184878, "H"],
+  [184936, "Z"],
+  [185016, "L"],
+  [185218, "Z"],
+  [185244, "D"],
+  [185318, "A"],
+  [185336, "W"],
+  [185670, "S"],
+  [185825, "K"],
+  [185875, "H"],
+  [186022, "G"],
+  [186187, "L"],
+  [186244, "A"],
+  [186393, "P"],
+  [186460, "S"],
+  [186567, "D"],
+  [186599, "Y"],
+  [186638, "L"],
+  [186672, "Y"],
+  [186827, "T"],
+  [186970, "YM"],
+  [186992, "F"],
+  [187014, "Z"],
+  [187072, "K"],
+  [187097, "D"],
+  [187208, "Y"],
+  [187406, "D###S"],
+  [187466, "H"],
+  [187563, "Z"],
+  [187658, "M"],
+  [187996, "L"],
+  [188116, "L"],
+  [188452, "L"],
+  [188466, "G"],
+  [188815, "L"],
+  [188900, "L"],
+  [189024, "QLZZG##LG#ZRC#SC"],
+  [189434, "D"],
+  [189466, "F"],
+  [189480, "Y"],
+  [189698, "J##F####L"],
+  [189825, "L"],
+  [189873, "X"],
+  [190026, "YD"],
+  [190167, "T"],
+  [190262, "D"],
+  [190324, "GE#FCHG"],
+  [190494, "Q"],
+  [190515, "C"],
+  [190536, "K"],
+  [190706, "GHCZLJ"],
+  [190763, "MC##R##B#####E"],
+  [190964, "CW"],
+  [191028, "FL"],
+  [191067, "BHAY"],
+  [191137, "MHZCD"],
+  [191170, "N"],
+  [191259, "XYGCHLHWXZ"],
+  [191329, "JY#MGC#Y#S#####G"],
+  [191367, "M"],
+  [191449, "K"],
+  [191476, "NO##L###########C####P##########W"],
+  [191544, "Y####LQX#Y#####L##L#####W#Y"],
+  [191584, "J##T#####Y#####D#####Q###########Q#LT##G############A#####W##Y#X"],
+  [191662, "S#B#Q###J"],
+  [191686, "H#######LX######YS####Y###F#Z####Q###########ZY"],
+  [191764, "YQ"],
+  [191784, "C"],
+  [191804, "Y##T#####X###########N"],
+  [191840, "Y"],
+  [191854, "D##L"],
+  [191871, "C#GFT"],
+  [191892, "W####J###E"],
+  [191916, "J"],
+  [191941, "D#LJ#B##Z#########D##ZH#T#####Y####L"],
+  [
+    191992,
+    "Y##L####L#######J#C#S##CF####F#X###K##QCX####XFQ######X##########G##BF##P#F##M#####ZW###########YH##Y"
+  ],
+  [192093, "T"],
+  [
+    194560,
+    "LWY#NWTBZBSXJSMTHJ##NZ#RYBDKQQRPKLGCJYMQSBCBHBBJJQQQ#HJS#JCYXXCZEMTQXSSHCZYTTTHPQZCZTXJBD#MHFDMSC#JYT"
+  ],
+  [
+    194661,
+    "PFSCRLL#YZNBLSJDWYTCXQWY#DZCXCYXSMFM#YBBSLSG##YTTY##XDSDRZKYHJHDDCHSHLZXFCMCLCJKBBJ#WPSSJ#JYYDMJHJ#MJ"
+  ],
+  [
+    194763,
+    "JSJWSWCMMZPNTLWZQB#HGJSM#ABZHZYGS#ZYC#XKSWSQ###F#YBQWPHLHJNBPGYLZDSYC##FYJYSQZZT#D#C#CJZ#XBY#TWGYPPDY"
+  ],
+  [
+    194864,
+    "TSQXR#Z#YPY###YJZ####ZZZJJCYS#XLTHJZCLFSJGJW#TTPP#ZZWCBXJSJ#BYZZSLX#M#C#YAZ##P#CKRYCCPY##X#YXCBQYZLHF"
+  ],
+  [
+    194965,
+    "YK#RCRJWMDZPJJC#S##PJC#R#CLCLKNLKXCQYPYDZCJGXCZYJLSLYM##NYCYBSJGBGQSZBJP#RS##QPZ#CBXHBQZ#KPS#WQXYPPLC"
+  ],
+  [195066, "B#KYEEPXJBEYBTGQZJJJJPYMS##MQZMZMFBP"],
+  [196641, "QJ"],
+  [196700, "L##########S"],
+  [196728, "D#####F############X##XY#######D####T#########L######S"],
+  [196806, "Z"],
+  [196846, "X########C###B###D#S"],
+  [196894, "T"],
+  [196948, "L"],
+  [196965, "DD"],
+  [196987, "X"],
+  [197013, "W####L"],
+  [197056, "G"],
+  [197070, "D######JH#J########H#X"],
+  [197106, "T#########S#########LC##D##C#####L"],
+  [197167, "Z######M##########Y##Z"],
+  [
+    197208,
+    "WGX########Y#J###QY######J###########X####Z##Z##Q########X#########K###M#YQ"
+  ],
+  [197334, "L"],
+  [197368, "DZ###YB#Y#Z###QZ#Y"],
+  [197401, "L############Y"],
+  [197431, "W"],
+  [197516, "S#LDLY##Y#Z####K##N#Y#W########Y"],
+  [197561, "Y#######C"],
+  [197587, "W#S######L##L"],
+  [197618, "M###K#####D"],
+  [197694, "K##T##L"],
+  [
+    197716,
+    "ZY###L#####G#####X#C##SLZ########D##Y######T######M###########C###M"
+  ],
+  [197828, "C#W"],
+  [197844, "S####Y##Z##Z#######S####L####K#####R###GC##########D###G"],
+  [197938, "Q###Y##########X###Q##J#######X"],
+  [197997, "K"],
+  [198024, "Y"],
+  [198048, "N########L"],
+  [
+    198086,
+    "H############H##L##CXZY####CHZ##J#S###Q########S###SF#####D#######J##########Q############Y##M#####X#########L"
+  ],
+  [198198, "S#S"],
+  [198219, "W##H##X###L"],
+  [198292, "N"],
+  [198310, "L###R######Y"],
+  [198346, "M####C##D########S#####B#ZZAH##SL###L###L##X#######D"],
+  [198416, "L###########QY####H#####J##########Y"],
+  [198469, "Y#####Y#H#########J#######X####X"],
+  [198526, "C########Y#####J"],
+  [198564, "J"],
+  [198578, "B####Z###F"],
+  [198616, "Y"],
+  [198683, "J"],
+  [
+    198699,
+    "G######K#Y####P##########L#####XH##LW####C#########B###Y######Q######C####L#####N#S######S"
+  ],
+  [198818, "W#Y#L"],
+  [198886, "W##N##J##X######T#####JL"],
+  [198931, "T#L"],
+  [198952, "T##DD"],
+  [198986, "K#######C########F##Y#M#XK####X#G##M###########T"],
+  [199068, "B#########L#H####L##Z###Y##L######YT###J###X#Z####Q#####J###Z"],
+  [199152, "Y##########G##N"],
+  [199190, "T#####K#########J############Z"],
+  [199237, "L#########T###C"],
+  [199271, "X######T###L#####JDYZ"],
+  [199306, "Z####L"],
+  [199331, "Y#######T#Z########T"],
+  [199371, "M##########L"],
+  [
+    199420,
+    "ZF##J##L#FQZXT#HGXBZQZCGB#CQFCYZM#QYHQQXBZHT#XSZMBQZZSQNZXQSSZZYLXLPYC##G"
+  ],
+  [199508, "J#####L#######SD"],
+  [199545, "L###########X#H"],
+  [199577, "Z###X"],
+  [199602, "S"],
+  [199627, "N##M"],
+  [199666, "J"],
+  [199686, "T####SZ##D#L"],
+  [
+    199712,
+    "XMT#Q###L#####K##D#SQSZF#LS###K#G######JYM##NF##XJ#########Z#X#F######F##L####LB#CZ###########L##TT"
+  ],
+  [
+    199826,
+    "L############WZ##########WC#QZL#GZLZX#EYGD#####JJ#C#####F############Y##W"
+  ],
+  [199922, "L##Y##DYN#S#####S"],
+  [199957, "MSLJJLDQLQ###LXD##########Y"],
+  [
+    200010,
+    "J#YZYCFECXY#YY#DLGTHY#NKJHEYXZZB#DBCESXCQZCNZZTNYHHTXHYYCXZHHTCTY#NJSY#L##D"
+  ],
+  [200104, "M###L"],
+  [200158, "T#YWC#SCFJKSYBZZX#####LQQ#D"],
+  [200199, "SD#G###C#X###L#####DC##T"],
+  [200256, "D"],
+  [
+    200306,
+    "WCFYKYT#FBZPXRDQPDGJHWYQLZLGPPKYCFZDZJKSELFCZJNXLLM###H####C####D####R"
+  ],
+  [200390, "D"],
+  [200413, "BB##X####W#######Q####B"],
+  [200453, "Y#####L###L#M"],
+  [200507, "Q"],
+  [
+    200533,
+    "JBHD#KQOLE#ZRXY#BLPZK#SHGFZBFJQKGTHPCGRBRGZBH#ZMHYTS#C#JBPTFQGT#YDZCYWJDSZF#HS#XKZ##YYJDALTCZLLS#HZDJ"
+  ],
+  [200635, "TQZNL#AXML#ZZJLL"],
+  [200678, "Z#GXXWP###Z##SYY###GTX##P"],
+  [200721, "Z"],
+  [200737, "F"],
+  [200786, "D###########W"],
+  [200817, "Y#DB#QD#GL##LL####SMBGQYQSDHDX#Y"],
+  [200864, "DKZYHEPLEF#YKCPCHKSGJKXZB#PQ"],
+  [200916, "BXYTLLL#RXYXB"],
+  [200945, "XYBFY#BZET#FEBTFT#JH#XSMEZ"],
+  [201020, "ZZGDBZSJBL#ZBRZE#XFTB##BSLXE#TSTYPXRHGCTP#HX#XDYY#X"],
+  [201088, "QQ#KFLM#Z###SC###########CKC#########D"],
+  [
+    201165,
+    "Y#TYBPHNYBLHSMWQPSXQXGBYGKYSJLRYLMSYTFSNJLCYZJXJJZSJSYWHZLGGQLHXRSZZHSXCFLRCMEMX"
+  ],
+  [
+    201287,
+    "YD#GHYYFTJBHHJGPDJZDZFBWZJBYSGJLYYTAZJGLYYKMMYLHYTXFTJJJJLQMLYZTJY#KJJDZFJCYM#TTRCZTSNT#XTYJAYSYJ#TLY"
+  ],
+  [
+    201388,
+    "CYLJYDBL#Y####LLCH########SHK#MQ#TH#Q##GBCFFSG##CB###LC#######ZKL#M##F##C#L#######CQYQ#WZMMBMBC####H######N"
+  ],
+  [201495, "JZZ"],
+  [201515, "YZZCCYXQYZZZYJOD##Y###GD#RGJTB#######Q####P#####A"],
+  [201632, "S"],
+  [201654, "K#####G########J#####A"],
+  [201700, "L############L"],
+  [201743, "G#########C#T"],
+  [201791, "W"],
+  [201814, "G"],
+  [201968, "R"],
+  [202031, "Z"],
+  [202096, "L"],
+  [
+    202112,
+    "H####B#G######A##JS##ZT##H###ZZK#######C###W#G##T#J####C####PZ####SH#N###W#GL#Y######QZ###Y###KL##H#G"
+  ],
+  [202246, "H##L"],
+  [202285, "NF###T"],
+  [202343, "X"],
+  [202397, "Z########M########M#A"],
+  [202438, "N######L####HLL"],
+  [202471, "HH###S############Y###D##N"],
+  [202514, "X"],
+  [202540, "L"],
+  [202563, "SS####T"],
+  [202612, "H"],
+  [202636, "H"],
+  [202653, "Q"],
+  [202731, "C"],
+  [202767, "K"],
+  [202808, "Y"],
+  [202913, "H"],
+  [202946, "W#H############R###Q"],
+  [203001, "Z#H"],
+  [203025, "G#####G"],
+  [203046, "L######P############B"],
+  [203103, "Y###R############Y######N"],
+  [203144, "G"],
+  [203226, "L"],
+  [203252, "M"],
+  [203289, "Z"],
+  [203320, "K#########Y######W"],
+  [203389, "E"],
+  [203455, "X"],
+  [203535, "L"],
+  [203632, "W"],
+  [203666, "S#########T"],
+  [203700, "G##C#######B"],
+  [203751, "F"],
+  [203790, "S########C############QL#######ZL"],
+  [203866, "X"],
+  [203885, "Y###J"],
+  [203910, "C#######Y"],
+  [203979, "C"],
+  [203998, "Z###H######HD########W"],
+  [204034, "L####C########C#######J#####H#########E"],
+  [204094, "G##S"],
+  [204193, "G"],
+  [204219, "T"],
+  [204290, "OX###L"],
+  [204310, "Y####BG####H###T#L"],
+  [204353, "Q"],
+  [204412, "Z"],
+  [204456, "M#####H"],
+  [204532, "Z"],
+  [204574, "H"],
+  [204599, "Z"],
+  [204622, "B######DS"],
+  [204671, "J###H##G#######X"],
+  [204701, "Z"],
+  [204734, "P######B"],
+  [204759, "B###########K#######T###W"],
+  [204803, "BX"],
+  [204831, "H"],
+  [204847, "X"],
+  [204873, "Z#########B##Y"],
+  [204934, "X############ZZ"],
+  [204987, "Y"],
+  [205056, "M"],
+  [205079, "K##L"],
+  [205096, "Q"],
+  [205122, "R"],
+  [205222, "X##S#X####X##P#R"],
+  [205258, "X"],
+  [205273, "X"],
+  [205296, "R"],
+  [205325, "Y########G"],
+  [205372, "C########T###L"],
+  [205416, "K"],
+  [205497, "C###C###X"],
+  [205519, "P"],
+  [205558, "M"],
+  [205577, "J"],
+  [205598, "Q##Q"],
+  [205616, "M"],
+  [205639, "Y#Y#####XM######H"],
+  [205677, "ZFJM##Y#####B####ZY#####CT#MM"],
+  [207170, "W"],
+  [207513, "L"],
+  [207885, "Q"],
+  [209414, "Q"]
+];
+
+// src/library/letter-index.ts
+var firstAlphanumeric = /[\p{L}\p{N}]/u;
+function libraryLetter(name) {
+  const scalar = firstAlphanumeric.exec(name)?.[0];
+  if (!scalar) return "#";
+  if (/^[a-z]$/i.test(scalar)) return scalar.toUpperCase();
+  const code = scalar.codePointAt(0) ?? 0;
+  let start = 0;
+  let end3 = letterRanges.length;
+  while (start < end3) {
+    const middle = Math.floor((start + end3) / 2);
+    const [first, letters] = letterRanges[middle];
+    if (code < first) end3 = middle;
+    else if (code >= first + letters.length) start = middle + 1;
+    else return letters[code - first];
+  }
+  return "#";
+}
+
+// src/library/sql-client.ts
+function sqlValue(value3) {
+  if (value3 === null) return { _tag: "null" };
+  if (typeof value3 === "string") return { _tag: "text", value: value3 };
+  if (typeof value3 === "boolean") return { _tag: "int", value: Number(value3) };
+  return Number.isSafeInteger(value3) ? { _tag: "int", value: value3 } : { _tag: "real", value: value3 };
+}
+function statement(sql, ...params2) {
+  return { sql, params: params2.map(sqlValue) };
+}
+var SqlDecodeError = class extends Schema_exports.TaggedError()(
+  "SqlDecodeError",
+  {}
+) {
+};
+function makeSqlClient(host) {
+  return {
+    query: (request4, row) => host.query(request4).pipe(
+      Effect_exports.flatMap(
+        ({ columns, rows }) => Effect_exports.try({
+          try: () => {
+            const decode6 = Schema_exports.decodeUnknownSync(row);
+            return rows.map(
+              (values2) => decode6(
+                Object.fromEntries(
+                  columns.map((column, i) => {
+                    const cell = values2[i];
+                    return [column, cell._tag === "null" ? null : cell.value];
+                  })
+                )
+              )
+            );
+          },
+          catch: () => new SqlDecodeError()
+        })
+      )
+    ),
+    // Once dispatched, writes must finish before the session can erase its DB.
+    execute: (request4) => Effect_exports.uninterruptible(host.execute(request4)),
+    transaction: (requests) => Effect_exports.uninterruptible(host.withTransaction(requests))
+  };
+}
+var CoreSqlClient = class _CoreSqlClient extends Context_exports.Service()("@aonsoku/core/CoreSqlClient") {
+  static layer = Layer_exports.effect(
+    _CoreSqlClient,
+    Effect_exports.map(HostSql, makeSqlClient)
+  );
+};
+
+// src/library/writes.ts
+function saveAlbum(album2, favorite = false) {
+  return statement(
+    `INSERT INTO albums (id, name, artist, artistId, coverArt, songCount, duration,
+       year, genre, created, played, playCount, starred, starredAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET name=excluded.name, artist=excluded.artist,
+       artistId=excluded.artistId, coverArt=excluded.coverArt, songCount=excluded.songCount,
+       duration=excluded.duration, year=excluded.year, genre=excluded.genre,
+       created=excluded.created, played=excluded.played, playCount=excluded.playCount,
+       starred=COALESCE(excluded.starred, albums.starred),
+       starredAt=COALESCE(excluded.starredAt, albums.starredAt)`,
+    album2.id,
+    album2.name,
+    album2.artist,
+    album2.artistId,
+    album2.coverArt,
+    album2.songCount,
+    album2.duration,
+    album2.year,
+    album2.genre,
+    album2.created,
+    album2.played,
+    album2.playCount,
+    album2.starred,
+    starTime(album2.starred, favorite)
+  );
+}
+function saveArtist(artist2, favorite = false) {
+  return statement(
+    `INSERT INTO artists (id, name, albumCount, coverArt, artistImageUrl, starred,
+       starredAt, musicBrainzId, sortName)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET name=excluded.name, albumCount=excluded.albumCount,
+       coverArt=excluded.coverArt, artistImageUrl=excluded.artistImageUrl,
+       starred=COALESCE(excluded.starred, artists.starred),
+       starredAt=COALESCE(excluded.starredAt, artists.starredAt),
+       musicBrainzId=excluded.musicBrainzId, sortName=excluded.sortName`,
+    artist2.id,
+    artist2.name,
+    artist2.albumCount,
+    artist2.coverArt,
+    artist2.artistImageUrl,
+    artist2.starred,
+    starTime(artist2.starred, favorite),
+    artist2.musicBrainzId ?? null,
+    artist2.sortName ?? null
+  );
+}
+function saveSong(song2, favorite = false) {
+  return statement(
+    `INSERT INTO songs (id, parent, title, album, artist, track, year, genre, coverArt,
+       size, contentType, suffix, duration, bitRate, path, playCount, discNumber,
+       created, albumId, artistId, played, starred, starredAt, playedAt, bpm, comment,
+       sortName, mediaType, musicBrainzId, genresJson, replayGainJson)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET parent=excluded.parent, title=excluded.title,
+       album=excluded.album, artist=excluded.artist, track=excluded.track, year=excluded.year,
+       genre=excluded.genre, coverArt=excluded.coverArt, size=excluded.size,
+       contentType=excluded.contentType, suffix=excluded.suffix, duration=excluded.duration,
+       bitRate=excluded.bitRate, path=excluded.path, playCount=excluded.playCount,
+       discNumber=excluded.discNumber, created=excluded.created, albumId=excluded.albumId,
+       artistId=excluded.artistId, played=excluded.played,
+       starred=COALESCE(excluded.starred, songs.starred),
+       starredAt=COALESCE(excluded.starredAt, songs.starredAt),
+       playedAt=excluded.playedAt, bpm=excluded.bpm, comment=excluded.comment,
+       sortName=excluded.sortName, mediaType=excluded.mediaType,
+       musicBrainzId=excluded.musicBrainzId, genresJson=excluded.genresJson,
+       replayGainJson=excluded.replayGainJson`,
+    song2.id,
+    song2.parent ?? null,
+    song2.title,
+    song2.album,
+    song2.artist,
+    song2.track,
+    song2.year,
+    song2.genre,
+    song2.coverArt,
+    song2.size,
+    song2.contentType,
+    song2.suffix,
+    song2.duration,
+    song2.bitRate,
+    song2.path,
+    song2.playCount,
+    song2.discNumber,
+    song2.created,
+    song2.albumId,
+    song2.artistId,
+    song2.played,
+    song2.starred,
+    starTime(song2.starred, favorite),
+    song2.playedAt ?? timestamp(song2.played),
+    song2.bpm ?? null,
+    song2.comment ?? null,
+    song2.sortName ?? null,
+    song2.mediaType ?? null,
+    song2.musicBrainzId ?? null,
+    song2.genresJson ?? null,
+    song2.replayGainJson ?? null
+  );
+}
+function starTime(starred, favorite) {
+  return timestamp(starred) ?? (favorite ? 0 : null);
+}
+function savePlaylist(playlist2) {
+  return statement(
+    `INSERT INTO playlists (id, name, comment, songCount, duration, isPublic,
+       owner, created, changed, coverArt, starred, starredAt)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET name=excluded.name, comment=excluded.comment,
+       songCount=excluded.songCount, duration=excluded.duration, isPublic=excluded.isPublic,
+       owner=excluded.owner, created=excluded.created, changed=excluded.changed,
+       coverArt=excluded.coverArt, starred=excluded.starred, starredAt=excluded.starredAt`,
+    playlist2.id,
+    playlist2.name,
+    playlist2.comment,
+    playlist2.songCount,
+    playlist2.duration,
+    playlist2.isPublic ?? false,
+    playlist2.owner,
+    playlist2.created,
+    playlist2.changed,
+    playlist2.coverArt,
+    playlist2.starred,
+    timestamp(playlist2.starred)
+  );
+}
+function removePlaylist(id2) {
+  return [
+    statement("DELETE FROM playlist_songs WHERE playlistId = ?", id2),
+    statement("DELETE FROM playlists WHERE id = ?", id2)
+  ];
+}
+function savePlaylistDetail({
+  playlist: playlist2,
+  songs
+}) {
+  return [
+    savePlaylist(playlist2),
+    statement("DELETE FROM playlist_songs WHERE playlistId = ?", playlist2.id),
+    ...songs.map(
+      (song2, position) => statement(
+        "INSERT INTO playlist_songs (playlistId, position, songId, songJson) VALUES (?, ?, ?, ?)",
+        playlist2.id,
+        position,
+        song2.id,
+        JSON.stringify(song2)
+      )
+    )
+  ];
+}
+
+// src/library/library-service.ts
+function searchFilters(query, columns) {
+  return (query ?? "").trim().split(/\s+/).filter(Boolean).map((token) => {
+    const pattern = "%" + token.replace(/[\\%_]/g, "\\$&") + "%";
+    return [
+      "(" + columns.map((column) => column + " LIKE ? ESCAPE '\\'").join(" OR ") + ")",
+      ...columns.map(() => pattern)
+    ];
+  });
+}
+function page({ wholeList, limit, offset }) {
+  return wholeList ? [-1, 0] : [limit === void 0 ? -1 : Math.max(0, limit), Math.max(0, offset ?? 0)];
+}
+function select(source, filters, order, options) {
+  const where = filters.length ? " WHERE " + filters.map(([clause]) => clause).join(" AND ") : "";
+  return statement(
+    source + where + " ORDER BY " + order + " LIMIT ? OFFSET ?",
+    ...filters.flatMap(([, ...params2]) => params2),
+    ...page(options)
+  );
+}
+function orderBy(column, ascending, secondary) {
+  return column + (ascending ? " ASC, " : " DESC, ") + secondary;
+}
+function withLetter(item, name) {
+  return { ...item, letter: libraryLetter(name) };
+}
+function libraryAlbum(album2) {
+  return withLetter(album2, album2.name);
+}
+function grouped2(rows, options, byName, ascending) {
+  if (!byName || options.search?.trim() || !options.wholeList && (options.limit !== void 0 || options.offset))
+    return rows;
+  const rank = (letter) => letter === "#" ? 91 : letter.charCodeAt(0);
+  return rows.sort(
+    (a, b) => (rank(a.letter) - rank(b.letter)) * (ascending ? 1 : -1)
+  );
+}
+var albumOrders = {
+  name: ["name COLLATE NOCASE", true],
+  artist: ["artist COLLATE NOCASE", true],
+  recentlyAdded: ["created", false],
+  recentlyPlayed: ["played", false],
+  mostPlayed: ["COALESCE(playCount, 0)", false],
+  starred: ["starredAt", false],
+  yearNewest: ["COALESCE(year, 0)", false],
+  yearOldest: ["COALESCE(year, 0)", true],
+  random: ["RANDOM()", true]
+};
+var songOrders = {
+  title: ["title COLLATE NOCASE", true, "artist COLLATE NOCASE ASC, id ASC"],
+  artist: ["artist COLLATE NOCASE", true, "title COLLATE NOCASE ASC, id ASC"],
+  album: ["album COLLATE NOCASE", true, "discNumber ASC, track ASC, id ASC"],
+  genre: [
+    "genre COLLATE NOCASE",
+    true,
+    "artist COLLATE NOCASE ASC, title COLLATE NOCASE ASC, id ASC"
+  ],
+  lastAdded: ["created", false, "title COLLATE NOCASE ASC, id ASC"],
+  duration: ["duration", true, "title COLLATE NOCASE ASC, id ASC"],
+  playCount: [
+    "COALESCE(playCount, 0)",
+    false,
+    "title COLLATE NOCASE ASC, id ASC"
+  ],
+  starred: ["starredAt", false, "id ASC"],
+  albumOrder: [
+    "COALESCE(discNumber, 0)",
+    true,
+    "COALESCE(track, 0) ASC, id ASC"
+  ]
+};
+var playlistOrders = {
+  name: ["name COLLATE NOCASE", true],
+  created: ["created", false],
+  changed: ["changed", false],
+  songCount: ["songCount", false],
+  duration: ["duration", false],
+  starred: ["starredAt", false]
+};
+var genreOrders = {
+  name: ["value COLLATE NOCASE", true],
+  songCount: ["songCount", false],
+  albumCount: ["albumCount", false]
+};
+function sqlError(effect2) {
+  return Effect_exports.mapError(effect2, () => new LibraryError({ kind: "storage" }));
+}
+var makeLibrary = Effect_exports.gen(function* () {
+  const sql = yield* CoreSqlClient;
+  const writeLock = yield* Semaphore_exports.make(1);
+  function queryAlbums(options = {}) {
+    const sort2 = options.sort ?? "name";
+    const [column, defaultAscending] = albumOrders[sort2];
+    const ascending = options.ascending ?? defaultAscending;
+    const filters = searchFilters(options.search, ["name", "artist", "genre"]);
+    if (options.artistId !== void 0)
+      filters.push(["artistId = ?", options.artistId]);
+    if (options.genre !== void 0) filters.push(["genre = ?", options.genre]);
+    if (options.favoritesOnly || sort2 === "starred")
+      filters.push(["starredAt IS NOT NULL"]);
+    if (options.playedOnly || sort2 === "recentlyPlayed")
+      filters.push(["played IS NOT NULL AND played != ''"]);
+    if (sort2 === "mostPlayed") filters.push(["COALESCE(playCount, 0) > 0"]);
+    return sqlError(
+      sql.query(
+        select(
+          "SELECT * FROM albums",
+          filters,
+          orderBy(column, ascending, "name COLLATE NOCASE ASC, id ASC"),
+          options
+        ),
+        AlbumRow
+      )
+    ).pipe(
+      Effect_exports.map(
+        (rows) => grouped2(
+          rows.map(
+            (album2) => withLetter(album2, sort2 === "artist" ? album2.artist : album2.name)
+          ),
+          options,
+          sort2 === "name" || sort2 === "artist",
+          ascending
+        )
+      )
+    );
+  }
+  function queryArtists(options = {}) {
+    const ascending = options.ascending ?? true;
+    const filters = searchFilters(options.search, ["name"]);
+    if (options.favoritesOnly) filters.push(["starredAt IS NOT NULL"]);
+    return sqlError(
+      sql.query(
+        select(
+          "SELECT * FROM artists",
+          filters,
+          orderBy("name COLLATE NOCASE", ascending, "id ASC"),
+          options
+        ),
+        ArtistRow
+      )
+    ).pipe(
+      Effect_exports.map(
+        (rows) => grouped2(
+          rows.map((artist2) => withLetter(artist2, artist2.name)),
+          options,
+          true,
+          ascending
+        )
+      )
+    );
+  }
+  function querySongs(options = {}) {
+    const sort2 = options.sort ?? "title";
+    const [column, defaultAscending, secondary] = songOrders[sort2];
+    const ascending = options.ascending ?? defaultAscending;
+    const filters = searchFilters(options.search, ["title", "artist", "album"]);
+    if (options.artistId !== void 0)
+      filters.push(["artistId = ?", options.artistId]);
+    if (options.albumId !== void 0)
+      filters.push(["albumId = ?", options.albumId]);
+    if (options.genre !== void 0) filters.push(["genre = ?", options.genre]);
+    if (options.favoritesOnly || sort2 === "starred")
+      filters.push(["starredAt IS NOT NULL"]);
+    return sqlError(
+      sql.query(
+        select(
+          "SELECT * FROM songs",
+          filters,
+          orderBy(column, ascending, secondary),
+          options
+        ),
+        SongRow
+      )
+    ).pipe(
+      Effect_exports.map(
+        (rows) => grouped2(
+          rows.map(
+            (song2) => withLetter(
+              song2,
+              (sort2 === "artist" || sort2 === "album" || sort2 === "genre" ? song2[sort2] : song2.title) ?? ""
+            )
+          ),
+          options,
+          sort2 === "title" || sort2 === "artist" || sort2 === "album" || sort2 === "genre",
+          ascending
+        )
+      )
+    );
+  }
+  function queryPlaylists(options = {}) {
+    const sort2 = options.sort ?? "name";
+    const [column, defaultAscending] = playlistOrders[sort2];
+    const filters = searchFilters(options.search, ["name"]);
+    if (options.favoritesOnly || sort2 === "starred")
+      filters.push(["(pinned = 1 OR starredAt IS NOT NULL)"]);
+    const list2 = select(
+      "SELECT * FROM available",
+      filters,
+      "pinned DESC, " + orderBy(
+        column,
+        options.ascending ?? defaultAscending,
+        "name COLLATE NOCASE ASC, id ASC"
+      ),
+      options
+    );
+    return sqlError(
+      sql.query(
+        {
+          sql: `WITH available AS (
+        SELECT id, name, comment, songCount, duration, isPublic, owner, created, changed,
+          coverArt, starred, starredAt, 0 AS pinned FROM playlists WHERE id != ?
+        UNION ALL SELECT ?, ?, NULL, COUNT(*), COALESCE(SUM(duration), 0), 0,
+          NULL, NULL, NULL, NULL, NULL, NULL, 1 FROM songs WHERE starredAt IS NOT NULL
+       ) ` + list2.sql,
+          params: [
+            ...statement(
+              "",
+              FAVORITE_SONGS_ID,
+              FAVORITE_SONGS_ID,
+              FAVORITE_SONGS_NAME
+            ).params,
+            ...list2.params
+          ]
+        },
+        PlaylistRow
+      )
+    ).pipe(
+      Effect_exports.map(
+        (rows) => rows.map(
+          (playlist2) => withLetter(
+            { ...playlist2, isPublic: playlist2.isPublic !== 0 },
+            playlist2.name
+          )
+        )
+      )
+    );
+  }
+  function queryPlaylistSongs(options) {
+    if (options.id === FAVORITE_SONGS_ID) {
+      return querySongs({ ...options, sort: "starred", ascending: false });
+    }
+    return sqlError(
+      sql.query(
+        statement(
+          "SELECT songJson FROM playlist_songs WHERE playlistId = ? ORDER BY position LIMIT ? OFFSET ?",
+          options.id,
+          ...page(options)
+        ),
+        Schema_exports.Struct({ songJson: Schema_exports.String })
+      ).pipe(
+        Effect_exports.flatMap(
+          (rows) => Effect_exports.try(
+            () => rows.flatMap(({ songJson }) => {
+              const parsed = song(object(JSON.parse(songJson)));
+              return parsed ? [
+                withLetter(
+                  { ...parsed, starredAt: timestamp(parsed.starred) },
+                  parsed.title
+                )
+              ] : [];
+            })
+          )
+        )
+      )
+    );
+  }
+  function queryGenres(options = {}) {
+    const [column, defaultAscending] = genreOrders[options.sort ?? "name"];
+    const filters = searchFilters(options.search, ["value"]);
+    if (options.favoritesOnly)
+      filters.push([
+        `(
+      EXISTS (SELECT 1 FROM songs WHERE songs.genre = genres.value AND songs.starredAt IS NOT NULL)
+      OR EXISTS (SELECT 1 FROM albums WHERE albums.genre = genres.value AND albums.starredAt IS NOT NULL)
+    )`
+      ]);
+    return sqlError(
+      sql.query(
+        select(
+          "SELECT * FROM genres",
+          filters,
+          orderBy(
+            column,
+            options.ascending ?? defaultAscending,
+            "value COLLATE NOCASE ASC"
+          ),
+          options
+        ),
+        GenreRow
+      )
+    ).pipe(
+      Effect_exports.map((rows) => rows.map((genre2) => withLetter(genre2, genre2.value)))
+    );
+  }
+  function search({ query, ...options }) {
+    const filters = { ...options, search: query };
+    return Effect_exports.all({
+      albums: queryAlbums(filters),
+      artists: queryArtists(filters),
+      songs: querySongs(filters)
+    });
+  }
+  function writable(id2) {
+    return id2 === FAVORITE_SONGS_ID ? Effect_exports.fail(new LibraryError({ kind: "readOnlyPlaylist" })) : Effect_exports.void;
+  }
+  function putPlaylist(detail) {
+    return sqlError(Effect_exports.asVoid(sql.transaction(savePlaylistDetail(detail))));
+  }
+  function createPlaylist(client, options) {
+    return writeLock.withPermit(
+      Effect_exports.gen(function* () {
+        const detail = yield* client.createPlaylist(
+          options.name,
+          options.songIds ?? []
+        );
+        if (!detail) return null;
+        yield* writable(detail.playlist.id);
+        yield* putPlaylist(detail);
+        return detail.playlist.id;
+      })
+    );
+  }
+  function updatePlaylist(client, options) {
+    return writeLock.withPermit(
+      Effect_exports.gen(function* () {
+        yield* writable(options.id);
+        yield* client.updatePlaylist(options.id, options);
+        yield* putPlaylist(yield* client.getPlaylist(options.id));
+      })
+    );
+  }
+  function deletePlaylist(client, id2) {
+    return writeLock.withPermit(
+      Effect_exports.gen(function* () {
+        yield* writable(id2);
+        yield* client.deletePlaylist(id2);
+        yield* sqlError(sql.transaction(removePlaylist(id2)));
+      })
+    );
+  }
+  return {
+    queryAlbums,
+    queryArtists,
+    querySongs,
+    queryPlaylists,
+    queryPlaylistSongs,
+    queryGenres,
+    search,
+    createPlaylist,
+    updatePlaylist,
+    deletePlaylist,
+    withWriteLock: writeLock.withPermit
+  };
+});
+var LibraryService = class _LibraryService extends Context_exports.Service()("@aonsoku/core/LibraryService") {
+  static layer = Layer_exports.effect(_LibraryService, makeLibrary);
+};
+var HOME_SNAPSHOT_KEY = "home.snapshot.v1";
+var LEGACY_HOME_SNAPSHOT_KEY = "home.snapshot.v1.legacy";
+function eraseLibraryAccount(account) {
+  return Effect_exports.gen(function* () {
+    const sql = yield* CoreSqlClient;
+    yield* sqlError(
+      sql.transaction([
+        statement("DELETE FROM playlist_songs"),
+        statement("DELETE FROM playlists"),
+        statement("DELETE FROM songs"),
+        statement("DELETE FROM albums"),
+        statement("DELETE FROM artists"),
+        statement("DELETE FROM genres"),
+        statement("DELETE FROM lyrics"),
+        statement("DELETE FROM cache_meta"),
+        statement("DELETE FROM sync_state"),
+        statement(
+          "DELETE FROM kv_snapshots WHERE key = ? AND primaryServerUrl = ? AND username = ?",
+          HOME_SNAPSHOT_KEY,
+          account.primaryServerUrl,
+          account.username
+        ),
+        statement(
+          "DELETE FROM kv_snapshots WHERE key = ? AND primaryServerUrl = '' AND username = ''",
+          LEGACY_HOME_SNAPSHOT_KEY
+        )
+      ])
+    );
+  });
+}
+
+// src/library/home-carousel.ts
+var CAROUSEL_TTL_MS = 864e5;
+var CAROUSEL_SIZE = 10;
+var SECTION_SIZE = 16;
+var SWIFT_EPOCH_MS = 9783072e5;
+var StoredSnapshot = Schema_exports.Struct({
+  ...HomeSnapshot.fields,
+  carouselUpdatedAt: Schema_exports.optional(HomeSnapshot.fields.carouselUpdatedAt)
+});
+var SnapshotRow = Schema_exports.Struct({ value: Schema_exports.String });
+var decodeStored2 = Schema_exports.decodeUnknownSync(StoredSnapshot);
+var sectionOrder = {
+  recentlyPlayed: { local: "recentlyPlayed", remote: "recent" },
+  mostPlayed: { local: "mostPlayed", remote: "frequent" },
+  recentlyAdded: { local: "recentlyAdded", remote: "newest" },
+  explore: { local: "random", remote: "random" }
+};
+function remoteAlbum(item) {
+  return libraryAlbum({ ...item, starredAt: timestamp(item.starred) });
+}
+function restoreLegacy(value3, { primaryServerUrl, username }) {
+  const raw2 = object(JSON.parse(value3));
+  const key5 = `${new TextEncoder().encode(primaryServerUrl).length}:${primaryServerUrl}${username}`;
+  if (raw2.accountKey !== key5) return null;
+  const convertDate = (value4) => {
+    const ms = SWIFT_EPOCH_MS + Number(value4) * 1e3;
+    return typeof value4 === "number" && Number.isFinite(ms) && Math.abs(ms) <= 864e13 ? new Date(ms).toISOString() : null;
+  };
+  function albums(value4) {
+    if (!Array.isArray(value4)) return [];
+    return value4.flatMap((entry) => {
+      const item = object(entry);
+      const parsed = album({
+        ...item,
+        created: convertDate(item.created),
+        played: convertDate(item.played),
+        starred: convertDate(item.starred)
+      });
+      return parsed ? [remoteAlbum(parsed)] : [];
+    });
+  }
+  return {
+    carousel: albums(raw2.carousel).slice(0, CAROUSEL_SIZE),
+    carouselUpdatedAt: timestamp(convertDate(raw2.carouselUpdatedAt)),
+    sections: Object.fromEntries(
+      Object.entries(object(raw2.sections)).map(([section, list2]) => [
+        section,
+        albums(list2)
+      ])
+    )
+  };
+}
+function storage(effect2) {
+  return Effect_exports.mapError(effect2, () => new LibraryError({ kind: "storage" }));
+}
+var makeHome = Effect_exports.gen(function* () {
+  const sql = yield* CoreSqlClient;
+  const library = yield* LibraryService;
+  const lock = yield* Semaphore_exports.make(1);
+  function read2(key5, primaryServerUrl, username) {
+    return storage(
+      sql.query(
+        statement(
+          "SELECT value FROM kv_snapshots WHERE key = ? AND primaryServerUrl = ? AND username = ?",
+          key5,
+          primaryServerUrl,
+          username
+        ),
+        SnapshotRow
+      )
+    );
+  }
+  function load(account) {
+    return Effect_exports.gen(function* () {
+      const [current] = yield* read2(
+        HOME_SNAPSHOT_KEY,
+        account.primaryServerUrl,
+        account.username
+      );
+      const [legacy] = current ? [] : yield* read2(LEGACY_HOME_SNAPSHOT_KEY, "", "");
+      try {
+        if (current) {
+          const decoded = decodeStored2(JSON.parse(current.value));
+          return {
+            ...decoded,
+            carouselUpdatedAt: decoded.carouselUpdatedAt ?? null
+          };
+        }
+        if (legacy) {
+          const restored = restoreLegacy(legacy.value, account);
+          if (restored) return restored;
+        }
+      } catch {
+      }
+      return { carousel: [], carouselUpdatedAt: null, sections: {} };
+    });
+  }
+  function save(account, snapshot2, now2) {
+    return storage(
+      sql.execute(
+        statement(
+          `INSERT INTO kv_snapshots (key, primaryServerUrl, username, value, updatedAt)
+       VALUES (?, ?, ?, ?, ?) ON CONFLICT(key, primaryServerUrl, username)
+       DO UPDATE SET value=excluded.value, updatedAt=excluded.updatedAt`,
+          HOME_SNAPSHOT_KEY,
+          account.primaryServerUrl,
+          account.username,
+          JSON.stringify(snapshot2),
+          now2
+        )
+      )
+    );
+  }
+  function fetchAlbums(client, type, size9) {
+    return client.getAlbums({ type, size: size9 }).pipe(
+      Effect_exports.map((items2) => items2.slice(0, size9).map(remoteAlbum)),
+      Effect_exports.catch((error4) => {
+        switch (error4.kind) {
+          case "connection":
+          case "timeout":
+          case "network":
+          case "transport":
+            return Effect_exports.succeed(null);
+          default:
+            return Effect_exports.fail(error4);
+        }
+      })
+    );
+  }
+  function get12(account, client, options = {}) {
+    return lock.withPermit(
+      Effect_exports.gen(function* () {
+        const snapshot2 = yield* load(account);
+        const now2 = yield* Clock_exports.currentTimeMillis;
+        let { carousel, carouselUpdatedAt } = snapshot2;
+        if (!options.manual && carousel.length && carouselUpdatedAt === null) {
+          carouselUpdatedAt = now2;
+        } else if (options.manual || !carousel.length || carouselUpdatedAt !== null && now2 - carouselUpdatedAt >= CAROUSEL_TTL_MS) {
+          const local = yield* library.queryAlbums({
+            sort: "random",
+            limit: CAROUSEL_SIZE
+          });
+          const selected = local.length || options.offline ? local : yield* fetchAlbums(client, "random", CAROUSEL_SIZE);
+          if (selected?.length) {
+            carousel = selected;
+            carouselUpdatedAt = yield* Clock_exports.currentTimeMillis;
+          }
+        }
+        const sections = { ...snapshot2.sections };
+        for (const section of HomeSection.literals) {
+          if (sections[section] !== void 0) continue;
+          const albums = yield* library.queryAlbums({
+            sort: sectionOrder[section].local,
+            limit: SECTION_SIZE
+          });
+          if (albums.length) sections[section] = albums;
+        }
+        const result4 = { carousel, carouselUpdatedAt, sections };
+        yield* save(account, result4, yield* Clock_exports.currentTimeMillis);
+        return result4;
+      })
+    );
+  }
+  function refreshSection(account, client, section, offline = false) {
+    const sort2 = sectionOrder[section];
+    return Effect_exports.gen(function* () {
+      const remote = offline ? null : yield* fetchAlbums(client, sort2.remote, SECTION_SIZE);
+      return yield* lock.withPermit(
+        Effect_exports.gen(function* () {
+          const snapshot2 = yield* load(account);
+          const albums = remote ?? snapshot2.sections[section] ?? (yield* library.queryAlbums({
+            sort: sort2.local,
+            limit: SECTION_SIZE
+          }));
+          yield* save(
+            account,
+            {
+              ...snapshot2,
+              sections: { ...snapshot2.sections, [section]: albums }
+            },
+            yield* Clock_exports.currentTimeMillis
+          );
+          return albums;
+        })
+      );
+    });
+  }
+  return { get: get12, refreshSection };
+});
+var HomeCarousel = class _HomeCarousel extends Context_exports.Service()("@aonsoku/core/HomeCarousel") {
+  static layer = Layer_exports.effect(_HomeCarousel, makeHome);
+};
+
+// src/library/sync-service.ts
+var PAGE_SIZE = 500;
+var TIER_TTL_MS = { t1: 3e5, t2: 18e5, t3: 72e5 };
+var OWNER_KEY = "library-owner.v1";
+var IdRow = Schema_exports.Struct({ id: Schema_exports.String });
+var SyncStateRow = Schema_exports.Struct({
+  lastSyncedAt: Schema_exports.NullOr(Schema_exports.Int),
+  checkpointJson: Schema_exports.NullOr(Schema_exports.String)
+});
+function syncState(key5, now2, checkpoint = null) {
+  return statement(
+    `INSERT INTO sync_state (key, lastSyncedAt, checkpointJson)
+     VALUES (?, ?, ?) ON CONFLICT(key)
+     DO UPDATE SET lastSyncedAt=excluded.lastSyncedAt, checkpointJson=excluded.checkpointJson`,
+    key5,
+    now2,
+    checkpoint
+  );
+}
+function progress(phase, tier = null, processedItems = 0, totalItems = 0) {
+  return {
+    phase,
+    tier,
+    processedItems,
+    totalItems,
+    isSyncing: phase !== "done" && phase !== "cancelled",
+    progress: phase === "done" ? 100 : totalItems ? Math.floor(processedItems * 100 / totalItems) : 0
+  };
+}
+function syncProgressStream(run4) {
+  return Stream_exports.callback(
+    (queue) => run4((value3) => Queue_exports.offer(queue, value3)).pipe(
+      Effect_exports.onExit(
+        (exit3) => Effect_exports.sync(() => {
+          if (Exit_exports.isSuccess(exit3)) Queue_exports.endUnsafe(queue);
+          else if (Cause_exports.hasInterruptsOnly(exit3.cause)) {
+            Queue_exports.offerUnsafe(queue, progress("cancelled"));
+            Queue_exports.endUnsafe(queue);
+          } else Queue_exports.failCauseUnsafe(queue, exit3.cause);
+        })
+      )
+    ),
+    { bufferSize: 16 }
+  );
+}
+function readError(effect2) {
+  return Effect_exports.mapError(effect2, () => new LibraryError({ kind: "storage" }));
+}
+var makeSyncService = Effect_exports.gen(function* () {
+  const sql = yield* CoreSqlClient;
+  const library = yield* LibraryService;
+  const tx2 = (ops) => ops.length ? readError(Effect_exports.asVoid(sql.transaction(ops))) : Effect_exports.void;
+  function getState2(key5) {
+    return readError(
+      sql.query(
+        statement(
+          "SELECT lastSyncedAt, checkpointJson FROM sync_state WHERE key = ?",
+          key5
+        ),
+        SyncStateRow
+      )
+    ).pipe(Effect_exports.map((rows) => rows[0]));
+  }
+  function stale(query, seen2) {
+    return readError(sql.query(statement(query), IdRow)).pipe(
+      Effect_exports.map(
+        (rows) => rows.map(({ id: id2 }) => id2).filter((id2) => !seen2.has(id2))
+      )
+    );
+  }
+  function run4(mode, emit) {
+    return library.withWriteLock(
+      Effect_exports.gen(function* () {
+        const client = yield* SubsonicService;
+        const account = client.getAccount();
+        const owner = JSON.stringify([
+          account.primaryServerUrl,
+          account.username
+        ]);
+        const lastOwner = yield* getState2(OWNER_KEY);
+        if (lastOwner?.checkpointJson !== owner) {
+          const now2 = yield* Clock_exports.currentTimeMillis;
+          yield* tx2([
+            ...lastOwner ? [statement("DELETE FROM sync_state")] : [],
+            syncState(OWNER_KEY, now2, owner)
+          ]);
+        }
+        yield* emit(progress("idle"));
+        function shouldRun(tier) {
+          return Effect_exports.gen(function* () {
+            if (mode === "full") return true;
+            const state = yield* getState2("tier:" + tier);
+            const last = state?.lastSyncedAt;
+            const now2 = yield* Clock_exports.currentTimeMillis;
+            return last == null || last > now2 || now2 - last >= TIER_TTL_MS[tier];
+          });
+        }
+        function checkpoint(tier) {
+          return Effect_exports.map(
+            Clock_exports.currentTimeMillis,
+            (now2) => syncState("tier:" + tier, now2)
+          );
+        }
+        if (yield* shouldRun("t1")) {
+          yield* emit(progress("genres", "t1"));
+          const genres = yield* client.getGenres();
+          yield* tx2([
+            statement("DELETE FROM genres"),
+            ...genres.map(
+              (genre2) => statement(
+                "INSERT OR REPLACE INTO genres (value, songCount, albumCount) VALUES (?, ?, ?)",
+                genre2.name,
+                genre2.songCount,
+                genre2.albumCount
+              )
+            )
+          ]);
+          yield* emit(progress("genres", "t1", genres.length, genres.length));
+          yield* emit(progress("playlists", "t1"));
+          const playlists = (yield* client.getPlaylists()).filter(
+            ({ id: id2 }) => id2 !== FAVORITE_SONGS_ID
+          );
+          const playlistIds = new Set(playlists.map(({ id: id2 }) => id2));
+          let processed = 0;
+          for (const { id: id2 } of playlists) {
+            const detail = yield* client.getPlaylist(id2);
+            yield* tx2(savePlaylistDetail(detail));
+            yield* emit(
+              progress("playlists", "t1", ++processed, playlists.length)
+            );
+          }
+          const gone = yield* stale("SELECT id FROM playlists", playlistIds);
+          yield* tx2(gone.flatMap(removePlaylist));
+          yield* emit(progress("favorites", "t1"));
+          const favorites = yield* client.getStarred2();
+          const starred = [
+            {
+              read: "SELECT id FROM albums WHERE starredAt IS NOT NULL",
+              clear: "UPDATE albums SET starred = NULL, starredAt = NULL WHERE id = ?",
+              items: favorites.albums.map((item) => ({
+                id: item.id,
+                op: saveAlbum(item, true)
+              }))
+            },
+            {
+              read: "SELECT id FROM artists WHERE starredAt IS NOT NULL",
+              clear: "UPDATE artists SET starred = NULL, starredAt = NULL WHERE id = ?",
+              items: favorites.artists.map((item) => ({
+                id: item.id,
+                op: saveArtist(item, true)
+              }))
+            },
+            {
+              read: "SELECT id FROM songs WHERE starredAt IS NOT NULL",
+              clear: "UPDATE songs SET starred = NULL, starredAt = NULL WHERE id = ?",
+              items: favorites.songs.map((item) => ({
+                id: item.id,
+                op: saveSong(item, true)
+              }))
+            }
+          ];
+          const favoriteOps = [];
+          let total = 0;
+          for (const { read: read2, clear: clear4, items: items2 } of starred) {
+            const removed = yield* stale(
+              read2,
+              new Set(items2.map(({ id: id2 }) => id2))
+            );
+            favoriteOps.push(
+              ...removed.map((id2) => statement(clear4, id2)),
+              ...items2.map(({ op }) => op)
+            );
+            total += items2.length;
+          }
+          yield* tx2([...favoriteOps, yield* checkpoint("t1")]);
+          yield* emit(progress("favorites", "t1", total, total));
+        }
+        if (yield* shouldRun("t2")) {
+          yield* emit(progress("artists", "t2"));
+          const artists = yield* client.getArtists();
+          const gone = yield* stale(
+            "SELECT id FROM artists",
+            new Set(artists.map(({ id: id2 }) => id2))
+          );
+          yield* tx2([
+            ...artists.map((artist2) => saveArtist(artist2)),
+            ...gone.map(
+              (id2) => statement("DELETE FROM artists WHERE id = ?", id2)
+            )
+          ]);
+          yield* emit(
+            progress("artists", "t2", artists.length, artists.length)
+          );
+          yield* emit(progress("albums", "t2"));
+          const albums = yield* syncPages(
+            (offset) => client.getAlbums({
+              type: "alphabeticalByName",
+              size: PAGE_SIZE,
+              offset
+            }),
+            (page2) => tx2(page2.map((album2) => saveAlbum(album2))),
+            (processed) => emit(progress("albums", "t2", processed))
+          );
+          const removed = yield* stale("SELECT id FROM albums", albums);
+          yield* tx2([
+            ...removed.map(
+              (id2) => statement("DELETE FROM albums WHERE id = ?", id2)
+            ),
+            yield* checkpoint("t2")
+          ]);
+          yield* emit(progress("albums", "t2", albums.size, albums.size));
+        }
+        if (yield* shouldRun("t3")) {
+          yield* emit(progress("songs", "t3"));
+          const query = client.getServerInfo().serverType === "navidrome" ? '""' : "";
+          const songs = yield* syncPages(
+            (songOffset) => Effect_exports.map(
+              client.search3({
+                query,
+                artistCount: 0,
+                artistOffset: 0,
+                albumCount: 0,
+                albumOffset: 0,
+                songCount: PAGE_SIZE,
+                songOffset
+              }),
+              (result4) => result4.songs
+            ),
+            (page2) => tx2(page2.map((song2) => saveSong(song2))),
+            (processed) => emit(progress("songs", "t3", processed))
+          );
+          const removed = songs.size ? yield* stale("SELECT id FROM songs", songs) : [];
+          const deletions = removed.length <= Math.ceil(songs.size / 10) ? removed : [];
+          yield* tx2([
+            ...deletions.map(
+              (id2) => statement("DELETE FROM songs WHERE id = ?", id2)
+            ),
+            yield* checkpoint("t3")
+          ]);
+          yield* emit(progress("songs", "t3", songs.size, songs.size));
+        }
+        yield* tx2([syncState("full-sync", yield* Clock_exports.currentTimeMillis)]);
+        yield* emit(progress("done"));
+      })
+    );
+  }
+  return { run: run4 };
+});
+function syncPages(fetch, save, report) {
+  return Effect_exports.gen(function* () {
+    const seen2 = /* @__PURE__ */ new Set();
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+      const page2 = yield* fetch(offset);
+      if (page2.length && page2.every(({ id: id2 }) => seen2.has(id2))) {
+        return yield* new SubsonicError({ kind: "invalidResponse" });
+      }
+      yield* save(page2);
+      for (const { id: id2 } of page2) seen2.add(id2);
+      if (page2.length < PAGE_SIZE) return seen2;
+      yield* report(seen2.size);
+    }
+  });
+}
+var SyncService = class _SyncService extends Context_exports.Service()("@aonsoku/core/SyncService") {
+  static layer = Layer_exports.effect(_SyncService, makeSyncService);
+};
+
+// src/library/rpcs.ts
+var error2 = Schema_exports.Union([LibraryError, SubsonicError]);
+var LibraryRpcs = RpcGroup_exports.make(
+  Rpc_exports.make("Library.queryAlbums", {
+    payload: AlbumQuery,
+    success: Schema_exports.Array(LibraryAlbum),
+    error: error2
+  }),
+  Rpc_exports.make("Library.queryArtists", {
+    payload: ArtistQuery,
+    success: Schema_exports.Array(LibraryArtist),
+    error: error2
+  }),
+  Rpc_exports.make("Library.querySongs", {
+    payload: SongQuery,
+    success: Schema_exports.Array(LibrarySong),
+    error: error2
+  }),
+  Rpc_exports.make("Library.queryPlaylists", {
+    payload: PlaylistQuery,
+    success: Schema_exports.Array(LibraryPlaylist),
+    error: error2
+  }),
+  Rpc_exports.make("Library.queryPlaylistSongs", {
+    payload: PlaylistSongsQuery,
+    success: Schema_exports.Array(LibrarySong),
+    error: error2
+  }),
+  Rpc_exports.make("Library.queryGenres", {
+    payload: GenreQuery,
+    success: Schema_exports.Array(LibraryGenre),
+    error: error2
+  }),
+  Rpc_exports.make("Library.search", {
+    payload: LibrarySearch,
+    success: LibrarySearchResult,
+    error: error2
+  }),
+  Rpc_exports.make("Library.createPlaylist", {
+    payload: PlaylistCreate,
+    success: Schema_exports.NullOr(Schema_exports.String),
+    error: error2
+  }),
+  Rpc_exports.make("Library.updatePlaylist", { payload: PlaylistUpdate, error: error2 }),
+  Rpc_exports.make("Library.deletePlaylist", { payload: { id: Schema_exports.String }, error: error2 }),
+  Rpc_exports.make("Library.getHome", {
+    payload: {
+      manual: Schema_exports.optional(Schema_exports.Boolean),
+      offline: Schema_exports.optional(Schema_exports.Boolean)
+    },
+    success: HomeSnapshot,
+    error: error2
+  }),
+  Rpc_exports.make("Library.refreshHomeSection", {
+    payload: { section: HomeSection, offline: Schema_exports.optional(Schema_exports.Boolean) },
+    success: Schema_exports.Array(LibraryAlbum),
+    error: error2
+  })
+);
+var SyncRpcs = RpcGroup_exports.make(
+  Rpc_exports.make("Sync.run", {
+    payload: { mode: SyncMode },
+    success: SyncProgress,
+    error: error2,
+    stream: true
+  })
+);
+var LibraryRpcHandlers = LibraryRpcs.toLayer(
+  Effect_exports.gen(function* () {
+    const session = yield* SessionScope;
+    const library = yield* LibraryService;
+    const home = yield* HomeCarousel;
+    const withClient = (body) => session.run(Effect_exports.flatMap(SubsonicService, body));
+    return {
+      "Library.queryAlbums": (query) => session.run(library.queryAlbums(query)),
+      "Library.queryArtists": (query) => session.run(library.queryArtists(query)),
+      "Library.querySongs": (query) => session.run(library.querySongs(query)),
+      "Library.queryPlaylists": (query) => session.run(library.queryPlaylists(query)),
+      "Library.queryPlaylistSongs": (query) => session.run(library.queryPlaylistSongs(query)),
+      "Library.queryGenres": (query) => session.run(library.queryGenres(query)),
+      "Library.search": (query) => session.run(library.search(query)),
+      "Library.createPlaylist": (request4) => withClient((client) => library.createPlaylist(client, request4)),
+      "Library.updatePlaylist": (request4) => withClient((client) => library.updatePlaylist(client, request4)),
+      "Library.deletePlaylist": ({ id: id2 }) => withClient((client) => library.deletePlaylist(client, id2)),
+      "Library.getHome": (options) => withClient((client) => home.get(client.getAccount(), client, options)),
+      "Library.refreshHomeSection": ({ section, offline }) => withClient(
+        (client) => home.refreshSection(client.getAccount(), client, section, offline)
+      )
+    };
+  })
+);
+var SyncRpcHandlers = SyncRpcs.toLayer(
+  Effect_exports.gen(function* () {
+    const session = yield* SessionScope;
+    const sync7 = yield* SyncService;
+    return {
+      "Sync.run": ({ mode }) => syncProgressStream((emit) => session.run(sync7.run(mode, emit)))
+    };
+  })
+);
+
 // src/lyrics/models.ts
 var LyricLine = Schema_exports.Struct({
   startMs: Schema_exports.Int,
@@ -36333,8 +45479,8 @@ var LyricsSongQuery = Schema_exports.Struct({
   durationSeconds: Schema_exports.Finite,
   path: Schema_exports.String
 });
-function songKey(song) {
-  return [song.path, song.artist, song.title, song.album].join("");
+function songKey(song2) {
+  return [song2.path, song2.artist, song2.title, song2.album].join("");
 }
 var LyricsChoice = Schema_exports.Struct({
   disabled: Schema_exports.Boolean,
@@ -36365,30 +45511,12 @@ var LyricsError = class extends Schema_exports.TaggedError()(
 };
 
 // src/lyrics/host.ts
-var Headers2 = Schema_exports.Record(Schema_exports.String, Schema_exports.String);
-var HostHttpRequest = Schema_exports.Struct({
-  method: Schema_exports.String,
-  url: Schema_exports.String,
-  headers: Headers2,
-  body: Schema_exports.NullOr(Schema_exports.String),
-  timeoutMs: Schema_exports.Int
-});
-var HostHttpResponse = Schema_exports.Struct({
-  status: Schema_exports.Int,
-  headers: Headers2,
-  body: Schema_exports.String
-});
-var HostHttp = class extends Context_exports.Service()("@aonsoku/core/HostHttp") {
+var HostHttp2 = class extends Context_exports.Service()("@aonsoku/core/HostLyricsHttp") {
 };
 var SongId = { songId: Schema_exports.String };
 var SongKey = { songKey: Schema_exports.String };
 var TextCacheKey = { ...SongKey, cacheKey: Schema_exports.String };
-var HostLyricsRpcs = RpcGroup_exports.make(
-  Rpc_exports.make("Host.httpRequest", {
-    payload: HostHttpRequest,
-    success: HostHttpResponse,
-    error: LyricsError
-  }),
+var HostLyricsStorageRpcs = RpcGroup_exports.make(
   Rpc_exports.make("HostLyrics.getStructured", {
     payload: SongId,
     success: Schema_exports.Array(StructuredLyricsTrack),
@@ -36425,49 +45553,72 @@ var HostLyricsRpcs = RpcGroup_exports.make(
     error: LyricsError
   })
 );
+var HostLyricsRpcs = HostLyricsStorageRpcs.merge(
+  RpcGroup_exports.make(HostHttpRequestRpc.setError(LyricsError))
+);
 var HostLyricsStorage = class extends Context_exports.Service()("@aonsoku/core/HostLyricsStorage") {
 };
+function lyricsError(error4) {
+  return error4 instanceof LyricsError ? error4 : new LyricsError({ message: error4.message });
+}
+var makeLyricsStorageBridge = Effect_exports.gen(function* () {
+  const host = yield* RpcClient_exports.make(HostLyricsStorageRpcs);
+  const bridge = (request4) => Effect_exports.mapError(request4, lyricsError);
+  return HostLyricsStorage.of({
+    getStructured: (key5) => bridge(host["HostLyrics.getStructured"](key5)),
+    saveStructured: (entry) => bridge(host["HostLyrics.saveStructured"](entry)),
+    getCachedText: (key5) => bridge(host["HostLyrics.getCachedText"](key5)),
+    saveCachedText: (entry) => bridge(host["HostLyrics.saveCachedText"](entry)),
+    getChoice: (key5) => bridge(host["HostLyrics.getChoice"](key5)),
+    saveChoice: (entry) => bridge(host["HostLyrics.saveChoice"](entry)),
+    clearSongData: (key5) => bridge(host["HostLyrics.clearSongData"](key5))
+  });
+});
+var layerLyricsStorageHostBridge = Layer_exports.effectContext(
+  Effect_exports.gen(function* () {
+    const http = yield* HostHttp;
+    const storage2 = yield* makeLyricsStorageBridge;
+    return Context_exports.make(HostLyricsStorage, storage2).pipe(
+      Context_exports.add(HostHttp2, {
+        httpRequest: (request4) => Effect_exports.mapError(
+          http.httpRequest(request4),
+          (error4) => new LyricsError({
+            message: `Lyrics HTTP request failed (${error4.kind})`
+          })
+        )
+      })
+    );
+  })
+);
 var layerLyricsHostBridge = Layer_exports.effectContext(
   Effect_exports.gen(function* () {
-    const host = yield* RpcClient_exports.make(HostLyricsRpcs);
-    function bridge(request3) {
-      return request3.pipe(
-        Effect_exports.mapError(
-          (error) => error instanceof LyricsError ? error : new LyricsError({ message: error.message })
-        )
-      );
-    }
-    return Context_exports.make(HostHttp, {
-      httpRequest: (request3) => bridge(host["Host.httpRequest"](request3))
-    }).pipe(
-      Context_exports.add(HostLyricsStorage, {
-        getStructured: (key5) => bridge(host["HostLyrics.getStructured"](key5)),
-        saveStructured: (entry) => bridge(host["HostLyrics.saveStructured"](entry)),
-        getCachedText: (key5) => bridge(host["HostLyrics.getCachedText"](key5)),
-        saveCachedText: (entry) => bridge(host["HostLyrics.saveCachedText"](entry)),
-        getChoice: (key5) => bridge(host["HostLyrics.getChoice"](key5)),
-        saveChoice: (entry) => bridge(host["HostLyrics.saveChoice"](entry)),
-        clearSongData: (key5) => bridge(host["HostLyrics.clearSongData"](key5))
+    const host = yield* RpcClient_exports.make(
+      RpcGroup_exports.make(HostHttpRequestRpc.setError(LyricsError))
+    );
+    const storage2 = yield* makeLyricsStorageBridge;
+    return Context_exports.make(HostLyricsStorage, storage2).pipe(
+      Context_exports.add(HostHttp2, {
+        httpRequest: (request4) => Effect_exports.mapError(host["Host.httpRequest"](request4), lyricsError)
       })
     );
   })
 );
 
 // src/lyrics/parser.ts
-var timestamp = /\[(\d+):(\d+)(?:[.:](\d+))?\]/g;
+var timestamp2 = /\[(\d+):(\d+)(?:[.:](\d+))?\]/g;
 var leadingTimestamps = /^(?:\[\d+:\d+(?:[.:]\d+)?\])+/;
 var offsetTag = /^\[offset:([+-]?\d+)\]$/i;
 var metadata = /^\[(ti|ar|al|by|offset|re|ve|length):/i;
 var wordTimestamp = /<\d+:\d+(?:[.:]\d+)?>/g;
 var lastLineMs = 5e3;
-function splitLines3(text3) {
-  return text3.trim().split(/\r\n?|\n/).map((line) => line.trim());
+function splitLines3(text4) {
+  return text4.trim().split(/\r\n?|\n/).map((line) => line.trim());
 }
-function isSynced(text3) {
-  return splitLines3(text3).slice(0, 20).some((line) => leadingTimestamps.test(line));
+function isSynced(text4) {
+  return splitLines3(text4).slice(0, 20).some((line) => leadingTimestamps.test(line));
 }
-function timedLines(text3) {
-  const source = splitLines3(text3);
+function timedLines(text4) {
+  const source = splitLines3(text4);
   let offsetMs = 0;
   for (const line of source) {
     const offset = Number(offsetTag.exec(line)?.[1]);
@@ -36478,10 +45629,10 @@ function timedLines(text3) {
     const stamps = leadingTimestamps.exec(line)?.[0];
     if (!stamps) continue;
     const content = line.slice(stamps.length).replace(wordTimestamp, "").trim();
-    for (const [, minutes, seconds2, fraction = ""] of stamps.matchAll(
-      timestamp
+    for (const [, minutes2, seconds2, fraction = ""] of stamps.matchAll(
+      timestamp2
     )) {
-      const sourceMs = Number(minutes) * 6e4 + Number(seconds2) * 1e3 + Number(fraction.slice(0, 3).padEnd(3, "0"));
+      const sourceMs = Number(minutes2) * 6e4 + Number(seconds2) * 1e3 + Number(fraction.slice(0, 3).padEnd(3, "0"));
       const shiftedMs = sourceMs + offsetMs;
       if (Number.isSafeInteger(sourceMs) && Number.isSafeInteger(shiftedMs)) {
         lines.push({
@@ -36500,17 +45651,17 @@ function endOf2(startMs, nextMs, durationMs) {
     nextMs ?? durationMs ?? Math.min(startMs + lastLineMs, Number.MAX_SAFE_INTEGER)
   );
 }
-function parseLrc(text3, durationMs = null, romaji = null) {
-  const timed3 = timedLines(text3);
-  if (!timed3.some(({ text: text4 }) => text4.length > 0)) return null;
+function parseLrc(text4, durationMs = null, romaji = null) {
+  const timed3 = timedLines(text4);
+  if (!timed3.some(({ text: text5 }) => text5.length > 0)) return null;
   const roman = new Map(
     timedLines(romaji ?? "").filter((line) => line.text.length > 0).map((line) => [line.startMs, line.text])
   );
   const main = [];
   for (let index2 = 0; index2 < timed3.length; index2++) {
     const { sourceMs, ...line } = timed3[index2];
-    const next = timed3[index2 + 1];
-    const translation = next?.sourceMs === sourceMs ? timed3[++index2].text : "";
+    const next2 = timed3[index2 + 1];
+    const translation = next2?.sourceMs === sourceMs ? timed3[++index2].text : "";
     main.push({ ...line, translation });
   }
   return main.map((line, index2) => ({
@@ -36533,24 +45684,24 @@ function fromStructured(primary, translation, durationMs) {
     }
     main.push({ start, text: value3, translation: translated });
   }
-  return main.map(({ start, text: text3, translation: translation2 }, index2) => {
+  return main.map(({ start, text: text4, translation: translation2 }, index2) => {
     const startMs = start ?? 0;
-    const next = main[index2 + 1];
+    const next2 = main[index2 + 1];
     return {
       startMs,
       endMs: endOf2(
         startMs,
-        next && (next.start ?? endOf2(startMs, null, null)),
+        next2 && (next2.start ?? endOf2(startMs, null, null)),
         durationMs
       ),
-      text: text3,
+      text: text4,
       translation: translation2,
       roman: ""
     };
   });
 }
-function plainLines(text3) {
-  return splitLines3(text3).filter((line) => !metadata.test(line)).map(
+function plainLines(text4) {
+  return splitLines3(text4).filter((line) => !metadata.test(line)).map(
     (line) => line.replace(leadingTimestamps, "").replace(wordTimestamp, "").trim()
   ).filter(Boolean);
 }
@@ -36607,22 +45758,22 @@ function list(value3) {
 function nonempty(value3) {
   return typeof value3 === "string" ? value3.trim().replace(/\r\n?/g, "\n") || null : null;
 }
-function integer2(value3) {
+function integer3(value3) {
   return typeof value3 === "number" && Number.isSafeInteger(value3) ? value3 : null;
 }
 function readStructured(value3) {
   return list(value3).flatMap((item) => {
     const track2 = record2(item);
     if (!track2) return [];
-    const offset = integer2(track2.offset) ?? 0;
+    const offset = integer3(track2.offset) ?? 0;
     const line = list(track2.line).flatMap((item2) => {
       const line2 = record2(item2);
       if (!line2 || typeof line2.value !== "string") return [];
-      const start = integer2(line2.start);
+      const start = integer3(line2.start);
       return [
         {
           value: line2.value,
-          start: start === null || offset === 0 ? start : integer2(Math.max(0, start + offset))
+          start: start === null || offset === 0 ? start : integer3(Math.max(0, start + offset))
         }
       ];
     });
@@ -36636,14 +45787,14 @@ function readStructured(value3) {
   });
 }
 function lyricsText(value3, romaji) {
-  const text3 = nonempty(value3);
-  return text3 === null ? null : { value: text3, romaji: nonempty(romaji) };
+  const text4 = nonempty(value3);
+  return text4 === null ? null : { value: text4, romaji: nonempty(romaji) };
 }
-function formatDuration(song) {
-  return Number.isFinite(song.durationSeconds) && song.durationSeconds > 0 ? String(Math.round(song.durationSeconds)) : void 0;
+function formatDuration(song2) {
+  return Number.isFinite(song2.durationSeconds) && song2.durationSeconds > 0 ? String(Math.round(song2.durationSeconds)) : void 0;
 }
-function durationMillis(song) {
-  return song.durationSeconds > 0 ? integer2(Math.trunc(song.durationSeconds * 1e3)) : null;
+function durationMillis(song2) {
+  return song2.durationSeconds > 0 ? integer3(Math.trunc(song2.durationSeconds * 1e3)) : null;
 }
 function queryKey(field) {
   const key5 = field.split("=", 1)[0];
@@ -36669,24 +45820,24 @@ function requestUrl(base, query) {
 function subsonicServerKey(baseUrl2) {
   return baseUrl2.trim().split(/[?#]/, 1)[0].replace(/\/+$/, "");
 }
-function candidateKey(index2, artist, title) {
-  return `${index2}:${artist}:${title}`;
+function candidateKey(index2, artist2, title) {
+  return `${index2}:${artist2}:${title}`;
 }
 function readCandidates(value3) {
   return list(value3).flatMap((item, index2) => {
     const candidate = record2(item);
-    const text3 = lyricsText(candidate?.lyrics, candidate?.romaji);
-    if (!text3) return [];
-    const artist = nonempty(candidate?.artist) ?? "";
+    const text4 = lyricsText(candidate?.lyrics, candidate?.romaji);
+    if (!text4) return [];
+    const artist2 = nonempty(candidate?.artist) ?? "";
     const title = nonempty(candidate?.title) ?? "";
-    const id2 = integer2(candidate?.id);
+    const id2 = integer3(candidate?.id);
     return [
       {
-        id: (id2 !== null ? String(id2) : nonempty(candidate?.id)) ?? candidateKey(index2, artist, title),
+        id: (id2 !== null ? String(id2) : nonempty(candidate?.id)) ?? candidateKey(index2, artist2, title),
         title,
-        artist,
-        lyrics: text3.value,
-        romaji: text3.romaji
+        artist: artist2,
+        lyrics: text4.value,
+        romaji: text4.romaji
       }
     ];
   });
@@ -36717,8 +45868,8 @@ function subsonicResponse(response) {
 }
 function makeLyricsService() {
   return Effect_exports.gen(function* () {
-    const http = yield* HostHttp;
-    const storage = yield* HostLyricsStorage;
+    const http = yield* HostHttp2;
+    const storage2 = yield* HostLyricsStorage;
     let misses = /* @__PURE__ */ new Map();
     function fetch(base, query, headers = {}) {
       return Effect_exports.gen(function* () {
@@ -36748,7 +45899,7 @@ function makeLyricsService() {
         f: "json"
       }).pipe(Effect_exports.flatMap(subsonicResponse));
     }
-    function fetchCustom(settings, artist, title, song) {
+    function fetchCustom(settings, artist2, title, song2) {
       const url = settings.customServerUrl.trim();
       if (!url) return Effect_exports.succeed([]);
       return Effect_exports.gen(function* () {
@@ -36756,11 +45907,11 @@ function makeLyricsService() {
           url,
           {
             title: title || void 0,
-            artist: artist || void 0,
-            ...song && {
-              album: song.album || void 0,
-              duration: formatDuration(song),
-              path: song.path || void 0,
+            artist: artist2 || void 0,
+            ...song2 && {
+              album: song2.album || void 0,
+              duration: formatDuration(song2),
+              path: song2.path || void 0,
               offset: "0",
               limit: "10"
             }
@@ -36779,24 +45930,24 @@ function makeLyricsService() {
           );
           if (Array.isArray(json3) || record2(json3)) return readCandidates(json3);
         }
-        const text3 = nonempty(response.body);
-        return text3 ? [
+        const text4 = nonempty(response.body);
+        return text4 ? [
           {
-            id: candidateKey(0, artist, title),
-            artist,
+            id: candidateKey(0, artist2, title),
+            artist: artist2,
             title,
-            lyrics: text3,
+            lyrics: text4,
             romaji: null
           }
         ] : [];
       });
     }
-    function fetchText(source, song, settings, subsonic, artist, selectedKey) {
+    function fetchText(source, song2, settings, subsonic, artist2, selectedKey) {
       switch (source) {
         case "subsonic":
           return fetchSubsonic(subsonic, "getLyrics", {
-            artist,
-            title: song.title
+            artist: artist2,
+            title: song2.title
           }).pipe(
             Effect_exports.map((data) => lyricsText(record2(data?.lyrics)?.value))
           );
@@ -36804,10 +45955,10 @@ function makeLyricsService() {
           return fetch(
             lrcLibUrl,
             {
-              artist_name: artist,
-              track_name: song.title,
-              album_name: song.album || void 0,
-              duration: formatDuration(song)
+              artist_name: artist2,
+              track_name: song2.title,
+              album_name: song2.album || void 0,
+              duration: formatDuration(song2)
             },
             {
               "Lrclib-Client": "Aonsoku (https://github.com/realtvop/aonsoku-reborn)"
@@ -36821,7 +45972,7 @@ function makeLyricsService() {
             )
           );
         case "custom":
-          return fetchCustom(settings, artist, song.title, song).pipe(
+          return fetchCustom(settings, artist2, song2.title, song2).pipe(
             Effect_exports.map((candidates) => {
               const candidate = selectedKey ? candidates.find(({ id: id2 }) => id2 === selectedKey) : candidates[0];
               return lyricsText(candidate?.lyrics, candidate?.romaji);
@@ -36829,17 +45980,17 @@ function makeLyricsService() {
           );
       }
     }
-    function lookup2(key5, cached3, request3, save, found, empty16) {
+    function lookup3(key5, cached3, request4, save, found, empty17) {
       return Effect_exports.gen(function* () {
         const currentMisses = misses;
-        const local = yield* cached3.pipe(Effect_exports.orElseSucceed(() => empty16));
+        const local = yield* cached3.pipe(Effect_exports.orElseSucceed(() => empty17));
         if (found(local)) return local;
         const now2 = yield* Clock_exports.currentTimeMillis;
         const expiresAt = currentMisses.get(key5);
-        if (expiresAt !== void 0 && now2 < expiresAt) return empty16;
+        if (expiresAt !== void 0 && now2 < expiresAt) return empty17;
         currentMisses.delete(key5);
-        const answer = yield* Effect_exports.result(request3);
-        if (answer._tag === "Failure") return empty16;
+        const answer = yield* Effect_exports.result(request4);
+        if (answer._tag === "Failure") return empty17;
         if (found(answer.success)) {
           yield* save(answer.success).pipe(Effect_exports.ignore);
           return answer.success;
@@ -36850,32 +46001,32 @@ function makeLyricsService() {
           if (!oldest.done) currentMisses.delete(oldest.value);
         }
         currentMisses.set(key5, answeredAt + negativeTtlMs);
-        return empty16;
+        return empty17;
       });
     }
-    function load({ song, settings, subsonic }) {
+    function load({ song: song2, settings, subsonic }) {
       return Effect_exports.gen(function* () {
-        const key5 = songKey(song);
-        const choice = yield* storage.getChoice({ songKey: key5 });
+        const key5 = songKey(song2);
+        const choice = yield* storage2.getChoice({ songKey: key5 });
         const offsetMs = choice?.offsetMs ?? 0;
         const none3 = { _tag: "none" };
         if (choice?.disabled) return { result: none3, offsetMs };
-        const songId = { songId: song.id };
+        const songId = { songId: song2.id };
         const accountScope = subsonic ? [subsonicServerKey(subsonic.baseUrl), subsonic.query.u ?? null] : null;
-        const resolve4 = (structured2, text3) => LyricsParser.resolve(
-          { structured: structured2, text: text3 },
+        const resolve4 = (structured2, text4) => LyricsParser.resolve(
+          { structured: structured2, text: text4 },
           settings.showTranslation,
-          durationMillis(song)
+          durationMillis(song2)
         );
-        const structured = yield* lookup2(
-          JSON.stringify(["structured", accountScope, song.id]),
-          storage.getStructured(songId),
-          fetchSubsonic(subsonic, "getLyricsBySongId", { id: song.id }).pipe(
+        const structured = yield* lookup3(
+          JSON.stringify(["structured", accountScope, song2.id]),
+          storage2.getStructured(songId),
+          fetchSubsonic(subsonic, "getLyricsBySongId", { id: song2.id }).pipe(
             Effect_exports.map(
               (data) => readStructured(record2(data?.lyricsList)?.structuredLyrics)
             )
           ),
-          (tracks) => storage.saveStructured({ ...songId, tracks }),
+          (tracks) => storage2.saveStructured({ ...songId, tracks }),
           (tracks) => resolve4(tracks, null)._tag !== "none",
           []
         );
@@ -36888,14 +46039,14 @@ function makeLyricsService() {
             const result5 = resolve4([], choice.customBody);
             if (result5._tag !== "none") return { result: result5, offsetMs };
           }
-          const artist = source === "lrclib" && settings.serverType?.toLowerCase() === "lms" ? song.artist.split(",", 1)[0].trim() : song.artist;
+          const artist2 = source === "lrclib" && settings.serverType?.toLowerCase() === "lms" ? song2.artist.split(",", 1)[0].trim() : song2.artist;
           const customUrl = source === "custom" ? settings.customServerUrl.trim() : "";
           if (source === "custom" && !customUrl) continue;
           const cacheKey = JSON.stringify([
             source,
-            song.id,
-            artist,
-            formatDuration(song),
+            song2.id,
+            artist2,
+            formatDuration(song2),
             customUrl
           ]);
           const cacheEntry = { songKey: key5, cacheKey };
@@ -36907,15 +46058,15 @@ function makeLyricsService() {
             source === "custom" ? settings.customServerAuth : null,
             accountScope
           ]);
-          const text3 = yield* lookup2(
+          const text4 = yield* lookup3(
             missKey,
-            persist ? storage.getCachedText(cacheEntry) : Effect_exports.succeed(null),
-            fetchText(source, song, settings, subsonic, artist, selectedKey),
-            (text4) => persist && text4 ? storage.saveCachedText({ ...cacheEntry, text: text4 }) : Effect_exports.void,
-            (text4) => resolve4([], text4)._tag !== "none",
+            persist ? storage2.getCachedText(cacheEntry) : Effect_exports.succeed(null),
+            fetchText(source, song2, settings, subsonic, artist2, selectedKey),
+            (text5) => persist && text5 ? storage2.saveCachedText({ ...cacheEntry, text: text5 }) : Effect_exports.void,
+            (text5) => resolve4([], text5)._tag !== "none",
             null
           );
-          const result4 = resolve4([], text3);
+          const result4 = resolve4([], text4);
           if (result4._tag !== "none") return { result: result4, offsetMs };
         }
         return { result: none3, offsetMs };
@@ -36923,11 +46074,11 @@ function makeLyricsService() {
     }
     return {
       load,
-      searchCustom: ({ settings, artist, title }) => fetchCustom(settings, artist.trim(), title.trim()),
-      setChoice: (song, input) => Effect_exports.gen(function* () {
-        const key5 = songKey(song);
+      searchCustom: ({ settings, artist: artist2, title }) => fetchCustom(settings, artist2.trim(), title.trim()),
+      setChoice: (song2, input) => Effect_exports.gen(function* () {
+        const key5 = songKey(song2);
         const choice = input ? { ...input, updatedAtMs: yield* Clock_exports.currentTimeMillis } : null;
-        yield* storage.saveChoice({
+        yield* storage2.saveChoice({
           songKey: key5,
           choice,
           maxChoices: MAX_CHOICES
@@ -36998,7 +46149,7 @@ var LyricsRpcHandlers = LyricsRpcs.toLayer(
       ),
       "Lyrics.load": (options) => lyrics.load(options),
       "Lyrics.searchCustom": (search) => lyrics.searchCustom(search),
-      "Lyrics.setChoice": ({ song, choice }) => lyrics.setChoice(song, choice),
+      "Lyrics.setChoice": ({ song: song2, choice }) => lyrics.setChoice(song2, choice),
       "Lyrics.clearNegativeCache": () => lyrics.clearNegativeCache
     };
   })
@@ -37114,8 +46265,8 @@ var ShuffleEngine = class {
     const historyIndex = new Map(history.map((id2, index2) => [id2, index2]));
     const fresh2 = [];
     const recent = [];
-    for (const song of songs) {
-      (historyIndex.has(song.id) ? recent : fresh2).push(song);
+    for (const song2 of songs) {
+      (historyIndex.has(song2.id) ? recent : fresh2).push(song2);
     }
     for (let index2 = fresh2.length - 1; index2 > 0; index2--) {
       const swapIndex = Math.floor(this.random() * (index2 + 1));
@@ -37339,8 +46490,8 @@ var QueueEngine = class {
     const skipped = userQueue.slice(0, index2);
     let shuffleHistory = this.#state.shuffleHistory;
     if (!isInUserQueue) shuffleHistory = this.#recordPlayed(this.currentSong);
-    for (const song of skipped) {
-      shuffleHistory = this.#recordPlayed(song, shuffleHistory);
+    for (const song2 of skipped) {
+      shuffleHistory = this.#recordPlayed(song2, shuffleHistory);
     }
     this.#update({
       userQueue: userQueue.slice(index2),
@@ -37566,7 +46717,7 @@ var QueueEngine = class {
       shuffleHistory
     );
     const lastId = contextQueue.songs[contextQueue.currentIndex]?.id;
-    const lastIndex = reshuffled.findIndex((song) => song.id === lastId);
+    const lastIndex = reshuffled.findIndex((song2) => song2.id === lastId);
     if (lastIndex !== -1) {
       const [last] = reshuffled.splice(lastIndex, 1);
       reshuffled.push(last);
@@ -37580,7 +46731,7 @@ var QueueEngine = class {
       return this.#result();
     }
     const restoredIndex = this.#desktop && this.#state.isInUserQueue ? originalContextSongs.findIndex(
-      (song) => song.id === this.currentSong?.id
+      (song2) => song2.id === this.currentSong?.id
     ) : matchSongOccurrences(
       originalContextSongs,
       contextQueue.songs
@@ -37604,10 +46755,10 @@ var QueueEngine = class {
     });
     return this.#result(null, [contentsChanged("unshuffle")]);
   }
-  #recordPlayed(song, history = this.#state.shuffleHistory) {
-    return song ? this.#shuffle.pushShuffleHistory(
+  #recordPlayed(song2, history = this.#state.shuffleHistory) {
+    return song2 ? this.#shuffle.pushShuffleHistory(
       history,
-      song.id,
+      song2.id,
       this.#state.contextQueue.songs.length
     ) : history;
   }
@@ -37632,18 +46783,18 @@ var QueueEngine = class {
     return this.#desktop ? source ?? null : shareableSource(source);
   }
   #loadSong(autoplay, startTime) {
-    const song = this.currentSong;
-    if (!song) return null;
+    const song2 = this.currentSong;
+    if (!song2) return null;
     return {
       _tag: "loadSong",
-      song,
+      song: song2,
       ...autoplay === void 0 ? {} : { autoplay },
       ...startTime === void 0 ? {} : { startTime }
     };
   }
   #seekToStart() {
-    const song = this.currentSong;
-    return this.#result(song ? { _tag: "seekToStart", song } : null);
+    const song2 = this.currentSong;
+    return this.#result(song2 ? { _tag: "seekToStart", song: song2 } : null);
   }
   #advanceResult(reason, autoplay, startTime, contentsReason) {
     const action = this.#loadSong(autoplay, startTime);
@@ -37682,8 +46833,8 @@ function moveSong(songs, fromIndex, toIndex) {
   if (fromIndex === toIndex || !isValidIndex(fromIndex, songs.length) || !isValidIndex(toIndex, songs.length))
     return null;
   const reordered = [...songs];
-  const [song] = reordered.splice(fromIndex, 1);
-  reordered.splice(toIndex, 0, song);
+  const [song2] = reordered.splice(fromIndex, 1);
+  reordered.splice(toIndex, 0, song2);
   return reordered;
 }
 function shareableSource(source) {
@@ -37692,12 +46843,12 @@ function shareableSource(source) {
 function matchSongOccurrences(reference, songs) {
   const byEntry = /* @__PURE__ */ new Map();
   for (let index2 = songs.length - 1; index2 >= 0; index2--) {
-    const song = songs[index2];
-    const positions = byEntry.get(song) ?? [];
+    const song2 = songs[index2];
+    const positions = byEntry.get(song2) ?? [];
     positions.push(index2);
-    byEntry.set(song, positions);
+    byEntry.set(song2, positions);
   }
-  const matches = reference.map((song) => byEntry.get(song)?.pop());
+  const matches = reference.map((song2) => byEntry.get(song2)?.pop());
   const matched = new Set(matches);
   const byId = /* @__PURE__ */ new Map();
   for (let index2 = songs.length - 1; index2 >= 0; index2--) {
@@ -37728,17 +46879,17 @@ function restoreUserQueueOrder(state) {
   const { originalUserSongs, userQueue, isInUserQueue } = state;
   if (originalUserSongs.length === 0) return userQueue;
   const headLength = Number(isInUserQueue);
-  const originalIds = new Set(originalUserSongs.map((song) => song.id));
+  const originalIds = new Set(originalUserSongs.map((song2) => song2.id));
   const pending = userQueue.slice(headLength);
   const restored = userQueue.slice(0, headLength);
-  const firstOriginal = pending.findIndex((song) => originalIds.has(song.id));
+  const firstOriginal = pending.findIndex((song2) => originalIds.has(song2.id));
   if (firstOriginal === -1) return userQueue;
   restored.push(...pending.splice(0, firstOriginal));
   for (const original of originalUserSongs) {
-    const index2 = pending.findIndex((song) => song.id === original.id);
+    const index2 = pending.findIndex((song2) => song2.id === original.id);
     if (index2 !== -1) {
-      const [song] = pending.splice(index2, 1);
-      restored.push(song);
+      const [song2] = pending.splice(index2, 1);
+      restored.push(song2);
     }
   }
   return [...restored, ...pending];
@@ -37905,15 +47056,148 @@ var QueueRpcHandlers = QueueRpcs.toLayer(
   })
 );
 
+// src/session/rpcs.ts
+var SessionRpcs = RpcGroup_exports.make(
+  Rpc_exports.make("Session.getState", { success: SessionState }),
+  Rpc_exports.make("Session.watchState", { success: SessionState, stream: true }),
+  Rpc_exports.make("Session.signIn", {
+    payload: SignInInput,
+    success: SessionState,
+    error: Schema_exports.Union([SessionError, SubsonicError])
+  }),
+  Rpc_exports.make("Session.resolveAccountSwitch", {
+    payload: { decision: AccountSwitchDecision },
+    success: SessionState,
+    error: SessionError
+  }),
+  Rpc_exports.make("Session.updateFallbackUrl", {
+    payload: { fallbackUrl: Schema_exports.NullOr(Schema_exports.String) },
+    success: SessionState,
+    error: SessionError
+  }),
+  Rpc_exports.make("Session.signOut", { error: SessionError })
+);
+var SessionRpcHandlers = SessionRpcs.toLayer(
+  Effect_exports.gen(function* () {
+    const session = yield* SessionScope;
+    return {
+      "Session.getState": () => session.getState,
+      "Session.watchState": () => session.watchState,
+      "Session.signIn": (input) => session.signIn(input),
+      "Session.resolveAccountSwitch": ({ decision }) => session.resolveAccountSwitch(decision),
+      "Session.updateFallbackUrl": ({ fallbackUrl }) => session.updateFallbackUrl(fallbackUrl),
+      "Session.signOut": () => session.signOut()
+    };
+  })
+);
+
+// src/subsonic/rpcs.ts
+var ID2 = { id: Schema_exports.String };
+var error3 = SubsonicError;
+var SubsonicRpcs = RpcGroup_exports.make(
+  Rpc_exports.make("Subsonic.ping", { success: SubsonicServerInfo, error: error3 }),
+  Rpc_exports.make("Subsonic.getAlbumList", {
+    payload: AlbumListOptions,
+    success: Schema_exports.Array(SubsonicAlbum),
+    error: error3
+  }),
+  Rpc_exports.make("Subsonic.getAlbum", {
+    payload: ID2,
+    success: SubsonicAlbumDetail,
+    error: error3
+  }),
+  Rpc_exports.make("Subsonic.getArtist", {
+    payload: ID2,
+    success: SubsonicArtistDetail,
+    error: error3
+  }),
+  Rpc_exports.make("Subsonic.getPlaylist", {
+    payload: ID2,
+    success: SubsonicPlaylistDetail,
+    error: error3
+  }),
+  Rpc_exports.make("Subsonic.search3", {
+    payload: SearchOptions,
+    success: SubsonicSearchResult,
+    error: error3
+  }),
+  Rpc_exports.make("Subsonic.star", { payload: StarTarget, error: error3 }),
+  Rpc_exports.make("Subsonic.unstar", { payload: StarTarget, error: error3 })
+);
+var SubsonicRpcHandlers = SubsonicRpcs.toLayer(
+  Effect_exports.gen(function* () {
+    const session = yield* SessionScope;
+    const run4 = (request4) => session.run(Effect_exports.flatMap(SubsonicService, request4));
+    return {
+      "Subsonic.ping": () => run4((client) => client.ping()),
+      "Subsonic.getAlbumList": (options) => run4((client) => client.getAlbums(options)),
+      "Subsonic.getAlbum": ({ id: id2 }) => run4((client) => client.getAlbum(id2)),
+      "Subsonic.getArtist": ({ id: id2 }) => run4((client) => client.getArtist(id2)),
+      "Subsonic.getPlaylist": ({ id: id2 }) => run4((client) => client.getPlaylist(id2)),
+      "Subsonic.search3": (options) => run4((client) => client.search3(options)),
+      "Subsonic.star": (target) => run4((client) => client.star(target)),
+      "Subsonic.unstar": (target) => run4((client) => client.unstar(target))
+    };
+  })
+);
+
 // src/contract.ts
 var contract = {
-  core: QueueRpcs.merge(LyricsRpcs),
-  host: HostLyricsRpcs
+  core: QueueRpcs.merge(
+    LyricsRpcs,
+    SessionRpcs,
+    SubsonicRpcs,
+    LibraryRpcs,
+    SyncRpcs,
+    CoordinationRpcs
+  ),
+  host: HostCoreRpcs.merge(HostLyricsStorageRpcs)
 };
 var contract_default = {
   ...contract,
   schemas: {
     core: {
+      AccountScope,
+      AlbumListOptions,
+      AlbumQuery,
+      ArtistQuery,
+      CoordinationConnectInput,
+      CoordinationDevice,
+      CoordinationEvent,
+      CoordinationProjection,
+      CoordinationState,
+      GenreQuery,
+      HomeSnapshot,
+      LibraryAlbum,
+      LibraryArtist,
+      LibraryGenre,
+      LibraryPlaylist,
+      LibrarySearch,
+      LibrarySearchResult,
+      LibrarySong,
+      PendingAccountSwitch,
+      PlaybackSnapshot,
+      PlaylistCreate,
+      PlaylistQuery,
+      PlaylistSongsQuery,
+      PlaylistUpdate,
+      RemoteCommand,
+      SearchOptions,
+      SessionAccount,
+      SessionState,
+      SignInInput,
+      SongQuery,
+      StarTarget,
+      SubsonicAlbum,
+      SubsonicAlbumDetail,
+      SubsonicArtist,
+      SubsonicArtistDetail,
+      SubsonicPlaylist,
+      SubsonicPlaylistDetail,
+      SubsonicSearchResult,
+      SubsonicServerInfo,
+      SubsonicSong,
+      SyncProgress,
       LyricsData,
       LyricsResult,
       LyricsSettingsInput,
@@ -37922,9 +47206,285 @@ var contract_default = {
       QueueSourceId,
       SubsonicLyricsParams
     },
-    host: { HostHttpRequest, HostHttpResponse }
+    host: {
+      HostDownloadEvent,
+      HostDownloadRequest,
+      HostErrorKind,
+      HostHttpRequest,
+      HostHttpResponse,
+      HostWebSocketEvent,
+      HostWebSocketRequest,
+      SqlExecuteResult,
+      SqlQueryResult,
+      SqlStatement,
+      SqlValue
+    }
   }
 };
+
+// src/session/contract.ts
+var contract2 = {
+  core: SessionRpcs.merge(SubsonicRpcs),
+  host: HostCoreRpcs
+};
+var contract_default2 = contract2;
+
+// src/library/schema.ts
+var libraryDdl = [
+  `CREATE TABLE IF NOT EXISTS albums (
+    id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, artist TEXT NOT NULL,
+    artistId TEXT, coverArt TEXT, songCount INTEGER NOT NULL DEFAULT 0,
+    duration INTEGER NOT NULL DEFAULT 0, year INTEGER, genre TEXT, created TEXT,
+    played TEXT, playCount INTEGER, starred TEXT, starredAt INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS artists (
+    id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL,
+    albumCount INTEGER NOT NULL DEFAULT 0, coverArt TEXT, artistImageUrl TEXT,
+    starred TEXT, starredAt INTEGER, musicBrainzId TEXT, sortName TEXT
+  )`,
+  `CREATE TABLE IF NOT EXISTS songs (
+    id TEXT PRIMARY KEY NOT NULL, parent TEXT, title TEXT NOT NULL, album TEXT,
+    artist TEXT, track INTEGER, year INTEGER, genre TEXT, coverArt TEXT,
+    size INTEGER, contentType TEXT, suffix TEXT, duration INTEGER NOT NULL DEFAULT 0,
+    bitRate INTEGER, path TEXT, playCount INTEGER, discNumber INTEGER, created TEXT,
+    albumId TEXT, artistId TEXT, played TEXT, starred TEXT, starredAt INTEGER,
+    playedAt INTEGER, bpm INTEGER, comment TEXT, sortName TEXT, mediaType TEXT,
+    musicBrainzId TEXT, genresJson TEXT, replayGainJson TEXT
+  )`,
+  `CREATE TABLE IF NOT EXISTS playlists (
+    id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, comment TEXT,
+    songCount INTEGER NOT NULL DEFAULT 0, duration INTEGER NOT NULL DEFAULT 0,
+    isPublic INTEGER NOT NULL DEFAULT 0, owner TEXT, created TEXT, changed TEXT,
+    coverArt TEXT, starred TEXT, starredAt INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS playlist_songs (
+    playlistId TEXT NOT NULL, position INTEGER NOT NULL, songId TEXT NOT NULL,
+    songJson TEXT NOT NULL,
+    PRIMARY KEY (playlistId, position),
+    FOREIGN KEY (playlistId) REFERENCES playlists(id) ON DELETE CASCADE
+  )`,
+  `CREATE TABLE IF NOT EXISTS genres (
+    value TEXT PRIMARY KEY NOT NULL, songCount INTEGER, albumCount INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS lyrics (
+    songId TEXT PRIMARY KEY NOT NULL, content TEXT NOT NULL, synced INTEGER,
+    cachedAt INTEGER NOT NULL, lastAccessedAt INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS cache_meta (
+    key TEXT PRIMARY KEY NOT NULL, id TEXT NOT NULL, type TEXT NOT NULL,
+    source TEXT NOT NULL, triggersJson TEXT, coverSize TEXT, sizeBytes INTEGER NOT NULL,
+    cachedAt INTEGER NOT NULL, lastAccessedAt INTEGER NOT NULL, removedFromServer INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS sync_state (
+    key TEXT PRIMARY KEY NOT NULL, lastSyncedAt INTEGER, phase TEXT, checkpointJson TEXT
+  )`,
+  `CREATE TABLE IF NOT EXISTS kv_snapshots (
+    key TEXT NOT NULL, primaryServerUrl TEXT NOT NULL, username TEXT NOT NULL,
+    value TEXT NOT NULL, updatedAt INTEGER NOT NULL,
+    PRIMARY KEY (key, primaryServerUrl, username)
+  )`,
+  "CREATE INDEX IF NOT EXISTS core_albums_name ON albums(name COLLATE NOCASE)",
+  "CREATE INDEX IF NOT EXISTS core_albums_artistId ON albums(artistId)",
+  "CREATE INDEX IF NOT EXISTS core_albums_year ON albums(year)",
+  "CREATE INDEX IF NOT EXISTS core_albums_genre ON albums(genre)",
+  "CREATE INDEX IF NOT EXISTS core_albums_starredAt ON albums(starredAt)",
+  "CREATE INDEX IF NOT EXISTS core_albums_created ON albums(created)",
+  "CREATE INDEX IF NOT EXISTS core_artists_name ON artists(name COLLATE NOCASE)",
+  "CREATE INDEX IF NOT EXISTS core_artists_starredAt ON artists(starredAt)",
+  "CREATE INDEX IF NOT EXISTS core_songs_title ON songs(title COLLATE NOCASE)",
+  "CREATE INDEX IF NOT EXISTS core_songs_albumId ON songs(albumId)",
+  "CREATE INDEX IF NOT EXISTS core_songs_artistId ON songs(artistId)",
+  "CREATE INDEX IF NOT EXISTS core_songs_starredAt ON songs(starredAt)",
+  "CREATE INDEX IF NOT EXISTS core_songs_playCount ON songs(playCount)",
+  "CREATE INDEX IF NOT EXISTS core_songs_playedAt ON songs(playedAt)",
+  "CREATE INDEX IF NOT EXISTS core_playlists_name ON playlists(name COLLATE NOCASE)",
+  "CREATE INDEX IF NOT EXISTS core_playlists_starredAt ON playlists(starredAt)",
+  "CREATE INDEX IF NOT EXISTS core_cache_meta_id ON cache_meta(id)",
+  "CREATE INDEX IF NOT EXISTS core_cache_meta_type ON cache_meta(type)",
+  "CREATE INDEX IF NOT EXISTS core_cache_meta_source ON cache_meta(source)",
+  "CREATE INDEX IF NOT EXISTS core_cache_meta_cachedAt ON cache_meta(cachedAt)",
+  "CREATE INDEX IF NOT EXISTS core_cache_meta_lastAccessedAt ON cache_meta(lastAccessedAt)"
+].map((ddl) => statement(ddl));
+var legacyMarker = "migration.native-library.v1";
+var notMigrated = `NOT EXISTS (
+  SELECT 1 FROM kv_snapshots WHERE key = ? AND primaryServerUrl = '' AND username = ''
+)`;
+var playlistColumns = "id, name, comment, songCount, duration, isPublic, owner, created, changed, coverArt, starred, starredAt";
+var nativeCopies = [
+  [
+    "album",
+    "albums",
+    "id, name, artist, artistId, coverArt, songCount, duration, year, genre, created, played, playCount, starred, starredAt"
+  ],
+  [
+    "artist",
+    "artists",
+    "id, name, albumCount, coverArt, artistImageUrl, starred, starredAt, musicBrainzId, sortName"
+  ],
+  [
+    "song",
+    "songs",
+    "id, parent, title, album, artist, track, year, genre, coverArt, size, contentType, suffix, duration, bitRate, path, playCount, discNumber, created, albumId, artistId, played, starred, starredAt, playedAt, bpm, comment, sortName, mediaType, musicBrainzId, genresJson, replayGainJson"
+  ],
+  ["playlist", "playlists", playlistColumns],
+  ["playlistDetail", "playlists", playlistColumns],
+  ["genre", "genres", "value, songCount, albumCount"],
+  [
+    "cacheMeta",
+    "cache_meta",
+    "key, id, type, source, triggersJson, coverSize, sizeBytes, cachedAt, lastAccessedAt, removedFromServer"
+  ],
+  ["syncState", "sync_state", "key, lastSyncedAt, phase, checkpointJson"]
+];
+var legacyDetail = Schema_exports.Struct({
+  id: Schema_exports.String,
+  entriesJson: Schema_exports.String
+});
+function playlistEntries({ id: id2, entriesJson }) {
+  let entries3;
+  try {
+    entries3 = JSON.parse(entriesJson);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(entries3)) return [];
+  return entries3.flatMap((entry, position) => {
+    const songId = entry && typeof entry === "object" && "id" in entry ? entry.id : null;
+    if (typeof songId !== "string" && typeof songId !== "number") return [];
+    return [
+      statement(
+        `INSERT OR IGNORE INTO playlist_songs (playlistId, position, songId, songJson)
+         SELECT ?, ?, ?, ? WHERE ${notMigrated}`,
+        id2,
+        position,
+        String(songId),
+        JSON.stringify(entry),
+        legacyMarker
+      )
+    ];
+  });
+}
+var migrateLibrarySchema = Effect_exports.gen(function* () {
+  const sql = yield* CoreSqlClient;
+  const tables = yield* sql.query(
+    statement("SELECT name FROM sqlite_master WHERE type = ?", "table"),
+    Schema_exports.Struct({ name: Schema_exports.String })
+  );
+  const names = new Set(tables.map(({ name }) => name));
+  if (names.has("kv_snapshots")) {
+    const migrated = yield* sql.query(
+      statement(
+        `SELECT key FROM kv_snapshots WHERE key = ? AND primaryServerUrl = '' AND username = ''`,
+        legacyMarker
+      ),
+      Schema_exports.Struct({ key: Schema_exports.String })
+    );
+    if (migrated.length) return;
+  }
+  const copies = nativeCopies.flatMap(
+    ([from, to, columns]) => names.has(from) ? [
+      statement(
+        `INSERT OR IGNORE INTO ${to} (${columns}) SELECT ${columns} FROM ${from} WHERE ${notMigrated}`,
+        legacyMarker
+      )
+    ] : []
+  );
+  const details = names.has("playlistDetail") ? yield* sql.query(
+    statement("SELECT id, entriesJson FROM playlistDetail"),
+    legacyDetail
+  ) : [];
+  const home = names.has("preferences") ? [
+    statement(
+      `INSERT OR IGNORE INTO kv_snapshots (key, primaryServerUrl, username, value, updatedAt)
+         SELECT ?, '', '', value, updatedAt FROM preferences WHERE key = ? AND ${notMigrated}`,
+      "home.snapshot.v1.legacy",
+      "home.snapshot.v1",
+      legacyMarker
+    )
+  ] : [];
+  yield* sql.transaction([
+    ...libraryDdl,
+    ...copies,
+    ...details.flatMap(playlistEntries),
+    ...home,
+    statement(
+      `INSERT OR IGNORE INTO kv_snapshots (key, primaryServerUrl, username, value, updatedAt)
+       VALUES (?, '', '', '', 0)`,
+      legacyMarker
+    )
+  ]);
+});
+
+// src/library/contract.ts
+var contract3 = {
+  core: contract_default2.core.merge(LibraryRpcs, SyncRpcs, CoordinationRpcs),
+  host: contract_default2.host
+};
+var layerMigratingSqlClient = Layer_exports.effect(
+  CoreSqlClient,
+  Effect_exports.gen(function* () {
+    const sql = yield* CoreSqlClient;
+    const gate = yield* Semaphore_exports.make(1);
+    let ready = false;
+    const initialize = Effect_exports.suspend(
+      () => ready ? Effect_exports.void : gate.withPermit(
+        Effect_exports.suspend(
+          () => ready ? Effect_exports.void : migrateLibrarySchema.pipe(
+            Effect_exports.provideService(CoreSqlClient, sql),
+            Effect_exports.mapError(
+              (error4) => error4 instanceof HostError ? error4 : new HostError({ kind: "other" })
+            ),
+            Effect_exports.tap(
+              () => Effect_exports.sync(() => {
+                ready = true;
+              })
+            )
+          )
+        )
+      )
+    );
+    return CoreSqlClient.of({
+      query: (statement2, row) => Effect_exports.andThen(initialize, sql.query(statement2, row)),
+      execute: (statement2) => Effect_exports.andThen(initialize, sql.execute(statement2)),
+      transaction: (statements) => Effect_exports.andThen(initialize, sql.transaction(statements))
+    });
+  })
+).pipe(Layer_exports.provide(CoreSqlClient.layer));
+var withLibraryServices = (sql) => Layer_exports.merge(HomeCarousel.layer, SyncService.layer).pipe(
+  Layer_exports.provideMerge(LibraryService.layer),
+  Layer_exports.provideMerge(sql)
+);
+var layerLibrary = withLibraryServices(
+  CoreSqlClient.layer.pipe(
+    Layer_exports.tap((context3) => migrateLibrarySchema.pipe(Effect_exports.provide(context3)))
+  )
+);
+function layerPhase2Handlers(options) {
+  const session = Layer_exports.unwrap(
+    Effect_exports.gen(function* () {
+      const sql = yield* CoreSqlClient;
+      return SessionScope.layer({
+        eraseAccountData: (owner) => eraseLibraryAccount(owner).pipe(
+          Effect_exports.provideService(CoreSqlClient, sql),
+          Effect_exports.mapError(
+            () => new SessionError({ kind: "accountDataEraseFailed" })
+          ),
+          Effect_exports.andThen(options.eraseAccountData(owner))
+        )
+      });
+    })
+  );
+  return Layer_exports.mergeAll(
+    SessionRpcHandlers,
+    SubsonicRpcHandlers,
+    LibraryRpcHandlers,
+    SyncRpcHandlers,
+    CoordinationRpcHandlers.pipe(Layer_exports.provide(CoordinationService.layer))
+  ).pipe(
+    Layer_exports.provide(session),
+    Layer_exports.provide(withLibraryServices(layerMigratingSqlClient))
+  );
+}
 
 // src/quickjs-transport.ts
 function createQuickJsFrameTransport() {
@@ -37943,13 +47503,31 @@ function createQuickJsFrameTransport() {
 // src/quickjs-entry.ts
 Schema_exports.toCodecJson(QueueError);
 Schema_exports.toCodecJson(LyricsError);
-var handlers = Layer_exports.merge(
+Schema_exports.toCodecJson(HostError);
+Schema_exports.toCodecJson(SessionError);
+Schema_exports.toCodecJson(SubsonicError);
+Schema_exports.toCodecJson(LibraryError);
+Schema_exports.toCodecJson(CoordinationError);
+for (const group of [contract.core, contract.host]) {
+  for (const rpc of group.requests.values()) {
+    if (!Rpc_exports.isRpc(rpc)) continue;
+    Schema_exports.toCodecJson(rpc.payloadSchema);
+    if (RpcSchema_exports.isStreamSchema(rpc.successSchema)) {
+      Schema_exports.toCodecJson(rpc.successSchema.success);
+    }
+    Schema_exports.toCodecJson(Rpc_exports.exitSchema(rpc));
+  }
+}
+var handlers = Layer_exports.mergeAll(
   QueueRpcHandlers.pipe(Layer_exports.provide(QueueService.layer())),
   LyricsRpcHandlers.pipe(
     Layer_exports.provide(LyricsService.layer),
-    Layer_exports.provide(layerLyricsHostBridge)
-  )
-);
+    Layer_exports.provide(layerLyricsStorageHostBridge)
+  ),
+  // The production native hosts use core-owned storage. Its rows are erased
+  // by layerPhase2Handlers before the next account is admitted.
+  layerPhase2Handlers({ eraseAccountData: () => Effect_exports.void })
+).pipe(Layer_exports.provide(layerCoreHostBridge));
 Effect_exports.runFork(
   Effect_exports.scoped(
     RpcServer_exports.make(contract.core, { disableFatalDefects: true }).pipe(

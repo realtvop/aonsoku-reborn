@@ -1,8 +1,12 @@
 import { layerDuplexProtocol } from "@aonsoku/core-protocol";
 import { Effect, Layer, Schema } from "effect";
-import { RpcServer } from "effect/rpc";
+import { Rpc, RpcSchema, RpcServer } from "effect/rpc";
 import { contract } from "./contract.ts";
-import { layerLyricsHostBridge } from "./lyrics/host.ts";
+import { CoordinationError } from "./coordination/models.ts";
+import { HostError, layerCoreHostBridge } from "./host/index.ts";
+import { layerPhase2Handlers } from "./library/contract.ts";
+import { LibraryError } from "./library/models.ts";
+import { layerLyricsStorageHostBridge } from "./lyrics/host.ts";
 import { LyricsService } from "./lyrics/lyrics-service.ts";
 import { LyricsError } from "./lyrics/models.ts";
 import { LyricsRpcHandlers } from "./lyrics/rpcs.ts";
@@ -11,17 +15,41 @@ import { QueueService } from "./queue/queue-service.ts";
 import { QueueRpcHandlers } from "./queue/rpcs.ts";
 import { createQuickJsFrameTransport } from "./quickjs-transport.ts";
 
+import { SessionError } from "./session/models.ts";
+import { SubsonicError } from "./subsonic/models.ts";
+
 // Derive tagged domain errors before Effect builds Exit codecs on RPC fibers.
 Schema.toCodecJson(QueueError);
 Schema.toCodecJson(LyricsError);
+Schema.toCodecJson(HostError);
+Schema.toCodecJson(SessionError);
+Schema.toCodecJson(SubsonicError);
+Schema.toCodecJson(LibraryError);
+Schema.toCodecJson(CoordinationError);
 
-const handlers = Layer.merge(
+// Deep models can exceed QuickJS's stack limit when first derived inside
+// the protocol fiber. Warm both directions' codecs at module evaluation.
+for (const group of [contract.core, contract.host]) {
+  for (const rpc of group.requests.values()) {
+    if (!Rpc.isRpc(rpc)) continue;
+    Schema.toCodecJson(rpc.payloadSchema);
+    if (RpcSchema.isStreamSchema(rpc.successSchema)) {
+      Schema.toCodecJson(rpc.successSchema.success);
+    }
+    Schema.toCodecJson(Rpc.exitSchema(rpc));
+  }
+}
+
+const handlers = Layer.mergeAll(
   QueueRpcHandlers.pipe(Layer.provide(QueueService.layer())),
   LyricsRpcHandlers.pipe(
     Layer.provide(LyricsService.layer),
-    Layer.provide(layerLyricsHostBridge),
+    Layer.provide(layerLyricsStorageHostBridge),
   ),
-);
+  // The production native hosts use core-owned storage. Its rows are erased
+  // by layerPhase2Handlers before the next account is admitted.
+  layerPhase2Handlers({ eraseAccountData: () => Effect.void }),
+).pipe(Layer.provide(layerCoreHostBridge));
 
 Effect.runFork(
   Effect.scoped(
