@@ -258,8 +258,13 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   Search. A pushed page uses that slot for a temporary title tab with the
   existing stack. A link, `dismiss()`, `navigate(to:)` or a tap on the stack's
   own tab moves the stack between the two tabs before SwiftUI pushes or pops
-  (`Router.tabPathObserver`), so the bar changes along with the page; pops
-  the stack makes itself, as the swipe back, switch once they are done.
+  (`Router.tabPathObserver`), so the bar changes along with the page. So do
+  the Back button, its menu and keys, which SwiftUI reports to the router
+  only once their pop is done: a `UINavigationController` pop hook
+  (`NavigationPops`) moves the stack just before it pops, unless a gesture
+  drives the pop. A swipe back retitles the tab once the finger lets the page
+  go and moves the stack to its root's tab once it is done, since moving it
+  earlier would cancel the gesture.
   The open sidebar starts with Search and Home, followed by Library categories
   and Playlists, including Create Playlist, playlist context menus and swipe
   actions for owned playlists. It hides the Library overview row. The sidebar's

@@ -48,7 +48,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, UITabBarControllerDelegate, UITabBarController.Sidebar.Delegate,
-        TabPathObserver {
+        TabPathObserver, NavigationPopObserving {
         private var configuration: PadTabBarController
         private var tabs: [AppTab: UITab] = [:]
         private typealias TabHost = (container: UIViewController, content: UIViewController)
@@ -91,6 +91,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private var pendingCurrentPageRestoreTask: Task<Void, Never>?
         private var isForcingCurrentPageRestore = false
         private var isSynchronizing = false
+        /// A pop the stack made itself, as with its Back button, which the
+        /// router learns of only once it is done: where the stack went back to.
+        private var stackPop: StackPop?
         private var sidebarTitleBand: ClosedRange<CGFloat>?
         private weak var observedNavigationBar: UINavigationBar?
         private var navigationBarObservations: [NSKeyValueObservation] = []
@@ -111,6 +114,13 @@ struct PadTabBarController: UIViewControllerRepresentable {
 
         private struct WeakControllerBox {
             weak var controller: UIViewController?
+        }
+
+        private struct StackPop {
+            weak var navigation: UINavigationController?
+            let tab: AppTab
+            /// The pages left above the stack's root.
+            let depth: Int
         }
 
         private var t: Localizer { configuration.app.localizer }
@@ -151,6 +161,10 @@ struct PadTabBarController: UIViewControllerRepresentable {
             }
             self.configuration = configuration
             if router.tabPathObserver !== self { router.tabPathObserver = self }
+            if NavigationPops.observer !== self {
+                NavigationPops.observer = self
+                NavigationPops.installIfNeeded()
+            }
             isSynchronizing = true
             defer { isSynchronizing = false }
 
@@ -184,7 +198,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
             updateAccessory(in: controller)
             updateHomeChrome(in: controller)
             synchronizeSelection(
-                in: controller, from: configuration.selectedTab, currentPageTitle: configuration.currentPageTitle
+                in: controller, from: configuration.selectedTab,
+                currentPageTitle: currentPageTitle(for: configuration.selectedTab)
             )
             updateLibraryToolbar(in: controller)
             publishSidebarStateAfterUpdate(in: controller)
@@ -551,6 +566,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
         /// page moves the stack between containers while no transition runs,
         /// and the top bar changes along with the transition, not after it.
         func tabPathDidChange(_ tab: AppTab, to path: [AppRoute]) {
+            // The router knows again where the stack goes.
+            if stackPop?.tab == tab { stackPop = nil }
             guard let controller, !isSynchronizing, tab == router.selectedTab, tab == configuration.selectedTab,
                   !isCompact(in: controller), !isSidebarShown(in: controller),
                   visibleSelection(tab, in: controller) == tab,
@@ -572,6 +589,27 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private func pageTitle(for route: AppRoute) -> String {
             configuration.padChrome.pageTitle(for: route)
                 ?? route.padPageTitle(t, playlists: configuration.playlists)
+        }
+
+        /// The title tab's title for the page `depth` pages above the root of
+        /// a stack that shows `path`; none for the root itself.
+        private func pageTitle(atDepth depth: Int, in path: [AppRoute]) -> String? {
+            depth > 0 && depth <= path.count ? pageTitle(for: path[depth - 1]) : nil
+        }
+
+        /// The title tab's title: the router's page, or the page the stack went
+        /// back to while the router has yet to learn of a pop it made itself.
+        private func currentPageTitle(for selection: AppTab) -> String? {
+            guard let pop = stackPop else { return configuration.currentPageTitle }
+            let path = router.path(for: pop.tab)
+            guard pop.tab == selection, pop.depth < path.count, let nav = pop.navigation,
+                  nav === navigationController(in: hosts[pop.tab]?.content),
+                  nav.viewControllers.count == pop.depth + 1
+            else {
+                stackPop = nil
+                return configuration.currentPageTitle
+            }
+            return pageTitle(atDepth: pop.depth, in: path)
         }
 
         private func synchronizeSelection(
@@ -676,6 +714,106 @@ struct PadTabBarController: UIViewControllerRepresentable {
             isForcingCurrentPageRestore = true
             defer { isForcingCurrentPageRestore = false }
             synchronizeFromUIKit(in: controller, animatedHomeChrome: false)
+        }
+
+        // MARK: Pops the stack makes itself
+
+        /// The tab whose stack `nav` is, while that stack shows with the top bar.
+        private func topBarTab(of nav: UINavigationController, in controller: UITabBarController) -> AppTab? {
+            let tab = router.selectedTab
+            guard tab == configuration.selectedTab, !isCompact(in: controller), !isSidebarShown(in: controller),
+                  visibleSelection(tab, in: controller) == tab,
+                  navigationController(in: hosts[tab]?.content) === nav
+            else { return nil }
+            return tab
+        }
+
+        /// The Back button, its menu or a key is about to pop the stack, which
+        /// SwiftUI reports to the router only once the pop is done. Switching
+        /// tabs now moves the stack while no transition runs, as
+        /// `tabPathDidChange` does for the router's own pops.
+        func navigationController(_ nav: UINavigationController, willPopTo index: Int) {
+            guard let controller, !isSynchronizing, let tab = topBarTab(of: nav, in: controller),
+                  nav.transitionCoordinator == nil,
+                  // A pop the router asked for has already moved the stack.
+                  nav.viewControllers.count == router.path(for: tab).count + 1,
+                  !gestureMovesPage(in: nav)
+            else { return }
+            let path = router.path(for: tab)
+            let depth = min(max(index, 0), path.count)
+            stackPop = StackPop(navigation: nav, tab: tab, depth: depth)
+            isSynchronizing = true
+            isForcingCurrentPageRestore = true
+            defer {
+                isForcingCurrentPageRestore = false
+                isSynchronizing = false
+            }
+            synchronizeSelection(in: controller, from: tab, currentPageTitle: pageTitle(atDepth: depth, in: path))
+        }
+
+        func navigationControllerDidStartPop(_ nav: UINavigationController) {
+            guard let controller else { return }
+            if let pop = stackPop, pop.navigation === nav {
+                if nav.viewControllers.count != pop.depth + 1 {
+                    // The stack stayed where it was after all.
+                    stackPop = nil
+                    scheduleSynchronize(in: controller)
+                } else if let coordinator = nav.transitionCoordinator {
+                    // A pop that is cancelled shows where the stack stays.
+                    coordinator.animate(alongsideTransition: nil) { [weak self, weak nav, weak controller] context in
+                        guard context.isCancelled, let self, let controller else { return }
+                        if stackPop?.navigation === nav { stackPop = nil }
+                        scheduleSynchronize(in: controller)
+                    }
+                }
+            }
+            guard let tab = topBarTab(of: nav, in: controller), currentPageHost == tab,
+                  let coordinator = nav.transitionCoordinator, coordinator.isInteractive
+            else { return }
+            // A swipe back retitles the title tab once the finger lets the page go.
+            let depth = nav.viewControllers.count - 1
+            coordinator.notifyWhenInteractionChanges { [weak self, weak nav, weak controller] context in
+                guard !context.isCancelled, let self, let nav, let controller else { return }
+                swipeBackWillFinish(in: nav, at: depth, controller: controller)
+            }
+        }
+
+        /// A swipe back passed the point where it finishes: the title tab shows
+        /// the page it goes back to. Going back to the root still moves the
+        /// stack once the pop is done, since moving it now would cut it short.
+        private func swipeBackWillFinish(in nav: UINavigationController, at depth: Int, controller: UITabBarController) {
+            guard depth > 0, !isSynchronizing, let tab = topBarTab(of: nav, in: controller), currentPageHost == tab,
+                  nav.viewControllers.count == depth + 1
+            else { return }
+            let path = router.path(for: tab)
+            // The router already knows.
+            guard depth < path.count else { return }
+            stackPop = StackPop(navigation: nav, tab: tab, depth: depth)
+            isSynchronizing = true
+            defer { isSynchronizing = false }
+            synchronizeSelection(in: controller, from: tab, currentPageTitle: pageTitle(atDepth: depth, in: path))
+        }
+
+        /// Whether a gesture drives the pop, as the swipe back or the zoom back
+        /// into the artwork does, rather than the Back button, a key or
+        /// VoiceOver. Moving the stack would cancel the gesture's touches.
+        private func gestureMovesPage(in nav: UINavigationController) -> Bool {
+            func isActive(_ recognizer: UIGestureRecognizer) -> Bool {
+                !(recognizer is UIHoverGestureRecognizer)
+                    && (recognizer.state == .began || recognizer.state == .changed)
+            }
+            func hasActive(_ view: UIView) -> Bool {
+                view.gestureRecognizers?.contains(where: isActive) == true || view.subviews.contains(where: hasActive)
+            }
+            let popGestures = [nav.interactivePopGestureRecognizer, nav.interactiveContentPopGestureRecognizer]
+            if popGestures.contains(where: { $0.map(isActive) == true }) { return true }
+            guard let view = nav.viewIfLoaded else { return false }
+            var ancestor = view.superview
+            while let current = ancestor {
+                if current.gestureRecognizers?.contains(where: isActive) == true { return true }
+                ancestor = current.superview
+            }
+            return hasActive(view)
         }
 
         private func publishSidebarStateAfterUpdate(in controller: UITabBarController) {
@@ -977,7 +1115,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             let selection = router.selectedTab
             updateAccessory(in: controller)
             updateHomeChrome(in: controller, animated: animatedHomeChrome)
-            synchronizeSelection(in: controller, from: selection, currentPageTitle: configuration.currentPageTitle)
+            synchronizeSelection(in: controller, from: selection, currentPageTitle: currentPageTitle(for: selection))
             publishSidebarState(in: controller)
             updateLibraryToolbar(in: controller)
             // MainTabView transfers the path when entering compact width.
@@ -1003,7 +1141,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 // collapsing floating tab bar, avoiding mid-transition clipping.
                 isSynchronizing = true
                 synchronizeSelection(
-                    in: tabBarController, from: router.selectedTab, currentPageTitle: configuration.currentPageTitle
+                    in: tabBarController, from: router.selectedTab,
+                    currentPageTitle: currentPageTitle(for: router.selectedTab)
                 )
                 isSynchronizing = false
             }
@@ -1493,5 +1632,80 @@ extension UITabBarController {
         guard !padSidebarFloatsOverContent, let guideFrame else { return fullColumn }
         let column = view.convert(guideFrame, to: window).intersection(fullColumn)
         return column.isEmpty ? fullColumn : column
+    }
+}
+
+/// Hears of the pops a navigation stack starts, before and as they begin.
+/// SwiftUI tells the router of a pop the stack makes itself, as with its
+/// Back button or the swipe back, only once the pop is done.
+@MainActor
+private protocol NavigationPopObserving: AnyObject {
+    /// The stack is about to go back to its page at `index`, 0 being the root.
+    func navigationController(_ navigationController: UINavigationController, willPopTo index: Int)
+    /// The stack started a pop, with a transition coordinator if it animates.
+    func navigationControllerDidStartPop(_ navigationController: UINavigationController)
+}
+
+@MainActor
+private enum NavigationPops {
+    static weak var observer: (any NavigationPopObserving)?
+    private static var isInstalled = false
+
+    static func installIfNeeded() {
+        guard !isInstalled else { return }
+        isInstalled = true
+        exchange(
+            #selector(UINavigationController.popViewController(animated:)),
+            #selector(UINavigationController.aonsoku_popViewController(animated:))
+        )
+        exchange(
+            #selector(UINavigationController.popToViewController(_:animated:)),
+            #selector(UINavigationController.aonsoku_popToViewController(_:animated:))
+        )
+    }
+
+    private static func exchange(_ original: Selector, _ replacement: Selector) {
+        let type: AnyClass = UINavigationController.self
+        guard let originalMethod = class_getInstanceMethod(type, original),
+              let replacementMethod = class_getInstanceMethod(type, replacement)
+        else { return }
+        if class_addMethod(
+            type, original, method_getImplementation(replacementMethod), method_getTypeEncoding(replacementMethod)
+        ) {
+            class_replaceMethod(
+                type, replacement, method_getImplementation(originalMethod), method_getTypeEncoding(originalMethod)
+            )
+        } else {
+            method_exchangeImplementations(originalMethod, replacementMethod)
+        }
+    }
+}
+
+extension UINavigationController {
+    /// Exchanged with `popViewController(animated:)`, so calling it runs the
+    /// original. The Back button, keys and the swipe back pop this way.
+    @objc fileprivate dynamic func aonsoku_popViewController(animated: Bool) -> UIViewController? {
+        let observer = NavigationPops.observer
+        if viewControllers.count > 1 {
+            observer?.navigationController(self, willPopTo: viewControllers.count - 2)
+        }
+        let popped = aonsoku_popViewController(animated: animated)
+        observer?.navigationControllerDidStartPop(self)
+        return popped
+    }
+
+    /// Exchanged with `popToViewController(_:animated:)`, which the Back
+    /// button's menu uses.
+    @objc fileprivate dynamic func aonsoku_popToViewController(
+        _ viewController: UIViewController, animated: Bool
+    ) -> [UIViewController]? {
+        let observer = NavigationPops.observer
+        if let index = viewControllers.firstIndex(where: { $0 === viewController }),
+           index < viewControllers.count - 1 {
+            observer?.navigationController(self, willPopTo: index)
+        }
+        let popped = aonsoku_popToViewController(viewController, animated: animated)
+        observer?.navigationControllerDidStartPop(self)
+        return popped
     }
 }
