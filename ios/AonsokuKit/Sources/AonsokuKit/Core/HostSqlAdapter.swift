@@ -8,6 +8,36 @@ public struct HostSqlAdapter: Sendable {
 
     public init(writer: any DatabaseWriter) { self.writer = writer }
 
+    private static let legacyTables = ["album", "artist", "song", "playlist", "playlistDetail", "genre", "syncState", "preferences"]
+    private static let stagedImport = "apple_core_legacy_import"
+    private static let migrationMarker = "migration.native-library.v1"
+
+    /// Stages the native library in the core database before its first
+    /// account is restored. The core imports these tables on its first SQL
+    /// operation and the migration transaction drops the staged copies.
+    func stageLegacyLibrary(at path: String) async throws {
+        guard writer.path != path else { return }
+        try await writer.writeWithoutTransaction { db in
+            guard try !db.tableExists("kv_snapshots"), try !db.tableExists(Self.stagedImport) else { return }
+            try db.execute(sql: "ATTACH DATABASE ? AS legacy_library", arguments: [path])
+            defer { try? db.execute(sql: "DETACH DATABASE legacy_library") }
+            try db.inTransaction {
+                for table in Self.legacyTables where try db.tableExists(table, in: "legacy_library") {
+                    if table == "preferences" {
+                        try db.execute(sql: """
+                            CREATE TABLE main.preferences AS
+                            SELECT key, value, updatedAt FROM legacy_library.preferences WHERE key = 'home.snapshot.v1'
+                            """)
+                    } else {
+                        try db.execute(sql: "CREATE TABLE main.\(table) AS SELECT * FROM legacy_library.\(table)")
+                    }
+                }
+                try db.execute(sql: "CREATE TABLE \(Self.stagedImport) (ready INTEGER)")
+                return .commit
+            }
+        }
+    }
+
     public func sqlExecute(_ payload: SqlStatement) async throws -> SqlExecuteResult {
         do { return try await writer.write { try Self.execute(payload, in: $0) } }
         catch { throw HostSqlExecuteError.hostError(kind: CoreHostFailure.kind(for: error)) }
@@ -45,7 +75,17 @@ public struct HostSqlAdapter: Sendable {
         do {
             return try await writer.write { db in
                 try payload.statements.forEach { try Self.validate($0.sql) }
-                return try payload.statements.map { try Self.execute($0, in: db) }
+                let result = try payload.statements.map { try Self.execute($0, in: db) }
+                if payload.statements.contains(where: {
+                    $0.sql.hasPrefix("INSERT OR IGNORE INTO kv_snapshots")
+                        && $0.params.first == .text(value: Self.migrationMarker)
+                }), try db.tableExists(Self.stagedImport) {
+                    for table in Self.legacyTables {
+                        try db.execute(sql: "DROP TABLE IF EXISTS \(table)")
+                    }
+                    try db.execute(sql: "DROP TABLE \(Self.stagedImport)")
+                }
+                return result
             }
         } catch {
             throw HostSqlTransactionError.hostError(kind: CoreHostFailure.kind(for: error))

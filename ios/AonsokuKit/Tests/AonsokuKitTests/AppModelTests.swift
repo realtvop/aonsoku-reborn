@@ -735,7 +735,8 @@ final class AppModelFixture {
         reconnectsOnNetworkPathChange: Bool? = nil,
         lifecycle: AppLifecycleService? = nil,
         isolateStorage: Bool = false,
-        desktopApp: DesktopAppDataReader? = nil
+        desktopApp: DesktopAppDataReader? = nil,
+        makeBridge: (@Sendable () throws -> CoreRuntimeBridge)? = nil
     ) throws {
         self.desktopApp = desktopApp
         self.powerEvents = powerEvents ?? PlatformPower.makeSource()
@@ -792,7 +793,8 @@ final class AppModelFixture {
             ),
             preferences: preferences,
             coordination: coordination,
-            lifecycleFactory: { lifecycle ?? AppLifecycleService(audio: $0) }
+            lifecycleFactory: { lifecycle ?? AppLifecycleService(audio: $0) },
+            makeBridge: makeBridge
         )
         api = FakeSubsonicAPI()
         api.starredHandler = { SearchResults() }
