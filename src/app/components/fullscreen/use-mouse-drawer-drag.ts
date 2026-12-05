@@ -6,6 +6,7 @@ import {
   useRef,
 } from "react";
 import { closeFullscreenPlayerWithHistory } from "@/routes/fullscreenRouter";
+import { pullPlayer, settlePlayer } from "./pull-to-dismiss";
 
 const MOUSE_DRAG_START_THRESHOLD_PX = 2;
 const MOUSE_DRAG_CLOSE_DISTANCE_PX = 48;
@@ -109,6 +110,7 @@ export function useFullscreenMouseDrawerDrag({
       drawer.style.transition =
         getDrawerMouseReleaseTransition(closeAnimationMs);
       drawer.style.transform = "translate3d(0, 0, 0)";
+      settlePlayer(drawer, closeAnimationMs);
       clearDrawerStylesLater(drawer, closeAnimationMs);
     },
     [clearDrawerStylesLater, closeAnimationMs],
@@ -203,6 +205,7 @@ export function useFullscreenMouseDrawerDrag({
       dragState.lastY = event.clientY;
       dragState.drawer.style.transition = "none";
       dragState.drawer.style.transform = `translate3d(0, ${translateY}px, 0)`;
+      pullPlayer(dragState.drawer, translateY);
 
       event.preventDefault();
       event.stopPropagation();

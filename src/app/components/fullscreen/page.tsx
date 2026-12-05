@@ -32,6 +32,12 @@ import { FullscreenAmbientAtmosphere } from "./ambient-atmosphere";
 import { useArtworkFlight } from "./artwork-flight";
 import { FullscreenDragHandler } from "./drag-handler";
 import { FullscreenContent } from "./fullscreen-content";
+import {
+  getDismissThreshold,
+  pullPlayer,
+  restorePlayer,
+  settlePlayer,
+} from "./pull-to-dismiss";
 import { useFullscreenMouseDrawerDrag } from "./use-mouse-drawer-drag";
 
 interface FullscreenModeProps {
@@ -128,6 +134,10 @@ export default function FullscreenMode({
 
   const handleDrag = useCallback(
     (_: React.PointerEvent<HTMLDivElement>, percentageDragged: number) => {
+      // vaul counts the pull in shares of the drawer's height.
+      const drawer = drawerContentRef.current;
+      if (drawer) pullPlayer(drawer, percentageDragged * drawer.offsetHeight);
+
       const atTop = percentageDragged >= 1;
       if (atTopRef.current !== atTop) {
         atTopRef.current = atTop;
@@ -139,6 +149,11 @@ export default function FullscreenMode({
 
   const handleRelease = useCallback(
     (_: React.PointerEvent<HTMLDivElement>, isOpen: boolean) => {
+      // A pull that falls short goes back up square and opaque; one that
+      // closes the player keeps its shape on the way down.
+      const drawer = drawerContentRef.current;
+      if (isOpen && drawer) settlePlayer(drawer, DRAWER_CLOSE_ANIMATION_MS);
+
       // When closing, reset theme color immediately
       if (!isOpen && atTopRef.current !== false) {
         atTopRef.current = false;
@@ -150,6 +165,12 @@ export default function FullscreenMode({
     },
     [applyThemeColor],
   );
+
+  // A player that opens again starts square and opaque.
+  useEffect(() => {
+    const drawer = drawerContentRef.current;
+    if (open && drawer) restorePlayer(drawer);
+  }, [open]);
 
   // Only apply blended theme color when the drawer's top edge is at the page top
   useEffect(() => {
@@ -290,6 +311,8 @@ export default function FullscreenMode({
       shouldScaleBackground={false}
       dismissible={!devicePanelOpen}
       handleOnly={false}
+      // A pull of 100 points closes the player, as on iOS.
+      closeThreshold={getDismissThreshold()}
       disablePreventScroll={true}
       modal={false}
       open={open}
