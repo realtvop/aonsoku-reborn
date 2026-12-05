@@ -16,6 +16,7 @@ import { describe, expect, it } from "vitest";
 import { validateContract } from "../../../rpc-codegen/src/index.ts";
 import {
   HostCoreRpcs,
+  HostPhase2Rpcs,
   HostError,
   HostHttp,
   type HostHttpResponse,
@@ -1002,7 +1003,7 @@ describe("Phase 2 library contract", () => {
 
     const mock = server();
     const sql = sqliteHost(db);
-    const hostHandlers = HostCoreRpcs.toLayer({
+    const hostHandlers = HostPhase2Rpcs.toLayer({
       "Host.httpRequest": mock.http.httpRequest,
       "Host.downloadToFile": mock.http.downloadToFile,
       "Host.wsConnect": () => Stream.empty,
@@ -1026,7 +1027,7 @@ describe("Phase 2 library contract", () => {
           const host = yield* Layer.build(
             layerDuplexProtocol(transport("host", "core"), "host"),
           );
-          yield* RpcServer.make(HostCoreRpcs).pipe(
+          yield* RpcServer.make(HostPhase2Rpcs).pipe(
             Effect.provide(hostHandlers),
             Effect.provideService(
               RpcServer.Protocol,
