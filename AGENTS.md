@@ -1911,6 +1911,54 @@ switch enabled. Favorite Songs has a localized queue source name and a null
 source ID. Remote playback sends `play_at_index` with track IDs, and Handoff
 includes the actual context queue.
 
+### Web layout after iPad
+
+Web and Electron follow the native iPad layout where the platforms allow it
+(there is no Liquid Glass on the web).
+
+- The search page is `/search` (`ROUTES.SEARCH`, `src/app/pages/search.tsx`),
+  a phone's Search tab and the first row of the desktop sidebar, above Home.
+  With no query it browses genres (`BrowseGenres`; `GenreTile` takes its hue
+  from the name through `genreHue`). Results list artists first.
+- The Library categories come from `src/app/layout/sidebar-items.ts`
+  (`libraryItems`, `arrangeLibraryCategories`, `useLibraryCategories`), shared
+  by the sidebar, the mini sidebar, the phone Library page and the command
+  menu's pages. `app.store` keeps `libraryOrder` and `hiddenLibraryCategories`
+  (Radios keeps `hideRadiosSection`). The sidebar's Edit mode
+  (`src/app/components/sidebar/library-section.tsx`, opened from the Edit
+  button shown on hover or the Library header's context menu) reorders and
+  hides them. Sidebar playlists show their covers.
+- The open sidebar ends with `SidebarAccountBar`
+  (`src/app/components/header/user-dropdown.tsx`); the header shows the
+  account only while the sidebar is collapsed. `AccountDialogs`, mounted once
+  by the base layout, owns the shortcuts and About dialogs and their hotkeys,
+  which every account menu opens through `ui.store`'s `accountDialogs`.
+- Album pages switch between tiles and rows (`albumsPageViewType`,
+  `AlbumListRow`), and so do the playlists (`playlistsPageViewType`, null
+  until the user picks: tiles on a wide page, rows on a phone). The mobile
+  songs and albums pages put Play and Shuffle capsules above the list
+  (`LibraryPlaybackRow`), which queue at most `LIST_QUEUE_LIMIT` (500) songs
+  (`src/utils/list-playback.ts`).
+- From `md` up the player bar floats over the pages, centered in the content
+  column between the sidebar and an open right panel, after
+  `PadPlayerBarLayout`: 68px high, 12px above the window's bottom (4px above
+  the safe area), 64% of the column from 600 to 900px wide, or 85% from 660 to
+  900px while the full sidebar is open (`.w-player-bar`,
+  `.w-player-bar-docked` in `src/index.css`), at least 16px from each side.
+  Its order is the iPad's: transport, the song (48px artwork, title, artists
+  and the progress below them), then the actions. Container queries on
+  `.player-bar` leave out Favorite below 660px and the mini player button and
+  the progress's times below 760px. Devices stays, because its panel opens
+  from the button, and the volume is always a popover, with a mute button
+  beside its slider. `--player-height` (96px) remains the room pages keep
+  below their content; the sidebars and the right panel reach the bottom of
+  the window.
+- Toasts show one at a time with the iOS spring (`toast-container.tsx`),
+  tiles shrink to 0.97 while pressed, shelf tiles are sized so that the next
+  one peeks (`src/app/components/home/shelf.ts`), and detail header bands keep
+  the iOS color range (`src/utils/getAverageColor.ts`) behind 200px covers on
+  phones and 220px ones on wider windows.
+
 ### Web fullscreen artwork
 
 Fullscreen ImmersiveArtwork renders optional leased silent video with mirrored content-region edges, feathering and root-level CSS atmosphere. Hosts may install `window.aonsokuDynamicCover` using src/native/artwork/types.ts. No native producer is included: absent/unsupported providers preserve static artwork and hide the opt-in setting. Demand and acquire are separate; release leases through their granting provider, including when disposed or superseded. Pause hidden/background/Reduced Motion content. Run the dynamic-cover unit tests, fullscreen Cypress components and `pnpm run build`. This does not embed Web UI into the native iOS app.
