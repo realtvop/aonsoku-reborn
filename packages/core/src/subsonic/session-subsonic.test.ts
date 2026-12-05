@@ -19,7 +19,6 @@ import { RpcClient, RpcServer } from "effect/rpc";
 import { describe, expect, it } from "vitest";
 import { validateContract } from "../../../rpc-codegen/src/index.ts";
 import {
-  HostCoreRpcs,
   HostPhase2Rpcs,
   HostError,
   HostHttp,
@@ -555,7 +554,7 @@ describe("Subsonic authentication and contract", () => {
 
   it("validates all three RPC groups with the native code generator", () => {
     const validated = validateContract(
-      { core: SessionRpcs.merge(SubsonicRpcs), host: HostCoreRpcs },
+      { core: SessionRpcs.merge(SubsonicRpcs), host: HostPhase2Rpcs },
       "Phase2",
       true,
     );

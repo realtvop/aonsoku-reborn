@@ -28,9 +28,9 @@ function installRuntimeShim() {
         timers.set(id2, () => callback4(...args2));
         try {
           setTimer2(id2, Number.isFinite(delay3) ? Math.max(0, delay3) : 0);
-        } catch (error4) {
+        } catch (error6) {
           timers.delete(id2);
-          throw error4;
+          throw error6;
         }
         return id2;
       },
@@ -1139,9 +1139,9 @@ var pickInternalCall = () => {
   const limit = getStackTraceLimit();
   if (limit === 0) return forced[InternalTypeId];
   setStackTraceLimit(2);
-  const error4 = standard[InternalTypeId](() => new Error());
+  const error6 = standard[InternalTypeId](() => new Error());
   setStackTraceLimit(limit);
-  return error4.stack?.includes(InternalTypeId) === true ? standard[InternalTypeId] : forced[InternalTypeId];
+  return error6.stack?.includes(InternalTypeId) === true ? standard[InternalTypeId] : forced[InternalTypeId];
 };
 var internalCall = /* @__PURE__ */ pickInternalCall();
 
@@ -1274,9 +1274,9 @@ var ReasonBase = class {
 };
 var constEmptyAnnotations = /* @__PURE__ */ new Map();
 var Fail = class extends ReasonBase {
-  constructor(error4, annotations2 = constEmptyAnnotations) {
-    super("Fail", annotations2, error4);
-    this.error = error4;
+  constructor(error6, annotations2 = constEmptyAnnotations) {
+    super("Fail", annotations2, error6);
+    this.error = error6;
   }
   toString() {
     return `Fail(${format(this.error)})`;
@@ -1291,8 +1291,8 @@ var Fail = class extends ReasonBase {
     return isFailReason(that) && equals(this.error, that.error) && equals(this.annotations, that.annotations);
   }
   [symbol]() {
-    const error4 = hash(this.error);
-    return combine(combine(hash(this.annotations), error4), string(this._tag));
+    const error6 = hash(this.error);
+    return combine(combine(hash(this.annotations), error6), string(this._tag));
   }
 };
 var causeFromReasons = (reasons) => new CauseImpl(reasons);
@@ -1332,7 +1332,7 @@ var causeAddInterrupts = (self, interrupts) => {
   return reasons.length === self.reasons.length ? self : new CauseImpl(reasons);
 };
 var causeEmpty = /* @__PURE__ */ new CauseImpl([]);
-var causeFail = (error4) => new CauseImpl([new Fail(error4)]);
+var causeFail = (error6) => new CauseImpl([new Fail(error6)]);
 var Die = class extends ReasonBase {
   constructor(defect, annotations2 = constEmptyAnnotations) {
     super("Die", annotations2, defect);
@@ -2308,18 +2308,18 @@ var getReferenceUnsafe = (self, ref) => {
 var ServiceNotFoundErrorTypeId = "~effect/Context/ServiceNotFoundError";
 var isServiceNotFoundError = (u) => hasProperty(u, ServiceNotFoundErrorTypeId);
 var serviceNotFoundError = (service4) => {
-  const error4 = Object.assign(new Error(`Service not found${service4.key ? `: ${service4.key}` : ""}`), {
+  const error6 = Object.assign(new Error(`Service not found${service4.key ? `: ${service4.key}` : ""}`), {
     key: service4.key
   });
-  Object.defineProperty(error4, ServiceNotFoundErrorTypeId, {
+  Object.defineProperty(error6, ServiceNotFoundErrorTypeId, {
     value: ServiceNotFoundErrorTypeId
   });
-  if (error4.stack) {
-    const lines = error4.stack.split("\n");
+  if (error6.stack) {
+    const lines = error6.stack.split("\n");
     lines.splice(1, 3);
-    error4.stack = lines.join("\n");
+    error6.stack = lines.join("\n");
   }
-  return error4;
+  return error6;
 };
 var getOption = /* @__PURE__ */ dual(2, (self, service4) => {
   const value3 = lookup(self, service4.key);
@@ -3392,28 +3392,28 @@ var Scheduler = /* @__PURE__ */ shareDefaultValue(/* @__PURE__ */ Reference(Sche
   defaultValue: () => new MixedScheduler()
 }), getDefaultScheduler);
 var setMicrotask = (f) => {
-  let cancelled = false;
+  let cancelled3 = false;
   Promise.resolve().then(() => {
-    if (!cancelled) f();
+    if (!cancelled3) f();
   });
   return () => {
-    cancelled = true;
+    cancelled3 = true;
   };
 };
 var postTask = (scheduler, f) => {
-  let cancelled = false;
+  let cancelled3 = false;
   scheduler.postTask(() => {
-    if (cancelled) return;
+    if (cancelled3) return;
     try {
       f();
-    } catch (error4) {
+    } catch (error6) {
       setTimeout(() => {
-        throw error4;
+        throw error6;
       }, 0);
     }
   });
   return () => {
-    cancelled = true;
+    cancelled3 = true;
   };
 };
 var setTimer = typeof globalThis.setImmediate === "function" ? (f) => {
@@ -3925,12 +3925,12 @@ var causePrettyErrors = (self, options) => {
       const cause = new Error("The fiber was interrupted by:");
       cause.name = "InterruptCause";
       cause.stack = interruptCauseStack(cause, interrupts);
-      const error4 = new globalThis.Error("All fibers interrupted without error", {
+      const error6 = new globalThis.Error("All fibers interrupted without error", {
         cause
       });
-      error4.name = "InterruptError";
-      error4.stack = `${error4.name}: ${error4.message}`;
-      errors.push(causePrettyError(error4, interrupts[0].annotations, options));
+      error6.name = "InterruptError";
+      error6.stack = `${error6.name}: ${error6.message}`;
+      errors.push(causePrettyError(error6, interrupts[0].annotations, options));
     }
   } finally {
     if (prevStackLimit !== 0) setStackTraceLimit(prevStackLimit);
@@ -3939,37 +3939,37 @@ var causePrettyErrors = (self, options) => {
 };
 var causePrettyError = (original, annotations2, options, seen2 = /* @__PURE__ */ new Set()) => {
   const kind = typeof original;
-  let error4;
+  let error6;
   if (original && kind === "object") {
     seen2.add(original);
     const cause = original.cause;
-    error4 = new globalThis.Error(causePrettyMessage(original), {
+    error6 = new globalThis.Error(causePrettyMessage(original), {
       cause: cause !== void 0 && !seen2.has(cause) ? causePrettyError(cause, void 0, void 0, seen2) : void 0
     });
     if (typeof original.name === "string") {
-      error4.name = original.name;
+      error6.name = original.name;
     }
     if (typeof original.stack === "string") {
-      error4.stack = cleanErrorStack(original.stack, error4, annotations2);
+      error6.stack = cleanErrorStack(original.stack, error6, annotations2);
     } else {
-      const stack = `${error4.name}: ${error4.message}`;
-      error4.stack = annotations2 ? addStackAnnotations(stack, annotations2) : stack;
+      const stack = `${error6.name}: ${error6.message}`;
+      error6.stack = annotations2 ? addStackAnnotations(stack, annotations2) : stack;
     }
     if (options?.includeCauseInStack) {
-      error4.stack = renderPrettyError(error4);
+      error6.stack = renderPrettyError(error6);
     }
     for (const key5 of Object.keys(original)) {
-      if (!(key5 in error4)) {
+      if (!(key5 in error6)) {
         ;
-        error4[key5] = original[key5];
+        error6[key5] = original[key5];
       }
     }
   } else {
-    error4 = new globalThis.Error(!original ? `Unknown error: ${original}` : kind === "string" ? original : formatJson(original));
-    const stack = `${error4.name}: ${error4.message}`;
-    error4.stack = annotations2 ? addStackAnnotations(stack, annotations2) : stack;
+    error6 = new globalThis.Error(!original ? `Unknown error: ${original}` : kind === "string" ? original : formatJson(original));
+    const stack = `${error6.name}: ${error6.message}`;
+    error6.stack = annotations2 ? addStackAnnotations(stack, annotations2) : stack;
   }
-  return error4;
+  return error6;
 };
 var causePrettyMessage = (u) => {
   if (typeof u.message === "string") {
@@ -3983,8 +3983,8 @@ var causePrettyMessage = (u) => {
   return formatJson(u);
 };
 var locationRegExp = /\((.*)\)/g;
-var cleanErrorStack = (stack, error4, annotations2) => {
-  const message = `${error4.name}: ${error4.message}`;
+var cleanErrorStack = (stack, error6, annotations2) => {
+  const message = `${error6.name}: ${error6.message}`;
   const lines = (stack.startsWith(message) ? stack.slice(message.length) : stack).split("\n");
   const out = [message];
   for (let i = 1; i < lines.length; i++) {
@@ -4003,8 +4003,8 @@ ${currentStackTrace(frame)}`;
   }
   return stack;
 };
-var interruptCauseStack = (error4, interrupts) => {
-  const out = [`${error4.name}: ${error4.message}`];
+var interruptCauseStack = (error6, interrupts) => {
+  const out = [`${error6.name}: ${error6.message}`];
   for (const current of interrupts) {
     const fiberId3 = current.fiberId !== void 0 ? `#${current.fiberId}` : "unknown";
     const frame = current.annotations.get(InterruptorStackTrace.key);
@@ -4151,8 +4151,8 @@ var FiberImpl = class {
           entered = true;
           return this.evaluate(effect2);
         });
-      } catch (error4) {
-        if (entered) throw error4;
+      } catch (error6) {
+        if (entered) throw error6;
       } finally {
         asyncContext.emitDestroy();
       }
@@ -4236,12 +4236,12 @@ var FiberImpl = class {
             }
             return Yield;
           }
-        } catch (error4) {
+        } catch (error6) {
           if (!hasProperty(current, evaluate)) {
             this._stack.length = 0;
             return exitDie(`Fiber.runLoop: Not a valid effect: ${String(current)}`);
           }
-          current = exitDie(error4);
+          current = exitDie(error6);
         }
       }
     } finally {
@@ -4514,7 +4514,7 @@ var succeedNone = /* @__PURE__ */ succeed3(/* @__PURE__ */ none2());
 var transposeOption = (self) => isNone2(self) ? succeedNone : map4(self.value, some2);
 var failCauseSync = (evaluate2) => suspend(() => failCause(evaluate2()));
 var die = (defect) => exitDie(defect);
-var failSync = (error4) => suspend(() => fail3(error4()));
+var failSync = (error6) => suspend(() => fail3(error6()));
 var void_2 = /* @__PURE__ */ succeed3(void 0);
 var try_2 = (options) => {
   const evaluate2 = typeof options === "function" ? options : options.try;
@@ -4734,8 +4734,8 @@ var fromIteratorEagerUnsafe = (evaluate2) => {
         });
       }
     }
-  } catch (error4) {
-    return die(error4);
+  } catch (error6) {
+    return die(error6);
   }
 };
 var fromIteratorUnsafe = /* @__PURE__ */ (function() {
@@ -4799,9 +4799,9 @@ var continuationMarksStack = /* @__PURE__ */ (() => {
     }
   };
   setStackTraceLimit(1);
-  const error4 = /* @__PURE__ */ probe[marker]();
+  const error6 = /* @__PURE__ */ probe[marker]();
   setStackTraceLimit(limit);
-  return error4.stack?.includes("[as " + marker + "]") === true;
+  return error6.stack?.includes("[as " + marker + "]") === true;
 })();
 var mapCont = function(value3, fiber3) {
   const f = this.payload;
@@ -4931,9 +4931,9 @@ var mapBothEager = /* @__PURE__ */ dual(2, (self, options) => effectIsExit(self)
 var catchEager = /* @__PURE__ */ dual(2, (self, f) => {
   if (effectIsExit(self)) {
     if (self._tag === "Success") return self;
-    const error4 = findRecoverableError(self.cause);
-    if (isFailure2(error4)) return exitFailCause(error4.failure);
-    return f(error4.success);
+    const error6 = findRecoverableError(self.cause);
+    if (isFailure2(error6)) return exitFailCause(error6.failure);
+    return f(error6.success);
   }
   return catch_(self, f);
 });
@@ -4975,8 +4975,8 @@ var exitAsVoidAll = (exits) => {
 var exitGetSuccess = (self) => exitIsSuccess(self) ? some2(self.value) : none2();
 var exitGetCause = (self) => exitIsFailure(self) ? some2(self.cause) : none2();
 var exitFindErrorOption = (self) => {
-  const error4 = exitFindError(self);
-  return isFailure2(error4) ? none2() : some2(error4.success);
+  const error6 = exitFindError(self);
+  return isFailure2(error6) ? none2() : some2(error6.success);
 };
 var service = (service4) => service4;
 var serviceOption = (service4) => withFiber((fiber3) => succeed3(getOption(fiber3.context, service4)));
@@ -5074,7 +5074,7 @@ var catchCauseFilter = /* @__PURE__ */ dual(3, (self, filter11, f) => catchCause
 }));
 var catch_ = /* @__PURE__ */ dual(2, (self, f) => catchCauseFilter(self, findRecoverableError, (e) => f(e)));
 var catchNoSuchElement = (self) => matchEffect(self, {
-  onFailure: (error4) => isNoSuchElementError(error4) ? succeedNone : fail3(error4),
+  onFailure: (error6) => isNoSuchElementError(error6) ? succeedNone : fail3(error6),
   onSuccess: succeedSome
 });
 var catchDefect = /* @__PURE__ */ dual(2, (self, f) => catchCauseFilter(self, findDefect, f));
@@ -5090,21 +5090,21 @@ var tapCauseFilter = /* @__PURE__ */ dual(3, (self, filter11, f) => catchCauseUn
 var tapError = /* @__PURE__ */ dual(2, (self, f) => tapCauseFilter(self, findError, (e) => f(e)));
 var tapErrorTag = /* @__PURE__ */ dual(3, (self, k, f) => {
   const predicate = Array.isArray(k) ? (e) => hasProperty(e, "_tag") && k.includes(e._tag) : isTagged(k);
-  return tapError(self, (error4) => predicate(error4) ? f(error4) : void_2);
+  return tapError(self, (error6) => predicate(error6) ? f(error6) : void_2);
 });
 var tapDefect = /* @__PURE__ */ dual(2, (self, f) => tapCauseFilter(self, findDefect, (_) => f(_)));
 var catchIf = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self, predicate, f, orElse2) => catchCauseUnary(self, (cause) => {
-  const error4 = findRecoverableError(cause);
-  if (isFailure2(error4)) return failCause(error4.failure);
-  if (!predicate(error4.success)) {
-    return orElse2 ? orElse2(error4.success) : failCause(cause);
+  const error6 = findRecoverableError(cause);
+  if (isFailure2(error6)) return failCause(error6.failure);
+  if (!predicate(error6.success)) {
+    return orElse2 ? orElse2(error6.success) : failCause(cause);
   }
-  return f(error4.success);
+  return f(error6.success);
 }));
 var catchFilter = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self, filter11, f, orElse2) => catchCauseUnary(self, (cause) => {
-  const error4 = findRecoverableError(cause);
-  if (isFailure2(error4)) return failCause(error4.failure);
-  const result4 = filter11(error4.success);
+  const error6 = findRecoverableError(cause);
+  if (isFailure2(error6)) return failCause(error6.failure);
+  const result4 = filter11(error6.success);
   if (isFailure2(result4)) {
     return orElse2 ? orElse2(result4.failure) : failCause(cause);
   }
@@ -5149,7 +5149,7 @@ var mapBoth = /* @__PURE__ */ dual(2, (self, options) => matchCauseEffect(self, 
   onSuccess: (a) => sync(() => options.onSuccess(a))
 }));
 var orDie = (self) => catch_(self, die);
-var orElseSucceed = /* @__PURE__ */ dual(2, (self, f) => catch_(self, (error4) => sync(() => f(error4))));
+var orElseSucceed = /* @__PURE__ */ dual(2, (self, f) => catch_(self, (error6) => sync(() => f(error6))));
 var firstSuccessOf = (effects) => suspend(() => {
   const iterator = effects[Symbol.iterator]();
   let state = iterator.next();
@@ -5178,8 +5178,8 @@ var ignore = /* @__PURE__ */ dual((args2) => isEffect(args2[0]), (self, options)
   const logEffect = ignoreCauseLogger(options.log);
   return matchCauseEffect(self, {
     onFailure(cause) {
-      const error4 = findRecoverableError(cause);
-      return isFailure2(error4) ? failCause(error4.failure) : options.message === void 0 ? logEffect(cause) : logEffect(options.message, cause);
+      const error6 = findRecoverableError(cause);
+      return isFailure2(error6) ? failCause(error6.failure) : options.message === void 0 ? logEffect(cause) : logEffect(options.message, cause);
     },
     onSuccess: (_) => void_2
   });
@@ -5235,10 +5235,10 @@ var makeMatch = (op, onFailure) => {
   return MatchImpl2;
 };
 var MatchImpl = /* @__PURE__ */ makeMatch("Match", function(cause, fiber3) {
-  const error4 = findRecoverableError(cause);
-  if (isFailure2(error4)) return failCause(error4.failure);
+  const error6 = findRecoverableError(cause);
+  if (isFailure2(error6)) return failCause(error6.failure);
   const handlers2 = this.payload;
-  return fiber3.succeedWith(continuationMarksStack ? handlers2.onFailure(error4.success) : internalCall(() => handlers2.onFailure(error4.success)));
+  return fiber3.succeedWith(continuationMarksStack ? handlers2.onFailure(error6.success) : internalCall(() => handlers2.onFailure(error6.success)));
 });
 var MatchCauseImpl = /* @__PURE__ */ makeMatch("MatchCause", function(cause, fiber3) {
   const handlers2 = this.payload;
@@ -5247,8 +5247,8 @@ var MatchCauseImpl = /* @__PURE__ */ makeMatch("MatchCause", function(cause, fib
 var matchCause = /* @__PURE__ */ dual(2, (self, options) => new MatchCauseImpl(self, options));
 var matchEffect = /* @__PURE__ */ dual(2, (self, options) => matchCauseEffect(self, {
   onFailure: (cause) => {
-    const error4 = findRecoverableError(cause);
-    return isFailure2(error4) ? failCause(error4.failure) : options.onFailure(error4.success);
+    const error6 = findRecoverableError(cause);
+    return isFailure2(error6) ? failCause(error6.failure) : options.onFailure(error6.success);
   },
   onSuccess: options.onSuccess
 }));
@@ -5256,9 +5256,9 @@ var match4 = /* @__PURE__ */ dual(2, (self, options) => new MatchImpl(self, opti
 var matchEager = /* @__PURE__ */ dual(2, (self, options) => {
   if (effectIsExit(self)) {
     if (self._tag === "Success") return exitSucceed(options.onSuccess(self.value));
-    const error4 = findRecoverableError(self.cause);
-    if (isFailure2(error4)) return exitFailCause(error4.failure);
-    return exitSucceed(options.onFailure(error4.success));
+    const error6 = findRecoverableError(self.cause);
+    if (isFailure2(error6)) return exitFailCause(error6.failure);
+    return exitSucceed(options.onFailure(error6.success));
   }
   return match4(self, options);
 });
@@ -5811,8 +5811,8 @@ var iterateConcurrentImpl = (options) => {
     let resume;
     let terminal;
     let effect2;
-    const failDefect = (error4) => {
-      const defect = exitDie(error4);
+    const failDefect = (error6) => {
+      const defect = exitDie(error6);
       terminal = defect;
       done4 = true;
       return fibers && fibers.size > 0 ? flatMap3(uninterruptible(fiberInterruptAll(Array.from(fibers))), () => terminal ?? defect) : defect;
@@ -5834,8 +5834,8 @@ var iterateConcurrentImpl = (options) => {
             let result4;
             try {
               result4 = go();
-            } catch (error4) {
-              return cb(failDefect(error4));
+            } catch (error6) {
+              return cb(failDefect(error6));
             }
             if (result4) return cb(result4);
             return suspend(() => {
@@ -5877,8 +5877,8 @@ var iterateConcurrentImpl = (options) => {
               } else if (done4 && fibers.size === 0) {
                 resume(terminal ?? void_2);
               }
-            } catch (error4) {
-              resume(failDefect(error4));
+            } catch (error6) {
+              resume(failDefect(error6));
             }
           });
           if (fibers.size < concurrency) continue;
@@ -6728,7 +6728,7 @@ var empty3 = causeEmpty;
 var fail4 = causeFail;
 var die2 = causeDie;
 var interrupt2 = causeInterrupt;
-var makeFailReason = (error4) => new Fail(error4);
+var makeFailReason = (error6) => new Fail(error6);
 var makeDieReason = (defect) => new Die(defect);
 var makeInterruptReason2 = makeInterruptReason;
 var hasInterruptsOnly2 = hasInterruptsOnly;
@@ -7179,7 +7179,7 @@ var _await = (self) => callbackNoSignal((resume) => {
 var complete = /* @__PURE__ */ dual(2, (self, effect2) => suspend(() => self.effect ? succeed3(false) : into(effect2, self)));
 var completeWith = /* @__PURE__ */ dual(2, (self, effect2) => sync(() => doneUnsafe(self, effect2)));
 var done3 = completeWith;
-var fail6 = /* @__PURE__ */ dual(2, (self, error4) => done3(self, exitFail(error4)));
+var fail6 = /* @__PURE__ */ dual(2, (self, error6) => done3(self, exitFail(error6)));
 var failSync2 = /* @__PURE__ */ dual(2, (self, evaluate2) => suspend(() => fail6(self, evaluate2())));
 var failCause3 = /* @__PURE__ */ dual(2, (self, cause) => done3(self, exitFailCause(cause)));
 var failCauseSync2 = /* @__PURE__ */ dual(2, (self, evaluate2) => suspend(() => failCause3(self, evaluate2())));
@@ -7377,11 +7377,11 @@ var provide2 = /* @__PURE__ */ dual(2, (self, that) => provideWith(self, that, i
 var provideMerge = /* @__PURE__ */ dual(2, (self, that) => provideWith(self, that, (self2, that2) => merge(that2, self2)));
 var flatMap4 = /* @__PURE__ */ dual(2, (self, f) => fromBuild((memoMap, scope3) => flatMap3(self.build(memoMap, scope3), (context3) => f(context3).build(memoMap, scope3))));
 var tap3 = /* @__PURE__ */ dual(2, (self, f) => fromBuild((memoMap, scope3) => flatMap3(self.build(memoMap, scope3), (context3) => provide(as2(f(context3), context3), scope3))));
-var tapError2 = /* @__PURE__ */ dual(2, (self, f) => fromBuild((memoMap, scope3) => catch_(self.build(memoMap, scope3), (error4) => provide(andThen2(f(error4), fail3(error4)), scope3))));
+var tapError2 = /* @__PURE__ */ dual(2, (self, f) => fromBuild((memoMap, scope3) => catch_(self.build(memoMap, scope3), (error6) => provide(andThen2(f(error6), fail3(error6)), scope3))));
 var tapCause2 = /* @__PURE__ */ dual(2, (self, f) => fromBuild((memoMap, scope3) => catchCause(self.build(memoMap, scope3), (cause) => provide(andThen2(f(cause), failCause(cause)), scope3))));
 var orDie2 = (self) => fromBuildUnsafe((memoMap, scope3) => orDie(self.build(memoMap, scope3)));
 var catch_2 = /* @__PURE__ */ dual(2, (self, onError5) => fromBuildUnsafe((memoMap, scope3) => catch_(self.build(memoMap, scope3), (e) => onError5(e).build(memoMap, scope3))));
-var catchTag2 = /* @__PURE__ */ dual(3, (self, k, f) => fromBuildUnsafe((memoMap, scope3) => catchTag(self.build(memoMap, scope3), k, (error4) => f(error4).build(memoMap, scope3))));
+var catchTag2 = /* @__PURE__ */ dual(3, (self, k, f) => fromBuildUnsafe((memoMap, scope3) => catchTag(self.build(memoMap, scope3), k, (error6) => f(error6).build(memoMap, scope3))));
 var catchCause2 = /* @__PURE__ */ dual(2, (self, onError5) => fromBuildUnsafe((memoMap, scope3) => catchCause(self.build(memoMap, scope3), (cause) => onError5(cause).build(memoMap, scope3))));
 var updateService2 = /* @__PURE__ */ dual(3, (layer2, service4, f) => provide2(layer2, effect(service4, map4(service4, f))));
 var fresh = (self) => fromBuildUnsafe((_, scope3) => self.build(makeMemoMapUnsafe(), scope3));
@@ -7401,15 +7401,15 @@ var mockImpl = (service4, implementation) => succeed6(service4)(new Proxy({
     }
     const prevLimit = getStackTraceLimit();
     setStackTraceLimit(2);
-    const error4 = new Error(`${service4.key}: Unimplemented method "${prop.toString()}"`);
+    const error6 = new Error(`${service4.key}: Unimplemented method "${prop.toString()}"`);
     setStackTraceLimit(prevLimit);
-    error4.name = "UnimplementedError";
-    return makeUnimplemented(error4);
+    error6.name = "UnimplementedError";
+    return makeUnimplemented(error6);
   },
   has: constTrue
 }));
-var makeUnimplemented = (error4) => {
-  const dead = Object.assign(die(error4), {
+var makeUnimplemented = (error6) => {
+  const dead = Object.assign(die(error6), {
     [StreamTypeId]: StreamTypeId,
     channel: {
       [ChannelTypeId]: ChannelTypeId,
@@ -9002,14 +9002,14 @@ var repeatOrElse = /* @__PURE__ */ dual(3, (self, schedule4, orElse2) => flatMap
     onFailure: failCause,
     onDone: succeed3
   });
-  return catchCauseFilter(flatMap3(provideService(self, CurrentMetadata, meta), loop), findRecoverableError, (error4) => orElse2(error4, meta.attempt === 0 ? none2() : some2(meta)));
+  return catchCauseFilter(flatMap3(provideService(self, CurrentMetadata, meta), loop), findRecoverableError, (error6) => orElse2(error6, meta.attempt === 0 ? none2() : some2(meta)));
 }));
 var retryOrElse = /* @__PURE__ */ dual(3, (self, policy, orElse2) => flatMap3(toStepWithMetadata(policy), (step) => {
   let meta = CurrentMetadata.defaultValue();
   let lastError;
-  const loop = catchCauseFilter(suspend(() => provideService(self, CurrentMetadata, meta)), findRecoverableError, (error4) => {
-    lastError = error4;
-    return flatMap3(step(error4), (meta_) => {
+  const loop = catchCauseFilter(suspend(() => provideService(self, CurrentMetadata, meta)), findRecoverableError, (error6) => {
+    lastError = error6;
+    return flatMap3(step(error6), (meta_) => {
       meta = meta_;
       return loop;
     });
@@ -9816,8 +9816,8 @@ var trackSuccesses = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self,
   const input = f === void 0 ? value3 : f(value3);
   return update(metric, input);
 }));
-var trackErrors = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self, metric, f) => tapError3(self, (error4) => {
-  const input = f === void 0 ? error4 : f(error4);
+var trackErrors = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self, metric, f) => tapError3(self, (error6) => {
+  const input = f === void 0 ? error6 : f(error6);
   return update(metric, input);
 }));
 var trackDefects = /* @__PURE__ */ dual((args2) => isEffect2(args2[0]), (self, metric, f) => tapDefect2(self, (defect) => {
@@ -10362,7 +10362,7 @@ var offerAllUnsafe = (self, messages) => {
   scheduleReleaseTaker(self);
   return remaining2;
 };
-var fail8 = /* @__PURE__ */ dual(2, (self, error4) => failCause5(self, causeFail(error4)));
+var fail8 = /* @__PURE__ */ dual(2, (self, error6) => failCause5(self, causeFail(error6)));
 var failCause5 = /* @__PURE__ */ dual(2, (self, cause) => sync(() => failCauseUnsafe(self, cause)));
 var failCauseUnsafe = (self, cause) => {
   if (self.state._tag !== "Open") {
@@ -12525,7 +12525,7 @@ var invalidKey = (module, method, description) => fail9(module, method, new Inva
 var notExtractable = (module, method) => fail9(module, method, new NotExtractable({
   description: "The CryptoKey is not extractable"
 }));
-var rehome = (module, method) => (error4) => fail9(module, method, error4.reason);
+var rehome = (module, method) => (error6) => fail9(module, method, error6.reason);
 var Failure = class {
   reason;
   constructor(reason) {
@@ -14874,9 +14874,9 @@ var CookieProto = {
 };
 function makeCookie(name, value3, options) {
   const encodedValue = encodeURIComponent(value3);
-  const error4 = validateCookie(name, encodedValue, options);
-  if (error4 !== void 0) {
-    return fail2(error4);
+  const error6 = validateCookie(name, encodedValue, options);
+  if (error6 !== void 0) {
+    return fail2(error6);
   }
   return succeed2(Object.assign(Object.create(CookieProto), {
     name,
@@ -14915,9 +14915,9 @@ var setAllCookie = /* @__PURE__ */ dual(2, (self, cookies) => {
   return make21(result4);
 });
 function serializeCookie(self) {
-  const error4 = validateCookie(self.name, self.valueEncoded, self.options);
-  if (error4 !== void 0) {
-    throw error4;
+  const error6 = validateCookie(self.name, self.valueEncoded, self.options);
+  if (error6 !== void 0) {
+    throw error6;
   }
   let str = self.name + "=" + self.valueEncoded;
   if (self.options === void 0) {
@@ -16755,8 +16755,8 @@ var Declaration = class extends ASTNodeImpl {
       run4 ??= this.run(this.typeParameters);
       try {
         return run4(input, this, options);
-      } catch (error4) {
-        return die5(error4);
+      } catch (error6) {
+        return die5(error6);
       }
     };
   }
@@ -17319,8 +17319,8 @@ var Arrays = class extends ASTNodeImpl {
           if (elementLen === 0 && rest.length === 1) itemRefinement = refinements.get(rest[0].parser);
         }
         return parse5(input, options);
-      } catch (error4) {
-        return die5(error4);
+      } catch (error6) {
+        return die5(error6);
       }
     };
   }
@@ -17653,8 +17653,8 @@ var Objects = class extends ASTNodeImpl {
           const terminal = stepProperty(state, property, exit3);
           if (terminal) return terminal;
         }
-      } catch (error4) {
-        return die5(error4);
+      } catch (error6) {
+        return die5(error6);
       }
       return succeed8(out);
     };
@@ -18912,8 +18912,8 @@ function compileTransformation(transformation) {
   return (result4, current, options) => {
     try {
       return apply2(result4, current, options);
-    } catch (error4) {
-      return die5(error4);
+    } catch (error6) {
+      return die5(error6);
     }
   };
 }
@@ -19036,8 +19036,8 @@ function compile(ast, compile2, compileField2, base, specialize) {
         }
       }
       return result4;
-    } catch (error4) {
-      return die5(error4);
+    } catch (error6) {
+      return die5(error6);
     }
   };
   const parseLocal = specialize === void 0 ? parseChecks : specialize(parseChecks);
@@ -19150,8 +19150,8 @@ function withDecode(fastDecode, decodeEffect3) {
       try {
         const value3 = fastDecode(input, options);
         if (value3 !== invalid3) return value3 === input ? sameExit : succeed8(value3);
-      } catch (error4) {
-        return die5(error4);
+      } catch (error6) {
+        return die5(error6);
       }
     }
     return (detailed ??= decodeEffect3())(input, options);
@@ -19205,8 +19205,8 @@ function makeIs(ast) {
     return (input) => {
       try {
         return guard(input, defaultParseOptions);
-      } catch (error4) {
-        getSchemaIssueOrThrow(die2(error4), "Type guard adapter can only return false for schema issues");
+      } catch (error6) {
+        getSchemaIssueOrThrow(die2(error6), "Type guard adapter can only return false for schema issues");
         return false;
       }
     };
@@ -19361,9 +19361,9 @@ function makeSyncEntry(entry, options) {
     let output;
     try {
       output = decode6(input, parseOptions);
-    } catch (error4) {
-      getSchemaIssueOrThrow(die2(error4), "Sync adapter can only throw schema issues");
-      throw error4;
+    } catch (error6) {
+      getSchemaIssueOrThrow(die2(error6), "Sync adapter can only throw schema issues");
+      throw error6;
     }
     if (output !== invalid3) return output;
     return (detailed ??= makeDetailedSync(entry))(input, parseOptions);
@@ -19387,9 +19387,9 @@ function runSync3(effect2, message) {
   });
 }
 var constructorDefectMessage = "Constructor adapter can only throw schema issues";
-function throwConstructorDefect(error4) {
+function throwConstructorDefect(error6) {
   throw new Error(constructorDefectMessage, {
-    cause: die2(error4)
+    cause: die2(error6)
   });
 }
 function makeConstructorSync(ast) {
@@ -19412,8 +19412,8 @@ function constructSync(entry, input, options) {
     let output;
     try {
       output = make53(input, parseOptions);
-    } catch (error4) {
-      throwConstructorDefect(error4);
+    } catch (error6) {
+      throwConstructorDefect(error6);
     }
     if (output !== invalid3 && output !== missing) return output;
   }
@@ -19429,8 +19429,8 @@ function makeClassSync(ast, input, options, construct) {
   const fields = constructSync((entry.resolve ?? resolve2)(descriptor.link.to), input, options);
   try {
     return construct(fields);
-  } catch (error4) {
-    throwConstructorDefect(error4);
+  } catch (error6) {
+    throwConstructorDefect(error6);
   }
 }
 var normalCompiler = (ast) => resolve2(ast).parser;
@@ -21766,16 +21766,16 @@ function declarationEquivalence(ast) {
       return (a, b) => a._tag === b._tag && (a._tag === "Success" ? success(a.success, b.success) : failure2(a.failure, b.failure));
     }
     case "effect/schema/CauseReason": {
-      const [error4, defect] = declarationTypeParameters(ast);
-      return causeReasonEquivalence(error4, defect);
+      const [error6, defect] = declarationTypeParameters(ast);
+      return causeReasonEquivalence(error6, defect);
     }
     case "effect/schema/Cause": {
-      const [error4, defect] = declarationTypeParameters(ast);
-      return causeEquivalence(error4, defect);
+      const [error6, defect] = declarationTypeParameters(ast);
+      return causeEquivalence(error6, defect);
     }
     case "effect/schema/Exit": {
-      const [value3, error4, defect] = declarationTypeParameters(ast);
-      const cause = causeEquivalence(error4, defect);
+      const [value3, error6, defect] = declarationTypeParameters(ast);
+      const cause = causeEquivalence(error6, defect);
       return (a, b) => a._tag === b._tag && (a._tag === "Success" ? value3(a.value, b.value) : cause(a.cause, b.cause));
     }
     case "effect/schema/ReadonlyMap": {
@@ -21795,12 +21795,12 @@ function declarationEquivalence(ast) {
 function declarationTypeParameters(ast) {
   return ast.typeParameters.map(recur);
 }
-function causeReasonEquivalence(error4, defect) {
+function causeReasonEquivalence(error6, defect) {
   return (a, b) => {
     if (a._tag !== b._tag) return false;
     switch (a._tag) {
       case "Fail":
-        return error4(a.error, b.error);
+        return error6(a.error, b.error);
       case "Die":
         return defect(a.defect, b.defect);
       case "Interrupt":
@@ -21808,17 +21808,17 @@ function causeReasonEquivalence(error4, defect) {
     }
   };
 }
-function causeEquivalence(error4, defect) {
-  const reasons = Array_(causeReasonEquivalence(error4, defect));
+function causeEquivalence(error6, defect) {
+  const reasons = Array_(causeReasonEquivalence(error6, defect));
   return (a, b) => reasons(a.reasons, b.reasons);
 }
 
 // ../../node_modules/effect/dist/internal/schema/toFormatter.js
-function causeReasonToFormatter(error4, defect) {
+function causeReasonToFormatter(error6, defect) {
   return (reason) => {
     switch (reason._tag) {
       case "Fail":
-        return `Fail(${error4(reason.error)})`;
+        return `Fail(${error6(reason.error)})`;
       case "Die":
         return `Die(${defect(reason.defect)})`;
       case "Interrupt":
@@ -21826,8 +21826,8 @@ function causeReasonToFormatter(error4, defect) {
     }
   };
 }
-function causeToFormatter(error4, defect) {
-  const causeReason = causeReasonToFormatter(error4, defect);
+function causeToFormatter(error6, defect) {
+  const causeReason = causeReasonToFormatter(error6, defect);
   return (cause) => `Cause([${cause.reasons.map(causeReason).join(", ")}])`;
 }
 function toFormatter(ast, options) {
@@ -21879,7 +21879,7 @@ function toFormatter(ast, options) {
             const [success, failure2] = typeParameters;
             return match2({
               onSuccess: (value3) => `success(${success(value3)})`,
-              onFailure: (error4) => `failure(${failure2(error4)})`
+              onFailure: (error6) => `failure(${failure2(error6)})`
             });
           }
           case "effect/schema/CauseReason":
@@ -21887,8 +21887,8 @@ function toFormatter(ast, options) {
           case "effect/schema/Cause":
             return causeToFormatter(typeParameters[0], typeParameters[1]);
           case "effect/schema/Exit": {
-            const [value3, error4, defect] = typeParameters;
-            const cause = causeToFormatter(error4, defect);
+            const [value3, error6, defect] = typeParameters;
+            const cause = causeToFormatter(error6, defect);
             return (exit3) => {
               switch (exit3._tag) {
                 case "Success":
@@ -22933,8 +22933,8 @@ var isHostPort = (u) => hasProperty2(u, TypeId34);
 var domainNameFromString = (input) => {
   const name = toAsciiDomainName(input);
   if (name === void 0) return hostError(input, "invalid domain name");
-  const error4 = validateDomainName(name);
-  return error4 === void 0 ? succeed2(name) : hostError(input, error4);
+  const error6 = validateDomainName(name);
+  return error6 === void 0 ? succeed2(name) : hostError(input, error6);
 };
 var hostFromString = (input) => {
   if (input.includes("%")) return scopedIpv6LiteralFromString(input);
@@ -23372,13 +23372,13 @@ var invalid4 = (message) => {
 };
 var attempt = (evaluate2) => try_({
   try: evaluate2,
-  catch: (error4) => {
-    if (!isSemVerError(error4)) throw error4;
-    return error4;
+  catch: (error6) => {
+    if (!isSemVerError(error6)) throw error6;
+    return error6;
   }
 });
-var tryParse = (label, input, parse5) => mapError(attempt(() => parse5(input)), (error4) => new SemVerError({
-  message: `Invalid ${label} ${JSON.stringify(input)}: ${error4.message}`,
+var tryParse = (label, input, parse5) => mapError(attempt(() => parse5(input)), (error6) => new SemVerError({
+  message: `Invalid ${label} ${JSON.stringify(input)}: ${error6.message}`,
   input
 }));
 var numericPattern = /^(?:0|[1-9]\d*)$/;
@@ -24105,7 +24105,7 @@ function toIssueEffect(self) {
   if (effectIsExit(self) && self._tag === "Success") {
     return self;
   }
-  return catchCause3(self, (cause) => failCauseSync3(() => map5(cause, (error4) => error4.issue)));
+  return catchCause3(self, (cause) => failCauseSync3(() => map5(cause, (error6) => error6.issue)));
 }
 function withDecodingDefaultKey(defaultValue, options) {
   const encode7 = options?.encodingStrategy === "omit" ? omit2() : passthrough2();
@@ -25774,14 +25774,14 @@ var ByteSizeString = /* @__PURE__ */ String6.annotate({
 var ByteSizeFromString = /* @__PURE__ */ ByteSizeString.pipe(/* @__PURE__ */ decodeTo2(ByteSize, byteSizeFromString));
 var ByteSizeFromBigInt = /* @__PURE__ */ BigInt6.pipe(/* @__PURE__ */ decodeTo2(ByteSize, byteSizeFromBigInt));
 var ByteSizeFromNumber = /* @__PURE__ */ Number6.pipe(/* @__PURE__ */ decodeTo2(ByteSize, byteSizeFromNumber));
-function CauseReason(error4, defect) {
-  const schema2 = declareConstructor()([error4, defect], ([error5, defect2]) => (input, ast, options) => {
+function CauseReason(error6, defect) {
+  const schema2 = declareConstructor()([error6, defect], ([error7, defect2]) => (input, ast, options) => {
     if (!isReason(input)) {
       return fail7(new InvalidType(ast, input, options));
     }
     switch (input._tag) {
       case "Fail":
-        return mapBothEager2(decodeUnknownEffect(error5)(input.error, options), {
+        return mapBothEager2(decodeUnknownEffect(error7)(input.error, options), {
           onSuccess: makeFailReason,
           onFailure: (issue) => makeCompositeAtKey(ast, "error", issue, input, options)
         });
@@ -25799,9 +25799,9 @@ function CauseReason(error4, defect) {
       payload: null
     },
     expected: "Cause.Failure",
-    toCodec: ([error5, defect2]) => link()(Union2([Struct({
+    toCodec: ([error7, defect2]) => link()(Union2([Struct({
       _tag: Literal2("Fail"),
-      error: error5
+      error: error7
     }), Struct({
       _tag: Literal2("Die"),
       defect: defect2
@@ -25841,13 +25841,13 @@ function CauseReason(error4, defect) {
     }))
   });
   return make33(schema2.ast, {
-    error: error4,
+    error: error6,
     defect
   });
 }
-function Cause(error4, defect) {
-  const schema2 = declareConstructor()([error4, defect], ([error5, defect2]) => {
-    const failures = ArraySchema(CauseReason(error5, defect2));
+function Cause(error6, defect) {
+  const schema2 = declareConstructor()([error6, defect], ([error7, defect2]) => {
+    const failures = ArraySchema(CauseReason(error7, defect2));
     return (input, ast, options) => {
       if (!isCause2(input)) {
         return fail7(new InvalidType(ast, input, options));
@@ -25863,7 +25863,7 @@ function Cause(error4, defect) {
       payload: null
     },
     expected: "Cause",
-    toCodec: ([error5, defect2]) => link()(ArraySchema(CauseReason(error5, defect2)), transform2({
+    toCodec: ([error7, defect2]) => link()(ArraySchema(CauseReason(error7, defect2)), transform2({
       decode: fromReasons,
       encode: ({
         reasons: failures
@@ -25871,7 +25871,7 @@ function Cause(error4, defect) {
     }))
   });
   return make33(schema2.ast, {
-    error: error4,
+    error: error6,
     defect
   });
 }
@@ -26465,16 +26465,16 @@ var declareCryptoKey = (name, family4, type, is3, algorithm) => {
     toEquivalence: () => (self, that) => self === that
   });
 };
-var cryptoIssue = (error4, input, options) => new InvalidValue({
-  message: error4.message,
-  cause: error4
+var cryptoIssue = (error6, input, options) => new InvalidValue({
+  message: error6.message,
+  cause: error6
 }, input, options);
 var cryptoForbiddenEncode = (name, key5, options) => fail7(new Forbidden({
   message: `Schema.${name} only decodes, pass { allowEncode: true } to encode the key`
 }, key5, options));
 var cryptoKeyFromBytes = (name, to, fromBytes2, toBytes12) => Uint8Array2.pipe(decodeTo2(to, transformEffect2({
-  decode: (bytes2, options) => mapError4(fromBytes2(bytes2), (error4) => cryptoIssue(error4, bytes2, options)),
-  encode: (key5, options) => toBytes12 === void 0 ? cryptoForbiddenEncode(name, key5, options) : mapError4(toBytes12(key5), (error4) => cryptoIssue(error4, key5, options))
+  decode: (bytes2, options) => mapError4(fromBytes2(bytes2), (error6) => cryptoIssue(error6, bytes2, options)),
+  encode: (key5, options) => toBytes12 === void 0 ? cryptoForbiddenEncode(name, key5, options) : mapError4(toBytes12(key5), (error6) => cryptoIssue(error6, key5, options))
 })));
 var CryptoJsonWebKeyMember = /* @__PURE__ */ optionalKey2(String6);
 var CryptoJsonWebKey = /* @__PURE__ */ Struct({
@@ -26507,9 +26507,9 @@ var cryptoKeyFromFormat = (name, to, format10, decode6, canEncode) => {
   return cryptoFormatData(format10).pipe(decodeTo2(to, transformEffect2({
     decode: (data, options) => (
       // Secret JWK decoding is synchronous, but all format schemas are async-only.
-      flatMap5(promise2(() => Promise.resolve()), () => mapError4(decode6(data), (error4) => cryptoIssue(error4, data, options)))
+      flatMap5(promise2(() => Promise.resolve()), () => mapError4(decode6(data), (error6) => cryptoIssue(error6, data, options)))
     ),
-    encode: (key5, options) => writable ? mapError4(encode5(format10, key5), (error4) => cryptoIssue(error4, key5, options)) : cryptoForbiddenEncode(name, key5, options)
+    encode: (key5, options) => writable ? mapError4(encode5(format10, key5), (error6) => cryptoIssue(error6, key5, options)) : cryptoForbiddenEncode(name, key5, options)
   })));
 };
 var MacKey = (algorithm) => declareCryptoKey("MacKey", "Mac", "Key", isKey4, algorithm);
@@ -26540,9 +26540,9 @@ var KeyWrapPublicKey = (algorithm) => declareCryptoKey("KeyWrapPublicKey", "KeyW
 var KeyWrapPublicKeyFromFormat = (format10, algorithm) => cryptoKeyFromFormat("KeyWrapPublicKeyFromFormat", KeyWrapPublicKey(algorithm), format10, (data) => decodePublic(format10, algorithm, data), true);
 var KeyWrapPrivateKey = (algorithm) => declareCryptoKey("KeyWrapPrivateKey", "KeyWrap", "PrivateKey", isPrivateKey2, algorithm);
 var KeyWrapPrivateKeyFromFormat = (format10, algorithm, options) => cryptoKeyFromFormat("KeyWrapPrivateKeyFromFormat", KeyWrapPrivateKey(algorithm), format10, (data) => decodePrivate(format10, algorithm, data), options?.allowEncode === true);
-function Exit(value3, error4, defect) {
-  const schema2 = declareConstructor()([value3, error4, defect], ([value4, error5, defect2]) => {
-    const cause = Cause(error5, defect2);
+function Exit(value3, error6, defect) {
+  const schema2 = declareConstructor()([value3, error6, defect], ([value4, error7, defect2]) => {
+    const cause = Cause(error7, defect2);
     return (input, ast, options) => {
       if (!isExit2(input)) {
         return fail7(new InvalidType(ast, input, options));
@@ -26566,12 +26566,12 @@ function Exit(value3, error4, defect) {
       payload: null
     },
     expected: "Exit",
-    toCodec: ([value4, error5, defect2]) => link()(Union2([Struct({
+    toCodec: ([value4, error7, defect2]) => link()(Union2([Struct({
       _tag: Literal2("Success"),
       value: value4
     }), Struct({
       _tag: Literal2("Failure"),
-      cause: Cause(error5, defect2)
+      cause: Cause(error7, defect2)
     })]), transform2({
       decode: (e) => e._tag === "Success" ? succeed4(e.value) : failCause2(e.cause),
       encode: (exit3) => isSuccess4(exit3) ? {
@@ -26585,7 +26585,7 @@ function Exit(value3, error4, defect) {
   });
   return make33(schema2.ast, {
     value: value3,
-    error: error4,
+    error: error6,
     defect
   });
 }
@@ -27045,8 +27045,8 @@ function Result(success, failure2) {
   });
 }
 var semVerStringTransformation = (parse5, format10) => transformEffect2({
-  decode: (input, options) => mapErrorEager2(fromResult2(parse5(input)), (error4) => new InvalidValue({
-    message: error4.message
+  decode: (input, options) => mapErrorEager2(fromResult2(parse5(input)), (error6) => new InvalidValue({
+    message: error6.message
   }, input, options)),
   encode: (value3) => succeed7(format10(value3))
 });
@@ -28686,7 +28686,7 @@ var succeed9 = (value3) => fromEffect(succeed7(value3));
 var sync5 = (evaluate2) => fromEffect(sync4(evaluate2));
 var empty12 = /* @__PURE__ */ fromPull(/* @__PURE__ */ succeed7(/* @__PURE__ */ done2()));
 var never4 = /* @__PURE__ */ fromPull(/* @__PURE__ */ succeed7(never2));
-var fail13 = (error4) => fromPull(succeed7(fail7(error4)));
+var fail13 = (error6) => fromPull(succeed7(fail7(error6)));
 var failSync4 = (evaluate2) => fromPull(failSync3(evaluate2));
 var failCause6 = (cause) => fromPull(failCause4(cause));
 var failCauseSync4 = (evaluate2) => fromPull(failCauseSync3(evaluate2));
@@ -28730,10 +28730,10 @@ var readableStreamToPullUnsafe = (options) => {
       }
     });
   });
-  return as3(addFinalizer2(options.scope, options.releaseLockOnEnd ? sync4(() => reader.releaseLock()) : promise2(() => reader.cancel().catch((error4) => (
+  return as3(addFinalizer2(options.scope, options.releaseLockOnEnd ? sync4(() => reader.releaseLock()) : promise2(() => reader.cancel().catch((error6) => (
     // `closed` resolves only when the cancel hook failed. An errored
     // stream rejects it with an error that was already reported.
-    reader.closed.then(() => Promise.reject(error4), constVoid)
+    reader.closed.then(() => Promise.reject(error6), constVoid)
   ))).pipe(ensuring2(sync4(() => reader.releaseLock())))), pull);
 };
 var fromAsyncIterable = (iterable, onError5) => fromTransform(fnUntraced2(function* (_, scope3) {
@@ -29053,28 +29053,28 @@ var catchFilter3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, f
   const result4 = filter11(err);
   return isFailure2(result4) ? orElse2 ? orElse2(result4.failure) : fail13(result4.failure) : f(result4.success);
 }));
-var catchReason3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, errorTag, reasonTag, f, orElse2) => catch_4(self, (error4) => {
-  if (isTagged(error4, errorTag) && hasProperty2(error4, "reason")) {
-    const reason = error4.reason;
+var catchReason3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, errorTag, reasonTag, f, orElse2) => catch_4(self, (error6) => {
+  if (isTagged(error6, errorTag) && hasProperty2(error6, "reason")) {
+    const reason = error6.reason;
     if (isTagged(reason, reasonTag)) {
-      return f(reason, error4);
+      return f(reason, error6);
     }
-    return orElse2 ? orElse2(reason, error4) : fail13(error4);
+    return orElse2 ? orElse2(reason, error6) : fail13(error6);
   }
-  return fail13(error4);
+  return fail13(error6);
 }));
 var catchReasons3 = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, errorTag, cases, orElse2) => {
   let keys4;
-  return catch_4(self, (error4) => {
-    if (isTagged(error4, errorTag) && hasProperty2(error4, "reason") && hasProperty2(error4.reason, "_tag") && isString2(error4.reason._tag)) {
-      const reason = error4.reason;
+  return catch_4(self, (error6) => {
+    if (isTagged(error6, errorTag) && hasProperty2(error6, "reason") && hasProperty2(error6.reason, "_tag") && isString2(error6.reason._tag)) {
+      const reason = error6.reason;
       keys4 ??= new Set(Object.keys(cases));
       if (keys4.has(reason._tag)) {
-        return cases[reason._tag](reason, error4);
+        return cases[reason._tag](reason, error6);
       }
-      return orElse2 ? orElse2(reason, error4) : fail13(error4);
+      return orElse2 ? orElse2(reason, error6) : fail13(error6);
     }
-    return fail13(error4);
+    return fail13(error6);
   });
 });
 var mapError5 = /* @__PURE__ */ dual(2, (self, f) => transformPull(self, (pull) => succeed7(mapError4(pull, (err) => isDone2(err) ? err : f(err)))));
@@ -29103,14 +29103,14 @@ var retry3 = /* @__PURE__ */ dual(2, (self, schedule4) => suspend5(() => {
   const resolvedSchedule = typeof schedule4 === "function" ? schedule4(identity) : schedule4;
   return repeatLoop(withReset, (exit3, scope3) => {
     if (isSuccess4(exit3)) return done2(exit3.value);
-    const error4 = findRecoverableError(exit3.cause);
-    if (isFailure2(error4)) return failCause4(error4.failure);
+    const error6 = findRecoverableError(exit3.cause);
+    if (isFailure2(error6)) return failCause4(error6.failure);
     return gen3(function* () {
       if (!step) {
         step = yield* toStepWithMetadata(resolvedSchedule);
       }
-      meta = yield* step(error4.success);
-    }).pipe(catchDone(() => fail7(error4.success)), provide(scope3));
+      meta = yield* step(error6.success);
+    }).pipe(catchDone(() => fail7(error6.success)), provide(scope3));
   });
 }));
 var switchMap = /* @__PURE__ */ dual((args2) => isChannel(args2[0]), (self, f, options) => self.pipe(map12(f), mergeAll3({
@@ -30145,7 +30145,7 @@ var suspend6 = (stream3) => {
   return suspended;
 };
 var suspendedStreams = /* @__PURE__ */ new WeakMap();
-var fail14 = (error4) => fromChannel2(fail13(error4));
+var fail14 = (error6) => fromChannel2(fail13(error6));
 var failSync5 = (evaluate2) => fromChannel2(failSync4(evaluate2));
 var failCause7 = (cause) => fromChannel2(failCause6(cause));
 var die7 = (defect) => fromChannel2(die6(defect));
@@ -30635,11 +30635,11 @@ var bufferArray2 = /* @__PURE__ */ dual(2, (self, options) => fromChannel2(buffe
 var catchCause5 = /* @__PURE__ */ dual(2, (self, f) => self.channel.pipe(catchCause4((cause) => f(cause).channel), fromChannel2));
 var catchDefect4 = /* @__PURE__ */ dual(2, (self, f) => self.channel.pipe(catchDefect3((defect) => f(defect).channel), fromChannel2));
 var tapCause5 = /* @__PURE__ */ dual(2, (self, f) => self.channel.pipe(tapCause4(f), fromChannel2));
-var catch_5 = /* @__PURE__ */ dual(2, (self, f) => fromChannel2(catch_4(self.channel, (error4) => f(error4).channel)));
+var catch_5 = /* @__PURE__ */ dual(2, (self, f) => fromChannel2(catch_4(self.channel, (error6) => f(error6).channel)));
 var tapError5 = /* @__PURE__ */ dual(2, (self, f) => self.channel.pipe(tapError4(f), fromChannel2));
 var tapErrorTag3 = /* @__PURE__ */ dual(3, (self, k, f) => {
   const predicate = Array.isArray(k) ? (e) => hasProperty2(e, "_tag") && k.includes(e._tag) : isTagged(k);
-  return tapError5(self, (error4) => predicate(error4) ? f(error4) : void_4);
+  return tapError5(self, (error6) => predicate(error6) ? f(error6) : void_4);
 });
 var tapDefect3 = /* @__PURE__ */ dual(2, (self, f) => tapCause5(self, (cause) => {
   const defect = findDefect2(cause);
@@ -30658,14 +30658,14 @@ var catchTags3 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, case
     return hasProperty2(e, "_tag") && isString2(e["_tag"]) && keys4.includes(e["_tag"]) ? succeed2(e) : fail2(e);
   }, (e) => cases[e["_tag"]](e), orElse2);
 });
-var catchReason4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, errorTag, reasonTag, f, orElse2) => fromChannel2(catchReason3(toChannel2(self), errorTag, reasonTag, (reason, error4) => f(reason, error4).channel, orElse2 && ((reason, error4) => orElse2(reason, error4).channel))));
+var catchReason4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, errorTag, reasonTag, f, orElse2) => fromChannel2(catchReason3(toChannel2(self), errorTag, reasonTag, (reason, error6) => f(reason, error6).channel, orElse2 && ((reason, error6) => orElse2(reason, error6).channel))));
 var catchReasons4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, errorTag, cases, orElse2) => {
   const handlers2 = /* @__PURE__ */ Object.create(null);
   for (const key5 of Object.keys(cases)) {
     const handler = cases[key5];
-    handlers2[key5] = (reason, error4) => handler(reason, error4).channel;
+    handlers2[key5] = (reason, error6) => handler(reason, error6).channel;
   }
-  const orElseHandler = orElse2 && ((reason, error4) => orElse2(reason, error4).channel);
+  const orElseHandler = orElse2 && ((reason, error6) => orElse2(reason, error6).channel);
   return fromChannel2(catchReasons3(self.channel, errorTag, handlers2, orElseHandler));
 });
 var unwrapReason3 = /* @__PURE__ */ dual(2, (self, errorTag) => catchFilter4(self, (e) => {
@@ -30685,10 +30685,10 @@ var ignoreCause4 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, op
 var retry4 = /* @__PURE__ */ dual(2, (self, policy) => fromChannel2(retry3(self.channel, policy)));
 var retryWithoutReset = (self, schedule4) => unwrap4(map8(toStepWithMetadata(schedule4), (step) => {
   let meta = CurrentMetadata.defaultValue();
-  const loop = () => catch_5(provideServiceEffect4(self, CurrentMetadata, sync4(() => meta)), (error4) => unwrap4(catchDone(map8(step(error4), (meta_) => {
+  const loop = () => catch_5(provideServiceEffect4(self, CurrentMetadata, sync4(() => meta)), (error6) => unwrap4(catchDone(map8(step(error6), (meta_) => {
     meta = meta_;
     return unwrap4(as3(yieldNow2, loop()));
-  }), () => succeed7(fail14(error4)))));
+  }), () => succeed7(fail14(error6)))));
   return loop();
 }));
 var withExecutionPlan3 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, policy, options) => suspend6(() => {
@@ -30724,13 +30724,13 @@ var withExecutionPlan3 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (se
     let nextStream = provideMeta(instrument(provide6(self, step.provide)));
     let receivedElements = false;
     if (isSome2(lastError)) {
-      const error4 = lastError.value;
+      const error6 = lastError.value;
       let attempted = false;
       const wrapped = nextStream;
       nextStream = suspend6(() => {
         if (attempted) return wrapped;
         attempted = true;
-        return fail14(error4);
+        return fail14(error6);
       });
       nextStream = retryWithoutReset(nextStream, scheduleFromStep(step, false));
     } else {
@@ -30740,12 +30740,12 @@ var withExecutionPlan3 = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (se
     return catch_5(preventFallbackOnPartialStream ? onFirst2(nextStream, (_) => {
       receivedElements = true;
       return void_4;
-    }) : nextStream, (error4) => {
+    }) : nextStream, (error6) => {
       i++;
       if (preventFallbackOnPartialStream && receivedElements) {
-        return fail14(error4);
+        return fail14(error6);
       }
-      lastError = some2(error4);
+      lastError = some2(error6);
       return loop;
     });
   });
@@ -31299,8 +31299,8 @@ var transduce = /* @__PURE__ */ dual(2, (self, sink) => transformPull2(self, (up
       return succeed7(chunk);
     }
     return upstream;
-  }).pipe(catch_3((error4) => {
-    done4 = fail5(error4);
+  }).pipe(catch_3((error6) => {
+    done4 = fail5(error6);
     return done2();
   }));
   const pull = map8(suspend3(() => sink.transform(upstreamWithLeftover, scope3)), ([value3, leftover_]) => {
@@ -31603,7 +31603,7 @@ var mkUint8Array2 = (self) => mkUint8Array(self.channel);
 var toReadableStreamWith = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (self, context3, options) => {
   let currentResolve = void 0;
   let fiber3 = void 0;
-  let cancelled = false;
+  let cancelled3 = false;
   const latch = makeUnsafe9(false);
   const signal = options?.signal;
   const onAbort = () => fiber3.interruptUnsafe();
@@ -31619,7 +31619,7 @@ var toReadableStreamWith = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (
       })), context3));
       fiber3.addObserver((exit3) => {
         signal?.removeEventListener("abort", onAbort);
-        if (cancelled) return;
+        if (cancelled3) return;
         if (exit3._tag === "Failure" && signal?.aborted !== true) {
           controller.error(squash(exit3.cause));
         } else {
@@ -31641,7 +31641,7 @@ var toReadableStreamWith = /* @__PURE__ */ dual((args2) => isStream(args2[0]), (
     },
     cancel() {
       if (!fiber3) return;
-      cancelled = true;
+      cancelled3 = true;
       return runPromise2(asVoid4(interrupt6(fiber3)));
     }
   }, options?.strategy);
@@ -31671,8 +31671,8 @@ var toAsyncIterableWith = /* @__PURE__ */ dual(2, (self, context3) => ({
     const closeAndReportError = async (exit3) => {
       try {
         await close2(exit3);
-      } catch (error4) {
-        await runPromise3(logError("Suppressed error while closing Stream async iterator", error4));
+      } catch (error6) {
+        await runPromise3(logError("Suppressed error while closing Stream async iterator", error6));
       }
     };
     const pullChunk = withFiber2((fiber3) => {
@@ -31717,9 +31717,9 @@ var toAsyncIterableWith = /* @__PURE__ */ dual(2, (self, context3) => ({
       return() {
         return close2(void_3);
       },
-      async throw(error4) {
-        await closeAndReportError(die3(error4));
-        throw error4;
+      async throw(error6) {
+        await closeAndReportError(die3(error6));
+        throw error6;
       }
     };
   }
@@ -32402,11 +32402,11 @@ function getStreamSchemas(schema2) {
   }) : none2();
 }
 var schema = /* @__PURE__ */ declare(isStream);
-function Stream2(success, error4) {
+function Stream2(success, error6) {
   return make33(schema.ast, {
     [StreamSchemaTypeId]: StreamSchemaTypeId,
     success,
-    error: error4
+    error: error6
   });
 }
 var ClientAbort = class extends (/* @__PURE__ */ Service()("effect/rpc/RpcSchema/ClientAbort")) {
@@ -32549,11 +32549,11 @@ var make43 = (tag2, options) => {
 };
 var custom = (f) => (tag2, options) => {
   const success = options?.success ?? Void2;
-  const error4 = options?.error ?? Never2;
+  const error6 = options?.error ?? Never2;
   const defect = options?.defect ?? Defect();
   const out = f({
     success,
-    error: error4,
+    error: error6,
     defect
   });
   return make43(tag2, {
@@ -32918,11 +32918,11 @@ var HttpClientErrorSchema = class _HttpClientErrorSchema extends (/* @__PURE__ *
    * @stability unstable
    * @since 4.0.0
    */
-  static fromHttpClientError(error4) {
+  static fromHttpClientError(error6) {
     return new _HttpClientErrorSchema({
       _tag: "HttpError",
-      kind: error4.reason._tag,
-      cause: error4.reason
+      kind: error6.reason._tag,
+      cause: error6.reason
     });
   }
   get message() {
@@ -34417,11 +34417,11 @@ var makeProtocolSocket = (options) => Protocol.make(fnUntraced2(function* (write
     requestClientMap.clear();
     return uninterruptible2(deliver);
   };
-  const broadcastError = (error4) => {
-    currentError = error4;
+  const broadcastError = (error6) => {
+    currentError = error6;
     return broadcast2({
       _tag: "ClientProtocolError",
-      error: error4
+      error: error6
     });
   };
   const processData = (data) => {
@@ -34493,31 +34493,31 @@ var makeProtocolSocket = (options) => Protocol.make(fnUntraced2(function* (write
       })))
     );
   }).pipe(isSome2(hooks) ? ensuring2(hooks.value.onDisconnect) : identity, tapCause3((cause) => {
-    const error4 = findError2(cause);
-    const hasError = isSuccess2(error4);
+    const error6 = findError2(cause);
+    const hasError = isSuccess2(error6);
     const rpcError = new RpcClientError({
-      reason: hasError ? error4.success.reason : new RpcClientDefect({
+      reason: hasError ? error6.success.reason : new RpcClientDefect({
         message: "Unknown socket error",
         cause: squash(cause)
       })
     });
-    if (options?.retryTransientErrors && hasError && error4.success.reason._tag === "SocketOpenError") {
+    if (options?.retryTransientErrors && hasError && error6.success.reason._tag === "SocketOpenError") {
       return (options.onTransientError?.(rpcError) ?? void_4).pipe(ignoreCause2({
         log: true,
         message: "RpcClient onTransientError hook failed"
       }));
     }
     return broadcastError(rpcError);
-  }), retryOrElse2(options?.retryPolicy ?? defaultRetryPolicy, (error4) => broadcastError(new RpcClientError({
-    reason: error4.reason
+  }), retryOrElse2(options?.retryPolicy ?? defaultRetryPolicy, (error6) => broadcastError(new RpcClientError({
+    reason: error6.reason
   }))), annotateLogs({
     module: "RpcClient",
     method: "makeProtocolSocket"
   }), forkScoped2);
   const write = (request4) => suspend3(() => {
     const encoded2 = parser.encode(request4);
-    return encoded2 === void 0 ? void_4 : mapError4(writer.write(encoded2), (error4) => new RpcClientError({
-      reason: error4.reason
+    return encoded2 === void 0 ? void_4 : mapError4(writer.write(encoded2), (error6) => new RpcClientError({
+      reason: error6.reason
     }));
   });
   return {
@@ -34611,7 +34611,7 @@ var makeProtocolWorker = (options) => Protocol.make(fnUntraced2(function* (write
         else requestIdsByClient.set(entry.clientId, [requestId]);
       }
       const found = findError2(cause);
-      const error4 = new RpcClientError({
+      const error6 = new RpcClientError({
         reason: isSuccess2(found) ? found.success.reason : new RpcClientDefect({
           message: "Error in worker",
           cause: squash(cause)
@@ -34619,7 +34619,7 @@ var makeProtocolWorker = (options) => Protocol.make(fnUntraced2(function* (write
       });
       return forEach2(requestIdsByClient, ([clientId, requestIds]) => writeResponse(clientId, {
         _tag: "ClientProtocolError",
-        error: error4,
+        error: error6,
         requestIds
       }));
     }), retry2(spaced(1e3)), annotateLogs({
@@ -35306,7 +35306,7 @@ function make48() {
     state.size = 0;
     return value3;
   }
-  function error4(reason) {
+  function error6(reason) {
     return reset({
       _tag: "Failure",
       reason,
@@ -35328,12 +35328,12 @@ function make48() {
         let i = start;
         for (; i < end3; i++) {
           if (state.size++ > constMaxSize) {
-            return error4("HeaderTooLarge");
+            return error6("HeaderTooLarge");
           }
           if (chunk[i] === 58) {
             state.key += decoder4.decode(chunk.subarray(start, i)).toLowerCase();
             if (state.key.length === 0) {
-              return error4("InvalidHeaderName");
+              return error6("InvalidHeaderName");
             }
             if (chunk[i + 1] === 32 && chunk[i + 2] !== 32 && chunk[i + 2] !== 9) {
               start = i + 2;
@@ -35348,7 +35348,7 @@ function make48() {
             }
             break;
           } else if (constNameChars[chunk[i]] !== 1) {
-            return error4("InvalidHeaderName");
+            return error6("InvalidHeaderName");
           }
         }
         if (i === end3) {
@@ -35359,7 +35359,7 @@ function make48() {
       if (state.state === State.whitespace) {
         for (; start < end3; start++) {
           if (state.size++ > constMaxSize) {
-            return error4("HeaderTooLarge");
+            return error6("HeaderTooLarge");
           }
           if (chunk[start] !== 32 && chunk[start] !== 9) {
             state.state = State.value;
@@ -35378,7 +35378,7 @@ function make48() {
         }
         for (; i < end3; i++) {
           if (state.size++ > constMaxSize) {
-            return error4("HeaderTooLarge");
+            return error6("HeaderTooLarge");
           }
           if (chunk[i] === 13 || state.crlf > 0) {
             let byte = chunk[i];
@@ -35422,9 +35422,9 @@ function make48() {
               start = i;
               state.size--;
               if (state.crlf !== 4 && state.pairs === constMaxPairs) {
-                return error4("TooManyHeaders");
+                return error6("TooManyHeaders");
               } else if (state.crlf === 3) {
-                return error4("InvalidHeaderValue");
+                return error6("InvalidHeaderValue");
               } else if (state.crlf === 4) {
                 return reset({
                   _tag: "Headers",
@@ -35440,7 +35440,7 @@ function make48() {
               continue outer;
             }
           } else if (constValueChars[chunk[i]] !== 1) {
-            return error4("InvalidHeaderValue");
+            return error6("InvalidHeaderValue");
           }
         }
         if (i === end3) {
@@ -35660,12 +35660,12 @@ function make50({
     state.isFile = true;
     state.onChunk = noopOnChunk;
   }
-  function stop(error4) {
+  function stop(error6) {
     state.stopped = true;
     if (state.state === State2.body && state.isFile) {
       state.onChunk(null);
     }
-    onError5(error4);
+    onError5(error6);
   }
   const headerParser = make48();
   const split2 = make49(`\r
@@ -35790,7 +35790,7 @@ function getDecoder(charset) {
   }
   try {
     return new TextDecoder(charset);
-  } catch (error4) {
+  } catch (error6) {
     return utf8Decoder;
   }
 }
@@ -37137,8 +37137,8 @@ var make52 = /* @__PURE__ */ fnUntraced2(function* (group, options) {
   const handleEncode = (client, requestId, schemas, effect2, tag2) => {
     const collector = schemas.collector;
     let encodeFailed = false;
-    const write = isExit2(effect2) && isSuccess4(effect2) ? send(client.id, responseEnvelope(requestId, tag2, effect2.value), collector && collector.clearUnsafe()) : flatMap5(catch_3(provideContext2(collector ? provideService2(effect2, Collector, collector) : effect2, schemas.context), (error4) => withFiber2((fiber3) => {
-      const defect = die2(`Failed to encode response for RPC "${schemas.tag}": ${defaultFormatter(error4.issue)}`);
+    const write = isExit2(effect2) && isSuccess4(effect2) ? send(client.id, responseEnvelope(requestId, tag2, effect2.value), collector && collector.clearUnsafe()) : flatMap5(catch_3(provideContext2(collector ? provideService2(effect2, Collector, collector) : effect2, schemas.context), (error6) => withFiber2((fiber3) => {
+      const defect = die2(`Failed to encode response for RPC "${schemas.tag}": ${defaultFormatter(error6.issue)}`);
       reportCauseUnsafe(fiber3, defect);
       encodeFailed = true;
       return failCause4(defect);
@@ -37234,7 +37234,7 @@ var make52 = /* @__PURE__ */ fnUntraced2(function* (group, options) {
           return writeDecodedRequest(client, requestId, replySchemas, request4, decoded.value);
         }
         return matchEffect3(provideContext2(decoded, schemas.context), {
-          onFailure: (error4) => rejectRequest(client, request4, "InvalidPayload", defaultFormatter(error4.issue), requestId, replySchemas.encodeExit),
+          onFailure: (error6) => rejectRequest(client, request4, "InvalidPayload", defaultFormatter(error6.issue), requestId, replySchemas.encodeExit),
           onSuccess: (payload) => writeDecodedRequest(client, requestId, replySchemas, request4, payload)
         });
       }
@@ -37474,7 +37474,7 @@ var makeProtocolStdio = /* @__PURE__ */ fnUntraced2(function* (options) {
     const queue = yield* bounded(8);
     const errors = [];
     const parser = serialization.makeUnsafe({
-      onDecodeError: (error4) => errors.push(error4)
+      onDecodeError: (error6) => errors.push(error6)
     });
     const write = (response) => {
       const encoded2 = parser.encode(response);
@@ -37494,7 +37494,7 @@ var makeProtocolStdio = /* @__PURE__ */ fnUntraced2(function* (options) {
         step: constVoid
       });
       if (errors.length === 0) return requests;
-      return andThen3(forEach2(errors.splice(0), (error4) => write(ResponseDefectEncoded(encodeDefectUnsafe(error4))), {
+      return andThen3(forEach2(errors.splice(0), (error6) => write(ResponseDefectEncoded(encodeDefectUnsafe(error6))), {
         discard: true
       }), requests);
     }), sandbox2, tapError3(logError), retry2(spaced(500)), andThen3(() => options?.onStdinEnd === "interrupt" ? end(queue) : writeRequest(0, constEof)), forkScoped2);
@@ -37856,6 +37856,215 @@ var HostHttpRequestRpc = Rpc_exports.make("Host.httpRequest", {
   error: HostError
 });
 
+// src/host/audio-player.ts
+var HostAudioSource = Schema_exports.Struct({
+  urlOrPath: Schema_exports.String,
+  headers: HostHeaders,
+  mimeType: Schema_exports.NullOr(Schema_exports.String),
+  songId: Schema_exports.String
+});
+var HostAudioLoadRequest = Schema_exports.Struct({
+  source: HostAudioSource,
+  startTimeSec: Schema_exports.Finite,
+  autoplay: Schema_exports.Boolean
+});
+var HostPlaybackClockAnchor = Schema_exports.Struct({
+  // Media position before accounting for output latency.
+  baseTimeSec: Schema_exports.Finite,
+  // Milliseconds on the host's monotonic clock, as an Int64 decimal string.
+  anchorMonotonicMs: Schema_exports.String,
+  rate: Schema_exports.Finite,
+  outputLatencyMs: Schema_exports.Finite,
+  isPlaying: Schema_exports.Boolean
+});
+var HostAudioPlaybackStatus = Schema_exports.Literals([
+  "idle",
+  "loading",
+  "buffering",
+  "playing",
+  "paused",
+  "ended",
+  "failed"
+]);
+var HostAudioPlayerEvent = Schema_exports.Union([
+  Schema_exports.TaggedStruct("stateChanged", {
+    status: HostAudioPlaybackStatus,
+    durationSec: Schema_exports.NullOr(Schema_exports.Finite)
+  }),
+  Schema_exports.TaggedStruct("clockAnchor", { anchor: HostPlaybackClockAnchor }),
+  Schema_exports.TaggedStruct("buffering", {
+    isBuffering: Schema_exports.Boolean,
+    // Buffered position on the media timeline, when known.
+    bufferedSec: Schema_exports.NullOr(Schema_exports.Finite)
+  }),
+  Schema_exports.TaggedStruct("ended", {}),
+  Schema_exports.TaggedStruct("error", {
+    kind: HostErrorKind,
+    message: Schema_exports.String
+  })
+]);
+var HostAudioSeekRequest = Schema_exports.Struct({
+  positionSec: Schema_exports.Finite
+});
+var HostAudioGainRequest = Schema_exports.Struct({
+  linearGain: Schema_exports.Finite
+});
+var HostAudioPlayer = class extends Context_exports.Service()("@aonsoku/core/HostAudioPlayer") {
+};
+var HostAudioPlayerRpcs = RpcGroup_exports.make(
+  Rpc_exports.make("HostAudioPlayer.load", {
+    payload: HostAudioLoadRequest,
+    error: HostError
+  }),
+  Rpc_exports.make("HostAudioPlayer.preloadNext", {
+    payload: HostAudioSource,
+    error: HostError
+  }),
+  Rpc_exports.make("HostAudioPlayer.play", { error: HostError }),
+  Rpc_exports.make("HostAudioPlayer.pause", { error: HostError }),
+  Rpc_exports.make("HostAudioPlayer.seek", {
+    payload: HostAudioSeekRequest,
+    error: HostError
+  }),
+  Rpc_exports.make("HostAudioPlayer.stop", { error: HostError }),
+  Rpc_exports.make("HostAudioPlayer.setGain", {
+    payload: HostAudioGainRequest,
+    error: HostError
+  }),
+  Rpc_exports.make("HostAudioPlayer.events", {
+    stream: true,
+    success: HostAudioPlayerEvent,
+    error: HostError
+  })
+);
+
+// src/host/filesystem.ts
+var HostStoragePaths = Schema_exports.Struct({
+  cacheDir: Schema_exports.String,
+  downloadsDir: Schema_exports.String,
+  tempDir: Schema_exports.String,
+  databaseDir: Schema_exports.String
+});
+var HostFileStat = Schema_exports.Struct({
+  exists: Schema_exports.Boolean,
+  isDirectory: Schema_exports.Boolean,
+  // Int64 decimal strings. The modification time is milliseconds since the Unix epoch.
+  sizeBytes: Schema_exports.String,
+  modifiedAtMs: Schema_exports.NullOr(Schema_exports.String)
+});
+var HostFilePath = Schema_exports.Struct({ path: Schema_exports.String });
+var HostFileDeleteRequest = Schema_exports.Struct({
+  path: Schema_exports.String,
+  recursive: Schema_exports.optional(Schema_exports.Boolean)
+});
+var HostFileTransferRequest = Schema_exports.Struct({
+  fromPath: Schema_exports.String,
+  toPath: Schema_exports.String
+});
+var HostFileSystem = class extends Context_exports.Service()("@aonsoku/core/HostFileSystem") {
+};
+var HostFileSystemRpcs = RpcGroup_exports.make(
+  Rpc_exports.make("HostFileSystem.storagePaths", {
+    success: HostStoragePaths,
+    error: HostError
+  }),
+  Rpc_exports.make("HostFileSystem.stat", {
+    payload: HostFilePath,
+    success: HostFileStat,
+    error: HostError
+  }),
+  Rpc_exports.make("HostFileSystem.exists", {
+    payload: HostFilePath,
+    success: Schema_exports.Boolean,
+    error: HostError
+  }),
+  Rpc_exports.make("HostFileSystem.delete", {
+    payload: HostFileDeleteRequest,
+    error: HostError
+  }),
+  Rpc_exports.make("HostFileSystem.atomicMove", {
+    payload: HostFileTransferRequest,
+    error: HostError
+  }),
+  Rpc_exports.make("HostFileSystem.freeBytes", {
+    payload: HostFilePath,
+    success: Schema_exports.String,
+    error: HostError
+  }),
+  Rpc_exports.make("HostFileSystem.copyFile", {
+    payload: HostFileTransferRequest,
+    error: HostError
+  })
+);
+
+// src/host/lifecycle.ts
+var HostInterruptionPhase = Schema_exports.Literals(["began", "ended"]);
+var HostLifecycleEvent = Schema_exports.Union([
+  Schema_exports.TaggedStruct("appState", { foreground: Schema_exports.Boolean }),
+  Schema_exports.TaggedStruct("power", { event: Schema_exports.Literals(["sleep", "wake"]) }),
+  Schema_exports.TaggedStruct("networkChanged", {
+    online: Schema_exports.Boolean,
+    metered: Schema_exports.Boolean
+  }),
+  Schema_exports.TaggedStruct("audioRouteChanged", {
+    outputUnavailable: Schema_exports.Boolean
+  }),
+  Schema_exports.TaggedStruct("audioInterruption", {
+    phase: HostInterruptionPhase,
+    shouldResume: Schema_exports.Boolean
+  })
+]);
+var HostLifecycle = class extends Context_exports.Service()("@aonsoku/core/HostLifecycle") {
+};
+var HostLifecycleRpcs = RpcGroup_exports.make(
+  Rpc_exports.make("HostLifecycle.events", {
+    stream: true,
+    success: HostLifecycleEvent,
+    error: HostError
+  })
+);
+
+// src/host/system-media.ts
+var HostNowPlayingInfo = Schema_exports.Struct({
+  songId: Schema_exports.String,
+  title: Schema_exports.String,
+  artist: Schema_exports.String,
+  album: Schema_exports.String,
+  artworkUrl: Schema_exports.NullOr(Schema_exports.String),
+  durationSec: Schema_exports.Finite,
+  positionSec: Schema_exports.Finite,
+  playbackRate: Schema_exports.Finite,
+  isPlaying: Schema_exports.Boolean,
+  canPlay: Schema_exports.Boolean,
+  canPause: Schema_exports.Boolean,
+  canNext: Schema_exports.Boolean,
+  canPrevious: Schema_exports.Boolean,
+  canSeek: Schema_exports.Boolean
+});
+var HostSystemMediaCommand = Schema_exports.Union([
+  Schema_exports.TaggedStruct("play", {}),
+  Schema_exports.TaggedStruct("pause", {}),
+  Schema_exports.TaggedStruct("togglePlayPause", {}),
+  Schema_exports.TaggedStruct("next", {}),
+  Schema_exports.TaggedStruct("previous", {}),
+  Schema_exports.TaggedStruct("stop", {}),
+  Schema_exports.TaggedStruct("seek", { positionSec: Schema_exports.Finite })
+]);
+var HostSystemMedia = class extends Context_exports.Service()("@aonsoku/core/HostSystemMedia") {
+};
+var HostSystemMediaRpcs = RpcGroup_exports.make(
+  Rpc_exports.make("HostSystemMedia.publishNowPlaying", {
+    payload: HostNowPlayingInfo,
+    error: HostError
+  }),
+  Rpc_exports.make("HostSystemMedia.clear", { error: HostError }),
+  Rpc_exports.make("HostSystemMedia.commands", {
+    stream: true,
+    success: HostSystemMediaCommand,
+    error: HostError
+  })
+);
+
 // src/host/index.ts
 var HostWebSocketRequest = Schema_exports.Struct({
   url: Schema_exports.String,
@@ -37911,7 +38120,7 @@ var SqlQueryResult = Schema_exports.Struct({
 });
 var HostSql = class extends Context_exports.Service()("@aonsoku/core/HostSql") {
 };
-var HostCoreRpcs = RpcGroup_exports.make(
+var HostPhase2Rpcs = RpcGroup_exports.make(
   HostHttpRequestRpc,
   Rpc_exports.make("Host.downloadToFile", {
     payload: HostDownloadRequest,
@@ -37956,10 +38165,16 @@ var HostCoreRpcs = RpcGroup_exports.make(
     error: HostError
   })
 );
-function hostError2(error4) {
-  return error4 instanceof HostError ? error4 : new HostError({ kind: "other" });
+var HostCoreRpcs = HostPhase2Rpcs.merge(
+  HostFileSystemRpcs,
+  HostAudioPlayerRpcs,
+  HostSystemMediaRpcs,
+  HostLifecycleRpcs
+);
+function hostError2(error6) {
+  return error6 instanceof HostError ? error6 : new HostError({ kind: "other" });
 }
-function validateSql(value3, valid) {
+function validateHostValue(value3, valid) {
   return valid(value3) ? Effect_exports.succeed(value3) : Effect_exports.fail(new HostError({ kind: "other" }));
 }
 function validSqlValue(value3) {
@@ -37970,6 +38185,12 @@ function validSqlStatement(statement2) {
 }
 function validExecuteResult(result4) {
   return result4.lastInsertRowId === null || isSqlInt64(result4.lastInsertRowId);
+}
+function isNonNegativeInt64(value3) {
+  return !value3.startsWith("-") && isSqlInt64(value3);
+}
+function validFileStat(stat) {
+  return isNonNegativeInt64(stat.sizeBytes) && (stat.modifiedAtMs === null || isSqlInt64(stat.modifiedAtMs));
 }
 var layerCoreHostBridge = Layer_exports.effectContext(
   Effect_exports.gen(function* () {
@@ -37989,22 +38210,24 @@ var layerCoreHostBridge = Layer_exports.effectContext(
         delete: (key5) => Effect_exports.mapError(host["Host.secureDelete"]({ key: key5 }), hostError2)
       }),
       Context_exports.add(HostSql, {
-        execute: (statement2) => validateSql(statement2, validSqlStatement).pipe(
+        execute: (statement2) => validateHostValue(statement2, validSqlStatement).pipe(
           Effect_exports.flatMap(host["Host.sqlExecute"]),
-          Effect_exports.flatMap((result4) => validateSql(result4, validExecuteResult)),
+          Effect_exports.flatMap(
+            (result4) => validateHostValue(result4, validExecuteResult)
+          ),
           Effect_exports.mapError(hostError2)
         ),
-        query: (statement2) => validateSql(statement2, validSqlStatement).pipe(
+        query: (statement2) => validateHostValue(statement2, validSqlStatement).pipe(
           Effect_exports.flatMap(host["Host.sqlQuery"]),
           Effect_exports.flatMap(
-            (result4) => validateSql(
+            (result4) => validateHostValue(
               result4,
               ({ rows }) => rows.every((row) => row.every(validSqlValue))
             )
           ),
           Effect_exports.mapError(hostError2)
         ),
-        withTransaction: (statements) => validateSql(
+        withTransaction: (statements) => validateHostValue(
           statements,
           (batch) => batch.every(validSqlStatement)
         ).pipe(
@@ -38012,10 +38235,59 @@ var layerCoreHostBridge = Layer_exports.effectContext(
             (batch) => host["Host.sqlTransaction"]({ statements: batch })
           ),
           Effect_exports.flatMap(
-            (results2) => validateSql(results2, (batch) => batch.every(validExecuteResult))
+            (results2) => validateHostValue(
+              results2,
+              (batch) => batch.every(validExecuteResult)
+            )
           ),
           Effect_exports.mapError(hostError2)
         )
+      }),
+      Context_exports.add(HostFileSystem, {
+        storagePaths: () => Effect_exports.mapError(host["HostFileSystem.storagePaths"](), hostError2),
+        stat: (request4) => host["HostFileSystem.stat"](request4).pipe(
+          Effect_exports.flatMap((result4) => validateHostValue(result4, validFileStat)),
+          Effect_exports.mapError(hostError2)
+        ),
+        exists: (request4) => Effect_exports.mapError(host["HostFileSystem.exists"](request4), hostError2),
+        delete: (request4) => Effect_exports.mapError(host["HostFileSystem.delete"](request4), hostError2),
+        atomicMove: (request4) => Effect_exports.mapError(host["HostFileSystem.atomicMove"](request4), hostError2),
+        freeBytes: (request4) => host["HostFileSystem.freeBytes"](request4).pipe(
+          Effect_exports.flatMap(
+            (bytes2) => validateHostValue(bytes2, isNonNegativeInt64)
+          ),
+          Effect_exports.mapError(hostError2)
+        ),
+        copyFile: (request4) => Effect_exports.mapError(host["HostFileSystem.copyFile"](request4), hostError2)
+      }),
+      Context_exports.add(HostAudioPlayer, {
+        load: (request4) => Effect_exports.mapError(host["HostAudioPlayer.load"](request4), hostError2),
+        preloadNext: (source) => Effect_exports.mapError(host["HostAudioPlayer.preloadNext"](source), hostError2),
+        play: () => Effect_exports.mapError(host["HostAudioPlayer.play"](), hostError2),
+        pause: () => Effect_exports.mapError(host["HostAudioPlayer.pause"](), hostError2),
+        seek: (request4) => Effect_exports.mapError(host["HostAudioPlayer.seek"](request4), hostError2),
+        stop: () => Effect_exports.mapError(host["HostAudioPlayer.stop"](), hostError2),
+        setGain: (request4) => Effect_exports.mapError(host["HostAudioPlayer.setGain"](request4), hostError2),
+        events: () => host["HostAudioPlayer.events"]().pipe(
+          Stream_exports.mapEffect(
+            (event) => validateHostValue(
+              event,
+              (item) => item._tag !== "clockAnchor" || isNonNegativeInt64(item.anchor.anchorMonotonicMs)
+            )
+          ),
+          Stream_exports.mapError(hostError2)
+        )
+      }),
+      Context_exports.add(HostSystemMedia, {
+        publishNowPlaying: (info) => Effect_exports.mapError(
+          host["HostSystemMedia.publishNowPlaying"](info),
+          hostError2
+        ),
+        clear: () => Effect_exports.mapError(host["HostSystemMedia.clear"](), hostError2),
+        commands: () => Stream_exports.mapError(host["HostSystemMedia.commands"](), hostError2)
+      }),
+      Context_exports.add(HostLifecycle, {
+        events: () => Stream_exports.mapError(host["HostLifecycle.events"](), hostError2)
       })
     );
   })
@@ -38509,13 +38781,13 @@ function timestamp(value3) {
 // src/subsonic/server-url-fallback.ts
 var REQUEST_TIMEOUT_MS = 3e4;
 var ALTERNATE_AVAILABLE_TIMEOUT_MS = 1e4;
-function isGatewayError(error4) {
-  return error4.kind === "http" && (error4.code === 502 || error4.code === 503 || error4.code === 504);
+function isGatewayError(error6) {
+  return error6.kind === "http" && (error6.code === 502 || error6.code === 503 || error6.code === 504);
 }
-function canTryAlternate(error4, readOnly2) {
-  if (error4.kind === "connection") return true;
+function canTryAlternate(error6, readOnly2) {
+  if (error6.kind === "connection") return true;
   if (!readOnly2) return false;
-  return error4.kind === "timeout" || error4.kind === "network" || isGatewayError(error4);
+  return error6.kind === "timeout" || error6.kind === "network" || isGatewayError(error6);
 }
 function serverURLFallback(addresses, readOnly2, request4, stillCurrent = () => true) {
   const { primaryServerUrl, fallbackUrl, activeUrl } = addresses;
@@ -38525,9 +38797,9 @@ function serverURLFallback(addresses, readOnly2, request4, stillCurrent = () => 
     alternate && readOnly2 ? ALTERNATE_AVAILABLE_TIMEOUT_MS : REQUEST_TIMEOUT_MS
   ).pipe(
     Effect_exports.map((value3) => ({ value: value3, activeUrl })),
-    Effect_exports.catch((error4) => {
-      if (!alternate || !canTryAlternate(error4, readOnly2)) {
-        return Effect_exports.fail(error4);
+    Effect_exports.catch((error6) => {
+      if (!alternate || !canTryAlternate(error6, readOnly2)) {
+        return Effect_exports.fail(error6);
       }
       return Effect_exports.suspend(
         () => stillCurrent() ? Effect_exports.map(request4(alternate, REQUEST_TIMEOUT_MS), (value3) => ({
@@ -38542,10 +38814,10 @@ function serverURLFallback(addresses, readOnly2, request4, stillCurrent = () => 
 // src/subsonic/client.ts
 function queryParams(values2) {
   return Object.entries(values2).flatMap(
-    ([key5, value3]) => value3 === void 0 ? [] : [[key5, String(value3)]]
+    ([key5, value3]) => value3 == null ? [] : [[key5, String(value3)]]
   );
 }
-function request3(http, baseUrl2, endpoint, signed, query, timeoutMs2, idempotent = true) {
+function buildRestUrl(baseUrl2, endpoint, signed, query) {
   return Effect_exports.try({
     try: () => {
       const params2 = [...Object.entries(signed), ...query].map(
@@ -38554,7 +38826,10 @@ function request3(http, baseUrl2, endpoint, signed, query, timeoutMs2, idempoten
       return `${baseUrl2}/rest/${endpoint}.view?${params2}`;
     },
     catch: () => new SubsonicError({ kind: "invalidRequest" })
-  }).pipe(
+  });
+}
+function request3(http, baseUrl2, endpoint, signed, query, timeoutMs2, idempotent = true) {
+  return buildRestUrl(baseUrl2, endpoint, signed, query).pipe(
     Effect_exports.flatMap(
       (url) => Effect_exports.suspend(
         () => http.httpRequest({
@@ -38596,10 +38871,10 @@ function authenticate(http, account, fallbackUrl, password) {
         );
       };
       return ping(authType, version).pipe(
-        Effect_exports.catch((error4) => {
-          const advertised = error4.protocolVersion;
-          if (error4.kind !== "protocol" || !advertised || advertised === version) {
-            return Effect_exports.fail(error4);
+        Effect_exports.catch((error6) => {
+          const advertised = error6.protocolVersion;
+          if (error6.kind !== "protocol" || !advertised || advertised === version) {
+            return Effect_exports.fail(error6);
           }
           return ping(
             supportsToken(advertised) ? authType : "password",
@@ -38613,16 +38888,16 @@ function authenticate(http, account, fallbackUrl, password) {
       true,
       (url, timeoutMs2) => probe(url, timeoutMs2, "token", DEFAULT_PROTOCOL_VERSION).pipe(
         Effect_exports.catch(
-          (error4) => error4.kind === "authentication" ? probe(
+          (error6) => error6.kind === "authentication" ? probe(
             url,
             timeoutMs2,
             "password",
-            error4.protocolVersion ?? DEFAULT_PROTOCOL_VERSION
+            error6.protocolVersion ?? DEFAULT_PROTOCOL_VERSION
           ).pipe(
             Effect_exports.mapError(
-              (legacyError) => legacyError.kind === "authentication" || legacyError.kind === "server" ? legacyError : error4
+              (legacyError) => legacyError.kind === "authentication" || legacyError.kind === "server" ? legacyError : error6
             )
-          ) : Effect_exports.fail(error4)
+          ) : Effect_exports.fail(error6)
         ),
         Effect_exports.flatMap((result4) => {
           const version = serverInfo(result4.response).protocolVersion;
@@ -38692,6 +38967,20 @@ function makeSubsonicService(routing2) {
     return {
       getAccount: () => routing2.credentials().account,
       getServerInfo: () => routing2.credentials().server,
+      buildStreamUrl: (songId, options) => Effect_exports.suspend(() => {
+        const { account, activeUrl, authType, secret, server } = routing2.credentials();
+        return buildRestUrl(
+          activeUrl,
+          "stream",
+          authParams(account.username, secret, authType, server.protocolVersion),
+          queryParams({
+            id: songId,
+            estimateContentLength: true,
+            format: options.format ?? void 0,
+            maxBitRate: options.maxBitRate ?? void 0
+          })
+        );
+      }),
       ping: () => Effect_exports.map(send("ping"), serverInfo),
       getStarred2: () => Effect_exports.flatMap(
         send("getStarred2"),
@@ -38807,7 +39096,7 @@ function makeSubsonicService(routing2) {
       ),
       star: (target) => annotate4("star", target),
       unstar: (target) => annotate4("unstar", target),
-      scrobble: (songId, submission, timeMs) => Effect_exports.asVoid(
+      scrobble: ({ songId, timeMs, submission }) => Effect_exports.asVoid(
         send(
           "scrobble",
           queryParams({ id: songId, submission, time: timeMs }),
@@ -38929,7 +39218,7 @@ function makeSessionScope(options) {
     const secureStorage = yield* HostSecureStorage;
     const semaphore = yield* Semaphore_exports.make(1);
     const locked = (effect2) => semaphore.withPermit(Effect_exports.uninterruptible(effect2));
-    function storage2(effect2) {
+    function storage3(effect2) {
       return Effect_exports.mapError(
         effect2,
         () => new SessionError({ kind: "storage" })
@@ -38942,7 +39231,7 @@ function makeSessionScope(options) {
     let active;
     let attempt2;
     function persist(next2) {
-      return storage2(
+      return storage3(
         secureStorage.set(SESSION_STORAGE_KEY, JSON.stringify(next2))
       );
     }
@@ -38977,7 +39266,7 @@ function makeSessionScope(options) {
         yield* persist(next2);
         stopPending = false;
         yield* publish2(next2);
-        yield* storage2(secureStorage.delete(PENDING_ACCOUNT_SWITCH_KEY));
+        yield* storage3(secureStorage.delete(PENDING_ACCOUNT_SWITCH_KEY));
         return owner;
       });
     }
@@ -39029,7 +39318,7 @@ function makeSessionScope(options) {
     }
     const restore = Effect_exports.gen(function* () {
       if (restored) return;
-      const saved = yield* storage2(secureStorage.get(SESSION_STORAGE_KEY));
+      const saved = yield* storage3(secureStorage.get(SESSION_STORAGE_KEY));
       const next2 = saved === null ? { ...signedOut, owner: null } : yield* Effect_exports.try({
         try: () => decodeStored(JSON.parse(saved)),
         catch: () => new SessionError({ kind: "storage" })
@@ -39089,7 +39378,7 @@ function makeSessionScope(options) {
                     owner,
                     credentials
                   };
-                  yield* storage2(
+                  yield* storage3(
                     secureStorage.set(
                       PENDING_ACCOUNT_SWITCH_KEY,
                       JSON.stringify(pendingSwitch(next2))
@@ -39128,7 +39417,7 @@ function makeSessionScope(options) {
           yield* closeSessions();
           if (decision === "erase")
             yield* options.eraseAccountData(record3.owner);
-          yield* storage2(secureStorage.delete(PENDING_ACCOUNT_SWITCH_KEY));
+          yield* storage3(secureStorage.delete(PENDING_ACCOUNT_SWITCH_KEY));
           return yield* startSession(record3.credentials);
         })
       ),
@@ -39159,7 +39448,7 @@ function makeSessionScope(options) {
           const session = active;
           return session ? runInScope(
             session.scope,
-            use2(session.credentials, session.scope)
+            use2(session.credentials, session.scope, session.service)
           ) : Effect_exports.fail(new SessionError({ kind: "notSignedIn" }));
         })
       ),
@@ -39687,7 +39976,7 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure) {
           TokenPair
         ).pipe(
           Effect_exports.catch(
-            (error4) => error4.code === "authentication_failed" ? Effect_exports.succeed(null) : Effect_exports.fail(error4)
+            (error6) => error6.code === "authentication_failed" ? Effect_exports.succeed(null) : Effect_exports.fail(error6)
           )
         );
         if (!response) {
@@ -39721,9 +40010,9 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure) {
           );
         }
         const response = yield* ticket(registration.accessToken).pipe(
-          Effect_exports.catch((error4) => {
-            if (error4.code !== "authentication_failed")
-              return Effect_exports.fail(error4);
+          Effect_exports.catch((error6) => {
+            if (error6.code !== "authentication_failed")
+              return Effect_exports.fail(error6);
             return Effect_exports.gen(function* () {
               registration = yield* refresh(config, key5, registration);
               yield* setIdentity(registration);
@@ -44601,42 +44890,42 @@ function saveArtist(artist2, favorite = false) {
     artist2.sortName ?? null
   );
 }
-function saveSong(song2, favorite = false) {
+function saveSong(song3, favorite = false) {
   return upsert(
     "songs",
     "id, parent, title, album, artist, track, year, genre, coverArt, size, contentType, suffix, duration, bitRate, path, playCount, discNumber, created, albumId, artistId, played, starred, starredAt, playedAt, bpm, comment, sortName, mediaType, musicBrainzId, genresJson, replayGainJson",
     true,
-    song2.id,
-    song2.parent ?? null,
-    song2.title,
-    song2.album,
-    song2.artist,
-    song2.track,
-    song2.year,
-    song2.genre,
-    song2.coverArt,
-    song2.size,
-    song2.contentType,
-    song2.suffix,
-    song2.duration,
-    song2.bitRate,
-    song2.path,
-    song2.playCount,
-    song2.discNumber,
-    song2.created,
-    song2.albumId,
-    song2.artistId,
-    song2.played,
-    song2.starred,
-    starTime(song2.starred, favorite),
-    song2.playedAt ?? timestamp(song2.played),
-    song2.bpm ?? null,
-    song2.comment ?? null,
-    song2.sortName ?? null,
-    song2.mediaType ?? null,
-    song2.musicBrainzId ?? null,
-    song2.genresJson ?? null,
-    song2.replayGainJson ?? null
+    song3.id,
+    song3.parent ?? null,
+    song3.title,
+    song3.album,
+    song3.artist,
+    song3.track,
+    song3.year,
+    song3.genre,
+    song3.coverArt,
+    song3.size,
+    song3.contentType,
+    song3.suffix,
+    song3.duration,
+    song3.bitRate,
+    song3.path,
+    song3.playCount,
+    song3.discNumber,
+    song3.created,
+    song3.albumId,
+    song3.artistId,
+    song3.played,
+    song3.starred,
+    starTime(song3.starred, favorite),
+    song3.playedAt ?? timestamp(song3.played),
+    song3.bpm ?? null,
+    song3.comment ?? null,
+    song3.sortName ?? null,
+    song3.mediaType ?? null,
+    song3.musicBrainzId ?? null,
+    song3.genresJson ?? null,
+    song3.replayGainJson ?? null
   );
 }
 function starTime(starred, favorite) {
@@ -44675,12 +44964,12 @@ function savePlaylistDetail({
     ...savePlaylist(playlist2),
     statement("DELETE FROM playlist_songs WHERE playlistId = ?", playlist2.id),
     ...songs.map(
-      (song2, position) => statement(
+      (song3, position) => statement(
         "INSERT INTO playlist_songs (playlistId, position, songId, songJson) VALUES (?, ?, ?, ?)",
         playlist2.id,
         position,
-        song2.id,
-        JSON.stringify(song2)
+        song3.id,
+        JSON.stringify(song3)
       )
     )
   ];
@@ -44719,9 +45008,9 @@ function libraryAlbum(album2) {
 function grouped2(rows, options, byName, ascending) {
   if (!byName || options.search?.trim() || !options.wholeList && (options.limit !== void 0 || options.offset))
     return rows;
-  const rank = (letter) => letter === "#" ? 91 : letter.charCodeAt(0);
+  const rank2 = (letter) => letter === "#" ? 91 : letter.charCodeAt(0);
   return rows.sort(
-    (a, b) => (rank(a.letter) - rank(b.letter)) * (ascending ? 1 : -1)
+    (a, b) => (rank2(a.letter) - rank2(b.letter)) * (ascending ? 1 : -1)
   );
 }
 var albumOrders = {
@@ -44864,9 +45153,9 @@ var makeLibrary = Effect_exports.gen(function* () {
       Effect_exports.map(
         (rows) => grouped2(
           rows.map(
-            (song2) => withLetter(
-              song2,
-              (sort2 === "artist" || sort2 === "album" || sort2 === "genre" ? song2[sort2] : song2.title) ?? ""
+            (song3) => withLetter(
+              song3,
+              (sort2 === "artist" || sort2 === "album" || sort2 === "genre" ? song3[sort2] : song3.title) ?? ""
             )
           ),
           options,
@@ -45248,17 +45537,17 @@ var makeHome = Effect_exports.gen(function* () {
   function fetchAlbums(client, type, size9, hasSavedCarousel = false) {
     return client.getAlbums({ type, size: size9 }).pipe(
       Effect_exports.map((items2) => items2.slice(0, size9).map(remoteAlbum)),
-      Effect_exports.catch((error4) => {
-        if (hasSavedCarousel && isGatewayError(error4))
+      Effect_exports.catch((error6) => {
+        if (hasSavedCarousel && isGatewayError(error6))
           return Effect_exports.succeed(null);
-        switch (error4.kind) {
+        switch (error6.kind) {
           case "connection":
           case "timeout":
           case "network":
           case "transport":
             return Effect_exports.succeed(null);
           default:
-            return Effect_exports.fail(error4);
+            return Effect_exports.fail(error6);
         }
       })
     );
@@ -45596,7 +45885,7 @@ var makeSyncService = Effect_exports.gen(function* () {
               }),
               (result4) => result4.songs
             ),
-            (page2) => tx2(page2.flatMap((song2) => saveSong(song2))),
+            (page2) => tx2(page2.flatMap((song3) => saveSong(song3))),
             (processed) => emit(progress("songs", "t3", processed))
           );
           const removed = songs.size ? yield* stale("SELECT id FROM songs", songs) : [];
@@ -45785,8 +46074,8 @@ var LyricsSongQuery = Schema_exports.Struct({
   durationSeconds: Schema_exports.Finite,
   path: Schema_exports.String
 });
-function songKey(song2) {
-  return [song2.path, song2.artist, song2.title, song2.album].join("");
+function songKey(song3) {
+  return [song3.path, song3.artist, song3.title, song3.album].join("");
 }
 var LyricsChoice = Schema_exports.Struct({
   disabled: Schema_exports.Boolean,
@@ -45864,8 +46153,8 @@ var HostLyricsRpcs = HostLyricsStorageRpcs.merge(
 );
 var HostLyricsStorage = class extends Context_exports.Service()("@aonsoku/core/HostLyricsStorage") {
 };
-function lyricsError(error4) {
-  return error4 instanceof LyricsError ? error4 : new LyricsError({ message: error4.message });
+function lyricsError(error6) {
+  return error6 instanceof LyricsError ? error6 : new LyricsError({ message: error6.message });
 }
 var makeLyricsStorageBridge = Effect_exports.gen(function* () {
   const host = yield* RpcClient_exports.make(HostLyricsStorageRpcs);
@@ -45883,13 +46172,13 @@ var makeLyricsStorageBridge = Effect_exports.gen(function* () {
 var layerLyricsStorageHostBridge = Layer_exports.effectContext(
   Effect_exports.gen(function* () {
     const http = yield* HostHttp;
-    const storage2 = yield* makeLyricsStorageBridge;
-    return Context_exports.make(HostLyricsStorage, storage2).pipe(
+    const storage3 = yield* makeLyricsStorageBridge;
+    return Context_exports.make(HostLyricsStorage, storage3).pipe(
       Context_exports.add(HostHttp2, {
         httpRequest: (request4) => Effect_exports.mapError(
           http.httpRequest(request4),
-          (error4) => new LyricsError({
-            message: `Lyrics HTTP request failed (${error4.kind})`
+          (error6) => new LyricsError({
+            message: `Lyrics HTTP request failed (${error6.kind})`
           })
         )
       })
@@ -45901,8 +46190,8 @@ var layerLyricsHostBridge = Layer_exports.effectContext(
     const host = yield* RpcClient_exports.make(
       RpcGroup_exports.make(HostHttpRequestRpc.setError(LyricsError))
     );
-    const storage2 = yield* makeLyricsStorageBridge;
-    return Context_exports.make(HostLyricsStorage, storage2).pipe(
+    const storage3 = yield* makeLyricsStorageBridge;
+    return Context_exports.make(HostLyricsStorage, storage3).pipe(
       Context_exports.add(HostHttp2, {
         httpRequest: (request4) => Effect_exports.mapError(host["Host.httpRequest"](request4), lyricsError)
       })
@@ -46096,11 +46385,11 @@ function lyricsText(value3, romaji) {
   const text4 = nonempty(value3);
   return text4 === null ? null : { value: text4, romaji: nonempty(romaji) };
 }
-function formatDuration(song2) {
-  return Number.isFinite(song2.durationSeconds) && song2.durationSeconds > 0 ? String(Math.round(song2.durationSeconds)) : void 0;
+function formatDuration(song3) {
+  return Number.isFinite(song3.durationSeconds) && song3.durationSeconds > 0 ? String(Math.round(song3.durationSeconds)) : void 0;
 }
-function durationMillis(song2) {
-  return song2.durationSeconds > 0 ? integer3(Math.trunc(song2.durationSeconds * 1e3)) : null;
+function durationMillis(song3) {
+  return song3.durationSeconds > 0 ? integer3(Math.trunc(song3.durationSeconds * 1e3)) : null;
 }
 function queryKey(field) {
   const key5 = field.split("=", 1)[0];
@@ -46175,7 +46464,7 @@ function subsonicResponse(response) {
 function makeLyricsService() {
   return Effect_exports.gen(function* () {
     const http = yield* HostHttp2;
-    const storage2 = yield* HostLyricsStorage;
+    const storage3 = yield* HostLyricsStorage;
     let misses = /* @__PURE__ */ new Map();
     function fetch(base, query, headers = {}) {
       return Effect_exports.gen(function* () {
@@ -46205,7 +46494,7 @@ function makeLyricsService() {
         f: "json"
       }).pipe(Effect_exports.flatMap(subsonicResponse));
     }
-    function fetchCustom(settings, artist2, title, song2) {
+    function fetchCustom(settings, artist2, title, song3) {
       const url = settings.customServerUrl.trim();
       if (!url) return Effect_exports.succeed([]);
       return Effect_exports.gen(function* () {
@@ -46214,10 +46503,10 @@ function makeLyricsService() {
           {
             title: title || void 0,
             artist: artist2 || void 0,
-            ...song2 && {
-              album: song2.album || void 0,
-              duration: formatDuration(song2),
-              path: song2.path || void 0,
+            ...song3 && {
+              album: song3.album || void 0,
+              duration: formatDuration(song3),
+              path: song3.path || void 0,
               offset: "0",
               limit: "10"
             }
@@ -46248,12 +46537,12 @@ function makeLyricsService() {
         ] : [];
       });
     }
-    function fetchText(source, song2, settings, subsonic, artist2, selectedKey) {
+    function fetchText(source, song3, settings, subsonic, artist2, selectedKey) {
       switch (source) {
         case "subsonic":
           return fetchSubsonic(subsonic, "getLyrics", {
             artist: artist2,
-            title: song2.title
+            title: song3.title
           }).pipe(
             Effect_exports.map((data) => lyricsText(record2(data?.lyrics)?.value))
           );
@@ -46262,9 +46551,9 @@ function makeLyricsService() {
             lrcLibUrl,
             {
               artist_name: artist2,
-              track_name: song2.title,
-              album_name: song2.album || void 0,
-              duration: formatDuration(song2)
+              track_name: song3.title,
+              album_name: song3.album || void 0,
+              duration: formatDuration(song3)
             },
             {
               "Lrclib-Client": "Aonsoku (https://github.com/realtvop/aonsoku-reborn)"
@@ -46278,7 +46567,7 @@ function makeLyricsService() {
             )
           );
         case "custom":
-          return fetchCustom(settings, artist2, song2.title, song2).pipe(
+          return fetchCustom(settings, artist2, song3.title, song3).pipe(
             Effect_exports.map((candidates) => {
               const candidate = selectedKey ? candidates.find(({ id: id2 }) => id2 === selectedKey) : candidates[0];
               return lyricsText(candidate?.lyrics, candidate?.romaji);
@@ -46310,29 +46599,29 @@ function makeLyricsService() {
         return empty17;
       });
     }
-    function load({ song: song2, settings, subsonic }) {
+    function load({ song: song3, settings, subsonic }) {
       return Effect_exports.gen(function* () {
-        const key5 = songKey(song2);
-        const choice = yield* storage2.getChoice({ songKey: key5 });
+        const key5 = songKey(song3);
+        const choice = yield* storage3.getChoice({ songKey: key5 });
         const offsetMs = choice?.offsetMs ?? 0;
         const none3 = { _tag: "none" };
         if (choice?.disabled) return { result: none3, offsetMs };
-        const songId = { songId: song2.id };
+        const songId = { songId: song3.id };
         const accountScope = subsonic ? [subsonicServerKey(subsonic.baseUrl), subsonic.query.u ?? null] : null;
         const resolve4 = (structured2, text4) => LyricsParser.resolve(
           { structured: structured2, text: text4 },
           settings.showTranslation,
-          durationMillis(song2)
+          durationMillis(song3)
         );
         const structured = yield* lookup3(
-          JSON.stringify(["structured", accountScope, song2.id]),
-          storage2.getStructured(songId),
-          fetchSubsonic(subsonic, "getLyricsBySongId", { id: song2.id }).pipe(
+          JSON.stringify(["structured", accountScope, song3.id]),
+          storage3.getStructured(songId),
+          fetchSubsonic(subsonic, "getLyricsBySongId", { id: song3.id }).pipe(
             Effect_exports.map(
               (data) => readStructured(record2(data?.lyricsList)?.structuredLyrics)
             )
           ),
-          (tracks) => storage2.saveStructured({ ...songId, tracks }),
+          (tracks) => storage3.saveStructured({ ...songId, tracks }),
           (tracks) => resolve4(tracks, null)._tag !== "none",
           []
         );
@@ -46345,14 +46634,14 @@ function makeLyricsService() {
             const result5 = resolve4([], choice.customBody);
             if (result5._tag !== "none") return { result: result5, offsetMs };
           }
-          const artist2 = source === "lrclib" && settings.serverType?.toLowerCase() === "lms" ? song2.artist.split(",", 1)[0].trim() : song2.artist;
+          const artist2 = source === "lrclib" && settings.serverType?.toLowerCase() === "lms" ? song3.artist.split(",", 1)[0].trim() : song3.artist;
           const customUrl = source === "custom" ? settings.customServerUrl.trim() : "";
           if (source === "custom" && !customUrl) continue;
           const cacheKey = JSON.stringify([
             source,
-            song2.id,
+            song3.id,
             artist2,
-            formatDuration(song2),
+            formatDuration(song3),
             customUrl
           ]);
           const cacheEntry = { songKey: key5, cacheKey };
@@ -46366,9 +46655,9 @@ function makeLyricsService() {
           ]);
           const text4 = yield* lookup3(
             missKey,
-            persist ? storage2.getCachedText(cacheEntry) : Effect_exports.succeed(null),
-            fetchText(source, song2, settings, subsonic, artist2, selectedKey),
-            (text5) => persist && text5 ? storage2.saveCachedText({ ...cacheEntry, text: text5 }) : Effect_exports.void,
+            persist ? storage3.getCachedText(cacheEntry) : Effect_exports.succeed(null),
+            fetchText(source, song3, settings, subsonic, artist2, selectedKey),
+            (text5) => persist && text5 ? storage3.saveCachedText({ ...cacheEntry, text: text5 }) : Effect_exports.void,
             (text5) => resolve4([], text5)._tag !== "none",
             null
           );
@@ -46381,10 +46670,10 @@ function makeLyricsService() {
     return {
       load,
       searchCustom: ({ settings, artist: artist2, title }) => fetchCustom(settings, artist2.trim(), title.trim()),
-      setChoice: (song2, input) => Effect_exports.gen(function* () {
-        const key5 = songKey(song2);
+      setChoice: (song3, input) => Effect_exports.gen(function* () {
+        const key5 = songKey(song3);
         const choice = input ? { ...input, updatedAtMs: yield* Clock_exports.currentTimeMillis } : null;
-        yield* storage2.saveChoice({
+        yield* storage3.saveChoice({
           songKey: key5,
           choice,
           maxChoices: MAX_CHOICES
@@ -46455,8 +46744,712 @@ var LyricsRpcHandlers = LyricsRpcs.toLayer(
       ),
       "Lyrics.load": (options) => lyrics.load(options),
       "Lyrics.searchCustom": (search) => lyrics.searchCustom(search),
-      "Lyrics.setChoice": ({ song: song2, choice }) => lyrics.setChoice(song2, choice),
+      "Lyrics.setChoice": ({ song: song3, choice }) => lyrics.setChoice(song3, choice),
       "Lyrics.clearNegativeCache": () => lyrics.clearNegativeCache
+    };
+  })
+);
+
+// src/offline/models.ts
+var OfflineErrorKind = Schema_exports.Literals([
+  "storage",
+  "network",
+  "cancelled",
+  "invalidInput",
+  "insufficientSpace",
+  "notSignedIn",
+  "notFound"
+]);
+var OfflineError = class extends Schema_exports.TaggedError()(
+  "OfflineError",
+  { kind: OfflineErrorKind }
+) {
+};
+var DownloadPriority = Schema_exports.Literals([
+  "playing",
+  "explicit",
+  "smart",
+  "lru"
+]);
+var downloadPrecedence = {
+  playing: 0,
+  explicit: 1,
+  smart: 2,
+  lru: 3
+};
+var DownloadStatus = Schema_exports.Literals([
+  "queued",
+  "downloading",
+  "pausedMetered",
+  "completed",
+  "failed",
+  "cancelled"
+]);
+var enqueueFields = {
+  songId: Schema_exports.String,
+  priority: DownloadPriority,
+  mimeType: Schema_exports.NullOr(Schema_exports.String),
+  format: Schema_exports.NullOr(Schema_exports.String),
+  maxBitRate: Schema_exports.NullOr(Schema_exports.Int)
+};
+var OfflineEnqueueRequest = Schema_exports.Struct(enqueueFields);
+var OfflineDownloadEntry = Schema_exports.Struct({
+  ...enqueueFields,
+  status: DownloadStatus,
+  errorKind: Schema_exports.NullOr(OfflineErrorKind)
+});
+var CachedSongFile = Schema_exports.Struct({
+  songId: Schema_exports.String,
+  localPath: Schema_exports.String,
+  sizeBytes: Schema_exports.String,
+  mimeType: Schema_exports.String,
+  lastAccessedAtMs: Schema_exports.String,
+  pinned: Schema_exports.Boolean
+});
+var OfflinePolicy = Schema_exports.Struct({
+  maxCacheBytes: Schema_exports.String,
+  allowMeteredSmartDownloads: Schema_exports.Boolean,
+  allowMeteredExplicitDownloads: Schema_exports.Boolean
+});
+var OfflineStateSnapshot = Schema_exports.Struct({
+  downloads: Schema_exports.Array(OfflineDownloadEntry),
+  cachedCount: Schema_exports.Int,
+  totalCachedBytes: Schema_exports.String,
+  freeDiskBytes: Schema_exports.NullOr(Schema_exports.String),
+  online: Schema_exports.Boolean,
+  metered: Schema_exports.Boolean,
+  policy: OfflinePolicy
+});
+
+// src/offline/migrations.ts
+var migrateOfflineSchema = Effect_exports.gen(function* () {
+  const sql = yield* CoreSqlClient;
+  yield* sql.transaction([
+    statement(`CREATE TABLE IF NOT EXISTS offline_cached_songs (
+      primaryServerUrl TEXT NOT NULL, username TEXT NOT NULL, songId TEXT NOT NULL,
+      localPath TEXT NOT NULL, sizeBytes INTEGER NOT NULL, mimeType TEXT NOT NULL,
+      lastAccessedAtMs INTEGER NOT NULL, pinned INTEGER NOT NULL,
+      PRIMARY KEY (primaryServerUrl, username, songId)
+    )`),
+    statement(`CREATE TABLE IF NOT EXISTS offline_download_queue (
+      primaryServerUrl TEXT NOT NULL, username TEXT NOT NULL, songId TEXT NOT NULL,
+      entryJson TEXT NOT NULL, PRIMARY KEY (primaryServerUrl, username, songId)
+    )`),
+    statement(`CREATE TABLE IF NOT EXISTS offline_policy (
+      primaryServerUrl TEXT NOT NULL, username TEXT NOT NULL,
+      maxCacheBytes INTEGER NOT NULL, allowMeteredSmartDownloads INTEGER NOT NULL,
+      allowMeteredExplicitDownloads INTEGER NOT NULL,
+      PRIMARY KEY (primaryServerUrl, username)
+    )`)
+  ]);
+});
+
+// src/offline/store.ts
+var accountKey = "primaryServerUrl = ? AND username = ?";
+var songKey2 = `${accountKey} AND songId = ?`;
+var cacheRow = Schema_exports.Struct({ ...CachedSongFile.fields, pinned: Schema_exports.Int });
+var policyRow = Schema_exports.Struct({
+  maxCacheBytes: Schema_exports.String,
+  allowMeteredSmartDownloads: Schema_exports.Int,
+  allowMeteredExplicitDownloads: Schema_exports.Int
+});
+var queueRow = Schema_exports.Struct({ entryJson: Schema_exports.String });
+var decodeEntry = Schema_exports.decodeUnknownSync(OfflineDownloadEntry);
+function storage2(effect2) {
+  return Effect_exports.mapError(effect2, () => new OfflineError({ kind: "storage" }));
+}
+function isByteCount(value3) {
+  return !value3.startsWith("-") && isSqlInt64(value3);
+}
+function offlineStore(sql, account) {
+  const key5 = [account.primaryServerUrl, account.username];
+  return {
+    migrate: storage2(migrateOfflineSchema.pipe(Effect_exports.provideService(CoreSqlClient, sql))),
+    cachedFiles: storage2(
+      sql.query(
+        statement(
+          `SELECT songId, localPath, CAST(sizeBytes AS TEXT) AS sizeBytes, mimeType,
+            CAST(lastAccessedAtMs AS TEXT) AS lastAccessedAtMs, pinned
+            FROM offline_cached_songs WHERE ${accountKey}`,
+          ...key5
+        ),
+        cacheRow
+      ).pipe(Effect_exports.flatMap(
+        (rows) => Effect_exports.try(() => rows.map(({ pinned, ...file2 }) => {
+          if (!isByteCount(file2.sizeBytes) || !isByteCount(file2.lastAccessedAtMs))
+            throw new Error("Invalid offline file metadata");
+          return { ...file2, pinned: pinned !== 0 };
+        }))
+      ))
+    ),
+    queue: storage2(
+      sql.query(
+        statement(`SELECT entryJson FROM offline_download_queue WHERE ${accountKey} ORDER BY rowid`, ...key5),
+        queueRow
+      ).pipe(Effect_exports.flatMap(
+        (rows) => Effect_exports.try(() => rows.map(({ entryJson }) => decodeEntry(JSON.parse(entryJson))))
+      ))
+    ),
+    policy: storage2(sql.query(
+      statement(
+        `SELECT CAST(maxCacheBytes AS TEXT) AS maxCacheBytes, allowMeteredSmartDownloads,
+          allowMeteredExplicitDownloads FROM offline_policy WHERE ${accountKey}`,
+        ...key5
+      ),
+      policyRow
+    ).pipe(Effect_exports.flatMap(([row]) => Effect_exports.try(() => {
+      if (!row) return null;
+      if (!isByteCount(row.maxCacheBytes)) throw new Error("Invalid offline quota");
+      return {
+        maxCacheBytes: row.maxCacheBytes,
+        allowMeteredSmartDownloads: row.allowMeteredSmartDownloads !== 0,
+        allowMeteredExplicitDownloads: row.allowMeteredExplicitDownloads !== 0
+      };
+    })))),
+    saveQueue: (entry) => {
+      const json3 = JSON.stringify(entry);
+      return [
+        statement(
+          `INSERT OR IGNORE INTO offline_download_queue
+          (primaryServerUrl, username, songId, entryJson) VALUES (?, ?, ?, ?)`,
+          ...key5,
+          entry.songId,
+          json3
+        ),
+        statement(
+          `UPDATE offline_download_queue SET entryJson = ? WHERE ${songKey2}`,
+          json3,
+          ...key5,
+          entry.songId
+        )
+      ];
+    },
+    saveFile: (file2) => {
+      const values2 = [
+        file2.localPath,
+        BigInt(file2.sizeBytes),
+        file2.mimeType,
+        BigInt(file2.lastAccessedAtMs),
+        file2.pinned
+      ];
+      return [
+        statement(`INSERT OR IGNORE INTO offline_cached_songs
+          (primaryServerUrl, username, songId, localPath, sizeBytes, mimeType, lastAccessedAtMs, pinned)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, ...key5, file2.songId, ...values2),
+        statement(`UPDATE offline_cached_songs SET localPath = ?, sizeBytes = ?, mimeType = ?,
+          lastAccessedAtMs = ?, pinned = ? WHERE ${songKey2}`, ...values2, ...key5, file2.songId)
+      ];
+    },
+    savePolicy: (policy) => {
+      const values2 = [
+        BigInt(policy.maxCacheBytes),
+        policy.allowMeteredSmartDownloads,
+        policy.allowMeteredExplicitDownloads
+      ];
+      return [
+        statement(
+          `INSERT OR IGNORE INTO offline_policy (primaryServerUrl, username, maxCacheBytes,
+          allowMeteredSmartDownloads, allowMeteredExplicitDownloads) VALUES (?, ?, ?, ?, ?)`,
+          ...key5,
+          ...values2
+        ),
+        statement(`UPDATE offline_policy SET maxCacheBytes = ?, allowMeteredSmartDownloads = ?,
+          allowMeteredExplicitDownloads = ? WHERE ${accountKey}`, ...values2, ...key5)
+      ];
+    },
+    deleteFile: (songId) => statement(`DELETE FROM offline_cached_songs WHERE ${songKey2}`, ...key5, songId),
+    deleteQueue: (songId) => statement(`DELETE FROM offline_download_queue WHERE ${songKey2}`, ...key5, songId),
+    erase: [
+      statement(`DELETE FROM offline_download_queue WHERE ${accountKey}`, ...key5),
+      statement(`DELETE FROM offline_policy WHERE ${accountKey}`, ...key5),
+      statement(`DELETE FROM offline_cached_songs WHERE ${accountKey}`, ...key5)
+    ]
+  };
+}
+function eraseOfflineAccount(owner, fs) {
+  return Effect_exports.gen(function* () {
+    const sql = yield* CoreSqlClient;
+    const store = offlineStore(sql, owner);
+    yield* store.migrate;
+    const files = yield* store.cachedFiles;
+    for (const { localPath } of files) {
+      yield* storage2(fs.delete({ path: localPath }));
+    }
+    yield* storage2(sql.transaction(store.erase));
+  });
+}
+
+// src/offline/offline-service.ts
+var MAX_CONCURRENT_DOWNLOADS = 4;
+var defaultPolicy = {
+  maxCacheBytes: "1073741824",
+  allowMeteredSmartDownloads: false,
+  allowMeteredExplicitDownloads: true
+};
+var rank = (entry) => downloadPrecedence[entry.priority];
+var isPending = ({ status }) => status === "queued" || status === "downloading" || status === "pausedMetered";
+var isPinned = (priority) => priority === "playing" || priority === "explicit";
+var cancelled = new OfflineError({ kind: "cancelled" });
+var insufficientSpace = new OfflineError({ kind: "insufficientSpace" });
+var audioTypes = /* @__PURE__ */ new Map([
+  ["mp3", "audio/mpeg"],
+  ["flac", "audio/flac"],
+  ["aac", "audio/aac"],
+  ["m4a", "audio/mp4"],
+  ["ogg", "audio/ogg"],
+  ["opus", "audio/opus"],
+  ["wav", "audio/wav"],
+  ["webm", "audio/webm"]
+]);
+function fileExtension(mimeType) {
+  for (const [extension, type] of audioTypes) {
+    if (type === mimeType.toLowerCase()) return extension;
+  }
+  return "audio";
+}
+function validSongId(songId) {
+  return songId.trim().length > 0 && !songId.includes("\0");
+}
+function validRequest(request4) {
+  return validSongId(request4.songId) && (request4.format === null || /^[a-z0-9]{1,16}$/i.test(request4.format)) && (request4.mimeType === null || /^(?:audio\/[a-z0-9.+-]+|application\/(?:ogg|octet-stream))$/i.test(request4.mimeType)) && (request4.maxBitRate === null || Number.isSafeInteger(request4.maxBitRate) && request4.maxBitRate >= 0);
+}
+function joinPath(directory, file2) {
+  return `${directory.replace(/[/\\]+$/, "")}/${file2}`;
+}
+function newFileName() {
+  const bytes2 = crypto.getRandomValues(new Uint8Array(16));
+  const id2 = Array.from(bytes2, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `aonsoku-offline-${id2}`;
+}
+function makeAccountOffline(scope3, owner, subsonic, sql, fs, http, lifecycle) {
+  return Effect_exports.gen(function* () {
+    const paths = yield* storage2(fs.storagePaths());
+    const store = offlineStore(sql, owner);
+    yield* store.migrate;
+    const cached3 = new Map((yield* store.cachedFiles).map((file2) => [file2.songId, file2]));
+    const downloads = new Map((yield* store.queue).map((entry) => [entry.songId, entry]));
+    let policy = (yield* store.policy) ?? defaultPolicy;
+    let online = false;
+    let metered = false;
+    let freeDiskBytes = null;
+    const transfers = /* @__PURE__ */ new Map();
+    const gate = yield* Semaphore_exports.make(1);
+    const locked = (effect2) => gate.withPermit(Effect_exports.uninterruptible(effect2));
+    const totalCachedBytes = () => [...cached3.values()].reduce((total, file2) => total + BigInt(file2.sizeBytes), 0n);
+    const snapshot2 = () => ({
+      downloads: [...downloads.values()],
+      cachedCount: cached3.size,
+      totalCachedBytes: String(totalCachedBytes()),
+      freeDiskBytes,
+      online,
+      metered,
+      policy
+    });
+    const state = yield* SubscriptionRef_exports.make(snapshot2());
+    const publish2 = Effect_exports.sync(snapshot2).pipe(
+      Effect_exports.flatMap((value3) => SubscriptionRef_exports.set(state, value3))
+    );
+    function freeBytes(path) {
+      return storage2(fs.freeBytes({ path })).pipe(
+        Effect_exports.filterOrFail(isByteCount, () => new OfflineError({ kind: "storage" }))
+      );
+    }
+    const refreshFree = Effect_exports.option(freeBytes(paths.cacheDir)).pipe(
+      Effect_exports.tap((bytes2) => Effect_exports.sync(() => {
+        freeDiskBytes = bytes2._tag === "Some" ? bytes2.value : null;
+      }))
+    );
+    function queueStatus(entry) {
+      const allowed = entry.priority === "playing" || (entry.priority === "explicit" ? policy.allowMeteredExplicitDownloads : policy.allowMeteredSmartDownloads);
+      return online && metered && !allowed ? "pausedMetered" : "queued";
+    }
+    function saveEntries(entries3) {
+      return Effect_exports.gen(function* () {
+        if (entries3.length === 0) return;
+        yield* storage2(sql.transaction(entries3.flatMap(store.saveQueue)));
+        for (const entry of entries3) downloads.set(entry.songId, entry);
+      });
+    }
+    function stopTransfer(transfer, reason) {
+      if (transfer.stopReason === "cancelled") return Effect_exports.void;
+      transfer.stopReason = reason;
+      return Effect_exports.asVoid(Deferred_exports.succeed(transfer.stop, void 0));
+    }
+    function removeCached(file2, deleteDisk) {
+      return Effect_exports.gen(function* () {
+        if (deleteDisk) yield* storage2(fs.delete({ path: file2.localPath }));
+        const completed = downloads.get(file2.songId)?.status === "completed";
+        yield* storage2(sql.transaction([
+          store.deleteFile(file2.songId),
+          ...completed ? [store.deleteQueue(file2.songId)] : []
+        ]));
+        cached3.delete(file2.songId);
+        if (completed) downloads.delete(file2.songId);
+      });
+    }
+    function trimToQuota(maxCacheBytes, incoming = 0n) {
+      return Effect_exports.gen(function* () {
+        let excess = totalCachedBytes() + incoming - BigInt(maxCacheBytes);
+        if (excess <= 0n) return;
+        const victims = [];
+        const oldestFirst = [...cached3.values()].filter((file2) => !file2.pinned).sort((left, right) => {
+          const a = BigInt(left.lastAccessedAtMs);
+          const b = BigInt(right.lastAccessedAtMs);
+          return a < b ? -1 : a > b ? 1 : 0;
+        });
+        for (const file2 of oldestFirst) {
+          victims.push(file2);
+          excess -= BigInt(file2.sizeBytes);
+          if (excess <= 0n) break;
+        }
+        if (excess > 0n) return yield* insufficientSpace;
+        for (const file2 of victims) yield* removeCached(file2, true);
+      });
+    }
+    function commitFile(entry, staging, baseName, sizeBytes) {
+      return Effect_exports.gen(function* () {
+        const directory = isPinned(entry.priority) ? paths.downloadsDir : paths.cacheDir;
+        const mimeType = entry.mimeType ?? audioTypes.get(entry.format?.toLowerCase() ?? "") ?? "application/octet-stream";
+        const localPath = joinPath(directory, `${baseName}.${fileExtension(mimeType)}`);
+        yield* freeBytes(directory);
+        yield* trimToQuota(policy.maxCacheBytes, BigInt(sizeBytes));
+        const lastAccessedAtMs = String(yield* Clock_exports.currentTimeMillis);
+        const file2 = {
+          songId: entry.songId,
+          localPath,
+          sizeBytes,
+          mimeType,
+          lastAccessedAtMs,
+          pinned: isPinned(entry.priority)
+        };
+        const completed = { ...entry, status: "completed", errorKind: null };
+        yield* storage2(fs.atomicMove({ fromPath: staging, toPath: localPath })).pipe(
+          Effect_exports.andThen(storage2(sql.transaction([
+            ...store.saveFile(file2),
+            ...store.saveQueue(completed)
+          ]))),
+          Effect_exports.onError(() => removePartial(localPath))
+        );
+        cached3.set(entry.songId, file2);
+        downloads.set(entry.songId, completed);
+      });
+    }
+    function removePartial(path) {
+      return fs.delete({ path }).pipe(
+        Effect_exports.catch(() => Effect_exports.logWarning("Offline file cleanup failed"))
+      );
+    }
+    function download(entry, staging) {
+      return Effect_exports.gen(function* () {
+        const available = yield* freeBytes(paths.tempDir);
+        if (available === "0") return yield* insufficientSpace;
+        const url = yield* subsonic.buildStreamUrl(entry.songId, entry).pipe(
+          Effect_exports.mapError(() => new OfflineError({ kind: "invalidInput" }))
+        );
+        const completed = yield* http.downloadToFile({
+          request: {
+            method: "GET",
+            url,
+            headers: {},
+            body: null,
+            timeoutMs: 3e5,
+            idempotent: true
+          },
+          destPath: staging
+        }).pipe(
+          Stream_exports.runFold(() => false, (received, event) => received || event._tag === "completed" && event.path === staging),
+          Effect_exports.mapError(({ kind }) => kind === "cancelled" ? cancelled : new OfflineError({ kind: "network" }))
+        );
+        if (!completed) return yield* new OfflineError({ kind: "network" });
+        const { exists: exists2, isDirectory, sizeBytes } = yield* storage2(fs.stat({ path: staging }));
+        if (!exists2 || isDirectory || !isByteCount(sizeBytes) || sizeBytes === "0")
+          return yield* new OfflineError({ kind: "storage" });
+        return sizeBytes;
+      });
+    }
+    function runTransfer(entry, work) {
+      const { songId } = entry;
+      return Effect_exports.gen(function* () {
+        const result4 = yield* Effect_exports.result(Effect_exports.gen(function* () {
+          const baseName = yield* storage2(Effect_exports.try(newFileName));
+          const staging = joinPath(paths.tempDir, `${baseName}.partial`);
+          yield* Effect_exports.gen(function* () {
+            const sizeBytes = yield* Effect_exports.raceFirst(
+              download(entry, staging),
+              Effect_exports.andThen(Deferred_exports.await(work.stop), Effect_exports.fail(cancelled))
+            );
+            yield* locked(Effect_exports.gen(function* () {
+              const current = downloads.get(songId);
+              if (work.stopReason || scope3.state._tag === "Closed" || !current)
+                return yield* cancelled;
+              yield* commitFile(current, staging, baseName, sizeBytes);
+            }));
+          }).pipe(Effect_exports.onError(() => removePartial(staging)));
+        }).pipe(
+          Effect_exports.catchDefect(() => Effect_exports.fail(new OfflineError({ kind: "storage" })))
+        ));
+        yield* locked(Effect_exports.gen(function* () {
+          transfers.delete(songId);
+          const current = downloads.get(songId);
+          if (scope3.state._tag === "Closed") return;
+          if (current && result4._tag === "Failure") {
+            const status = work.stopReason === "cancelled" ? "cancelled" : work.stopReason ? queueStatus(current) : "failed";
+            const updated = {
+              ...current,
+              status,
+              errorKind: work.stopReason ? null : result4.failure.kind
+            };
+            yield* saveEntries([updated]).pipe(Effect_exports.catch(
+              () => Effect_exports.sync(() => downloads.set(songId, { ...updated, status: "failed", errorKind: "storage" }))
+            ));
+          }
+          yield* refreshFree;
+          yield* reconcile();
+        }));
+      }).pipe(
+        Effect_exports.catch(() => publish2),
+        Effect_exports.ensuring(Deferred_exports.succeed(work.done, void 0))
+      );
+    }
+    function reconcile() {
+      return Effect_exports.gen(function* () {
+        if (scope3.state._tag === "Closed") return;
+        const waiting = [];
+        for (const entry of downloads.values()) {
+          if (!isPending(entry)) continue;
+          const status = queueStatus(entry);
+          const running = transfers.get(entry.songId);
+          if (running) {
+            if (!online || status === "pausedMetered")
+              yield* stopTransfer(running, "reschedule");
+          } else if (entry.status !== status) {
+            waiting.push({ ...entry, status, errorKind: null });
+          }
+        }
+        yield* saveEntries(waiting);
+        if (online) {
+          const queued = [...downloads.values()].filter((entry) => entry.status === "queued" && !transfers.has(entry.songId)).sort((left, right) => rank(left) - rank(right));
+          while (transfers.size < MAX_CONCURRENT_DOWNLOADS && queued.length > 0) {
+            const entry = queued.shift();
+            if (!entry) break;
+            const running2 = { ...entry, status: "downloading" };
+            yield* saveEntries([running2]);
+            const work = { stop: yield* Deferred_exports.make(), done: yield* Deferred_exports.make() };
+            transfers.set(entry.songId, work);
+            yield* Effect_exports.forkIn(runTransfer(running2, work), scope3);
+          }
+          const running = [...transfers.entries()].flatMap(([songId, work]) => {
+            const entry = downloads.get(songId);
+            return entry && !work.stopReason ? [{ entry, work }] : [];
+          }).sort((left, right) => rank(right.entry) - rank(left.entry));
+          const stopping = transfers.size - running.length;
+          for (const [index2, candidate] of queued.slice(stopping).entries()) {
+            const victim = running[index2];
+            if (!victim || rank(candidate) >= rank(victim.entry)) break;
+            yield* stopTransfer(victim.work, "reschedule");
+          }
+        }
+        yield* publish2;
+      });
+    }
+    function updateNetwork(nextOnline, nextMetered) {
+      return locked(Effect_exports.gen(function* () {
+        online = nextOnline;
+        metered = nextMetered;
+        yield* reconcile();
+      }).pipe(Effect_exports.catch(() => publish2)));
+    }
+    function cancelMatching(songId) {
+      return Effect_exports.gen(function* () {
+        const done4 = [];
+        const entries3 = [];
+        for (const entry of downloads.values()) {
+          if (songId !== void 0 && songId !== entry.songId || !isPending(entry)) continue;
+          const work = transfers.get(entry.songId);
+          if (work) {
+            yield* stopTransfer(work, "cancelled");
+            done4.push(work.done);
+          } else {
+            entries3.push({ ...entry, status: "cancelled", errorKind: null });
+          }
+        }
+        yield* saveEntries(entries3);
+        return done4;
+      });
+    }
+    const awaitCleanup = (done4) => Effect_exports.forEach(done4, (completion) => Deferred_exports.await(completion), { discard: true });
+    function lookup3(songId, pin = false) {
+      return Effect_exports.gen(function* () {
+        if (!validSongId(songId)) return yield* new OfflineError({ kind: "invalidInput" });
+        const file2 = cached3.get(songId);
+        if (!file2) return null;
+        if (!(yield* storage2(fs.exists({ path: file2.localPath })))) {
+          yield* removeCached(file2, false);
+          return null;
+        }
+        const updated = {
+          ...file2,
+          pinned: file2.pinned || pin,
+          lastAccessedAtMs: String(yield* Clock_exports.currentTimeMillis)
+        };
+        yield* storage2(sql.transaction(store.saveFile(updated)));
+        cached3.set(songId, updated);
+        return updated;
+      });
+    }
+    function clear4(songId) {
+      return locked(Effect_exports.gen(function* () {
+        if (songId !== void 0 && !validSongId(songId))
+          return yield* new OfflineError({ kind: "invalidInput" });
+        const done4 = yield* cancelMatching(songId);
+        for (const file2 of cached3.values()) {
+          if (songId === void 0 || file2.songId === songId)
+            yield* removeCached(file2, true);
+        }
+        yield* refreshFree;
+        return done4;
+      }).pipe(Effect_exports.ensuring(publish2))).pipe(Effect_exports.flatMap(awaitCleanup));
+    }
+    yield* refreshFree;
+    yield* reconcile();
+    const start = Effect_exports.forkIn(
+      Effect_exports.suspend(() => lifecycle.events().pipe(
+        Stream_exports.runForEach((event) => event._tag === "networkChanged" ? updateNetwork(event.online, event.metered) : Effect_exports.void)
+      )).pipe(
+        Effect_exports.ignore,
+        Effect_exports.andThen(Effect_exports.suspend(() => updateNetwork(false, metered))),
+        Effect_exports.andThen(Effect_exports.sleep("1 second")),
+        Effect_exports.forever
+      ),
+      scope3
+    );
+    return {
+      start,
+      enqueue: (request4) => locked(Effect_exports.gen(function* () {
+        if (!validRequest(request4)) return yield* new OfflineError({ kind: "invalidInput" });
+        const previous = downloads.get(request4.songId);
+        const file2 = yield* lookup3(request4.songId, isPinned(request4.priority));
+        if (file2) {
+          const priority = previous && rank(previous) < downloadPrecedence[request4.priority] ? previous.priority : request4.priority;
+          yield* saveEntries([{ ...request4, priority, status: "completed", errorKind: null }]);
+        } else if (!previous || !isPending(previous)) {
+          yield* saveEntries([{ ...request4, status: "queued", errorKind: null }]);
+        } else if (downloadPrecedence[request4.priority] < rank(previous)) {
+          yield* saveEntries([{ ...previous, priority: request4.priority }]);
+        }
+        yield* reconcile();
+        const entry = downloads.get(request4.songId);
+        if (!entry) return yield* new OfflineError({ kind: "notFound" });
+        return entry;
+      })),
+      cancel: (songId) => locked(Effect_exports.gen(function* () {
+        if (songId !== void 0 && !validSongId(songId))
+          return yield* new OfflineError({ kind: "invalidInput" });
+        const done4 = yield* cancelMatching(songId);
+        yield* publish2;
+        return done4;
+      })).pipe(Effect_exports.flatMap(awaitCleanup)),
+      getState: locked(Effect_exports.gen(function* () {
+        yield* refreshFree;
+        yield* publish2;
+        return SubscriptionRef_exports.getUnsafe(state);
+      })),
+      watchState: SubscriptionRef_exports.changes(state),
+      getCachedSong: (songId) => locked(lookup3(songId).pipe(Effect_exports.ensuring(publish2))),
+      clear: clear4,
+      setPolicy: (next2) => locked(Effect_exports.gen(function* () {
+        if (!isByteCount(next2.maxCacheBytes)) return yield* new OfflineError({ kind: "invalidInput" });
+        yield* trimToQuota(next2.maxCacheBytes);
+        yield* storage2(sql.transaction(store.savePolicy(next2)));
+        policy = next2;
+        yield* refreshFree;
+        yield* reconcile();
+      }).pipe(Effect_exports.onError(() => publish2)))
+    };
+  });
+}
+var makeOffline = Effect_exports.gen(function* () {
+  const session = yield* SessionScope;
+  const sql = yield* CoreSqlClient;
+  const fs = yield* HostFileSystem;
+  const http = yield* HostHttp;
+  const lifecycle = yield* HostLifecycle;
+  const initialize = yield* Semaphore_exports.make(1);
+  const accounts = /* @__PURE__ */ new WeakMap();
+  function withAccount(use2) {
+    return session.withAccount(
+      (credentials, scope3, subsonic) => initialize.withPermit(Effect_exports.gen(function* () {
+        const current = accounts.get(scope3);
+        if (current) return current;
+        const account = yield* makeAccountOffline(scope3, credentials.account, subsonic, sql, fs, http, lifecycle);
+        yield* Effect_exports.uninterruptible(Effect_exports.gen(function* () {
+          accounts.set(scope3, account);
+          yield* account.start;
+        }));
+        return account;
+      })).pipe(Effect_exports.flatMap(use2))
+    ).pipe(Effect_exports.mapError((error6) => error6 instanceof SessionError ? new OfflineError({ kind: error6.kind === "notSignedIn" ? "notSignedIn" : "storage" }) : error6));
+  }
+  return {
+    enqueue: (request4) => withAccount((account) => account.enqueue(request4)),
+    cancel: (songId) => withAccount((account) => account.cancel(songId)),
+    cancelAll: () => withAccount((account) => account.cancel()),
+    getState: withAccount((account) => account.getState),
+    watchState: Stream_exports.callback(
+      (queue) => withAccount((account) => account.watchState.pipe(
+        Stream_exports.runForEach((value3) => Effect_exports.asVoid(Queue_exports.offer(queue, value3)))
+      )),
+      { bufferSize: 1, strategy: "sliding" }
+    ),
+    getCachedSong: (songId) => withAccount((account) => account.getCachedSong(songId)),
+    evict: (songId) => withAccount((account) => account.clear(songId)),
+    clearCache: () => withAccount((account) => account.clear()),
+    setPolicy: (policy) => withAccount((account) => account.setPolicy(policy))
+  };
+});
+var OfflineService = class _OfflineService extends Context_exports.Service()("@aonsoku/core/OfflineService") {
+  static layer = Layer_exports.effect(_OfflineService, makeOffline);
+};
+
+// src/offline/rpcs.ts
+var error3 = OfflineError;
+var song2 = { songId: Schema_exports.String };
+var OfflineRpcs = RpcGroup_exports.make(
+  Rpc_exports.make("Offline.enqueue", {
+    payload: OfflineEnqueueRequest,
+    success: OfflineDownloadEntry,
+    error: error3
+  }),
+  Rpc_exports.make("Offline.cancel", { payload: song2, error: error3 }),
+  Rpc_exports.make("Offline.cancelAll", { error: error3 }),
+  Rpc_exports.make("Offline.getState", { success: OfflineStateSnapshot, error: error3 }),
+  Rpc_exports.make("Offline.watchState", {
+    success: OfflineStateSnapshot,
+    stream: true,
+    error: error3
+  }),
+  Rpc_exports.make("Offline.getCachedSong", {
+    payload: song2,
+    success: Schema_exports.NullOr(CachedSongFile),
+    error: error3
+  }),
+  Rpc_exports.make("Offline.evict", { payload: song2, error: error3 }),
+  Rpc_exports.make("Offline.setPolicy", { payload: OfflinePolicy, error: error3 }),
+  Rpc_exports.make("Offline.clearCache", { error: error3 })
+);
+var OfflineRpcHandlers = OfflineRpcs.toLayer(
+  Effect_exports.gen(function* () {
+    const offline = yield* OfflineService;
+    return {
+      "Offline.enqueue": offline.enqueue,
+      "Offline.cancel": ({ songId }) => offline.cancel(songId),
+      "Offline.cancelAll": () => offline.cancelAll(),
+      "Offline.getState": () => offline.getState,
+      "Offline.watchState": () => offline.watchState,
+      "Offline.getCachedSong": ({ songId }) => offline.getCachedSong(songId),
+      "Offline.evict": ({ songId }) => offline.evict(songId),
+      "Offline.setPolicy": offline.setPolicy,
+      "Offline.clearCache": () => offline.clearCache()
     };
   })
 );
@@ -46486,6 +47479,12 @@ var QueueContentsReason = Schema_exports.Literals([
 ]);
 var OptionalString = Schema_exports.optional(Schema_exports.NullOr(Schema_exports.String));
 var OptionalNumber = Schema_exports.optional(Schema_exports.NullOr(Schema_exports.Finite));
+var QueueSongReplayGain = Schema_exports.Struct({
+  trackGain: OptionalNumber,
+  trackPeak: OptionalNumber,
+  albumGain: OptionalNumber,
+  albumPeak: OptionalNumber
+});
 var QueueSong = Schema_exports.Struct({
   id: Schema_exports.String,
   title: Schema_exports.String,
@@ -46497,16 +47496,7 @@ var QueueSong = Schema_exports.Struct({
   coverArtId: OptionalString,
   streamUrl: Schema_exports.String,
   cachedFileUri: OptionalString,
-  replayGain: Schema_exports.optional(
-    Schema_exports.NullOr(
-      Schema_exports.Struct({
-        trackGain: OptionalNumber,
-        trackPeak: OptionalNumber,
-        albumGain: OptionalNumber,
-        albumPeak: OptionalNumber
-      })
-    )
-  ),
+  replayGain: Schema_exports.optional(Schema_exports.NullOr(QueueSongReplayGain)),
   extraJson: OptionalString
 });
 var QueueContextState = Schema_exports.Struct({
@@ -46561,6 +47551,75 @@ var QueueError = class extends Schema_exports.TaggedError()("QueueError", {
 }) {
 };
 
+// src/playback/models.ts
+var PlaybackErrorKind = Schema_exports.Literals([
+  "player",
+  "network",
+  "storage",
+  "notSignedIn",
+  "invalidInput",
+  "cancelled"
+]);
+var PlaybackError = class extends Schema_exports.TaggedError()(
+  "PlaybackError",
+  { kind: PlaybackErrorKind }
+) {
+};
+var ReplayGainMode = Schema_exports.Literals(["off", "track", "album"]);
+var ReplayGainSettings = Schema_exports.Struct({
+  mode: ReplayGainMode,
+  preAmpDb: Schema_exports.Finite,
+  defaultGainDb: Schema_exports.Finite
+});
+var SleepTimerState = Schema_exports.Union([
+  Schema_exports.TaggedStruct("inactive", {}),
+  Schema_exports.TaggedStruct("duration", { endsAtMs: Schema_exports.String }),
+  Schema_exports.TaggedStruct("endOfTrack", {})
+]);
+var SleepTimerInput = Schema_exports.Union([
+  Schema_exports.TaggedStruct("duration", { durationMs: Schema_exports.Int }),
+  Schema_exports.TaggedStruct("endOfTrack", {})
+]);
+var PlaybackSourceMode = Schema_exports.Literals([
+  "none",
+  "localFile",
+  "remoteStream"
+]);
+var PlaybackState = Schema_exports.Struct({
+  status: HostAudioPlaybackStatus,
+  currentSong: Schema_exports.NullOr(QueueSong),
+  positionSec: Schema_exports.Finite,
+  durationSec: Schema_exports.Finite,
+  bufferedSec: Schema_exports.Finite,
+  volume: Schema_exports.Finite,
+  effectiveGain: Schema_exports.Finite,
+  clockAnchor: Schema_exports.NullOr(HostPlaybackClockAnchor),
+  sleepTimer: SleepTimerState,
+  sourceMode: PlaybackSourceMode,
+  errorMessage: Schema_exports.NullOr(Schema_exports.String)
+});
+var PlaybackEpisodeRecord = Schema_exports.Struct({
+  id: Schema_exports.String,
+  startedAtMs: Schema_exports.String,
+  accumulatedPlaySeconds: Schema_exports.Finite,
+  historyWritten: Schema_exports.Boolean,
+  nowPlayingSent: Schema_exports.Boolean,
+  scrobbleSent: Schema_exports.Boolean
+});
+var PlaybackPersistRecord = Schema_exports.Struct({
+  queue: HandoffQueueState,
+  currentSong: Schema_exports.NullOr(QueueSong),
+  positionSec: Schema_exports.Finite,
+  savedAtMs: Schema_exports.String,
+  volume: Schema_exports.Finite,
+  sourceMode: PlaybackSourceMode,
+  replayGain: ReplayGainSettings,
+  episode: Schema_exports.NullOr(PlaybackEpisodeRecord)
+});
+function isPlaybackTimestamp(value3) {
+  return !value3.startsWith("-") && isSqlInt64(value3);
+}
+
 // src/queue/shuffle-engine.ts
 var ShuffleEngine = class {
   random;
@@ -46571,8 +47630,8 @@ var ShuffleEngine = class {
     const historyIndex = new Map(history.map((id2, index2) => [id2, index2]));
     const fresh2 = [];
     const recent = [];
-    for (const song2 of songs) {
-      (historyIndex.has(song2.id) ? recent : fresh2).push(song2);
+    for (const song3 of songs) {
+      (historyIndex.has(song3.id) ? recent : fresh2).push(song3);
     }
     for (let index2 = fresh2.length - 1; index2 > 0; index2--) {
       const swapIndex = Math.floor(this.random() * (index2 + 1));
@@ -46796,8 +47855,8 @@ var QueueEngine = class {
     const skipped = userQueue.slice(0, index2);
     let shuffleHistory = this.#state.shuffleHistory;
     if (!isInUserQueue) shuffleHistory = this.#recordPlayed(this.currentSong);
-    for (const song2 of skipped) {
-      shuffleHistory = this.#recordPlayed(song2, shuffleHistory);
+    for (const song3 of skipped) {
+      shuffleHistory = this.#recordPlayed(song3, shuffleHistory);
     }
     this.#update({
       userQueue: userQueue.slice(index2),
@@ -47023,7 +48082,7 @@ var QueueEngine = class {
       shuffleHistory
     );
     const lastId = contextQueue.songs[contextQueue.currentIndex]?.id;
-    const lastIndex = reshuffled.findIndex((song2) => song2.id === lastId);
+    const lastIndex = reshuffled.findIndex((song3) => song3.id === lastId);
     if (lastIndex !== -1) {
       const [last] = reshuffled.splice(lastIndex, 1);
       reshuffled.push(last);
@@ -47037,7 +48096,7 @@ var QueueEngine = class {
       return this.#result();
     }
     const restoredIndex = this.#desktop && this.#state.isInUserQueue ? originalContextSongs.findIndex(
-      (song2) => song2.id === this.currentSong?.id
+      (song3) => song3.id === this.currentSong?.id
     ) : matchSongOccurrences(
       originalContextSongs,
       contextQueue.songs
@@ -47061,10 +48120,10 @@ var QueueEngine = class {
     });
     return this.#result(null, [contentsChanged("unshuffle")]);
   }
-  #recordPlayed(song2, history = this.#state.shuffleHistory) {
-    return song2 ? this.#shuffle.pushShuffleHistory(
+  #recordPlayed(song3, history = this.#state.shuffleHistory) {
+    return song3 ? this.#shuffle.pushShuffleHistory(
       history,
-      song2.id,
+      song3.id,
       this.#state.contextQueue.songs.length
     ) : history;
   }
@@ -47089,18 +48148,18 @@ var QueueEngine = class {
     return this.#desktop ? source ?? null : shareableSource(source);
   }
   #loadSong(autoplay, startTime) {
-    const song2 = this.currentSong;
-    if (!song2) return null;
+    const song3 = this.currentSong;
+    if (!song3) return null;
     return {
       _tag: "loadSong",
-      song: song2,
+      song: song3,
       ...autoplay === void 0 ? {} : { autoplay },
       ...startTime === void 0 ? {} : { startTime }
     };
   }
   #seekToStart() {
-    const song2 = this.currentSong;
-    return this.#result(song2 ? { _tag: "seekToStart", song: song2 } : null);
+    const song3 = this.currentSong;
+    return this.#result(song3 ? { _tag: "seekToStart", song: song3 } : null);
   }
   #advanceResult(reason, autoplay, startTime, contentsReason) {
     const action = this.#loadSong(autoplay, startTime);
@@ -47139,8 +48198,8 @@ function moveSong(songs, fromIndex, toIndex) {
   if (fromIndex === toIndex || !isValidIndex(fromIndex, songs.length) || !isValidIndex(toIndex, songs.length))
     return null;
   const reordered = [...songs];
-  const [song2] = reordered.splice(fromIndex, 1);
-  reordered.splice(toIndex, 0, song2);
+  const [song3] = reordered.splice(fromIndex, 1);
+  reordered.splice(toIndex, 0, song3);
   return reordered;
 }
 function shareableSource(source) {
@@ -47149,12 +48208,12 @@ function shareableSource(source) {
 function matchSongOccurrences(reference, songs) {
   const byEntry = /* @__PURE__ */ new Map();
   for (let index2 = songs.length - 1; index2 >= 0; index2--) {
-    const song2 = songs[index2];
-    const positions = byEntry.get(song2) ?? [];
+    const song3 = songs[index2];
+    const positions = byEntry.get(song3) ?? [];
     positions.push(index2);
-    byEntry.set(song2, positions);
+    byEntry.set(song3, positions);
   }
-  const matches = reference.map((song2) => byEntry.get(song2)?.pop());
+  const matches = reference.map((song3) => byEntry.get(song3)?.pop());
   const matched = new Set(matches);
   const byId = /* @__PURE__ */ new Map();
   for (let index2 = songs.length - 1; index2 >= 0; index2--) {
@@ -47185,17 +48244,17 @@ function restoreUserQueueOrder(state) {
   const { originalUserSongs, userQueue, isInUserQueue } = state;
   if (originalUserSongs.length === 0) return userQueue;
   const headLength = Number(isInUserQueue);
-  const originalIds = new Set(originalUserSongs.map((song2) => song2.id));
+  const originalIds = new Set(originalUserSongs.map((song3) => song3.id));
   const pending = userQueue.slice(headLength);
   const restored = userQueue.slice(0, headLength);
-  const firstOriginal = pending.findIndex((song2) => originalIds.has(song2.id));
+  const firstOriginal = pending.findIndex((song3) => originalIds.has(song3.id));
   if (firstOriginal === -1) return userQueue;
   restored.push(...pending.splice(0, firstOriginal));
   for (const original of originalUserSongs) {
-    const index2 = pending.findIndex((song2) => song2.id === original.id);
+    const index2 = pending.findIndex((song3) => song3.id === original.id);
     if (index2 !== -1) {
-      const [song2] = pending.splice(index2, 1);
-      restored.push(song2);
+      const [song3] = pending.splice(index2, 1);
+      restored.push(song3);
     }
   }
   return [...restored, ...pending];
@@ -47263,6 +48322,1087 @@ var QueueService = class _QueueService extends Context_exports.Service()("@aonso
     return Layer_exports.effect(_QueueService, makeQueueService(random3));
   }
 };
+
+// src/playback/migrations.ts
+var migratePlaybackSchema = Effect_exports.gen(function* () {
+  const sql = yield* CoreSqlClient;
+  yield* sql.transaction([
+    statement(`CREATE TABLE IF NOT EXISTS playback_persisted_state (
+      primaryServerUrl TEXT NOT NULL, username TEXT NOT NULL, recordJson TEXT NOT NULL,
+      PRIMARY KEY (primaryServerUrl, username)
+    )`),
+    statement(`CREATE TABLE IF NOT EXISTS playback_scrobble_queue (
+      primaryServerUrl TEXT NOT NULL, username TEXT NOT NULL, episodeId TEXT NOT NULL,
+      songId TEXT NOT NULL, startedAtMs INTEGER NOT NULL,
+      PRIMARY KEY (primaryServerUrl, username, episodeId)
+    )`)
+  ]);
+});
+
+// src/playback/persistence.ts
+var playbackAccountKey = "primaryServerUrl = ? AND username = ?";
+function playbackStorage(effect2) {
+  return Effect_exports.mapError(effect2, () => new PlaybackError({ kind: "storage" }));
+}
+function playbackSong(song3) {
+  const { id: id2, title, artist: artist2, artistId, album: album2, albumId, duration: duration2, coverArtId, replayGain } = song3;
+  return {
+    id: id2,
+    title,
+    artist: artist2,
+    artistId,
+    album: album2,
+    albumId,
+    coverArtId,
+    streamUrl: "",
+    duration: Number.isFinite(duration2) ? Math.max(0, duration2) : 0,
+    replayGain: replayGain && {
+      trackGain: finiteTag(replayGain.trackGain),
+      trackPeak: finiteTag(replayGain.trackPeak),
+      albumGain: finiteTag(replayGain.albumGain),
+      albumPeak: finiteTag(replayGain.albumPeak)
+    }
+  };
+}
+function finiteTag(value3) {
+  return typeof value3 === "number" && !Number.isFinite(value3) ? null : value3;
+}
+function queueForPlayback(queue, song3) {
+  if (!song3 || currentSongOf(queue)?.id === song3.id) return queue;
+  const context3 = queue.contextQueue;
+  const index2 = context3.songs.findIndex(({ id: id2 }) => id2 === song3.id);
+  if (index2 >= 0) {
+    return { ...queue, isInUserQueue: false, contextQueue: { ...context3, currentIndex: index2 } };
+  }
+  return { ...queue, isInUserQueue: true, userQueue: [song3, ...queue.userQueue] };
+}
+function playbackQueue(queue) {
+  return {
+    ...queue,
+    contextQueue: { ...queue.contextQueue, songs: queue.contextQueue.songs.map(playbackSong) },
+    userQueue: queue.userQueue.map(playbackSong),
+    originalContextSongs: queue.originalContextSongs.map(playbackSong),
+    originalUserSongs: queue.originalUserSongs.map(playbackSong),
+    playedUserQueueHistory: queue.playedUserQueueHistory.map(playbackSong)
+  };
+}
+var decodeRecord = Schema_exports.decodeUnknownSync(PlaybackPersistRecord);
+var recordRow = Schema_exports.Struct({ recordJson: Schema_exports.String });
+function playbackPersistence(sql, owner) {
+  const key5 = [owner.primaryServerUrl, owner.username];
+  return {
+    migrate: playbackStorage(migratePlaybackSchema.pipe(Effect_exports.provideService(CoreSqlClient, sql))),
+    restore: playbackStorage(sql.query(
+      statement(`SELECT recordJson FROM playback_persisted_state WHERE ${playbackAccountKey}`, ...key5),
+      recordRow
+    ).pipe(Effect_exports.flatMap(([row]) => Effect_exports.try(() => {
+      if (!row) return null;
+      const record3 = decodeRecord(JSON.parse(row.recordJson));
+      if (!isPlaybackTimestamp(record3.savedAtMs) || record3.episode && !isPlaybackTimestamp(record3.episode.startedAtMs)) {
+        throw new Error("Invalid playback timestamp");
+      }
+      return record3;
+    })))),
+    save: (record3) => {
+      const json3 = JSON.stringify({
+        ...record3,
+        queue: playbackQueue(record3.queue),
+        currentSong: record3.currentSong && playbackSong(record3.currentSong)
+      });
+      return playbackStorage(Effect_exports.asVoid(sql.transaction([
+        statement(`INSERT OR IGNORE INTO playback_persisted_state
+          (primaryServerUrl, username, recordJson) VALUES (?, ?, ?)`, ...key5, json3),
+        statement(`UPDATE playback_persisted_state SET recordJson = ? WHERE ${playbackAccountKey}`, json3, ...key5)
+      ])));
+    }
+  };
+}
+function erasePlaybackAccount(owner) {
+  return Effect_exports.gen(function* () {
+    const sql = yield* CoreSqlClient;
+    yield* migratePlaybackSchema;
+    const key5 = [owner.primaryServerUrl, owner.username];
+    yield* sql.transaction([
+      statement(`DELETE FROM playback_persisted_state WHERE ${playbackAccountKey}`, ...key5),
+      statement(`DELETE FROM playback_scrobble_queue WHERE ${playbackAccountKey}`, ...key5)
+    ]);
+  });
+}
+
+// src/playback/handoff.ts
+function decodeSourceId(source) {
+  if (!source) return null;
+  const separator = source.indexOf(":");
+  const type = source.slice(0, separator);
+  const id2 = source.slice(separator + 1);
+  switch (type) {
+    case "album":
+    case "playlist":
+    case "artist":
+    case "genre":
+    case "radio":
+      return id2 ? { _tag: type, id: id2 } : null;
+    default:
+      return null;
+  }
+}
+function decodeHandoff(snapshot2, songs) {
+  const byId = new Map(songs.map((song4) => [song4.id, playbackSong(song4)]));
+  const resolve4 = (id2) => {
+    const song4 = byId.get(id2);
+    if (!song4 || !id2.trim() || id2.includes("\0")) {
+      throw new PlaybackError({ kind: "invalidInput" });
+    }
+    return song4;
+  };
+  const song3 = resolve4(snapshot2.songId);
+  const context3 = snapshot2.contextQueue.map(resolve4);
+  const user = snapshot2.userQueue.map(resolve4);
+  if (!context3.length && !snapshot2.inUserQueue) context3.push(song3);
+  const index2 = snapshot2.contextIndex ?? (snapshot2.inUserQueue ? 0 : context3.findIndex(({ id: id2 }) => id2 === song3.id));
+  if (!Number.isSafeInteger(index2) || index2 < 0 || index2 >= Math.max(1, context3.length) || (snapshot2.inUserQueue ? user[0]?.id : context3[index2]?.id) !== song3.id || !snapshot2.logicalPlaybackSessionId) {
+    throw new PlaybackError({ kind: "invalidInput" });
+  }
+  const queue = {
+    contextQueue: {
+      songs: context3,
+      currentIndex: index2,
+      sourceId: decodeSourceId(snapshot2.sourceId),
+      sourceName: snapshot2.sourceName
+    },
+    userQueue: user,
+    originalContextSongs: context3,
+    originalUserSongs: user,
+    shuffleHistory: [],
+    shuffleStartHistory: [],
+    playedUserQueueHistory: snapshot2.restorePrevious.map(resolve4),
+    isInUserQueue: snapshot2.inUserQueue,
+    isShuffleActive: snapshot2.shuffle,
+    loopState: snapshot2.repeat
+  };
+  return { queue, song: song3 };
+}
+function handoffEpisode(snapshot2, nowMs) {
+  const elapsedMs = Math.min(nowMs, Math.max(0, snapshot2.accumulatedPlaySeconds) * 1e3);
+  return {
+    id: snapshot2.logicalPlaybackSessionId,
+    startedAtMs: String(Math.trunc(nowMs - elapsedMs)),
+    accumulatedPlaySeconds: snapshot2.accumulatedPlaySeconds,
+    historyWritten: snapshot2.historyWritten,
+    nowPlayingSent: snapshot2.nowPlayingSent,
+    scrobbleSent: snapshot2.scrobbleSent
+  };
+}
+
+// src/playback/replay-gain.ts
+var defaultReplayGain = {
+  mode: "off",
+  preAmpDb: 0,
+  defaultGainDb: -6
+};
+function finite2(value3, fallback) {
+  return typeof value3 === "number" && Number.isFinite(value3) ? value3 : fallback;
+}
+function clampLinearGain(gain) {
+  return Math.max(0, Math.min(1, gain));
+}
+function normalizeReplayGain(settings) {
+  return {
+    mode: settings.mode,
+    preAmpDb: Math.max(-15, Math.min(15, finite2(settings.preAmpDb, 0))),
+    defaultGainDb: Math.max(-10, Math.min(-1, finite2(settings.defaultGainDb, -6)))
+  };
+}
+function calculateReplayGain(settings, metadata2) {
+  if (settings.mode === "off") return 1;
+  const album2 = settings.mode === "album";
+  const gain = finite2(
+    album2 ? metadata2?.albumGain : metadata2?.trackGain,
+    finite2(settings.defaultGainDb, defaultReplayGain.defaultGainDb)
+  );
+  const peak = finite2(album2 ? metadata2?.albumPeak : metadata2?.trackPeak, 1);
+  const baseGain = 10 ** ((gain + finite2(settings.preAmpDb, 0)) / 20);
+  return clampLinearGain(peak > 0 ? Math.min(baseGain, 1 / peak) : baseGain);
+}
+
+// src/playback/scrobble.ts
+var rowSchema = Schema_exports.Struct({
+  episodeId: Schema_exports.String,
+  songId: Schema_exports.String,
+  startedAtMs: Schema_exports.String
+});
+function playbackId() {
+  const bytes2 = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes2, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+var PlaybackEpisode = class {
+  constructor(songId, record3) {
+    this.songId = songId;
+    this.record = record3;
+    this.playedSeconds = Math.max(0, record3.accumulatedPlaySeconds);
+    this.nowPlayingSent = record3.nowPlayingSent;
+    this.scrobbleSent = record3.scrobbleSent;
+  }
+  segmentStart = null;
+  playedSeconds;
+  nowPlayingSent;
+  scrobbleSent;
+  get id() {
+    return this.record.id;
+  }
+  setPlaying(playing, now2) {
+    if (playing) {
+      this.segmentStart ??= now2;
+    } else {
+      this.playedSeconds = this.total(now2);
+      this.segmentStart = null;
+    }
+  }
+  snapshot(now2) {
+    return {
+      ...this.record,
+      accumulatedPlaySeconds: this.total(now2),
+      nowPlayingSent: this.nowPlayingSent,
+      scrobbleSent: this.scrobbleSent
+    };
+  }
+  total(now2) {
+    const elapsed = this.segmentStart === null ? 0 : Number(now2 - this.segmentStart) / 1e9;
+    return this.playedSeconds + Math.max(0, elapsed);
+  }
+};
+function makeScrobbleQueue(sql, owner, subsonic) {
+  return Effect_exports.gen(function* () {
+    const gate = yield* Semaphore_exports.make(1);
+    const key5 = [owner.primaryServerUrl, owner.username];
+    const pendingWrites = /* @__PURE__ */ new Map();
+    const writePending = Effect_exports.gen(function* () {
+      for (const { episodeId, songId, startedAtMs } of pendingWrites.values()) {
+        const time = BigInt(startedAtMs);
+        yield* playbackStorage(sql.transaction([
+          statement(
+            `INSERT OR IGNORE INTO playback_scrobble_queue
+            (primaryServerUrl, username, episodeId, songId, startedAtMs) VALUES (?, ?, ?, ?, ?)`,
+            ...key5,
+            episodeId,
+            songId,
+            time
+          ),
+          statement(`UPDATE playback_scrobble_queue SET songId = ?, startedAtMs = ?
+            WHERE ${playbackAccountKey} AND episodeId = ?`, songId, time, ...key5, episodeId)
+        ]));
+        pendingWrites.delete(episodeId);
+      }
+    }).pipe(gate.withPermit);
+    return {
+      finish: (episode, durationSec) => Effect_exports.gen(function* () {
+        const now2 = yield* Clock_exports.monotonicTimeNanos;
+        episode.setPlaying(false, now2);
+        const record3 = episode.snapshot(now2);
+        const threshold = durationSec > 0 ? Math.min(durationSec * 0.5, 240) : 240;
+        if (!record3.scrobbleSent && record3.accumulatedPlaySeconds >= threshold) {
+          pendingWrites.set(record3.id, {
+            episodeId: record3.id,
+            songId: episode.songId,
+            startedAtMs: record3.startedAtMs
+          });
+          episode.scrobbleSent = true;
+        }
+        yield* writePending;
+      }),
+      sendNowPlaying: (songId) => Clock_exports.currentTimeMillis.pipe(
+        Effect_exports.flatMap((timeMs) => subsonic.scrobble({ songId, timeMs, submission: false }))
+      ),
+      flush: (online) => Effect_exports.gen(function* () {
+        yield* writePending;
+        while (online()) {
+          const entries3 = yield* playbackStorage(sql.query(
+            statement(`SELECT episodeId, songId, CAST(startedAtMs AS TEXT) AS startedAtMs
+              FROM playback_scrobble_queue WHERE ${playbackAccountKey} ORDER BY rowid LIMIT 64`, ...key5),
+            rowSchema
+          ));
+          if (!entries3.length) return;
+          for (const entry of entries3) {
+            if (!online()) return;
+            const timeMs = Number(entry.startedAtMs);
+            if (!isPlaybackTimestamp(entry.startedAtMs) || !Number.isSafeInteger(timeMs)) {
+              return yield* new PlaybackError({ kind: "storage" });
+            }
+            yield* Effect_exports.uninterruptibleMask(
+              (restore) => restore(subsonic.scrobble({ songId: entry.songId, timeMs, submission: true })).pipe(
+                Effect_exports.andThen(playbackStorage(sql.execute(statement(
+                  `DELETE FROM playback_scrobble_queue WHERE ${playbackAccountKey} AND episodeId = ?`,
+                  ...key5,
+                  entry.episodeId
+                ))))
+              )
+            );
+          }
+        }
+      })
+    };
+  });
+}
+
+// src/playback/playback-orchestrator.ts
+var persistDelayMs = 500;
+var maxPersistDelayMs = 5e3;
+var idle = {
+  status: "idle",
+  currentSong: null,
+  positionSec: 0,
+  durationSec: 0,
+  bufferedSec: 0,
+  volume: 1,
+  effectiveGain: 1,
+  clockAnchor: null,
+  sleepTimer: { _tag: "inactive" },
+  sourceMode: "none",
+  errorMessage: null
+};
+var invalidInput = new PlaybackError({ kind: "invalidInput" });
+var playerError = new PlaybackError({ kind: "player" });
+var networkError = new PlaybackError({ kind: "network" });
+var cancelled2 = new PlaybackError({ kind: "cancelled" });
+var ignoreFailure = (effect2) => effect2.pipe(Effect_exports.asVoid, Effect_exports.catch(() => Effect_exports.void));
+var positionWithin = (position, duration2) => Math.max(0, Number.isFinite(position) ? Math.min(position, duration2 > 0 ? duration2 : position) : 0);
+var makePlayback = Effect_exports.gen(function* () {
+  const session = yield* SessionScope;
+  const player = yield* HostAudioPlayer;
+  const media = yield* HostSystemMedia;
+  const lifecycle = yield* HostLifecycle;
+  const queue = yield* QueueService;
+  const offline = yield* OfflineService;
+  const sql = yield* CoreSqlClient;
+  const initialize = yield* Semaphore_exports.make(1);
+  const accounts = /* @__PURE__ */ new WeakMap();
+  function makeAccount(scope3, owner, subsonic) {
+    return Effect_exports.gen(function* () {
+      const persistence = playbackPersistence(sql, owner);
+      yield* persistence.migrate;
+      const scrobble = yield* makeScrobbleQueue(sql, owner, subsonic);
+      const gate = yield* Semaphore_exports.make(1);
+      const state = yield* SubscriptionRef_exports.make(idle);
+      const saves = yield* Queue_exports.sliding(1);
+      const preloads = yield* Queue_exports.sliding(1);
+      const flushes = yield* Queue_exports.sliding(1);
+      const nowPlaying = yield* Queue_exports.sliding(1);
+      const sessionId = playbackId();
+      let current = idle;
+      let replayGain = defaultReplayGain;
+      let episode = null;
+      let wantsPlay = false;
+      let interrupting = false;
+      let sleeping = false;
+      let online = false;
+      let playingBeforeBuffering = false;
+      let closed = false;
+      let dirtySinceMs = null;
+      let lastChangeMs = 0;
+      let touched = false;
+      let anchorReceivedAt = null;
+      let timerFiber;
+      let preloaded;
+      const locked = (effect2) => gate.withPermit(Effect_exports.suspend(
+        () => closed ? Effect_exports.fail(cancelled2) : effect2
+      ));
+      const canPlay = () => wantsPlay && !interrupting && !sleeping;
+      const update3 = (patch) => Effect_exports.gen(function* () {
+        const now2 = yield* Clock_exports.monotonicTimeNanos;
+        current = { ...current, ...patch };
+        if (patch.clockAnchor !== void 0) {
+          anchorReceivedAt = patch.clockAnchor ? now2 : null;
+        }
+        if (episode) {
+          episode.setPlaying(current.status === "playing", now2);
+          if (current.status === "playing" && !episode.nowPlayingSent) {
+            episode.nowPlayingSent = true;
+            yield* Queue_exports.offer(nowPlaying, episode);
+          }
+        }
+        touched = true;
+        lastChangeMs = Number(now2) / 1e6;
+        dirtySinceMs ??= lastChangeMs;
+        yield* Queue_exports.offer(saves, void 0);
+        yield* SubscriptionRef_exports.set(state, current);
+      });
+      const position = Effect_exports.gen(function* () {
+        const anchor = current.clockAnchor;
+        if (current.status !== "playing" || !anchor?.isPlaying || anchorReceivedAt === null) {
+          return current.positionSec;
+        }
+        const now2 = yield* Clock_exports.monotonicTimeNanos;
+        const elapsed = Math.max(0, Number(now2 - anchorReceivedAt) / 1e9);
+        return positionWithin(anchor.baseTimeSec + elapsed * anchor.rate, current.durationSec);
+      });
+      function publishMedia() {
+        return Effect_exports.gen(function* () {
+          const song3 = current.currentSong;
+          if (!song3) return yield* ignoreFailure(media.clear());
+          const active = current.status === "playing";
+          yield* ignoreFailure(media.publishNowPlaying({
+            songId: song3.id,
+            title: song3.title,
+            artist: song3.artist,
+            album: song3.album,
+            artworkUrl: null,
+            durationSec: current.durationSec,
+            positionSec: yield* position,
+            playbackRate: active ? current.clockAnchor?.rate ?? 1 : 0,
+            isPlaying: active,
+            canPlay: !canPlay(),
+            canPause: canPlay(),
+            canNext: (yield* queue.peekNextDeterministic) !== null,
+            canPrevious: true,
+            canSeek: current.durationSec > 0
+          }));
+        });
+      }
+      function change(patch) {
+        return update3(patch).pipe(Effect_exports.andThen(Effect_exports.suspend(publishMedia)));
+      }
+      const persist = Effect_exports.gen(function* () {
+        if (dirtySinceMs === null) return;
+        yield* persistence.save({
+          queue: queueForPlayback(yield* queue.exportHandoffState, current.currentSong),
+          currentSong: current.currentSong,
+          positionSec: yield* position,
+          savedAtMs: String(yield* Clock_exports.currentTimeMillis),
+          volume: current.volume,
+          sourceMode: current.sourceMode,
+          replayGain,
+          episode: episode?.snapshot(yield* Clock_exports.monotonicTimeNanos) ?? null
+        });
+        dirtySinceMs = null;
+      });
+      const saveDue = locked(Effect_exports.gen(function* () {
+        if (dirtySinceMs === null) return 0;
+        const now2 = Number(yield* Clock_exports.monotonicTimeNanos) / 1e6;
+        const deadline = Math.min(lastChangeMs + persistDelayMs, dirtySinceMs + maxPersistDelayMs);
+        const remaining2 = Math.ceil(deadline - now2);
+        if (remaining2 > 0) return remaining2;
+        yield* persist;
+        return 0;
+      }));
+      const persistWhenQuiet = Effect_exports.gen(function* () {
+        let delay3 = yield* saveDue;
+        while (delay3 > 0) {
+          yield* Effect_exports.sleep(delay3);
+          delay3 = yield* saveDue;
+        }
+      });
+      function resolve4(song3) {
+        return Effect_exports.gen(function* () {
+          const cached3 = yield* offline.getCachedSong(song3.id).pipe(Effect_exports.orElseSucceed(() => null));
+          if (cached3?.localPath) {
+            return {
+              mode: "localFile",
+              source: { urlOrPath: cached3.localPath, mimeType: cached3.mimeType, headers: {}, songId: song3.id }
+            };
+          }
+          const url = yield* subsonic.buildStreamUrl(song3.id, { format: null, maxBitRate: null }).pipe(Effect_exports.mapError(() => networkError));
+          return {
+            mode: "remoteStream",
+            source: { urlOrPath: url, mimeType: null, headers: {}, songId: song3.id }
+          };
+        });
+      }
+      const preload = Effect_exports.gen(function* () {
+        if (!current.currentSong) return;
+        const song3 = yield* queue.peekNextDeterministic;
+        if (!song3) {
+          preloaded = void 0;
+          return;
+        }
+        const next3 = yield* resolve4(song3);
+        const localPath = next3.mode === "localFile" ? next3.source.urlOrPath : null;
+        if (preloaded?.songId === song3.id && preloaded.localPath === localPath) return;
+        yield* player.preloadNext(next3.source);
+        preloaded = { songId: song3.id, localPath };
+      });
+      function finishEpisode() {
+        return Effect_exports.gen(function* () {
+          if (!episode) return;
+          yield* ignoreFailure(scrobble.finish(episode, current.durationSec));
+          yield* Queue_exports.offer(flushes, void 0);
+        });
+      }
+      function startEpisode(songId, tracking) {
+        return Effect_exports.gen(function* () {
+          if (tracking && episode?.id === tracking.id && episode.songId === songId) {
+            const local = episode.snapshot(yield* Clock_exports.monotonicTimeNanos);
+            episode = new PlaybackEpisode(songId, {
+              ...local,
+              accumulatedPlaySeconds: Math.max(local.accumulatedPlaySeconds, tracking.accumulatedPlaySeconds),
+              historyWritten: local.historyWritten || tracking.historyWritten,
+              nowPlayingSent: local.nowPlayingSent || tracking.nowPlayingSent,
+              scrobbleSent: local.scrobbleSent || tracking.scrobbleSent
+            });
+            return;
+          }
+          yield* finishEpisode();
+          episode = new PlaybackEpisode(songId, tracking ?? {
+            id: playbackId(),
+            startedAtMs: String(yield* Clock_exports.currentTimeMillis),
+            accumulatedPlaySeconds: 0,
+            historyWritten: false,
+            nowPlayingSent: false,
+            scrobbleSent: false
+          });
+        });
+      }
+      function applyGain(volume, settings, song3) {
+        const effectiveGain = clampLinearGain(volume * calculateReplayGain(settings, song3?.replayGain));
+        return player.setGain({ linearGain: effectiveGain }).pipe(
+          Effect_exports.mapError(() => playerError),
+          Effect_exports.as(effectiveGain)
+        );
+      }
+      function load(song3, startTime, autoplay, tracking, keepEpisode = false) {
+        return Effect_exports.gen(function* () {
+          if (!song3.id.trim() || song3.id.includes("\0")) return yield* invalidInput;
+          const selection = playbackSong(song3);
+          const { mode, source } = yield* resolve4(selection);
+          if (!keepEpisode) yield* startEpisode(song3.id, tracking);
+          wantsPlay = autoplay;
+          playingBeforeBuffering = false;
+          const durationSec = keepEpisode ? current.durationSec : selection.duration;
+          const startTimeSec = positionWithin(startTime, durationSec);
+          const effectiveGain = clampLinearGain(current.volume * calculateReplayGain(replayGain, selection.replayGain));
+          const loading = {
+            status: "loading",
+            currentSong: selection,
+            positionSec: startTimeSec,
+            durationSec,
+            bufferedSec: 0,
+            clockAnchor: null,
+            sourceMode: mode,
+            errorMessage: null,
+            effectiveGain
+          };
+          yield* update3(loading);
+          yield* applyGain(current.volume, replayGain, selection).pipe(
+            Effect_exports.andThen(player.load({ source, startTimeSec, autoplay: canPlay() })),
+            Effect_exports.mapError(() => playerError),
+            Effect_exports.tapError(() => ignoreFailure(player.stop()).pipe(
+              Effect_exports.andThen(change({ status: "failed", errorMessage: "Could not load audio." }))
+            ))
+          );
+          preloaded = void 0;
+          if (!canPlay()) yield* update3({ status: "paused" });
+          yield* publishMedia();
+          yield* Queue_exports.offer(preloads, void 0);
+        });
+      }
+      function pausePlayer() {
+        return Effect_exports.gen(function* () {
+          if (!current.currentSong || current.status === "ended" || current.status === "failed") return;
+          const positionSec = yield* position;
+          yield* player.pause().pipe(Effect_exports.mapError(() => playerError));
+          yield* change({ status: "paused", positionSec, clockAnchor: null });
+        });
+      }
+      const play = (songId) => Effect_exports.gen(function* () {
+        const queueState = yield* queue.getState;
+        const selected = currentSongOf(queueState);
+        if (songId !== void 0 && songId !== selected?.id) {
+          const index2 = queueState.contextQueue.songs.findIndex(({ id: id2 }) => id2 === songId);
+          const userIndex = queueState.userQueue.findIndex(({ id: id2 }) => id2 === songId);
+          if (index2 < 0 && userIndex < 0) return yield* invalidInput;
+          const { action } = yield* queue.playAtIndex(index2 >= 0 ? { index: index2 } : { index: userIndex, tier: "user" }).pipe(Effect_exports.mapError(() => invalidInput));
+          return yield* executeAction(action, true);
+        }
+        const song3 = selected ?? current.currentSong;
+        if (!song3) return yield* invalidInput;
+        if (song3.id !== current.currentSong?.id || current.status === "ended") {
+          return yield* load(song3, 0, true);
+        }
+        if (current.status === "failed") {
+          return yield* load(song3, current.positionSec, true, void 0, true);
+        }
+        wantsPlay = true;
+        if (canPlay()) yield* player.play().pipe(Effect_exports.mapError(() => playerError));
+        yield* publishMedia();
+      });
+      const pause = Effect_exports.gen(function* () {
+        wantsPlay = false;
+        yield* pausePlayer();
+      });
+      const togglePlayPause = Effect_exports.suspend(() => wantsPlay ? pause : play());
+      function seek(seconds2) {
+        return Effect_exports.gen(function* () {
+          if (!current.currentSong || !Number.isFinite(seconds2)) return yield* invalidInput;
+          const positionSec = positionWithin(seconds2, current.durationSec);
+          yield* player.seek({ positionSec }).pipe(Effect_exports.mapError(() => playerError));
+          yield* change({ positionSec, clockAnchor: null });
+        });
+      }
+      const stop = Effect_exports.gen(function* () {
+        wantsPlay = false;
+        yield* player.stop().pipe(Effect_exports.mapError(() => playerError));
+        yield* finishEpisode();
+        episode = null;
+        preloaded = void 0;
+        yield* clearSleepTimer;
+        yield* change({ ...idle, volume: current.volume, effectiveGain: current.volume });
+      });
+      function executeAction(action, autoplay) {
+        return Effect_exports.gen(function* () {
+          switch (action?._tag) {
+            case "loadSong":
+              yield* load(action.song, action.startTime ?? 0, action.autoplay ?? autoplay);
+              break;
+            case "seekToStart":
+              if (current.currentSong?.id === action.song.id) {
+                yield* seek(0);
+              } else {
+                yield* load(action.song, 0, autoplay);
+              }
+              break;
+            case "exhausted":
+              wantsPlay = false;
+              yield* pausePlayer();
+              yield* finishEpisode();
+              if (current.currentSong) yield* change({ status: "ended", clockAnchor: null });
+              break;
+          }
+        });
+      }
+      const next2 = queue.next().pipe(
+        Effect_exports.mapError(() => invalidInput),
+        Effect_exports.flatMap(({ action }) => executeAction(action, wantsPlay))
+      );
+      const previous = position.pipe(
+        Effect_exports.flatMap(queue.previous),
+        Effect_exports.mapError(() => invalidInput),
+        Effect_exports.flatMap(({ action }) => executeAction(action, wantsPlay))
+      );
+      function playAtIndex(options) {
+        return Effect_exports.gen(function* () {
+          const { action, state: state2 } = yield* queue.playAtIndex(options).pipe(
+            Effect_exports.mapError(() => invalidInput)
+          );
+          if (action) return yield* executeAction(action, true);
+          if (options.tier === "user" && options.index === 0 && state2.isInUserQueue) {
+            return yield* play();
+          }
+          return yield* invalidInput;
+        });
+      }
+      const clearSleepTimer = Effect_exports.gen(function* () {
+        if (timerFiber) yield* Fiber_exports.interrupt(timerFiber);
+        timerFiber = void 0;
+        if (current.sleepTimer._tag !== "inactive") yield* update3({ sleepTimer: { _tag: "inactive" } });
+      });
+      const fireTimer = Effect_exports.gen(function* () {
+        timerFiber = void 0;
+        yield* update3({ sleepTimer: { _tag: "inactive" } });
+        yield* pause;
+      });
+      function setSleepTimer(input) {
+        return Effect_exports.gen(function* () {
+          if (input._tag === "endOfTrack") {
+            yield* clearSleepTimer;
+            return yield* update3({ sleepTimer: input });
+          }
+          const now2 = yield* Clock_exports.currentTimeMillis;
+          if (!Number.isSafeInteger(input.durationMs) || input.durationMs <= 0 || !Number.isSafeInteger(now2 + input.durationMs)) return yield* invalidInput;
+          yield* clearSleepTimer;
+          const deadline = now2 + input.durationMs;
+          yield* update3({ sleepTimer: { _tag: "duration", endsAtMs: String(deadline) } });
+          const wait = Effect_exports.gen(function* () {
+            let remaining2 = deadline - (yield* Clock_exports.currentTimeMillis);
+            while (remaining2 > 0) {
+              yield* Effect_exports.sleep(Math.min(remaining2, 2147483647));
+              remaining2 = deadline - (yield* Clock_exports.currentTimeMillis);
+            }
+            yield* ignoreFailure(locked(fireTimer));
+          });
+          timerFiber = yield* Effect_exports.forkIn(wait, scope3, { startImmediately: true });
+        });
+      }
+      const ended = Effect_exports.gen(function* () {
+        const positionSec = current.durationSec || current.positionSec;
+        if (current.sleepTimer._tag === "endOfTrack") {
+          wantsPlay = false;
+          yield* finishEpisode();
+          yield* ignoreFailure(player.pause());
+          yield* change({
+            status: "ended",
+            positionSec,
+            clockAnchor: null,
+            sleepTimer: { _tag: "inactive" }
+          });
+          return;
+        }
+        const { action } = yield* queue.onTrackEnded.pipe(Effect_exports.mapError(() => invalidInput));
+        yield* update3({ status: "ended", positionSec, clockAnchor: null });
+        if (action?._tag === "seekToStart" && action.song.id === current.currentSong?.id) {
+          const loop = player.seek({ positionSec: 0 }).pipe(
+            Effect_exports.andThen(player.play()),
+            Effect_exports.mapError(() => playerError)
+          );
+          yield* loop.pipe(
+            Effect_exports.tap(() => startEpisode(action.song.id)),
+            Effect_exports.andThen(change({ status: "loading", positionSec: 0 })),
+            Effect_exports.catch(() => load(action.song, 0, wantsPlay))
+          );
+        } else {
+          yield* executeAction(action, wantsPlay);
+        }
+      });
+      function handleAudio(event) {
+        return Effect_exports.gen(function* () {
+          if (!current.currentSong || current.status === "ended") return;
+          switch (event._tag) {
+            case "clockAnchor":
+              if (!isPlaybackTimestamp(event.anchor.anchorMonotonicMs) || event.anchor.isPlaying && !canPlay()) return;
+              yield* change({
+                clockAnchor: event.anchor,
+                positionSec: positionWithin(event.anchor.baseTimeSec, current.durationSec)
+              });
+              break;
+            case "stateChanged": {
+              if (event.status === "ended" || event.status === "idle" || !canPlay() && event.status === "playing") return;
+              const status = !canPlay() && event.status === "buffering" ? "paused" : event.status;
+              if (status === "buffering" && current.status !== "buffering") {
+                playingBeforeBuffering = current.status === "playing";
+              }
+              yield* change({
+                status,
+                durationSec: Math.max(0, event.durationSec ?? current.durationSec),
+                positionSec: yield* position,
+                ...status !== "playing" && { clockAnchor: null },
+                ...status === "failed" && { errorMessage: "Audio playback failed." },
+                ...status === "playing" && { errorMessage: null }
+              });
+              break;
+            }
+            case "buffering": {
+              if (!canPlay() || current.status === "failed") return;
+              const bufferedSec = Math.max(0, event.bufferedSec ?? current.bufferedSec);
+              if (event.isBuffering) {
+                if (current.status !== "buffering") playingBeforeBuffering = current.status === "playing";
+                yield* change({
+                  bufferedSec,
+                  status: "buffering",
+                  positionSec: yield* position,
+                  clockAnchor: null
+                });
+              } else {
+                yield* change({
+                  bufferedSec,
+                  ...current.status === "buffering" && playingBeforeBuffering && { status: "playing" }
+                });
+              }
+              break;
+            }
+            case "ended":
+              if (canPlay() || current.status === "playing") yield* ended;
+              break;
+            case "error":
+              yield* change({
+                status: "failed",
+                positionSec: yield* position,
+                clockAnchor: null,
+                errorMessage: "Audio playback failed."
+              });
+              break;
+          }
+        });
+      }
+      function handleCommand(command) {
+        switch (command._tag) {
+          case "play":
+            return play();
+          case "pause":
+            return pause;
+          case "togglePlayPause":
+            return togglePlayPause;
+          case "next":
+            return next2;
+          case "previous":
+            return previous;
+          case "stop":
+            return stop;
+          case "seek":
+            return seek(command.positionSec);
+        }
+      }
+      function recover(reload) {
+        return Effect_exports.gen(function* () {
+          if (!canPlay() || !current.currentSong) return;
+          if (reload) {
+            yield* load(current.currentSong, yield* position, true, void 0, true);
+          } else {
+            yield* player.play().pipe(Effect_exports.mapError(() => playerError));
+          }
+        });
+      }
+      function handleLifecycle(event) {
+        return Effect_exports.gen(function* () {
+          switch (event._tag) {
+            case "appState":
+              if (!event.foreground) yield* persist;
+              break;
+            case "networkChanged":
+              online = event.online;
+              if (online) {
+                yield* Queue_exports.offer(flushes, void 0);
+                preloaded = void 0;
+                yield* Queue_exports.offer(preloads, void 0);
+                if (current.sourceMode === "remoteStream" && (current.status === "buffering" || current.status === "failed")) {
+                  yield* recover(true);
+                }
+              }
+              break;
+            case "audioRouteChanged":
+              if (event.outputUnavailable) yield* pause;
+              break;
+            case "audioInterruption":
+              if (event.phase === "began") {
+                interrupting = true;
+                yield* pausePlayer();
+              } else if (interrupting) {
+                interrupting = false;
+                if (event.shouldResume) yield* recover(false);
+                else yield* pause;
+              }
+              break;
+            case "power":
+              if (event.event === "sleep") {
+                sleeping = true;
+                yield* pausePlayer();
+                yield* persist;
+              } else if (sleeping) {
+                sleeping = false;
+                const timer = current.sleepTimer;
+                if (timer._tag === "duration" && Number(timer.endsAtMs) <= (yield* Clock_exports.currentTimeMillis)) {
+                  yield* clearSleepTimer;
+                  yield* pause;
+                }
+                yield* recover(current.sourceMode === "remoteStream");
+              }
+              break;
+          }
+        });
+      }
+      function startLoop(stream3, handle) {
+        return Effect_exports.forkIn(ignoreFailure(Stream_exports.runForEach(stream3, (value3) => ignoreFailure(handle(value3)))), scope3, {
+          startImmediately: true
+        });
+      }
+      yield* Scope_exports.addFinalizer(scope3, Effect_exports.suspend(() => {
+        closed = true;
+        return gate.withPermit(Effect_exports.gen(function* () {
+          if (current.currentSong) {
+            current = { ...current, positionSec: yield* position, clockAnchor: null };
+            yield* ignoreFailure(player.stop());
+          }
+          yield* finishEpisode();
+          yield* ignoreFailure(persist);
+          if (touched) yield* ignoreFailure(media.clear());
+          yield* queue.clear.pipe(Effect_exports.ignore);
+        }));
+      }));
+      yield* startLoop(Stream_exports.fromQueue(saves), () => persistWhenQuiet);
+      yield* startLoop(Stream_exports.fromQueue(preloads), () => locked(preload));
+      yield* startLoop(Stream_exports.fromQueue(flushes), () => scrobble.flush(() => online));
+      yield* startLoop(Stream_exports.fromQueue(nowPlaying), (playing) => Effect_exports.suspend(
+        () => playing === episode ? scrobble.sendNowPlaying(playing.songId) : Effect_exports.void
+      ));
+      yield* startLoop(player.events(), (event) => locked(handleAudio(event)));
+      yield* startLoop(media.commands(), (command) => locked(handleCommand(command)));
+      yield* startLoop(lifecycle.events(), (event) => locked(handleLifecycle(event)));
+      yield* startLoop(queue.watchState, () => locked(Effect_exports.gen(function* () {
+        if (!touched) return;
+        const selected = currentSongOf(yield* queue.getState);
+        if (selected && selected.id === current.currentSong?.id) {
+          const song3 = playbackSong(selected);
+          const gain = clampLinearGain(current.volume * calculateReplayGain(replayGain, song3.replayGain));
+          if (gain !== current.effectiveGain) yield* applyGain(current.volume, replayGain, song3);
+          yield* change({ currentSong: song3, effectiveGain: gain });
+        } else {
+          yield* change({});
+        }
+        yield* Queue_exports.offer(preloads, void 0);
+      })));
+      return {
+        getState: SubscriptionRef_exports.get(state),
+        watchState: SubscriptionRef_exports.changes(state),
+        play: (songId) => locked(play(songId)),
+        pause: locked(pause),
+        togglePlayPause: locked(togglePlayPause),
+        seek: (seconds2) => locked(seek(seconds2)),
+        next: locked(next2),
+        previous: locked(previous),
+        playAtIndex: (options) => locked(playAtIndex(options)),
+        stop: locked(stop),
+        setVolume: (value3) => locked(Effect_exports.gen(function* () {
+          if (!Number.isFinite(value3)) return yield* invalidInput;
+          const volume = clampLinearGain(value3);
+          const effectiveGain = yield* applyGain(volume, replayGain, current.currentSong);
+          yield* change({ volume, effectiveGain });
+        })),
+        setReplayGainConfig: (settings) => locked(Effect_exports.gen(function* () {
+          const config = normalizeReplayGain(settings);
+          const effectiveGain = yield* applyGain(current.volume, config, current.currentSong);
+          replayGain = config;
+          yield* change({ effectiveGain });
+        })),
+        setSleepTimer: (input) => locked(setSleepTimer(input)),
+        clearSleepTimer: locked(clearSleepTimer),
+        restorePersistedState: locked(Effect_exports.gen(function* () {
+          if (current.currentSong) return current;
+          const record3 = yield* persistence.restore;
+          if (!record3) return current;
+          yield* queue.restoreState(record3.queue).pipe(Effect_exports.mapError(() => invalidInput));
+          const volume = clampLinearGain(record3.volume);
+          replayGain = normalizeReplayGain(record3.replayGain);
+          yield* update3({ volume, effectiveGain: volume });
+          if (record3.currentSong) {
+            yield* load(record3.currentSong, record3.positionSec, false, record3.episode ?? void 0);
+          } else {
+            yield* applyGain(volume, replayGain, null);
+          }
+          return current;
+        })),
+        exportHandoffSnapshot: locked(Effect_exports.gen(function* () {
+          if (!current.currentSong || !episode) return null;
+          const queueState = queueForPlayback(yield* queue.exportHandoffState, current.currentSong);
+          const context3 = queueState.contextQueue;
+          const tracking = episode.snapshot(yield* Clock_exports.monotonicTimeNanos);
+          return {
+            sessionId,
+            logicalPlaybackSessionId: tracking.id,
+            mediaKind: "song",
+            songId: current.currentSong.id,
+            progressSeconds: yield* position,
+            durationSeconds: current.durationSec,
+            isPlaying: wantsPlay,
+            sampledAt: (yield* Clock_exports.currentTimeMillis) / 1e3,
+            contextQueue: context3.songs.map(({ id: id2 }) => id2),
+            contextIndex: context3.songs.length ? context3.currentIndex : null,
+            sourceId: context3.sourceId ? `${context3.sourceId._tag}:${context3.sourceId.id}` : null,
+            sourceName: context3.sourceName,
+            userQueue: queueState.userQueue.map(({ id: id2 }) => id2),
+            inUserQueue: queueState.isInUserQueue,
+            restorePrevious: queueState.playedUserQueueHistory.map(({ id: id2 }) => id2),
+            shuffle: queueState.isShuffleActive,
+            repeat: queueState.loopState,
+            volume: current.volume,
+            accumulatedPlaySeconds: tracking.accumulatedPlaySeconds,
+            historyWritten: tracking.historyWritten,
+            nowPlayingSent: tracking.nowPlayingSent,
+            scrobbleSent: tracking.scrobbleSent
+          };
+        })),
+        applyHandoffSnapshot: (snapshot2, songs) => locked(Effect_exports.gen(function* () {
+          const decoded = yield* Effect_exports.try({ try: () => decodeHandoff(snapshot2, songs), catch: () => invalidInput });
+          yield* queue.restoreState(decoded.queue).pipe(Effect_exports.mapError(() => invalidInput));
+          if (snapshot2.volume !== null) yield* update3({ volume: clampLinearGain(snapshot2.volume) });
+          const tracking = handoffEpisode(snapshot2, yield* Clock_exports.currentTimeMillis);
+          yield* load(decoded.song, snapshot2.progressSeconds, snapshot2.isPlaying, tracking);
+        }))
+      };
+    });
+  }
+  function withAccount(use2) {
+    return session.withAccount(
+      (credentials, accountScope, subsonic) => initialize.withPermit(Effect_exports.gen(function* () {
+        const cached3 = accounts.get(accountScope);
+        if (cached3) return cached3;
+        const scope3 = yield* Scope_exports.fork(accountScope, "sequential");
+        return yield* Effect_exports.uninterruptible(Effect_exports.gen(function* () {
+          const account = yield* makeAccount(scope3, credentials.account, subsonic);
+          accounts.set(accountScope, account);
+          return account;
+        }));
+      })).pipe(Effect_exports.flatMap(use2))
+    ).pipe(Effect_exports.mapError((error6) => error6 instanceof SessionError ? new PlaybackError({ kind: error6.kind === "notSignedIn" ? "notSignedIn" : "storage" }) : error6));
+  }
+  return {
+    getState: withAccount((account) => account.getState).pipe(
+      Effect_exports.catch((error6) => error6.kind === "notSignedIn" ? Effect_exports.succeed(idle) : Effect_exports.fail(error6))
+    ),
+    watchState: Stream_exports.callback((updates) => withAccount((account) => Stream_exports.runForEach(
+      account.watchState,
+      (value3) => Effect_exports.asVoid(Queue_exports.offer(updates, value3))
+    )), { bufferSize: 1, strategy: "sliding" }),
+    play: (songId) => withAccount((account) => account.play(songId)),
+    pause: withAccount((account) => account.pause),
+    togglePlayPause: withAccount((account) => account.togglePlayPause),
+    seek: (seconds2) => withAccount((account) => account.seek(seconds2)),
+    next: withAccount((account) => account.next),
+    previous: withAccount((account) => account.previous),
+    playAtIndex: (options) => withAccount((account) => account.playAtIndex(options)),
+    stop: withAccount((account) => account.stop),
+    setVolume: (volume) => withAccount((account) => account.setVolume(volume)),
+    setReplayGainConfig: (settings) => withAccount((account) => account.setReplayGainConfig(settings)),
+    setSleepTimer: (input) => withAccount((account) => account.setSleepTimer(input)),
+    clearSleepTimer: withAccount((account) => account.clearSleepTimer),
+    restorePersistedState: withAccount((account) => account.restorePersistedState),
+    exportHandoffSnapshot: withAccount((account) => account.exportHandoffSnapshot),
+    applyHandoffSnapshot: (snapshot2, songs) => withAccount((account) => account.applyHandoffSnapshot(snapshot2, songs))
+  };
+});
+var PlaybackOrchestrator = class _PlaybackOrchestrator extends Context_exports.Service()("@aonsoku/core/PlaybackOrchestrator") {
+  static layer = Layer_exports.effect(_PlaybackOrchestrator, makePlayback);
+};
+
+// src/playback/rpcs.ts
+var error4 = { error: PlaybackError };
+var PlaybackRpcs = RpcGroup_exports.make(
+  Rpc_exports.make("Playback.getState", { ...error4, success: PlaybackState }),
+  Rpc_exports.make("Playback.watchState", { ...error4, success: PlaybackState, stream: true }),
+  Rpc_exports.make("Playback.play", { ...error4, payload: { songId: Schema_exports.optional(Schema_exports.String) } }),
+  Rpc_exports.make("Playback.pause", error4),
+  Rpc_exports.make("Playback.togglePlayPause", error4),
+  Rpc_exports.make("Playback.seek", { ...error4, payload: { positionSec: Schema_exports.Finite } }),
+  Rpc_exports.make("Playback.next", error4),
+  Rpc_exports.make("Playback.previous", error4),
+  Rpc_exports.make("Playback.playAtIndex", {
+    ...error4,
+    payload: {
+      index: Schema_exports.Int,
+      tier: Schema_exports.optional(QueueTier),
+      startTime: Schema_exports.optional(Schema_exports.Finite)
+    }
+  }),
+  Rpc_exports.make("Playback.stop", error4),
+  Rpc_exports.make("Playback.setVolume", { ...error4, payload: { volume: Schema_exports.Finite } }),
+  Rpc_exports.make("Playback.setReplayGainConfig", { ...error4, payload: ReplayGainSettings }),
+  Rpc_exports.make("Playback.setSleepTimer", { ...error4, payload: { timer: SleepTimerInput } }),
+  Rpc_exports.make("Playback.clearSleepTimer", error4),
+  Rpc_exports.make("Playback.restorePersistedState", { ...error4, success: PlaybackState }),
+  Rpc_exports.make("Playback.exportHandoffSnapshot", { ...error4, success: Schema_exports.NullOr(PlaybackSnapshot) }),
+  Rpc_exports.make("Playback.applyHandoffSnapshot", {
+    ...error4,
+    payload: { snapshot: PlaybackSnapshot, songs: Schema_exports.Array(QueueSong) }
+  })
+);
+var PlaybackRpcHandlers = PlaybackRpcs.toLayer(Effect_exports.gen(function* () {
+  const playback = yield* PlaybackOrchestrator;
+  return {
+    "Playback.getState": () => playback.getState,
+    "Playback.watchState": () => playback.watchState,
+    "Playback.play": ({ songId }) => playback.play(songId),
+    "Playback.pause": () => playback.pause,
+    "Playback.togglePlayPause": () => playback.togglePlayPause,
+    "Playback.seek": ({ positionSec }) => playback.seek(positionSec),
+    "Playback.next": () => playback.next,
+    "Playback.previous": () => playback.previous,
+    "Playback.playAtIndex": (options) => playback.playAtIndex(options),
+    "Playback.stop": () => playback.stop,
+    "Playback.setVolume": ({ volume }) => playback.setVolume(volume),
+    "Playback.setReplayGainConfig": (settings) => playback.setReplayGainConfig(settings),
+    "Playback.setSleepTimer": ({ timer }) => playback.setSleepTimer(timer),
+    "Playback.clearSleepTimer": () => playback.clearSleepTimer,
+    "Playback.restorePersistedState": () => playback.restorePersistedState,
+    "Playback.exportHandoffSnapshot": () => playback.exportHandoffSnapshot,
+    "Playback.applyHandoffSnapshot": ({ snapshot: snapshot2, songs }) => playback.applyHandoffSnapshot(snapshot2, songs)
+  };
+}));
 
 // src/queue/rpcs.ts
 var Mutation = { success: QueueMutationResult, error: QueueError };
@@ -47403,36 +49543,36 @@ var SessionRpcHandlers = SessionRpcs.toLayer(
 
 // src/subsonic/rpcs.ts
 var ID2 = { id: Schema_exports.String };
-var error3 = SubsonicError;
+var error5 = SubsonicError;
 var SubsonicRpcs = RpcGroup_exports.make(
-  Rpc_exports.make("Subsonic.ping", { success: SubsonicServerInfo, error: error3 }),
+  Rpc_exports.make("Subsonic.ping", { success: SubsonicServerInfo, error: error5 }),
   Rpc_exports.make("Subsonic.getAlbumList", {
     payload: AlbumListOptions,
     success: Schema_exports.Array(SubsonicAlbum),
-    error: error3
+    error: error5
   }),
   Rpc_exports.make("Subsonic.getAlbum", {
     payload: ID2,
     success: SubsonicAlbumDetail,
-    error: error3
+    error: error5
   }),
   Rpc_exports.make("Subsonic.getArtist", {
     payload: ID2,
     success: SubsonicArtistDetail,
-    error: error3
+    error: error5
   }),
   Rpc_exports.make("Subsonic.getPlaylist", {
     payload: ID2,
     success: SubsonicPlaylistDetail,
-    error: error3
+    error: error5
   }),
   Rpc_exports.make("Subsonic.search3", {
     payload: SearchOptions,
     success: SubsonicSearchResult,
-    error: error3
+    error: error5
   }),
-  Rpc_exports.make("Subsonic.star", { payload: StarTarget, error: error3 }),
-  Rpc_exports.make("Subsonic.unstar", { payload: StarTarget, error: error3 })
+  Rpc_exports.make("Subsonic.star", { payload: StarTarget, error: error5 }),
+  Rpc_exports.make("Subsonic.unstar", { payload: StarTarget, error: error5 })
 );
 function makeSubsonicRpcHandlers(annotate4) {
   return SubsonicRpcs.toLayer(
@@ -47466,7 +49606,9 @@ var contract = {
     SubsonicRpcs,
     LibraryRpcs,
     SyncRpcs,
-    CoordinationRpcs
+    CoordinationRpcs,
+    OfflineRpcs,
+    PlaybackRpcs
   ),
   host: HostCoreRpcs.merge(HostLyricsStorageRpcs)
 };
@@ -47493,6 +49635,9 @@ var contract_default = {
       LibrarySearchResult,
       LibrarySong,
       PendingAccountSwitch,
+      PlaybackErrorKind,
+      PlaybackSourceMode,
+      PlaybackState,
       PlaybackSnapshot,
       PlaylistCreate,
       PlaylistQuery,
@@ -47519,16 +49664,45 @@ var contract_default = {
       LyricsResult,
       LyricsSettingsInput,
       LyricsSongQuery,
+      CachedSongFile,
+      DownloadPriority,
+      DownloadStatus,
+      OfflineDownloadEntry,
+      OfflineEnqueueRequest,
+      OfflineErrorKind,
+      OfflinePolicy,
+      OfflineStateSnapshot,
       QueueSong,
+      QueueSongReplayGain,
       QueueSourceId,
+      ReplayGainMode,
+      ReplayGainSettings,
+      SleepTimerInput,
+      SleepTimerState,
       SubsonicLyricsParams
     },
     host: {
+      HostAudioGainRequest,
+      HostAudioLoadRequest,
+      HostAudioPlaybackStatus,
+      HostAudioPlayerEvent,
+      HostAudioSeekRequest,
+      HostAudioSource,
       HostDownloadEvent,
       HostDownloadRequest,
       HostErrorKind,
+      HostFileDeleteRequest,
+      HostFilePath,
+      HostFileStat,
+      HostFileTransferRequest,
       HostHttpRequest,
       HostHttpResponse,
+      HostInterruptionPhase,
+      HostLifecycleEvent,
+      HostNowPlayingInfo,
+      HostPlaybackClockAnchor,
+      HostStoragePaths,
+      HostSystemMediaCommand,
       HostWebSocketEvent,
       HostWebSocketRequest,
       SqlExecuteResult,
@@ -47749,7 +49923,7 @@ var layerMigratingSqlClient = Layer_exports.effect(
           () => ready ? Effect_exports.void : migrateLibrarySchema.pipe(
             Effect_exports.provideService(CoreSqlClient, sql),
             Effect_exports.mapError(
-              (error4) => error4 instanceof HostError ? error4 : new HostError({ kind: "other" })
+              (error6) => error6 instanceof HostError ? error6 : new HostError({ kind: "other" })
             ),
             Effect_exports.tap(
               () => Effect_exports.sync(() => {
@@ -47776,8 +49950,8 @@ var layerLibrary = withLibraryServices(
     Layer_exports.tap((context3) => migrateLibrarySchema.pipe(Effect_exports.provide(context3)))
   )
 );
-function layerPhase2Handlers(options) {
-  const session = Layer_exports.unwrap(
+function layerLibrarySession(options) {
+  return Layer_exports.unwrap(
     Effect_exports.gen(function* () {
       const sql = yield* CoreSqlClient;
       return SessionScope.layer({
@@ -47791,20 +49965,48 @@ function layerPhase2Handlers(options) {
       });
     })
   );
+}
+var phase2Handlers = Layer_exports.mergeAll(
+  SessionRpcHandlers,
+  makeSubsonicRpcHandlers(
+    (client, target, starred) => Effect_exports.flatMap(
+      LibraryService,
+      (library) => library.annotateFavorites(client, target, starred)
+    )
+  ),
+  LibraryRpcHandlers,
+  SyncRpcHandlers,
+  CoordinationRpcHandlers.pipe(Layer_exports.provide(CoordinationService.layer))
+);
+function layerPhase3Session(options) {
+  const session = Layer_exports.unwrap(
+    Effect_exports.gen(function* () {
+      const fs = yield* HostFileSystem;
+      const sql = yield* CoreSqlClient;
+      return layerLibrarySession({
+        eraseAccountData: (owner) => eraseOfflineAccount(owner, fs).pipe(
+          Effect_exports.andThen(erasePlaybackAccount(owner)),
+          Effect_exports.provideService(CoreSqlClient, sql),
+          Effect_exports.mapError(
+            () => new SessionError({ kind: "accountDataEraseFailed" })
+          ),
+          Effect_exports.andThen(options.eraseAccountData(owner))
+        )
+      });
+    })
+  );
+  return session.pipe(Layer_exports.provideMerge(withLibraryServices(layerMigratingSqlClient)));
+}
+function layerPhase3PlaybackHandlers(options) {
   return Layer_exports.mergeAll(
-    SessionRpcHandlers,
-    makeSubsonicRpcHandlers(
-      (client, target, starred) => Effect_exports.flatMap(
-        LibraryService,
-        (library) => library.annotateFavorites(client, target, starred)
-      )
-    ),
-    LibraryRpcHandlers,
-    SyncRpcHandlers,
-    CoordinationRpcHandlers.pipe(Layer_exports.provide(CoordinationService.layer))
+    phase2Handlers,
+    OfflineRpcHandlers,
+    QueueRpcHandlers,
+    PlaybackRpcHandlers.pipe(Layer_exports.provide(PlaybackOrchestrator.layer))
   ).pipe(
-    Layer_exports.provide(session),
-    Layer_exports.provide(withLibraryServices(layerMigratingSqlClient))
+    Layer_exports.provide(QueueService.layer()),
+    Layer_exports.provide(OfflineService.layer),
+    Layer_exports.provide(layerPhase3Session(options))
   );
 }
 
@@ -47830,6 +50032,8 @@ Schema_exports.toCodecJson(SessionError);
 Schema_exports.toCodecJson(SubsonicError);
 Schema_exports.toCodecJson(LibraryError);
 Schema_exports.toCodecJson(CoordinationError);
+Schema_exports.toCodecJson(OfflineError);
+Schema_exports.toCodecJson(PlaybackError);
 for (const group of [contract.core, contract.host]) {
   for (const rpc of group.requests.values()) {
     if (!Rpc_exports.isRpc(rpc)) continue;
@@ -47841,14 +50045,13 @@ for (const group of [contract.core, contract.host]) {
   }
 }
 var handlers = Layer_exports.mergeAll(
-  QueueRpcHandlers.pipe(Layer_exports.provide(QueueService.layer())),
   LyricsRpcHandlers.pipe(
     Layer_exports.provide(LyricsService.layer),
     Layer_exports.provide(layerLyricsStorageHostBridge)
   ),
   // The production native hosts use core-owned storage. Its rows are erased
-  // by layerPhase2Handlers before the next account is admitted.
-  layerPhase2Handlers({ eraseAccountData: () => Effect_exports.void })
+  // before the next account is admitted.
+  layerPhase3PlaybackHandlers({ eraseAccountData: () => Effect_exports.void })
 ).pipe(Layer_exports.provide(layerCoreHostBridge));
 Effect_exports.runFork(
   Effect_exports.scoped(

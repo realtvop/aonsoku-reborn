@@ -30,7 +30,11 @@ public final class CoreRuntimeBridge: Sendable {
         let source = try String(contentsOf: url, encoding: .utf8)
         let engine = try QuickJSHost()
         let server = HostRpcServer(transport: engine)
-        HostRpcDispatcher.register(on: server, host: host, hostLyrics: host)
+        let ports = UnconfiguredPhase3Ports()
+        HostRpcDispatcher.register(
+            on: server, host: host, hostAudioPlayer: ports, hostFileSystem: ports,
+            hostLifecycle: ports, hostLyrics: host, hostSystemMedia: ports
+        )
         let client = CoreRpcClient(client: EffectRpcClient(transport: engine))
         try engine.evalModule(source, filename: url.lastPathComponent)
         self.engine = engine

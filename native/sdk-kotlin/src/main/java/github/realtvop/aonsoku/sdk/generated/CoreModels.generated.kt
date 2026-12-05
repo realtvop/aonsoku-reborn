@@ -131,6 +131,22 @@ data class ArtistQuery(
 )
 
 @Serializable
+data class CachedSongFile(
+    @SerialName("lastAccessedAtMs")
+    val lastAccessedAtMs: kotlin.String,
+    @SerialName("localPath")
+    val localPath: kotlin.String,
+    @SerialName("mimeType")
+    val mimeType: kotlin.String,
+    @SerialName("pinned")
+    val pinned: kotlin.Boolean,
+    @SerialName("sizeBytes")
+    val sizeBytes: kotlin.String,
+    @SerialName("songId")
+    val songId: kotlin.String,
+)
+
+@Serializable
 data class CoordinationConnectInput(
     @SerialName("capabilities")
     val capabilities: kotlin.Long? = null,
@@ -546,6 +562,34 @@ data class CoordinationState(
 )
 
 @Serializable
+enum class DownloadPriority {
+    @SerialName("explicit")
+    Explicit,
+    @SerialName("lru")
+    Lru,
+    @SerialName("playing")
+    Playing,
+    @SerialName("smart")
+    Smart,
+}
+
+@Serializable
+enum class DownloadStatus {
+    @SerialName("cancelled")
+    Cancelled,
+    @SerialName("completed")
+    Completed,
+    @SerialName("downloading")
+    Downloading,
+    @SerialName("failed")
+    Failed,
+    @SerialName("pausedMetered")
+    PausedMetered,
+    @SerialName("queued")
+    Queued,
+}
+
+@Serializable
 enum class GenreQuerySort {
     @SerialName("albumCount")
     AlbumCount,
@@ -894,6 +938,84 @@ data class LyricsSongQuery(
 )
 
 @Serializable
+enum class OfflineErrorKind {
+    @SerialName("cancelled")
+    Cancelled,
+    @SerialName("insufficientSpace")
+    InsufficientSpace,
+    @SerialName("invalidInput")
+    InvalidInput,
+    @SerialName("network")
+    Network,
+    @SerialName("notFound")
+    NotFound,
+    @SerialName("notSignedIn")
+    NotSignedIn,
+    @SerialName("storage")
+    Storage,
+}
+
+@Serializable
+data class OfflineDownloadEntry(
+    @SerialName("errorKind")
+    val errorKind: github.realtvop.aonsoku.sdk.generated.OfflineErrorKind?,
+    @SerialName("format")
+    val format: kotlin.String?,
+    @SerialName("maxBitRate")
+    val maxBitRate: kotlin.Long?,
+    @SerialName("mimeType")
+    val mimeType: kotlin.String?,
+    @SerialName("priority")
+    val priority: github.realtvop.aonsoku.sdk.generated.DownloadPriority,
+    @SerialName("songId")
+    val songId: kotlin.String,
+    @SerialName("status")
+    val status: github.realtvop.aonsoku.sdk.generated.DownloadStatus,
+)
+
+@Serializable
+data class OfflineEnqueueRequest(
+    @SerialName("format")
+    val format: kotlin.String?,
+    @SerialName("maxBitRate")
+    val maxBitRate: kotlin.Long?,
+    @SerialName("mimeType")
+    val mimeType: kotlin.String?,
+    @SerialName("priority")
+    val priority: github.realtvop.aonsoku.sdk.generated.DownloadPriority,
+    @SerialName("songId")
+    val songId: kotlin.String,
+)
+
+@Serializable
+data class OfflinePolicy(
+    @SerialName("allowMeteredExplicitDownloads")
+    val allowMeteredExplicitDownloads: kotlin.Boolean,
+    @SerialName("allowMeteredSmartDownloads")
+    val allowMeteredSmartDownloads: kotlin.Boolean,
+    @SerialName("maxCacheBytes")
+    val maxCacheBytes: kotlin.String,
+)
+
+@Serializable
+data class OfflineStateSnapshot(
+    @SerialName("cachedCount")
+    val cachedCount: kotlin.Long,
+    @SerialName("downloads")
+    val downloads: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.OfflineDownloadEntry>,
+    @SerialName("freeDiskBytes")
+    val freeDiskBytes: kotlin.String?,
+    @SerialName("metered")
+    val metered: kotlin.Boolean,
+    @SerialName("online")
+    val online: kotlin.Boolean,
+    @SerialName("policy")
+    val policy: github.realtvop.aonsoku.sdk.generated.OfflinePolicy,
+    @SerialName("totalCachedBytes")
+    val totalCachedBytes: kotlin.String,
+)
+
+@Serializable
 enum class PendingAccountSwitchReason {
     @SerialName("differentAccount")
     DifferentAccount,
@@ -909,6 +1031,147 @@ data class PendingAccountSwitch(
     val previousOwner: github.realtvop.aonsoku.sdk.generated.AccountScope,
     @SerialName("reason")
     val reason: github.realtvop.aonsoku.sdk.generated.PendingAccountSwitchReason,
+)
+
+@Serializable
+enum class PlaybackErrorKind {
+    @SerialName("cancelled")
+    Cancelled,
+    @SerialName("invalidInput")
+    InvalidInput,
+    @SerialName("network")
+    Network,
+    @SerialName("notSignedIn")
+    NotSignedIn,
+    @SerialName("player")
+    Player,
+    @SerialName("storage")
+    Storage,
+}
+
+@Serializable
+enum class PlaybackSourceMode {
+    @SerialName("localFile")
+    LocalFile,
+    @SerialName("none")
+    None,
+    @SerialName("remoteStream")
+    RemoteStream,
+}
+
+@Serializable
+data class PlaybackStateClockAnchor(
+    @SerialName("anchorMonotonicMs")
+    val anchorMonotonicMs: kotlin.String,
+    @SerialName("baseTimeSec")
+    val baseTimeSec: kotlin.Double,
+    @SerialName("isPlaying")
+    val isPlaying: kotlin.Boolean,
+    @SerialName("outputLatencyMs")
+    val outputLatencyMs: kotlin.Double,
+    @SerialName("rate")
+    val rate: kotlin.Double,
+)
+
+@Serializable
+data class QueueSongReplayGain(
+    @SerialName("albumGain")
+    val albumGain: kotlin.Double? = null,
+    @SerialName("albumPeak")
+    val albumPeak: kotlin.Double? = null,
+    @SerialName("trackGain")
+    val trackGain: kotlin.Double? = null,
+    @SerialName("trackPeak")
+    val trackPeak: kotlin.Double? = null,
+)
+
+@Serializable
+data class QueueSong(
+    @SerialName("album")
+    val album: kotlin.String,
+    @SerialName("albumId")
+    val albumId: kotlin.String? = null,
+    @SerialName("artist")
+    val artist: kotlin.String,
+    @SerialName("artistId")
+    val artistId: kotlin.String? = null,
+    @SerialName("cachedFileUri")
+    val cachedFileUri: kotlin.String? = null,
+    @SerialName("coverArtId")
+    val coverArtId: kotlin.String? = null,
+    @SerialName("duration")
+    val duration: kotlin.Double,
+    @SerialName("extraJson")
+    val extraJson: kotlin.String? = null,
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("replayGain")
+    val replayGain: github.realtvop.aonsoku.sdk.generated.QueueSongReplayGain? = null,
+    @SerialName("streamUrl")
+    val streamUrl: kotlin.String,
+    @SerialName("title")
+    val title: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SleepTimerState {
+    @Serializable
+    @SerialName("inactive")
+    data object Inactive : SleepTimerState
+    @Serializable
+    @SerialName("duration")
+    data class Duration(
+        @SerialName("endsAtMs")
+        val endsAtMs: kotlin.String,
+    ) : SleepTimerState
+    @Serializable
+    @SerialName("endOfTrack")
+    data object EndOfTrack : SleepTimerState
+}
+
+@Serializable
+enum class PlaybackStateStatus {
+    @SerialName("buffering")
+    Buffering,
+    @SerialName("ended")
+    Ended,
+    @SerialName("failed")
+    Failed,
+    @SerialName("idle")
+    Idle,
+    @SerialName("loading")
+    Loading,
+    @SerialName("paused")
+    Paused,
+    @SerialName("playing")
+    Playing,
+}
+
+@Serializable
+data class PlaybackState(
+    @SerialName("bufferedSec")
+    val bufferedSec: kotlin.Double,
+    @SerialName("clockAnchor")
+    val clockAnchor: github.realtvop.aonsoku.sdk.generated.PlaybackStateClockAnchor?,
+    @SerialName("currentSong")
+    val currentSong: github.realtvop.aonsoku.sdk.generated.QueueSong?,
+    @SerialName("durationSec")
+    val durationSec: kotlin.Double,
+    @SerialName("effectiveGain")
+    val effectiveGain: kotlin.Double,
+    @SerialName("errorMessage")
+    val errorMessage: kotlin.String?,
+    @SerialName("positionSec")
+    val positionSec: kotlin.Double,
+    @SerialName("sleepTimer")
+    val sleepTimer: github.realtvop.aonsoku.sdk.generated.SleepTimerState,
+    @SerialName("sourceMode")
+    val sourceMode: github.realtvop.aonsoku.sdk.generated.PlaybackSourceMode,
+    @SerialName("status")
+    val status: github.realtvop.aonsoku.sdk.generated.PlaybackStateStatus,
+    @SerialName("volume")
+    val volume: kotlin.Double,
 )
 
 @Serializable
@@ -982,46 +1245,6 @@ data class PlaylistUpdate(
 )
 
 @Serializable
-data class QueueSongReplayGain(
-    @SerialName("albumGain")
-    val albumGain: kotlin.Double? = null,
-    @SerialName("albumPeak")
-    val albumPeak: kotlin.Double? = null,
-    @SerialName("trackGain")
-    val trackGain: kotlin.Double? = null,
-    @SerialName("trackPeak")
-    val trackPeak: kotlin.Double? = null,
-)
-
-@Serializable
-data class QueueSong(
-    @SerialName("album")
-    val album: kotlin.String,
-    @SerialName("albumId")
-    val albumId: kotlin.String? = null,
-    @SerialName("artist")
-    val artist: kotlin.String,
-    @SerialName("artistId")
-    val artistId: kotlin.String? = null,
-    @SerialName("cachedFileUri")
-    val cachedFileUri: kotlin.String? = null,
-    @SerialName("coverArtId")
-    val coverArtId: kotlin.String? = null,
-    @SerialName("duration")
-    val duration: kotlin.Double,
-    @SerialName("extraJson")
-    val extraJson: kotlin.String? = null,
-    @SerialName("id")
-    val id: kotlin.String,
-    @SerialName("replayGain")
-    val replayGain: github.realtvop.aonsoku.sdk.generated.QueueSongReplayGain? = null,
-    @SerialName("streamUrl")
-    val streamUrl: kotlin.String,
-    @SerialName("title")
-    val title: kotlin.String,
-)
-
-@Serializable
 @JsonClassDiscriminator("_tag")
 sealed interface QueueSourceId {
     @Serializable
@@ -1055,6 +1278,26 @@ sealed interface QueueSourceId {
         val id: kotlin.String,
     ) : QueueSourceId
 }
+
+@Serializable
+enum class ReplayGainMode {
+    @SerialName("album")
+    Album,
+    @SerialName("off")
+    Off,
+    @SerialName("track")
+    Track,
+}
+
+@Serializable
+data class ReplayGainSettings(
+    @SerialName("defaultGainDb")
+    val defaultGainDb: kotlin.Double,
+    @SerialName("mode")
+    val mode: github.realtvop.aonsoku.sdk.generated.ReplayGainMode,
+    @SerialName("preAmpDb")
+    val preAmpDb: kotlin.Double,
+)
 
 @Serializable
 data class SearchOptions(
@@ -1137,6 +1380,20 @@ data class SignInInput(
     @SerialName("username")
     val username: kotlin.String,
 )
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SleepTimerInput {
+    @Serializable
+    @SerialName("duration")
+    data class Duration(
+        @SerialName("durationMs")
+        val durationMs: kotlin.Long,
+    ) : SleepTimerInput
+    @Serializable
+    @SerialName("endOfTrack")
+    data object EndOfTrack : SleepTimerInput
+}
 
 @Serializable
 enum class SongQuerySort {
@@ -2036,6 +2293,360 @@ sealed interface LyricsSetChoiceError {
 }
 
 @Serializable
+data class OfflineCancelPayload(
+    @SerialName("songId")
+    val songId: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface OfflineCancelError {
+    @Serializable
+    @SerialName("OfflineError")
+    data class OfflineError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.OfflineErrorKind,
+    ) : OfflineCancelError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface OfflineCancelAllError {
+    @Serializable
+    @SerialName("OfflineError")
+    data class OfflineError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.OfflineErrorKind,
+    ) : OfflineCancelAllError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface OfflineClearCacheError {
+    @Serializable
+    @SerialName("OfflineError")
+    data class OfflineError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.OfflineErrorKind,
+    ) : OfflineClearCacheError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface OfflineEnqueueError {
+    @Serializable
+    @SerialName("OfflineError")
+    data class OfflineError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.OfflineErrorKind,
+    ) : OfflineEnqueueError
+}
+
+@Serializable
+data class OfflineEvictPayload(
+    @SerialName("songId")
+    val songId: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface OfflineEvictError {
+    @Serializable
+    @SerialName("OfflineError")
+    data class OfflineError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.OfflineErrorKind,
+    ) : OfflineEvictError
+}
+
+@Serializable
+data class OfflineGetCachedSongPayload(
+    @SerialName("songId")
+    val songId: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface OfflineGetCachedSongError {
+    @Serializable
+    @SerialName("OfflineError")
+    data class OfflineError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.OfflineErrorKind,
+    ) : OfflineGetCachedSongError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface OfflineGetStateError {
+    @Serializable
+    @SerialName("OfflineError")
+    data class OfflineError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.OfflineErrorKind,
+    ) : OfflineGetStateError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface OfflineSetPolicyError {
+    @Serializable
+    @SerialName("OfflineError")
+    data class OfflineError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.OfflineErrorKind,
+    ) : OfflineSetPolicyError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface OfflineWatchStateError {
+    @Serializable
+    @SerialName("OfflineError")
+    data class OfflineError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.OfflineErrorKind,
+    ) : OfflineWatchStateError
+}
+
+@Serializable
+data class PlaybackApplyHandoffSnapshotPayload(
+    @SerialName("snapshot")
+    val snapshot: github.realtvop.aonsoku.sdk.generated.PlaybackSnapshot,
+    @SerialName("songs")
+    val songs: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.QueueSong>,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackApplyHandoffSnapshotError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackApplyHandoffSnapshotError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackClearSleepTimerError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackClearSleepTimerError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackExportHandoffSnapshotError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackExportHandoffSnapshotError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackGetStateError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackGetStateError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackNextError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackNextError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackPauseError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackPauseError
+}
+
+@Serializable
+data class PlaybackPlayPayload(
+    @SerialName("songId")
+    val songId: kotlin.String? = null,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackPlayError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackPlayError
+}
+
+@Serializable
+enum class PlaybackPlayAtIndexPayloadTier {
+    @SerialName("context")
+    Context,
+    @SerialName("user")
+    User,
+}
+
+@Serializable
+data class PlaybackPlayAtIndexPayload(
+    @SerialName("index")
+    val index: kotlin.Long,
+    @SerialName("startTime")
+    val startTime: kotlin.Double? = null,
+    @SerialName("tier")
+    val tier: github.realtvop.aonsoku.sdk.generated.PlaybackPlayAtIndexPayloadTier? = null,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackPlayAtIndexError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackPlayAtIndexError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackPreviousError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackPreviousError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackRestorePersistedStateError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackRestorePersistedStateError
+}
+
+@Serializable
+data class PlaybackSeekPayload(
+    @SerialName("positionSec")
+    val positionSec: kotlin.Double,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackSeekError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackSeekError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackSetReplayGainConfigError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackSetReplayGainConfigError
+}
+
+@Serializable
+data class PlaybackSetSleepTimerPayload(
+    @SerialName("timer")
+    val timer: github.realtvop.aonsoku.sdk.generated.SleepTimerInput,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackSetSleepTimerError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackSetSleepTimerError
+}
+
+@Serializable
+data class PlaybackSetVolumePayload(
+    @SerialName("volume")
+    val volume: kotlin.Double,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackSetVolumeError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackSetVolumeError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackStopError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackStopError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackTogglePlayPauseError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackTogglePlayPauseError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackWatchStateError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackWatchStateError
+}
+
+@Serializable
 enum class QueueAddToUserQueuePayloadPosition {
     @SerialName("last")
     Last,
@@ -2274,21 +2885,13 @@ sealed interface QueueOnTrackEndedError {
 }
 
 @Serializable
-enum class QueuePlayAtIndexPayloadTier {
-    @SerialName("context")
-    Context,
-    @SerialName("user")
-    User,
-}
-
-@Serializable
 data class QueuePlayAtIndexPayload(
     @SerialName("index")
     val index: kotlin.Long,
     @SerialName("startTime")
     val startTime: kotlin.Double? = null,
     @SerialName("tier")
-    val tier: github.realtvop.aonsoku.sdk.generated.QueuePlayAtIndexPayloadTier? = null,
+    val tier: github.realtvop.aonsoku.sdk.generated.PlaybackPlayAtIndexPayloadTier? = null,
 )
 
 @Serializable
@@ -3084,6 +3687,318 @@ class LyricsSetChoiceErrorException(val error: LyricsSetChoiceError) : RuntimeEx
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): LyricsSetChoiceErrorException =
             LyricsSetChoiceErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = OfflineCancelErrorException.Serializer::class)
+class OfflineCancelErrorException(val error: OfflineCancelError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<OfflineCancelErrorException> {
+        private val delegate = OfflineCancelError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: OfflineCancelErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): OfflineCancelErrorException =
+            OfflineCancelErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = OfflineCancelAllErrorException.Serializer::class)
+class OfflineCancelAllErrorException(val error: OfflineCancelAllError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<OfflineCancelAllErrorException> {
+        private val delegate = OfflineCancelAllError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: OfflineCancelAllErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): OfflineCancelAllErrorException =
+            OfflineCancelAllErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = OfflineClearCacheErrorException.Serializer::class)
+class OfflineClearCacheErrorException(val error: OfflineClearCacheError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<OfflineClearCacheErrorException> {
+        private val delegate = OfflineClearCacheError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: OfflineClearCacheErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): OfflineClearCacheErrorException =
+            OfflineClearCacheErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = OfflineEnqueueErrorException.Serializer::class)
+class OfflineEnqueueErrorException(val error: OfflineEnqueueError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<OfflineEnqueueErrorException> {
+        private val delegate = OfflineEnqueueError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: OfflineEnqueueErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): OfflineEnqueueErrorException =
+            OfflineEnqueueErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = OfflineEvictErrorException.Serializer::class)
+class OfflineEvictErrorException(val error: OfflineEvictError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<OfflineEvictErrorException> {
+        private val delegate = OfflineEvictError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: OfflineEvictErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): OfflineEvictErrorException =
+            OfflineEvictErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = OfflineGetCachedSongErrorException.Serializer::class)
+class OfflineGetCachedSongErrorException(val error: OfflineGetCachedSongError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<OfflineGetCachedSongErrorException> {
+        private val delegate = OfflineGetCachedSongError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: OfflineGetCachedSongErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): OfflineGetCachedSongErrorException =
+            OfflineGetCachedSongErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = OfflineGetStateErrorException.Serializer::class)
+class OfflineGetStateErrorException(val error: OfflineGetStateError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<OfflineGetStateErrorException> {
+        private val delegate = OfflineGetStateError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: OfflineGetStateErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): OfflineGetStateErrorException =
+            OfflineGetStateErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = OfflineSetPolicyErrorException.Serializer::class)
+class OfflineSetPolicyErrorException(val error: OfflineSetPolicyError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<OfflineSetPolicyErrorException> {
+        private val delegate = OfflineSetPolicyError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: OfflineSetPolicyErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): OfflineSetPolicyErrorException =
+            OfflineSetPolicyErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = OfflineWatchStateErrorException.Serializer::class)
+class OfflineWatchStateErrorException(val error: OfflineWatchStateError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<OfflineWatchStateErrorException> {
+        private val delegate = OfflineWatchStateError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: OfflineWatchStateErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): OfflineWatchStateErrorException =
+            OfflineWatchStateErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackApplyHandoffSnapshotErrorException.Serializer::class)
+class PlaybackApplyHandoffSnapshotErrorException(val error: PlaybackApplyHandoffSnapshotError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackApplyHandoffSnapshotErrorException> {
+        private val delegate = PlaybackApplyHandoffSnapshotError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackApplyHandoffSnapshotErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackApplyHandoffSnapshotErrorException =
+            PlaybackApplyHandoffSnapshotErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackClearSleepTimerErrorException.Serializer::class)
+class PlaybackClearSleepTimerErrorException(val error: PlaybackClearSleepTimerError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackClearSleepTimerErrorException> {
+        private val delegate = PlaybackClearSleepTimerError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackClearSleepTimerErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackClearSleepTimerErrorException =
+            PlaybackClearSleepTimerErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackExportHandoffSnapshotErrorException.Serializer::class)
+class PlaybackExportHandoffSnapshotErrorException(val error: PlaybackExportHandoffSnapshotError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackExportHandoffSnapshotErrorException> {
+        private val delegate = PlaybackExportHandoffSnapshotError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackExportHandoffSnapshotErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackExportHandoffSnapshotErrorException =
+            PlaybackExportHandoffSnapshotErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackGetStateErrorException.Serializer::class)
+class PlaybackGetStateErrorException(val error: PlaybackGetStateError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackGetStateErrorException> {
+        private val delegate = PlaybackGetStateError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackGetStateErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackGetStateErrorException =
+            PlaybackGetStateErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackNextErrorException.Serializer::class)
+class PlaybackNextErrorException(val error: PlaybackNextError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackNextErrorException> {
+        private val delegate = PlaybackNextError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackNextErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackNextErrorException =
+            PlaybackNextErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackPauseErrorException.Serializer::class)
+class PlaybackPauseErrorException(val error: PlaybackPauseError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackPauseErrorException> {
+        private val delegate = PlaybackPauseError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackPauseErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackPauseErrorException =
+            PlaybackPauseErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackPlayErrorException.Serializer::class)
+class PlaybackPlayErrorException(val error: PlaybackPlayError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackPlayErrorException> {
+        private val delegate = PlaybackPlayError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackPlayErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackPlayErrorException =
+            PlaybackPlayErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackPlayAtIndexErrorException.Serializer::class)
+class PlaybackPlayAtIndexErrorException(val error: PlaybackPlayAtIndexError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackPlayAtIndexErrorException> {
+        private val delegate = PlaybackPlayAtIndexError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackPlayAtIndexErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackPlayAtIndexErrorException =
+            PlaybackPlayAtIndexErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackPreviousErrorException.Serializer::class)
+class PlaybackPreviousErrorException(val error: PlaybackPreviousError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackPreviousErrorException> {
+        private val delegate = PlaybackPreviousError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackPreviousErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackPreviousErrorException =
+            PlaybackPreviousErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackRestorePersistedStateErrorException.Serializer::class)
+class PlaybackRestorePersistedStateErrorException(val error: PlaybackRestorePersistedStateError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackRestorePersistedStateErrorException> {
+        private val delegate = PlaybackRestorePersistedStateError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackRestorePersistedStateErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackRestorePersistedStateErrorException =
+            PlaybackRestorePersistedStateErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackSeekErrorException.Serializer::class)
+class PlaybackSeekErrorException(val error: PlaybackSeekError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackSeekErrorException> {
+        private val delegate = PlaybackSeekError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackSeekErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackSeekErrorException =
+            PlaybackSeekErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackSetReplayGainConfigErrorException.Serializer::class)
+class PlaybackSetReplayGainConfigErrorException(val error: PlaybackSetReplayGainConfigError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackSetReplayGainConfigErrorException> {
+        private val delegate = PlaybackSetReplayGainConfigError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackSetReplayGainConfigErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackSetReplayGainConfigErrorException =
+            PlaybackSetReplayGainConfigErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackSetSleepTimerErrorException.Serializer::class)
+class PlaybackSetSleepTimerErrorException(val error: PlaybackSetSleepTimerError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackSetSleepTimerErrorException> {
+        private val delegate = PlaybackSetSleepTimerError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackSetSleepTimerErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackSetSleepTimerErrorException =
+            PlaybackSetSleepTimerErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackSetVolumeErrorException.Serializer::class)
+class PlaybackSetVolumeErrorException(val error: PlaybackSetVolumeError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackSetVolumeErrorException> {
+        private val delegate = PlaybackSetVolumeError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackSetVolumeErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackSetVolumeErrorException =
+            PlaybackSetVolumeErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackStopErrorException.Serializer::class)
+class PlaybackStopErrorException(val error: PlaybackStopError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackStopErrorException> {
+        private val delegate = PlaybackStopError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackStopErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackStopErrorException =
+            PlaybackStopErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackTogglePlayPauseErrorException.Serializer::class)
+class PlaybackTogglePlayPauseErrorException(val error: PlaybackTogglePlayPauseError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackTogglePlayPauseErrorException> {
+        private val delegate = PlaybackTogglePlayPauseError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackTogglePlayPauseErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackTogglePlayPauseErrorException =
+            PlaybackTogglePlayPauseErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackWatchStateErrorException.Serializer::class)
+class PlaybackWatchStateErrorException(val error: PlaybackWatchStateError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackWatchStateErrorException> {
+        private val delegate = PlaybackWatchStateError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackWatchStateErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackWatchStateErrorException =
+            PlaybackWatchStateErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 

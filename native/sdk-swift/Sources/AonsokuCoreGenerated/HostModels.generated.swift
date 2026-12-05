@@ -2,6 +2,255 @@
 import EffectRpcSDK
 import Foundation
 
+public struct HostAudioGainRequest: Codable, Sendable, Equatable {
+    public let linearGain: Double
+
+    public init(linearGain: Double) {
+        self.linearGain = linearGain
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "linearGain"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.linearGain = try container.decode(Double.self, forKey: .field0)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.linearGain, forKey: .field0)
+    }
+}
+
+public struct HostAudioSource: Codable, Sendable, Equatable {
+    public let headers: [String: String]
+    public let mimeType: String?
+    public let songId: String
+    public let urlOrPath: String
+
+    public init(headers: [String: String], mimeType: String?, songId: String, urlOrPath: String) {
+        self.headers = headers
+        self.mimeType = mimeType
+        self.songId = songId
+        self.urlOrPath = urlOrPath
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "headers"
+        case field1 = "mimeType"
+        case field2 = "songId"
+        case field3 = "urlOrPath"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.headers = try container.decode([String: String].self, forKey: .field0)
+        self.mimeType = try container.decode(String?.self, forKey: .field1)
+        self.songId = try container.decode(String.self, forKey: .field2)
+        self.urlOrPath = try container.decode(String.self, forKey: .field3)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.headers, forKey: .field0)
+        try container.encode(self.mimeType, forKey: .field1)
+        try container.encode(self.songId, forKey: .field2)
+        try container.encode(self.urlOrPath, forKey: .field3)
+    }
+}
+
+public struct HostAudioLoadRequest: Codable, Sendable, Equatable {
+    public let autoplay: Bool
+    public let source: HostAudioSource
+    public let startTimeSec: Double
+
+    public init(autoplay: Bool, source: HostAudioSource, startTimeSec: Double) {
+        self.autoplay = autoplay
+        self.source = source
+        self.startTimeSec = startTimeSec
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "autoplay"
+        case field1 = "source"
+        case field2 = "startTimeSec"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.autoplay = try container.decode(Bool.self, forKey: .field0)
+        self.source = try container.decode(HostAudioSource.self, forKey: .field1)
+        self.startTimeSec = try container.decode(Double.self, forKey: .field2)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.autoplay, forKey: .field0)
+        try container.encode(self.source, forKey: .field1)
+        try container.encode(self.startTimeSec, forKey: .field2)
+    }
+}
+
+public enum HostAudioPlaybackStatus: String, Codable, Sendable, Equatable {
+    case buffering = "buffering"
+    case ended = "ended"
+    case failed = "failed"
+    case idle = "idle"
+    case loading = "loading"
+    case paused = "paused"
+    case playing = "playing"
+}
+
+public struct HostPlaybackClockAnchor: Codable, Sendable, Equatable {
+    public let anchorMonotonicMs: String
+    public let baseTimeSec: Double
+    public let isPlaying: Bool
+    public let outputLatencyMs: Double
+    public let rate: Double
+
+    public init(anchorMonotonicMs: String, baseTimeSec: Double, isPlaying: Bool, outputLatencyMs: Double, rate: Double) {
+        self.anchorMonotonicMs = anchorMonotonicMs
+        self.baseTimeSec = baseTimeSec
+        self.isPlaying = isPlaying
+        self.outputLatencyMs = outputLatencyMs
+        self.rate = rate
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "anchorMonotonicMs"
+        case field1 = "baseTimeSec"
+        case field2 = "isPlaying"
+        case field3 = "outputLatencyMs"
+        case field4 = "rate"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.anchorMonotonicMs = try container.decode(String.self, forKey: .field0)
+        self.baseTimeSec = try container.decode(Double.self, forKey: .field1)
+        self.isPlaying = try container.decode(Bool.self, forKey: .field2)
+        self.outputLatencyMs = try container.decode(Double.self, forKey: .field3)
+        self.rate = try container.decode(Double.self, forKey: .field4)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.anchorMonotonicMs, forKey: .field0)
+        try container.encode(self.baseTimeSec, forKey: .field1)
+        try container.encode(self.isPlaying, forKey: .field2)
+        try container.encode(self.outputLatencyMs, forKey: .field3)
+        try container.encode(self.rate, forKey: .field4)
+    }
+}
+
+public enum HostErrorKind: String, Codable, Sendable, Equatable {
+    case approvalRequired = "approvalRequired"
+    case cancelled = "cancelled"
+    case connection = "connection"
+    case loginRequired = "loginRequired"
+    case network = "network"
+    case other = "other"
+    case timeout = "timeout"
+}
+
+public enum HostAudioPlayerEvent: Codable, Sendable, Equatable {
+    case stateChanged(durationSec: Double?, status: HostAudioPlaybackStatus)
+    case clockAnchor(anchor: HostPlaybackClockAnchor)
+    case buffering(bufferedSec: Double?, isBuffering: Bool)
+    case ended
+    case error(kind: HostErrorKind, message: String)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "durationSec"
+        case field1 = "status"
+        case field2 = "anchor"
+        case field3 = "bufferedSec"
+        case field4 = "isBuffering"
+        case field5 = "kind"
+        case field6 = "message"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "stateChanged":
+            self = .stateChanged(
+                durationSec: try container.decode(Double?.self, forKey: .field0),
+                status: try container.decode(HostAudioPlaybackStatus.self, forKey: .field1)
+            )
+        case "clockAnchor":
+            self = .clockAnchor(
+                anchor: try container.decode(HostPlaybackClockAnchor.self, forKey: .field2)
+            )
+        case "buffering":
+            self = .buffering(
+                bufferedSec: try container.decode(Double?.self, forKey: .field3),
+                isBuffering: try container.decode(Bool.self, forKey: .field4)
+            )
+        case "ended":
+            self = .ended
+        case "error":
+            self = .error(
+                kind: try container.decode(HostErrorKind.self, forKey: .field5),
+                message: try container.decode(String.self, forKey: .field6)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .stateChanged(value0, value1):
+            try container.encode("stateChanged", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+            try container.encode(value1, forKey: .field1)
+        case let .clockAnchor(value0):
+            try container.encode("clockAnchor", forKey: .tag)
+            try container.encode(value0, forKey: .field2)
+        case let .buffering(value0, value1):
+            try container.encode("buffering", forKey: .tag)
+            try container.encode(value0, forKey: .field3)
+            try container.encode(value1, forKey: .field4)
+        case .ended:
+            try container.encode("ended", forKey: .tag)
+        case let .error(value0, value1):
+            try container.encode("error", forKey: .tag)
+            try container.encode(value0, forKey: .field5)
+            try container.encode(value1, forKey: .field6)
+        }
+    }
+}
+
+public struct HostAudioSeekRequest: Codable, Sendable, Equatable {
+    public let positionSec: Double
+
+    public init(positionSec: Double) {
+        self.positionSec = positionSec
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "positionSec"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.positionSec = try container.decode(Double.self, forKey: .field0)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.positionSec, forKey: .field0)
+    }
+}
+
 public enum HostDownloadEvent: Codable, Sendable, Equatable {
     case progress(bytesReceived: Int64, totalBytes: Int64?)
     case completed(path: String)
@@ -121,14 +370,117 @@ public struct HostDownloadRequest: Codable, Sendable, Equatable {
     }
 }
 
-public enum HostErrorKind: String, Codable, Sendable, Equatable {
-    case approvalRequired = "approvalRequired"
-    case cancelled = "cancelled"
-    case connection = "connection"
-    case loginRequired = "loginRequired"
-    case network = "network"
-    case other = "other"
-    case timeout = "timeout"
+public struct HostFileDeleteRequest: Codable, Sendable, Equatable {
+    public let path: String
+    public let recursive: Bool?
+
+    public init(path: String, recursive: Bool? = nil) {
+        self.path = path
+        self.recursive = recursive
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "path"
+        case field1 = "recursive"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.path = try container.decode(String.self, forKey: .field0)
+        self.recursive = try container.decodeIfPresent(Bool.self, forKey: .field1)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.path, forKey: .field0)
+        try container.encodeIfPresent(self.recursive, forKey: .field1)
+    }
+}
+
+public struct HostFilePath: Codable, Sendable, Equatable {
+    public let path: String
+
+    public init(path: String) {
+        self.path = path
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "path"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.path = try container.decode(String.self, forKey: .field0)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.path, forKey: .field0)
+    }
+}
+
+public struct HostFileStat: Codable, Sendable, Equatable {
+    public let exists: Bool
+    public let isDirectory: Bool
+    public let modifiedAtMs: String?
+    public let sizeBytes: String
+
+    public init(exists: Bool, isDirectory: Bool, modifiedAtMs: String?, sizeBytes: String) {
+        self.exists = exists
+        self.isDirectory = isDirectory
+        self.modifiedAtMs = modifiedAtMs
+        self.sizeBytes = sizeBytes
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "exists"
+        case field1 = "isDirectory"
+        case field2 = "modifiedAtMs"
+        case field3 = "sizeBytes"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.exists = try container.decode(Bool.self, forKey: .field0)
+        self.isDirectory = try container.decode(Bool.self, forKey: .field1)
+        self.modifiedAtMs = try container.decode(String?.self, forKey: .field2)
+        self.sizeBytes = try container.decode(String.self, forKey: .field3)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.exists, forKey: .field0)
+        try container.encode(self.isDirectory, forKey: .field1)
+        try container.encode(self.modifiedAtMs, forKey: .field2)
+        try container.encode(self.sizeBytes, forKey: .field3)
+    }
+}
+
+public struct HostFileTransferRequest: Codable, Sendable, Equatable {
+    public let fromPath: String
+    public let toPath: String
+
+    public init(fromPath: String, toPath: String) {
+        self.fromPath = fromPath
+        self.toPath = toPath
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "fromPath"
+        case field1 = "toPath"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.fromPath = try container.decode(String.self, forKey: .field0)
+        self.toPath = try container.decode(String.self, forKey: .field1)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.fromPath, forKey: .field0)
+        try container.encode(self.toPath, forKey: .field1)
+    }
 }
 
 public struct HostHttpResponse: Codable, Sendable, Equatable {
@@ -160,6 +512,278 @@ public struct HostHttpResponse: Codable, Sendable, Equatable {
         try container.encode(self.body, forKey: .field0)
         try container.encode(self.headers, forKey: .field1)
         try container.encode(self.status, forKey: .field2)
+    }
+}
+
+public enum HostInterruptionPhase: String, Codable, Sendable, Equatable {
+    case began = "began"
+    case ended = "ended"
+}
+
+public enum HostLifecycleEventPowerEvent: String, Codable, Sendable, Equatable {
+    case sleep = "sleep"
+    case wake = "wake"
+}
+
+public enum HostLifecycleEvent: Codable, Sendable, Equatable {
+    case appState(foreground: Bool)
+    case power(event: HostLifecycleEventPowerEvent)
+    case networkChanged(metered: Bool, online: Bool)
+    case audioRouteChanged(outputUnavailable: Bool)
+    case audioInterruption(phase: HostInterruptionPhase, shouldResume: Bool)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "foreground"
+        case field1 = "event"
+        case field2 = "metered"
+        case field3 = "online"
+        case field4 = "outputUnavailable"
+        case field5 = "phase"
+        case field6 = "shouldResume"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "appState":
+            self = .appState(
+                foreground: try container.decode(Bool.self, forKey: .field0)
+            )
+        case "power":
+            self = .power(
+                event: try container.decode(HostLifecycleEventPowerEvent.self, forKey: .field1)
+            )
+        case "networkChanged":
+            self = .networkChanged(
+                metered: try container.decode(Bool.self, forKey: .field2),
+                online: try container.decode(Bool.self, forKey: .field3)
+            )
+        case "audioRouteChanged":
+            self = .audioRouteChanged(
+                outputUnavailable: try container.decode(Bool.self, forKey: .field4)
+            )
+        case "audioInterruption":
+            self = .audioInterruption(
+                phase: try container.decode(HostInterruptionPhase.self, forKey: .field5),
+                shouldResume: try container.decode(Bool.self, forKey: .field6)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .appState(value0):
+            try container.encode("appState", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        case let .power(value0):
+            try container.encode("power", forKey: .tag)
+            try container.encode(value0, forKey: .field1)
+        case let .networkChanged(value0, value1):
+            try container.encode("networkChanged", forKey: .tag)
+            try container.encode(value0, forKey: .field2)
+            try container.encode(value1, forKey: .field3)
+        case let .audioRouteChanged(value0):
+            try container.encode("audioRouteChanged", forKey: .tag)
+            try container.encode(value0, forKey: .field4)
+        case let .audioInterruption(value0, value1):
+            try container.encode("audioInterruption", forKey: .tag)
+            try container.encode(value0, forKey: .field5)
+            try container.encode(value1, forKey: .field6)
+        }
+    }
+}
+
+public struct HostNowPlayingInfo: Codable, Sendable, Equatable {
+    public let album: String
+    public let artist: String
+    public let artworkUrl: String?
+    public let canNext: Bool
+    public let canPause: Bool
+    public let canPlay: Bool
+    public let canPrevious: Bool
+    public let canSeek: Bool
+    public let durationSec: Double
+    public let isPlaying: Bool
+    public let playbackRate: Double
+    public let positionSec: Double
+    public let songId: String
+    public let title: String
+
+    public init(album: String, artist: String, artworkUrl: String?, canNext: Bool, canPause: Bool, canPlay: Bool, canPrevious: Bool, canSeek: Bool, durationSec: Double, isPlaying: Bool, playbackRate: Double, positionSec: Double, songId: String, title: String) {
+        self.album = album
+        self.artist = artist
+        self.artworkUrl = artworkUrl
+        self.canNext = canNext
+        self.canPause = canPause
+        self.canPlay = canPlay
+        self.canPrevious = canPrevious
+        self.canSeek = canSeek
+        self.durationSec = durationSec
+        self.isPlaying = isPlaying
+        self.playbackRate = playbackRate
+        self.positionSec = positionSec
+        self.songId = songId
+        self.title = title
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "album"
+        case field1 = "artist"
+        case field2 = "artworkUrl"
+        case field3 = "canNext"
+        case field4 = "canPause"
+        case field5 = "canPlay"
+        case field6 = "canPrevious"
+        case field7 = "canSeek"
+        case field8 = "durationSec"
+        case field9 = "isPlaying"
+        case field10 = "playbackRate"
+        case field11 = "positionSec"
+        case field12 = "songId"
+        case field13 = "title"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.album = try container.decode(String.self, forKey: .field0)
+        self.artist = try container.decode(String.self, forKey: .field1)
+        self.artworkUrl = try container.decode(String?.self, forKey: .field2)
+        self.canNext = try container.decode(Bool.self, forKey: .field3)
+        self.canPause = try container.decode(Bool.self, forKey: .field4)
+        self.canPlay = try container.decode(Bool.self, forKey: .field5)
+        self.canPrevious = try container.decode(Bool.self, forKey: .field6)
+        self.canSeek = try container.decode(Bool.self, forKey: .field7)
+        self.durationSec = try container.decode(Double.self, forKey: .field8)
+        self.isPlaying = try container.decode(Bool.self, forKey: .field9)
+        self.playbackRate = try container.decode(Double.self, forKey: .field10)
+        self.positionSec = try container.decode(Double.self, forKey: .field11)
+        self.songId = try container.decode(String.self, forKey: .field12)
+        self.title = try container.decode(String.self, forKey: .field13)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.album, forKey: .field0)
+        try container.encode(self.artist, forKey: .field1)
+        try container.encode(self.artworkUrl, forKey: .field2)
+        try container.encode(self.canNext, forKey: .field3)
+        try container.encode(self.canPause, forKey: .field4)
+        try container.encode(self.canPlay, forKey: .field5)
+        try container.encode(self.canPrevious, forKey: .field6)
+        try container.encode(self.canSeek, forKey: .field7)
+        try container.encode(self.durationSec, forKey: .field8)
+        try container.encode(self.isPlaying, forKey: .field9)
+        try container.encode(self.playbackRate, forKey: .field10)
+        try container.encode(self.positionSec, forKey: .field11)
+        try container.encode(self.songId, forKey: .field12)
+        try container.encode(self.title, forKey: .field13)
+    }
+}
+
+public struct HostStoragePaths: Codable, Sendable, Equatable {
+    public let cacheDir: String
+    public let databaseDir: String
+    public let downloadsDir: String
+    public let tempDir: String
+
+    public init(cacheDir: String, databaseDir: String, downloadsDir: String, tempDir: String) {
+        self.cacheDir = cacheDir
+        self.databaseDir = databaseDir
+        self.downloadsDir = downloadsDir
+        self.tempDir = tempDir
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "cacheDir"
+        case field1 = "databaseDir"
+        case field2 = "downloadsDir"
+        case field3 = "tempDir"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.cacheDir = try container.decode(String.self, forKey: .field0)
+        self.databaseDir = try container.decode(String.self, forKey: .field1)
+        self.downloadsDir = try container.decode(String.self, forKey: .field2)
+        self.tempDir = try container.decode(String.self, forKey: .field3)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.cacheDir, forKey: .field0)
+        try container.encode(self.databaseDir, forKey: .field1)
+        try container.encode(self.downloadsDir, forKey: .field2)
+        try container.encode(self.tempDir, forKey: .field3)
+    }
+}
+
+public enum HostSystemMediaCommand: Codable, Sendable, Equatable {
+    case play
+    case pause
+    case togglePlayPause
+    case next
+    case previous
+    case stop
+    case seek(positionSec: Double)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "positionSec"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "play":
+            self = .play
+        case "pause":
+            self = .pause
+        case "togglePlayPause":
+            self = .togglePlayPause
+        case "next":
+            self = .next
+        case "previous":
+            self = .previous
+        case "stop":
+            self = .stop
+        case "seek":
+            self = .seek(
+                positionSec: try container.decode(Double.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .play:
+            try container.encode("play", forKey: .tag)
+        case .pause:
+            try container.encode("pause", forKey: .tag)
+        case .togglePlayPause:
+            try container.encode("togglePlayPause", forKey: .tag)
+        case .next:
+            try container.encode("next", forKey: .tag)
+        case .previous:
+            try container.encode("previous", forKey: .tag)
+        case .stop:
+            try container.encode("stop", forKey: .tag)
+        case let .seek(value0):
+            try container.encode("seek", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
     }
 }
 
@@ -911,6 +1535,534 @@ public enum HostWsSendError: Error, Codable, Sendable, Equatable {
     }
 }
 
+public enum HostAudioPlayerEventsError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostAudioPlayerLoadError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostAudioPlayerPauseError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostAudioPlayerPlayError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostAudioPlayerPreloadNextError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostAudioPlayerSeekError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostAudioPlayerSetGainError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostAudioPlayerStopError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostFileSystemAtomicMoveError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostFileSystemCopyFileError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostFileSystemDeleteError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostFileSystemExistsError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostFileSystemFreeBytesError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostFileSystemStatError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostFileSystemStoragePathsError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostLifecycleEventsError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
 public struct HostLyricsClearSongDataPayload: Codable, Sendable, Equatable {
     public let songId: String
     public let songKey: String
@@ -1454,6 +2606,105 @@ public enum HostLyricsSaveStructuredError: Error, Codable, Sendable, Equatable {
         switch self {
         case let .lyricsError(value0):
             try container.encode("LyricsError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostSystemMediaClearError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostSystemMediaCommandsError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum HostSystemMediaPublishNowPlayingError: Error, Codable, Sendable, Equatable {
+    case hostError(kind: HostErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "HostError":
+            self = .hostError(
+                kind: try container.decode(HostErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .hostError(value0):
+            try container.encode("HostError", forKey: .tag)
             try container.encode(value0, forKey: .field0)
         }
     }
