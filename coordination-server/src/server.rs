@@ -84,7 +84,7 @@ pub fn build_router(state: AppState) -> Router {
             state.config.max_message_bytes as usize,
         ))
         .layer(CorsLayer::permissive())
-        .layer(TraceLayer::new_for_http())
+        .layer(TraceLayer::new_for_http().make_span_with(crate::observability::http_span))
         .with_state(state)
 }
 

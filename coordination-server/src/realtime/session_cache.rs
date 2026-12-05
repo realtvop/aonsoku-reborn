@@ -23,7 +23,7 @@ use parking_lot::RwLock;
 use uuid::Uuid;
 
 use crate::errors::CoordinationError;
-use crate::storage::models::{PlaybackSession, SessionStatus};
+use crate::storage::models::{HandoffCommit, PlaybackSession, SessionStatus};
 use crate::storage::repository::SessionRepository;
 use async_trait::async_trait;
 
@@ -284,34 +284,6 @@ impl SessionCache {
         Ok(())
     }
 
-    /// Atomically bump a session's generation and mark it transferred in a
-    /// single SQLite transaction (design §11.1 step 6, §14). Writes through
-    /// immediately and reloads the row into the cache. Returns the new
-    /// generation.
-    pub async fn bump_and_transfer(
-        &self,
-        id: Uuid,
-        transferred_to_device: Uuid,
-        transferred_to_session: Uuid,
-    ) -> Result<i64, CoordinationError> {
-        let new_generation = self
-            .backing
-            .bump_and_transfer(id, transferred_to_device, transferred_to_session)
-            .await?;
-        let persisted = self.backing.find_by_id(id).await?;
-        let mut map = self.inner.write();
-        if let Some(s) = persisted {
-            map.insert(
-                id,
-                CachedSession {
-                    session: s,
-                    dirty: false,
-                },
-            );
-        }
-        Ok(new_generation)
-    }
-
     /// Hard-delete `Transferred` sessions older than `cutoff`. Delegates to
     /// the backing store and removes matching entries from the cache.
     pub async fn delete_transferred_before(
@@ -446,13 +418,40 @@ impl SessionRepository for SessionCache {
     async fn bump_generation(&self, id: Uuid) -> Result<i64, CoordinationError> {
         SessionCache::bump_generation(self, id).await
     }
-    async fn bump_and_transfer(
+    async fn commit_handoff(
         &self,
-        id: Uuid,
-        transferred_to_device: Uuid,
-        transferred_to_session: Uuid,
-    ) -> Result<i64, CoordinationError> {
-        SessionCache::bump_and_transfer(self, id, transferred_to_device, transferred_to_session)
+        commit: &HandoffCommit,
+    ) -> Result<PlaybackSession, CoordinationError> {
+        let id = commit.snapshot.session_id;
+        let entry = self
+            .inner
+            .read()
+            .get(&id)
+            .filter(|entry| entry.dirty)
+            .cloned();
+        if let Some(entry) = entry {
+            let snapshot = entry.session.last_snapshot.as_deref().unwrap_or_default();
+            self.backing
+                .upsert_snapshot(&entry.session, snapshot)
+                .await?;
+        }
+        let session = self.backing.commit_handoff(commit).await?;
+        self.inner.write().insert(
+            id,
+            CachedSession {
+                session: session.clone(),
+                dirty: false,
+            },
+        );
+        Ok(session)
+    }
+    async fn handoff_outcome(
+        &self,
+        account_id: Uuid,
+        transaction_id: Uuid,
+    ) -> Result<Option<HandoffCommit>, CoordinationError> {
+        self.backing
+            .handoff_outcome(account_id, transaction_id)
             .await
     }
     async fn delete_transferred_before(

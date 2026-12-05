@@ -510,6 +510,26 @@ it("coalesces snapshots, routes and deduplicates snake_case commands, and fences
         { messageId: "peer-command", result: { status: "ok" } },
       ]);
 
+      yield* mock.message(
+        "command",
+        { command: wire, expectedGeneration: 1 },
+        "peer-command",
+      );
+      yield* mock.message(
+        "command",
+        { command: wire, expectedGeneration: 2 },
+        "stale-command",
+      );
+      yield* waitFor(() => mock.frames("command_ack").length === 3);
+      expect(mock.frames("command_ack").slice(1)).toMatchObject([
+        { messageId: "peer-command", result: { status: "ok" } },
+        {
+          messageId: "stale-command",
+          result: { status: "error", code: "stale_epoch" },
+        },
+      ]);
+      expect(events).toHaveLength(1);
+
       const outgoing = yield* service
         .sendCommand(peer, 1, command)
         .pipe(Effect.forkChild({ startImmediately: true }));
@@ -561,7 +581,7 @@ it("coalesces snapshots, routes and deduplicates snake_case commands, and fences
     }),
   ));
 
-it("prepares and commits handoff, rolls back at 15 seconds, and ignores a late commit", () =>
+it("reconciles handoff ownership after the authoritative relinquish deadline", () =>
   setup((mock, service) =>
     Effect.gen(function* () {
       const local = snapshot("local");
@@ -643,28 +663,37 @@ it("prepares and commits handoff, rolls back at 15 seconds, and ignores a late c
         serverTime,
       });
       yield* waitFor(() => events.length === 3);
+      yield* TestClock.adjust(10_000);
       yield* service.targetReady("timeout-txn");
+      yield* mock.message("error", {
+        requestId: "unrelated-snapshot",
+        code: "stale_epoch",
+      });
+      yield* mock.message("handoff_relinquish_pending", {
+        transactionId: "timeout-txn",
+        deadline: serverTime + 25,
+        serverTime: serverTime + 10,
+      });
       yield* TestClock.adjust(14_999);
       expect(events).toHaveLength(3);
       expect(yield* service.getState).toMatchObject({ handoffPhase: "commit" });
       yield* TestClock.adjust(1);
-      yield* waitFor(() => events.length === 4);
-      expect(events[3]).toEqual({
-        _tag: "handoffFailed",
-        code: "timeout",
-        transactionId: "timeout-txn",
-        rollbackSnapshot: committed,
-      });
+      yield* waitFor(() => mock.frames("handoff_status_request").length === 1);
+      expect(events).toHaveLength(3);
       yield* mock.message("handoff_committed", {
         transactionId: "timeout-txn",
         snapshot: next,
         newGeneration: 6,
       });
-      yield* service.publishSnapshot(committed);
+      yield* waitFor(() => events.length === 4);
+      expect(events[3]).toMatchObject({
+        _tag: "handoffCommitted",
+        transactionId: "timeout-txn",
+      });
       expect(yield* service.getState).toMatchObject({
-        handoffPhase: "failed",
-        localSnapshot: committed,
-        generation: 4,
+        handoffPhase: "committed",
+        localSnapshot: next,
+        generation: 6,
       });
     }),
   ));

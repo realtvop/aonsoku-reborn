@@ -140,6 +140,19 @@ const Message = Schema.Union([
   Candidate,
   Schema.Struct({
     ...routing,
+    type: Schema.Literal("handoff_relinquish_pending"),
+    transactionId: Schema.String,
+    deadline: Schema.Int,
+  }),
+  Schema.Struct({
+    ...routing,
+    type: Schema.Literal("handoff_relinquished"),
+    transactionId: Schema.String,
+    newGeneration: Schema.Int,
+    transferredToDevice: Schema.String,
+  }),
+  Schema.Struct({
+    ...routing,
     type: Schema.Literal("prepare_relinquish"),
     transactionId: Schema.String,
     expectedGeneration: Schema.optional(Schema.NullOr(Schema.Int)),
@@ -162,6 +175,7 @@ const Message = Schema.Union([
   Schema.Struct({
     ...routing,
     type: Schema.Literal("error"),
+    requestId: optionalId,
     code: CoordinationErrorCode,
   }),
 ]);
@@ -171,7 +185,10 @@ interface PendingHandoff {
   readonly sourceDeviceId: string | null;
   readonly completed: Deferred.Deferred<void>;
   deadlineMs: number;
+  deadlineTimer?: object;
   transactionId: string | null;
+  requestId?: string;
+  awaitingOutcome?: boolean;
   candidate?: Candidate;
   rollbackSnapshot: PlaybackSnapshot | null;
 }
@@ -244,7 +261,20 @@ function makeAccountCoordination(
     let snapshotDirty = false;
     let lastPublishedAt = -Infinity;
     let handoff: PendingHandoff | undefined;
-    const seenCommands = new Map<string, boolean>();
+    const pendingCommands = new Set<string>();
+    type CommandResult =
+      | { status: "ok" }
+      | { status: "error"; code: CoordinationErrorCode; reason: string };
+    const commandResults = new Map<string, CommandResult>();
+
+    function acknowledge(id: string, result: CommandResult) {
+      if (commandResults.size >= 256) {
+        const oldest = commandResults.keys().next();
+        if (!oldest.done) commandResults.delete(oldest.value);
+      }
+      commandResults.set(id, result);
+      return send("command_ack", { result }, id).pipe(Effect.ignore);
+    }
     const superseded = new Set<string>();
     const commandReplies = new Map<
       string,
@@ -268,6 +298,7 @@ function makeAccountCoordination(
           http.httpRequest({
             url: server + path,
             method: "POST",
+            idempotent: false,
             headers: {
               "Content-Type": "application/json",
               ...(accessToken
@@ -492,20 +523,47 @@ function makeAccountCoordination(
       });
     }
 
-    function armDeadline(transaction: PendingHandoff, remaining: number) {
+    function requestOutcome(transaction: PendingHandoff) {
+      return send("handoff_status_request", {
+        transactionId: transaction.transactionId,
+      }).pipe(Effect.ignore);
+    }
+
+    function armDeadline(
+      transaction: PendingHandoff,
+      remaining: number,
+    ): Effect.Effect<Fiber.Fiber<void>> {
+      const timer = {};
+      transaction.deadlineTimer = timer;
       return Effect.forkIn(
         Deferred.await(transaction.completed).pipe(
           Effect.timeout(Duration.millis(Math.max(0, remaining))),
           Effect.catchTag("TimeoutError", () =>
             mutations.withPermit(
-              Effect.suspend(() =>
-                handoff === transaction ? rollback("timeout") : Effect.void,
-              ),
+              Effect.gen(function* () {
+                if (
+                  handoff !== transaction ||
+                  transaction.deadlineTimer !== timer
+                )
+                  return;
+                if (!transaction.awaitingOutcome)
+                  return yield* rollback("timeout");
+                if (ready) yield* requestOutcome(transaction);
+                // Silence or a disconnected socket cannot settle ownership.
+                yield* armDeadline(transaction, 5_000);
+              }),
             ),
           ),
         ),
         accountScope,
       );
+    }
+
+    function setDeadline(transaction: PendingHandoff, remaining: number) {
+      return Effect.gen(function* () {
+        transaction.deadlineMs = (yield* Clock.currentTimeMillis) + remaining;
+        yield* armDeadline(transaction, remaining);
+      });
     }
 
     function handoffExpired(transaction: PendingHandoff) {
@@ -540,6 +598,34 @@ function makeAccountCoordination(
       });
     }
 
+    function supersede(
+      sessionId: string | undefined,
+      generation: number,
+      target: string | null,
+    ) {
+      return Effect.gen(function* () {
+        if (sessionId && superseded.has(sessionId)) return;
+        if (sessionId) superseded.add(sessionId);
+        snapshotDirty = false;
+        if (handoff?.role === "source") {
+          yield* finishHandoff(handoff);
+          yield* update({ handoffPhase: "committed" });
+        } else if (handoff) {
+          handoff.rollbackSnapshot = null;
+        }
+        yield* update({
+          localSnapshot: null,
+          generation: 1,
+          snapshotRevision: 0,
+        });
+        yield* emit({
+          _tag: "sessionSuperseded",
+          supersededGeneration: generation,
+          transferredToDevice: target,
+        });
+      });
+    }
+
     function handle(
       json: string,
       deviceId: string,
@@ -558,8 +644,13 @@ function makeAccountCoordination(
             message.code === "ticket_expired"
           )
             return yield* failure(message.code);
-          if (handoff?.transactionId === null || handoff?.role === "source")
-            yield* rollback(message.code);
+          const requestId = message.requestId ?? message.messageId;
+          if (handoff?.requestId === requestId) {
+            if (handoff.awaitingOutcome) yield* requestOutcome(handoff);
+            else yield* rollback(message.code);
+          }
+          const reply = commandReplies.get(requestId);
+          if (reply) yield* Deferred.fail(reply, failure(message.code));
           yield* update({ lastError: message.code });
           return;
         }
@@ -573,6 +664,7 @@ function makeAccountCoordination(
           yield* Deferred.succeed(welcomed, undefined);
           yield* update({ connectionState: "connected", lastError: null });
           yield* send("request_snapshots");
+          if (handoff?.awaitingOutcome) yield* requestOutcome(handoff);
           yield* flushSnapshot;
           return;
         }
@@ -618,27 +710,39 @@ function makeAccountCoordination(
           }
           case "command": {
             const id = message.messageId;
-            if (seenCommands.has(id)) return;
+            const result = commandResults.get(id);
+            if (result)
+              return yield* send("command_ack", { result }, id).pipe(
+                Effect.ignore,
+              );
+            if (pendingCommands.has(id)) return;
+            if (
+              message.expectedGeneration !== current().generation ||
+              (message.sessionId != null &&
+                message.sessionId !== current().localSnapshot?.sessionId)
+            ) {
+              return yield* acknowledge(id, {
+                status: "error",
+                code: "stale_epoch",
+                reason: "Playback generation changed",
+              });
+            }
             const command = decodeRemoteCommand(message.command);
             if (!command) {
-              yield* send(
-                "command_ack",
-                {
-                  result: {
-                    status: "error",
-                    code: "bad_message",
-                    reason: "Invalid command",
-                  },
-                },
-                id,
-              );
-              return;
+              return yield* acknowledge(id, {
+                status: "error",
+                code: "bad_message",
+                reason: "Invalid command",
+              });
             }
-            if (seenCommands.size >= 256) {
-              const oldest = seenCommands.keys().next();
-              if (!oldest.done) seenCommands.delete(oldest.value);
+            if (pendingCommands.size >= 256) {
+              return yield* acknowledge(id, {
+                status: "error",
+                code: "internal",
+                reason: "Too many pending commands",
+              });
             }
-            seenCommands.set(id, false);
+            pendingCommands.add(id);
             yield* emit({
               _tag: "remoteCommand",
               messageId: id,
@@ -662,6 +766,19 @@ function makeAccountCoordination(
             }
             return;
           }
+          case "handoff_relinquished":
+            if (
+              handoff?.role !== "source" ||
+              handoff.transactionId !== message.transactionId ||
+              message.sessionId !== handoff.rollbackSnapshot?.sessionId ||
+              message.newGeneration <= current().generation
+            )
+              return;
+            return yield* supersede(
+              message.sessionId,
+              message.newGeneration,
+              message.transferredToDevice,
+            );
           case "session_superseded": {
             const local = current().localSnapshot;
             if (
@@ -670,27 +787,11 @@ function makeAccountCoordination(
                 message.supersededGeneration < current().generation)
             )
               return;
-            const sessionId = message.sessionId ?? local?.sessionId;
-            if (sessionId && superseded.has(sessionId)) return;
-            if (sessionId) superseded.add(sessionId);
-            snapshotDirty = false;
-            if (handoff?.role === "source") {
-              yield* finishHandoff(handoff);
-              yield* update({ handoffPhase: "committed" });
-            } else if (handoff) {
-              handoff.rollbackSnapshot = null;
-            }
-            yield* update({
-              localSnapshot: null,
-              generation: 1,
-              snapshotRevision: 0,
-            });
-            yield* emit({
-              _tag: "sessionSuperseded",
-              supersededGeneration: message.supersededGeneration,
-              transferredToDevice: message.transferredToDevice ?? null,
-            });
-            return;
+            return yield* supersede(
+              message.sessionId ?? local?.sessionId,
+              message.supersededGeneration,
+              message.transferredToDevice ?? null,
+            );
           }
           case "handoff_candidate": {
             if (
@@ -703,6 +804,7 @@ function makeAccountCoordination(
             const now = yield* Clock.currentTimeMillis;
             handoff.transactionId = message.transactionId;
             handoff.candidate = message;
+            handoff.requestId = undefined;
             const remaining = Math.min(
               handoff.deadlineMs - now,
               remainingDeadline(message.deadline, message.serverTime, now),
@@ -755,6 +857,21 @@ function makeAccountCoordination(
             });
             return;
           }
+          case "handoff_relinquish_pending": {
+            if (
+              handoff?.transactionId !== message.transactionId ||
+              !handoff.awaitingOutcome
+            )
+              return;
+            const now = yield* Clock.currentTimeMillis;
+            const remaining = remainingDeadline(
+              message.deadline,
+              message.serverTime,
+              now,
+            );
+            yield* setDeadline(handoff, Math.max(1_000, remaining));
+            return;
+          }
           case "handoff_committed":
             if (
               handoff?.role !== "target" ||
@@ -765,8 +882,6 @@ function makeAccountCoordination(
               message.newGeneration <= handoff.candidate.generation
             )
               return;
-            if (yield* handoffExpired(handoff))
-              return yield* rollback("timeout");
             yield* finishHandoff(handoff);
             superseded.delete(message.snapshot.sessionId);
             snapshotDirty = false;
@@ -888,7 +1003,7 @@ function makeAccountCoordination(
                   .close({ connectionId: id, code: 1000, reason: "Closing" })
                   .pipe(Effect.timeout("5 seconds"), Effect.ignore);
               }
-              yield* rollback("not_connected");
+              if (!handoff?.awaitingOutcome) yield* rollback("not_connected");
             }),
           ),
         ),
@@ -912,7 +1027,8 @@ function makeAccountCoordination(
             const deleted = yield* Effect.result(
               storageResult(secure.delete(key)).pipe(Effect.uninterruptible),
             );
-            seenCommands.clear();
+            pendingCommands.clear();
+            commandResults.clear();
             superseded.clear();
             lastSeq = 0;
             yield* SubscriptionRef.set(state, {
@@ -959,7 +1075,8 @@ function makeAccountCoordination(
               Effect.gen(function* () {
                 if (serverUrl !== endpoint) {
                   endpoint = serverUrl;
-                  seenCommands.clear();
+                  pendingCommands.clear();
+                  commandResults.clear();
                   superseded.clear();
                   snapshotDirty = false;
                   lastPublishedAt = -Infinity;
@@ -1008,21 +1125,17 @@ function makeAccountCoordination(
       acknowledgeCommand: (id: string, succeeded: boolean) =>
         mutations.withPermit(
           Effect.gen(function* () {
-            if (seenCommands.get(id) !== false) return;
-            yield* send(
-              "command_ack",
-              {
-                result: succeeded
-                  ? { status: "ok" }
-                  : {
-                      status: "error",
-                      code: "internal",
-                      reason: "Command execution failed",
-                    },
-              },
+            if (!pendingCommands.delete(id)) return;
+            yield* acknowledge(
               id,
+              succeeded
+                ? { status: "ok" }
+                : {
+                    status: "error",
+                    code: "internal",
+                    reason: "Command execution failed",
+                  },
             );
-            seenCommands.set(id, true);
           }),
         ),
       sendCommand: (
@@ -1069,12 +1182,18 @@ function makeAccountCoordination(
         mutations.withPermit(
           Effect.gen(function* () {
             if (handoff) return yield* failure("handoff_conflict");
-            yield* send("handoff_candidate_request", {
-              sourceDeviceId,
-              expectedGeneration,
-              expectedSnapshotRevision,
-            });
-            yield* prepare("target", sourceDeviceId, null);
+            const id = messageId();
+            yield* send(
+              "handoff_candidate_request",
+              {
+                sourceDeviceId,
+                expectedGeneration,
+                expectedSnapshotRevision,
+              },
+              id,
+            );
+            const transaction = yield* prepare("target", sourceDeviceId, null);
+            transaction.requestId = id;
           }),
         ),
       targetReady: (transactionId: string) =>
@@ -1093,14 +1212,22 @@ function makeAccountCoordination(
               yield* rollback("timeout");
               return yield* failure("timeout");
             }
-            yield* send("target_ready", {
-              transactionId,
-              generation: candidate.generation,
-              snapshotRevision: candidate.snapshotRevision,
-              sourceDeviceId: candidate.sourceDeviceId,
-              sessionId: candidate.sessionId,
-            });
+            if (!ready) return yield* failure("not_connected");
+            transaction.requestId = messageId();
+            transaction.awaitingOutcome = true;
             yield* update({ handoffPhase: "commit" });
+            yield* setDeadline(transaction, handoffTimeout);
+            yield* send(
+              "target_ready",
+              {
+                transactionId,
+                generation: candidate.generation,
+                snapshotRevision: candidate.snapshotRevision,
+                sourceDeviceId: candidate.sourceDeviceId,
+                sessionId: candidate.sessionId,
+              },
+              transaction.requestId,
+            ).pipe(Effect.ignore);
           }),
         ),
       relinquish: (transactionId: string, snapshot: PlaybackSnapshot) =>
@@ -1120,8 +1247,15 @@ function makeAccountCoordination(
               yield* rollback("timeout");
               return yield* failure("timeout");
             }
-            yield* send("relinquish_ack", { transactionId, snapshot });
+            if (!ready) return yield* failure("not_connected");
+            handoff.requestId = messageId();
+            handoff.awaitingOutcome = true;
             yield* update({ handoffPhase: "relinquish" });
+            yield* send(
+              "relinquish_ack",
+              { transactionId, snapshot },
+              handoff.requestId,
+            ).pipe(Effect.ignore);
           }),
         ),
       cancelHandoff: (transactionId: string | null) =>
