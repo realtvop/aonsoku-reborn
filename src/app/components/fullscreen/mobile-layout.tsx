@@ -292,7 +292,7 @@ export const MobileLayout = memo(function MobileLayout({
                 data-vaul-no-drag
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="shrink-0 px-2 pt-2 pb-1">
+                <div className="shrink-0 p-2">
                   <QueueCurrentSong
                     onClick={() => setFullscreenTabWithHistory("playing")}
                   />

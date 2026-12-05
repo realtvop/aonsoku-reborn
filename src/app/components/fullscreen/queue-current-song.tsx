@@ -49,7 +49,7 @@ export const QueueCurrentSong = memo(function QueueCurrentSong({
   const alt = `${displaySong.title} - ${displaySong.artist}`;
 
   return (
-    <div className={clsx("pt-2 pb-0.5 px-2 rounded-lg")} onClick={onClick}>
+    <div className="rounded-lg px-2" onClick={onClick}>
       <div className="flex items-center gap-3">
         {pageTransition ? (
           // The mobile player's cover, which moves here from the cover
