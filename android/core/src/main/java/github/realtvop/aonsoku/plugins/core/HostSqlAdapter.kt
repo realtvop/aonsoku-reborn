@@ -1,0 +1,151 @@
+package github.realtvop.aonsoku.plugins.core
+
+import android.content.Context
+import android.database.Cursor
+import androidx.sqlite.db.SimpleSQLiteQuery
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import github.realtvop.aonsoku.sdk.generated.HostErrorKind
+import github.realtvop.aonsoku.sdk.generated.HostSqlExecuteError
+import github.realtvop.aonsoku.sdk.generated.HostSqlExecuteErrorException
+import github.realtvop.aonsoku.sdk.generated.HostSqlQueryError
+import github.realtvop.aonsoku.sdk.generated.HostSqlQueryErrorException
+import github.realtvop.aonsoku.sdk.generated.HostSqlTransactionError
+import github.realtvop.aonsoku.sdk.generated.HostSqlTransactionErrorException
+import github.realtvop.aonsoku.sdk.generated.HostSqlTransactionPayload
+import github.realtvop.aonsoku.sdk.generated.SqlExecuteResult
+import github.realtvop.aonsoku.sdk.generated.SqlQueryResult
+import github.realtvop.aonsoku.sdk.generated.SqlStatement
+import github.realtvop.aonsoku.sdk.generated.SqlValue
+import java.io.Closeable
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okio.ByteString.Companion.decodeBase64
+import okio.ByteString.Companion.toByteString
+
+internal class HostSqlAdapter(
+    private val database: () -> SupportSQLiteDatabase,
+    private val owner: Closeable? = null,
+) : Closeable {
+    private val lock = Any()
+    private var closed = false
+
+    suspend fun sqlExecute(payload: SqlStatement): SqlExecuteResult = operation(
+        { transaction { db -> execute(db, payload) } },
+        { HostSqlExecuteErrorException(HostSqlExecuteError.HostError(HostErrorKind.Other)) },
+    )
+
+    suspend fun sqlQuery(payload: SqlStatement): SqlQueryResult = operation(
+        {
+            query(SimpleSQLiteQuery(payload.sql, bindings(payload))).use { cursor ->
+                val columns = cursor.columnNames.toList()
+                val rows = buildList {
+                    while (cursor.moveToNext()) add(columns.indices.map { index -> value(cursor, index) })
+                }
+                SqlQueryResult(columns, rows)
+            }
+        },
+        { HostSqlQueryErrorException(HostSqlQueryError.HostError(HostErrorKind.Other)) },
+    )
+
+    suspend fun sqlTransaction(payload: HostSqlTransactionPayload): List<SqlExecuteResult> = operation(
+        { transaction { db -> payload.statements.map { execute(db, it) } } },
+        { HostSqlTransactionErrorException(HostSqlTransactionError.HostError(HostErrorKind.Other)) },
+    )
+
+    private suspend fun <T> operation(
+        operation: SupportSQLiteDatabase.() -> T,
+        failure: () -> Exception,
+    ): T = withContext(Dispatchers.IO) {
+        synchronized(lock) {
+            try {
+                check(!closed)
+                database().operation()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                throw failure()
+            }
+        }
+    }
+
+    private fun <T> SupportSQLiteDatabase.transaction(operation: (SupportSQLiteDatabase) -> T): T {
+        beginTransaction()
+        try {
+            val result = operation(this)
+            setTransactionSuccessful()
+            return result
+        } finally {
+            endTransaction()
+        }
+    }
+
+    private fun execute(db: SupportSQLiteDatabase, payload: SqlStatement): SqlExecuteResult {
+        val verb = sqlVerb.find(payload.sql)?.groupValues?.get(1)?.uppercase()
+        require(verb !in transactionControl)
+        val total = db.longResult("SELECT total_changes()")
+        val previousRowId = db.longResult("SELECT last_insert_rowid()")
+        val args = bindings(payload)
+        val insertId = db.compileStatement(payload.sql).use { statement ->
+            SimpleSQLiteQuery.bind(statement, args)
+            if (verb == "INSERT" || verb == "REPLACE") statement.executeInsert()
+            else { statement.execute(); null }
+        }
+        val rows = if (db.longResult("SELECT total_changes()") == total) 0L else db.longResult("SELECT changes()")
+        val lastRowId = db.longResult("SELECT last_insert_rowid()")
+        return SqlExecuteResult(
+            lastInsertRowId = lastRowId.takeIf { rows > 0 && (lastRowId != previousRowId || insertId == lastRowId) },
+            rowsAffected = rows,
+        )
+    }
+
+    private fun SupportSQLiteDatabase.longResult(sql: String): Long =
+        compileStatement(sql).use { it.simpleQueryForLong() }
+
+    private fun bindings(statement: SqlStatement): Array<Any?> = statement.params.map { param ->
+        when (param) {
+            SqlValue.Null -> null
+            is SqlValue.Int -> param.value
+            is SqlValue.Real -> param.value.also { require(it.isFinite()) }
+            is SqlValue.Text -> param.value
+            is SqlValue.BlobBase64 -> checkNotNull(param.value.decodeBase64()).toByteArray()
+        }
+    }.toTypedArray()
+
+    private fun value(cursor: Cursor, index: Int): SqlValue = when (cursor.getType(index)) {
+        Cursor.FIELD_TYPE_NULL -> SqlValue.Null
+        Cursor.FIELD_TYPE_INTEGER -> SqlValue.Int(cursor.getLong(index))
+        Cursor.FIELD_TYPE_FLOAT -> SqlValue.Real(cursor.getDouble(index).also { require(it.isFinite()) })
+        Cursor.FIELD_TYPE_STRING -> SqlValue.Text(cursor.getString(index))
+        Cursor.FIELD_TYPE_BLOB -> SqlValue.BlobBase64(cursor.getBlob(index).toByteString().base64())
+        else -> error("Unknown SQLite value type")
+    }
+
+    override fun close() = synchronized(lock) {
+        if (!closed) {
+            closed = true
+            owner?.close()
+        }
+    }
+
+    companion object {
+        private val sqlVerb = Regex("""^(?:\s+|--[^\r\n]*|/\*.*?\*/)*([A-Za-z]+)""", RegexOption.DOT_MATCHES_ALL)
+        private val transactionControl = setOf("BEGIN", "COMMIT", "END", "ROLLBACK", "SAVEPOINT", "RELEASE")
+
+        fun production(context: Context): HostSqlAdapter {
+            val config = SupportSQLiteOpenHelper.Configuration.builder(context.applicationContext)
+                .name("unified-core.sqlite")
+                .callback(object : SupportSQLiteOpenHelper.Callback(1) {
+                    override fun onConfigure(db: SupportSQLiteDatabase) {
+                        db.setForeignKeyConstraintsEnabled(true)
+                    }
+                    override fun onCreate(db: SupportSQLiteDatabase) = Unit
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                }).build()
+            val helper = FrameworkSQLiteOpenHelperFactory().create(config)
+            return HostSqlAdapter({ helper.writableDatabase }, helper)
+        }
+    }
+}

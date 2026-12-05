@@ -1,5 +1,6 @@
 package github.realtvop.aonsoku.plugins.core
 
+import android.content.Context
 import android.content.res.AssetManager
 import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
 import github.realtvop.aonsoku.sdk.generated.HostLyricsService
@@ -16,6 +17,7 @@ internal class CoreRuntimeBridge private constructor(
     host: HostService,
     hostLyrics: HostLyricsService,
     private val ownedRuntime: QuickJSHost?,
+    private val ownedHost: Closeable? = null,
 ) : Closeable {
     /** The caller owns an injected transport, including a preconfigured QuickJS host. */
     constructor(
@@ -35,21 +37,36 @@ internal class CoreRuntimeBridge private constructor(
         try {
             sdk.close()
         } finally {
-            ownedRuntime?.close()
+            try {
+                ownedRuntime?.close()
+            } finally {
+                ownedHost?.close()
+            }
         }
     }
 
     companion object {
         private const val CORE_BUNDLE = "aonsoku-core.bundle.js"
 
+        fun fromContext(context: Context, hostLyrics: HostLyricsService): CoreRuntimeBridge {
+            val host = NativeCoreHost.production(context)
+            return try {
+                fromAssets(context.assets, host, hostLyrics, ownedHost = host)
+            } catch (failure: Throwable) {
+                host.close()
+                throw failure
+            }
+        }
+
         fun fromAssets(
             assets: AssetManager,
             host: HostService,
             hostLyrics: HostLyricsService,
+            ownedHost: Closeable? = null,
         ): CoreRuntimeBridge {
             val source = assets.open(CORE_BUNDLE).bufferedReader().use { it.readText() }
             val runtime = QuickJSHost()
-            val bridge = CoreRuntimeBridge(runtime, host, hostLyrics, ownedRuntime = runtime)
+            val bridge = CoreRuntimeBridge(runtime, host, hostLyrics, ownedRuntime = runtime, ownedHost = ownedHost)
             try {
                 runtime.evalModule(source, CORE_BUNDLE)
                 return bridge

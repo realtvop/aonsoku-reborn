@@ -311,6 +311,43 @@ Broken down into atomic units for direct implementation:
 - Implement `HostHttp` (preserving iOS `CTailscale` routing), `HostWebSocket`, `HostSecureStorage`, and `HostSql` (with in-place Room/GRDB compatibility/migration).
 - Migrate `SessionScope`, `Auth & SubsonicService`, `Library & SyncService` (`@effect/sql`), `Home` 24h carousel snapshot, and `CoordinationService`.
 
+**P2.4 implementation status**
+
+The packaged QuickJS bundle serves Queue, Lyrics, Session, Subsonic, Library,
+Sync, and Coordination over channel 0. Channel 1 has a single HTTP RPC, plus
+download, WebSocket, secure storage, SQL, and lyrics storage RPCs. The generated
+Swift and Kotlin SDKs cover both channels. HTTP responses carry status and
+headers, including 4xx and 5xx statuses. The native adapters use UTF-8 bodies
+and carry binary bodies as base64 with a `Content-Transfer-Encoding: base64`
+marker.
+
+The opt-in Apple and Android bridge factories configure four native host ports
+and accept a caller-supplied lyrics storage service. Apple uses
+`NetworkService`, including its Tailscale route, URLSession, Keychain, and
+GRDB. Android uses OkHttp, Keystore-backed encrypted preferences, and
+SupportSQLite. Each bridge opens a core-owned `unified-core.sqlite`, with
+schema migration on first SQL use. The migration can import legacy tables
+when a host supplies an existing database with its account owner established.
+Native screens still run on their current service graph.
+
+Host verification used these commands from the repository root.
+
+```bash
+pnpm --filter @aonsoku/core exec tsc --noEmit
+pnpm exec tsc --noEmit
+pnpm exec vitest run packages/core/src packages/rpc-codegen/src/codegen.test.ts
+(cd native/sdk-swift && swift test)
+(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|PlatformBoundaryTests')
+(cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
+  ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest --tests '*CoreBridgeTest*')
+```
+
+The macOS tests execute the real QuickJS bundle with mock Subsonic HTTP,
+in-memory secure storage, and GRDB. The Android JVM tests exercise generated
+RPC frames, real OkHttp against a loopback server, SQLite via JDBC, and
+in-memory secure storage. iOS Tailscale and Keychain, Android Keystore and
+device SQLite, and mobile JNI execution require device verification.
+
 ### Phase 3: Playback Orchestration, Offline Downloads, and TS Core Merge
 - Implement `HostAudioPlayer`, `HostSystemMedia`, `HostFileSystem`, and `HostLifecycle`.
 - Migrate `PlaybackOrchestrator` and `OfflineService`, slimming [AudioService.swift](file:///Users/realtvop/Projects/aonsoku/ios/AonsokuKit/Sources/AonsokuKit/Audio/AudioService.swift) and [PlaybackService.kt](file:///Users/realtvop/Projects/aonsoku/android/core/src/main/java/github/realtvop/aonsoku/plugins/audio/PlaybackService.kt) down to pure OS player/media executors, and merge Web/Electron's dual TypeScript cores onto `packages/core`.
