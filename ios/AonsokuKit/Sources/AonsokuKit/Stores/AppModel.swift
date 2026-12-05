@@ -173,6 +173,10 @@ public final class AppModel {
         player.favorites = favorites
         player.remote = coordination
         lyrics.serverType = { [weak session] in session?.account?.serverType }
+        lyrics.coreLyrics = services.coreLyrics
+        lyrics.subsonicLyricsParameters = { [weak session, authentication = services.authentication] in
+            authentication.lyricsParameters(activeURL: session?.account?.activeUrl)
+        }
         settings.onChange { [weak self] old, new in
             self?.settingsChanged(from: old, to: new)
         }
@@ -604,7 +608,7 @@ public final class AppModel {
     private func removeAccountPreferences() {
         services.preferences.remove("pinned.v1")
         services.preferences.remove(HomeStore.cacheKey)
-        services.preferences.remove("lyrics.selections.v1")
+        services.preferences.remove(LyricsStore.selectionsKey)
         history.clear()
     }
 

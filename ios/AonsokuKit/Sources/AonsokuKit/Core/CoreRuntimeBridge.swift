@@ -5,6 +5,7 @@ import QuickJSHost
 
 public enum CoreRuntimeBridgeError: Error {
     case runtimeAlreadyActive
+    case runtimeNotConfigured
 }
 
 /// Owns a QuickJS runtime and both directions of its RPC connection.
