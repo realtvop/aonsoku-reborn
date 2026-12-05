@@ -15,7 +15,7 @@ import {
 import { useRemotePlaybackProjection } from "@/app/components/remote-control/use-remote-playback-projection";
 import { useAppWindow } from "@/app/hooks/use-app-window";
 import { useBackdropStyle } from "@/app/hooks/use-backdrop-bg";
-import { useIsPortraitViewport } from "@/app/hooks/use-mobile";
+import { useIsWideFullscreenViewport } from "@/app/hooks/use-mobile";
 import { isDynamicCoverAvailable } from "@/native/artwork";
 import { closeFullscreenPlayerWithHistory } from "@/routes/fullscreenRouter";
 import {
@@ -59,7 +59,7 @@ export default function FullscreenMode({
     useFullscreenPlayerSettings();
   const { desktopFullscreenPanelView: rightPanelView } =
     useFullscreenPlayerState();
-  const isPortraitViewport = useIsPortraitViewport();
+  const isWideViewport = useIsWideFullscreenViewport();
 
   const currentSong = usePlayerStore(
     (state) => state.songlist.currentSong,
@@ -336,7 +336,7 @@ export default function FullscreenMode({
             albumId={displayAlbumId}
             active={open ?? false}
             hasRightPanel={!!rightPanelView}
-            isPortrait={isPortraitViewport}
+            isStacked={!isWideViewport}
           />
         )}
         <div
