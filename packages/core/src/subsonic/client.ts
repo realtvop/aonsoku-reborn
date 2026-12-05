@@ -22,14 +22,11 @@ export function queryParams(
   );
 }
 
-export function request(
-  http: HostHttp["Service"],
+export function buildRestUrl(
   baseUrl: string,
   endpoint: string,
   signed: Readonly<Record<string, string>>,
   query: Query,
-  timeoutMs: number,
-  idempotent = true,
 ) {
   return Effect.try({
     try: () => {
@@ -42,7 +39,19 @@ export function request(
       return `${baseUrl}/rest/${endpoint}.view?${params}`;
     },
     catch: () => new SubsonicError({ kind: "invalidRequest" }),
-  }).pipe(
+  });
+}
+
+export function request(
+  http: HostHttp["Service"],
+  baseUrl: string,
+  endpoint: string,
+  signed: Readonly<Record<string, string>>,
+  query: Query,
+  timeoutMs: number,
+  idempotent = true,
+) {
+  return buildRestUrl(baseUrl, endpoint, signed, query).pipe(
     Effect.flatMap((url) =>
       Effect.suspend(() =>
         http.httpRequest({

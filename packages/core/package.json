@@ -7,6 +7,7 @@
     "./coordination": "./src/coordination/index.ts",
     "./host": "./src/host/index.ts",
     "./library": "./src/library/index.ts",
+    "./offline": "./src/offline/index.ts",
     "./queue": "./src/queue/index.ts",
     "./session": "./src/session/index.ts",
     "./subsonic": "./src/subsonic/index.ts"

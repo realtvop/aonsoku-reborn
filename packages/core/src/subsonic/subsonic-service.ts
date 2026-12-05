@@ -1,7 +1,7 @@
 import { Context, Effect, Layer } from "effect";
 import { HostHttp } from "../host/index.ts";
 import { authParams, type SubsonicCredentials } from "./auth.ts";
-import { type Query, queryParams, request } from "./client.ts";
+import { buildRestUrl, type Query, queryParams, request } from "./client.ts";
 import {
   type AlbumListOptions,
   type SearchOptions,
@@ -98,6 +98,24 @@ function makeSubsonicService(routing: SessionRouting) {
     return {
       getAccount: () => routing.credentials().account,
       getServerInfo: () => routing.credentials().server,
+      buildStreamUrl: (
+        songId: string,
+        options: { readonly format: string | null; readonly maxBitRate: number | null },
+      ) =>
+        Effect.suspend(() => {
+          const { account, activeUrl, authType, secret, server } = routing.credentials();
+          return buildRestUrl(
+            activeUrl,
+            "stream",
+            authParams(account.username, secret, authType, server.protocolVersion),
+            queryParams({
+              id: songId,
+              estimateContentLength: true,
+              format: options.format ?? undefined,
+              maxBitRate: options.maxBitRate ?? undefined,
+            }),
+          );
+        }),
       ping: () => Effect.map(send("ping"), serverInfo),
       getStarred2: () =>
         Effect.flatMap(send("getStarred2"), (response) =>

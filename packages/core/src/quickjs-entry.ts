@@ -4,12 +4,13 @@ import { Rpc, RpcSchema, RpcServer } from "effect/rpc";
 import { contract } from "./contract.ts";
 import { CoordinationError } from "./coordination/models.ts";
 import { HostError, layerCoreHostBridge } from "./host/index.ts";
-import { layerPhase2Handlers } from "./library/contract.ts";
+import { layerPhase3Handlers } from "./library/contract.ts";
 import { LibraryError } from "./library/models.ts";
 import { layerLyricsStorageHostBridge } from "./lyrics/host.ts";
 import { LyricsService } from "./lyrics/lyrics-service.ts";
 import { LyricsError } from "./lyrics/models.ts";
 import { LyricsRpcHandlers } from "./lyrics/rpcs.ts";
+import { OfflineError } from "./offline/models.ts";
 import { QueueError } from "./queue/models.ts";
 import { QueueService } from "./queue/queue-service.ts";
 import { QueueRpcHandlers } from "./queue/rpcs.ts";
@@ -26,6 +27,7 @@ Schema.toCodecJson(SessionError);
 Schema.toCodecJson(SubsonicError);
 Schema.toCodecJson(LibraryError);
 Schema.toCodecJson(CoordinationError);
+Schema.toCodecJson(OfflineError);
 
 // Deep models can exceed QuickJS's stack limit when first derived inside
 // the protocol fiber. Warm both directions' codecs at module evaluation.
@@ -47,8 +49,8 @@ const handlers = Layer.mergeAll(
     Layer.provide(layerLyricsStorageHostBridge),
   ),
   // The production native hosts use core-owned storage. Its rows are erased
-  // by layerPhase2Handlers before the next account is admitted.
-  layerPhase2Handlers({ eraseAccountData: () => Effect.void }),
+  // before the next account is admitted.
+  layerPhase3Handlers({ eraseAccountData: () => Effect.void }),
 ).pipe(Layer.provide(layerCoreHostBridge));
 
 Effect.runFork(
