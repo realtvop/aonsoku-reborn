@@ -20,6 +20,7 @@ import { describe, expect, it } from "vitest";
 import { validateContract } from "../../../rpc-codegen/src/index.ts";
 import {
   HostCoreRpcs,
+  HostPhase2Rpcs,
   HostError,
   HostHttp,
   type HostHttpRequest,
@@ -610,7 +611,7 @@ describe("Subsonic authentication and contract", () => {
                 });
             }
           });
-          const handlers = HostCoreRpcs.toLayer({
+          const handlers = HostPhase2Rpcs.toLayer({
             "Host.httpRequest": host.http.httpRequest,
             "Host.downloadToFile": host.http.downloadToFile,
             "Host.wsConnect": () => Stream.empty,
@@ -631,7 +632,7 @@ describe("Subsonic authentication and contract", () => {
             layerDuplexProtocol(transport("app", "core"), "host"),
           );
 
-          yield* RpcServer.make(HostCoreRpcs).pipe(
+          yield* RpcServer.make(HostPhase2Rpcs).pipe(
             Effect.provide(handlers),
             Effect.provideService(
               RpcServer.Protocol,

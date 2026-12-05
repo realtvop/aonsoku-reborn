@@ -47,6 +47,7 @@ pnpm exec vitest run packages/rpc-codegen/src/codegen.test.ts
 node packages/rpc-codegen/src/cli.ts --contract <ts-file> --swift-out <dir> \
   --kotlin-out <dir> --vectors-out <file> # Node 22.18+
 pnpm exec vitest run packages/core-protocol/src/duplex-protocol.test.ts
+pnpm exec vitest run packages/core/src/host/phase3-host-ports.test.ts
 pnpm exec node packages/core-protocol/scripts/build-bundle.mjs [entry.ts] [output.js]
 pnpm --filter @aonsoku/core exec tsc --noEmit
 pnpm --filter @aonsoku/core build:phase0 # Writes the Phase 0 ESM bundle and source map to packages/core/dist
@@ -235,6 +236,13 @@ bridge provides HTTP requests and streamed downloads, WebSocket streams and
 connection commands, secure storage, and parameterized SQL with atomic
 transactions. The Phase 1 lyrics bridge shares the HTTP request and response
 schemas and retains its native `LyricsError` wire contract.
+
+The Phase 3 native host contract adds `HostFileSystem`, `HostAudioPlayer`,
+`HostSystemMedia`, and `HostLifecycle` on channel 1. The core bridge validates
+canonical Int64 decimal strings for filesystem sizes and modification times,
+free space, and monotonic playback clock anchors. Player events, system media
+commands, and lifecycle notifications use interruptible streams. Phase 3.1
+defines the contracts and core bridge ahead of the native implementations.
 
 The Phase 2 session contract serves Session and Subsonic RPCs on channel 0.
 Session restoration is retried on account operations when secure storage is
