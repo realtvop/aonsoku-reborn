@@ -3,6 +3,18 @@ import { clsx } from "clsx";
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
+import {
+  addDragSample,
+  type DragSample,
+  getReleaseVelocity,
+  getSliderStretch,
+  getStretchTransform,
+  prefersReducedMotion,
+  releaseSlider,
+  type SliderMotion,
+  type SliderStretch,
+  stepSlider,
+} from "./slider-motion";
 
 type Variant = "default" | "secondary";
 
@@ -30,6 +42,15 @@ type SliderBaseProps = {
   bufferedProgress?: number;
   contrast?: FullscreenContrast;
   hideThumb?: boolean;
+  /**
+   * As iOS's volume slider, for touch: dragged past an end, the track
+   * stretches with resistance, and let go, the slider keeps going, slows
+   * down and springs back from an end (slider-motion.ts). Its value is
+   * committed once it stops.
+   */
+  elastic?: boolean;
+  /** Called as the track stretches past an end, and with null after. */
+  onStretchChange?: (stretch: SliderStretch | null) => void;
 } & React.HTMLAttributes<HTMLDivElement>;
 
 type DragState = {
@@ -38,6 +59,21 @@ type DragState = {
   startValue: number;
   currentValue: number;
   isDragging: boolean;
+  /** Where the drag started and is, in track widths, past the ends too. */
+  startPosition: number;
+  position: number;
+  /** The track's width as the drag started, before any stretch. */
+  width: number;
+  samples: DragSample[];
+};
+
+/** An elastic slider moving on its own after a touch let it go. */
+type RunningMotion = {
+  frame: number;
+  motion: SliderMotion;
+  width: number;
+  time: number;
+  value: number;
 };
 
 const TAP_THRESHOLD = 5;
@@ -51,6 +87,8 @@ function useSlider({
   onValueChange,
   onValueCommit,
   disabled,
+  elastic = false,
+  onStretchChange,
   onTouchStateChange,
 }: {
   value?: number[];
@@ -61,6 +99,8 @@ function useSlider({
   onValueChange?: (value: number[]) => void;
   onValueCommit?: (value: number[]) => void;
   disabled?: boolean;
+  elastic?: boolean;
+  onStretchChange?: (stretch: SliderStretch | null) => void;
   onTouchStateChange?: (isTouching: boolean) => void;
 }) {
   const isControlled = controlledValue !== undefined;
@@ -76,6 +116,8 @@ function useSlider({
 
   const trackRef = React.useRef<HTMLDivElement>(null);
   const dragStateRef = React.useRef<DragState | null>(null);
+  const motionRef = React.useRef<RunningMotion | null>(null);
+  const isStretchedRef = React.useRef(false);
   const currentValueRef = React.useRef(currentValue);
   currentValueRef.current = currentValue;
 
@@ -108,42 +150,179 @@ function useSlider({
     [min, max, safeStep],
   );
 
+  /** The value `position` track widths along, kept within the ends. */
+  const valueAt = React.useCallback(
+    (position: number) => {
+      const raw = min + Math.min(1, Math.max(0, position)) * range;
+      const stepped = Math.round(raw / safeStep) * safeStep;
+      return Number.isFinite(stepped) ? stepped : min;
+    },
+    [min, range, safeStep],
+  );
+
+  const positionOf = React.useCallback(
+    (value: number) => (range === 0 ? 0 : (value - min) / range),
+    [min, range],
+  );
+
+  // A slider moving on its own outlives the render that let it go.
+  const latestRef = React.useRef({
+    isControlled,
+    valueAt,
+    onValueChange,
+    onValueCommit,
+    onStretchChange,
+  });
+  latestRef.current = {
+    isControlled,
+    valueAt,
+    onValueChange,
+    onValueCommit,
+    onStretchChange,
+  };
+
+  /** Draws the track as it is at `position`, stretched past an end. */
+  const showStretch = React.useCallback(
+    (position: number | null, width: number) => {
+      const stretch =
+        position === null ? null : getSliderStretch(position, width);
+      if (!stretch && !isStretchedRef.current) return;
+      isStretchedRef.current = !!stretch;
+      const style = trackRef.current?.style;
+      if (style && stretch) {
+        const transform = getStretchTransform(stretch, width);
+        style.setProperty("translate", transform.translate);
+        style.setProperty("scale", transform.scale);
+      } else if (style) {
+        style.removeProperty("translate");
+        style.removeProperty("scale");
+      }
+      latestRef.current.onStretchChange?.(stretch);
+    },
+    [],
+  );
+
+  /** Stops a slider moving on its own; returns its value, if one was. */
+  const stopMotion = React.useCallback(() => {
+    const running = motionRef.current;
+    if (!running) return null;
+    cancelAnimationFrame(running.frame);
+    motionRef.current = null;
+    showStretch(null, running.width);
+    return running.value;
+  }, [showStretch]);
+
+  /** Moves a slider a touch let go, reporting its value until it stops. */
+  const startMotion = React.useCallback(
+    (motion: SliderMotion, width: number, value: number) => {
+      const running: RunningMotion = {
+        frame: 0,
+        motion,
+        width,
+        time: performance.now(),
+        value,
+      };
+      const advance = (now: number) => {
+        if (motionRef.current !== running) return;
+        const moving = stepSlider(
+          motion,
+          Math.max(now - running.time, 0) / 1000,
+        );
+        running.time = now;
+        const latest = latestRef.current;
+        const newValue = latest.valueAt(motion.position);
+        if (newValue !== running.value) {
+          running.value = newValue;
+          if (!latest.isControlled) setInternalValue(newValue);
+          latest.onValueChange?.([newValue]);
+        }
+        if (moving) {
+          showStretch(motion.position, width);
+          running.frame = requestAnimationFrame(advance);
+          return;
+        }
+        motionRef.current = null;
+        showStretch(null, width);
+        latest.onValueCommit?.([newValue]);
+      };
+      motionRef.current = running;
+      showStretch(motion.position, width);
+      running.frame = requestAnimationFrame(advance);
+    },
+    [showStretch],
+  );
+
+  // A slider still moving as it goes away stays where it got to.
+  React.useEffect(() => {
+    return () => {
+      const running = motionRef.current;
+      if (!running) return;
+      cancelAnimationFrame(running.frame);
+      motionRef.current = null;
+      latestRef.current.onValueCommit?.([running.value]);
+    };
+  }, []);
+
   const handlePointerDown = React.useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (disabled) return;
       if (dragStateRef.current) return;
 
+      // A touch on a slider still moving on its own stops it where it is.
+      const stoppedValue = stopMotion();
+      if (stoppedValue !== null) onValueCommit?.([stoppedValue]);
+
       const isTouch = e.pointerType === "touch";
+      const width = trackRef.current?.getBoundingClientRect().width ?? 0;
 
       if (isTouch) {
         e.preventDefault();
         onTouchStateChange?.(true);
 
-        const val = currentValueRef.current;
+        const val = stoppedValue ?? currentValueRef.current;
+        const position = positionOf(val);
         dragStateRef.current = {
           pointerId: e.pointerId,
           startX: e.clientX,
           startValue: val,
           currentValue: val,
           isDragging: false,
+          startPosition: position,
+          position,
+          width,
+          samples: [{ time: e.timeStamp, position }],
         };
       } else {
         const newValue = computeValue(e.clientX);
         if (!isControlled) setInternalValue(newValue);
         onValueChange?.([newValue]);
 
+        const position = positionOf(newValue);
         dragStateRef.current = {
           pointerId: e.pointerId,
           startX: e.clientX,
           startValue: newValue,
           currentValue: newValue,
           isDragging: true,
+          startPosition: position,
+          position,
+          width,
+          samples: [],
         };
       }
 
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     },
-    [disabled, isControlled, computeValue, onValueChange, onTouchStateChange],
+    [
+      disabled,
+      isControlled,
+      computeValue,
+      onValueChange,
+      onValueCommit,
+      onTouchStateChange,
+      positionOf,
+      stopMotion,
+    ],
   );
 
   const handlePointerMove = React.useCallback(
@@ -158,6 +337,22 @@ function useSlider({
         }
         if (!state.isDragging) return;
         e.preventDefault();
+
+        if (elastic && state.width > 0) {
+          // Followed past the ends too, where the track stretches instead.
+          const position =
+            state.startPosition + (e.clientX - state.startX) / state.width;
+          state.position = position;
+          addDragSample(state.samples, e.timeStamp, position);
+          showStretch(position, state.width);
+          const newValue = valueAt(position);
+          if (newValue !== state.currentValue) {
+            state.currentValue = newValue;
+            if (!isControlled) setInternalValue(newValue);
+            onValueChange?.([newValue]);
+          }
+          return;
+        }
 
         if (!trackRef.current) return;
         const rect = trackRef.current.getBoundingClientRect();
@@ -184,7 +379,18 @@ function useSlider({
         onValueChange?.([newValue]);
       }
     },
-    [isControlled, min, max, range, safeStep, computeValue, onValueChange],
+    [
+      elastic,
+      isControlled,
+      min,
+      max,
+      range,
+      safeStep,
+      computeValue,
+      onValueChange,
+      showStretch,
+      valueAt,
+    ],
   );
 
   const finishDrag = React.useCallback(
@@ -220,32 +426,40 @@ function useSlider({
         return;
       }
 
-      const isTap = e.pointerType === "touch" && !state.isDragging;
-      const commitValue = isTap ? computeValue(e.clientX) : state.currentValue;
-      finishDrag(e.pointerType, commitValue, isTap);
-    },
-    [computeValue, finishDrag, onTouchStateChange],
-  );
-
-  const handleLostPointerCapture = React.useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      const state = dragStateRef.current;
-      if (!state || state.pointerId !== e.pointerId) return;
-
-      if (e.pointerType === "touch" && !state.isDragging) {
-        try {
-          onTouchStateChange?.(false);
-        } finally {
-          dragStateRef.current = null;
+      if (elastic && e.pointerType === "touch") {
+        // Let go while moving, it keeps going; past an end, it springs back.
+        // A touch the browser takes over is let go still.
+        const velocity =
+          e.type === "pointerup"
+            ? getReleaseVelocity(state.samples, e.timeStamp)
+            : 0;
+        const motion = prefersReducedMotion()
+          ? null
+          : releaseSlider(state.position, velocity);
+        if (motion) {
+          try {
+            onTouchStateChange?.(false);
+          } finally {
+            dragStateRef.current = null;
+          }
+          startMotion(motion, state.width, state.currentValue);
+          return;
         }
-        return;
+        showStretch(null, state.width);
       }
 
       const isTap = e.pointerType === "touch" && !state.isDragging;
       const commitValue = isTap ? computeValue(e.clientX) : state.currentValue;
       finishDrag(e.pointerType, commitValue, isTap);
     },
-    [computeValue, finishDrag, onTouchStateChange],
+    [
+      computeValue,
+      elastic,
+      finishDrag,
+      onTouchStateChange,
+      showStretch,
+      startMotion,
+    ],
   );
 
   const percentage = range === 0 ? 0 : ((currentValue - min) / range) * 100;
@@ -258,7 +472,7 @@ function useSlider({
     handlePointerMove,
     handlePointerUp: commitAndCleanup,
     handlePointerCancel: commitAndCleanup,
-    handleLostPointerCapture,
+    handleLostPointerCapture: commitAndCleanup,
   };
 }
 
@@ -279,6 +493,8 @@ const Slider = React.forwardRef<HTMLDivElement, SliderBaseProps>(
       onValueChange,
       onValueCommit,
       disabled,
+      elastic,
+      onStretchChange,
       ...props
     },
     ref,
@@ -302,6 +518,8 @@ const Slider = React.forwardRef<HTMLDivElement, SliderBaseProps>(
       onValueChange,
       onValueCommit,
       disabled,
+      elastic,
+      onStretchChange,
       onTouchStateChange: setIsTouching,
     });
 
