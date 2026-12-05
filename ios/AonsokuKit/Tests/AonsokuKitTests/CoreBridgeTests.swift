@@ -1,9 +1,131 @@
 import AonsokuCoreGenerated
 import AonsokuKit
 import Foundation
+import GRDB
 import XCTest
 
 final class CoreBridgeTests: XCTestCase {
+    func testBundledSessionAndLibraryUseNativePorts() async throws {
+        let writer = try DatabaseQueue()
+        let storage = TestCoreSecureStorage()
+        let network = NetworkService(transport: { request, profile in
+            XCTAssertEqual(profile, .core)
+            XCTAssertEqual(request.httpMethod, "GET")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "application/json")
+            XCTAssertEqual(request.timeoutInterval, 30)
+            let url = try XCTUnwrap(request.url)
+            XCTAssertEqual(url.host, "music.example.test")
+            XCTAssertEqual(url.path, "/rest/ping.view")
+            let params = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+            XCTAssertEqual(params?.first { $0.name == "u" }?.value, "alice")
+            XCTAssertNotNil(params?.first { $0.name == "t" })
+            return (
+                Data(#"{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome","openSubsonic":true}}"#.utf8),
+                try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+            )
+        })
+        let host = NativeCoreHost(writer: writer, secureStorage: storage, lyrics: TestCoreHost(), network: network)
+        let bridge = try CoreRuntimeBridge(host: host)
+        defer { withExtendedLifetime(bridge) {} }
+
+        let signedOut = try await bridge.client.session.getState()
+        XCTAssertEqual(signedOut, .signedOut)
+        let signedIn = try await bridge.client.session.signIn(.init(
+            password: "test-password", primaryServerUrl: "https://music.example.test", username: "alice"
+        ))
+        guard case .signedIn(let session) = signedIn else { return XCTFail("Expected a signed-in account") }
+        XCTAssertEqual(session.account.username, "alice")
+        XCTAssertEqual(session.server.serverType, "navidrome")
+
+        let saved = try await host.secureGet(.init(key: "session.state.v1"))
+        XCTAssertNotNil(saved)
+        let restored = try CoreRuntimeBridge(host: host)
+        defer { withExtendedLifetime(restored) {} }
+        let restoredState = try await restored.client.session.getState()
+        XCTAssertEqual(restoredState, signedIn)
+
+        let initial = try await bridge.client.library.querySongs(.init())
+        XCTAssertEqual(initial, [])
+        _ = try await host.sqlExecute(.init(
+            params: [.text(value: "track"), .text(value: "Stars 🌟"), .int(value: 42)],
+            sql: "INSERT INTO songs(id, title, duration) VALUES (?, ?, ?)"
+        ))
+        let songs = try await bridge.client.library.querySongs(.init(search: "Stars"))
+        XCTAssertEqual(songs.map(\.id), ["track"])
+        XCTAssertEqual(songs.map(\.duration), [42])
+        _ = try await bridge.client.library.getHome(.init(offline: true))
+        let snapshot = try await host.sqlQuery(.init(
+            params: [.text(value: "home.snapshot.v1")], sql: "SELECT username FROM kv_snapshots WHERE key = ?"
+        ))
+        XCTAssertEqual(snapshot.rows, [[.text(value: "alice")]])
+        try await bridge.client.session.signOut()
+        let afterSignOut = try await bridge.client.session.getState()
+        XCTAssertEqual(afterSignOut, .signedOut)
+    }
+
+    func testSqlBindingsAndTransactionRollback() async throws {
+        let adapter = HostSqlAdapter(writer: try DatabaseQueue())
+        let create = try await adapter.sqlExecute(.init(
+            params: [], sql: "CREATE TABLE typed (id INTEGER PRIMARY KEY, n, i, r, t, b)"
+        ))
+        XCTAssertEqual(create, .init(lastInsertRowId: nil, rowsAffected: 0))
+        let values: [SqlValue] = [
+            .rpcNull, .int(value: 4_294_967_297), .real(value: 1.25),
+            .text(value: "'; DROP TABLE typed; --"), .blobBase64(value: "AAH+/w=="),
+        ]
+        let insert = SqlStatement(params: values, sql: "INSERT INTO typed(n,i,r,t,b) VALUES (?, ?, ?, ?, ?)")
+        let inserted = try await adapter.sqlExecute(insert)
+        XCTAssertEqual(inserted, .init(lastInsertRowId: 1, rowsAffected: 1))
+        let update = try await adapter.sqlExecute(.init(params: [.int(value: 1)], sql: "UPDATE typed SET n = NULL WHERE id = ?"))
+        XCTAssertEqual(update, .init(lastInsertRowId: nil, rowsAffected: 1))
+
+        do {
+            _ = try await adapter.sqlTransaction(.init(statements: [
+                insert, .init(params: [], sql: "INSERT INTO typed(id) VALUES (1)"),
+            ]))
+            XCTFail("Expected a transaction error")
+        } catch let error as HostSqlTransactionError {
+            XCTAssertEqual(error, .hostError(kind: .other))
+        }
+        let result = try await adapter.sqlQuery(.init(
+            params: [.blobBase64(value: "AAH+/w==")], sql: "SELECT n,i,r,t,b FROM typed WHERE b = ?"
+        ))
+        XCTAssertEqual(result.columns, ["n", "i", "r", "t", "b"])
+        XCTAssertEqual(result.rows, [values])
+        let empty = try await adapter.sqlQuery(.init(params: [], sql: "SELECT t,b FROM typed WHERE 0"))
+        XCTAssertEqual(empty, .init(columns: ["t", "b"], rows: []))
+    }
+
+    func testSecureStorageAndHttpWireEncoding() async throws {
+        let storage = HostSecureStorageAdapter(storage: TestCoreSecureStorage())
+        let key = HostSecureGetPayload(key: "test")
+        try await storage.secureSet(.init(key: key.key, value: "星"))
+        let stored = try await storage.secureGet(key)
+        XCTAssertEqual(stored, "星")
+        try await storage.secureDelete(.init(key: key.key))
+        let deleted = try await storage.secureGet(key)
+        XCTAssertNil(deleted)
+
+        let adapter = HostHttpAdapter(network: NetworkService(transport: { request, _ in
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(request.timeoutInterval, 1.25)
+            XCTAssertEqual(request.httpBody, Data([0, 1, 254, 255]))
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/octet-stream")
+            XCTAssertNil(request.value(forHTTPHeaderField: "Content-Transfer-Encoding"))
+            let response = try XCTUnwrap(HTTPURLResponse(
+                url: try XCTUnwrap(request.url), statusCode: 429, httpVersion: nil, headerFields: ["Retry-After": "10"]
+            ))
+            return (Data([0, 254, 255]), response)
+        }))
+        let response = try await adapter.httpRequest(.init(
+            body: "AAH+/w==", headers: ["Content-Type": "application/octet-stream", "Content-Transfer-Encoding": "base64"],
+            method: "POST", timeoutMs: 1_250, url: "https://example.test/data"
+        ))
+        XCTAssertEqual(response, .init(
+            body: "AP7/", headers: ["content-transfer-encoding": "base64", "retry-after": "10"], status: 429
+        ))
+    }
+
     func testPackagedCoreServesQueueAndLyricsWithInjectedHost() async throws {
         let host = TestCoreHost()
         let bridge = try AppServices.makeCoreBridge(host: host)
@@ -83,4 +205,12 @@ private actor TestCoreHost: CoreRuntimeBridge.HostServices {
     func clearSongData(_ payload: HostLyricsClearSongDataPayload) async throws {}
     func saveChoice(_ payload: HostLyricsSaveChoicePayload) async throws {}
     func saveStructured(_ payload: HostLyricsSaveStructuredPayload) async throws {}
+}
+
+private actor TestCoreSecureStorage: CoreSecureStorage {
+    private var values: [String: String] = [:]
+
+    func get(_ key: String) -> String? { values[key] }
+    func set(_ value: String, for key: String) { values[key] = value }
+    func delete(_ key: String) { values.removeValue(forKey: key) }
 }

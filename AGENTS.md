@@ -62,7 +62,7 @@ cp native/sdk-swift/Tests/EffectRpcSDKTests/Fixtures/core-contract-vectors.json 
 # Phase 1 platform integration checks
 pnpm exec vitest run electron/main/native/audio/queue-engine.test.ts
 pnpm exec tsc -p tsconfig.node.json --noEmit
-(cd ios/AonsokuKit && swift test --filter CoreBridgeTests) # macOS host with CTailscale XCFramework prepared
+(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|PlatformBoundaryTests') # macOS host with CTailscale XCFramework prepared
 (cd android && ./gradlew :core:testDebugUnitTest --tests '*CoreBridgeTest*') # JVM, JDK 21
 
 # Coordination server
@@ -193,7 +193,11 @@ AonsokuKit links the generated Swift clients and QuickJS host from
 `native/sdk-swift`. Android's `:core` depends on `:sdk-kotlin`. Both
 `AppServices` expose an opt-in `CoreRuntimeBridge` factory with generated
 Queue and Lyrics clients and injectable reverse HTTP and lyrics storage
-handlers. Android's bridge can also attach to a caller-owned frame transport.
+handlers. Apple callers can create the production host with
+`AppServices.makeCoreBridge(lyrics:)`, which provides NetworkService HTTP,
+URLSession downloads and WebSockets, Keychain storage, and a core-owned GRDB
+database. The supplied lyrics storage resolves its own account scope.
+Android's bridge can also attach to a caller-owned frame transport.
 
 The Phase 1 queue slice in `packages/core/src/queue` owns context and manual
 queues, shuffle and repeat, replacement confirmation, and handoff snapshots.

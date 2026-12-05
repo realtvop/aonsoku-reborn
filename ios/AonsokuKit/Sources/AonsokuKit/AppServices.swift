@@ -1,3 +1,4 @@
+import AonsokuCoreGenerated
 import Foundation
 
 public final class AppServices: @unchecked Sendable {
@@ -15,6 +16,10 @@ public final class AppServices: @unchecked Sendable {
         host: (any CoreRuntimeBridge.HostServices)? = nil
     ) throws -> CoreRuntimeBridge {
         try CoreRuntimeBridge(host: host)
+    }
+
+    public static func makeCoreBridge(lyrics: any HostLyricsService) throws -> CoreRuntimeBridge {
+        try CoreRuntimeBridge(lyrics: lyrics)
     }
 
     @available(iOS 18.1, *)

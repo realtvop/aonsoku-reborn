@@ -194,7 +194,10 @@ public actor TailscaleService {
         if let cached = sessions[key] {
             session = cached
         } else {
-            session = try await makeSession(for: url, configuration: NetworkService.configuration(for: profile))
+            session = try await makeSession(
+                for: url, configuration: NetworkService.configuration(for: profile),
+                delegate: profile == .core ? CoreHTTPRedirectPolicy() : nil
+            )
             guard generation == revision else { session.invalidateAndCancel(); throw CancellationError() }
             sessions[key] = session
             NativeLogger.shared.info("Created proxy session revision=\(generation) profile=\(profile) \(NetworkDiagnostics.target(url))", source: "Tailscale")
