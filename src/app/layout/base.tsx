@@ -1,5 +1,6 @@
 import { memo, useEffect } from "react";
 import { MainDrawerPage } from "@/app/components/drawer/page";
+import { AccountDialogs } from "@/app/components/header/user-dropdown";
 import { Player } from "@/app/components/player/player";
 import { QueueReplacementConfirmationDialog } from "@/app/components/player/queue-replacement-confirmation-dialog";
 import { RemovePlaylistDialog } from "@/app/components/playlist/remove-dialog";
@@ -61,6 +62,7 @@ export default function BaseLayout() {
       <MemoSongInfoDialog />
       <MemoRemovePlaylistDialog />
       <MemoQueueReplacementConfirmationDialog />
+      <AccountDialogs />
       <MemoMainDrawerPage />
       <FullscreenPlayerRouter />
     </div>
