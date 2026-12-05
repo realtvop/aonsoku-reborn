@@ -11,6 +11,10 @@ import github.realtvop.aonsoku.sdk.quickjs.QuickJSHost
 import github.realtvop.aonsoku.sdk.rpc.EffectRpcSdk
 import github.realtvop.aonsoku.sdk.rpc.RpcFrameTransport
 import java.io.Closeable
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /** Owns both directions of a core connection for the lifetime of the bridge. */
 internal class CoreRuntimeBridge private constructor(
@@ -34,7 +38,8 @@ internal class CoreRuntimeBridge private constructor(
         runtimeLease?.close()
         throw error
     }
-    private var closed = false
+    private val closingLock = Any()
+    private var closing: CompletableDeferred<Unit>? = null
     val client = CoreRpcClient(sdk.client)
 
     init {
@@ -46,22 +51,76 @@ internal class CoreRuntimeBridge private constructor(
         )
     }
 
-    @Synchronized
+    /** Finishes the Effect account scope while reverse RPCs are still available. */
+    suspend fun shutdown() {
+        val (completion, started) = beginClose()
+        if (started) {
+            withContext(NonCancellable) {
+                completeClose(completion) {
+                    try {
+                        client.session.shutdown()
+                    } finally {
+                        try {
+                            sdk.host.shutdown()
+                        } finally {
+                            try {
+                                if (ownedHost is NativeCoreHost) ownedHost.shutdown()
+                                else ownedHost?.close()
+                            } finally {
+                                withContext(Dispatchers.IO) { disposeTransport() }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        completion.await()
+    }
+
     override fun close() {
-        if (closed) return
-        closed = true
+        val (completion, started) = beginClose()
+        if (!started) return
+        try {
+            try {
+                try {
+                    disposeTransport()
+                } finally {
+                    ownedHost?.close()
+                }
+            } finally {
+                runtimeLease?.close()
+            }
+            completion.complete(Unit)
+        } catch (error: Throwable) {
+            completion.completeExceptionally(error)
+            throw error
+        }
+    }
+
+    private fun beginClose(): Pair<CompletableDeferred<Unit>, Boolean> = synchronized(closingLock) {
+        val existing = closing
+        if (existing != null) existing to false
+        else CompletableDeferred<Unit>().also { closing = it } to true
+    }
+
+    private suspend fun completeClose(completion: CompletableDeferred<Unit>, operation: suspend () -> Unit) {
+        try {
+            try {
+                operation()
+            } finally {
+                withContext(Dispatchers.IO) { runtimeLease?.close() }
+            }
+            completion.complete(Unit)
+        } catch (error: Throwable) {
+            completion.completeExceptionally(error)
+        }
+    }
+
+    private fun disposeTransport() {
         try {
             sdk.close()
         } finally {
-            try {
-                ownedRuntime?.close()
-            } finally {
-                try {
-                    ownedHost?.close()
-                } finally {
-                    runtimeLease?.close()
-                }
-            }
+            ownedRuntime?.close()
         }
     }
 

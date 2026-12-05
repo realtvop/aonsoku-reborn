@@ -1,9 +1,6 @@
 package github.realtvop.aonsoku.plugins.core
 
 import android.content.Context
-import android.system.ErrnoException
-import android.system.Os
-import android.system.OsConstants
 import github.realtvop.aonsoku.sdk.generated.HostErrorKind
 import github.realtvop.aonsoku.sdk.generated.HostFileDeleteRequest
 import github.realtvop.aonsoku.sdk.generated.HostFilePath
@@ -24,9 +21,11 @@ import github.realtvop.aonsoku.sdk.generated.HostFileSystemStatErrorException
 import github.realtvop.aonsoku.sdk.generated.HostFileTransferRequest
 import github.realtvop.aonsoku.sdk.generated.HostStoragePaths
 import java.io.File
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
+import java.io.Closeable
+import java.io.FileNotFoundException
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -39,65 +38,94 @@ internal class HostFileSystemAdapter(
     tempDir: File,
     databaseDir: File,
     private val files: CoreFiles = JvmCoreFiles,
-) : HostFileSystemService {
+) : HostFileSystemService, Closeable {
     private val lock = Any()
-    private val roots = listOf(cacheDir, downloadsDir, tempDir, databaseDir).map { directory ->
-        check(directory.isDirectory || directory.mkdirs() || directory.isDirectory)
-        directory.canonicalFile.also { require(it.parentFile != null) }
+    private val roots = mutableMapOf<File, CoreDirectory>()
+    private val paths: HostStoragePaths
+    private var closed = false
+
+    init {
+        try {
+            val directories = listOf(cacheDir, downloadsDir, tempDir, databaseDir).map { directory ->
+                check(directory.isDirectory || directory.mkdirs() || directory.isDirectory)
+                val canonical = directory.canonicalFile
+                require(canonical.parentFile != null)
+                roots.getOrPut(canonical) { files.openRoot(canonical) }
+                canonical.path
+            }
+            paths = HostStoragePaths(directories[0], directories[3], directories[1], directories[2])
+        } catch (error: Throwable) {
+            close()
+            throw error
+        }
     }
-    private val paths = HostStoragePaths(roots[0].path, roots[3].path, roots[1].path, roots[2].path)
 
     override suspend fun storagePaths() = paths
 
     override suspend fun stat(payload: HostFilePath): HostFileStat = operate(
         { HostFileSystemStatErrorException(HostFileSystemStatError.HostError(HostErrorKind.Other)) },
     ) {
-        val file = checkedFile(payload.path)
-        if (!file.exists()) HostFileStat(false, false, null, "0")
-        else HostFileStat(true, file.isDirectory, file.lastModified().toString(), file.length().toString())
+        val stat = attributes(payload.path)
+        if (stat == null) HostFileStat(false, false, null, "0")
+        else HostFileStat(true, stat.directory, stat.modifiedAtMs.toString(), stat.size.toString())
     }
 
     override suspend fun exists(payload: HostFilePath): Boolean = operate(
         { HostFileSystemExistsErrorException(HostFileSystemExistsError.HostError(HostErrorKind.Other)) },
-    ) { checkedFile(payload.path).exists() }
+    ) { attributes(payload.path) != null }
 
     override suspend fun delete(payload: HostFileDeleteRequest) = operate(
         { HostFileSystemDeleteErrorException(HostFileSystemDeleteError.HostError(HostErrorKind.Other)) },
-    ) { deleteEntry(checkedFile(payload.path, mutating = true), payload.recursive == true) }
+    ) {
+        try {
+            entry(payload.path, mutating = true).use { it.remove(payload.recursive == true) }
+        } catch (_: FileNotFoundException) {
+            // An already missing entry needs no deletion.
+        }
+    }
 
     override suspend fun atomicMove(payload: HostFileTransferRequest) = operate(
         { HostFileSystemAtomicMoveErrorException(HostFileSystemAtomicMoveError.HostError(HostErrorKind.Other)) },
     ) {
-        val from = checkedFile(payload.fromPath, mutating = true)
-        val to = checkedFile(payload.toPath, mutating = true)
-        if (!files.atomicReplace(from, to)) {
-            // The destination appears only once a complete file is on its filesystem.
-            stageCopy(from, to) { staged -> check(files.atomicReplace(staged, to)) }
-            check(from.delete())
+        entry(payload.fromPath, mutating = true).use { from ->
+            entry(payload.toPath, mutating = true).use { to ->
+                if (!files.atomicReplace(from.file, to.file)) {
+                    from.copyTo(to, replacing = true)
+                    from.remove()
+                }
+            }
         }
     }
 
     override suspend fun copyFile(payload: HostFileTransferRequest) = operate(
         { HostFileSystemCopyFileErrorException(HostFileSystemCopyFileError.HostError(HostErrorKind.Other)) },
     ) {
-        val from = checkedFile(payload.fromPath)
-        val to = checkedFile(payload.toPath, mutating = true)
-        stageCopy(from, to) { staged -> files.publishNew(staged, to) }
+        entry(payload.fromPath).use { from ->
+            entry(payload.toPath, mutating = true).use { to -> from.copyTo(to, replacing = false) }
+        }
     }
 
     override suspend fun freeBytes(payload: HostFilePath): String = operate(
         { HostFileSystemFreeBytesErrorException(HostFileSystemFreeBytesError.HostError(HostErrorKind.Other)) },
     ) {
-        val file = checkedFile(payload.path)
-        check(file.exists())
-        file.usableSpace.toString()
+        entry(payload.path).use { entry ->
+            checkNotNull(entry.attributes())
+            entry.file.usableSpace.toString()
+        }
     }
 
-    suspend fun downloadDestination(path: String): String = withContext(Dispatchers.IO) {
-        synchronized(lock) { checkedFile(path, mutating = true).path }
-    }
+    fun downloadKey(path: String): String = synchronized(lock) { confinedPath(path, mutating = true).second.path }
+
+    fun downloadDestination(path: String, createParents: Boolean = false): CoreFileEntry =
+        synchronized(lock) { entry(path, mutating = true, createParents = createParents) }
 
     fun drain() = synchronized(lock) {}
+
+    override fun close() = synchronized(lock) {
+        closed = true
+        for (directory in roots.values) directory.close()
+        roots.clear()
+    }
 
     private suspend fun <T> operate(failure: () -> Exception, operation: () -> T): T =
         withContext(Dispatchers.IO) {
@@ -114,46 +142,44 @@ internal class HostFileSystemAdapter(
             }
         }
 
-    private fun checkedFile(path: String, mutating: Boolean = false): File {
+    private fun attributes(path: String): CoreFileAttributes? = try {
+        entry(path).use { it.attributes() }
+    } catch (_: FileNotFoundException) {
+        null
+    }
+
+    private fun confinedPath(path: String, mutating: Boolean): Pair<File, File> {
+        check(!closed)
         val components = path.split('/')
         require(path.startsWith('/') && '\u0000' !in path && ".." !in components)
         val input = File(components.filter { it.isNotEmpty() && it != "." }.joinToString("/", prefix = "/"))
-        val resolved = resolve(input)
-        require(roots.any { contains(it, resolved) })
-        require(!mutating || roots.none { contains(resolved, it) })
-        return resolved
+        val root = requireNotNull(roots.keys.filter { contains(it, input) }.maxByOrNull { it.path.length })
+        require(!mutating || roots.keys.none { contains(input, it) })
+        return root to input
     }
 
-    private fun resolve(file: File): File {
-        if (file.exists()) return file.canonicalFile
-        val parent = requireNotNull(file.parentFile)
-        val candidate = File(resolve(parent), file.name)
-        // An unresolved symlink is never a destination for a new file.
-        require(!files.isSymbolicLink(candidate))
-        return candidate
+    private fun entry(path: String, mutating: Boolean = false, createParents: Boolean = false): CoreFileEntry {
+        val (root, input) = confinedPath(path, mutating)
+        val relative = input.path.removePrefix(root.path).split('/').filter { it.isNotEmpty() }
+        var directory = files.openDirectory(File(roots.getValue(root).path, "."))
+        try {
+            for (name in relative.dropLast(1)) {
+                val child = File(directory.path, name)
+                if (createParents && files.attributes(child) == null) files.mkdir(child)
+                val opened = files.openDirectory(child)
+                directory.close()
+                directory = opened
+            }
+            val entry = CoreFileEntry(directory, relative.lastOrNull() ?: ".", files)
+            entry.attributes()
+            return entry
+        } catch (error: Throwable) {
+            directory.close()
+            throw error
+        }
     }
 
     private fun contains(root: File, file: File) = root == file || file.path.startsWith(root.path + "/")
-
-    private fun deleteEntry(file: File, recursive: Boolean) {
-        val symlink = files.isSymbolicLink(file)
-        if (!symlink && !file.exists()) return
-        if (recursive && !symlink && file.isDirectory) {
-            checkNotNull(file.listFiles()).forEach { child -> deleteEntry(child, recursive = true) }
-        }
-        check(file.delete())
-    }
-
-    private fun stageCopy(from: File, to: File, publish: (File) -> Unit) {
-        require(from.isFile)
-        val staged = File.createTempFile("aonsoku-", ".partial", requireNotNull(to.parentFile))
-        try {
-            from.copyTo(staged, overwrite = true)
-            publish(staged)
-        } finally {
-            staged.delete()
-        }
-    }
 
     companion object {
         fun production(context: Context): HostFileSystemAdapter {
@@ -167,43 +193,76 @@ internal class HostFileSystemAdapter(
     }
 }
 
+internal data class CoreFileAttributes(
+    val directory: Boolean,
+    val regular: Boolean,
+    val symlink: Boolean,
+    val modifiedAtMs: Long,
+    val size: Long,
+    val identity: Any,
+)
+
+internal interface CoreDirectory : Closeable {
+    val path: File
+    val identity: Any
+}
+
 internal interface CoreFiles {
-    fun isSymbolicLink(file: File): Boolean
+    fun attributes(file: File): CoreFileAttributes?
+    fun openRoot(file: File): CoreDirectory
+    fun openDirectory(file: File): CoreDirectory
+    fun mkdir(file: File)
+    fun read(file: File): InputStream
+    fun create(file: File): OutputStream
     fun atomicReplace(from: File, to: File): Boolean
     fun publishNew(from: File, to: File)
+    fun unlink(file: File, directory: Boolean)
 }
 
-private object JvmCoreFiles : CoreFiles {
-    override fun isSymbolicLink(file: File) = Files.isSymbolicLink(file.toPath())
+internal class CoreFileEntry(
+    private val parent: CoreDirectory, private val name: String, private val files: CoreFiles,
+) : Closeable by parent {
+    val file: File get() = File(parent.path, name)
+    val directoryIdentity: Any get() = parent.identity
 
-    override fun atomicReplace(from: File, to: File): Boolean = try {
-        Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
-        true
-    } catch (_: AtomicMoveNotSupportedException) {
-        false
+    fun attributes(rejectSymlink: Boolean = true): CoreFileAttributes? =
+        files.attributes(file).also { require(!rejectSymlink || it?.symlink != true) }
+
+    fun stageAndPublish(
+        replacing: Boolean,
+        write: (OutputStream) -> Unit,
+        publish: (() -> Unit) -> Unit = { it() },
+    ) {
+        val name = ".${UUID.randomUUID()}.partial"
+        val output = files.create(File(parent.path, name))
+        try {
+            output.use(write)
+            publish {
+                attributes()
+                val staging = File(parent.path, name)
+                if (replacing) check(files.atomicReplace(staging, file))
+                else files.publishNew(staging, file)
+            }
+        } finally {
+            files.unlink(File(parent.path, name), directory = false)
+        }
     }
 
-    override fun publishNew(from: File, to: File) {
-        Files.createLink(to.toPath(), from.toPath())
-    }
-}
-
-// android.system.Os provides the same operations on API 24 and 25.
-private object AndroidCoreFiles : CoreFiles {
-    override fun isSymbolicLink(file: File): Boolean = try {
-        OsConstants.S_ISLNK(Os.lstat(file.path).st_mode)
-    } catch (error: ErrnoException) {
-        if (error.errno != OsConstants.ENOENT) throw error
-        false
+    fun copyTo(to: CoreFileEntry, replacing: Boolean) {
+        require(attributes()?.regular == true)
+        files.read(file).use { input -> to.stageAndPublish(replacing, { input.copyTo(it) }) }
     }
 
-    override fun atomicReplace(from: File, to: File): Boolean = try {
-        Os.rename(from.path, to.path)
-        true
-    } catch (error: ErrnoException) {
-        if (error.errno != OsConstants.EXDEV) throw error
-        false
+    fun remove(recursive: Boolean = false, rejectSymlink: Boolean = true) {
+        val attributes = attributes(rejectSymlink) ?: return
+        if (recursive && attributes.directory) {
+            files.openDirectory(file).use { directory ->
+                // Children borrow the open handle. Symlinks are unlinked without following them.
+                for (child in checkNotNull(directory.path.list())) {
+                    CoreFileEntry(directory, child, files).remove(recursive = true, rejectSymlink = false)
+                }
+            }
+        }
+        files.unlink(file, attributes.directory)
     }
-
-    override fun publishNew(from: File, to: File) = Os.link(from.path, to.path)
 }

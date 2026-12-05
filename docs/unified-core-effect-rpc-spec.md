@@ -360,11 +360,21 @@ the Swift and Android SDKs.
 
 The `AppServices` factories are opt-in. Each runtime owns its player executor,
 and callers can supply an executor when transferring playback ownership.
-Transfer paths are resolved against core-owned roots. A completed download
-is published at its destination before Offline exposes the cached file. Apple
-uses AVPlayer, SystemMedia, and native lifecycle observation. Android uses
-ExoPlayer, MediaSession, and connectivity, activity and audio callbacks. The
-existing SwiftUI and Compose entry points continue to use their native services.
+Filesystem calls and download publication are anchored to opened core-owned
+directories. Apple uses descriptor-relative syscalls. Android API 24+ uses
+`android.system.Os` with paths based on live directory descriptors. Both
+hosts reject symlinks during traversal and validate media responses before
+publishing downloads. `Host.cancelDownload` returns once the transfer and
+its staging writes have stopped. The completion event supplies the verified
+MIME type.
+
+The bridges await `Session.shutdown` with reverse host RPCs open, then drain
+host work and release the owned runtime. Audio item events carry their load
+generation and failures carry a typed kind. Apple uses the Tailscale streaming
+resource loader for routed AVPlayer items and shares the command center with
+legacy playback. Android reports permanent focus loss separately from a
+transient interruption, so the next explicit Play can request focus again.
+The SwiftUI and Compose entry points continue to use their native services.
 
 Web and Electron share pure playback helpers through
 `@aonsoku/core/playback-shared`. Electron uses the shared gain clamp, scrobble
@@ -389,11 +399,12 @@ test -f .git && git diff --check
 ```
 
 The macOS integration exercises the packaged QuickJS runtime with a loopback
-HTTP download, filesystem containment, cached playback, ReplayGain, clock
-anchors and media commands. Android JVM tests exercise the generated dispatcher
-with injected backends and verify reverse stream cancellation. Device audio,
-OS media controls and Android JNI runtime behavior remain device verification
-items.
+HTTP download, replaced-directory and symlink rejection, download cancellation,
+cached playback, stale event rejection, Tailscale item construction, and
+shutdown finalizers. Android JVM tests exercise the generated dispatcher with
+injected backends, focus recovery, response validation, cancel-and-drain, and
+reverse RPCs during shutdown. Device audio, OS media controls, and Android
+JNI execution still require device verification.
 
 ---
 
