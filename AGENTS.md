@@ -67,6 +67,16 @@ pnpm exec vitest run electron/main/native/audio/queue-engine.test.ts
 pnpm exec tsc -p tsconfig.node.json --noEmit
 pnpm exec vitest run packages/core/src packages/rpc-codegen/src/codegen.test.ts
 (cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|PlatformBoundaryTests') # macOS host with real QuickJS and loopback downloads
+# Physical iOS unified core tests. The separate test host signs the XCTest bundles.
+bash scripts/prepare-ios-device-tests.sh
+xcodebuild test -project ios/AonsokuCoreDeviceTests.xcodeproj -scheme AonsokuCoreDeviceTests \
+  -destination "platform=iOS,id=${IOS_DEVICE_UDID:?Set IOS_DEVICE_UDID to the physical device UDID}" \
+  -derivedDataPath "$PWD/.build/ios-device-tests/DerivedData" \
+  -clonedSourcePackagesDirPath "$PWD/.build/ios-device-tests/SourcePackages" \
+  -allowProvisioningUpdates -skipMacroValidation -parallel-testing-enabled NO \
+  -only-testing:EffectRpcSDKTests/Phase0HarnessTests -only-testing:EffectRpcSDKTests/Phase1CoreTests \
+  -only-testing:AonsokuKitTests/CoreBridgeTests -only-testing:AonsokuKitTests/PlatformBoundaryTests \
+  DEVELOPMENT_TEAM=ZW372988NV
 (cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
   ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest --tests '*CoreBridgeTest*')
 
@@ -182,6 +192,11 @@ to a dedicated worker. The Kotlin `EffectRpcSdk` uses only
 `packages/rpc-codegen` generates the typed clients, host dispatchers, and
 contract vectors from the contracts. Phase 0 bindings live in the
 `native/sdk-swift` and `native/sdk-kotlin` test targets.
+`ios/AonsokuCoreDeviceTests.xcodeproj` runs the Swift SDK and AonsokuKit tests
+in a signed, isolated iOS app. `scripts/prepare-ios-device-tests.sh` builds the
+Phase 0 JS fixtures and copies the source inputs for `PlatformBoundaryTests`
+into the test resources. On macOS, the tests generate the JS fixtures and
+scan the source tree directly.
 
 The production QuickJS entry in `packages/core` serves Queue, Lyrics, Session,
 Subsonic, Library, Sync, Coordination, Offline, and Playback over the same
@@ -243,8 +258,11 @@ The opt-in native bridges mount `HostFileSystem`, `HostAudioPlayer`,
 destinations stay inside canonical core-owned roots. Both hosts validate
 canonical Int64 strings for file sizes, timestamps, free space, and playback
 clock anchors. Apple uses an AVPlayer executor, SystemMedia, and application,
-power, network and audio-session observations. Apple pins the filesystem roots
-and publishes validated downloads relative to open directory descriptors.
+power, network and audio-session observations. Apple opens each canonical
+filesystem root directly and verifies the descriptor path. It publishes
+validated downloads relative to open directory descriptors. GRDB pool readers
+refresh SQLite's schema cache before preparing core SQL queries so they can
+see committed migrations.
 Its AVPlayer uses the shared Tailscale resource loader for routed streams.
 The core and legacy player share one Now Playing command coordinator.
 Android uses ExoPlayer, MediaSession, and application, connectivity, audio route

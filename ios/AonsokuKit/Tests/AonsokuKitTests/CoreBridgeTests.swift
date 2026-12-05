@@ -7,6 +7,22 @@ import Network
 import XCTest
 
 final class CoreBridgeTests: XCTestCase {
+    #if os(iOS) && !targetEnvironment(simulator)
+    func testCoreKeychainStorageRoundTrip() throws {
+        let storage = CoreKeychainStorage()
+        let key = "core-bridge-test.\(UUID().uuidString)"
+        addTeardownBlock { try storage.delete(key) }
+
+        XCTAssertNil(try storage.get(key))
+        try storage.set("音楽 🎵", for: key)
+        XCTAssertEqual(try storage.get(key), "音楽 🎵")
+        try storage.set("updated", for: key)
+        XCTAssertEqual(try storage.get(key), "updated")
+        try storage.delete(key)
+        XCTAssertNil(try storage.get(key))
+    }
+    #endif
+
     func testBundledSessionAndLibraryUseNativePorts() async throws {
         let writer = try DatabaseQueue()
         let storage = TestCoreSecureStorage()
@@ -119,6 +135,13 @@ final class CoreBridgeTests: XCTestCase {
         try await fs.delete(.init(path: copy))
         let missing = try await fs.stat(.init(path: copy))
         XCTAssertEqual(missing, .init(exists: false, isDirectory: false, modifiedAtMs: nil, sizeBytes: "0"))
+
+        let retained = root.appendingPathComponent("retained-cache").path
+        try FileManager.default.moveItem(atPath: paths.cacheDir, toPath: retained)
+        try FileManager.default.createSymbolicLink(atPath: paths.cacheDir, withDestinationPath: outsideDir.path)
+        try await fs.copyFile(.init(fromPath: downloaded, toPath: copy))
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: retained + "/copy.flac")), bytes)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: outsideDir.path + "/copy.flac"))
         XCTAssertEqual(try Data(contentsOf: outside), bytes)
     }
 
@@ -220,6 +243,11 @@ final class CoreBridgeTests: XCTestCase {
         let server = try CoreDownloadFixture(body: bytes)
         defer { server.stop() }
         let fs = try makeCoreFileSystem(root)
+        let paths = await fs.storagePaths()
+        let databasePath = paths.databaseDir + "/unified-core.sqlite"
+        var configuration = Configuration()
+        configuration.maximumReaderCount = 1
+        let writer = try DatabasePool(path: databasePath, configuration: configuration)
         let player = RecordingCorePlayer()
         let systemMedia = RecordingCoreMedia()
         let network = NetworkService(transport: { request, _ in
@@ -234,18 +262,29 @@ final class CoreBridgeTests: XCTestCase {
             return ObservationToken { continuation.finish() }
         }
         let host = NativeCoreHost(
-            writer: try DatabaseQueue(), secureStorage: TestCoreSecureStorage(), lyrics: TestCoreHost(),
+            writer: writer, secureStorage: TestCoreSecureStorage(), lyrics: TestCoreHost(),
             network: network, fileSystem: fs, audioPlayer: HostAudioPlayerAdapter(backend: player),
             systemMedia: HostSystemMediaAdapter(session: systemMedia), lifecycle: lifecycle
         )
         let bridge = try CoreRuntimeBridge(host: host)
         defer { withExtendedLifetime(bridge) {} }
         let client = bridge.client
-        _ = try await client.session.signIn(.init(
+        let signedIn = try await client.session.signIn(.init(
             password: "fixture", primaryServerUrl: server.url, username: "listener"
         ))
+        guard case .signedIn(let session) = signedIn else { return XCTFail("Expected a signed-in account") }
+        XCTAssertEqual(session.account.username, "listener")
 
         let songID = "phase3-fixture"
+        _ = try await client.library.querySongs(.init())
+        _ = try await host.sqlExecute(.init(
+            params: [.text(value: songID), .text(value: "Cached fixture"), .int(value: "50")],
+            sql: "INSERT INTO songs(id, title, duration) VALUES (?, ?, ?)"
+        ))
+        let songs = try await client.library.querySongs(.init(search: "Cached fixture"))
+        XCTAssertEqual(songs.map(\.id), [songID])
+        XCTAssertEqual(songs.map(\.duration), [50])
+
         _ = try await client.offline.enqueue(.init(
             format: "flac", maxBitRate: nil, mimeType: "audio/flac", priority: .rpcExplicit, songId: songID
         ))
@@ -257,11 +296,26 @@ final class CoreBridgeTests: XCTestCase {
         XCTAssertEqual(download.status, .completed, "Download error: \(String(describing: download.errorKind))")
         let result = try await client.offline.getCachedSong(.init(songId: songID))
         let cached = try XCTUnwrap(result)
-        let paths = await fs.storagePaths()
         XCTAssertTrue(cached.localPath.hasPrefix(paths.downloadsDir + "/"))
         XCTAssertEqual(cached.sizeBytes, String(bytes.count))
         XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: cached.localPath)), bytes)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: paths.tempDir), [])
+
+        // Leave a pending row in the old outbox schema and warm the pool reader before playback migrates it.
+        _ = try await host.sqlTransaction(.init(statements: [
+            .init(params: [], sql: """
+                CREATE TABLE playback_scrobble_queue (
+                    primaryServerUrl TEXT NOT NULL, username TEXT NOT NULL, episodeId TEXT NOT NULL,
+                    songId TEXT NOT NULL, startedAtMs INTEGER NOT NULL,
+                    PRIMARY KEY (primaryServerUrl, username, episodeId)
+                )
+                """),
+            .init(params: [.text(value: server.url), .text(value: songID)], sql: """
+                INSERT INTO playback_scrobble_queue VALUES (?, 'listener', 'legacy-episode', ?, 1700000000000)
+                """),
+        ]))
+        let legacy = try await host.sqlQuery(.init(params: [], sql: "SELECT episodeId FROM playback_scrobble_queue"))
+        XCTAssertEqual(legacy.rows, [[.text(value: "legacy-episode")]])
 
         let song = QueueSong(
             album: "Fixture album", artist: "Fixture artist", duration: 50, id: songID,
@@ -323,14 +377,21 @@ final class CoreBridgeTests: XCTestCase {
             XCTAssertEqual(error, .offlineError(kind: .storage))
         }
         try await bridge.shutdown()
+        let outbox = try await host.sqlQuery(.init(params: [], sql: """
+            SELECT outcome, attempts FROM playback_scrobble_queue WHERE episodeId = 'legacy-episode'
+            """))
+        XCTAssertEqual(outbox.rows, [[.text(value: "acknowledged"), .int(value: "1")]])
         XCTAssertNil(systemMedia.handler)
         XCTAssertNil(systemMedia.info)
         let stops = await player.stops
         XCTAssertGreaterThan(stops, 0)
-        let saved = try await host.sqlQuery(.init(params: [], sql: "SELECT recordJson FROM playback_persisted_state"))
-        XCTAssertEqual(saved.rows.count, 1)
-        let session = try await host.secureGet(.init(key: "session.state.v1"))
-        XCTAssertNotNil(session)
+        let reader = try DatabaseQueue(path: databasePath)
+        let recordCount = try await reader.read { db in
+            try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM playback_persisted_state")
+        }
+        XCTAssertEqual(recordCount, 1)
+        let savedSession = try await host.secureGet(.init(key: "session.state.v1"))
+        XCTAssertNotNil(savedSession)
         try await bridge.shutdown()
         let reopened = try CoreRuntimeBridge(host: host)
         guard case .signedIn = try await reopened.client.session.getState() else {

@@ -136,7 +136,7 @@ final class Phase1CoreTests: XCTestCase {
 
 
     func testGoldenContractVectors() throws {
-        let url = try XCTUnwrap(Bundle.module.url(forResource: "core-contract-vectors", withExtension: "json"))
+        let url = try XCTUnwrap(sdkTestResources.url(forResource: "core-contract-vectors", withExtension: "json"))
         let vectors = try JSONDecoder().decode(ContractVectors.self, from: Data(contentsOf: url))
         XCTAssertEqual(vectors.version, 1)
         XCTAssertEqual(vectors.core.channel, 0)

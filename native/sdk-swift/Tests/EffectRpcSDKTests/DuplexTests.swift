@@ -196,10 +196,17 @@ private func registerWait(on server: HostRpcServer) -> AsyncStream<String> {
 }
 
 func makeBundle(entry: String) throws -> String {
+    #if os(iOS)
+    let name = URL(fileURLWithPath: entry).deletingPathExtension().lastPathComponent
+    let url = try XCTUnwrap(sdkTestResources.url(
+        forResource: name, withExtension: "bundle.js", subdirectory: "DeviceFixtures"
+    ), "Run scripts/prepare-ios-device-tests.sh before building the iOS tests")
+    return try String(contentsOf: url, encoding: .utf8)
+    #else
     let suite = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
     let root = (0..<4).reduce(suite) { url, _ in url.deletingLastPathComponent() }
     let directory = root.appendingPathComponent("native/sdk-swift/.build/\(UUID().uuidString)")
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let bundle = directory.appendingPathComponent("fixture.bundle.js")
     let process = Process()
@@ -213,6 +220,15 @@ func makeBundle(entry: String) throws -> String {
     process.waitUntilExit()
     guard process.terminationStatus == 0 else { throw TestError.bundleFailed(process.terminationStatus) }
     return try String(contentsOf: bundle, encoding: .utf8)
+    #endif
+}
+
+var sdkTestResources: Bundle {
+    #if SWIFT_PACKAGE
+    Bundle.module
+    #else
+    Bundle(for: DuplexTests.self)
+    #endif
 }
 
 final class FrameLog: @unchecked Sendable {

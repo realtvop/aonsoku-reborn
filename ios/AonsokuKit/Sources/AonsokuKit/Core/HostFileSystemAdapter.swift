@@ -19,9 +19,16 @@ public actor HostFileSystemAdapter: HostFileSystemService {
             defer { free(canonical) }
             let path = String(cString: canonical)
             guard path != "/" else { throw CoreHostFailure(.other) }
-            var descriptor = try CoreFileDescriptor(open("/", CoreFileDescriptor.directoryFlags))
-            for component in path.split(separator: "/") {
-                descriptor = try descriptor.openDirectory(String(component))
+            // The app sandbox permits opening its root directly, but can deny opening its ancestors.
+            let descriptor = try CoreFileDescriptor(open(path, CoreFileDescriptor.directoryFlags))
+            // Check the opened path in case an ancestor changed after realpath resolved it.
+            var openedPath = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+            let result = openedPath.withUnsafeMutableBufferPointer { buffer in
+                fcntl(descriptor.fd, F_GETPATH, buffer.baseAddress!)
+            }
+            guard result == 0 else { throw CoreFileDescriptor.failure() }
+            guard openedPath.withUnsafeBufferPointer({ strcmp($0.baseAddress!, canonical) == 0 }) else {
+                throw CoreHostFailure(.other)
             }
             return Root(path: path, directory: descriptor)
         }
