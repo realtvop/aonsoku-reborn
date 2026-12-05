@@ -44,7 +44,7 @@ pnpm run test             # Cypress component tests
 pnpm --filter @aonsoku/core-protocol exec tsc --noEmit
 pnpm --filter @aonsoku/rpc-codegen exec tsc --noEmit
 pnpm exec vitest run packages/rpc-codegen/src/codegen.test.ts
-node packages/rpc-codegen/src/cli.ts --contract <ts-file> --swift-out <dir> \
+node --experimental-transform-types packages/rpc-codegen/src/cli.ts --contract <ts-file> --swift-out <dir> \
   --kotlin-out <dir> --vectors-out <file> # Node 22.18+
 pnpm exec vitest run packages/core-protocol/src/duplex-protocol.test.ts
 pnpm exec vitest run packages/core/src/host/phase3-host-ports.test.ts
@@ -54,7 +54,7 @@ pnpm exec node packages/core-protocol/scripts/build-bundle.mjs [entry.ts] [outpu
 pnpm --filter @aonsoku/core exec tsc --noEmit
 pnpm --filter @aonsoku/core build:phase0 # Writes the Phase 0 ESM bundle and source map to packages/core/dist
 pnpm --filter @aonsoku/core build:core # Builds the production QuickJS bundle and syncs the native resources
-node packages/rpc-codegen/src/cli.ts --contract packages/core/src/contract.ts \
+node --experimental-transform-types packages/rpc-codegen/src/cli.ts --contract packages/core/src/contract.ts \
   --group-by-prefix --kotlin-package github.realtvop.aonsoku.sdk.generated \
   --swift-out native/sdk-swift/Sources/AonsokuCoreGenerated \
   --kotlin-out native/sdk-kotlin/src/main/java/github/realtvop/aonsoku/sdk/generated \
@@ -66,7 +66,7 @@ cp native/sdk-swift/Tests/EffectRpcSDKTests/Fixtures/core-contract-vectors.json 
 pnpm exec vitest run electron/main/native/audio/queue-engine.test.ts
 pnpm exec tsc -p tsconfig.node.json --noEmit
 pnpm exec vitest run packages/core/src packages/rpc-codegen/src/codegen.test.ts
-(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|PlatformBoundaryTests') # macOS host with CTailscale XCFramework prepared
+(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|PlatformBoundaryTests') # macOS host with real QuickJS and loopback downloads
 (cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
   ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest --tests '*CoreBridgeTest*')
 
@@ -195,24 +195,20 @@ The SwiftPM `AonsokuCoreGenerated` library exposes that resource as
 Android's generated bindings live in `github.realtvop.aonsoku.sdk.generated`
 and use the domain-agnostic SDK at `github.realtvop.aonsoku.sdk.rpc`. Its
 `src/main/assets/aonsoku-core.bundle.js` ships as a library asset in `:sdk-kotlin`.
-AonsokuKit links the generated Swift clients and QuickJS host from
-`native/sdk-swift`. Android's `:core` depends on `:sdk-kotlin`. Both
-`AppServices` expose an opt-in `CoreRuntimeBridge` factory with generated
-Queue and Lyrics clients and injectable reverse HTTP and lyrics storage
-handlers. Apple callers can create the production host with
-`AppServices.makeCoreBridge(lyrics:)`, which provides NetworkService HTTP,
-URLSession downloads and WebSockets, Keychain storage, and a core-owned GRDB
-database. The supplied lyrics storage resolves its own account scope.
-Android callers can use `AppServices.makeCoreBridge(context, hostLyrics)` for
-OkHttp HTTP, downloads and WebSockets, Android Keystore-backed storage, and
-a core-owned SupportSQLite database. Android's bridge can also attach to a
-caller-owned frame transport. Both production factories open their own
-`unified-core.sqlite` and hold an exclusive runtime lease until the native
-storage work ends. Android opens the production bridge in the app process,
-where the credential preferences stay current. The native ports cap buffered
-HTTP bodies and SQL replies and terminate pending native RPCs on frame delivery
-failure. An integration that supplies an existing Room or GRDB
-database must establish its owner before admitting a session.
+Both resource copies contain the same bytes. The native vector tests cover both
+channels, including all nine core groups, the eight platform host ports and
+lyrics storage.
+
+AonsokuKit and Android `:core` expose opt-in `CoreRuntimeBridge` factories
+through `AppServices`. The production Apple host provides NetworkService HTTP,
+URLSession downloads and WebSockets, Keychain, and GRDB. Android provides
+OkHttp, Android Keystore and SupportSQLite, and can attach to a caller-owned
+frame transport. Both hosts open a core-owned `unified-core.sqlite` and acquire
+an exclusive runtime lease. Android opens its bridge in the app process,
+where credential preferences stay current. The caller supplies account-scoped
+lyrics storage. The native ports cap buffered HTTP bodies and SQL replies and
+terminate pending RPCs on frame delivery failure. A host that opens an existing
+Room or GRDB library must establish its owner before admitting a session.
 
 The Phase 1 queue slice in `packages/core/src/queue` owns context and manual
 queues, shuffle and repeat, replacement confirmation, and handoff snapshots.
@@ -240,12 +236,16 @@ connection commands, secure storage, and parameterized SQL with atomic
 transactions. The Phase 1 lyrics bridge shares the HTTP request and response
 schemas and retains its native `LyricsError` wire contract.
 
-The Phase 3 native host contract adds `HostFileSystem`, `HostAudioPlayer`,
-`HostSystemMedia`, and `HostLifecycle` on channel 1. The core bridge validates
-canonical Int64 decimal strings for filesystem sizes and modification times,
-free space, and monotonic playback clock anchors. Player events, system media
-commands, and lifecycle notifications use interruptible streams. Phase 3.1
-defines the contracts and core bridge ahead of the native implementations.
+The opt-in native bridges mount `HostFileSystem`, `HostAudioPlayer`,
+`HostSystemMedia`, and `HostLifecycle` on channel 1. Filesystem and download
+destinations stay inside canonical core-owned roots. Both hosts validate
+canonical Int64 strings for file sizes, timestamps, free space, and playback
+clock anchors. Apple uses an AVPlayer executor, SystemMedia, and application,
+power, network and audio-session observations. Android uses ExoPlayer,
+MediaSession, and application, connectivity, audio route and focus callbacks.
+Callers can inject a player backend. RPC cancellation releases the event and
+command subscriptions. Existing SwiftUI and Compose entry points use their
+native playback and download services.
 
 The Phase 3 offline domain in `packages/core/src/offline` persists cache metadata,
 the download queue, and policy by primary server and username. The first Offline
@@ -255,9 +255,8 @@ run in that priority order. Preemption and network changes cancel staging work a
 eligible. Sign-out closes the scheduler and its state streams. An account switch
 with erase also deletes the previous owner's offline files and rows. The cache
 quota includes all completed files and evicts only unpinned files in access
-order. The Offline RPCs return file paths and metadata. The native playback
-pipelines continue to use their existing download managers pending the Phase 3
-host implementations and playback integration.
+order. The Offline RPCs return file paths and metadata. The opt-in bridge uses
+native streamed downloads and atomic file publication for this queue.
 
 The Phase 3 playback domain in `packages/core/src/playback` shares QueueService
 with the Queue RPCs. Playback resolves cached audio through OfflineService and
@@ -269,7 +268,10 @@ native clock anchors, and exports Coordination handoff snapshots. Playback
 records and pending scrobbles live in account-scoped SQLite tables and are
 erased with the owner's data. Restoring a record resolves its source again and
 loads it paused. The playback records omit signed URLs and platform-private
-song data. The Apple and Android apps still use their native playback engines.
+song data. `@aonsoku/core/playback-shared` supplies pure ReplayGain math to the
+Web renderer and shared gain, scrobble tracking and threshold rules, and
+playback time sanitization to Electron's native audio service. Electron
+restores its existing persisted queue and renderer song snapshots.
 
 The Phase 2 session contract serves Session and Subsonic RPCs on channel 0.
 Session restoration is retried on account operations when secure storage is

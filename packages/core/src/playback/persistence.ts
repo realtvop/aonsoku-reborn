@@ -5,6 +5,7 @@ import { currentSongOf } from "../queue/queue-engine.ts";
 import type { AccountScope } from "../session/account.ts";
 import { migratePlaybackSchema } from "./migrations.ts";
 import { isPlaybackTimestamp, PlaybackError, PlaybackPersistRecord } from "./models.ts";
+import { sanitizePlaybackSeconds } from "./timing.ts";
 
 export const playbackAccountKey = "primaryServerUrl = ? AND username = ?";
 
@@ -17,7 +18,7 @@ export function playbackSong(song: QueueSong): QueueSong {
   const { id, title, artist, artistId, album, albumId, duration, coverArtId, replayGain } = song;
   return {
     id, title, artist, artistId, album, albumId, coverArtId, streamUrl: "",
-    duration: Number.isFinite(duration) ? Math.max(0, duration) : 0,
+    duration: sanitizePlaybackSeconds(duration),
     replayGain: replayGain && {
       trackGain: finiteTag(replayGain.trackGain),
       trackPeak: finiteTag(replayGain.trackPeak),

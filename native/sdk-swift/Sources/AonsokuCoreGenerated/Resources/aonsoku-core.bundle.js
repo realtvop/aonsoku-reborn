@@ -48339,6 +48339,37 @@ var migratePlaybackSchema = Effect_exports.gen(function* () {
   ]);
 });
 
+// src/playback/timing.ts
+function sanitizePlaybackSeconds(seconds2) {
+  return Number.isFinite(seconds2) ? Math.max(0, seconds2) : 0;
+}
+var PlaybackTimeTracker = class {
+  constructor(elapsed, carried = 0) {
+    this.elapsed = elapsed;
+    this.#played = Math.max(0, carried);
+  }
+  #startedAt = null;
+  #played;
+  get isPlaying() {
+    return this.#startedAt !== null;
+  }
+  setPlaying(playing, now2) {
+    if (playing) {
+      this.#startedAt ??= now2;
+    } else {
+      this.#played = this.total(now2);
+      this.#startedAt = null;
+    }
+  }
+  total(now2) {
+    return this.#startedAt === null ? this.#played : this.#played + Math.max(0, this.elapsed(this.#startedAt, now2));
+  }
+};
+function meetsScrobbleThreshold(playedSeconds, durationSeconds, { allowUnknownDuration = true } = {}) {
+  const threshold = durationSeconds > 0 ? Math.min(durationSeconds / 2, 240) : allowUnknownDuration ? 240 : 0;
+  return threshold > 0 && playedSeconds >= threshold;
+}
+
 // src/playback/persistence.ts
 var playbackAccountKey = "primaryServerUrl = ? AND username = ?";
 function playbackStorage(effect2) {
@@ -48355,7 +48386,7 @@ function playbackSong(song3) {
     albumId,
     coverArtId,
     streamUrl: "",
-    duration: Number.isFinite(duration2) ? Math.max(0, duration2) : 0,
+    duration: sanitizePlaybackSeconds(duration2),
     replayGain: replayGain && {
       trackGain: finiteTag(replayGain.trackGain),
       trackPeak: finiteTag(replayGain.trackPeak),
@@ -48495,6 +48526,9 @@ function handoffEpisode(snapshot2, nowMs) {
 }
 
 // src/playback/replay-gain.ts
+function calculateReplayGainMultiplier({ gain, peak, preAmp }) {
+  return Math.min(10 ** ((gain + preAmp) / 20), 1 / peak);
+}
 var defaultReplayGain = {
   mode: "off",
   preAmpDb: 0,
@@ -48521,8 +48555,11 @@ function calculateReplayGain(settings, metadata2) {
     finite2(settings.defaultGainDb, defaultReplayGain.defaultGainDb)
   );
   const peak = finite2(album2 ? metadata2?.albumPeak : metadata2?.trackPeak, 1);
-  const baseGain = 10 ** ((gain + finite2(settings.preAmpDb, 0)) / 20);
-  return clampLinearGain(peak > 0 ? Math.min(baseGain, 1 / peak) : baseGain);
+  return clampLinearGain(calculateReplayGainMultiplier({
+    gain,
+    peak: peak > 0 ? peak : 0,
+    preAmp: finite2(settings.preAmpDb, 0)
+  }));
 }
 
 // src/playback/scrobble.ts
@@ -48539,36 +48576,29 @@ var PlaybackEpisode = class {
   constructor(songId, record3) {
     this.songId = songId;
     this.record = record3;
-    this.playedSeconds = Math.max(0, record3.accumulatedPlaySeconds);
+    this.time = new PlaybackTimeTracker(
+      (start, now2) => Number(now2 - start) / 1e9,
+      record3.accumulatedPlaySeconds
+    );
     this.nowPlayingSent = record3.nowPlayingSent;
     this.scrobbleSent = record3.scrobbleSent;
   }
-  segmentStart = null;
-  playedSeconds;
+  time;
   nowPlayingSent;
   scrobbleSent;
   get id() {
     return this.record.id;
   }
   setPlaying(playing, now2) {
-    if (playing) {
-      this.segmentStart ??= now2;
-    } else {
-      this.playedSeconds = this.total(now2);
-      this.segmentStart = null;
-    }
+    this.time.setPlaying(playing, now2);
   }
   snapshot(now2) {
     return {
       ...this.record,
-      accumulatedPlaySeconds: this.total(now2),
+      accumulatedPlaySeconds: this.time.total(now2),
       nowPlayingSent: this.nowPlayingSent,
       scrobbleSent: this.scrobbleSent
     };
-  }
-  total(now2) {
-    const elapsed = this.segmentStart === null ? 0 : Number(now2 - this.segmentStart) / 1e9;
-    return this.playedSeconds + Math.max(0, elapsed);
   }
 };
 function makeScrobbleQueue(sql, owner, subsonic) {
@@ -48599,8 +48629,7 @@ function makeScrobbleQueue(sql, owner, subsonic) {
         const now2 = yield* Clock_exports.monotonicTimeNanos;
         episode.setPlaying(false, now2);
         const record3 = episode.snapshot(now2);
-        const threshold = durationSec > 0 ? Math.min(durationSec * 0.5, 240) : 240;
-        if (!record3.scrobbleSent && record3.accumulatedPlaySeconds >= threshold) {
+        if (!record3.scrobbleSent && meetsScrobbleThreshold(record3.accumulatedPlaySeconds, durationSec)) {
           pendingWrites.set(record3.id, {
             episodeId: record3.id,
             songId: episode.songId,

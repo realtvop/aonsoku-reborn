@@ -4,6 +4,7 @@ import type { AccountScope } from "../session/account.ts";
 import type { SubsonicService } from "../subsonic/subsonic-service.ts";
 import { isPlaybackTimestamp, type PlaybackEpisodeRecord, PlaybackError } from "./models.ts";
 import { playbackAccountKey, playbackStorage } from "./persistence.ts";
+import { meetsScrobbleThreshold, PlaybackTimeTracker } from "./timing.ts";
 
 const rowSchema = Schema.Struct({
   episodeId: Schema.String,
@@ -17,13 +18,15 @@ export function playbackId() {
 }
 
 export class PlaybackEpisode {
-  private segmentStart: bigint | null = null;
-  private playedSeconds: number;
+  private readonly time: PlaybackTimeTracker<bigint>;
   nowPlayingSent: boolean;
   scrobbleSent: boolean;
 
   constructor(readonly songId: string, private readonly record: PlaybackEpisodeRecord) {
-    this.playedSeconds = Math.max(0, record.accumulatedPlaySeconds);
+    this.time = new PlaybackTimeTracker(
+      (start, now) => Number(now - start) / 1e9,
+      record.accumulatedPlaySeconds,
+    );
     this.nowPlayingSent = record.nowPlayingSent;
     this.scrobbleSent = record.scrobbleSent;
   }
@@ -33,26 +36,16 @@ export class PlaybackEpisode {
   }
 
   setPlaying(playing: boolean, now: bigint) {
-    if (playing) {
-      this.segmentStart ??= now;
-    } else {
-      this.playedSeconds = this.total(now);
-      this.segmentStart = null;
-    }
+    this.time.setPlaying(playing, now);
   }
 
   snapshot(now: bigint): PlaybackEpisodeRecord {
     return {
       ...this.record,
-      accumulatedPlaySeconds: this.total(now),
+      accumulatedPlaySeconds: this.time.total(now),
       nowPlayingSent: this.nowPlayingSent,
       scrobbleSent: this.scrobbleSent,
     };
-  }
-
-  private total(now: bigint) {
-    const elapsed = this.segmentStart === null ? 0 : Number(now - this.segmentStart) / 1e9;
-    return this.playedSeconds + Math.max(0, elapsed);
   }
 }
 
@@ -85,8 +78,7 @@ export function makeScrobbleQueue(
         const now = yield* Clock.monotonicTimeNanos;
         episode.setPlaying(false, now);
         const record = episode.snapshot(now);
-        const threshold = durationSec > 0 ? Math.min(durationSec * 0.5, 240) : 240;
-        if (!record.scrobbleSent && record.accumulatedPlaySeconds >= threshold) {
+        if (!record.scrobbleSent && meetsScrobbleThreshold(record.accumulatedPlaySeconds, durationSec)) {
           pendingWrites.set(record.id, {
             episodeId: record.id, songId: episode.songId, startedAtMs: record.startedAtMs,
           });
