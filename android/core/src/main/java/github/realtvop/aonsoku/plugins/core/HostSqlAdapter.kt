@@ -163,6 +163,8 @@ internal class HostSqlAdapter(
         else -> error("Unknown SQLite value type")
     }
 
+    fun drain() = synchronized(lock) { Unit }
+
     override fun close() = synchronized(lock) {
         if (!closed) {
             closed = true

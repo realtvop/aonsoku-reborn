@@ -56,7 +56,15 @@ class EffectRpcClient(private val transport: RpcFrameTransport) : Closeable {
     private val lock = Any()
     private val pending = mutableMapOf<JsonPrimitive, Pending>()
     private var closed = false
+    private var transportError: RpcDefectException? = null
     private val unsubscribe = transport.onFrame(::receive)
+    private val unsubscribeFailure = transport.onFailure { error ->
+        synchronized(lock) {
+            val failure = RpcDefectException.protocol("RPC transport failed", error)
+            transportError = failure
+            fail(failure)
+        }
+    }
 
     suspend fun <P, S> callUnary(
         tag: String,
@@ -145,6 +153,7 @@ class EffectRpcClient(private val transport: RpcFrameTransport) : Closeable {
         val context = currentCoroutineContext()
         synchronized(lock) {
             context.ensureActive()
+            transportError?.let { throw it }
             check(!closed) { "RPC client is closed" }
             pending[request.id] = response
             send(request)
@@ -221,5 +230,6 @@ class EffectRpcClient(private val transport: RpcFrameTransport) : Closeable {
             fail(CancellationException("RPC client closed"), interrupt = true)
         }
         unsubscribe()
+        unsubscribeFailure()
     }
 }

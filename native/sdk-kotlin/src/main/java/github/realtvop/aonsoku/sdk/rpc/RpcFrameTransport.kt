@@ -6,4 +6,7 @@ interface RpcFrameTransport {
 
     /** Subscribes to peer frames and returns an unsubscribe function. */
     fun onFrame(handler: (String) -> Unit): () -> Unit
+
+    /** Reports terminal delivery failure, including for a late subscriber. */
+    fun onFailure(handler: (Throwable) -> Unit): () -> Unit = {}
 }

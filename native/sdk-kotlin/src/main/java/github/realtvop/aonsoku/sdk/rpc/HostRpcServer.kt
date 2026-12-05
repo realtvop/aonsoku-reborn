@@ -41,6 +41,7 @@ class HostRpcServer(
     private var ending = false
     private var closed = false
     private val unsubscribe = transport.onFrame(::receive)
+    private val unsubscribeFailure = transport.onFailure { stop() }
 
     fun <P, S> registerUnary(
         tag: String,
@@ -227,7 +228,7 @@ class HostRpcServer(
         }
     }
 
-    override fun close() {
+    private fun stop() {
         synchronized(lock) {
             if (closed) return
             closed = true
@@ -235,7 +236,12 @@ class HostRpcServer(
             handlers.clear()
         }
         scope.cancel()
+    }
+
+    override fun close() {
+        stop()
         unsubscribe()
+        unsubscribeFailure()
     }
 
     private fun <E : Throwable> domainEncoder(type: Class<E>, serializer: SerializationStrategy<E>): EncodeFailure =

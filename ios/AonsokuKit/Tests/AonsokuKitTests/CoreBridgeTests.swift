@@ -1,5 +1,5 @@
 import AonsokuCoreGenerated
-import AonsokuKit
+@testable import AonsokuKit
 import Foundation
 import GRDB
 import XCTest
@@ -39,10 +39,16 @@ final class CoreBridgeTests: XCTestCase {
 
         let saved = try await host.secureGet(.init(key: "session.state.v1"))
         XCTAssertNotNil(saved)
-        let restored = try CoreRuntimeBridge(host: host)
-        defer { withExtendedLifetime(restored) {} }
-        let restoredState = try await restored.client.session.getState()
-        XCTAssertEqual(restoredState, signedIn)
+        XCTAssertThrowsError(try CoreRuntimeBridge(host: host)) { error in
+            guard case CoreRuntimeBridgeError.runtimeAlreadyActive = error else {
+                return XCTFail("Expected a duplicate runtime error")
+            }
+        }
+        let isolated = try CoreRuntimeBridge(host: NativeCoreHost(
+            writer: DatabaseQueue(), secureStorage: TestCoreSecureStorage(), lyrics: TestCoreHost()
+        ))
+        let isolatedState = try await isolated.client.session.getState()
+        XCTAssertEqual(isolatedState, .signedOut)
 
         let initial = try await bridge.client.library.querySongs(.init())
         XCTAssertEqual(initial, [])
@@ -141,7 +147,34 @@ final class CoreBridgeTests: XCTestCase {
         ))
     }
 
-    func testPackagedCoreServesQueueAndLyricsWithInjectedHost() async throws {
+    func testCoreTailscaleRouteErrorsOnlyAllowSafeFallback() async throws {
+        let cases: [(TailscaleReadinessError, HostErrorKind)] = [
+            (.missingSubnetRoute("music.test"), .connection),
+            (.peerUnavailable("music.test"), .connection),
+            (.loginRequired, .other),
+            (.approvalRequired, .other),
+        ]
+        for (readiness, expected) in cases {
+            let network = NetworkService(prepareRoute: { _ in throw readiness }, direct: { _, _ in
+                XCTFail("The request must not dispatch on a readiness error")
+                throw CoreHostFailure(.network)
+            }, tailnet: { _, _ in
+                XCTFail("The request must not dispatch on a readiness error")
+                throw CoreHostFailure(.network)
+            })
+            do {
+                _ = try await HostHttpAdapter(network: network).httpRequest(.init(
+                    body: nil, headers: [:], idempotent: false, method: "GET",
+                    timeoutMs: 1_000, url: "https://music.test/rest/star.view"
+                ))
+                XCTFail("Expected the readiness error")
+            } catch let error as HostHttpRequestError {
+                XCTAssertEqual(error, .hostError(kind: expected))
+            }
+        }
+    }
+
+    func testPackagedCoreServesQueueAndLyricsWhileSecureStorageIsUnavailable() async throws {
         let host = TestCoreHost()
         let bridge = try AppServices.makeCoreBridge(host: host)
         defer { withExtendedLifetime(bridge) {} }

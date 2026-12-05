@@ -114,6 +114,9 @@ class CoreBridgeTest {
                     )
                     val transport = CorePeer()
                     CoreRuntimeBridge(transport, host, TestHost()).use { bridge ->
+                        assertThrows(IllegalStateException::class.java) {
+                            CoreRuntimeBridge(CorePeer(), host, TestHost())
+                        }
                         val session = async { bridge.client.session.getState() }
                         val request = transport.next(channel = 0, type = "Request")
                         assertEquals("Session.getState", request.getString("tag"))
@@ -147,6 +150,20 @@ class CoreBridgeTest {
                         val error = failed.getJSONArray("cause").getJSONObject(0).getJSONObject("error")
                         assertEquals("HostError", error.getString("_tag"))
                         assertEquals("other", error.getString("kind"))
+
+                        val commitInsideBatch = JSONObject().put("statements", JSONArray().put(insert)
+                            .put(statement("/* ignore */ ; END")))
+                        assertEquals("Failure", transport.hostExit("Host.sqlTransaction", commitInsideBatch).getString("_tag"))
+
+                        for (integer in listOf(Long.MIN_VALUE, Long.MAX_VALUE)) {
+                            val exact = integer.toString()
+                            val param = JSONArray().put(JSONObject().put("_tag", "int").put("value", exact))
+                            val insertId = transport.hostExit("Host.sqlExecute", statement("INSERT INTO typed(id) VALUES (?)", param))
+                            assertEquals(exact, insertId.getJSONObject("value").getString("lastInsertRowId"))
+                            val read = transport.hostExit("Host.sqlQuery", statement("SELECT id FROM typed WHERE id = ?", param))
+                            assertEquals(exact, read.getJSONObject("value").getJSONArray("rows")
+                                .getJSONArray(0).getJSONObject(0).getString("value"))
+                        }
 
                         val query = statement("SELECT n,i,r,t,b FROM typed WHERE b = ?", JSONArray().put(values.getJSONObject(4)))
                         val result = transport.hostExit("Host.sqlQuery", query).getJSONObject("value")
@@ -186,6 +203,35 @@ class CoreBridgeTest {
                         assertArrayEquals(byteArrayOf(0, 1, -2, -1), incoming.body.readByteArray())
                     }
                     host.close()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun writesReturnTheFirstResponseAndUpgradeRedirectsStayOnOrigin(): Unit = runBlocking {
+        withTimeout(5_000) {
+            MockWebServer().use { origin ->
+                MockWebServer().use { redirected ->
+                    val network = OkHttpClient()
+                    val adapter = HostHttpAdapter(network)
+                    val payload = HostHttpRequest(
+                        body = null, headers = emptyMap(), idempotent = false, method = "GET",
+                        timeoutMs = 1_000, url = origin.url("/rest/createPlaylist.view").toString(),
+                    )
+                    origin.enqueue(MockResponse().setResponseCode(503).addHeader("Retry-After", "0").setBody("busy"))
+                    val response = adapter.httpRequest(payload)
+                    assertEquals(503L, response.status)
+                    assertEquals("0", response.headers["retry-after"])
+                    assertEquals("busy", response.body)
+                    assertEquals(1, origin.requestCount)
+
+                    origin.enqueue(MockResponse().setResponseCode(302).addHeader("Location", redirected.url("/socket")))
+                    val result = HostWebSocketAdapter(network).events(
+                        HostWebSocketRequest(emptyMap(), origin.url("/realtime?ticket=test").toString()),
+                    ).first()
+                    assertTrue(result is HostWebSocketEvent.Error)
+                    assertEquals(0, redirected.requestCount)
                 }
             }
         }

@@ -3,6 +3,10 @@ import EffectRpcSDK
 import Foundation
 import QuickJSHost
 
+public enum CoreRuntimeBridgeError: Error {
+    case runtimeAlreadyActive
+}
+
 /// Owns a QuickJS runtime and both directions of its RPC connection.
 /// Keep the bridge alive for the lifetime of requests issued through its client.
 public final class CoreRuntimeBridge: Sendable {
@@ -10,13 +14,18 @@ public final class CoreRuntimeBridge: Sendable {
 
     public let client: CoreRpcClient
     private let hostServer: HostRpcServer
+    private let engine: QuickJSHost
 
     public convenience init(lyrics: any HostLyricsService) throws {
         try self.init(host: NativeCoreHost.production(lyrics: lyrics))
     }
 
     public init(host: (any HostServices)? = nil) throws {
-        let host = host ?? UnconfiguredCoreHost()
+        let host: any HostServices = if let native = host as? NativeCoreHost {
+            try native.claimingRuntime()
+        } else {
+            host ?? UnconfiguredCoreHost()
+        }
         let url = AonsokuCoreBundle.url
         let source = try String(contentsOf: url, encoding: .utf8)
         let engine = try QuickJSHost()
@@ -24,9 +33,12 @@ public final class CoreRuntimeBridge: Sendable {
         HostRpcDispatcher.register(on: server, host: host, hostLyrics: host)
         let client = CoreRpcClient(client: EffectRpcClient(transport: engine))
         try engine.evalModule(source, filename: url.lastPathComponent)
+        self.engine = engine
         self.hostServer = server
         self.client = client
     }
+
+    deinit { engine.invalidate() }
 }
 
 /// The opt-in bridge can run pure queue and lyrics parsing without platform ports.

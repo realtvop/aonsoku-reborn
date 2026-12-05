@@ -24,6 +24,8 @@ class QuickJSHost(
     private val lifecycle = Any()
     private val subscribers = mutableMapOf<Any, (String) -> Unit>()
     private var teardown: Future<*>? = null
+    private var transportError: QuickJSHostException? = null
+    private val failures = mutableMapOf<Any, (Throwable) -> Unit>()
 
     @Volatile
     private var workerThread: Thread? = null
@@ -66,7 +68,9 @@ class QuickJSHost(
 
     fun runGC() = post { nativeRunGC(handle) }
 
-    override fun sendFrame(utf8Json: String) = post { nativeSendFrame(handle, utf8Json) }
+    override fun sendFrame(utf8Json: String) = post {
+        if (!nativeSendFrame(handle, utf8Json)) frameDeliveryFailed()
+    }
 
     override fun onFrame(handler: (String) -> Unit): () -> Unit {
         val token = Any()
@@ -77,7 +81,30 @@ class QuickJSHost(
         return { synchronized(lifecycle) { subscribers.remove(token) } }
     }
 
+    override fun onFailure(handler: (Throwable) -> Unit): () -> Unit {
+        val token = Any()
+        val error = synchronized(lifecycle) {
+            if (transportError == null) failures[token] = handler
+            transportError
+        }
+        if (error != null) handler(error)
+        return { synchronized(lifecycle) { failures.remove(token) } }
+    }
+
+    @Suppress("unused") // Called by JNI if a JS frame cannot be copied.
+    private fun frameDeliveryFailed() = failTransport(QuickJSHostException("QuickJS frame delivery failed"))
+
+    private fun failTransport(error: QuickJSHostException) {
+        val listeners = synchronized(lifecycle) {
+            if (transportError != null) return
+            transportError = error
+            failures.values.toList().also { failures.clear() }
+        }
+        for (listener in listeners) listener(error)
+    }
+
     override fun close() {
+        failTransport(QuickJSHostException("QuickJS transport closed"))
         val completion = synchronized(lifecycle) {
             teardown ?: worker.submit {
                 timerScheduler.shutdownNow()
@@ -95,18 +122,23 @@ class QuickJSHost(
 
     private fun post(action: () -> Unit) {
         synchronized(lifecycle) {
-            if (teardown == null) worker.submit(action)
+            if (teardown == null && transportError == null) worker.submit {
+                if (synchronized(lifecycle) { transportError == null }) action()
+            }
         }
     }
 
     @Suppress("unused") // Called by JNI on the engine worker.
     private fun postFrameFromJs(frame: String) {
-        val handlers = synchronized(lifecycle) { subscribers.values.toList() }
+        val handlers = synchronized(lifecycle) {
+            if (transportError == null) subscribers.values.toList() else emptyList()
+        }
         for (handler in handlers) {
             try {
                 handler(frame)
             } catch (error: Exception) {
-                logFromJs(3, "QuickJS frame handler", error.toString())
+                frameDeliveryFailed()
+                throw error
             }
         }
     }
@@ -121,7 +153,7 @@ class QuickJSHost(
             post {
                 if (timers[key]?.generation === generation) {
                     timers.remove(key)
-                    nativeFireTimer(handle, id)
+                    if (!nativeFireTimer(handle, id)) frameDeliveryFailed()
                 }
             }
         }, deadline - System.nanoTime(), TimeUnit.NANOSECONDS)
@@ -151,8 +183,8 @@ class QuickJSHost(
     private external fun nativeDestroy(handle: Long)
     private external fun nativeRunGC(handle: Long)
     private external fun nativeEval(handle: Long, source: ByteArray, filename: ByteArray, module: Boolean): String?
-    private external fun nativeSendFrame(handle: Long, frame: String)
-    private external fun nativeFireTimer(handle: Long, id: Double)
+    private external fun nativeSendFrame(handle: Long, frame: String): Boolean
+    private external fun nativeFireTimer(handle: Long, id: Double): Boolean
 
     companion object {
         init {

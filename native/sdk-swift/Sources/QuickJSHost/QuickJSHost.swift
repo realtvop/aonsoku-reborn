@@ -105,6 +105,8 @@ public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
     private let log: LogHandler
     private let subscriberLock = NSLock()
     private var subscribers: [UUID: FrameHandler] = [:]
+    private var failures: [UUID: @Sendable (any Error) -> Void] = [:]
+    private var transportError: QuickJSHostError?
 
     private var runtime: OpaquePointer!
     private var context: OpaquePointer!
@@ -178,11 +180,13 @@ public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
 
     public func sendFrame(_ utf8Json: String) {
         worker.async { [self] in
+            guard subscriberLock.withLock({ transportError == nil }) else { return }
             JS_UpdateStackTop(runtime)
             let arg = utf8Json.utf8CString.withUnsafeBufferPointer {
                 JS_NewStringLen(context, $0.baseAddress, $0.count - 1)
             }
-            invoke("__qjs_on_frame", argument: arg)
+            do { try invoke("__qjs_on_frame", argument: arg) }
+            catch { failTransport(QuickJSHostError("QuickJS frame delivery failed")) }
         }
     }
 
@@ -194,6 +198,33 @@ public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
             let removed = subscriberLock.withLock { self.subscribers.removeValue(forKey: id) }
             withExtendedLifetime(removed) {}
         }
+    }
+
+    public func onFailure(_ handler: @escaping @Sendable (any Error) -> Void) -> @Sendable () -> Void {
+        let id = UUID()
+        let failure = subscriberLock.withLock {
+            if transportError == nil { failures[id] = handler }
+            return transportError
+        }
+        if let failure { handler(failure) }
+        return { [weak self] in
+            guard let self else { return }
+            let removed = subscriberLock.withLock { self.failures.removeValue(forKey: id) }
+            withExtendedLifetime(removed) {}
+        }
+    }
+
+    public func invalidate() { failTransport(QuickJSHostError("QuickJS transport closed")) }
+
+    private func failTransport(_ error: QuickJSHostError) {
+        let handlers: [@Sendable (any Error) -> Void] = subscriberLock.withLock {
+            guard transportError == nil else { return [] }
+            transportError = error
+            let handlers = Array(failures.values)
+            failures.removeAll()
+            return handlers
+        }
+        for handler in handlers { handler(error) }
     }
 
     private static func tearDown(
@@ -213,7 +244,7 @@ public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
         JS_FreeRuntime(runtime)
     }
 
-    private func invoke(_ name: String, argument: JSValue) {
+    private func invoke(_ name: String, argument: JSValue) throws {
         defer { JS_FreeValue(context, argument) }
         let result: JSValue
         if JS_IsException(argument) {
@@ -232,8 +263,7 @@ public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
                 result = AonsokuQJSThrowTypeError(context, "Missing QuickJS hook \(name)")
             }
         }
-        do { try finishEntry(result) }
-        catch { log(3, name, String(describing: error)) }
+        try finishEntry(result)
     }
 
     private func finishEntry(_ result: JSValue, isModule: Bool = false) throws {
@@ -318,7 +348,9 @@ public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
                 guard let self, self.timers[id]?.generation == generation else { return }
                 self.timers.removeValue(forKey: id)?.source.cancel()
                 JS_UpdateStackTop(self.runtime)
-                self.invoke("__qjs_on_timer", argument: JS_NewFloat64(self.context, id))
+                guard self.subscriberLock.withLock({ self.transportError == nil }) else { return }
+                do { try self.invoke("__qjs_on_timer", argument: JS_NewFloat64(self.context, id)) }
+                catch { self.failTransport(QuickJSHostError("QuickJS timer delivery failed")) }
             }
         }
         timers[id] = (generation, source)
@@ -345,9 +377,14 @@ public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
             guard count >= 1, let args, JS_IsString(args[0]) else {
                 return AonsokuQJSThrowTypeError(ctx, "Expected a UTF-8 frame string")
             }
-            guard let frame = QuickJSHost.readString(ctx, args[0]) else { return AonsokuQJSException() }
             let host = QuickJSHost.host(ctx)
-            let handlers = host.subscriberLock.withLock { Array(host.subscribers.values) }
+            guard let frame = QuickJSHost.readString(ctx, args[0]) else {
+                host.failTransport(QuickJSHostError("QuickJS frame allocation failed"))
+                return AonsokuQJSException()
+            }
+            let handlers = host.subscriberLock.withLock {
+                host.transportError == nil ? Array(host.subscribers.values) : []
+            }
             for handler in handlers { handler(frame) }
             return AonsokuQJSUndefined()
         }

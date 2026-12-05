@@ -19,6 +19,8 @@ public final class HostRpcServer: @unchecked Sendable {
     private var handlers: [String: Handler] = [:]
     private var active: [RpcRequestID: Active] = [:]
     private var ending = false
+    private var closed = false
+    private var unsubscribeFailure: (@Sendable () -> Void)?
     private var unsubscribe: (@Sendable () -> Void)?
 
     public init(transport: any RpcFrameTransport) {
@@ -27,10 +29,15 @@ public final class HostRpcServer: @unchecked Sendable {
             guard let self else { return }
             queue.async { self.receive(frame) }
         }
+        unsubscribeFailure = transport.onFailure { [weak self] _ in
+            guard let self else { return }
+            queue.async { self.transportFailed() }
+        }
     }
 
     deinit {
         unsubscribe?()
+        unsubscribeFailure?()
         for request in active.values {
             request.task.cancel()
             request.ack?.resume(throwing: CancellationError())
@@ -110,7 +117,18 @@ public final class HostRpcServer: @unchecked Sendable {
         }
     }
 
+    private func transportFailed() {
+        closed = true
+        for request in active.values {
+            request.task.cancel()
+            request.ack?.resume(throwing: CancellationError())
+        }
+        active.removeAll()
+        handlerLock.withLock { handlers.removeAll() }
+    }
+
     private func receive(_ frame: String) {
+        guard !closed else { return }
         do {
             guard let message = try RpcFrame.decode(frame, on: .host) else { return }
             switch message {

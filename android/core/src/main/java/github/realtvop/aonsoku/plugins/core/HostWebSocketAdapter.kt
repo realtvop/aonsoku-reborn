@@ -24,7 +24,8 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
 
-internal class HostWebSocketAdapter(private val client: OkHttpClient) {
+internal class HostWebSocketAdapter(client: OkHttpClient) {
+    private val client = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
     private val sockets = ConcurrentHashMap<String, WebSocket>()
 
     fun events(payload: HostWebSocketRequest): Flow<HostWebSocketEvent> = callbackFlow {
@@ -37,8 +38,16 @@ internal class HostWebSocketAdapter(private val client: OkHttpClient) {
             }
         }
 
-        val socket = client.newWebSocket(coreRequest(payload.url, payload.headers).build(), object : WebSocketListener() {
+        val request = coreRequest(payload.url, payload.headers).build()
+        val socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
+                val connected = response.request.url
+                val requested = request.url
+                if (connected.scheme != requested.scheme || connected.host != requested.host || connected.port != requested.port) {
+                    webSocket.cancel()
+                    close(HostWsConnectErrorException(HostWsConnectError.HostError(HostErrorKind.Other)))
+                    return
+                }
                 sockets[id] = webSocket
                 if (!active.get()) {
                     sockets.remove(id, webSocket)

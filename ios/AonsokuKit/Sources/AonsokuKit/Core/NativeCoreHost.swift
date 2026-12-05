@@ -8,16 +8,40 @@ public struct NativeCoreHost: CoreRuntimeBridge.HostServices {
     private let secure: HostSecureStorageAdapter
     private let sql: HostSqlAdapter
     private let lyrics: any HostLyricsService
+    private let databaseKey: String
+    private let databasePath: String?
+    private let credentialKey: String
+    private var runtimeLease: CoreRuntimeLease?
 
     public init(
         writer: any DatabaseWriter, secureStorage: any CoreSecureStorage,
         lyrics: any HostLyricsService, network: NetworkService = .shared
     ) {
+        let path = writer.path
+        databasePath = path.isEmpty || path == ":memory:" ? nil :
+            URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
+        databaseKey = databasePath ?? "memory:\(ObjectIdentifier(writer as AnyObject))"
+        if secureStorage is CoreKeychainStorage {
+            credentialKey = "keychain:github.realtvop.aonsoku.unified-core"
+        } else if type(of: secureStorage) is AnyClass {
+            credentialKey = "storage:\(ObjectIdentifier(secureStorage as AnyObject))"
+        } else {
+            credentialKey = "storage:\(UUID())"
+        }
         http = HostHttpAdapter(network: network)
         sockets = HostWebSocketAdapter()
         secure = HostSecureStorageAdapter(storage: secureStorage)
         sql = HostSqlAdapter(writer: writer)
         self.lyrics = lyrics
+    }
+
+    func claimingRuntime() throws -> Self {
+        var host = self
+        host.runtimeLease = try CoreRuntimeLease(
+            keys: [databaseKey, credentialKey],
+            lockPath: databasePath.map { $0 + ".runtime-lock" }
+        )
+        return host
     }
 
     // The screens still use native library storage. The opt-in core runtime
@@ -63,4 +87,39 @@ public struct NativeCoreHost: CoreRuntimeBridge.HostServices {
     }
     public func saveStructured(_ payload: HostLyricsSaveStructuredPayload) async throws { try await lyrics.saveStructured(payload) }
     public func clearSongData(_ payload: HostLyricsClearSongDataPayload) async throws { try await lyrics.clearSongData(payload) }
+}
+
+/// A lease is captured by the registered host handlers, including tasks that
+/// are still unwinding cancellation after the bridge releases its dispatcher.
+private final class CoreRuntimeLease: @unchecked Sendable {
+    private static let lock = NSLock()
+    private nonisolated(unsafe) static var liveKeys: Set<String> = []
+    private let keys: Set<String>
+    private let descriptor: Int32?
+
+    init(keys: Set<String>, lockPath: String?) throws {
+        self.keys = keys
+        descriptor = try Self.lock.withLock {
+            guard Self.liveKeys.isDisjoint(with: keys) else { throw CoreRuntimeBridgeError.runtimeAlreadyActive }
+            var fd: Int32?
+            if let lockPath {
+                let opened = open(lockPath, O_CREAT | O_RDWR | O_CLOEXEC, S_IRUSR | S_IWUSR)
+                guard opened >= 0 else { throw CocoaError(.fileWriteUnknown) }
+                guard flock(opened, LOCK_EX | LOCK_NB) == 0 else {
+                    close(opened)
+                    throw CoreRuntimeBridgeError.runtimeAlreadyActive
+                }
+                fd = opened
+            }
+            Self.liveKeys.formUnion(keys)
+            return fd
+        }
+    }
+
+    deinit {
+        Self.lock.withLock {
+            if let descriptor { close(descriptor) }
+            Self.liveKeys.subtract(keys)
+        }
+    }
 }

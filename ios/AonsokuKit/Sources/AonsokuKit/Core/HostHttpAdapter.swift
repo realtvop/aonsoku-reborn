@@ -38,13 +38,20 @@ public struct HostHttpAdapter: Sendable {
 
     public func httpRequest(_ payload: HostHttpRequest) async throws -> HostHttpResponse {
         do {
+            let idempotent = Self.isIdempotent(payload)
             let request = try Self.request(payload)
             let (data, response) = try await Self.withDeadline(payload.timeoutMs) {
-                try await network.client(for: .core).data(for: request)
+                try await NetworkService.$coreRequestIdempotent.withValue(idempotent) {
+                    try await network.client(for: .core).data(for: request)
+                }
             }
+            guard data.count <= NetworkService.coreBodyLimit else { throw CoreHostFailure(.other) }
             guard let response = response as? HTTPURLResponse else { throw CoreHostFailure(.network) }
             var headers = response.allHeaderFields.reduce(into: [String: String]()) {
                 if let key = $1.key as? String { $0[key.lowercased()] = String(describing: $1.value) }
+            }
+            guard headers.reduce(0, { $0 + $1.key.utf8.count + $1.value.utf8.count }) <= 64 * 1024 else {
+                throw CoreHostFailure(.other)
             }
             let body: String
             if let text = String(data: data, encoding: .utf8) {
@@ -66,21 +73,21 @@ public struct HostHttpAdapter: Sendable {
         do {
             let request = try Self.request(payload.request)
             try await Self.withDeadline(payload.request.timeoutMs) {
-                try await download(request, to: payload.destPath, emit: emit)
+                try await download(request, to: payload.destPath, idempotent: Self.isIdempotent(payload.request), emit: emit)
             }
         } catch {
-            throw HostDownloadToFileError.hostError(kind: CoreHostFailure.kind(for: error))
+            throw HostDownloadToFileError.hostError(kind: CoreHostFailure.kind(for: NetworkService.coreRouteError(error)))
         }
     }
 
     private func download(
-        _ request: URLRequest, to path: String, emit: @escaping @Sendable ([HostDownloadEvent]) async throws -> Void
+        _ request: URLRequest, to path: String, idempotent: Bool, emit: @escaping @Sendable ([HostDownloadEvent]) async throws -> Void
     ) async throws {
         guard path.hasPrefix("/") else { throw CoreHostFailure(.other) }
         let destination = URL(fileURLWithPath: path)
         let (events, continuation) = AsyncThrowingStream<HostDownloadEvent, Error>
             .makeStream(bufferingPolicy: .bufferingNewest(1))
-        let delegate = CoreDownloadDelegate(destination: destination, events: continuation)
+        let delegate = CoreDownloadDelegate(destination: destination, events: continuation, allowsRedirects: idempotent)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = request.timeoutInterval
         configuration.timeoutIntervalForResource = request.timeoutInterval
@@ -88,7 +95,10 @@ public struct HostHttpAdapter: Sendable {
         let session = try await network.makeStreamingSession(
             url, delegate, configuration
         )
-        defer { session.invalidateAndCancel() }
+        defer {
+            delegate.cancel()
+            session.invalidateAndCancel()
+        }
         try Task.checkCancellation()
         let task = session.downloadTask(with: request)
         try await withTaskCancellationHandler {
@@ -96,6 +106,7 @@ public struct HostHttpAdapter: Sendable {
             for try await event in events { try await emit([event]) }
             try Task.checkCancellation()
         } onCancel: {
+            delegate.cancel()
             task.cancel()
             continuation.finish()
         }
@@ -116,10 +127,15 @@ public struct HostHttpAdapter: Sendable {
         }
     }
 
+    private static func isIdempotent(_ payload: HostHttpRequest) -> Bool {
+        payload.idempotent == true && ["GET", "HEAD"].contains(payload.method)
+    }
+
     private static func request(_ payload: HostHttpRequest) throws -> URLRequest {
         guard payload.timeoutMs > 0, !payload.method.isEmpty else { throw CoreHostFailure(.other) }
         var request = try CoreHostFailure.request(url: payload.url, schemes: ["http", "https"], headers: payload.headers)
         request.httpMethod = payload.method
+        if !isIdempotent(payload) { request.setValue("close", forHTTPHeaderField: "Connection") }
         request.timeoutInterval = Double(payload.timeoutMs) / 1_000
         if let body = payload.body {
             if request.value(forHTTPHeaderField: "Content-Transfer-Encoding")?.lowercased() == "base64" {
@@ -134,13 +150,26 @@ public struct HostHttpAdapter: Sendable {
     }
 }
 
-private final class CoreDownloadDelegate: NSObject, URLSessionDownloadDelegate {
+private final class CoreDownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     let destination: URL
     let events: AsyncThrowingStream<HostDownloadEvent, Error>.Continuation
+    private let allowsRedirects: Bool
+    private let publicationLock = NSLock()
+    private var cancelled = false
 
-    init(destination: URL, events: AsyncThrowingStream<HostDownloadEvent, Error>.Continuation) {
+    init(destination: URL, events: AsyncThrowingStream<HostDownloadEvent, Error>.Continuation, allowsRedirects: Bool) {
         self.destination = destination
         self.events = events
+        self.allowsRedirects = allowsRedirects
+    }
+
+    func cancel() { publicationLock.withLock { cancelled = true } }
+
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        completionHandler(allowsRedirects ? request : nil)
     }
 
     func urlSession(
@@ -168,11 +197,13 @@ private final class CoreDownloadDelegate: NSObject, URLSessionDownloadDelegate {
             let staging = directory.appendingPathComponent(".\(UUID().uuidString).partial")
             defer { try? files.removeItem(at: staging) }
             try files.copyItem(at: location, to: staging)
-            guard downloadTask.state != .canceling else { throw CancellationError() }
-            if files.fileExists(atPath: destination.path) {
-                _ = try files.replaceItemAt(destination, withItemAt: staging)
-            } else {
-                try files.moveItem(at: staging, to: destination)
+            try publicationLock.withLock {
+                guard !cancelled else { throw CancellationError() }
+                if files.fileExists(atPath: destination.path) {
+                    _ = try files.replaceItemAt(destination, withItemAt: staging)
+                } else {
+                    try files.moveItem(at: staging, to: destination)
+                }
             }
             events.yield(.completed(path: destination.path))
             events.finish()
