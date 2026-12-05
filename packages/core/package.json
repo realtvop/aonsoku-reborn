@@ -9,6 +9,7 @@
     "./library": "./src/library/index.ts",
     "./offline": "./src/offline/index.ts",
     "./playback": "./src/playback/index.ts",
+    "./playback-shared": "./src/playback/shared.ts",
     "./queue": "./src/queue/index.ts",
     "./session": "./src/session/index.ts",
     "./subsonic": "./src/subsonic/index.ts"

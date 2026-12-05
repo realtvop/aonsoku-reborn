@@ -1,6 +1,6 @@
 # RFC: Aonsoku Unified Cross-Platform Core (Effect 4.0 + QuickJS-ng)
 
-- **Status:** Draft / Approved for Phase 0
+- **Status:** Implemented through the Phase 3 opt-in host bridges and shared playback helpers
 - **Scope:** Web, Electron (Linux / Windows), Android (Kotlin + Jetpack Compose), iOS & macOS (SwiftUI + `AonsokuKit`)
 - **Primary Goal:** Consolidate duplicated non-UI business logic (~90k LOC across four platform cores) into a single Effect 4.0 TypeScript core while preserving 100% native UI, offline-first operation, and platform-native media/network integrations.
 
@@ -349,8 +349,51 @@ in-memory secure storage. iOS Tailscale and Keychain, Android Keystore and
 device SQLite, and mobile JNI execution require device verification.
 
 ### Phase 3: Playback Orchestration, Offline Downloads, and TS Core Merge
-- Implement `HostAudioPlayer`, `HostSystemMedia`, `HostFileSystem`, and `HostLifecycle`.
-- Migrate `PlaybackOrchestrator` and `OfflineService`, slimming [AudioService.swift](file:///Users/realtvop/Projects/aonsoku/ios/AonsokuKit/Sources/AonsokuKit/Audio/AudioService.swift) and [PlaybackService.kt](file:///Users/realtvop/Projects/aonsoku/android/core/src/main/java/github/realtvop/aonsoku/plugins/audio/PlaybackService.kt) down to pure OS player/media executors, and merge Web/Electron's dual TypeScript cores onto `packages/core`.
+
+The production QuickJS bundle mounts Queue, Lyrics, Session, Subsonic, Library,
+Sync, Coordination, Offline, and Playback on channel 0. On channel 1, both
+native bridges serve HTTP, WebSocket, secure storage, SQL, filesystem, audio
+player, system media, lifecycle, and caller-supplied lyrics storage. Regenerate
+the Swift and Kotlin bindings and vectors from `packages/core/src/contract.ts`
+with `--group-by-prefix`. `build:core` writes identical bundle resources to
+the Swift and Android SDKs.
+
+The `AppServices` factories are opt-in. Each runtime owns its player executor,
+and callers can supply an executor when transferring playback ownership.
+Transfer paths are resolved against core-owned roots. A completed download
+is published at its destination before Offline exposes the cached file. Apple
+uses AVPlayer, SystemMedia, and native lifecycle observation. Android uses
+ExoPlayer, MediaSession, and connectivity, activity and audio callbacks. The
+existing SwiftUI and Compose entry points continue to use their native services.
+
+Web and Electron share pure playback helpers through
+`@aonsoku/core/playback-shared`. Electron uses the shared gain clamp, scrobble
+timer and threshold, and finite playback times, with its queue snapshots and
+scrobble files in their existing formats. Core restores playback from its own
+SQLite records and resolves sources again on restore.
+
+Host verification for P3.4
+
+```bash
+pnpm exec tsc --noEmit
+pnpm --filter @aonsoku/core exec tsc --noEmit
+pnpm exec tsc -p tsconfig.node.json --noEmit
+pnpm run build
+pnpm exec vitest run electron/main/native/audio packages/core/src packages/rpc-codegen/src/codegen.test.ts
+(cd native/sdk-swift && swift test)
+(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|PlatformBoundaryTests')
+(cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
+  ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest --tests '*CoreBridgeTest*')
+pnpm exec biome lint .
+test -f .git && git diff --check
+```
+
+The macOS integration exercises the packaged QuickJS runtime with a loopback
+HTTP download, filesystem containment, cached playback, ReplayGain, clock
+anchors and media commands. Android JVM tests exercise the generated dispatcher
+with injected backends and verify reverse stream cancellation. Device audio,
+OS media controls and Android JNI runtime behavior remain device verification
+items.
 
 ---
 

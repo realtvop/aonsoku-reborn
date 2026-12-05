@@ -1,6 +1,17 @@
 import type { QueueSongReplayGain } from "../queue/models.ts";
 import type { ReplayGainSettings } from "./models.ts";
 
+export interface ReplayGainParams {
+  gain: number;
+  peak: number;
+  preAmp: number;
+}
+
+/** Applies the ReplayGain adjustment and the track's clipping limit. */
+export function calculateReplayGainMultiplier({ gain, peak, preAmp }: ReplayGainParams) {
+  return Math.min(10 ** ((gain + preAmp) / 20), 1 / peak);
+}
+
 export const defaultReplayGain: ReplayGainSettings = {
   mode: "off",
   preAmpDb: 0,
@@ -35,6 +46,9 @@ export function calculateReplayGain(
     finite(settings.defaultGainDb, defaultReplayGain.defaultGainDb),
   );
   const peak = finite(album ? metadata?.albumPeak : metadata?.trackPeak, 1);
-  const baseGain = 10 ** ((gain + finite(settings.preAmpDb, 0)) / 20);
-  return clampLinearGain(peak > 0 ? Math.min(baseGain, 1 / peak) : baseGain);
+  return clampLinearGain(calculateReplayGainMultiplier({
+    gain,
+    peak: peak > 0 ? peak : 0,
+    preAmp: finite(settings.preAmpDb, 0),
+  }));
 }
