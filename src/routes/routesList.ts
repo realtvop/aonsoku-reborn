@@ -59,15 +59,18 @@ const MINI_PLAYER = "/mini-player";
 
 const MOBILE = {
   LIBRARY: "/mobile/library",
-  SEARCH: "/mobile/search",
   SETTINGS: "/mobile/settings",
 };
+
+/** The search page: a phone's Search tab and a wide window's sidebar row. */
+const SEARCH = "/search";
 
 export const PLAYER_SEARCH_PARAM = "player";
 
 export const ROUTES = {
   LIBRARY,
   MOBILE,
+  SEARCH,
   ARTIST,
   ALBUM,
   ALBUMS,

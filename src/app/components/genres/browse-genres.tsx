@@ -1,4 +1,4 @@
-import { type CSSProperties, useMemo } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { offlineData, useOfflineQuery } from "@/lib/offlineQueryClient";
 import { cn } from "@/lib/utils";
@@ -23,14 +23,13 @@ function topGenres(genres: Genre[]) {
 
 interface BrowseGenresProps {
   className?: string;
-  style?: CSSProperties;
 }
 
 /**
  * What the search page shows before anything is searched: the genres with
  * the most albums as colored cards, as on the native apps.
  */
-export function BrowseGenres({ className, style }: BrowseGenresProps) {
+export function BrowseGenres({ className }: BrowseGenresProps) {
   const { t } = useTranslation();
 
   const { data } = useOfflineQuery([...queryKeys.genre], subsonic.genres.get, {
@@ -44,7 +43,6 @@ export function BrowseGenres({ className, style }: BrowseGenresProps) {
   return (
     <section
       className={cn("flex flex-col gap-3 pt-2 pb-6", className)}
-      style={style}
       data-testid="browse-genres"
     >
       <h3 className="scroll-m-20 text-lg sm:text-2xl font-semibold tracking-tight">

@@ -27,7 +27,7 @@ import { byteLength } from "@/utils/byteLength";
 import { convertMinutesToMs } from "@/utils/convertSecondsToTime";
 import { queryKeys } from "@/utils/queryKeys";
 
-interface MobileResultItemProps {
+interface SearchResultItemProps {
   coverArt: string;
   coverArtType: CoverArt;
   albumId?: string;
@@ -37,7 +37,7 @@ interface MobileResultItemProps {
   onPlayClick: () => void;
 }
 
-function MobileResultItem({
+function SearchResultItem({
   coverArt,
   coverArtType,
   albumId,
@@ -45,11 +45,11 @@ function MobileResultItem({
   subtitle,
   onRowClick,
   onPlayClick,
-}: MobileResultItemProps) {
+}: SearchResultItemProps) {
   return (
     <button
       type="button"
-      className="flex min-h-14 w-full items-center gap-3 px-4 py-2 active:bg-accent/50 text-left"
+      className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-accent/50 hover-supported:bg-accent/40 md:px-6"
       onClick={() => startTransition(onRowClick)}
     >
       <CachedImage
@@ -96,7 +96,7 @@ function ResultSection({ title, seeMoreHref, children }: SectionProps) {
   const { t } = useTranslation();
   return (
     <section className="flex flex-col">
-      <div className="flex items-center px-4 py-2">
+      <div className="flex items-center px-4 py-2 md:px-6">
         {seeMoreHref ? (
           <Link
             to={seeMoreHref}
@@ -137,7 +137,13 @@ async function nativeSearch(query: string, count: number): Promise<Search> {
   });
 }
 
-export default function MobileSearch() {
+/**
+ * The search page. On a phone it is the Search tab, under its title; in a
+ * wide window it is a sidebar row whose page is the field at full width with
+ * no heading, as on the iPad and the Mac. Before anything is searched it
+ * offers the genres; Escape clears the field.
+ */
+export default function SearchPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -194,19 +200,13 @@ export default function MobileSearch() {
 
   return (
     <div className="flex flex-col w-full h-full">
-      <div className="sticky top-0 z-10 bg-background border-b">
+      <div className="sticky top-0 z-10 border-b bg-background md:top-header">
         <MobilePageHeader
           variant="root"
           title={t("sidebar.miniSearch")}
           showUserDropdown
         />
-        <div
-          className="px-4 pb-3 pt-0"
-          style={{
-            paddingLeft: "max(1rem, var(--safe-area-left))",
-            paddingRight: "max(1rem, var(--safe-area-right))",
-          }}
-        >
+        <div className="px-content-area pb-3 pt-0 md:py-4">
           <div className="relative flex items-center">
             <SearchIcon className="absolute left-3 w-4 h-4 text-muted-foreground pointer-events-none" />
             <Input
@@ -220,10 +220,17 @@ export default function MobileSearch() {
               autoCapitalize="off"
               spellCheck={false}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !composingRef.current) {
+                if (composingRef.current) return;
+                if (e.key === "Enter") {
                   e.preventDefault();
                   debounced.flush();
                   inputRef.current?.blur();
+                } else if (e.key === "Escape" && e.currentTarget.value) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.currentTarget.value = "";
+                  debounced.cancel();
+                  setQuery("");
                 }
               }}
               onCompositionStart={() => {
@@ -252,21 +259,14 @@ export default function MobileSearch() {
           </div>
         )}
 
-        {!enableQuery && (
-          <BrowseGenres
-            style={{
-              paddingLeft: "max(1rem, var(--safe-area-left))",
-              paddingRight: "max(1rem, var(--safe-area-right))",
-            }}
-          />
-        )}
+        {!enableQuery && <BrowseGenres className="px-content-area" />}
 
         {/* Artists first, as on the native apps: a name usually means the
             artist. */}
         {artists.length > 0 && (
           <ResultSection title={t("sidebar.artists")}>
             {artists.map((artist) => (
-              <MobileResultItem
+              <SearchResultItem
                 key={artist.id}
                 coverArt={artist.coverArt}
                 coverArtType="artist"
@@ -289,7 +289,7 @@ export default function MobileSearch() {
             seeMoreHref={ROUTES.ALBUMS.SEARCH(query)}
           >
             {albums.map((album) => (
-              <MobileResultItem
+              <SearchResultItem
                 key={album.id}
                 coverArt={album.coverArt}
                 coverArtType="album"
@@ -310,7 +310,7 @@ export default function MobileSearch() {
             seeMoreHref={ROUTES.SONGS.SEARCH(query)}
           >
             {songs.map((song) => (
-              <MobileResultItem
+              <SearchResultItem
                 key={song.id}
                 coverArt={song.coverArt}
                 coverArtType="song"

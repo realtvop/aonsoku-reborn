@@ -5,6 +5,7 @@ import {
   Mic2Icon,
   Music2Icon,
   RadioIcon,
+  SearchIcon,
 } from "lucide-react";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,6 +31,7 @@ const Music2 = memo(Music2Icon);
 const Radio = memo(RadioIcon);
 const DiscAlbum = memo(DiscAlbumIcon);
 const Home = memo(HomeIcon);
+const Search = memo(SearchIcon);
 
 const MemoSidebarGenerator = memo(SidebarGenerator);
 
@@ -91,6 +93,7 @@ export function Sidebar({ className }: SidebarProps) {
 }
 
 export enum SidebarItems {
+  Search = "search",
   Home = "home",
   Artists = "artists",
   Songs = "songs",
@@ -99,7 +102,14 @@ export enum SidebarItems {
   Radios = "radios",
 }
 
+/** Search, then Home, as the native iPad and Mac sidebars start. */
 export const mainMenuItems = [
+  {
+    id: SidebarItems.Search,
+    title: "sidebar.miniSearch",
+    route: ROUTES.SEARCH,
+    icon: Search,
+  },
   {
     id: SidebarItems.Home,
     title: "sidebar.home",
