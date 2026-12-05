@@ -1614,6 +1614,8 @@ enum class LibraryCreatePlaylistErrorLibraryErrorKind {
 
 @Serializable
 enum class LibraryCreatePlaylistErrorSubsonicErrorKind {
+    @SerialName("approvalRequired")
+    ApprovalRequired,
     @SerialName("authentication")
     Authentication,
     @SerialName("connection")
@@ -1624,6 +1626,8 @@ enum class LibraryCreatePlaylistErrorSubsonicErrorKind {
     InvalidRequest,
     @SerialName("invalidResponse")
     InvalidResponse,
+    @SerialName("loginRequired")
+    LoginRequired,
     @SerialName("network")
     Network,
     @SerialName("notSignedIn")

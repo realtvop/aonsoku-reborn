@@ -122,8 +122,10 @@ public struct HostDownloadRequest: Codable, Sendable, Equatable {
 }
 
 public enum HostErrorKind: String, Codable, Sendable, Equatable {
+    case approvalRequired = "approvalRequired"
     case cancelled = "cancelled"
     case connection = "connection"
+    case loginRequired = "loginRequired"
     case network = "network"
     case other = "other"
     case timeout = "timeout"

@@ -37815,6 +37815,8 @@ var HostErrorKind = Schema_exports.Literals([
   "timeout",
   "network",
   "cancelled",
+  "loginRequired",
+  "approvalRequired",
   "other"
 ]);
 var HostError = class extends Schema_exports.TaggedError()("HostError", {
@@ -38122,6 +38124,8 @@ var SubsonicErrorKind = Schema_exports.Literals([
   "transport",
   "http",
   "authentication",
+  "loginRequired",
+  "approvalRequired",
   "protocol",
   "server",
   "invalidResponse",

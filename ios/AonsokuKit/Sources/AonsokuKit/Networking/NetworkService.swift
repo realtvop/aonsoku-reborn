@@ -167,10 +167,13 @@ public final class NetworkService: Sendable {
     }
 
     static func coreRouteError(_ error: Error) -> Error {
-        if let readiness = error as? TailscaleReadinessError, readiness.allowsAlternateAddress {
-            return CoreHostFailure(.connection)
+        guard let readiness = error as? TailscaleReadinessError else { return error }
+        if readiness.allowsAlternateAddress { return CoreHostFailure(.connection) }
+        switch readiness {
+        case .loginRequired: return CoreHostFailure(.loginRequired)
+        case .approvalRequired: return CoreHostFailure(.approvalRequired)
+        default: return error
         }
-        return error
     }
 
     static func boundedCoreData(for request: URLRequest, session: URLSession) async throws -> (Data, URLResponse) {

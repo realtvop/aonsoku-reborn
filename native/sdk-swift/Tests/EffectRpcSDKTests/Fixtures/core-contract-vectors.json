@@ -22477,12 +22477,16 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -22499,6 +22503,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -22530,7 +22538,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -22557,12 +22565,16 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -22579,6 +22591,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -22610,7 +22626,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -23143,12 +23159,16 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -23165,6 +23185,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -23196,7 +23220,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -23477,12 +23501,16 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -23499,6 +23527,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -23530,7 +23562,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -23668,12 +23700,16 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -23690,6 +23726,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -23721,7 +23761,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -23806,12 +23846,16 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -23828,6 +23872,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -23859,7 +23907,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -24694,12 +24742,16 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -24716,6 +24768,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -24747,7 +24803,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -24970,12 +25026,16 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -24992,6 +25052,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -25023,7 +25087,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -25903,12 +25967,16 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -25925,6 +25993,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -25956,7 +26028,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -26190,12 +26262,16 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -26212,6 +26288,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -26243,7 +26323,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -27562,12 +27642,16 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -27584,6 +27668,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -27615,7 +27703,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -27678,12 +27766,16 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -27700,6 +27792,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -27731,7 +27827,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -88066,12 +88162,16 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -88088,6 +88188,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -88119,7 +88223,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -89726,12 +89830,16 @@
             "error": [
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -89748,6 +89856,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -89779,7 +89891,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -89995,12 +90107,16 @@
             "error": [
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -90017,6 +90133,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -90048,7 +90168,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -90377,12 +90497,16 @@
             "error": [
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -90399,6 +90523,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -90430,7 +90558,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -91641,12 +91769,16 @@
             "error": [
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -91663,6 +91795,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -91694,7 +91830,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -91720,12 +91856,16 @@
             "error": [
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -91742,6 +91882,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -91773,7 +91917,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -92858,12 +93002,16 @@
             "error": [
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -92880,6 +93028,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -92911,7 +93063,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -92952,12 +93104,16 @@
             "error": [
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -92974,6 +93130,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -93005,7 +93165,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -93046,12 +93206,16 @@
             "error": [
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -93068,6 +93232,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -93099,7 +93267,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -93237,12 +93405,16 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication"
+                "kind": "approvalRequired"
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "code": 4294967297
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "authentication"
               },
               {
                 "_tag": "SubsonicError",
@@ -93259,6 +93431,10 @@
               {
                 "_tag": "SubsonicError",
                 "kind": "invalidResponse"
+              },
+              {
+                "_tag": "SubsonicError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "SubsonicError",
@@ -93290,7 +93466,7 @@
               },
               {
                 "_tag": "SubsonicError",
-                "kind": "authentication",
+                "kind": "approvalRequired",
                 "protocolVersion": "Aonsoku"
               }
             ]
@@ -93375,8 +93551,10 @@
         }
       ],
       "HostErrorKind": [
+        "approvalRequired",
         "cancelled",
         "connection",
+        "loginRequired",
         "network",
         "other",
         "timeout"
@@ -93452,11 +93630,19 @@
         },
         {
           "_tag": "error",
+          "kind": "approvalRequired"
+        },
+        {
+          "_tag": "error",
           "kind": "cancelled"
         },
         {
           "_tag": "error",
           "kind": "connection"
+        },
+        {
+          "_tag": "error",
+          "kind": "loginRequired"
         },
         {
           "_tag": "error",
@@ -93719,11 +93905,19 @@
             "error": [
               {
                 "_tag": "HostError",
+                "kind": "approvalRequired"
+              },
+              {
+                "_tag": "HostError",
                 "kind": "cancelled"
               },
               {
                 "_tag": "HostError",
                 "kind": "connection"
+              },
+              {
+                "_tag": "HostError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "HostError",
@@ -93800,11 +93994,19 @@
             "error": [
               {
                 "_tag": "HostError",
+                "kind": "approvalRequired"
+              },
+              {
+                "_tag": "HostError",
                 "kind": "cancelled"
               },
               {
                 "_tag": "HostError",
                 "kind": "connection"
+              },
+              {
+                "_tag": "HostError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "HostError",
@@ -93834,11 +94036,19 @@
             "error": [
               {
                 "_tag": "HostError",
+                "kind": "approvalRequired"
+              },
+              {
+                "_tag": "HostError",
                 "kind": "cancelled"
               },
               {
                 "_tag": "HostError",
                 "kind": "connection"
+              },
+              {
+                "_tag": "HostError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "HostError",
@@ -93869,11 +94079,19 @@
             "error": [
               {
                 "_tag": "HostError",
+                "kind": "approvalRequired"
+              },
+              {
+                "_tag": "HostError",
                 "kind": "cancelled"
               },
               {
                 "_tag": "HostError",
                 "kind": "connection"
+              },
+              {
+                "_tag": "HostError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "HostError",
@@ -93904,11 +94122,19 @@
             "error": [
               {
                 "_tag": "HostError",
+                "kind": "approvalRequired"
+              },
+              {
+                "_tag": "HostError",
                 "kind": "cancelled"
               },
               {
                 "_tag": "HostError",
                 "kind": "connection"
+              },
+              {
+                "_tag": "HostError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "HostError",
@@ -93990,11 +94216,19 @@
             "error": [
               {
                 "_tag": "HostError",
+                "kind": "approvalRequired"
+              },
+              {
+                "_tag": "HostError",
                 "kind": "cancelled"
               },
               {
                 "_tag": "HostError",
                 "kind": "connection"
+              },
+              {
+                "_tag": "HostError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "HostError",
@@ -94138,11 +94372,19 @@
             "error": [
               {
                 "_tag": "HostError",
+                "kind": "approvalRequired"
+              },
+              {
+                "_tag": "HostError",
                 "kind": "cancelled"
               },
               {
                 "_tag": "HostError",
                 "kind": "connection"
+              },
+              {
+                "_tag": "HostError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "HostError",
@@ -94256,11 +94498,19 @@
             "error": [
               {
                 "_tag": "HostError",
+                "kind": "approvalRequired"
+              },
+              {
+                "_tag": "HostError",
                 "kind": "cancelled"
               },
               {
                 "_tag": "HostError",
                 "kind": "connection"
+              },
+              {
+                "_tag": "HostError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "HostError",
@@ -94292,11 +94542,19 @@
             "error": [
               {
                 "_tag": "HostError",
+                "kind": "approvalRequired"
+              },
+              {
+                "_tag": "HostError",
                 "kind": "cancelled"
               },
               {
                 "_tag": "HostError",
                 "kind": "connection"
+              },
+              {
+                "_tag": "HostError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "HostError",
@@ -94343,11 +94601,19 @@
               },
               {
                 "_tag": "error",
+                "kind": "approvalRequired"
+              },
+              {
+                "_tag": "error",
                 "kind": "cancelled"
               },
               {
                 "_tag": "error",
                 "kind": "connection"
+              },
+              {
+                "_tag": "error",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "error",
@@ -94365,11 +94631,19 @@
             "error": [
               {
                 "_tag": "HostError",
+                "kind": "approvalRequired"
+              },
+              {
+                "_tag": "HostError",
                 "kind": "cancelled"
               },
               {
                 "_tag": "HostError",
                 "kind": "connection"
+              },
+              {
+                "_tag": "HostError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "HostError",
@@ -94400,11 +94674,19 @@
             "error": [
               {
                 "_tag": "HostError",
+                "kind": "approvalRequired"
+              },
+              {
+                "_tag": "HostError",
                 "kind": "cancelled"
               },
               {
                 "_tag": "HostError",
                 "kind": "connection"
+              },
+              {
+                "_tag": "HostError",
+                "kind": "loginRequired"
               },
               {
                 "_tag": "HostError",
