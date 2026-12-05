@@ -79,6 +79,10 @@ xcodebuild test -project ios/AonsokuCoreDeviceTests.xcodeproj -scheme AonsokuCor
   DEVELOPMENT_TEAM=ZW372988NV
 (cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
   ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest --tests '*CoreBridgeTest*')
+# Physical Android QuickJS and native host verification. Run pnpm install first for the Phase 0 test bundle.
+(cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
+  ANDROID_SERIAL="${ANDROID_SERIAL:?Set ANDROID_SERIAL to the physical device serial}" \
+  ./gradlew :sdk-kotlin:connectedDebugAndroidTest :core:connectedDebugAndroidTest)
 
 # Coordination server
 cd coordination-server && cargo fmt --all
