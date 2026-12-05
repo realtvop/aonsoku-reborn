@@ -64,6 +64,9 @@ class AppServices internal constructor(
 
         fun current(): AppServices? = instance
 
+        internal fun makeCoreBridge(context: Context, hostLyrics: HostLyricsService): CoreRuntimeBridge =
+            CoreRuntimeBridge.fromContext(context, hostLyrics)
+
         internal fun makeCoreBridge(
             assets: AssetManager,
             host: HostService,

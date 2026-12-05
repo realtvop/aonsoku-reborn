@@ -1,6 +1,11 @@
 package github.realtvop.aonsoku.plugins.core
 
+import github.realtvop.aonsoku.sdk.generated.HostDownloadEvent
+import github.realtvop.aonsoku.sdk.generated.HostDownloadRequest
+import github.realtvop.aonsoku.sdk.generated.HostErrorKind
 import github.realtvop.aonsoku.sdk.generated.HostHttpRequest
+import github.realtvop.aonsoku.sdk.generated.HostHttpRequestError
+import github.realtvop.aonsoku.sdk.generated.HostHttpRequestErrorException
 import github.realtvop.aonsoku.sdk.generated.HostHttpResponse
 import github.realtvop.aonsoku.sdk.generated.HostLyricsClearSongDataPayload
 import github.realtvop.aonsoku.sdk.generated.HostLyricsGetCachedTextPayload
@@ -10,27 +15,45 @@ import github.realtvop.aonsoku.sdk.generated.HostLyricsSaveCachedTextPayload
 import github.realtvop.aonsoku.sdk.generated.HostLyricsSaveChoicePayload
 import github.realtvop.aonsoku.sdk.generated.HostLyricsSaveStructuredPayload
 import github.realtvop.aonsoku.sdk.generated.HostLyricsService
-import github.realtvop.aonsoku.sdk.generated.HostService
-import github.realtvop.aonsoku.sdk.generated.HostDownloadEvent
-import github.realtvop.aonsoku.sdk.generated.HostDownloadRequest
 import github.realtvop.aonsoku.sdk.generated.HostSecureDeletePayload
 import github.realtvop.aonsoku.sdk.generated.HostSecureGetPayload
 import github.realtvop.aonsoku.sdk.generated.HostSecureSetPayload
+import github.realtvop.aonsoku.sdk.generated.HostService
 import github.realtvop.aonsoku.sdk.generated.HostSqlTransactionPayload
 import github.realtvop.aonsoku.sdk.generated.HostWebSocketEvent
 import github.realtvop.aonsoku.sdk.generated.HostWebSocketRequest
 import github.realtvop.aonsoku.sdk.generated.HostWsClosePayload
+import github.realtvop.aonsoku.sdk.generated.HostWsSendErrorException
 import github.realtvop.aonsoku.sdk.generated.HostWsSendPayload
+import github.realtvop.aonsoku.sdk.generated.SessionState
+import github.realtvop.aonsoku.sdk.generated.SongQuery
 import github.realtvop.aonsoku.sdk.generated.SqlExecuteResult
 import github.realtvop.aonsoku.sdk.generated.SqlQueryResult
 import github.realtvop.aonsoku.sdk.generated.SqlStatement
 import github.realtvop.aonsoku.sdk.rpc.RpcFrameTransport
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.OkHttpClient
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
+import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -77,6 +100,177 @@ class CoreBridgeTest {
         }
     }
 
+    @Test
+    fun nativePortsServeSqlSecureStorageAndHttpThroughGeneratedDispatcher() = runBlocking {
+        withTimeout(10_000) {
+            JdbcCoreTestDatabase().use { database ->
+                MockWebServer().use { server ->
+                    server.enqueue(MockResponse().setResponseCode(429).addHeader("Retry-After", "10").setBody("請稍候"))
+                    val network = OkHttpClient()
+                    val sql = HostSqlAdapter({ database.database })
+                    val host = NativeCoreHost(
+                        HostHttpAdapter(network), HostWebSocketAdapter(network),
+                        HostSecureStorageAdapter(MemoryCoreSecureStorage()), sql,
+                    )
+                    val transport = CorePeer()
+                    CoreRuntimeBridge(transport, host, TestHost()).use { bridge ->
+                        val session = async { bridge.client.session.getState() }
+                        val request = transport.next(channel = 0, type = "Request")
+                        assertEquals("Session.getState", request.getString("tag"))
+                        transport.succeed(request.getString("id"), JSONObject("""{"_tag":"signedOut"}"""))
+                        assertEquals(SessionState.SignedOut, session.await())
+
+                        val library = async { bridge.client.library.querySongs(SongQuery(search = "Stars")) }
+                        val libraryRequest = transport.next(channel = 0, type = "Request")
+                        assertEquals("Library.querySongs", libraryRequest.getString("tag"))
+                        assertEquals("Stars", libraryRequest.getJSONObject("payload").getString("search"))
+                        transport.succeed(libraryRequest.getString("id"), JSONArray())
+                        assertEquals(emptyList<Any>(), library.await())
+
+                        val create = statement("CREATE TABLE typed (id INTEGER PRIMARY KEY, n, i, r, t, b)")
+                        val created = transport.hostExit("Host.sqlExecute", create).getJSONObject("value")
+                        assertEquals(0L, created.getLong("rowsAffected"))
+                        assertTrue(created.isNull("lastInsertRowId"))
+
+                        val values = JSONArray("""[
+                            {"_tag":"null"},{"_tag":"int","value":4294967297},{"_tag":"real","value":1.25},
+                            {"_tag":"text","value":"'; DROP TABLE typed; --"},{"_tag":"blobBase64","value":"AAH+/w=="}
+                        ]""".trimIndent())
+                        val insert = statement("INSERT INTO typed(n,i,r,t,b) VALUES (?, ?, ?, ?, ?)", values)
+                        val inserted = transport.hostExit("Host.sqlExecute", insert).getJSONObject("value")
+                        assertEquals(1L, inserted.getLong("rowsAffected"))
+                        assertEquals(1L, inserted.getLong("lastInsertRowId"))
+                        val badTransaction = JSONObject().put("statements", JSONArray().put(insert)
+                            .put(statement("INSERT INTO typed(id) VALUES (1)")))
+                        val failed = transport.hostExit("Host.sqlTransaction", badTransaction)
+                        assertEquals("Failure", failed.getString("_tag"))
+                        val error = failed.getJSONArray("cause").getJSONObject(0).getJSONObject("error")
+                        assertEquals("HostError", error.getString("_tag"))
+                        assertEquals("other", error.getString("kind"))
+
+                        val query = statement("SELECT n,i,r,t,b FROM typed WHERE b = ?", JSONArray().put(values.getJSONObject(4)))
+                        val result = transport.hostExit("Host.sqlQuery", query).getJSONObject("value")
+                        assertEquals(listOf("n", "i", "r", "t", "b"), result.getJSONArray("columns").let { names ->
+                            (0 until names.length()).map(names::getString)
+                        })
+                        val rows = result.getJSONArray("rows")
+                        assertEquals(1, rows.length())
+                        val row = rows.getJSONArray(0)
+                        assertEquals(values.length(), row.length())
+                        repeat(values.length()) { column ->
+                            val expected = values.getJSONObject(column)
+                            val actual = row.getJSONObject(column)
+                            assertEquals(expected.getString("_tag"), actual.getString("_tag"))
+                            assertEquals(expected.opt("value"), actual.opt("value"))
+                        }
+
+                        val key = JSONObject().put("key", "credentials")
+                        val credential = JSONObject(key.toString()).put("value", "星")
+                        assertTrue(transport.hostExit("Host.secureGet", key).isNull("value"))
+                        assertTrue(transport.hostExit("Host.secureSet", credential).isNull("value"))
+                        assertEquals("星", transport.hostExit("Host.secureGet", key).getString("value"))
+                        assertTrue(transport.hostExit("Host.secureDelete", key).isNull("value"))
+                        assertTrue(transport.hostExit("Host.secureGet", key).isNull("value"))
+
+                        val http = transport.hostExit("Host.httpRequest", JSONObject()
+                            .put("url", server.url("/rest/ping.view").toString()).put("timeoutMs", 1500)
+                            .put("method", "POST").put("body", "AAH+/w==").put("headers", JSONObject()
+                                .put("Content-Type", "application/octet-stream").put("Content-Transfer-Encoding", "base64")))
+                            .getJSONObject("value")
+                        assertEquals(429, http.getInt("status"))
+                        assertEquals("10", http.getJSONObject("headers").getString("retry-after"))
+                        assertEquals("請稍候", http.getString("body"))
+                        val incoming = checkNotNull(server.takeRequest(2, TimeUnit.SECONDS))
+                        assertEquals("POST", incoming.method)
+                        assertEquals("application/octet-stream", incoming.getHeader("Content-Type"))
+                        assertArrayEquals(byteArrayOf(0, 1, -2, -1), incoming.body.readByteArray())
+                    }
+                    host.close()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun okhttpStreamsDownloadAndWebSocketEventsAndReleasesCancelledSocket(): Unit = runBlocking {
+        withTimeout(10_000) {
+            MockWebServer().use { server ->
+                val directory = Files.createTempDirectory(Path.of("build"), "core-bridge-").toFile()
+                try {
+                    val network = OkHttpClient()
+                    val content = "music".repeat(5_000)
+                    server.enqueue(MockResponse().setBody(content).throttleBody(8_192, 30, TimeUnit.MILLISECONDS))
+                    val destination = directory.resolve("song.bin").absoluteFile
+                    val download = HostDownloadRequest(
+                        destPath = destination.path,
+                        request = HostHttpRequest(null, emptyMap(), "GET", 2_000, server.url("/download").toString()),
+                    )
+                    val changes = mutableListOf<HostDownloadEvent>()
+                    HostHttpAdapter(network).downloadToFile(download) { changes.addAll(it) }
+                    assertEquals(content, destination.readText())
+                    assertTrue(changes.any { it is HostDownloadEvent.Progress })
+                    assertEquals(HostDownloadEvent.Completed(destination.path), changes.last())
+                    assertEquals(listOf("song.bin"), directory.list()?.toList())
+
+                    val echo = object : WebSocketListener() {
+                        override fun onMessage(webSocket: WebSocket, text: String) {
+                            webSocket.send("echo:$text")
+                        }
+                        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                            webSocket.close(code, reason)
+                        }
+                    }
+                    server.enqueue(MockResponse().withWebSocketUpgrade(echo))
+                    val sockets = HostWebSocketAdapter(network)
+                    val request = HostWebSocketRequest(emptyMap(), server.url("/events").toString())
+                    var connectionId = ""
+                    val message = sockets.events(request).first { event ->
+                        when (event) {
+                            is HostWebSocketEvent.Open -> {
+                                connectionId = event.connectionId
+                                sockets.wsSend(HostWsSendPayload(connectionId, "ping"))
+                                false
+                            }
+                            is HostWebSocketEvent.Message -> true
+                            else -> error("Unexpected event $event")
+                        }
+                    }
+                    assertEquals(HostWebSocketEvent.Message("echo:ping"), message)
+                    assertThrows(HostWsSendErrorException::class.java) {
+                        sockets.wsSend(HostWsSendPayload(connectionId, "late"))
+                    }
+                    server.enqueue(MockResponse().withWebSocketUpgrade(echo))
+                    val closed = sockets.events(request).onEach { event ->
+                        if (event is HostWebSocketEvent.Open) {
+                            sockets.wsClose(HostWsClosePayload(1000, event.connectionId, "done"))
+                        }
+                    }.toList()
+                    assertEquals(HostWebSocketEvent.Closed(1000, "done"), closed.last())
+
+                    server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+                    try {
+                        HostHttpAdapter(network).httpRequest(download.request.copy(timeoutMs = 100))
+                        error("Expected a timeout")
+                    } catch (error: HostHttpRequestErrorException) {
+                        assertEquals(HostHttpRequestError.HostError(HostErrorKind.Timeout), error.error)
+                    }
+                } finally {
+                    directory.deleteRecursively()
+                }
+            }
+        }
+    }
+
+    private fun statement(sql: String, params: JSONArray = JSONArray()) =
+        JSONObject().put("sql", sql).put("params", params)
+
+    private class MemoryCoreSecureStorage : CoreSecureStorage {
+        private val values = ConcurrentHashMap<String, String>()
+        override fun get(key: String): String? = values[key]
+        override fun set(key: String, value: String) { values[key] = value }
+        override fun delete(key: String) { values.remove(key) }
+    }
+
     private class CorePeer : RpcFrameTransport {
         private val handlers = mutableListOf<(String) -> Unit>()
         private val sent = Channel<JSONObject>(Channel.UNLIMITED)
@@ -93,6 +287,17 @@ class CoreBridgeTest {
 
         fun deliver(channel: Int, message: String) {
             handlers.toList().forEach { it("""{"c":$channel,"m":$message}""") }
+        }
+
+        private var nextHostId = 100
+
+        suspend fun hostExit(tag: String, payload: JSONObject): JSONObject {
+            val id = nextHostId++
+            deliver(1, JSONObject().put("_tag", "Request").put("id", id).put("tag", tag)
+                .put("headers", JSONArray()).put("payload", payload).toString())
+            val reply = next(channel = 1, type = "Exit")
+            assertEquals(id, reply.getInt("requestId"))
+            return reply.getJSONObject("exit")
         }
 
         fun succeed(id: String, value: Any) {

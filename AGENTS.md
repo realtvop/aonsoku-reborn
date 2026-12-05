@@ -59,11 +59,13 @@ node packages/rpc-codegen/src/cli.ts --contract packages/core/src/contract.ts \
 cp native/sdk-swift/Tests/EffectRpcSDKTests/Fixtures/core-contract-vectors.json native/sdk-kotlin/src/test/resources/
 (cd native/sdk-swift && swift test) # Builds the fixtures with Node and benchmarks Phase 0 on macOS
 (cd android && ./gradlew :sdk-kotlin:testDebugUnitTest :sdk-kotlin:compileDebugKotlin) # Kotlin host JVM and SDK compile
-# Phase 1 platform integration checks
+# Queue and unified production contract integration checks
 pnpm exec vitest run electron/main/native/audio/queue-engine.test.ts
 pnpm exec tsc -p tsconfig.node.json --noEmit
+pnpm exec vitest run packages/core/src packages/rpc-codegen/src/codegen.test.ts
 (cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|PlatformBoundaryTests') # macOS host with CTailscale XCFramework prepared
-(cd android && ./gradlew :core:testDebugUnitTest --tests '*CoreBridgeTest*') # JVM, JDK 21
+(cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
+  ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest --tests '*CoreBridgeTest*')
 
 # Coordination server
 cd coordination-server && cargo fmt --all
@@ -197,7 +199,12 @@ handlers. Apple callers can create the production host with
 `AppServices.makeCoreBridge(lyrics:)`, which provides NetworkService HTTP,
 URLSession downloads and WebSockets, Keychain storage, and a core-owned GRDB
 database. The supplied lyrics storage resolves its own account scope.
-Android's bridge can also attach to a caller-owned frame transport.
+Android callers can use `AppServices.makeCoreBridge(context, hostLyrics)` for
+OkHttp HTTP, downloads and WebSockets, Android Keystore-backed storage, and
+a core-owned SupportSQLite database. Android's bridge can also attach to a
+caller-owned frame transport. Both production factories open their own
+`unified-core.sqlite`. An integration that supplies an existing Room or GRDB
+database must establish its owner before admitting a session.
 
 The Phase 1 queue slice in `packages/core/src/queue` owns context and manual
 queues, shuffle and repeat, replacement confirmation, and handoff snapshots.
