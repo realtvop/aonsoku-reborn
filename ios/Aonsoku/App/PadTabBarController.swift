@@ -104,6 +104,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private weak var toolbarTopController: UIViewController?
         /// The push or pop the Library toolbar moves along with.
         private var followedToolbarTransition: ObjectIdentifier?
+        /// A finished transition, which the stack can still report while the
+        /// Library toolbar settles where it ended.
+        private var settlingToolbarTransition: ObjectIdentifier?
         private var pendingLibraryToolbarTask: Task<Void, Never>?
         private weak var controller: UITabBarController?
         private var sidebarToggleObserver: NSObjectProtocol?
@@ -767,6 +770,11 @@ struct PadTabBarController: UIViewControllerRepresentable {
                     }
                 }
             }
+            // The Library toolbar moves along with the pop, following a swipe back.
+            let page = (controller.selectedTab?.userInfo as? AppTab) ?? currentPageHost
+            if let page, navigationController(in: hosts[page]?.content) === nav {
+                updateLibraryToolbar(in: controller)
+            }
             guard let tab = topBarTab(of: nav, in: controller), currentPageHost == tab,
                   let coordinator = nav.transitionCoordinator, coordinator.isInteractive
             else { return }
@@ -961,7 +969,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
             let pageChanged = nav != nil && nav === toolbarNavigation && top !== toolbarTopController
             toolbarNavigation = nav
             toolbarTopController = top
-            if let nav, let coordinator = nav.transitionCoordinator {
+            if let nav, let coordinator = nav.transitionCoordinator,
+               ObjectIdentifier(coordinator as AnyObject) != settlingToolbarTransition {
                 let transition = ObjectIdentifier(coordinator as AnyObject)
                 if followedToolbarTransition != transition {
                     followedToolbarTransition = transition
@@ -970,9 +979,12 @@ struct PadTabBarController: UIViewControllerRepresentable {
                     }, completion: { [weak self, weak nav, weak controller] _ in
                         guard let self, followedToolbarTransition == transition else { return }
                         followedToolbarTransition = nil
-                        // Settle where the stack ended, also after a cancelled swipe back.
+                        // Settle where the stack ended, also after a cancelled swipe back,
+                        // whose model values are still those of the page it left for.
                         toolbarTopController = nav?.topViewController
+                        settlingToolbarTransition = transition
                         if let controller { updateLibraryToolbar(in: controller) }
+                        settlingToolbarTransition = nil
                     })
                     if !queued {
                         followedToolbarTransition = nil
@@ -981,7 +993,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 }
             } else if pageChanged {
                 // The stack changed pages without a transition to follow, as
-                // when the router learns of a swipe back once it is done.
+                // when it pushes or pops without animation.
                 UIView.animate(
                     withDuration: 0.3, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]
                 ) { [weak self] in
