@@ -212,10 +212,12 @@ Room or GRDB library must establish its owner before admitting a session.
 
 The Phase 1 queue slice in `packages/core/src/queue` owns context and manual
 queues, shuffle and repeat, replacement confirmation, and handoff snapshots.
-`QueueService` publishes queue state for the lifetime of its Effect layer.
-`QueueRpcs` exposes that state and returns playback actions and queue events
-for callers to execute. Each queue watcher can receive the latest snapshot
-through a capacity-one sliding subscription. Electron's `DesktopQueueEngine`
+`QueueRpcs` exposes queue state and returns playback actions and events for
+callers to execute. In the production core, `SessionScope` owns a queue per
+admitted account and a separate signed-out queue. Watchers follow the active
+queue through a capacity-one sliding subscription. The departing account's
+queue is cleared during scope closure, even if Playback never started.
+Electron's `DesktopQueueEngine`
 delegates transitions to `@aonsoku/core/queue` in process and adapts effects to
 its existing delegate. Its desktop behavior preserves native event delivery,
 queue order, and renderer song snapshots in memory alongside their queue
@@ -246,17 +248,25 @@ MediaSession, and application, connectivity, audio route and focus callbacks.
 Callers can inject a player backend. RPC cancellation releases the event and
 command subscriptions. Existing SwiftUI and Compose entry points use their
 native playback and download services.
+The playback contract carries a load generation on player requests and item
+events. A preload request with a null source clears the prepared item. Player
+error events carry a typed kind. The host event subscriptions replay current
+player and lifecycle state when opened. Playback reconnects after terminal
+host stream failures.
 
 The Phase 3 offline domain in `packages/core/src/offline` persists cache metadata,
 the download queue, and policy by primary server and username. The first Offline
 call opens a four-slot scheduler in the signed-in session. It waits for the
 host's first network observation. Playing, explicit, smart, and LRU downloads
-run in that priority order. Preemption and network changes cancel staging work and requeue it when
-eligible. Sign-out closes the scheduler and its state streams. An account switch
-with erase also deletes the previous owner's offline files and rows. The cache
-quota includes all completed files and evicts only unpinned files in access
-order. The Offline RPCs return file paths and metadata. The opt-in bridge uses
-native streamed downloads and atomic file publication for this queue.
+run in that priority order. The host acknowledges cancellation before a
+preempted slot is reused. Completed transfers carry the response MIME type
+and the core publishes verified audio. SQLite tracks staging and quarantine
+paths for recovery on startup and erasure. Quota changes quarantine unpinned,
+unleased files in access order, commit replacement metadata and victim
+deletions together, then remove the quarantine. Playback leases local files
+through load and preload. Sign-out closes the scheduler and its state streams.
+An account switch with erase also deletes the previous owner's offline files
+and rows.
 
 The Phase 3 playback domain in `packages/core/src/playback` shares QueueService
 with the Queue RPCs. Playback resolves cached audio through OfflineService and
@@ -264,10 +274,15 @@ otherwise supplies a signed stream URL to the host player. It also supplies the
 deterministic next source for preload. The account scope owns the audio event,
 system media, and lifecycle subscriptions, plus sleep timers and scrobble
 submission. Playback applies ReplayGain and volume to host gain, publishes
-native clock anchors, and exports Coordination handoff snapshots. Playback
-records and pending scrobbles live in account-scoped SQLite tables and are
-erased with the owner's data. Restoring a record resolves its source again and
-loads it paused. The playback records omit signed URLs and platform-private
+native clock anchors, and checkpoints position periodically and on
+backgrounding, sleep, stop, and teardown. Handoff preparation keeps the target
+paused. The committed application adopts the transferred session ID and
+generation and uses the target's autoplay intent. The source holds its episode
+during relinquish and gives up ownership on commit. Playback records and
+scrobble delivery outcomes live in account-scoped SQLite tables and are erased
+with the owner's data. The outbox backs off individual transient failures and
+retains uncertain submissions. Restoring a record resolves its source again
+and loads it paused. Playback records omit signed URLs and platform-private
 song data. `@aonsoku/core/playback-shared` supplies pure ReplayGain math to the
 Web renderer and shared gain, scrobble tracking and threshold rules, and
 playback time sanitization to Electron's native audio service. Electron
@@ -283,7 +298,9 @@ approval as distinct errors. SQL integers and insert row IDs travel as
 canonical signed 64-bit decimal strings. Library queries only convert integers
 that fit JavaScript's safe number range.
 `SessionScope` owns one closeable scope per admitted account. Closing it
-interrupts the account's calls through channel 1. The secure-storage session
+interrupts the account's calls through channel 1. `Session.shutdown` awaits
+account cleanup while reverse host calls can still complete and preserves the
+secure-storage sign-in record for the next launch. The secure-storage session
 record retains the library owner across sign-out and restores a pending
 switch before opening another account's services. The library adapter supplies
 the previous owner's data erase operation. Subsonic negotiates authentication

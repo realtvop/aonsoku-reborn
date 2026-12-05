@@ -56,7 +56,7 @@ export const CoordinationRpcs = RpcGroup.make(
     error,
   }),
   Rpc.make("Coordination.targetReady", {
-    payload: { transactionId: Schema.String },
+    payload: { transactionId: Schema.String, autoplay: Schema.optional(Schema.Boolean) },
     error,
   }),
   Rpc.make("Coordination.relinquish", {
@@ -97,8 +97,8 @@ export const CoordinationRpcHandlers = CoordinationRpcs.toLayer(
           expectedGeneration,
           expectedSnapshotRevision,
         ),
-      "Coordination.targetReady": ({ transactionId }) =>
-        coordination.targetReady(transactionId),
+      "Coordination.targetReady": ({ transactionId, autoplay }) =>
+        coordination.targetReady(transactionId, autoplay),
       "Coordination.relinquish": ({ transactionId, snapshot }) =>
         coordination.relinquish(transactionId, snapshot),
       "Coordination.cancelHandoff": ({ transactionId }) =>

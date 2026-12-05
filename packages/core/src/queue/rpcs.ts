@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Schema, type Stream } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
 import {
   HandoffQueueState,
@@ -11,6 +11,7 @@ import {
   QueueTier,
   UserQueuePosition,
 } from "./models.ts";
+import { SessionScope } from "../session/session-scope.ts";
 import { QueueService } from "./queue-service.ts";
 
 const Mutation = { success: QueueMutationResult, error: QueueError };
@@ -84,37 +85,43 @@ export const QueueRpcs = RpcGroup.make(
   Rpc.make("Queue.clear", Mutation),
 );
 
-export const QueueRpcHandlers = QueueRpcs.toLayer(
-  Effect.gen(function* () {
-    const queue = yield* QueueService;
-    return {
-      "Queue.getState": () => queue.getState,
-      "Queue.watchState": () => queue.watchState,
-      "Queue.setContextQueue": (options) => queue.setContextQueue(options),
-      "Queue.addToUserQueue": ({ songs, position }) =>
-        queue.addToUserQueue(songs, position),
-      "Queue.removeFromUserQueue": ({ indices }) =>
-        queue.removeFromUserQueue(indices),
-      "Queue.reorderUserQueue": ({ fromIndex, toIndex }) =>
-        queue.reorderUserQueue(fromIndex, toIndex),
-      "Queue.reorderContextQueue": ({ fromIndex, toIndex }) =>
-        queue.reorderContextQueue(fromIndex, toIndex),
-      "Queue.updateContextQueue": ({ songs, currentIndex }) =>
-        queue.updateContextQueue(songs, currentIndex),
-      "Queue.playAtIndex": (options) => queue.playAtIndex(options),
-      "Queue.next": ({ autoplay }) => queue.next(autoplay),
-      "Queue.previous": ({ currentTime }) => queue.previous(currentTime),
-      "Queue.onTrackEnded": () => queue.onTrackEnded,
-      "Queue.setLoopState": ({ loopState }) => queue.setLoopState(loopState),
-      "Queue.setShuffle": ({ active }) => queue.setShuffle(active),
-      "Queue.markAsShuffled": ({ originalSongs }) =>
-        queue.markAsShuffled(originalSongs),
-      "Queue.peekNextDeterministic": () => queue.peekNextDeterministic,
-      "Queue.needsReplacementConfirmation": () =>
-        queue.needsReplacementConfirmation,
-      "Queue.exportHandoffState": () => queue.exportHandoffState,
-      "Queue.restoreState": ({ state }) => queue.restoreState(state),
-      "Queue.clear": () => queue.clear,
-    };
-  }),
-);
+function handlers(
+  use: <A, E>(run: (queue: QueueService["Service"]) => Effect.Effect<A, E>) => Effect.Effect<A, E>,
+  watchState: Stream.Stream<QueueFullState>,
+) {
+  return QueueRpcs.of({
+    "Queue.getState": () => use((queue) => queue.getState),
+    "Queue.watchState": () => watchState,
+    "Queue.setContextQueue": (options) => use((queue) => queue.setContextQueue(options)),
+    "Queue.addToUserQueue": ({ songs, position }) =>
+      use((queue) => queue.addToUserQueue(songs, position)),
+    "Queue.removeFromUserQueue": ({ indices }) =>
+      use((queue) => queue.removeFromUserQueue(indices)),
+    "Queue.reorderUserQueue": ({ fromIndex, toIndex }) =>
+      use((queue) => queue.reorderUserQueue(fromIndex, toIndex)),
+    "Queue.reorderContextQueue": ({ fromIndex, toIndex }) =>
+      use((queue) => queue.reorderContextQueue(fromIndex, toIndex)),
+    "Queue.updateContextQueue": ({ songs, currentIndex }) =>
+      use((queue) => queue.updateContextQueue(songs, currentIndex)),
+    "Queue.playAtIndex": (options) => use((queue) => queue.playAtIndex(options)),
+    "Queue.next": ({ autoplay }) => use((queue) => queue.next(autoplay)),
+    "Queue.previous": ({ currentTime }) => use((queue) => queue.previous(currentTime)),
+    "Queue.onTrackEnded": () => use((queue) => queue.onTrackEnded),
+    "Queue.setLoopState": ({ loopState }) => use((queue) => queue.setLoopState(loopState)),
+    "Queue.setShuffle": ({ active }) => use((queue) => queue.setShuffle(active)),
+    "Queue.markAsShuffled": ({ originalSongs }) => use((queue) => queue.markAsShuffled(originalSongs)),
+    "Queue.peekNextDeterministic": () => use((queue) => queue.peekNextDeterministic),
+    "Queue.needsReplacementConfirmation": () => use((queue) => queue.needsReplacementConfirmation),
+    "Queue.exportHandoffState": () => use((queue) => queue.exportHandoffState),
+    "Queue.restoreState": ({ state }) => use((queue) => queue.restoreState(state)),
+    "Queue.clear": () => use((queue) => queue.clear),
+  });
+}
+
+export const QueueRpcHandlers = QueueRpcs.toLayer(Effect.map(
+  QueueService, (queue) => handlers((use) => use(queue), queue.watchState),
+));
+
+export const SessionQueueRpcHandlers = QueueRpcs.toLayer(Effect.map(
+  SessionScope, (session) => handlers(session.withQueue, session.watchQueue),
+));

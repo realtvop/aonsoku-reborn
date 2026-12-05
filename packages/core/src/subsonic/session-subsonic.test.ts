@@ -559,9 +559,9 @@ describe("Subsonic authentication and contract", () => {
       true,
     );
     expect(validated.core.groups.map(({ rpcs }) => rpcs.length)).toEqual([
-      6, 8,
+      7, 8,
     ]);
-    expect(validated.host.groups.flatMap(({ rpcs }) => rpcs)).toHaveLength(11);
+    expect(validated.host.groups.flatMap(({ rpcs }) => rpcs)).toHaveLength(12);
   });
 
   it("round-trips queries, errors, state updates, and reverse HTTP interruption", async () => {
@@ -613,6 +613,7 @@ describe("Subsonic authentication and contract", () => {
           const handlers = HostPhase2Rpcs.toLayer({
             "Host.httpRequest": host.http.httpRequest,
             "Host.downloadToFile": host.http.downloadToFile,
+            "Host.cancelDownload": () => Effect.void,
             "Host.wsConnect": () => Stream.empty,
             "Host.wsSend": () => Effect.void,
             "Host.wsClose": () => Effect.void,

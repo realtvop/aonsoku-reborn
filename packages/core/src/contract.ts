@@ -13,6 +13,7 @@ import {
   HostAudioLoadRequest,
   HostAudioPlaybackStatus,
   HostAudioPlayerEvent,
+  HostAudioPreloadRequest,
   HostAudioSeekRequest,
   HostAudioSource,
   HostCoreRpcs,
@@ -79,6 +80,7 @@ import {
 } from "./offline/models.ts";
 import { OfflineRpcs } from "./offline/rpcs.ts";
 import {
+  CommittedHandoffInput,
   PlaybackErrorKind,
   PlaybackSourceMode,
   PlaybackState,
@@ -139,6 +141,7 @@ export default {
       AlbumListOptions,
       AlbumQuery,
       ArtistQuery,
+      CommittedHandoffInput,
       CoordinationConnectInput,
       CoordinationDevice,
       CoordinationEvent,
@@ -205,6 +208,7 @@ export default {
       HostAudioLoadRequest,
       HostAudioPlaybackStatus,
       HostAudioPlayerEvent,
+      HostAudioPreloadRequest,
       HostAudioSeekRequest,
       HostAudioSource,
       HostDownloadEvent,

@@ -189,6 +189,8 @@ interface PendingHandoff {
   transactionId: string | null;
   requestId?: string;
   awaitingOutcome?: boolean;
+  autoplay?: boolean;
+  relinquishedSnapshot?: PlaybackSnapshot;
   candidate?: Candidate;
   rollbackSnapshot: PlaybackSnapshot | null;
 }
@@ -235,12 +237,18 @@ function messageId() {
   return `${id.slice(0, 8)}-${id.slice(8, 12)}-${id.slice(12, 16)}-${id.slice(16, 20)}-${id.slice(20)}`;
 }
 
+type SetEpisodeOwnership = (
+  scope: Scope.Scope, snapshot: PlaybackSnapshot,
+  ownership: "local" | "relinquishing" | "transferred",
+) => Effect.Effect<PlaybackSnapshot, unknown>;
+
 function makeAccountCoordination(
   credentials: SubsonicCredentials,
   accountScope: Scope.Scope,
   http: HostHttp["Service"],
   ws: HostWebSocket["Service"],
   secure: HostSecureStorage["Service"],
+  setEpisodeOwnership: SetEpisodeOwnership,
 ) {
   return Effect.gen(function* () {
     const state = yield* SubscriptionRef.make(initialState);
@@ -508,6 +516,9 @@ function makeAccountCoordination(
       return Effect.gen(function* () {
         const transaction = handoff;
         if (!transaction) return;
+        if (transaction.relinquishedSnapshot) {
+          yield* Effect.ignore(setEpisodeOwnership(accountScope, transaction.relinquishedSnapshot, "local"));
+        }
         yield* finishHandoff(transaction);
         yield* update({
           handoffPhase: "failed",
@@ -614,6 +625,8 @@ function makeAccountCoordination(
         if (sessionId) superseded.add(sessionId);
         snapshotDirty = false;
         if (handoff?.role === "source") {
+          const snapshot = handoff.relinquishedSnapshot ?? handoff.rollbackSnapshot;
+          if (snapshot) yield* Effect.ignore(setEpisodeOwnership(accountScope, snapshot, "transferred"));
           yield* finishHandoff(handoff);
           yield* update({ handoffPhase: "committed" });
         } else if (handoff) {
@@ -878,7 +891,7 @@ function makeAccountCoordination(
             yield* setDeadline(handoff, Math.max(1_000, remaining));
             return;
           }
-          case "handoff_committed":
+          case "handoff_committed": {
             if (
               handoff?.role !== "target" ||
               handoff.transactionId !== message.transactionId ||
@@ -888,12 +901,15 @@ function makeAccountCoordination(
               message.newGeneration <= handoff.candidate.generation
             )
               return;
+            const autoplay = handoff.autoplay ?? handoff.candidate.snapshot.isPlaying;
             yield* finishHandoff(handoff);
             superseded.delete(message.snapshot.sessionId);
             snapshotDirty = false;
+            lastPublishedAt = -Infinity;
+            const snapshot = { ...message.snapshot, generation: message.newGeneration };
             yield* update({
               handoffPhase: "committed",
-              localSnapshot: message.snapshot,
+              localSnapshot: snapshot,
               generation: message.newGeneration,
               snapshotRevision: 0,
               lastError: null,
@@ -902,9 +918,11 @@ function makeAccountCoordination(
               _tag: "handoffCommitted",
               transactionId: message.transactionId,
               newGeneration: message.newGeneration,
-              snapshot: message.snapshot,
+              autoplay,
+              snapshot,
             });
             return;
+          }
           case "handoff_failed":
             if (handoff?.transactionId === message.transactionId)
               yield* rollback(message.code);
@@ -1202,7 +1220,7 @@ function makeAccountCoordination(
             transaction.requestId = id;
           }),
         ),
-      targetReady: (transactionId: string) =>
+      targetReady: (transactionId: string, autoplay?: boolean) =>
         mutations.withPermit(
           Effect.gen(function* () {
             const transaction = handoff;
@@ -1221,6 +1239,7 @@ function makeAccountCoordination(
             if (!ready) return yield* failure("not_connected");
             transaction.requestId = messageId();
             transaction.awaitingOutcome = true;
+            transaction.autoplay = autoplay ?? candidate.snapshot.isPlaying;
             yield* update({ handoffPhase: "commit" });
             yield* setDeadline(transaction, handoffTimeout);
             yield* send(
@@ -1254,12 +1273,16 @@ function makeAccountCoordination(
               return yield* failure("timeout");
             }
             if (!ready) return yield* failure("not_connected");
+            const relinquished = yield* setEpisodeOwnership(accountScope, snapshot, "relinquishing").pipe(
+              Effect.mapError(() => failure("not_ready")),
+            );
+            handoff.relinquishedSnapshot = relinquished;
             handoff.requestId = messageId();
             handoff.awaitingOutcome = true;
             yield* update({ handoffPhase: "relinquish" });
             yield* send(
               "relinquish_ack",
-              { transactionId, snapshot },
+              { transactionId, snapshot: relinquished },
               handoff.requestId,
             ).pipe(Effect.ignore);
           }),
@@ -1283,7 +1306,7 @@ function makeAccountCoordination(
 
 type Runtime = Effect.Success<ReturnType<typeof makeAccountCoordination>>;
 
-const makeCoordinationService = Effect.gen(function* () {
+const makeCoordinationService = (setEpisodeOwnership: SetEpisodeOwnership) => Effect.gen(function* () {
   const session = yield* SessionScope;
   const http = yield* HostHttp;
   const ws = yield* HostWebSocket;
@@ -1305,6 +1328,7 @@ const makeCoordinationService = Effect.gen(function* () {
                 http,
                 ws,
                 secure,
+                setEpisodeOwnership,
               );
               accounts.set(scope, runtime);
               return runtime;
@@ -1364,8 +1388,8 @@ const makeCoordinationService = Effect.gen(function* () {
           expectedSnapshotRevision,
         ),
       ),
-    targetReady: (transactionId: string) =>
-      withRuntime((runtime) => runtime.targetReady(transactionId)),
+    targetReady: (transactionId: string, autoplay?: boolean) =>
+      withRuntime((runtime) => runtime.targetReady(transactionId, autoplay)),
     relinquish: (transactionId: string, snapshot: PlaybackSnapshot) =>
       withRuntime((runtime) => runtime.relinquish(transactionId, snapshot)),
     cancelHandoff: (transactionId: string | null) =>
@@ -1375,7 +1399,11 @@ const makeCoordinationService = Effect.gen(function* () {
 
 export class CoordinationService extends Context.Service<
   CoordinationService,
-  Effect.Success<typeof makeCoordinationService>
+  Effect.Success<ReturnType<typeof makeCoordinationService>>
 >()("@aonsoku/core/CoordinationService") {
-  static layer = Layer.effect(CoordinationService, makeCoordinationService);
+  static layer = Layer.effect(CoordinationService, makeCoordinationService((_, snapshot) => Effect.succeed(snapshot)));
+
+  static layerWithEpisodeOwnership(setEpisodeOwnership: SetEpisodeOwnership) {
+    return Layer.effect(CoordinationService, makeCoordinationService(setEpisodeOwnership));
+  }
 }

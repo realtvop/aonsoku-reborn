@@ -22,6 +22,7 @@ export const HandoffPhase = Schema.Literals([
 
 export const PlaybackSnapshot = Schema.Struct({
   sessionId: Schema.String,
+  generation: Schema.optional(Schema.Int),
   logicalPlaybackSessionId: Schema.String,
   mediaKind: Schema.Literal("song"),
   songId: Schema.String,
@@ -230,6 +231,7 @@ export const CoordinationEvent = Schema.Union([
   Schema.TaggedStruct("handoffCommitted", {
     transactionId: Schema.String,
     newGeneration: Schema.Int,
+    autoplay: Schema.Boolean,
     snapshot: PlaybackSnapshot,
   }),
   Schema.TaggedStruct("handoffFailed", {

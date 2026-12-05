@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect";
-import { type HostFileSystem, isSqlInt64 } from "../host/index.ts";
+import { type HostFileSystem, type HostHttp, isSqlInt64 } from "../host/index.ts";
 import { CoreSqlClient, statement } from "../library/sql-client.ts";
 import type { AccountScope } from "../session/account.ts";
 import { migrateOfflineSchema } from "./migrations.ts";
@@ -20,6 +20,12 @@ const policyRow = Schema.Struct({
   allowMeteredExplicitDownloads: Schema.Int,
 });
 const queueRow = Schema.Struct({ entryJson: Schema.String });
+const stagingRow = Schema.Struct({
+  path: Schema.String,
+  originalPath: Schema.NullOr(Schema.String),
+  needsDrain: Schema.Int,
+});
+export type StagedFile = typeof stagingRow.Type;
 const decodeEntry = Schema.decodeUnknownSync(OfflineDownloadEntry);
 
 export function storage<A, R>(effect: Effect.Effect<A, unknown, R>) {
@@ -112,6 +118,16 @@ export function offlineStore(sql: CoreSqlClient["Service"], account: AccountScop
       statement(`DELETE FROM offline_cached_songs WHERE ${songKey}`, ...key, songId),
     deleteQueue: (songId: string) =>
       statement(`DELETE FROM offline_download_queue WHERE ${songKey}`, ...key, songId),
+    stagedFiles: storage(sql.query(
+      statement(`SELECT path, originalPath, needsDrain FROM offline_staging_files WHERE ${accountKey}`, ...key),
+      stagingRow,
+    )),
+    trackFile: ({ path, originalPath, needsDrain }: StagedFile) =>
+      statement(`INSERT OR IGNORE INTO offline_staging_files
+        (primaryServerUrl, username, path, originalPath, needsDrain) VALUES (?, ?, ?, ?, ?)`,
+        ...key, path, originalPath, needsDrain),
+    forgetFile: (path: string) =>
+      statement(`DELETE FROM offline_staging_files WHERE ${accountKey} AND path = ?`, ...key, path),
     erase: [
       statement(`DELETE FROM offline_download_queue WHERE ${accountKey}`, ...key),
       statement(`DELETE FROM offline_policy WHERE ${accountKey}`, ...key),
@@ -120,12 +136,40 @@ export function offlineStore(sql: CoreSqlClient["Service"], account: AccountScop
   };
 }
 
-export function eraseOfflineAccount(owner: AccountScope, fs: HostFileSystem["Service"]) {
+export function recoverStagedFile(
+  sql: CoreSqlClient["Service"],
+  store: ReturnType<typeof offlineStore>,
+  fs: HostFileSystem["Service"],
+  http: HostHttp["Service"],
+  file: StagedFile,
+  committedPaths: ReadonlySet<string>,
+) {
+  return Effect.gen(function* () {
+    if (file.needsDrain && http.cancelDownload) {
+      yield* storage(Effect.interruptible(http.cancelDownload(file.path)).pipe(Effect.timeout("5 seconds")));
+    }
+    if (file.originalPath && committedPaths.has(file.originalPath)) {
+      if (yield* storage(fs.exists({ path: file.path }))) {
+        yield* storage(fs.atomicMove({ fromPath: file.path, toPath: file.originalPath }));
+      }
+    } else if (!committedPaths.has(file.path)) {
+      yield* storage(fs.delete({ path: file.path }));
+    }
+    yield* storage(sql.execute(store.forgetFile(file.path)));
+  });
+}
+
+export function eraseOfflineAccount(
+  owner: AccountScope, fs: HostFileSystem["Service"], http: HostHttp["Service"],
+) {
   return Effect.gen(function* () {
     const sql = yield* CoreSqlClient;
     const store = offlineStore(sql, owner);
     yield* store.migrate;
     const files = yield* store.cachedFiles;
+    for (const staging of yield* store.stagedFiles) {
+      yield* recoverStagedFile(sql, store, fs, http, staging, new Set());
+    }
     for (const { localPath } of files) {
       yield* storage(fs.delete({ path: localPath }));
     }
