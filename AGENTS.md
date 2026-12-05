@@ -49,6 +49,7 @@ node packages/rpc-codegen/src/cli.ts --contract <ts-file> --swift-out <dir> \
 pnpm exec vitest run packages/core-protocol/src/duplex-protocol.test.ts
 pnpm exec vitest run packages/core/src/host/phase3-host-ports.test.ts
 pnpm exec vitest run packages/core/src/offline/offline-service.test.ts
+pnpm exec vitest run packages/core/src/playback/playback-orchestrator.test.ts
 pnpm exec node packages/core-protocol/scripts/build-bundle.mjs [entry.ts] [output.js]
 pnpm --filter @aonsoku/core exec tsc --noEmit
 pnpm --filter @aonsoku/core build:phase0 # Writes the Phase 0 ESM bundle and source map to packages/core/dist
@@ -183,8 +184,9 @@ contract vectors from the contracts. Phase 0 bindings live in the
 `native/sdk-swift` and `native/sdk-kotlin` test targets.
 
 The production QuickJS entry in `packages/core` serves Queue, Lyrics, Session,
-Subsonic, Library, Sync, Coordination, and Offline over the same frame transport
-as Phase 0. Lyrics shares the Phase 2 HTTP port and retains its storage RPCs.
+Subsonic, Library, Sync, Coordination, Offline, and Playback over the same
+frame transport as Phase 0. Lyrics shares the Phase 2 HTTP port and retains its
+storage RPCs.
 The unified library schema migrates on first SQL use. The build leaves its
 source map in `packages/core/dist` and copies the bundle into the Swift package's
 `AonsokuCoreGenerated` resource directory and Android SDK assets.
@@ -256,6 +258,18 @@ quota includes all completed files and evicts only unpinned files in access
 order. The Offline RPCs return file paths and metadata. The native playback
 pipelines continue to use their existing download managers pending the Phase 3
 host implementations and playback integration.
+
+The Phase 3 playback domain in `packages/core/src/playback` shares QueueService
+with the Queue RPCs. Playback resolves cached audio through OfflineService and
+otherwise supplies a signed stream URL to the host player. It also supplies the
+deterministic next source for preload. The account scope owns the audio event,
+system media, and lifecycle subscriptions, plus sleep timers and scrobble
+submission. Playback applies ReplayGain and volume to host gain, publishes
+native clock anchors, and exports Coordination handoff snapshots. Playback
+records and pending scrobbles live in account-scoped SQLite tables and are
+erased with the owner's data. Restoring a record resolves its source again and
+loads it paused. The playback records omit signed URLs and platform-private
+song data. The Apple and Android apps still use their native playback engines.
 
 The Phase 2 session contract serves Session and Subsonic RPCs on channel 0.
 Session restoration is retried on account operations when secure storage is

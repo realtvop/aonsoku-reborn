@@ -15,10 +15,10 @@ import { serverURLFallback } from "./server-url-fallback.ts";
 export type Query = ReadonlyArray<readonly [name: string, value: string]>;
 
 export function queryParams(
-  values: Readonly<Record<string, string | number | boolean | undefined>>,
+  values: Readonly<Record<string, string | number | boolean | null | undefined>>,
 ): Query {
   return Object.entries(values).flatMap(([key, value]) =>
-    value === undefined ? [] : [[key, String(value)]],
+    value == null ? [] : [[key, String(value)]],
   );
 }
 

@@ -672,7 +672,7 @@ export class QueueEngine {
   }
 }
 
-function currentSongOf(state: HandoffQueueState): QueueSong | null {
+export function currentSongOf(state: HandoffQueueState): QueueSong | null {
   return (
     (state.isInUserQueue ? state.userQueue[0] : undefined) ??
     state.contextQueue.songs[state.contextQueue.currentIndex] ??

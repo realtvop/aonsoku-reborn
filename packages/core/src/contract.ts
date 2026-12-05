@@ -78,6 +78,17 @@ import {
   OfflineStateSnapshot,
 } from "./offline/models.ts";
 import { OfflineRpcs } from "./offline/rpcs.ts";
+import {
+  PlaybackErrorKind,
+  PlaybackSourceMode,
+  PlaybackState,
+  QueueSongReplayGain,
+  ReplayGainMode,
+  ReplayGainSettings,
+  SleepTimerInput,
+  SleepTimerState,
+} from "./playback/models.ts";
+import { PlaybackRpcs } from "./playback/rpcs.ts";
 import { QueueSong, QueueSourceId } from "./queue/models.ts";
 import { QueueRpcs } from "./queue/rpcs.ts";
 
@@ -114,6 +125,7 @@ export const contract = {
     SyncRpcs,
     CoordinationRpcs,
     OfflineRpcs,
+    PlaybackRpcs,
   ),
   host: HostCoreRpcs.merge(HostLyricsStorageRpcs),
 };
@@ -142,6 +154,9 @@ export default {
       LibrarySearchResult,
       LibrarySong,
       PendingAccountSwitch,
+      PlaybackErrorKind,
+      PlaybackSourceMode,
+      PlaybackState,
       PlaybackSnapshot,
       PlaylistCreate,
       PlaylistQuery,
@@ -177,7 +192,12 @@ export default {
       OfflinePolicy,
       OfflineStateSnapshot,
       QueueSong,
+      QueueSongReplayGain,
       QueueSourceId,
+      ReplayGainMode,
+      ReplayGainSettings,
+      SleepTimerInput,
+      SleepTimerState,
       SubsonicLyricsParams,
     },
     host: {

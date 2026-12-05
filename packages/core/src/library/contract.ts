@@ -7,6 +7,10 @@ import {
 import { HostError, HostFileSystem, layerCoreHostBridge } from "../host/index.ts";
 import { OfflineRpcHandlers, OfflineService } from "../offline/index.ts";
 import { eraseOfflineAccount } from "../offline/store.ts";
+import { PlaybackOrchestrator, PlaybackRpcHandlers } from "../playback/index.ts";
+import { erasePlaybackAccount } from "../playback/persistence.ts";
+import { QueueService } from "../queue/queue-service.ts";
+import { QueueRpcHandlers } from "../queue/rpcs.ts";
 import sessionContract from "../session/contract.ts";
 import { SessionError } from "../session/models.ts";
 import { SessionRpcHandlers } from "../session/rpcs.ts";
@@ -122,7 +126,7 @@ export function layerPhase2Handlers(options: SessionScopeOptions) {
   );
 }
 
-export function layerPhase3Handlers(options: SessionScopeOptions) {
+function layerPhase3Session(options: SessionScopeOptions) {
   const session = Layer.unwrap(
     Effect.gen(function* () {
       const fs = yield* HostFileSystem;
@@ -130,6 +134,7 @@ export function layerPhase3Handlers(options: SessionScopeOptions) {
       return layerLibrarySession({
         eraseAccountData: (owner) =>
           eraseOfflineAccount(owner, fs).pipe(
+            Effect.andThen(erasePlaybackAccount(owner)),
             Effect.provideService(CoreSqlClient, sql),
             Effect.mapError(
               () => new SessionError({ kind: "accountDataEraseFailed" }),
@@ -139,12 +144,26 @@ export function layerPhase3Handlers(options: SessionScopeOptions) {
       });
     }),
   );
+  return session.pipe(Layer.provideMerge(withLibraryServices(layerMigratingSqlClient)));
+}
+
+export function layerPhase3Handlers(options: SessionScopeOptions) {
   return Layer.merge(
     phase2Handlers,
     OfflineRpcHandlers.pipe(Layer.provide(OfflineService.layer)),
+  ).pipe(Layer.provide(layerPhase3Session(options)));
+}
+
+export function layerPhase3PlaybackHandlers(options: SessionScopeOptions) {
+  return Layer.mergeAll(
+    phase2Handlers,
+    OfflineRpcHandlers,
+    QueueRpcHandlers,
+    PlaybackRpcHandlers.pipe(Layer.provide(PlaybackOrchestrator.layer)),
   ).pipe(
-    Layer.provide(session),
-    Layer.provide(withLibraryServices(layerMigratingSqlClient)),
+    Layer.provide(QueueService.layer()),
+    Layer.provide(OfflineService.layer),
+    Layer.provide(layerPhase3Session(options)),
   );
 }
 

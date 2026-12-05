@@ -365,7 +365,7 @@ describe("ServerURLFallback", () => {
               yield* Effect.flip(client.star({ songIds: ["s1", "s2"] })),
             ).toMatchObject({ kind: "http", code: 503 });
             expect(
-              yield* Effect.flip(client.scrobble("s2", true, 1234)),
+              yield* Effect.flip(client.scrobble({ songId: "s2", submission: true, timeMs: 1234 })),
             ).toMatchObject({ kind: "network" });
           }),
         );

@@ -37,6 +37,14 @@ export type QueueContentsReason = typeof QueueContentsReason.Type;
 const OptionalString = Schema.optional(Schema.NullOr(Schema.String));
 const OptionalNumber = Schema.optional(Schema.NullOr(Schema.Finite));
 
+export const QueueSongReplayGain = Schema.Struct({
+  trackGain: OptionalNumber,
+  trackPeak: OptionalNumber,
+  albumGain: OptionalNumber,
+  albumPeak: OptionalNumber,
+});
+export type QueueSongReplayGain = typeof QueueSongReplayGain.Type;
+
 export const QueueSong = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
@@ -48,16 +56,7 @@ export const QueueSong = Schema.Struct({
   coverArtId: OptionalString,
   streamUrl: Schema.String,
   cachedFileUri: OptionalString,
-  replayGain: Schema.optional(
-    Schema.NullOr(
-      Schema.Struct({
-        trackGain: OptionalNumber,
-        trackPeak: OptionalNumber,
-        albumGain: OptionalNumber,
-        albumPeak: OptionalNumber,
-      }),
-    ),
-  ),
+  replayGain: Schema.optional(Schema.NullOr(QueueSongReplayGain)),
   extraJson: OptionalString,
 });
 export type QueueSong = typeof QueueSong.Type;
