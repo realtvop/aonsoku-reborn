@@ -10,8 +10,246 @@ import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 
 class CoreRpcClient(client: EffectRpcClient) {
+    val coordination = CoordinationClient(client)
+    val library = LibraryClient(client)
     val lyrics = LyricsClient(client)
     val queue = QueueClient(client)
+    val session = SessionClient(client)
+    val subsonic = SubsonicClient(client)
+    val sync = SyncClient(client)
+}
+
+class CoordinationClient(private val client: EffectRpcClient) {
+    suspend fun acknowledgeCommand(payload: CoordinationAcknowledgeCommandPayload): Unit {
+        client.callUnary(
+            tag = "Coordination.acknowledgeCommand",
+            payload = payload,
+            payloadSerializer = CoordinationAcknowledgeCommandPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationAcknowledgeCommandErrorException.Serializer,
+        )
+    }
+
+    suspend fun cancelHandoff(payload: CoordinationCancelHandoffPayload): Unit {
+        client.callUnary(
+            tag = "Coordination.cancelHandoff",
+            payload = payload,
+            payloadSerializer = CoordinationCancelHandoffPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationCancelHandoffErrorException.Serializer,
+        )
+    }
+
+    suspend fun connect(payload: CoordinationConnectInput): Unit {
+        client.callUnary(
+            tag = "Coordination.connect",
+            payload = payload,
+            payloadSerializer = CoordinationConnectInput.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationConnectErrorException.Serializer,
+        )
+    }
+
+    suspend fun disconnect(): Unit {
+        client.callUnary(
+            tag = "Coordination.disconnect",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationDisconnectErrorException.Serializer,
+        )
+    }
+
+    suspend fun getState(): CoordinationState =
+        client.callUnary(
+            tag = "Coordination.getState",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = CoordinationState.serializer(),
+            errorSerializer = CoordinationGetStateErrorException.Serializer,
+        )
+
+    suspend fun publishSnapshot(payload: PlaybackSnapshot): Unit {
+        client.callUnary(
+            tag = "Coordination.publishSnapshot",
+            payload = payload,
+            payloadSerializer = PlaybackSnapshot.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationPublishSnapshotErrorException.Serializer,
+        )
+    }
+
+    suspend fun relinquish(payload: CoordinationRelinquishPayload): Unit {
+        client.callUnary(
+            tag = "Coordination.relinquish",
+            payload = payload,
+            payloadSerializer = CoordinationRelinquishPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationRelinquishErrorException.Serializer,
+        )
+    }
+
+    suspend fun requestHandoff(payload: CoordinationRequestHandoffPayload): Unit {
+        client.callUnary(
+            tag = "Coordination.requestHandoff",
+            payload = payload,
+            payloadSerializer = CoordinationRequestHandoffPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationRequestHandoffErrorException.Serializer,
+        )
+    }
+
+    suspend fun sendCommand(payload: CoordinationSendCommandPayload): Unit {
+        client.callUnary(
+            tag = "Coordination.sendCommand",
+            payload = payload,
+            payloadSerializer = CoordinationSendCommandPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationSendCommandErrorException.Serializer,
+        )
+    }
+
+    suspend fun targetReady(payload: CoordinationTargetReadyPayload): Unit {
+        client.callUnary(
+            tag = "Coordination.targetReady",
+            payload = payload,
+            payloadSerializer = CoordinationTargetReadyPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationTargetReadyErrorException.Serializer,
+        )
+    }
+
+    fun watchEvents(): Flow<CoordinationEvent> =
+        client.callStream(
+            tag = "Coordination.watchEvents",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            itemSerializer = CoordinationEvent.serializer(),
+            errorSerializer = CoordinationWatchEventsErrorException.Serializer,
+        )
+
+    fun watchState(): Flow<CoordinationState> =
+        client.callStream(
+            tag = "Coordination.watchState",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            itemSerializer = CoordinationState.serializer(),
+            errorSerializer = CoordinationWatchStateErrorException.Serializer,
+        )
+
+}
+
+class LibraryClient(private val client: EffectRpcClient) {
+    suspend fun createPlaylist(payload: PlaylistCreate): String? =
+        client.callUnary(
+            tag = "Library.createPlaylist",
+            payload = payload,
+            payloadSerializer = PlaylistCreate.serializer(),
+            successSerializer = String.serializer().nullable,
+            errorSerializer = LibraryCreatePlaylistErrorException.Serializer,
+        )
+
+    suspend fun deletePlaylist(payload: LibraryDeletePlaylistPayload): Unit {
+        client.callUnary(
+            tag = "Library.deletePlaylist",
+            payload = payload,
+            payloadSerializer = LibraryDeletePlaylistPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = LibraryDeletePlaylistErrorException.Serializer,
+        )
+    }
+
+    suspend fun getHome(payload: LibraryGetHomePayload): HomeSnapshot =
+        client.callUnary(
+            tag = "Library.getHome",
+            payload = payload,
+            payloadSerializer = LibraryGetHomePayload.serializer(),
+            successSerializer = HomeSnapshot.serializer(),
+            errorSerializer = LibraryGetHomeErrorException.Serializer,
+        )
+
+    suspend fun queryAlbums(payload: AlbumQuery): List<LibraryAlbum> =
+        client.callUnary(
+            tag = "Library.queryAlbums",
+            payload = payload,
+            payloadSerializer = AlbumQuery.serializer(),
+            successSerializer = ListSerializer(LibraryAlbum.serializer()),
+            errorSerializer = LibraryQueryAlbumsErrorException.Serializer,
+        )
+
+    suspend fun queryArtists(payload: ArtistQuery): List<LibraryArtist> =
+        client.callUnary(
+            tag = "Library.queryArtists",
+            payload = payload,
+            payloadSerializer = ArtistQuery.serializer(),
+            successSerializer = ListSerializer(LibraryArtist.serializer()),
+            errorSerializer = LibraryQueryArtistsErrorException.Serializer,
+        )
+
+    suspend fun queryGenres(payload: GenreQuery): List<LibraryGenre> =
+        client.callUnary(
+            tag = "Library.queryGenres",
+            payload = payload,
+            payloadSerializer = GenreQuery.serializer(),
+            successSerializer = ListSerializer(LibraryGenre.serializer()),
+            errorSerializer = LibraryQueryGenresErrorException.Serializer,
+        )
+
+    suspend fun queryPlaylistSongs(payload: PlaylistSongsQuery): List<LibrarySong> =
+        client.callUnary(
+            tag = "Library.queryPlaylistSongs",
+            payload = payload,
+            payloadSerializer = PlaylistSongsQuery.serializer(),
+            successSerializer = ListSerializer(LibrarySong.serializer()),
+            errorSerializer = LibraryQueryPlaylistSongsErrorException.Serializer,
+        )
+
+    suspend fun queryPlaylists(payload: PlaylistQuery): List<LibraryPlaylist> =
+        client.callUnary(
+            tag = "Library.queryPlaylists",
+            payload = payload,
+            payloadSerializer = PlaylistQuery.serializer(),
+            successSerializer = ListSerializer(LibraryPlaylist.serializer()),
+            errorSerializer = LibraryQueryPlaylistsErrorException.Serializer,
+        )
+
+    suspend fun querySongs(payload: SongQuery): List<LibrarySong> =
+        client.callUnary(
+            tag = "Library.querySongs",
+            payload = payload,
+            payloadSerializer = SongQuery.serializer(),
+            successSerializer = ListSerializer(LibrarySong.serializer()),
+            errorSerializer = LibraryQuerySongsErrorException.Serializer,
+        )
+
+    suspend fun refreshHomeSection(payload: LibraryRefreshHomeSectionPayload): List<LibraryAlbum> =
+        client.callUnary(
+            tag = "Library.refreshHomeSection",
+            payload = payload,
+            payloadSerializer = LibraryRefreshHomeSectionPayload.serializer(),
+            successSerializer = ListSerializer(LibraryAlbum.serializer()),
+            errorSerializer = LibraryRefreshHomeSectionErrorException.Serializer,
+        )
+
+    suspend fun search(payload: LibrarySearch): LibrarySearchResult =
+        client.callUnary(
+            tag = "Library.search",
+            payload = payload,
+            payloadSerializer = LibrarySearch.serializer(),
+            successSerializer = LibrarySearchResult.serializer(),
+            errorSerializer = LibrarySearchErrorException.Serializer,
+        )
+
+    suspend fun updatePlaylist(payload: PlaylistUpdate): Unit {
+        client.callUnary(
+            tag = "Library.updatePlaylist",
+            payload = payload,
+            payloadSerializer = PlaylistUpdate.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = LibraryUpdatePlaylistErrorException.Serializer,
+        )
+    }
+
 }
 
 class LyricsClient(private val client: EffectRpcClient) {
@@ -236,6 +474,151 @@ class QueueClient(private val client: EffectRpcClient) {
             payload = RpcVoid,
             payloadSerializer = RpcVoid.serializer(),
             itemSerializer = QueueAddToUserQueueSuccessState.serializer(),
+        )
+
+}
+
+class SessionClient(private val client: EffectRpcClient) {
+    suspend fun getState(): SessionState =
+        client.callUnary(
+            tag = "Session.getState",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = SessionState.serializer(),
+        )
+
+    suspend fun resolveAccountSwitch(payload: SessionResolveAccountSwitchPayload): SessionState =
+        client.callUnary(
+            tag = "Session.resolveAccountSwitch",
+            payload = payload,
+            payloadSerializer = SessionResolveAccountSwitchPayload.serializer(),
+            successSerializer = SessionState.serializer(),
+            errorSerializer = SessionResolveAccountSwitchErrorException.Serializer,
+        )
+
+    suspend fun signIn(payload: SignInInput): SessionState =
+        client.callUnary(
+            tag = "Session.signIn",
+            payload = payload,
+            payloadSerializer = SignInInput.serializer(),
+            successSerializer = SessionState.serializer(),
+            errorSerializer = SessionSignInErrorException.Serializer,
+        )
+
+    suspend fun signOut(): Unit {
+        client.callUnary(
+            tag = "Session.signOut",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = SessionSignOutErrorException.Serializer,
+        )
+    }
+
+    suspend fun updateFallbackUrl(payload: SessionUpdateFallbackUrlPayload): SessionState =
+        client.callUnary(
+            tag = "Session.updateFallbackUrl",
+            payload = payload,
+            payloadSerializer = SessionUpdateFallbackUrlPayload.serializer(),
+            successSerializer = SessionState.serializer(),
+            errorSerializer = SessionUpdateFallbackUrlErrorException.Serializer,
+        )
+
+    fun watchState(): Flow<SessionState> =
+        client.callStream(
+            tag = "Session.watchState",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            itemSerializer = SessionState.serializer(),
+        )
+
+}
+
+class SubsonicClient(private val client: EffectRpcClient) {
+    suspend fun getAlbum(payload: SubsonicGetAlbumPayload): SubsonicAlbumDetail =
+        client.callUnary(
+            tag = "Subsonic.getAlbum",
+            payload = payload,
+            payloadSerializer = SubsonicGetAlbumPayload.serializer(),
+            successSerializer = SubsonicAlbumDetail.serializer(),
+            errorSerializer = SubsonicGetAlbumErrorException.Serializer,
+        )
+
+    suspend fun getAlbumList(payload: AlbumListOptions): List<SubsonicAlbum> =
+        client.callUnary(
+            tag = "Subsonic.getAlbumList",
+            payload = payload,
+            payloadSerializer = AlbumListOptions.serializer(),
+            successSerializer = ListSerializer(SubsonicAlbum.serializer()),
+            errorSerializer = SubsonicGetAlbumListErrorException.Serializer,
+        )
+
+    suspend fun getArtist(payload: SubsonicGetArtistPayload): SubsonicArtistDetail =
+        client.callUnary(
+            tag = "Subsonic.getArtist",
+            payload = payload,
+            payloadSerializer = SubsonicGetArtistPayload.serializer(),
+            successSerializer = SubsonicArtistDetail.serializer(),
+            errorSerializer = SubsonicGetArtistErrorException.Serializer,
+        )
+
+    suspend fun getPlaylist(payload: SubsonicGetPlaylistPayload): SubsonicPlaylistDetail =
+        client.callUnary(
+            tag = "Subsonic.getPlaylist",
+            payload = payload,
+            payloadSerializer = SubsonicGetPlaylistPayload.serializer(),
+            successSerializer = SubsonicPlaylistDetail.serializer(),
+            errorSerializer = SubsonicGetPlaylistErrorException.Serializer,
+        )
+
+    suspend fun ping(): SubsonicServerInfo =
+        client.callUnary(
+            tag = "Subsonic.ping",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = SubsonicServerInfo.serializer(),
+            errorSerializer = SubsonicPingErrorException.Serializer,
+        )
+
+    suspend fun search3(payload: SearchOptions): SubsonicSearchResult =
+        client.callUnary(
+            tag = "Subsonic.search3",
+            payload = payload,
+            payloadSerializer = SearchOptions.serializer(),
+            successSerializer = SubsonicSearchResult.serializer(),
+            errorSerializer = SubsonicSearch3ErrorException.Serializer,
+        )
+
+    suspend fun star(payload: StarTarget): Unit {
+        client.callUnary(
+            tag = "Subsonic.star",
+            payload = payload,
+            payloadSerializer = StarTarget.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = SubsonicStarErrorException.Serializer,
+        )
+    }
+
+    suspend fun unstar(payload: StarTarget): Unit {
+        client.callUnary(
+            tag = "Subsonic.unstar",
+            payload = payload,
+            payloadSerializer = StarTarget.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = SubsonicUnstarErrorException.Serializer,
+        )
+    }
+
+}
+
+class SyncClient(private val client: EffectRpcClient) {
+    fun run(payload: SyncRunPayload): Flow<SyncProgress> =
+        client.callStream(
+            tag = "Sync.run",
+            payload = payload,
+            payloadSerializer = SyncRunPayload.serializer(),
+            itemSerializer = SyncProgress.serializer(),
+            errorSerializer = SyncRunErrorException.Serializer,
         )
 
 }

@@ -11,6 +11,19 @@ import github.realtvop.aonsoku.sdk.generated.HostLyricsSaveChoicePayload
 import github.realtvop.aonsoku.sdk.generated.HostLyricsSaveStructuredPayload
 import github.realtvop.aonsoku.sdk.generated.HostLyricsService
 import github.realtvop.aonsoku.sdk.generated.HostService
+import github.realtvop.aonsoku.sdk.generated.HostDownloadEvent
+import github.realtvop.aonsoku.sdk.generated.HostDownloadRequest
+import github.realtvop.aonsoku.sdk.generated.HostSecureDeletePayload
+import github.realtvop.aonsoku.sdk.generated.HostSecureGetPayload
+import github.realtvop.aonsoku.sdk.generated.HostSecureSetPayload
+import github.realtvop.aonsoku.sdk.generated.HostSqlTransactionPayload
+import github.realtvop.aonsoku.sdk.generated.HostWebSocketEvent
+import github.realtvop.aonsoku.sdk.generated.HostWebSocketRequest
+import github.realtvop.aonsoku.sdk.generated.HostWsClosePayload
+import github.realtvop.aonsoku.sdk.generated.HostWsSendPayload
+import github.realtvop.aonsoku.sdk.generated.SqlExecuteResult
+import github.realtvop.aonsoku.sdk.generated.SqlQueryResult
+import github.realtvop.aonsoku.sdk.generated.SqlStatement
 import github.realtvop.aonsoku.sdk.rpc.RpcFrameTransport
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
@@ -96,6 +109,17 @@ class CoreBridgeTest {
     }
 
     private class TestHost : HostService, HostLyricsService {
+        override suspend fun downloadToFile(payload: HostDownloadRequest, emit: suspend (List<HostDownloadEvent>) -> Unit): Unit = error("Unexpected downloadToFile")
+        override suspend fun secureDelete(payload: HostSecureDeletePayload): Unit = error("Unexpected secureDelete")
+        override suspend fun secureGet(payload: HostSecureGetPayload): String? = null
+        override suspend fun secureSet(payload: HostSecureSetPayload): Unit = error("Unexpected secureSet")
+        override suspend fun sqlExecute(payload: SqlStatement): SqlExecuteResult = error("Unexpected sqlExecute")
+        override suspend fun sqlQuery(payload: SqlStatement): SqlQueryResult = error("Unexpected sqlQuery")
+        override suspend fun sqlTransaction(payload: HostSqlTransactionPayload): List<SqlExecuteResult> = error("Unexpected sqlTransaction")
+        override suspend fun wsClose(payload: HostWsClosePayload): Unit = error("Unexpected wsClose")
+        override suspend fun wsConnect(payload: HostWebSocketRequest, emit: suspend (List<HostWebSocketEvent>) -> Unit): Unit = error("Unexpected wsConnect")
+        override suspend fun wsSend(payload: HostWsSendPayload): Unit = error("Unexpected wsSend")
+
         override suspend fun httpRequest(payload: HostHttpRequest): HostHttpResponse =
             HostHttpResponse(body = payload.url, headers = emptyMap(), status = 200)
 

@@ -3,12 +3,130 @@ import EffectRpcSDK
 import Foundation
 
 public struct CoreRpcClient: Sendable {
+    public let coordination: CoordinationClient
+    public let library: LibraryClient
     public let lyrics: LyricsClient
     public let queue: QueueClient
+    public let session: SessionClient
+    public let subsonic: SubsonicClient
+    public let sync: SyncClient
 
     public init(client: EffectRpcClient) {
+        self.coordination = CoordinationClient(client: client)
+        self.library = LibraryClient(client: client)
         self.lyrics = LyricsClient(client: client)
         self.queue = QueueClient(client: client)
+        self.session = SessionClient(client: client)
+        self.subsonic = SubsonicClient(client: client)
+        self.sync = SyncClient(client: client)
+    }
+}
+
+public struct CoordinationClient: Sendable {
+    private let client: EffectRpcClient
+
+    public init(client: EffectRpcClient) { self.client = client }
+
+    public func acknowledgeCommand(_ payload: CoordinationAcknowledgeCommandPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.acknowledgeCommand", payload: payload, errorType: CoordinationAcknowledgeCommandError.self)
+    }
+
+    public func cancelHandoff(_ payload: CoordinationCancelHandoffPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.cancelHandoff", payload: payload, errorType: CoordinationCancelHandoffError.self)
+    }
+
+    public func connect(_ payload: CoordinationConnectInput) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.connect", payload: payload, errorType: CoordinationConnectError.self)
+    }
+
+    public func disconnect() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.disconnect", payload: RpcVoid(), errorType: CoordinationDisconnectError.self)
+    }
+
+    public func getState() async throws -> CoordinationState {
+        return try await client.callUnary(tag: "Coordination.getState", payload: RpcVoid(), errorType: CoordinationGetStateError.self)
+    }
+
+    public func publishSnapshot(_ payload: PlaybackSnapshot) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.publishSnapshot", payload: payload, errorType: CoordinationPublishSnapshotError.self)
+    }
+
+    public func relinquish(_ payload: CoordinationRelinquishPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.relinquish", payload: payload, errorType: CoordinationRelinquishError.self)
+    }
+
+    public func requestHandoff(_ payload: CoordinationRequestHandoffPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.requestHandoff", payload: payload, errorType: CoordinationRequestHandoffError.self)
+    }
+
+    public func sendCommand(_ payload: CoordinationSendCommandPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.sendCommand", payload: payload, errorType: CoordinationSendCommandError.self)
+    }
+
+    public func targetReady(_ payload: CoordinationTargetReadyPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.targetReady", payload: payload, errorType: CoordinationTargetReadyError.self)
+    }
+
+    public func watchEvents() -> AsyncThrowingStream<CoordinationEvent, Error> {
+        return client.callStream(tag: "Coordination.watchEvents", payload: RpcVoid(), errorType: CoordinationWatchEventsError.self)
+    }
+
+    public func watchState() -> AsyncThrowingStream<CoordinationState, Error> {
+        return client.callStream(tag: "Coordination.watchState", payload: RpcVoid(), errorType: CoordinationWatchStateError.self)
+    }
+}
+
+public struct LibraryClient: Sendable {
+    private let client: EffectRpcClient
+
+    public init(client: EffectRpcClient) { self.client = client }
+
+    public func createPlaylist(_ payload: PlaylistCreate) async throws -> String? {
+        return try await client.callUnary(tag: "Library.createPlaylist", payload: payload, errorType: LibraryCreatePlaylistError.self)
+    }
+
+    public func deletePlaylist(_ payload: LibraryDeletePlaylistPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Library.deletePlaylist", payload: payload, errorType: LibraryDeletePlaylistError.self)
+    }
+
+    public func getHome(_ payload: LibraryGetHomePayload) async throws -> HomeSnapshot {
+        return try await client.callUnary(tag: "Library.getHome", payload: payload, errorType: LibraryGetHomeError.self)
+    }
+
+    public func queryAlbums(_ payload: AlbumQuery) async throws -> [LibraryAlbum] {
+        return try await client.callUnary(tag: "Library.queryAlbums", payload: payload, errorType: LibraryQueryAlbumsError.self)
+    }
+
+    public func queryArtists(_ payload: ArtistQuery) async throws -> [LibraryArtist] {
+        return try await client.callUnary(tag: "Library.queryArtists", payload: payload, errorType: LibraryQueryArtistsError.self)
+    }
+
+    public func queryGenres(_ payload: GenreQuery) async throws -> [LibraryGenre] {
+        return try await client.callUnary(tag: "Library.queryGenres", payload: payload, errorType: LibraryQueryGenresError.self)
+    }
+
+    public func queryPlaylistSongs(_ payload: PlaylistSongsQuery) async throws -> [LibrarySong] {
+        return try await client.callUnary(tag: "Library.queryPlaylistSongs", payload: payload, errorType: LibraryQueryPlaylistSongsError.self)
+    }
+
+    public func queryPlaylists(_ payload: PlaylistQuery) async throws -> [LibraryPlaylist] {
+        return try await client.callUnary(tag: "Library.queryPlaylists", payload: payload, errorType: LibraryQueryPlaylistsError.self)
+    }
+
+    public func querySongs(_ payload: SongQuery) async throws -> [LibrarySong] {
+        return try await client.callUnary(tag: "Library.querySongs", payload: payload, errorType: LibraryQuerySongsError.self)
+    }
+
+    public func refreshHomeSection(_ payload: LibraryRefreshHomeSectionPayload) async throws -> [LibraryAlbum] {
+        return try await client.callUnary(tag: "Library.refreshHomeSection", payload: payload, errorType: LibraryRefreshHomeSectionError.self)
+    }
+
+    public func search(_ payload: LibrarySearch) async throws -> LibrarySearchResult {
+        return try await client.callUnary(tag: "Library.search", payload: payload, errorType: LibrarySearchError.self)
+    }
+
+    public func updatePlaylist(_ payload: PlaylistUpdate) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Library.updatePlaylist", payload: payload, errorType: LibraryUpdatePlaylistError.self)
     }
 }
 
@@ -121,5 +239,83 @@ public struct QueueClient: Sendable {
 
     public func watchState() -> AsyncThrowingStream<QueueAddToUserQueueSuccessState, Error> {
         return client.callStream(tag: "Queue.watchState", payload: RpcVoid())
+    }
+}
+
+public struct SessionClient: Sendable {
+    private let client: EffectRpcClient
+
+    public init(client: EffectRpcClient) { self.client = client }
+
+    public func getState() async throws -> SessionState {
+        return try await client.callUnary(tag: "Session.getState", payload: RpcVoid())
+    }
+
+    public func resolveAccountSwitch(_ payload: SessionResolveAccountSwitchPayload) async throws -> SessionState {
+        return try await client.callUnary(tag: "Session.resolveAccountSwitch", payload: payload, errorType: SessionResolveAccountSwitchError.self)
+    }
+
+    public func signIn(_ payload: SignInInput) async throws -> SessionState {
+        return try await client.callUnary(tag: "Session.signIn", payload: payload, errorType: SessionSignInError.self)
+    }
+
+    public func signOut() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Session.signOut", payload: RpcVoid(), errorType: SessionSignOutError.self)
+    }
+
+    public func updateFallbackUrl(_ payload: SessionUpdateFallbackUrlPayload) async throws -> SessionState {
+        return try await client.callUnary(tag: "Session.updateFallbackUrl", payload: payload, errorType: SessionUpdateFallbackUrlError.self)
+    }
+
+    public func watchState() -> AsyncThrowingStream<SessionState, Error> {
+        return client.callStream(tag: "Session.watchState", payload: RpcVoid())
+    }
+}
+
+public struct SubsonicClient: Sendable {
+    private let client: EffectRpcClient
+
+    public init(client: EffectRpcClient) { self.client = client }
+
+    public func getAlbum(_ payload: SubsonicGetAlbumPayload) async throws -> SubsonicAlbumDetail {
+        return try await client.callUnary(tag: "Subsonic.getAlbum", payload: payload, errorType: SubsonicGetAlbumError.self)
+    }
+
+    public func getAlbumList(_ payload: AlbumListOptions) async throws -> [SubsonicAlbum] {
+        return try await client.callUnary(tag: "Subsonic.getAlbumList", payload: payload, errorType: SubsonicGetAlbumListError.self)
+    }
+
+    public func getArtist(_ payload: SubsonicGetArtistPayload) async throws -> SubsonicArtistDetail {
+        return try await client.callUnary(tag: "Subsonic.getArtist", payload: payload, errorType: SubsonicGetArtistError.self)
+    }
+
+    public func getPlaylist(_ payload: SubsonicGetPlaylistPayload) async throws -> SubsonicPlaylistDetail {
+        return try await client.callUnary(tag: "Subsonic.getPlaylist", payload: payload, errorType: SubsonicGetPlaylistError.self)
+    }
+
+    public func ping() async throws -> SubsonicServerInfo {
+        return try await client.callUnary(tag: "Subsonic.ping", payload: RpcVoid(), errorType: SubsonicPingError.self)
+    }
+
+    public func search3(_ payload: SearchOptions) async throws -> SubsonicSearchResult {
+        return try await client.callUnary(tag: "Subsonic.search3", payload: payload, errorType: SubsonicSearch3Error.self)
+    }
+
+    public func star(_ payload: StarTarget) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Subsonic.star", payload: payload, errorType: SubsonicStarError.self)
+    }
+
+    public func unstar(_ payload: StarTarget) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Subsonic.unstar", payload: payload, errorType: SubsonicUnstarError.self)
+    }
+}
+
+public struct SyncClient: Sendable {
+    private let client: EffectRpcClient
+
+    public init(client: EffectRpcClient) { self.client = client }
+
+    public func run(_ payload: SyncRunPayload) -> AsyncThrowingStream<SyncProgress, Error> {
+        return client.callStream(tag: "Sync.run", payload: payload, errorType: SyncRunError.self)
     }
 }

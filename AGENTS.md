@@ -178,8 +178,10 @@ to a dedicated worker. The Kotlin `EffectRpcSdk` uses only
 contract vectors from the contracts. Phase 0 bindings live in the
 `native/sdk-swift` and `native/sdk-kotlin` test targets.
 
-The production QuickJS entry in `packages/core` serves the merged Queue and
-Lyrics contract over the same frame transport as Phase 0. The build leaves its
+The production QuickJS entry in `packages/core` serves Queue, Lyrics,
+Session, Subsonic, Library, Sync, and Coordination over the same frame transport
+as Phase 0. Lyrics shares the Phase 2 HTTP port and retains its storage RPCs.
+The unified library schema migrates on first SQL use. The build leaves its
 source map in `packages/core/dist` and copies the bundle into the Swift package's
 `AonsokuCoreGenerated` resource directory and Android SDK assets.
 The SwiftPM `AonsokuCoreGenerated` library exposes that resource as
@@ -227,8 +229,7 @@ switch before opening another account's services. The library adapter supplies
 the previous owner's data erase operation. Subsonic negotiates authentication
 on sign-in and uses the configured alternate address when the active one
 fails. Only a confirmed pre-dispatch connection failure can retry a write
-at the alternate address. The Phase 2 contract has its own entry point for
-hosts that implement the four new ports.
+at the alternate address. The standalone Phase 2 contract remains available to tests.
 
 The Phase 2 library domain in `packages/core/src/library` uses bound SQL on
 channel 1. Its migration preserves native Room/GRDB tables and imports their

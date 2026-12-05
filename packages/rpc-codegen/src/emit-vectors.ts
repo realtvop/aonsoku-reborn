@@ -37,6 +37,8 @@ function channelVectors(channel: ChannelIR) {
       ...choices.flatMap(({ key, optional, samples }) =>
         samples
           .slice(optional ? 0 : 1)
+          // Native optionals encode null as an omitted field, which the base covers.
+          .filter((sample) => !optional || sample !== null)
           .map((sample) => ({ ...base, [key]: sample })),
       ),
     ];

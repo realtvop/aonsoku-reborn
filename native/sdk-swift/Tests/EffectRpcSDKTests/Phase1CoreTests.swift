@@ -181,6 +181,106 @@ final class Phase1CoreTests: XCTestCase {
         try golden.rpc("HostLyrics.saveStructured", HostLyricsSaveStructuredPayload.self, RpcVoid.self,
             error: HostLyricsSaveStructuredError.self)
 
+        try golden.schema("AccountScope", AccountScope.self)
+        try golden.schema("AlbumListOptions", AlbumListOptions.self)
+        try golden.schema("AlbumQuery", AlbumQuery.self)
+        try golden.schema("ArtistQuery", ArtistQuery.self)
+        try golden.schema("CoordinationConnectInput", CoordinationConnectInput.self)
+        try golden.schema("CoordinationDevice", CoordinationDevice.self)
+        try golden.schema("CoordinationEvent", CoordinationEvent.self)
+        try golden.schema("CoordinationProjection", CoordinationProjection.self)
+        try golden.schema("CoordinationState", CoordinationState.self)
+        try golden.schema("GenreQuery", GenreQuery.self)
+        try golden.schema("HomeSnapshot", HomeSnapshot.self)
+        try golden.schema("LibraryAlbum", LibraryAlbum.self)
+        try golden.schema("LibraryArtist", LibraryArtist.self)
+        try golden.schema("LibraryGenre", LibraryGenre.self)
+        try golden.schema("LibraryPlaylist", LibraryPlaylist.self)
+        try golden.schema("LibrarySearch", LibrarySearch.self)
+        try golden.schema("LibrarySearchResult", LibrarySearchResult.self)
+        try golden.schema("LibrarySong", LibrarySong.self)
+        try golden.schema("PendingAccountSwitch", PendingAccountSwitch.self)
+        try golden.schema("PlaybackSnapshot", PlaybackSnapshot.self)
+        try golden.schema("PlaylistCreate", PlaylistCreate.self)
+        try golden.schema("PlaylistQuery", PlaylistQuery.self)
+        try golden.schema("PlaylistSongsQuery", PlaylistSongsQuery.self)
+        try golden.schema("PlaylistUpdate", PlaylistUpdate.self)
+        try golden.schema("RemoteCommand", RemoteCommand.self)
+        try golden.schema("SearchOptions", SearchOptions.self)
+        try golden.schema("SessionAccount", SessionAccount.self)
+        try golden.schema("SessionState", SessionState.self)
+        try golden.schema("SignInInput", SignInInput.self)
+        try golden.schema("SongQuery", SongQuery.self)
+        try golden.schema("StarTarget", StarTarget.self)
+        try golden.schema("SubsonicAlbum", SubsonicAlbum.self)
+        try golden.schema("SubsonicAlbumDetail", SubsonicAlbumDetail.self)
+        try golden.schema("SubsonicArtist", SubsonicArtist.self)
+        try golden.schema("SubsonicArtistDetail", SubsonicArtistDetail.self)
+        try golden.schema("SubsonicPlaylist", SubsonicPlaylist.self)
+        try golden.schema("SubsonicPlaylistDetail", SubsonicPlaylistDetail.self)
+        try golden.schema("SubsonicSearchResult", SubsonicSearchResult.self)
+        try golden.schema("SubsonicServerInfo", SubsonicServerInfo.self)
+        try golden.schema("SubsonicSong", SubsonicSong.self)
+        try golden.schema("SyncProgress", SyncProgress.self)
+        try golden.rpc("Coordination.acknowledgeCommand", CoordinationAcknowledgeCommandPayload.self, RpcVoid.self, error: CoordinationAcknowledgeCommandError.self)
+        try golden.rpc("Coordination.cancelHandoff", CoordinationCancelHandoffPayload.self, RpcVoid.self, error: CoordinationCancelHandoffError.self)
+        try golden.rpc("Coordination.connect", CoordinationConnectInput.self, RpcVoid.self, error: CoordinationConnectError.self)
+        try golden.rpc("Coordination.disconnect", RpcVoid.self, RpcVoid.self, error: CoordinationDisconnectError.self)
+        try golden.rpc("Coordination.getState", RpcVoid.self, CoordinationState.self, error: CoordinationGetStateError.self)
+        try golden.rpc("Coordination.publishSnapshot", PlaybackSnapshot.self, RpcVoid.self, error: CoordinationPublishSnapshotError.self)
+        try golden.rpc("Coordination.relinquish", CoordinationRelinquishPayload.self, RpcVoid.self, error: CoordinationRelinquishError.self)
+        try golden.rpc("Coordination.requestHandoff", CoordinationRequestHandoffPayload.self, RpcVoid.self, error: CoordinationRequestHandoffError.self)
+        try golden.rpc("Coordination.sendCommand", CoordinationSendCommandPayload.self, RpcVoid.self, error: CoordinationSendCommandError.self)
+        try golden.rpc("Coordination.targetReady", CoordinationTargetReadyPayload.self, RpcVoid.self, error: CoordinationTargetReadyError.self)
+        try golden.rpc("Coordination.watchEvents", RpcVoid.self, CoordinationEvent.self, error: CoordinationWatchEventsError.self)
+        try golden.rpc("Coordination.watchState", RpcVoid.self, CoordinationState.self, error: CoordinationWatchStateError.self)
+        try golden.rpc("Library.createPlaylist", PlaylistCreate.self, (String?).self, error: LibraryCreatePlaylistError.self)
+        try golden.rpc("Library.deletePlaylist", LibraryDeletePlaylistPayload.self, RpcVoid.self, error: LibraryDeletePlaylistError.self)
+        try golden.rpc("Library.getHome", LibraryGetHomePayload.self, HomeSnapshot.self, error: LibraryGetHomeError.self)
+        try golden.rpc("Library.queryAlbums", AlbumQuery.self, [LibraryAlbum].self, error: LibraryQueryAlbumsError.self)
+        try golden.rpc("Library.queryArtists", ArtistQuery.self, [LibraryArtist].self, error: LibraryQueryArtistsError.self)
+        try golden.rpc("Library.queryGenres", GenreQuery.self, [LibraryGenre].self, error: LibraryQueryGenresError.self)
+        try golden.rpc("Library.queryPlaylistSongs", PlaylistSongsQuery.self, [LibrarySong].self, error: LibraryQueryPlaylistSongsError.self)
+        try golden.rpc("Library.queryPlaylists", PlaylistQuery.self, [LibraryPlaylist].self, error: LibraryQueryPlaylistsError.self)
+        try golden.rpc("Library.querySongs", SongQuery.self, [LibrarySong].self, error: LibraryQuerySongsError.self)
+        try golden.rpc("Library.refreshHomeSection", LibraryRefreshHomeSectionPayload.self, [LibraryAlbum].self, error: LibraryRefreshHomeSectionError.self)
+        try golden.rpc("Library.search", LibrarySearch.self, LibrarySearchResult.self, error: LibrarySearchError.self)
+        try golden.rpc("Library.updatePlaylist", PlaylistUpdate.self, RpcVoid.self, error: LibraryUpdatePlaylistError.self)
+        try golden.rpc("Session.getState", RpcVoid.self, SessionState.self)
+        try golden.rpc("Session.resolveAccountSwitch", SessionResolveAccountSwitchPayload.self, SessionState.self, error: SessionResolveAccountSwitchError.self)
+        try golden.rpc("Session.signIn", SignInInput.self, SessionState.self, error: SessionSignInError.self)
+        try golden.rpc("Session.signOut", RpcVoid.self, RpcVoid.self, error: SessionSignOutError.self)
+        try golden.rpc("Session.updateFallbackUrl", SessionUpdateFallbackUrlPayload.self, SessionState.self, error: SessionUpdateFallbackUrlError.self)
+        try golden.rpc("Session.watchState", RpcVoid.self, SessionState.self)
+        try golden.rpc("Subsonic.getAlbum", SubsonicGetAlbumPayload.self, SubsonicAlbumDetail.self, error: SubsonicGetAlbumError.self)
+        try golden.rpc("Subsonic.getAlbumList", AlbumListOptions.self, [SubsonicAlbum].self, error: SubsonicGetAlbumListError.self)
+        try golden.rpc("Subsonic.getArtist", SubsonicGetArtistPayload.self, SubsonicArtistDetail.self, error: SubsonicGetArtistError.self)
+        try golden.rpc("Subsonic.getPlaylist", SubsonicGetPlaylistPayload.self, SubsonicPlaylistDetail.self, error: SubsonicGetPlaylistError.self)
+        try golden.rpc("Subsonic.ping", RpcVoid.self, SubsonicServerInfo.self, error: SubsonicPingError.self)
+        try golden.rpc("Subsonic.search3", SearchOptions.self, SubsonicSearchResult.self, error: SubsonicSearch3Error.self)
+        try golden.rpc("Subsonic.star", StarTarget.self, RpcVoid.self, error: SubsonicStarError.self)
+        try golden.rpc("Subsonic.unstar", StarTarget.self, RpcVoid.self, error: SubsonicUnstarError.self)
+        try golden.rpc("Sync.run", SyncRunPayload.self, SyncProgress.self, error: SyncRunError.self)
+        try golden.schema("HostDownloadEvent", HostDownloadEvent.self)
+        try golden.schema("HostDownloadRequest", HostDownloadRequest.self)
+        try golden.schema("HostErrorKind", HostErrorKind.self)
+        try golden.schema("HostWebSocketEvent", HostWebSocketEvent.self)
+        try golden.schema("HostWebSocketRequest", HostWebSocketRequest.self)
+        try golden.schema("SqlExecuteResult", SqlExecuteResult.self)
+        try golden.schema("SqlQueryResult", SqlQueryResult.self)
+        try golden.schema("SqlStatement", SqlStatement.self)
+        try golden.schema("SqlValue", SqlValue.self)
+        try golden.rpc("Host.downloadToFile", HostDownloadRequest.self, HostDownloadEvent.self, error: HostDownloadToFileError.self)
+        try golden.rpc("Host.secureDelete", HostSecureDeletePayload.self, RpcVoid.self, error: HostSecureDeleteError.self)
+        try golden.rpc("Host.secureGet", HostSecureGetPayload.self, (String?).self, error: HostSecureGetError.self)
+        try golden.rpc("Host.secureSet", HostSecureSetPayload.self, RpcVoid.self, error: HostSecureSetError.self)
+        try golden.rpc("Host.sqlExecute", SqlStatement.self, SqlExecuteResult.self, error: HostSqlExecuteError.self)
+        try golden.rpc("Host.sqlQuery", SqlStatement.self, SqlQueryResult.self, error: HostSqlQueryError.self)
+        try golden.rpc("Host.sqlTransaction", HostSqlTransactionPayload.self, [SqlExecuteResult].self, error: HostSqlTransactionError.self)
+        try golden.rpc("Host.wsClose", HostWsClosePayload.self, RpcVoid.self, error: HostWsCloseError.self)
+        try golden.rpc("Host.wsConnect", HostWebSocketRequest.self, HostWebSocketEvent.self, error: HostWsConnectError.self)
+        try golden.rpc("Host.wsSend", HostWsSendPayload.self, RpcVoid.self, error: HostWsSendError.self)
+
         golden.assertComplete()
     }
 
@@ -224,6 +324,17 @@ private actor Phase1Host: HostService, HostLyricsService {
     private(set) var savedTexts = 0
     private(set) var cachedTextHits = 0
     private(set) var requestedTitles: [String] = []
+
+    func downloadToFile(_ payload: HostDownloadRequest, emit: @escaping @Sendable ([HostDownloadEvent]) async throws -> Void) async throws { throw HostDownloadToFileError.hostError(kind: .other) }
+    func secureDelete(_ payload: HostSecureDeletePayload) async throws { throw HostSecureDeleteError.hostError(kind: .other) }
+    func secureGet(_ payload: HostSecureGetPayload) async throws -> String? { nil }
+    func secureSet(_ payload: HostSecureSetPayload) async throws { throw HostSecureSetError.hostError(kind: .other) }
+    func sqlExecute(_ payload: SqlStatement) async throws -> SqlExecuteResult { throw HostSqlExecuteError.hostError(kind: .other) }
+    func sqlQuery(_ payload: SqlStatement) async throws -> SqlQueryResult { throw HostSqlQueryError.hostError(kind: .other) }
+    func sqlTransaction(_ payload: HostSqlTransactionPayload) async throws -> [SqlExecuteResult] { throw HostSqlTransactionError.hostError(kind: .other) }
+    func wsClose(_ payload: HostWsClosePayload) async throws { throw HostWsCloseError.hostError(kind: .other) }
+    func wsConnect(_ payload: HostWebSocketRequest, emit: @escaping @Sendable ([HostWebSocketEvent]) async throws -> Void) async throws { throw HostWsConnectError.hostError(kind: .other) }
+    func wsSend(_ payload: HostWsSendPayload) async throws { throw HostWsSendError.hostError(kind: .other) }
 
     func httpRequest(_ payload: HostHttpRequest) async throws -> HostHttpResponse {
         XCTAssertEqual(payload.method, "GET")
@@ -288,7 +399,7 @@ private struct Phase1GoldenVectors {
     }
 
     mutating func schema<T: Codable>(_ name: String, _ type: T.Type) throws {
-        let channel = name.hasPrefix("Host") ? vectors.host : vectors.core
+        let channel = (name.hasPrefix("Host") || name.hasPrefix("Sql")) ? vectors.host : vectors.core
         try check(XCTUnwrap(channel.schemas[name]), as: type, label: name)
         checkedSchemas.insert(name)
     }
@@ -302,7 +413,7 @@ private struct Phase1GoldenVectors {
     ) throws {
         let channel = tag.hasPrefix("Host") ? vectors.host : vectors.core
         let rpc = try XCTUnwrap(channel.rpcs[tag])
-        XCTAssertEqual(rpc.stream, tag == "Queue.watchState")
+        XCTAssertEqual(rpc.stream, ["Coordination.watchEvents", "Coordination.watchState", "Queue.watchState", "Session.watchState", "Sync.run", "Host.downloadToFile", "Host.wsConnect"].contains(tag))
         let optionalPayloadKeys: Set<String>
         switch tag {
         case "Queue.setContextQueue": optionalPayloadKeys = ["sourceId", "sourceName"]

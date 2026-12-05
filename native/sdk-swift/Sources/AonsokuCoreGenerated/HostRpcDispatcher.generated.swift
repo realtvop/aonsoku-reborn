@@ -3,7 +3,17 @@ import EffectRpcSDK
 import Foundation
 
 public protocol HostService: Sendable {
+    func downloadToFile(_ payload: HostDownloadRequest, emit: @escaping @Sendable ([HostDownloadEvent]) async throws -> Void) async throws
     func httpRequest(_ payload: HostHttpRequest) async throws -> HostHttpResponse
+    func secureDelete(_ payload: HostSecureDeletePayload) async throws -> Void
+    func secureGet(_ payload: HostSecureGetPayload) async throws -> String?
+    func secureSet(_ payload: HostSecureSetPayload) async throws -> Void
+    func sqlExecute(_ payload: SqlStatement) async throws -> SqlExecuteResult
+    func sqlQuery(_ payload: SqlStatement) async throws -> SqlQueryResult
+    func sqlTransaction(_ payload: HostSqlTransactionPayload) async throws -> [SqlExecuteResult]
+    func wsClose(_ payload: HostWsClosePayload) async throws -> Void
+    func wsConnect(_ payload: HostWebSocketRequest, emit: @escaping @Sendable ([HostWebSocketEvent]) async throws -> Void) async throws
+    func wsSend(_ payload: HostWsSendPayload) async throws -> Void
 }
 
 public protocol HostLyricsService: Sendable {
@@ -22,12 +32,86 @@ public enum HostRpcDispatcher {
         host serviceHostService: any HostService,
         hostLyrics serviceHostLyricsService: any HostLyricsService
     ) {
+        server.registerStream(
+            tag: "Host.downloadToFile",
+            payloadType: HostDownloadRequest.self,
+            errorType: HostDownloadToFileError.self
+        ) { payload, emit in
+            try await serviceHostService.downloadToFile(payload, emit: emit)
+        }
         server.registerUnary(
             tag: "Host.httpRequest",
             payloadType: HostHttpRequest.self,
             errorType: HostHttpRequestError.self
         ) { payload in
             return try await serviceHostService.httpRequest(payload)
+        }
+        server.registerUnary(
+            tag: "Host.secureDelete",
+            payloadType: HostSecureDeletePayload.self,
+            errorType: HostSecureDeleteError.self
+        ) { payload in
+            try await serviceHostService.secureDelete(payload)
+            return RpcVoid()
+        }
+        server.registerUnary(
+            tag: "Host.secureGet",
+            payloadType: HostSecureGetPayload.self,
+            errorType: HostSecureGetError.self
+        ) { payload in
+            return try await serviceHostService.secureGet(payload)
+        }
+        server.registerUnary(
+            tag: "Host.secureSet",
+            payloadType: HostSecureSetPayload.self,
+            errorType: HostSecureSetError.self
+        ) { payload in
+            try await serviceHostService.secureSet(payload)
+            return RpcVoid()
+        }
+        server.registerUnary(
+            tag: "Host.sqlExecute",
+            payloadType: SqlStatement.self,
+            errorType: HostSqlExecuteError.self
+        ) { payload in
+            return try await serviceHostService.sqlExecute(payload)
+        }
+        server.registerUnary(
+            tag: "Host.sqlQuery",
+            payloadType: SqlStatement.self,
+            errorType: HostSqlQueryError.self
+        ) { payload in
+            return try await serviceHostService.sqlQuery(payload)
+        }
+        server.registerUnary(
+            tag: "Host.sqlTransaction",
+            payloadType: HostSqlTransactionPayload.self,
+            errorType: HostSqlTransactionError.self
+        ) { payload in
+            return try await serviceHostService.sqlTransaction(payload)
+        }
+        server.registerUnary(
+            tag: "Host.wsClose",
+            payloadType: HostWsClosePayload.self,
+            errorType: HostWsCloseError.self
+        ) { payload in
+            try await serviceHostService.wsClose(payload)
+            return RpcVoid()
+        }
+        server.registerStream(
+            tag: "Host.wsConnect",
+            payloadType: HostWebSocketRequest.self,
+            errorType: HostWsConnectError.self
+        ) { payload, emit in
+            try await serviceHostService.wsConnect(payload, emit: emit)
+        }
+        server.registerUnary(
+            tag: "Host.wsSend",
+            payloadType: HostWsSendPayload.self,
+            errorType: HostWsSendError.self
+        ) { payload in
+            try await serviceHostService.wsSend(payload)
+            return RpcVoid()
         }
         server.registerUnary(
             tag: "HostLyrics.clearSongData",

@@ -159,9 +159,11 @@ class ChannelValidator {
   private readonly references = new Map<AST, string>();
 
   private readonly names: Set<string>;
+  private readonly schemaNames: ReadonlyMap<AST, string>;
 
-  constructor(names: Set<string>) {
+  constructor(names: Set<string>, schemaNames: ReadonlyMap<AST, string>) {
     this.names = names;
+    this.schemaNames = schemaNames;
   }
 
   private fields(
@@ -248,7 +250,10 @@ class ChannelValidator {
   ): ValueType {
     const existing = this.references.get(ast);
     if (existing) return { kind: "model", name: existing };
-    const name = allocateName(identifier(hint, true), this.names);
+    const name = allocateName(
+      identifier(this.schemaNames.get(ast) ?? hint, true),
+      this.names,
+    );
     this.models.push(build(name));
     this.references.set(ast, name);
     return { kind: "model", name };
@@ -483,12 +488,16 @@ function channel(
       : { [side]: input }
     : input;
   const standaloneName = standalone ? prefix : undefined;
-  const validator = new ChannelValidator(names);
+  const namedSchemas = entries(schemas);
+  const validator = new ChannelValidator(
+    names,
+    new Map(namedSchemas.map(([name, schema]) => [schema.ast, name])),
+  );
   const schemaIR = (ast: AST, path: string, hint: string): SchemaIR => ({
     ast,
     type: validator.read(ast, path, hint),
   });
-  const named = entries(schemas).map(([name, schema]) => [
+  const named = namedSchemas.map(([name, schema]) => [
     name,
     schemaIR(schema.ast, `${side}.schemas.${name}`, name),
   ]);

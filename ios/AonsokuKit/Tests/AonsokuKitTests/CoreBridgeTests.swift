@@ -54,6 +54,17 @@ private actor TestCoreHost: CoreRuntimeBridge.HostServices {
     private(set) var requests: [HostHttpRequest] = []
     private(set) var writes: [HostLyricsSaveCachedTextPayload] = []
 
+    func downloadToFile(_ payload: HostDownloadRequest, emit: @escaping @Sendable ([HostDownloadEvent]) async throws -> Void) async throws { throw HostDownloadToFileError.hostError(kind: .other) }
+    func secureDelete(_ payload: HostSecureDeletePayload) async throws { throw HostSecureDeleteError.hostError(kind: .other) }
+    func secureGet(_ payload: HostSecureGetPayload) async throws -> String? { nil }
+    func secureSet(_ payload: HostSecureSetPayload) async throws { throw HostSecureSetError.hostError(kind: .other) }
+    func sqlExecute(_ payload: SqlStatement) async throws -> SqlExecuteResult { throw HostSqlExecuteError.hostError(kind: .other) }
+    func sqlQuery(_ payload: SqlStatement) async throws -> SqlQueryResult { throw HostSqlQueryError.hostError(kind: .other) }
+    func sqlTransaction(_ payload: HostSqlTransactionPayload) async throws -> [SqlExecuteResult] { throw HostSqlTransactionError.hostError(kind: .other) }
+    func wsClose(_ payload: HostWsClosePayload) async throws { throw HostWsCloseError.hostError(kind: .other) }
+    func wsConnect(_ payload: HostWebSocketRequest, emit: @escaping @Sendable ([HostWebSocketEvent]) async throws -> Void) async throws { throw HostWsConnectError.hostError(kind: .other) }
+    func wsSend(_ payload: HostWsSendPayload) async throws { throw HostWsSendError.hostError(kind: .other) }
+
     func httpRequest(_ payload: HostHttpRequest) async throws -> HostHttpResponse {
         requests.append(payload)
         return .init(body: #"{"syncedLyrics":"[00:01.00]From host"}"#, headers: [:], status: 200)
