@@ -275,6 +275,26 @@
   display: none;
 }
 
+/* Mobile player queue page: transparent, like the other pages, so a page
+   that leaves stays in sight behind it while its parts move away. The
+   drawer behind paints the same colours; sticky headers keep theirs. */
+[data-fullscreen-page="queue"].fullscreen-queue-bg,
+[data-fullscreen-page="queue"] > .fullscreen-queue-bg {
+  background: transparent;
+}
+
+[data-fullscreen-page="queue"].fullscreen-queue-bg::before,
+[data-fullscreen-page="queue"].fullscreen-queue-bg::after,
+[data-fullscreen-page="queue"] > .fullscreen-queue-bg::before,
+[data-fullscreen-page="queue"] > .fullscreen-queue-bg::after {
+  display: none;
+}
+
+/* A mobile player page that is leaving takes no more taps. */
+[data-fullscreen-pages] > [data-motion-pop-id] {
+  pointer-events: none;
+}
+
 .fullscreen-drawer-surface {
   transition:
     --queue-backdrop-r 1000ms,

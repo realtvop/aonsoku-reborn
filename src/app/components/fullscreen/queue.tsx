@@ -53,6 +53,7 @@ import {
 import { LoopState } from "@/types/playerContext";
 import type { ISong } from "@/types/responses/song";
 import { FULLSCREEN_QUEUE_BG_CLASS } from "./constants";
+import { PageContent } from "./page-transition";
 import { QueueCurrentSong, QueueModeButtons } from "./queue-current-song";
 
 function syncQueueCurrentSongPosition({
@@ -310,6 +311,9 @@ function UnifiedQueueView({
     [upcomingContext],
   );
 
+  // The queue opens with the current song in place at once, so the cover
+  // that moves to its row in the mobile player lands where it stays.
+  const hasSyncedRef = useRef(false);
   useLayoutEffect(() => {
     if (useVirtualization) return;
     if (!queueScrollKey) return;
@@ -317,7 +321,13 @@ function UnifiedQueueView({
     const container = scrollContainerRef.current;
     const spacer = spacerRef.current;
     if (!el || !container || !spacer) return;
-    syncQueueCurrentSongPosition({ container, el, spacer });
+    syncQueueCurrentSongPosition({
+      container,
+      el,
+      spacer,
+      behavior: hasSyncedRef.current ? undefined : "instant",
+    });
+    hasSyncedRef.current = true;
   }, [queueScrollKey, useVirtualization]);
 
   useEffect(() => {
@@ -517,7 +527,7 @@ function UnifiedQueueView({
         ref={scrollContainerRef}
       >
         {playHistory.length > 0 && (
-          <div data-history-section>
+          <PageContent data-history-section>
             <div
               className={cn(
                 FULLSCREEN_QUEUE_BG_CLASS,
@@ -551,7 +561,7 @@ function UnifiedQueueView({
                 />
               );
             })}
-          </div>
+          </PageContent>
         )}
 
         {!hideCurrentSong && (
@@ -570,13 +580,13 @@ function UnifiedQueueView({
         )}
 
         {!hideModeButtons && (
-          <div className="pt-1 pb-1">
+          <PageContent className="pt-1 pb-1">
             <QueueModeButtons />
-          </div>
+          </PageContent>
         )}
 
         {userQueueSongs.length > 0 && (
-          <div>
+          <PageContent>
             <UserQueueSection
               userQueueSongs={userQueueSongs}
               userSortableItems={userSortableItems}
@@ -592,11 +602,11 @@ function UnifiedQueueView({
               sticky
               queueItemProps={queueItemProps}
             />
-          </div>
+          </PageContent>
         )}
 
         {hasNoUpcoming && !isRepeatAll ? (
-          <div>
+          <PageContent>
             <div className="flex items-center justify-center py-4">
               <span className="text-foreground/50 text-xs">
                 {t("fullscreen.emptyQueue")}
@@ -614,9 +624,9 @@ function UnifiedQueueView({
                 label={t("fullscreen.queueShuffling")}
               />
             )}
-          </div>
+          </PageContent>
         ) : (
-          <div>
+          <PageContent>
             <div
               className={cn(
                 FULLSCREEN_QUEUE_BG_CLASS,
@@ -689,7 +699,7 @@ function UnifiedQueueView({
                 label={t("fullscreen.queueShuffling")}
               />
             )}
-          </div>
+          </PageContent>
         )}
         <div ref={spacerRef} className="shrink-0" aria-hidden="true" />
       </div>
