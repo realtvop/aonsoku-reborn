@@ -267,6 +267,11 @@ Coordination RPCs on channel 0. It keeps device credentials in secure storage
 by coordination server and Subsonic account, and owns fresh-ticket WebSocket
 connections inside the account scope. The service coalesces playback snapshots,
 routes remote commands and acknowledgements, and handles handoff deadlines.
+Receivers check the playback generation and remember completed command
+acknowledgements across socket reconnects. The Rust and Worker servers give
+relinquish its own deadline, persist the terminal commit with the ownership
+change, and notify both participants. A runtime awaiting the outcome can
+retrieve it by transaction ID after a timeout or reconnect.
 Platform playback adapters apply the commands, prepare or relinquish playback,
 and restore the previous snapshot on handoff failure.
 

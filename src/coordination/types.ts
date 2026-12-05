@@ -222,6 +222,18 @@ export type Payload =
       transactionId: string;
       snapshot: PlaybackSnapshot;
     }
+  | { type: "handoff_status_request"; transactionId: string }
+  | {
+      type: "handoff_relinquish_pending";
+      transactionId: string;
+      deadline: number;
+    }
+  | {
+      type: "handoff_relinquished";
+      transactionId: string;
+      newGeneration: SessionGeneration;
+      transferredToDevice: DeviceId;
+    }
   | {
       type: "handoff_committed";
       transactionId: string;
@@ -233,7 +245,12 @@ export type Payload =
       transactionId: string;
       code: CoordinationErrorCode;
     }
-  | { type: "error"; code: CoordinationErrorCode; reason: string }
+  | {
+      type: "error";
+      code: CoordinationErrorCode;
+      reason: string;
+      requestId?: string;
+    }
   | { type: "capability_disabled"; feature: string }
   | {
       type: "session_superseded";

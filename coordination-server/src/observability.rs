@@ -38,6 +38,16 @@ pub fn redact(input: &str) -> String {
     input.to_string()
 }
 
+/// Record only the route path. WebSocket upgrade queries contain credentials.
+pub(crate) fn http_span(request: &axum::http::Request<axum::body::Body>) -> tracing::Span {
+    tracing::debug_span!(
+        "request",
+        method = %request.method(),
+        path = request.uri().path(),
+        version = ?request.version(),
+    )
+}
+
 /// Stable short id derived from a UUID for log/audit display (design §15).
 /// The short id is deployment-stable but irreversible: it hashes the UUID
 /// with the deployment stable key and truncates. It is only suitable for
@@ -68,6 +78,41 @@ pub fn init_logging() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn upgrade_trace_omits_ticket_query() {
+        let output = std::sync::Mutex::new(Vec::new());
+        struct Writer(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+        impl std::io::Write for Writer {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().write(bytes)
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let output = std::sync::Arc::new(output);
+        let subscriber = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::DEBUG)
+            .with_span_events(tracing_subscriber::fmt::format::FmtSpan::NEW)
+            .with_writer({
+                let output = output.clone();
+                move || Writer(output.clone())
+            })
+            .finish();
+        tracing::subscriber::with_default(subscriber, || {
+            let request = axum::http::Request::builder()
+                .uri("/v1/realtime?ticket=secret-upgrade-ticket")
+                .body(axum::body::Body::empty())
+                .unwrap();
+            let _span = http_span(&request);
+        });
+        let captured = output.lock().unwrap();
+        let log = String::from_utf8_lossy(&captured);
+        assert!(log.contains("/v1/realtime"));
+        assert!(!log.contains("ticket="));
+        assert!(!log.contains("secret-upgrade-ticket"));
+    }
 
     #[test]
     fn redact_blocks_password() {
