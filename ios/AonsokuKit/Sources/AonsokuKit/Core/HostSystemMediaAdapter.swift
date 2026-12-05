@@ -4,26 +4,38 @@ import AonsokuCoreGenerated
 public final class HostSystemMediaAdapter: HostSystemMediaService {
     private lazy var system = makeSession()
     private var hasPublished = false
+    private let audio: AudioService?
     private let makeSession: @MainActor @Sendable () -> any SystemMediaSession
 
     public nonisolated init() {
+        audio = nil
+        makeSession = { PlatformSystemMedia.makeSession(isCore: true) }
+    }
+
+    nonisolated init(audio: AudioService) {
+        self.audio = audio
         makeSession = { PlatformSystemMedia.makeSession(isCore: true) }
     }
 
     init(session: any SystemMediaSession) {
+        audio = nil
         makeSession = { session }
     }
 
     public func publishNowPlaying(_ payload: HostNowPlayingInfo) {
         hasPublished = true
-        system.publish(
-            .init(
-                title: payload.title, artist: payload.artist, album: payload.album,
-                duration: payload.durationSec, elapsed: payload.positionSec,
-                rate: payload.isPlaying ? payload.playbackRate : 0, artwork: nil
-            ),
-            state: payload.isPlaying ? .playing : .paused
-        )
+        if let audio {
+            audio.publishCoreNowPlaying(payload, on: system)
+        } else {
+            system.publish(
+                .init(
+                    title: payload.title, artist: payload.artist, album: payload.album,
+                    duration: payload.durationSec, elapsed: payload.positionSec,
+                    rate: payload.isPlaying ? payload.playbackRate : 0, artwork: nil
+                ),
+                state: payload.isPlaying ? .playing : .paused
+            )
+        }
         system.setTransportAvailability(
             play: payload.canPlay, pause: payload.canPause, next: payload.canNext,
             previous: payload.canPrevious, seek: payload.canSeek
@@ -33,7 +45,7 @@ public final class HostSystemMediaAdapter: HostSystemMediaService {
     public func clear() {
         guard hasPublished else { return }
         hasPublished = false
-        system.publish(nil, state: .stopped)
+        if let audio { audio.clearCoreNowPlaying() } else { system.publish(nil, state: .stopped) }
     }
 
     func shutdown() { clear() }

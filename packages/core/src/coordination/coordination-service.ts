@@ -37,6 +37,7 @@ import {
 
 export const CoordinationConnectInput = Schema.Struct({
   serverUrl: Schema.String,
+  identityUrl: Schema.optional(Schema.String),
   deviceName: Schema.String,
   platform: Schema.String,
   clientVersion: Schema.optional(Schema.String),
@@ -263,6 +264,14 @@ function makeAccountCoordination(
 
     let worker: Fiber.Fiber<void> | undefined;
     let endpoint: string | undefined;
+    let activeConfig: CoordinationConnectInput | undefined;
+    const registrationKey = (config: CoordinationConnectInput) => {
+      const { primaryServerUrl, username } = credentials.account;
+      const identity = config.identityUrl ?? primaryServerUrl;
+      const scope = identity === primaryServerUrl ? [config.serverUrl, primaryServerUrl, username]
+        : [config.serverUrl, primaryServerUrl, username, identity];
+      return `coordination.registration.v1:${JSON.stringify(scope)}`;
+    };
     let connection: string | undefined;
     let ready = false;
     let lastSeq = 0;
@@ -297,23 +306,24 @@ function makeAccountCoordination(
     function post<S extends Schema.ConstraintDecoder<unknown>>(
       server: string,
       path: string,
-      body: object,
+      body: object | null,
       schema: S,
       accessToken?: string,
+      method = "POST",
     ) {
       return Effect.gen(function* () {
         const result = yield* transportResult(
           http.httpRequest({
             url: server + path,
-            method: "POST",
-            idempotent: false,
+            method,
+            idempotent: method === "GET",
             headers: {
               "Content-Type": "application/json",
               ...(accessToken
                 ? { Authorization: `Bearer ${accessToken}` }
                 : {}),
             },
-            body: JSON.stringify(body),
+            body: body === null ? null : JSON.stringify(body),
             timeoutMs: 10_000,
           }),
         );
@@ -327,7 +337,7 @@ function makeAccountCoordination(
                 : (code ?? "internal"),
           );
         }
-        const decoded = decode(schema, result.body);
+        const decoded = decode(schema, result.body || "{}");
         return decoded === undefined ? yield* failure("bad_message") : decoded;
       });
     }
@@ -352,7 +362,7 @@ function makeAccountCoordination(
       return Effect.gen(function* () {
         const { account, authType, secret } = credentials;
         const identity = {
-          identityUrl: account.primaryServerUrl,
+          identityUrl: config.identityUrl ?? account.primaryServerUrl,
           username: account.username,
         };
         const { challengeId } = yield* post(
@@ -1036,8 +1046,7 @@ function makeAccountCoordination(
 
     function run(config: CoordinationConnectInput) {
       return Effect.gen(function* () {
-        const { primaryServerUrl, username } = credentials.account;
-        const key = `coordination.registration.v1:${JSON.stringify([config.serverUrl, primaryServerUrl, username])}`;
+        const key = registrationKey(config);
         let step = yield* Schedule.toStep(backoff);
         while (true) {
           const welcomed = yield* Deferred.make<void>();
@@ -1083,21 +1092,65 @@ function makeAccountCoordination(
       });
     }
 
+    function manage<S extends Schema.ConstraintDecoder<unknown>>(
+      path: string, method: string, body: object | null, schema: S,
+    ) {
+      return Effect.gen(function* () {
+        const config = activeConfig;
+        if (!config || !current().deviceId) return yield* failure("not_connected");
+        const key = registrationKey(config);
+        const stored = yield* storageResult(secure.get(key));
+        const registration = stored === null ? undefined : decode(Registration, stored);
+        if (!registration) return yield* failure("not_connected");
+        return yield* post(config.serverUrl, path, body, schema, registration.accessToken, method);
+      });
+    }
+
+    const refreshDevices = manage("/v1/devices", "GET", null, Schema.Array(CoordinationDevice)).pipe(
+      Effect.flatMap((devices) => mutations.withPermit(update({ devices }))),
+    );
+    const empty = Schema.Struct({});
+    const forgetDevice = Effect.gen(function* () {
+      if (worker) yield* Fiber.interrupt(worker);
+      worker = undefined;
+      if (activeConfig) yield* storageResult(secure.delete(registrationKey(activeConfig)));
+      yield* SubscriptionRef.set(state, initialState);
+    });
+    function devicePath(id: string) {
+      return "/v1/devices/" + encodeURIComponent(id);
+    }
+
     return {
       closed,
       getState: SubscriptionRef.get(state),
+      controlDevice: (targetDeviceId: string | null) => mutations.withPermit(
+        targetDeviceId === null ? send("control_session_end")
+          : send("control_session_begin", { targetDeviceId }),
+      ),
+      refreshDevices: lifecycle.withPermit(refreshDevices),
+      renameDevice: (id: string, name: string) => lifecycle.withPermit(
+        manage(devicePath(id), "PATCH", { name }, CoordinationDevice).pipe(Effect.andThen(refreshDevices)),
+      ),
+      revokeDevice: (id: string) => lifecycle.withPermit(Effect.suspend(() =>
+        manage(devicePath(id), "DELETE", null, empty).pipe(Effect.andThen(
+          id === current().deviceId ? forgetDevice : refreshDevices,
+        )),
+      )),
+      forgetDevice: lifecycle.withPermit(forgetDevice),
+      deleteAccount: lifecycle.withPermit(manage("/v1/account", "DELETE", null, empty).pipe(Effect.andThen(forgetDevice))),
       watchState: SubscriptionRef.changes(state),
       watchEvents: Stream.fromPubSub(events),
       connect: (input: CoordinationConnectInput) =>
         lifecycle.withPermit(
           Effect.gen(function* () {
             const serverUrl = normalizeServerUrl(input.serverUrl);
-            if (!serverUrl || /[?#]/.test(input.serverUrl))
+            const identityUrl = input.identityUrl === undefined ? undefined : normalizeServerUrl(input.identityUrl);
+            if (!serverUrl || /[?#]/.test(input.serverUrl) || (input.identityUrl !== undefined && !identityUrl))
               return yield* failure("invalid_identity");
             if (worker) yield* Fiber.interrupt(worker);
             yield* mutations.withPermit(
               Effect.gen(function* () {
-                if (serverUrl !== endpoint) {
+                if (serverUrl !== endpoint || identityUrl !== activeConfig?.identityUrl) {
                   endpoint = serverUrl;
                   pendingCommands.clear();
                   commandResults.clear();
@@ -1113,8 +1166,9 @@ function makeAccountCoordination(
                 });
               }),
             );
+            activeConfig = { ...input, serverUrl, ...(identityUrl && { identityUrl }) };
             worker = yield* Effect.forkIn(
-              run({ ...input, serverUrl }),
+              run(activeConfig),
               accountScope,
             );
           }),
@@ -1357,6 +1411,12 @@ const makeCoordinationService = (setEpisodeOwnership: SetEpisodeOwnership) => Ef
 
   return {
     getState: withRuntime((runtime) => runtime.getState),
+    controlDevice: (targetDeviceId: string | null) => withRuntime((runtime) => runtime.controlDevice(targetDeviceId)),
+    refreshDevices: withRuntime((runtime) => runtime.refreshDevices),
+    renameDevice: (id: string, name: string) => withRuntime((runtime) => runtime.renameDevice(id, name)),
+    revokeDevice: (id: string) => withRuntime((runtime) => runtime.revokeDevice(id)),
+    forgetDevice: withRuntime((runtime) => runtime.forgetDevice),
+    deleteAccount: withRuntime((runtime) => runtime.deleteAccount),
     watchState: watch((runtime) => runtime.watchState),
     watchEvents: watch((runtime) => runtime.watchEvents),
     connect: (input: CoordinationConnectInput) =>

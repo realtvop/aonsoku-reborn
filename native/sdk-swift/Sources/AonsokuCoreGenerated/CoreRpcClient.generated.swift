@@ -43,8 +43,20 @@ public struct CoordinationClient: Sendable {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.connect", payload: payload, errorType: CoordinationConnectError.self)
     }
 
+    public func controlDevice(_ payload: CoordinationControlDevicePayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.controlDevice", payload: payload, errorType: CoordinationControlDeviceError.self)
+    }
+
+    public func deleteAccount() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.deleteAccount", payload: RpcVoid(), errorType: CoordinationDeleteAccountError.self)
+    }
+
     public func disconnect() async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.disconnect", payload: RpcVoid(), errorType: CoordinationDisconnectError.self)
+    }
+
+    public func forgetDevice() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.forgetDevice", payload: RpcVoid(), errorType: CoordinationForgetDeviceError.self)
     }
 
     public func getState() async throws -> CoordinationState {
@@ -55,12 +67,24 @@ public struct CoordinationClient: Sendable {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.publishSnapshot", payload: payload, errorType: CoordinationPublishSnapshotError.self)
     }
 
+    public func refreshDevices() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.refreshDevices", payload: RpcVoid(), errorType: CoordinationRefreshDevicesError.self)
+    }
+
     public func relinquish(_ payload: CoordinationRelinquishPayload) async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.relinquish", payload: payload, errorType: CoordinationRelinquishError.self)
     }
 
+    public func renameDevice(_ payload: CoordinationRenameDevicePayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.renameDevice", payload: payload, errorType: CoordinationRenameDeviceError.self)
+    }
+
     public func requestHandoff(_ payload: CoordinationRequestHandoffPayload) async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.requestHandoff", payload: payload, errorType: CoordinationRequestHandoffError.self)
+    }
+
+    public func revokeDevice(_ payload: CoordinationRevokeDevicePayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.revokeDevice", payload: payload, errorType: CoordinationRevokeDeviceError.self)
     }
 
     public func sendCommand(_ payload: CoordinationSendCommandPayload) async throws -> Void {
@@ -215,6 +239,10 @@ public struct PlaybackClient: Sendable {
         let _: RpcVoid = try await client.callUnary(tag: "Playback.applyHandoffSnapshot", payload: payload, errorType: PlaybackApplyHandoffSnapshotError.self)
     }
 
+    public func clear() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Playback.clear", payload: RpcVoid(), errorType: PlaybackClearError.self)
+    }
+
     public func clearSleepTimer() async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Playback.clearSleepTimer", payload: RpcVoid(), errorType: PlaybackClearSleepTimerError.self)
     }
@@ -225,6 +253,10 @@ public struct PlaybackClient: Sendable {
 
     public func getState() async throws -> PlaybackState {
         return try await client.callUnary(tag: "Playback.getState", payload: RpcVoid(), errorType: PlaybackGetStateError.self)
+    }
+
+    public func importLegacyQueue(_ payload: PlaybackImportLegacyQueuePayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Playback.importLegacyQueue", payload: payload, errorType: PlaybackImportLegacyQueueError.self)
     }
 
     public func next() async throws -> Void {

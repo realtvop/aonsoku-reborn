@@ -52,6 +52,26 @@ class CoordinationClient(private val client: EffectRpcClient) {
         )
     }
 
+    suspend fun controlDevice(payload: CoordinationControlDevicePayload): Unit {
+        client.callUnary(
+            tag = "Coordination.controlDevice",
+            payload = payload,
+            payloadSerializer = CoordinationControlDevicePayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationControlDeviceErrorException.Serializer,
+        )
+    }
+
+    suspend fun deleteAccount(): Unit {
+        client.callUnary(
+            tag = "Coordination.deleteAccount",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationDeleteAccountErrorException.Serializer,
+        )
+    }
+
     suspend fun disconnect(): Unit {
         client.callUnary(
             tag = "Coordination.disconnect",
@@ -59,6 +79,16 @@ class CoordinationClient(private val client: EffectRpcClient) {
             payloadSerializer = RpcVoid.serializer(),
             successSerializer = RpcVoid.serializer(),
             errorSerializer = CoordinationDisconnectErrorException.Serializer,
+        )
+    }
+
+    suspend fun forgetDevice(): Unit {
+        client.callUnary(
+            tag = "Coordination.forgetDevice",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationForgetDeviceErrorException.Serializer,
         )
     }
 
@@ -81,6 +111,16 @@ class CoordinationClient(private val client: EffectRpcClient) {
         )
     }
 
+    suspend fun refreshDevices(): Unit {
+        client.callUnary(
+            tag = "Coordination.refreshDevices",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationRefreshDevicesErrorException.Serializer,
+        )
+    }
+
     suspend fun relinquish(payload: CoordinationRelinquishPayload): Unit {
         client.callUnary(
             tag = "Coordination.relinquish",
@@ -91,6 +131,16 @@ class CoordinationClient(private val client: EffectRpcClient) {
         )
     }
 
+    suspend fun renameDevice(payload: CoordinationRenameDevicePayload): Unit {
+        client.callUnary(
+            tag = "Coordination.renameDevice",
+            payload = payload,
+            payloadSerializer = CoordinationRenameDevicePayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationRenameDeviceErrorException.Serializer,
+        )
+    }
+
     suspend fun requestHandoff(payload: CoordinationRequestHandoffPayload): Unit {
         client.callUnary(
             tag = "Coordination.requestHandoff",
@@ -98,6 +148,16 @@ class CoordinationClient(private val client: EffectRpcClient) {
             payloadSerializer = CoordinationRequestHandoffPayload.serializer(),
             successSerializer = RpcVoid.serializer(),
             errorSerializer = CoordinationRequestHandoffErrorException.Serializer,
+        )
+    }
+
+    suspend fun revokeDevice(payload: CoordinationRevokeDevicePayload): Unit {
+        client.callUnary(
+            tag = "Coordination.revokeDevice",
+            payload = payload,
+            payloadSerializer = CoordinationRevokeDevicePayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationRevokeDeviceErrorException.Serializer,
         )
     }
 
@@ -412,6 +472,16 @@ class PlaybackClient(private val client: EffectRpcClient) {
         )
     }
 
+    suspend fun clear(): Unit {
+        client.callUnary(
+            tag = "Playback.clear",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = PlaybackClearErrorException.Serializer,
+        )
+    }
+
     suspend fun clearSleepTimer(): Unit {
         client.callUnary(
             tag = "Playback.clearSleepTimer",
@@ -439,6 +509,16 @@ class PlaybackClient(private val client: EffectRpcClient) {
             successSerializer = PlaybackState.serializer(),
             errorSerializer = PlaybackGetStateErrorException.Serializer,
         )
+
+    suspend fun importLegacyQueue(payload: PlaybackImportLegacyQueuePayload): Unit {
+        client.callUnary(
+            tag = "Playback.importLegacyQueue",
+            payload = payload,
+            payloadSerializer = PlaybackImportLegacyQueuePayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = PlaybackImportLegacyQueueErrorException.Serializer,
+        )
+    }
 
     suspend fun next(): Unit {
         client.callUnary(

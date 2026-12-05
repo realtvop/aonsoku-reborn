@@ -91,7 +91,7 @@ import {
   SleepTimerState,
 } from "./playback/models.ts";
 import { PlaybackRpcs } from "./playback/rpcs.ts";
-import { QueueSong, QueueSourceId } from "./queue/models.ts";
+import { HandoffQueueState, LoopState, QueueContextState, QueueSong, QueueSourceId } from "./queue/models.ts";
 import { QueueRpcs } from "./queue/rpcs.ts";
 
 import { AccountScope } from "./session/account.ts";
@@ -194,6 +194,9 @@ export default {
       OfflineErrorKind,
       OfflinePolicy,
       OfflineStateSnapshot,
+      QueueAddToUserQueueSuccessStateContextQueue: QueueContextState,
+      QueueAddToUserQueueSuccessStateLoopState: LoopState,
+      QueueExportHandoffStateSuccess: HandoffQueueState,
       QueueSong,
       QueueSongReplayGain,
       QueueSourceId,
