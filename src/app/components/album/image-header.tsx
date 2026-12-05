@@ -176,7 +176,7 @@ export default function ImageHeader({
 
   return (
     <div className="flex flex-col relative w-full" key={`header-${coverArtId}`}>
-      <div className="relative w-full h-auto md:h-[calc(3rem+200px)] 2xl:h-[calc(3rem+250px)]">
+      <div className="relative w-full h-auto md:h-[calc(3rem+220px)]">
         {!loaded && (
           <div
             className="absolute inset-0 z-20"
@@ -210,11 +210,11 @@ export default function ImageHeader({
             </div>
           )}
 
-          <div className="flex flex-col items-center md:flex-row md:items-center w-full gap-3 md:gap-6 lg:gap-8">
+          <div className="flex flex-col items-center md:flex-row md:items-end w-full gap-3 md:gap-6 lg:gap-8">
             <div
               className={cn(
-                "w-[168px] h-[168px] min-w-[168px] min-h-[168px] sm:w-[200px] sm:h-[200px] sm:min-w-[200px] sm:min-h-[200px]",
-                "2xl:w-[250px] 2xl:h-[250px] 2xl:min-w-[250px] 2xl:min-h-[250px]",
+                "w-[200px] h-[200px] min-w-[200px] min-h-[200px]",
+                "md:w-[220px] md:h-[220px] md:min-w-[220px] md:min-h-[220px]",
                 "bg-skeleton aspect-square bg-cover bg-center rounded",
                 "shadow-header-image overflow-hidden",
                 !customIcon &&
@@ -245,7 +245,7 @@ export default function ImageHeader({
               )}
             </div>
 
-            <div className="flex w-full items-center flex-col md:items-start md:max-w-[calc(100%-216px)] 2xl:max-w-[calc(100%-266px)] md:justify-end z-10">
+            <div className="flex w-full min-w-0 items-center flex-col md:flex-1 md:items-start md:justify-end z-10">
               <p className="text-[10px] md:text-xs 2xl:text-sm font-medium drop-shadow">
                 {type}
               </p>
