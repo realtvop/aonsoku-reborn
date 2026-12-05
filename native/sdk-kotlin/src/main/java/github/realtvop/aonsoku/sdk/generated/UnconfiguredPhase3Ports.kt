@@ -11,7 +11,7 @@ object UnconfiguredPhase3Ports {
             throw HostAudioPlayerPauseErrorException(HostAudioPlayerPauseError.HostError(HostErrorKind.Other))
         override suspend fun play(): Unit =
             throw HostAudioPlayerPlayErrorException(HostAudioPlayerPlayError.HostError(HostErrorKind.Other))
-        override suspend fun preloadNext(payload: HostAudioSource): Unit =
+        override suspend fun preloadNext(payload: HostAudioPreloadRequest): Unit =
             throw HostAudioPlayerPreloadNextErrorException(HostAudioPlayerPreloadNextError.HostError(HostErrorKind.Other))
         override suspend fun seek(payload: HostAudioSeekRequest): Unit =
             throw HostAudioPlayerSeekErrorException(HostAudioPlayerSeekError.HostError(HostErrorKind.Other))

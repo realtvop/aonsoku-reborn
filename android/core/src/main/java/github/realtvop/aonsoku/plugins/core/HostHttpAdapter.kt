@@ -1,5 +1,8 @@
 package github.realtvop.aonsoku.plugins.core
 
+import github.realtvop.aonsoku.sdk.generated.HostCancelDownloadError
+import github.realtvop.aonsoku.sdk.generated.HostCancelDownloadErrorException
+import github.realtvop.aonsoku.sdk.generated.HostCancelDownloadPayload
 import github.realtvop.aonsoku.sdk.generated.HostDownloadEvent
 import github.realtvop.aonsoku.sdk.generated.HostDownloadRequest
 import github.realtvop.aonsoku.sdk.generated.HostDownloadToFileError
@@ -9,7 +12,6 @@ import github.realtvop.aonsoku.sdk.generated.HostHttpRequest
 import github.realtvop.aonsoku.sdk.generated.HostHttpRequestError
 import github.realtvop.aonsoku.sdk.generated.HostHttpRequestErrorException
 import github.realtvop.aonsoku.sdk.generated.HostHttpResponse
-import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.ConnectException
@@ -24,9 +26,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.buffer
-import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -54,6 +58,9 @@ internal fun coreRequest(url: String, headers: Map<String, String>): Request.Bui
     }
 
 internal class HostHttpAdapter(client: OkHttpClient) {
+    private val downloadsLock = Any()
+    private val downloads = mutableMapOf<String, Download>()
+
     private class Dispatch(val idempotent: Boolean) {
         val started = AtomicBoolean()
         var responseCode: Int? = null
@@ -116,78 +123,129 @@ internal class HostHttpAdapter(client: OkHttpClient) {
         }
     }
 
-    suspend fun downloadToFile(payload: HostDownloadRequest, emit: suspend (List<HostDownloadEvent>) -> Unit) {
+    suspend fun downloadToFile(
+        payload: HostDownloadRequest,
+        fileSystem: HostFileSystemAdapter,
+        emit: suspend (List<HostDownloadEvent>) -> Unit,
+    ) {
         val dispatch = dispatch(payload.request)
-        val events = callbackFlow {
-            val destination = File(payload.destPath)
-            require(destination.isAbsolute)
-            val call = call(payload.request, dispatch)
-            val publicationLock = Any()
-            var cancelled = false
-            val finished = CompletableDeferred<Unit>()
-            fun cancel() {
-                synchronized(publicationLock) { cancelled = true }
-                call.cancel()
-            }
-            channel.invokeOnClose {
-                cancel()
-                finished.complete(Unit)
-            }
-            call.enqueue(object : Callback {
-                override fun onFailure(call: Call, e: IOException) {
-                    close(e)
-                }
-
-                override fun onResponse(call: Call, response: Response) {
-                    try {
-                        response.use {
-                            if (!it.isSuccessful) throw IOException("Download returned an HTTP error")
-                            val body = checkNotNull(it.body)
-                            val total = body.contentLength().takeIf { size -> size >= 0 }
-                            val parent = checkNotNull(destination.parentFile)
-                            check(parent.isDirectory || parent.mkdirs() || parent.isDirectory)
-                            val staging = File.createTempFile("aonsoku-", ".partial", parent)
-                            try {
-                                body.byteStream().use { input ->
-                                    staging.outputStream().use { output ->
-                                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                                        var received = 0L
-                                        while (true) {
-                                            val size = input.read(buffer)
-                                            if (size < 0) break
-                                            output.write(buffer, 0, size)
-                                            received += size
-                                            trySend(HostDownloadEvent.Progress(received, total))
-                                        }
-                                    }
-                                }
-                                synchronized(publicationLock) {
-                                    if (cancelled) throw CancellationException("Download cancelled")
-                                    check(staging.renameTo(destination))
-                                    trySend(HostDownloadEvent.Completed(destination.path))
-                                }
-                            } finally {
-                                staging.delete()
-                            }
-                        }
-                        close()
-                    } catch (error: Exception) {
-                        close(error)
-                    }
-                }
-            })
-            try {
-                finished.await()
-            } finally {
-                cancel()
-            }
-        }.buffer(Channel.CONFLATED)
         try {
-            events.collect { emit(listOf(it)) }
+            val key = fileSystem.downloadKey(payload.destPath)
+            val call = call(payload.request, dispatch)
+            val context = currentCoroutineContext()
+            val download = synchronized(downloadsLock) {
+                context.ensureActive()
+                check(key !in downloads)
+                val destination = fileSystem.downloadDestination(key, createParents = true)
+                Download(call, destination, fileSystem, key, payload.destPath).also { downloads[key] = it }
+            }
+            try {
+                download.start()
+                for (event in download.events) emit(listOf(event))
+            } finally {
+                download.cancel()
+                withContext(NonCancellable) { download.finished.await() }
+                synchronized(downloadsLock) { downloads.remove(key, download) }
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            throw HostDownloadToFileErrorException(HostDownloadToFileError.HostError(hostNetworkError(error, dispatch.started.get())))
+            val kind = if (error is DownloadCancelled) HostErrorKind.Cancelled
+                else hostNetworkError(error, dispatch.started.get())
+            throw HostDownloadToFileErrorException(HostDownloadToFileError.HostError(kind))
+        }
+    }
+
+    suspend fun cancelDownload(payload: HostCancelDownloadPayload, fileSystem: HostFileSystemAdapter) {
+        hostPortCall({ HostCancelDownloadErrorException(HostCancelDownloadError.HostError(it)) }) {
+            val key = fileSystem.downloadKey(payload.destPath)
+            val download = synchronized(downloadsLock) { downloads[key] }
+            download?.cancel()
+            download?.finished?.await()
+        }
+    }
+
+    fun cancelDownloads() {
+        val active = synchronized(downloadsLock) { downloads.values.toList() }
+        active.forEach { it.cancel() }
+    }
+
+    private class DownloadCancelled : IOException()
+
+    private class Download(
+        private val call: Call,
+        private val destination: CoreFileEntry,
+        private val fileSystem: HostFileSystemAdapter,
+        private val key: String,
+        private val path: String,
+    ) : Callback {
+        val events = Channel<HostDownloadEvent>(Channel.CONFLATED)
+        val finished = CompletableDeferred<Unit>()
+        private val publicationLock = Any()
+        @Volatile private var cancelled = false
+
+        fun start() {
+            try {
+                call.enqueue(this)
+            } catch (error: Exception) {
+                finish(error)
+            }
+        }
+
+        fun cancel() {
+            synchronized(publicationLock) { cancelled = true }
+            call.cancel()
+        }
+
+        override fun onFailure(call: Call, e: IOException) = finish(e)
+
+        override fun onResponse(call: Call, response: Response) {
+            val failure = runCatching {
+                response.use {
+                    if (cancelled) throw DownloadCancelled()
+                    if (!it.isSuccessful) throw IOException("Download returned an HTTP error")
+                    val body = checkNotNull(it.body)
+                    val total = body.contentLength().takeIf { size -> size >= 0 }
+                    val source = body.source()
+                    source.request(512)
+                    val prefix = source.peek().readByteArray(minOf(source.buffer.size, 512))
+                    val mime = mediaType(body.contentType()?.let { type -> type.type + "/" + type.subtype }, prefix)
+                    destination.stageAndPublish(replacing = true, write = { output ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        var received = 0L
+                        while (true) {
+                            if (cancelled) throw DownloadCancelled()
+                            val size = source.read(buffer)
+                            if (size < 0) break
+                            output.write(buffer, 0, size)
+                            received += size
+                            events.trySend(HostDownloadEvent.Progress(received, total))
+                        }
+                    }, publish = { publish ->
+                        synchronized(publicationLock) {
+                            if (cancelled) throw DownloadCancelled()
+                            fileSystem.downloadDestination(key).use { current ->
+                                check(destination.directoryIdentity == current.directoryIdentity)
+                                publish()
+                            }
+                        }
+                    })
+                    events.trySend(HostDownloadEvent.Completed(mime, path))
+                }
+            }.exceptionOrNull()
+            finish(failure)
+        }
+
+        private fun finish(error: Throwable?) {
+            try {
+                destination.close()
+                events.close(if (cancelled) DownloadCancelled() else error)
+            } catch (failure: Exception) {
+                events.close(failure)
+            } finally {
+                // OkHttp reaches this point only after all writes and staging cleanup.
+                finished.complete(Unit)
+            }
         }
     }
 
@@ -211,6 +269,51 @@ internal class HostHttpAdapter(client: OkHttpClient) {
         return client.newCall(builder.tag(Dispatch::class.java, dispatch).build()).also { it.timeout().timeout(payload.timeoutMs, TimeUnit.MILLISECONDS) }
     }
     companion object {
+        private val audioMime = Regex("audio/[a-z0-9.+-]+|application/ogg")
+
+        private fun mediaType(contentType: String?, prefix: ByteArray): String {
+            val mime = contentType?.lowercase(Locale.ROOT)
+            val declared = mime?.takeIf(audioMime::matches)
+            if (prefix.isEmpty() || (declared == null && mime != null && mime != "application/octet-stream")) {
+                throw IOException("Download did not contain audio")
+            }
+            val magic = sniffMedia(prefix)
+            if (magic != null) return declared ?: magic
+            val text = try {
+                Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(prefix)).toString()
+            } catch (_: CharacterCodingException) {
+                null
+            }
+            val isText = text?.all { !it.isISOControl() || it.isWhitespace() } == true
+            val leading = prefix.toString(Charsets.UTF_8).trimStart { it.isWhitespace() || it == '\ufeff' }
+            val utf16Bom = prefix.size >= 2 &&
+                ((prefix[0] == 0xff.toByte() && prefix[1] == 0xfe.toByte()) ||
+                    (prefix[0] == 0xfe.toByte() && prefix[1] == 0xff.toByte()))
+            if (isText || utf16Bom || leading.firstOrNull() in listOf('<', '{', '[') || declared == null) {
+                throw IOException("Download did not contain audio")
+            }
+            return declared
+        }
+
+        private fun sniffMedia(bytes: ByteArray): String? {
+            fun matches(marker: String, offset: Int = 0): Boolean =
+                bytes.size >= offset + marker.length &&
+                    marker.indices.all { bytes[it + offset] == marker[it].code.toByte() }
+
+            if (matches("fLaC")) return "audio/flac"
+            if (matches("OggS")) return "application/ogg"
+            if (matches("ID3")) return "audio/mpeg"
+            if (matches("RIFF") && matches("WAVE", 8)) return "audio/wav"
+            if (matches("ftyp", 4)) return "audio/mp4"
+            if (bytes.size >= 2 && bytes[0] == 0xff.toByte()) {
+                val header = bytes[1].toInt() and 0xff
+                if (header != 0xfe && header and 0xe0 == 0xe0 && header and 0x18 != 0x08) {
+                    return if (header and 0x06 == 0) "audio/aac" else "audio/mpeg"
+                }
+            }
+            return null
+        }
+
         private val followUpStatuses = setOf(408, 421, 503)
         private const val maxBodyBytes = 1024L * 1024
         private const val maxHeaderCharacters = 64 * 1024

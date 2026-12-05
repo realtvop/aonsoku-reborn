@@ -4,10 +4,14 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import androidx.media3.common.util.UnstableApi
+import github.realtvop.aonsoku.sdk.generated.HostCancelDownloadError
+import github.realtvop.aonsoku.sdk.generated.HostCancelDownloadErrorException
+import github.realtvop.aonsoku.sdk.generated.HostCancelDownloadPayload
 import github.realtvop.aonsoku.sdk.generated.HostDownloadEvent
 import github.realtvop.aonsoku.sdk.generated.HostDownloadRequest
 import github.realtvop.aonsoku.sdk.generated.HostDownloadToFileError
 import github.realtvop.aonsoku.sdk.generated.HostDownloadToFileErrorException
+import github.realtvop.aonsoku.sdk.generated.HostErrorKind
 import github.realtvop.aonsoku.sdk.generated.HostHttpRequest
 import github.realtvop.aonsoku.sdk.generated.HostSecureDeletePayload
 import github.realtvop.aonsoku.sdk.generated.HostSecureGetPayload
@@ -24,7 +28,8 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.channels.OverlappingFileLockException
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
 internal class NativeCoreHost(
@@ -76,18 +81,15 @@ internal class NativeCoreHost(
 
     override suspend fun httpRequest(payload: HostHttpRequest) = http.httpRequest(payload)
     override suspend fun downloadToFile(payload: HostDownloadRequest, emit: suspend (List<HostDownloadEvent>) -> Unit) {
-        val path = try {
-            fileSystem?.downloadDestination(payload.destPath) ?: payload.destPath
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            throw HostDownloadToFileErrorException(HostDownloadToFileError.HostError(hostNetworkError(error)))
-        }
-        http.downloadToFile(payload.copy(destPath = path)) { events ->
-            emit(events.map { event ->
-                if (event is HostDownloadEvent.Completed) event.copy(path = payload.destPath) else event
-            })
-        }
+        val fileSystem = fileSystem
+            ?: throw HostDownloadToFileErrorException(HostDownloadToFileError.HostError(HostErrorKind.Other))
+        http.downloadToFile(payload, fileSystem, emit)
+    }
+
+    override suspend fun cancelDownload(payload: HostCancelDownloadPayload) {
+        val fileSystem = fileSystem
+            ?: throw HostCancelDownloadErrorException(HostCancelDownloadError.HostError(HostErrorKind.Other))
+        http.cancelDownload(payload, fileSystem)
     }
 
     override suspend fun wsConnect(payload: HostWebSocketRequest, emit: suspend (List<HostWebSocketEvent>) -> Unit) =
@@ -103,11 +105,35 @@ internal class NativeCoreHost(
     override suspend fun sqlQuery(payload: SqlStatement) = sql.sqlQuery(payload)
     override suspend fun sqlTransaction(payload: HostSqlTransactionPayload) = sql.sqlTransaction(payload)
 
-    override fun close() {
+    suspend fun shutdown() {
         try {
-            lifecycle?.close()
+            withContext(Dispatchers.Main.immediate) { closePlatformAdapters() }
+        } finally {
+            withContext(Dispatchers.IO) { closeStorage() }
+        }
+    }
+
+    override fun close() {
+        http.cancelDownloads()
+        try {
+            closePlatformAdapters()
+        } finally {
+            closeStorage()
+        }
+    }
+
+    private fun closePlatformAdapters() {
+        lifecycle?.close()
+        try {
             systemMedia?.close()
+        } finally {
             audioPlayer?.close()
+        }
+    }
+
+    private fun closeStorage() {
+        try {
+            fileSystem?.close()
         } finally {
             sql.close()
         }

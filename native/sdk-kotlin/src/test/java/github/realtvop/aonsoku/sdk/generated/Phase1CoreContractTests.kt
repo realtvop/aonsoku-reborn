@@ -177,6 +177,7 @@ class Phase1CoreContractTests {
             HostLyricsSaveStructuredErrorException.Serializer)
 
         golden.schema("AccountScope", AccountScope.serializer())
+        golden.schema("CommittedHandoffInput", CommittedHandoffInput.serializer())
         golden.schema("AlbumListOptions", AlbumListOptions.serializer())
         golden.schema("AlbumQuery", AlbumQuery.serializer())
         golden.schema("ArtistQuery", ArtistQuery.serializer())
@@ -243,6 +244,7 @@ class Phase1CoreContractTests {
         golden.rpc("Library.updatePlaylist", PlaylistUpdate.serializer(), RpcVoid.serializer(), LibraryUpdatePlaylistErrorException.Serializer)
         golden.rpc("Session.getState", RpcVoid.serializer(), SessionState.serializer(), SessionGetStateErrorException.Serializer)
         golden.rpc("Session.resolveAccountSwitch", SessionResolveAccountSwitchPayload.serializer(), SessionState.serializer(), SessionResolveAccountSwitchErrorException.Serializer)
+        golden.rpc("Session.shutdown", RpcVoid.serializer(), RpcVoid.serializer())
         golden.rpc("Session.signIn", SignInInput.serializer(), SessionState.serializer(), SessionSignInErrorException.Serializer)
         golden.rpc("Session.signOut", RpcVoid.serializer(), RpcVoid.serializer(), SessionSignOutErrorException.Serializer)
         golden.rpc("Session.updateFallbackUrl", SessionUpdateFallbackUrlPayload.serializer(), SessionState.serializer(), SessionUpdateFallbackUrlErrorException.Serializer)
@@ -265,6 +267,7 @@ class Phase1CoreContractTests {
         golden.schema("SqlQueryResult", SqlQueryResult.serializer())
         golden.schema("SqlStatement", SqlStatement.serializer())
         golden.schema("SqlValue", SqlValue.serializer())
+        golden.rpc("Host.cancelDownload", HostCancelDownloadPayload.serializer(), RpcVoid.serializer(), HostCancelDownloadErrorException.Serializer)
         golden.rpc("Host.downloadToFile", HostDownloadRequest.serializer(), HostDownloadEvent.serializer(), HostDownloadToFileErrorException.Serializer)
         golden.rpc("Host.secureDelete", HostSecureDeletePayload.serializer(), RpcVoid.serializer(), HostSecureDeleteErrorException.Serializer)
         golden.rpc("Host.secureGet", HostSecureGetPayload.serializer(), String.serializer().nullable, HostSecureGetErrorException.Serializer)
@@ -301,6 +304,7 @@ class Phase1CoreContractTests {
         golden.rpc("Offline.getState", RpcVoid.serializer(), OfflineStateSnapshot.serializer(), OfflineGetStateErrorException.Serializer)
         golden.rpc("Offline.setPolicy", OfflinePolicy.serializer(), RpcVoid.serializer(), OfflineSetPolicyErrorException.Serializer)
         golden.rpc("Offline.watchState", RpcVoid.serializer(), OfflineStateSnapshot.serializer(), OfflineWatchStateErrorException.Serializer)
+        golden.rpc("Playback.applyCommittedHandoffSnapshot", CommittedHandoffInput.serializer(), RpcVoid.serializer(), PlaybackApplyCommittedHandoffSnapshotErrorException.Serializer)
         golden.rpc("Playback.applyHandoffSnapshot", PlaybackApplyHandoffSnapshotPayload.serializer(), RpcVoid.serializer(), PlaybackApplyHandoffSnapshotErrorException.Serializer)
         golden.rpc("Playback.clearSleepTimer", RpcVoid.serializer(), RpcVoid.serializer(), PlaybackClearSleepTimerErrorException.Serializer)
         golden.rpc("Playback.exportHandoffSnapshot", RpcVoid.serializer(), PlaybackSnapshot.serializer().nullable, PlaybackExportHandoffSnapshotErrorException.Serializer)
@@ -322,6 +326,7 @@ class Phase1CoreContractTests {
         golden.schema("HostAudioLoadRequest", HostAudioLoadRequest.serializer())
         golden.schema("HostAudioPlaybackStatus", HostAudioPlaybackStatus.serializer())
         golden.schema("HostAudioPlayerEvent", HostAudioPlayerEvent.serializer())
+        golden.schema("HostAudioPreloadRequest", HostAudioPreloadRequest.serializer())
         golden.schema("HostAudioSeekRequest", HostAudioSeekRequest.serializer())
         golden.schema("HostAudioSource", HostAudioSource.serializer())
         golden.schema("HostFileDeleteRequest", HostFileDeleteRequest.serializer())
@@ -338,7 +343,7 @@ class Phase1CoreContractTests {
         golden.rpc("HostAudioPlayer.load", HostAudioLoadRequest.serializer(), RpcVoid.serializer(), HostAudioPlayerLoadErrorException.Serializer)
         golden.rpc("HostAudioPlayer.pause", RpcVoid.serializer(), RpcVoid.serializer(), HostAudioPlayerPauseErrorException.Serializer)
         golden.rpc("HostAudioPlayer.play", RpcVoid.serializer(), RpcVoid.serializer(), HostAudioPlayerPlayErrorException.Serializer)
-        golden.rpc("HostAudioPlayer.preloadNext", HostAudioSource.serializer(), RpcVoid.serializer(), HostAudioPlayerPreloadNextErrorException.Serializer)
+        golden.rpc("HostAudioPlayer.preloadNext", HostAudioPreloadRequest.serializer(), RpcVoid.serializer(), HostAudioPlayerPreloadNextErrorException.Serializer)
         golden.rpc("HostAudioPlayer.seek", HostAudioSeekRequest.serializer(), RpcVoid.serializer(), HostAudioPlayerSeekErrorException.Serializer)
         golden.rpc("HostAudioPlayer.setGain", HostAudioGainRequest.serializer(), RpcVoid.serializer(), HostAudioPlayerSetGainErrorException.Serializer)
         golden.rpc("HostAudioPlayer.stop", RpcVoid.serializer(), RpcVoid.serializer(), HostAudioPlayerStopErrorException.Serializer)
@@ -407,6 +412,7 @@ class Phase1CoreContractTests {
         var lastRequest: HostHttpRequest? = null
             private set
 
+        override suspend fun cancelDownload(payload: HostCancelDownloadPayload): Unit = error("Unexpected cancelDownload")
         override suspend fun downloadToFile(payload: HostDownloadRequest, emit: suspend (List<HostDownloadEvent>) -> Unit): Unit = error("Unexpected downloadToFile")
         override suspend fun secureDelete(payload: HostSecureDeletePayload): Unit = error("Unexpected secureDelete")
         override suspend fun secureGet(payload: HostSecureGetPayload): String? = null

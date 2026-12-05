@@ -40,6 +40,7 @@ class HostRpcServer(
     private val active = mutableMapOf<Any, Active>()
     private var ending = false
     private var closed = false
+    private var unsubscribed = false
     private val unsubscribe = transport.onFrame(::receive)
     private val unsubscribeFailure = transport.onFailure { stop() }
 
@@ -240,8 +241,18 @@ class HostRpcServer(
 
     override fun close() {
         stop()
+        synchronized(lock) {
+            if (unsubscribed) return
+            unsubscribed = true
+        }
         unsubscribe()
         unsubscribeFailure()
+    }
+
+    /** Closes the server and waits for every native handler to finish unwinding. */
+    suspend fun shutdown() {
+        close()
+        scope.coroutineContext[Job]?.join()
     }
 
     private fun <E : Throwable> domainEncoder(type: Class<E>, serializer: SerializationStrategy<E>): EncodeFailure =

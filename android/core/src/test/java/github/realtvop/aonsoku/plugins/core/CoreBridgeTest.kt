@@ -1,10 +1,15 @@
 package github.realtvop.aonsoku.plugins.core
 
+import android.media.AudioManager
 import github.realtvop.aonsoku.sdk.generated.HostAudioGainRequest
 import github.realtvop.aonsoku.sdk.generated.HostAudioLoadRequest
 import github.realtvop.aonsoku.sdk.generated.HostAudioPlayerEvent
 import github.realtvop.aonsoku.sdk.generated.HostAudioSeekRequest
-import github.realtvop.aonsoku.sdk.generated.HostAudioSource
+import github.realtvop.aonsoku.sdk.generated.HostAudioPreloadRequest
+import github.realtvop.aonsoku.sdk.generated.HostCancelDownloadPayload
+import github.realtvop.aonsoku.sdk.generated.HostDownloadToFileErrorException
+import github.realtvop.aonsoku.sdk.generated.HostDownloadToFileError
+import github.realtvop.aonsoku.sdk.generated.HostInterruptionPhase
 import github.realtvop.aonsoku.sdk.generated.HostLifecycleEvent
 import github.realtvop.aonsoku.sdk.generated.HostNowPlayingInfo
 import github.realtvop.aonsoku.sdk.generated.HostPlaybackClockAnchor
@@ -44,8 +49,13 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
@@ -60,13 +70,17 @@ import okhttp3.OkHttpClient
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.SocketPolicy
+import okio.Buffer
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -258,19 +272,23 @@ class CoreBridgeTest {
                 val directory = Files.createTempDirectory(Path.of("build"), "core-bridge-").toFile()
                 try {
                     val network = OkHttpClient()
-                    val content = "music".repeat(5_000)
-                    server.enqueue(MockResponse().setBody(content).throttleBody(8_192, 30, TimeUnit.MILLISECONDS))
-                    val destination = directory.resolve("song.bin").absoluteFile
+                    val fs = fileSystem(directory)
+                    val staging = File(fs.storagePaths().tempDir)
+                    val content = ByteArray(25_000) { it.toByte() }
+                    server.enqueue(MockResponse().setHeader("Content-Type", "audio/flac")
+                        .setBody(Buffer().write(content)).throttleBody(8_192, 30, TimeUnit.MILLISECONDS))
+                    val destination = staging.resolve("song.bin")
                     val download = HostDownloadRequest(
                         destPath = destination.path,
                         request = HostHttpRequest(body = null, headers = emptyMap(), method = "GET", timeoutMs = 2_000, url = server.url("/download").toString()),
                     )
                     val changes = mutableListOf<HostDownloadEvent>()
-                    HostHttpAdapter(network).downloadToFile(download) { changes.addAll(it) }
-                    assertEquals(content, destination.readText())
+                    HostHttpAdapter(network).downloadToFile(download, fs) { changes.addAll(it) }
+                    assertArrayEquals(content, destination.readBytes())
                     assertTrue(changes.any { it is HostDownloadEvent.Progress })
-                    assertEquals(HostDownloadEvent.Completed(destination.path), changes.last())
-                    assertEquals(listOf("song.bin"), directory.list()?.toList())
+                    assertEquals(HostDownloadEvent.Completed("audio/flac", destination.path), changes.last())
+                    assertEquals(listOf("song.bin"), staging.list()?.toList())
+                    fs.close()
 
                     val echo = object : WebSocketListener() {
                         override fun onMessage(webSocket: WebSocket, text: String) {
@@ -320,6 +338,183 @@ class CoreBridgeTest {
             }
         }
     }
+
+    @Test
+    fun downloadRejectsHttp200SubsonicErrorDocuments(): Unit = runBlocking {
+        withTimeout(5_000) {
+            withDownloadFixture { server, fs, directory, http ->
+                val dest = directory.resolve("song.partial")
+                for ((type, body) in listOf(
+                    "text/xml" to """<?xml version="1.0"?><subsonic-response status="failed"/>""",
+                    "audio/flac" to """{"subsonic-response":{"status":"failed"}}""",
+                    "text/html" to "<html>Login required</html>",
+                    "application/octet-stream" to "Login required",
+                )) {
+                    server.enqueue(MockResponse().setHeader("Content-Type", type).setBody(body))
+                    try {
+                        http.downloadToFile(downloadRequest(server, dest), fs) {}
+                        error("Published an error document")
+                    } catch (error: HostDownloadToFileErrorException) {
+                        assertEquals(HostDownloadToFileError.HostError(HostErrorKind.Network), error.error)
+                    }
+                    assertEquals(emptyList<String>(), directory.list()?.toList())
+                }
+            }
+        }
+    }
+
+    @Test
+    fun cancelDownloadWaitsForStagingWritesToStop(): Unit = runBlocking {
+        withTimeout(5_000) {
+            withDownloadFixture { server, fs, directory, http ->
+                val dest = directory.resolve("song.partial")
+                server.enqueue(MockResponse().setHeader("Content-Type", "audio/flac")
+                    .setBody(Buffer().write(ByteArray(65_536) { it.toByte() }))
+                    .throttleBody(8_192, 1, TimeUnit.SECONDS))
+                val wrote = CompletableDeferred<Unit>()
+                val transfer = async {
+                    try {
+                        http.downloadToFile(downloadRequest(server, dest), fs) { events ->
+                            if (events.any { it is HostDownloadEvent.Progress }) wrote.complete(Unit)
+                        }
+                        error("A cancelled transfer completed")
+                    } catch (error: HostDownloadToFileErrorException) {
+                        assertEquals(HostDownloadToFileError.HostError(HostErrorKind.Cancelled), error.error)
+                    }
+                }
+                wrote.await()
+                assertTrue(directory.list()?.any { it.startsWith(".") && it.endsWith(".partial") } == true)
+                http.cancelDownload(HostCancelDownloadPayload(dest.path), fs)
+                assertEquals(emptyList<String>(), directory.list()?.toList())
+                transfer.await()
+                assertEquals(emptyList<String>(), directory.list()?.toList())
+            }
+        }
+    }
+
+    @Test
+    fun downloadRejectsParentSwappedForSymlinkAfterRequestWasDispatched(): Unit = runBlocking {
+        withTimeout(5_000) {
+            withDownloadFixture { server, fs, directory, http ->
+                val original = directory.resolve("original")
+                val moved = directory.resolve("moved")
+                val outside = checkNotNull(directory.parentFile).resolve("outside").apply { mkdir() }
+                val publishResponse = CountDownLatch(1)
+                server.dispatcher = object : Dispatcher() {
+                    override fun dispatch(request: RecordedRequest): MockResponse {
+                        check(publishResponse.await(4, TimeUnit.SECONDS))
+                        return MockResponse().setHeader("Content-Type", "audio/flac")
+                            .setBody(Buffer().write(byteArrayOf(0, 1, -1)))
+                    }
+                }
+                val transfer = async {
+                    try {
+                        http.downloadToFile(downloadRequest(server, original.resolve("song.partial")), fs) {}
+                        error("Published a download after its destination moved")
+                    } catch (error: HostDownloadToFileErrorException) {
+                        assertEquals(HostDownloadToFileError.HostError(HostErrorKind.Other), error.error)
+                    }
+                }
+                try {
+                    checkNotNull(withContext(Dispatchers.IO) { server.takeRequest(2, TimeUnit.SECONDS) })
+                    Files.move(original.toPath(), moved.toPath())
+                    Files.createSymbolicLink(original.toPath(), outside.toPath())
+                    publishResponse.countDown()
+                    transfer.await()
+                    assertEquals(emptyList<String>(), outside.list()?.toList())
+                    assertEquals(emptyList<String>(), moved.list()?.toList())
+                } finally {
+                    publishResponse.countDown()
+                    if (Files.isSymbolicLink(original.toPath())) Files.delete(original.toPath())
+                }
+            }
+        }
+    }
+
+    @Test
+    fun permanentFocusLossClearsRequestAndExplicitPlayCanReacquire(): Unit = runBlocking {
+        withTimeout(2_000) {
+            val requests = mutableListOf<(Int) -> Unit>()
+            var abandoned = 0
+            val focus = CoreAudioFocus { callback ->
+                requests.add(callback)
+                val abandon: () -> Unit = { abandoned++ }
+                abandon
+            }
+            val interruptions = Channel<HostLifecycleEvent>(Channel.UNLIMITED)
+            val collector = launch(start = CoroutineStart.UNDISPATCHED) {
+                focus.events.collect { interruptions.send(it) }
+            }
+            try {
+                focus.acquire()
+                val first = requests.single()
+                first(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+                assertEquals(HostLifecycleEvent.AudioInterruption(HostInterruptionPhase.Began, false), interruptions.receive())
+                first(AudioManager.AUDIOFOCUS_GAIN)
+                assertEquals(HostLifecycleEvent.AudioInterruption(HostInterruptionPhase.Ended, true), interruptions.receive())
+                first(AudioManager.AUDIOFOCUS_LOSS)
+                assertEquals(HostLifecycleEvent.AudioInterruption(HostInterruptionPhase.Lost, false), interruptions.receive())
+                assertEquals(1, abandoned)
+
+                focus.acquire()
+                assertEquals(2, requests.size)
+                first(AudioManager.AUDIOFOCUS_GAIN)
+                requests.last()(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
+                assertEquals(HostLifecycleEvent.AudioInterruption(HostInterruptionPhase.Began, false), interruptions.receive())
+                focus.release()
+                assertEquals(2, abandoned)
+            } finally {
+                collector.cancel()
+            }
+        }
+    }
+
+    @Test
+    fun shutdownAwaitsCoreFinalizerReverseCallsBeforeClosingTransport(): Unit = runBlocking {
+        withTimeout(5_000) {
+            val transport = CorePeer()
+            val host = TestHost()
+            CoreRuntimeBridge(transport, host, host).use { bridge ->
+                val closing = async { bridge.shutdown() }
+                val request = transport.next(channel = 0, type = "Request")
+                assertEquals("Session.shutdown", request.getString("tag"))
+                assertFalse(closing.isCompleted)
+                val response = transport.hostExit("Host.secureGet", JSONObject().put("key", "test-finalizer"))
+                response.assertSuccess()
+                assertTrue(response.isNull("value"))
+                transport.succeed(request.getString("id"), JSONObject.NULL)
+                closing.await()
+                bridge.shutdown()
+                assertEquals(0, transport.subscriberCount)
+            }
+        }
+    }
+
+    private fun fileSystem(root: File) = HostFileSystemAdapter(
+        root.resolve("cache"), root.resolve("downloads"), root.resolve("staging"), root.resolve("database"),
+    )
+
+    private suspend fun withDownloadFixture(
+        test: suspend (MockWebServer, HostFileSystemAdapter, File, HostHttpAdapter) -> Unit,
+    ) {
+        val root = Files.createTempDirectory(Path.of("build"), "core-bridge-").toFile()
+        try {
+            MockWebServer().use { server ->
+                fileSystem(root).use { fs ->
+                    test(server, fs, File(fs.storagePaths().tempDir), HostHttpAdapter(OkHttpClient()))
+                }
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    private fun downloadRequest(server: MockWebServer, dest: File) = HostDownloadRequest(
+        destPath = dest.path,
+        request = HostHttpRequest(
+            body = null, headers = emptyMap(), method = "GET", timeoutMs = 4_000, url = server.url("/download").toString(),
+        ),
+    )
 
     @Test
     fun phase3PortsRoundTripThroughGeneratedDispatcher() = runBlocking {
@@ -396,14 +591,17 @@ class CoreBridgeTest {
                             val source = JSONObject().put("urlOrPath", local.path).put("headers", JSONObject())
                                 .put("mimeType", "audio/flac").put("songId", "track")
                             transport.hostExit("HostAudioPlayer.load", JSONObject().put("source", source)
-                                .put("startTimeSec", 2.5).put("autoplay", true)).assertSuccess()
-                            transport.hostExit("HostAudioPlayer.preloadNext", source).assertSuccess()
+                                .put("startTimeSec", 2.5).put("autoplay", true).put("loadGeneration", 17)).assertSuccess()
+                            val preload = JSONObject().put("source", source).put("loadGeneration", 17)
+                            transport.hostExit("HostAudioPlayer.preloadNext", preload).assertSuccess()
                             transport.hostExit("HostAudioPlayer.setGain", JSONObject().put("linearGain", 0.5)).assertSuccess()
                             transport.hostExit("HostAudioPlayer.pause").assertSuccess()
                             transport.hostExit("HostAudioPlayer.seek", JSONObject().put("positionSec", 1.25)).assertSuccess()
                             transport.hostExit("HostAudioPlayer.play").assertSuccess()
                             transport.hostExit("HostAudioPlayer.stop").assertSuccess()
                             assertEquals(local.path, audio.loaded?.source?.urlOrPath)
+                            assertEquals(17L, audio.loaded?.loadGeneration)
+                            assertEquals(17L, audio.preloaded?.loadGeneration)
                             assertEquals(listOf("load", "preload", "gain", "pause", "seek", "play", "stop"), audio.calls)
                             assertEquals(0.5, audio.lastGain, 0.0)
 
@@ -417,6 +615,7 @@ class CoreBridgeTest {
                             transport.hostEvent("HostAudioPlayer.events") { event ->
                                 assertEquals("clockAnchor", event.getString("_tag"))
                                 assertEquals("2000", event.getJSONObject("anchor").getString("anchorMonotonicMs"))
+                                assertEquals(17L, event.getLong("loadGeneration"))
                             }
                             audio.ended.await()
                             transport.hostEvent("HostSystemMedia.commands") { event ->
@@ -459,13 +658,17 @@ class CoreBridgeTest {
         val ended = CompletableDeferred<Unit>()
         val calls = mutableListOf<String>()
         var loaded: HostAudioLoadRequest? = null
+        var preloaded: HostAudioPreloadRequest? = null
         var lastGain = 1.0
 
         override suspend fun load(request: HostAudioLoadRequest) {
             loaded = request
             calls += "load"
         }
-        override suspend fun preloadNext(source: HostAudioSource) { calls += "preload" }
+        override suspend fun preloadNext(request: HostAudioPreloadRequest) {
+            preloaded = request
+            calls += "preload"
+        }
         override suspend fun play() { calls += "play" }
         override suspend fun pause() { calls += "pause" }
         override suspend fun seek(request: HostAudioSeekRequest) { calls += "seek" }
@@ -476,7 +679,7 @@ class CoreBridgeTest {
         }
 
         override fun events() = heldEvent(HostAudioPlayerEvent.ClockAnchor(
-            HostPlaybackClockAnchor("2000", 2.5, true, 10.0, 1.0),
+            HostPlaybackClockAnchor("2000", 2.5, true, 10.0, 1.0), checkNotNull(loaded).loadGeneration,
         ), ended)
     }
 
@@ -564,6 +767,7 @@ class CoreBridgeTest {
     }
 
     private class TestHost : HostService, HostLyricsService {
+        override suspend fun cancelDownload(payload: HostCancelDownloadPayload): Unit = error("Unexpected cancelDownload")
         override suspend fun downloadToFile(payload: HostDownloadRequest, emit: suspend (List<HostDownloadEvent>) -> Unit): Unit = error("Unexpected downloadToFile")
         override suspend fun secureDelete(payload: HostSecureDeletePayload): Unit = error("Unexpected secureDelete")
         override suspend fun secureGet(payload: HostSecureGetPayload): String? = null

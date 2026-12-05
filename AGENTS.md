@@ -247,9 +247,13 @@ power, network and audio-session observations. Apple pins the filesystem roots
 and publishes validated downloads relative to open directory descriptors.
 Its AVPlayer uses the shared Tailscale resource loader for routed streams.
 The core and legacy player share one Now Playing command coordinator.
-Callers await the Apple bridge's shutdown to finish account finalizers and
-drain native RPC handlers before disposing of QuickJS. Android uses ExoPlayer,
-MediaSession, and application, connectivity, audio route and focus callbacks.
+Android uses ExoPlayer, MediaSession, and application, connectivity, audio route
+and focus callbacks. Its API 24+ file ports traverse core-owned roots
+using open directory descriptors, including for download publication. Pure JVM
+tests use the NIO filesystem adapter. Permanent audio focus loss clears the
+core's resume intent and the next Play can request focus again.
+Callers await bridge shutdown to finish account finalizers, drain native RPC
+handlers and dispose of owned runtimes.
 Callers can inject a player backend. RPC cancellation releases the event and
 command subscriptions. Existing SwiftUI and Compose entry points use their
 native playback and download services.
@@ -264,8 +268,8 @@ the download queue, and policy by primary server and username. The first Offline
 call opens a four-slot scheduler in the signed-in session. It waits for the
 host's first network observation. Playing, explicit, smart, and LRU downloads
 run in that priority order. The host acknowledges cancellation before a
-preempted slot is reused. Completed transfers carry the response MIME type
-and the core publishes verified audio. SQLite tracks staging and quarantine
+preempted slot is reused. Both native hosts validate the MIME and media prefix
+before publishing downloads. Completed transfers carry the verified MIME type. SQLite tracks staging and quarantine
 paths for recovery on startup and erasure. Quota changes quarantine unpinned,
 unleased files in access order, commit replacement metadata and victim
 deletions together, then remove the quarantine. Playback leases local files
