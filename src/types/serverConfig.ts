@@ -32,6 +32,9 @@ interface IAppPages {
   setArtistsPageViewType: (type: PageViewType) => void;
   albumsPageViewType: PageViewType;
   setAlbumsPageViewType: (type: PageViewType) => void;
+  /** Null until the user picks: tiles on a wide page, rows on a phone. */
+  playlistsPageViewType: PageViewType | null;
+  setPlaylistsPageViewType: (type: PageViewType) => void;
 }
 
 export interface IAppData extends IServerConfig {

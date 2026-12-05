@@ -261,6 +261,12 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
                 state.pages.albumsPageViewType = type;
               });
             },
+            playlistsPageViewType: null,
+            setPlaylistsPageViewType: (type) => {
+              set((state) => {
+                state.pages.playlistsPageViewType = type;
+              });
+            },
           },
           desktop: {
             data: {
@@ -585,6 +591,7 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
                 state.pages.hideRadiosSection = HIDE_RADIOS_SECTION ?? true;
                 state.pages.artistsPageViewType = "table";
                 state.pages.albumsPageViewType = "grid";
+                state.pages.playlistsPageViewType = null;
               });
               await markAccountReset();
             },
@@ -736,6 +743,21 @@ export const useAppAlbumsViewType = () =>
       albumsPageViewType,
       setAlbumsPageViewType,
       isListView: albumsPageViewType === "table",
+    };
+  });
+/**
+ * Playlists show as tiles or rows. Until the user picks one, a wide page shows
+ * tiles and a phone rows, as the native apps do.
+ */
+export const useAppPlaylistsViewType = (isMobile: boolean) =>
+  useAppStore((state) => {
+    const { playlistsPageViewType, setPlaylistsPageViewType } = state.pages;
+    const viewType = playlistsPageViewType ?? (isMobile ? "table" : "grid");
+
+    return {
+      playlistsPageViewType: viewType,
+      setPlaylistsPageViewType,
+      isListView: viewType === "table",
     };
   });
 export const useAppArtistsViewType = () =>
