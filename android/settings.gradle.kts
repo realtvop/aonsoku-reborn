@@ -18,3 +18,5 @@ rootProject.name = "Aonsoku"
 
 include(":app")
 include(":core")
+include(":sdk-kotlin")
+project(":sdk-kotlin").projectDir = file("../native/sdk-kotlin")

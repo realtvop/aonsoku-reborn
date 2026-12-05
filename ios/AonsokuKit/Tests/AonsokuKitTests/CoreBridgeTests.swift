@@ -1,0 +1,546 @@
+import AonsokuCoreGenerated
+@testable import AonsokuKit
+import Foundation
+import GRDB
+import Network
+import XCTest
+
+final class CoreBridgeTests: XCTestCase {
+    func testBundledSessionAndLibraryUseNativePorts() async throws {
+        let writer = try DatabaseQueue()
+        let storage = TestCoreSecureStorage()
+        let network = NetworkService(transport: { request, profile in
+            XCTAssertEqual(profile, .core)
+            XCTAssertEqual(request.httpMethod, "GET")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "application/json")
+            XCTAssertEqual(request.timeoutInterval, 30)
+            let url = try XCTUnwrap(request.url)
+            XCTAssertEqual(url.host, "music.example.test")
+            XCTAssertEqual(url.path, "/rest/ping.view")
+            let params = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+            XCTAssertEqual(params?.first { $0.name == "u" }?.value, "alice")
+            XCTAssertNotNil(params?.first { $0.name == "t" })
+            return (
+                Data(#"{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome","openSubsonic":true}}"#.utf8),
+                try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+            )
+        })
+        let host = NativeCoreHost(writer: writer, secureStorage: storage, lyrics: TestCoreHost(), network: network)
+        let bridge = try CoreRuntimeBridge(host: host)
+        defer { withExtendedLifetime(bridge) {} }
+
+        let signedOut = try await bridge.client.session.getState()
+        XCTAssertEqual(signedOut, .signedOut)
+        let signedIn = try await bridge.client.session.signIn(.init(
+            password: "test-password", primaryServerUrl: "https://music.example.test", username: "alice"
+        ))
+        guard case .signedIn(let session) = signedIn else { return XCTFail("Expected a signed-in account") }
+        XCTAssertEqual(session.account.username, "alice")
+        XCTAssertEqual(session.server.serverType, "navidrome")
+
+        let saved = try await host.secureGet(.init(key: "session.state.v1"))
+        XCTAssertNotNil(saved)
+        XCTAssertThrowsError(try CoreRuntimeBridge(host: host)) { error in
+            guard case CoreRuntimeBridgeError.runtimeAlreadyActive = error else {
+                return XCTFail("Expected a duplicate runtime error")
+            }
+        }
+        let isolated = try CoreRuntimeBridge(host: NativeCoreHost(
+            writer: DatabaseQueue(), secureStorage: TestCoreSecureStorage(), lyrics: TestCoreHost()
+        ))
+        let isolatedState = try await isolated.client.session.getState()
+        XCTAssertEqual(isolatedState, .signedOut)
+
+        let initial = try await bridge.client.library.querySongs(.init())
+        XCTAssertEqual(initial, [])
+        _ = try await host.sqlExecute(.init(
+            params: [.text(value: "track"), .text(value: "Stars 🌟"), .int(value: "42")],
+            sql: "INSERT INTO songs(id, title, duration) VALUES (?, ?, ?)"
+        ))
+        let songs = try await bridge.client.library.querySongs(.init(search: "Stars"))
+        XCTAssertEqual(songs.map(\.id), ["track"])
+        XCTAssertEqual(songs.map(\.duration), [42])
+        _ = try await bridge.client.library.getHome(.init(offline: true))
+        let snapshot = try await host.sqlQuery(.init(
+            params: [.text(value: "home.snapshot.v1")], sql: "SELECT username FROM kv_snapshots WHERE key = ?"
+        ))
+        XCTAssertEqual(snapshot.rows, [[.text(value: "alice")]])
+        try await bridge.client.session.signOut()
+        let afterSignOut = try await bridge.client.session.getState()
+        XCTAssertEqual(afterSignOut, .signedOut)
+    }
+
+    func testPhase3FileSystemRejectsTraversalAndSymlinkEscapes() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fs = try makeCoreFileSystem(root)
+        let paths = await fs.storagePaths()
+        let staging = paths.tempDir + "/stream.partial"
+        let downloaded = paths.downloadsDir + "/song.flac"
+        let copy = paths.cacheDir + "/copy.flac"
+        let bytes = Data([0, 17, 255])
+        try bytes.write(to: URL(fileURLWithPath: staging))
+        let original = try await fs.stat(.init(path: staging))
+        XCTAssertEqual(original.sizeBytes, "3")
+        XCTAssertNotNil(original.modifiedAtMs.flatMap(Int64.init))
+        try await fs.atomicMove(.init(fromPath: staging, toPath: downloaded))
+        try await fs.copyFile(.init(fromPath: downloaded, toPath: copy))
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: copy)), bytes)
+
+        let outsideDir = root.appendingPathComponent("cache2")
+        try FileManager.default.createDirectory(at: outsideDir, withIntermediateDirectories: true)
+        let outside = outsideDir.appendingPathComponent("file")
+        try bytes.write(to: outside)
+        let link = paths.cacheDir + "/link"
+        let dangling = paths.cacheDir + "/dangling"
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: outsideDir.path)
+        try FileManager.default.createSymbolicLink(atPath: dangling, withDestinationPath: outsideDir.path + "/absent")
+        for path in [outside.path, paths.cacheDir + "/../cache2/file", link + "/file", link + "/new", dangling] {
+            do {
+                _ = try await fs.stat(.init(path: path))
+                XCTFail("Accepted an outside path: \(path)")
+            } catch let error as HostFileSystemStatError {
+                XCTAssertEqual(error, .hostError(kind: .other))
+            }
+        }
+        do {
+            try await fs.atomicMove(.init(fromPath: copy, toPath: link + "/new"))
+            XCTFail("Moved a file outside the configured roots")
+        } catch let error as HostFileSystemAtomicMoveError {
+            XCTAssertEqual(error, .hostError(kind: .other))
+        }
+        do {
+            try await fs.delete(.init(path: paths.cacheDir, recursive: true))
+            XCTFail("Deleted a configured root")
+        } catch let error as HostFileSystemDeleteError {
+            XCTAssertEqual(error, .hostError(kind: .other))
+        }
+        try await fs.delete(.init(path: copy))
+        let missing = try await fs.stat(.init(path: copy))
+        XCTAssertEqual(missing, .init(exists: false, isDirectory: false, modifiedAtMs: nil, sizeBytes: "0"))
+        XCTAssertEqual(try Data(contentsOf: outside), bytes)
+    }
+
+    @MainActor
+    func testPhase3OfflineAndPlaybackRoundTripThroughPackagedQuickJS() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let bytes = Data([0, 1, 2, 3, 254, 255])
+        let server = try CoreDownloadFixture(body: bytes)
+        defer { server.stop() }
+        let fs = try makeCoreFileSystem(root)
+        let player = RecordingCorePlayer()
+        let systemMedia = RecordingCoreMedia()
+        let network = NetworkService(transport: { request, _ in
+            let url = try XCTUnwrap(request.url)
+            let body = #"{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome","openSubsonic":true}}"#
+            return (Data(body.utf8), try XCTUnwrap(HTTPURLResponse(
+                url: url, statusCode: 200, httpVersion: nil, headerFields: nil
+            )))
+        })
+        let lifecycle = HostLifecycleAdapter { continuation in
+            continuation.yield(.networkChanged(metered: false, online: true))
+            return ObservationToken { continuation.finish() }
+        }
+        let host = NativeCoreHost(
+            writer: try DatabaseQueue(), secureStorage: TestCoreSecureStorage(), lyrics: TestCoreHost(),
+            network: network, fileSystem: fs, audioPlayer: HostAudioPlayerAdapter(backend: player),
+            systemMedia: HostSystemMediaAdapter(session: systemMedia), lifecycle: lifecycle
+        )
+        let bridge = try CoreRuntimeBridge(host: host)
+        defer { withExtendedLifetime(bridge) {} }
+        let client = bridge.client
+        _ = try await client.session.signIn(.init(
+            password: "fixture", primaryServerUrl: server.url, username: "listener"
+        ))
+
+        let songID = "phase3-fixture"
+        _ = try await client.offline.enqueue(.init(
+            format: "flac", maxBitRate: nil, mimeType: "audio/flac", priority: .rpcExplicit, songId: songID
+        ))
+        let download = try await pollCore {
+            let state = try await client.offline.getState()
+            guard let entry = state.downloads.first(where: { $0.songId == songID }) else { return nil as OfflineDownloadEntry? }
+            return entry.status == .completed || entry.status == .failed ? entry : nil
+        }
+        XCTAssertEqual(download.status, .completed, "Download error: \(String(describing: download.errorKind))")
+        let result = try await client.offline.getCachedSong(.init(songId: songID))
+        let cached = try XCTUnwrap(result)
+        let paths = await fs.storagePaths()
+        XCTAssertTrue(cached.localPath.hasPrefix(paths.downloadsDir + "/"))
+        XCTAssertEqual(cached.sizeBytes, String(bytes.count))
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: cached.localPath)), bytes)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: paths.tempDir), [])
+
+        let song = QueueSong(
+            album: "Fixture album", artist: "Fixture artist", duration: 50, id: songID,
+            replayGain: .init(trackGain: -6, trackPeak: 0.9), streamUrl: "https://unused.example/track",
+            title: "Cached fixture"
+        )
+        _ = try await client.queue.setContextQueue(.init(autoplay: false, currentIndex: 0, songs: [song]))
+        try await client.playback.setReplayGainConfig(.init(defaultGainDb: -9, mode: .track, preAmpDb: 0))
+        _ = try await pollCore {
+            let streaming = await player.isObserving
+            return streaming && systemMedia.handler != nil ? true : nil
+        }
+        try await client.playback.play(.init(songId: songID))
+        let playing = try await pollCore {
+            let state = try await client.playback.getState()
+            return state.status == .playing && state.clockAnchor != nil ? state : nil
+        }
+        let loaded = await player.loaded
+        let gain = await player.gain
+        XCTAssertEqual(loaded?.source.urlOrPath, cached.localPath)
+        XCTAssertEqual(gain, pow(10, -6.0 / 20), accuracy: 0.000_001)
+        XCTAssertEqual(playing.effectiveGain, gain)
+        XCTAssertEqual(playing.sourceMode, .localFile)
+        XCTAssertEqual(playing.clockAnchor?.baseTimeSec, 2.5)
+        XCTAssertEqual(playing.clockAnchor?.anchorMonotonicMs, "2000")
+        XCTAssertEqual(systemMedia.info?.title, song.title)
+        XCTAssertEqual(systemMedia.state, .playing)
+        XCTAssertEqual(systemMedia.handler?(.pause), .success)
+        _ = try await pollCore {
+            let state = try await client.playback.getState()
+            return state.status == .paused && systemMedia.state == .paused ? state : nil
+        }
+        let pauses = await player.pauses
+        XCTAssertEqual(pauses, 1)
+
+        // The core still holds the cache index entry when its on-disk file is replaced.
+        // This exercises containment through Offline.getCachedSong and the reverse exists RPC.
+        let outside = root.appendingPathComponent("outside.flac")
+        try bytes.write(to: outside)
+        try FileManager.default.removeItem(atPath: cached.localPath)
+        try FileManager.default.createSymbolicLink(atPath: cached.localPath, withDestinationPath: outside.path)
+        do {
+            _ = try await client.offline.getCachedSong(.init(songId: songID))
+            XCTFail("QuickJS read an outside file through the native cache port")
+        } catch let error as OfflineGetCachedSongError {
+            XCTAssertEqual(error, .offlineError(kind: .storage))
+        }
+        try await client.session.signOut()
+        _ = try await pollCore { systemMedia.handler == nil ? true : nil }
+        XCTAssertNil(systemMedia.info)
+        XCTAssertEqual(try Data(contentsOf: outside), bytes)
+    }
+
+    func testSqlBindingsAndTransactionRollback() async throws {
+        let adapter = HostSqlAdapter(writer: try DatabaseQueue())
+        let create = try await adapter.sqlExecute(.init(
+            params: [], sql: "CREATE TABLE typed (id INTEGER PRIMARY KEY, n, i, r, t, b)"
+        ))
+        XCTAssertEqual(create, .init(lastInsertRowId: nil, rowsAffected: 0))
+        let values: [SqlValue] = [
+            .rpcNull, .int(value: "4294967297"), .real(value: 1.25),
+            .text(value: "a\u{0000}b"), .blobBase64(value: "AAH+/w=="),
+        ]
+        let insert = SqlStatement(params: values, sql: "INSERT INTO typed(n,i,r,t,b) VALUES (?, ?, ?, ?, ?)")
+        let inserted = try await adapter.sqlExecute(insert)
+        XCTAssertEqual(inserted, .init(lastInsertRowId: "1", rowsAffected: 1))
+        let update = try await adapter.sqlExecute(.init(params: [.int(value: "1")], sql: "UPDATE typed SET n = NULL WHERE id = ?"))
+        XCTAssertEqual(update, .init(lastInsertRowId: nil, rowsAffected: 1))
+
+        do {
+            _ = try await adapter.sqlTransaction(.init(statements: [
+                insert, .init(params: [], sql: "INSERT INTO typed(id) VALUES (1)"),
+            ]))
+            XCTFail("Expected a transaction error")
+        } catch let error as HostSqlTransactionError {
+            XCTAssertEqual(error, .hostError(kind: .other))
+        }
+        for control in ["; /* statement */ COMMIT", "-- comment\nEND", "SAVEPOINT x", "ROLLBACK"] {
+            do {
+                _ = try await adapter.sqlTransaction(.init(statements: [insert, .init(params: [], sql: control)]))
+                XCTFail("Expected a transaction control error")
+            } catch let error as HostSqlTransactionError {
+                XCTAssertEqual(error, .hostError(kind: .other))
+            }
+        }
+        let result = try await adapter.sqlQuery(.init(
+            params: [.blobBase64(value: "AAH+/w==")], sql: "SELECT n,i,r,t,b FROM typed WHERE b = ?"
+        ))
+        XCTAssertEqual(result.columns, ["n", "i", "r", "t", "b"])
+        XCTAssertEqual(result.rows, [values])
+        let empty = try await adapter.sqlQuery(.init(params: [], sql: "SELECT t,b FROM typed WHERE 0"))
+        XCTAssertEqual(empty, .init(columns: ["t", "b"], rows: []))
+        for integer in [String(Int64.min), String(Int64.max)] {
+            let values: [SqlValue] = [.int(value: integer)]
+            let result = try await adapter.sqlExecute(.init(params: values, sql: "INSERT INTO typed(id) VALUES (?)"))
+            XCTAssertEqual(result.lastInsertRowId, integer)
+            let selected = try await adapter.sqlQuery(.init(params: values, sql: "SELECT id FROM typed WHERE id = ?"))
+            XCTAssertEqual(selected.rows, [values])
+        }
+    }
+
+    func testSecureStorageAndHttpWireEncoding() async throws {
+        let storage = HostSecureStorageAdapter(storage: TestCoreSecureStorage())
+        let key = HostSecureGetPayload(key: "test")
+        try await storage.secureSet(.init(key: key.key, value: "星"))
+        let stored = try await storage.secureGet(key)
+        XCTAssertEqual(stored, "星")
+        try await storage.secureDelete(.init(key: key.key))
+        let deleted = try await storage.secureGet(key)
+        XCTAssertNil(deleted)
+
+        let adapter = HostHttpAdapter(network: NetworkService(transport: { request, _ in
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(request.timeoutInterval, 1.25)
+            XCTAssertEqual(request.httpBody, Data([0, 1, 254, 255]))
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/octet-stream")
+            XCTAssertNil(request.value(forHTTPHeaderField: "Content-Transfer-Encoding"))
+            let response = try XCTUnwrap(HTTPURLResponse(
+                url: try XCTUnwrap(request.url), statusCode: 429, httpVersion: nil, headerFields: ["Retry-After": "10"]
+            ))
+            return (Data([0, 254, 255]), response)
+        }))
+        let response = try await adapter.httpRequest(.init(
+            body: "AAH+/w==", headers: ["Content-Type": "application/octet-stream", "Content-Transfer-Encoding": "base64"],
+            method: "POST", timeoutMs: 1_250, url: "https://example.test/data"
+        ))
+        XCTAssertEqual(response, .init(
+            body: "AP7/", headers: ["content-transfer-encoding": "base64", "retry-after": "10"], status: 429
+        ))
+    }
+
+    func testCoreTailscaleRouteErrorsOnlyAllowSafeFallback() async throws {
+        let cases: [(TailscaleReadinessError, HostErrorKind)] = [
+            (.missingSubnetRoute("music.test"), .connection),
+            (.peerUnavailable("music.test"), .connection),
+            (.loginRequired, .loginRequired),
+            (.approvalRequired, .approvalRequired),
+        ]
+        for (readiness, expected) in cases {
+            let network = NetworkService(prepareRoute: { _ in throw readiness }, direct: { _, _ in
+                XCTFail("The request must not dispatch on a readiness error")
+                throw CoreHostFailure(.network)
+            }, tailnet: { _, _ in
+                XCTFail("The request must not dispatch on a readiness error")
+                throw CoreHostFailure(.network)
+            })
+            do {
+                _ = try await HostHttpAdapter(network: network).httpRequest(.init(
+                    body: nil, headers: [:], idempotent: false, method: "GET",
+                    timeoutMs: 1_000, url: "https://music.test/rest/star.view"
+                ))
+                XCTFail("Expected the readiness error")
+            } catch let error as HostHttpRequestError {
+                XCTAssertEqual(error, .hostError(kind: expected))
+            }
+        }
+    }
+
+    func testPackagedCoreServesQueueAndLyricsWhileSecureStorageIsUnavailable() async throws {
+        let host = TestCoreHost()
+        let bridge = try AppServices.makeCoreBridge(host: host)
+        defer { withExtendedLifetime(bridge) {} }
+
+        await host.setSecureReadFailure(true)
+        do {
+            _ = try await bridge.client.session.getState()
+            XCTFail("Expected a typed secure storage error")
+        } catch let error as SessionGetStateError {
+            XCTAssertEqual(error, .sessionError(kind: .storage))
+        }
+
+        let track = QueueSong(
+            album: "Album", artist: "Artist", duration: 4, id: "track",
+            streamUrl: "https://audio.example.test/track", title: "Track"
+        )
+        let queued = try await bridge.client.queue.setContextQueue(
+            .init(autoplay: false, currentIndex: 0, songs: [track])
+        )
+        XCTAssertEqual(queued.action, .loadSong(autoplay: false, song: track))
+        let queue = try await bridge.client.queue.getState()
+        XCTAssertEqual(queue.currentSongId, track.id)
+
+        let payload = LyricsLoadPayload(
+            settings: .init(
+                customServerAuth: "", customServerUrl: "", lrcLibEnabled: true,
+                serverType: nil, showTranslation: false, sourcePriority: [.lrclib]
+            ),
+            song: .init(
+                album: track.album, artist: track.artist, durationSeconds: 4,
+                id: track.id, path: "track.flac", title: track.title
+            )
+        )
+        let loaded = try await bridge.client.lyrics.load(payload)
+        XCTAssertEqual(loaded.result, .synced(hasRoman: false, lines: [
+            .init(endMs: 4_000, roman: "", startMs: 1_000, text: "From host", translation: ""),
+        ]))
+        let cached = try await bridge.client.lyrics.load(payload)
+        XCTAssertEqual(cached, loaded)
+
+        let requests = await host.requests
+        XCTAssertEqual(requests.count, 1)
+        let request = try XCTUnwrap(requests.first)
+        XCTAssertEqual(request.method, "GET")
+        let url = try XCTUnwrap(URLComponents(string: request.url))
+        XCTAssertEqual(url.host, "lrclib.net")
+        XCTAssertEqual(url.path, "/api/get")
+        let writes = await host.writes
+        XCTAssertEqual(writes.count, 1)
+        XCTAssertEqual(writes.first?.text.value, "[00:01.00]From host")
+        await host.setSecureReadFailure(false)
+        let recovered = try await bridge.client.session.getState()
+        XCTAssertEqual(recovered, .signedOut)
+    }
+}
+
+private actor TestCoreHost: CoreRuntimeBridge.HostServices {
+    private(set) var requests: [HostHttpRequest] = []
+    private(set) var writes: [HostLyricsSaveCachedTextPayload] = []
+
+    func downloadToFile(_ payload: HostDownloadRequest, emit: @escaping @Sendable ([HostDownloadEvent]) async throws -> Void) async throws { throw HostDownloadToFileError.hostError(kind: .other) }
+    func secureDelete(_ payload: HostSecureDeletePayload) async throws { throw HostSecureDeleteError.hostError(kind: .other) }
+    private var secureReadFailure = false
+    func setSecureReadFailure(_ enabled: Bool) { secureReadFailure = enabled }
+    func secureGet(_ payload: HostSecureGetPayload) async throws -> String? {
+        if secureReadFailure { throw HostSecureGetError.hostError(kind: .other) }
+        return nil
+    }
+    func secureSet(_ payload: HostSecureSetPayload) async throws { throw HostSecureSetError.hostError(kind: .other) }
+    func sqlExecute(_ payload: SqlStatement) async throws -> SqlExecuteResult { throw HostSqlExecuteError.hostError(kind: .other) }
+    func sqlQuery(_ payload: SqlStatement) async throws -> SqlQueryResult { throw HostSqlQueryError.hostError(kind: .other) }
+    func sqlTransaction(_ payload: HostSqlTransactionPayload) async throws -> [SqlExecuteResult] { throw HostSqlTransactionError.hostError(kind: .other) }
+    func wsClose(_ payload: HostWsClosePayload) async throws { throw HostWsCloseError.hostError(kind: .other) }
+    func wsConnect(_ payload: HostWebSocketRequest, emit: @escaping @Sendable ([HostWebSocketEvent]) async throws -> Void) async throws { throw HostWsConnectError.hostError(kind: .other) }
+    func wsSend(_ payload: HostWsSendPayload) async throws { throw HostWsSendError.hostError(kind: .other) }
+
+    func httpRequest(_ payload: HostHttpRequest) async throws -> HostHttpResponse {
+        requests.append(payload)
+        return .init(body: #"{"syncedLyrics":"[00:01.00]From host"}"#, headers: [:], status: 200)
+    }
+
+    func getCachedText(_ payload: HostLyricsGetCachedTextPayload) async throws -> HostLyricsGetCachedTextSuccess? {
+        writes.last { $0.songKey == payload.songKey && $0.cacheKey == payload.cacheKey }?.text
+    }
+
+    func saveCachedText(_ payload: HostLyricsSaveCachedTextPayload) async throws {
+        writes.append(payload)
+    }
+
+    func getChoice(_ payload: HostLyricsGetChoicePayload) async throws -> HostLyricsGetChoiceSuccess? { nil }
+    func getStructured(_ payload: HostLyricsGetStructuredPayload) async throws -> [HostLyricsGetStructuredSuccessItem] { [] }
+    func clearSongData(_ payload: HostLyricsClearSongDataPayload) async throws {}
+    func saveChoice(_ payload: HostLyricsSaveChoicePayload) async throws {}
+    func saveStructured(_ payload: HostLyricsSaveStructuredPayload) async throws {}
+}
+
+private actor TestCoreSecureStorage: CoreSecureStorage {
+    private var values: [String: String] = [:]
+
+    func get(_ key: String) -> String? { values[key] }
+    func set(_ value: String, for key: String) { values[key] = value }
+    func delete(_ key: String) { values.removeValue(forKey: key) }
+}
+
+
+private func makeCoreFileSystem(_ root: URL) throws -> HostFileSystemAdapter {
+    try HostFileSystemAdapter(
+        cacheDir: root.appendingPathComponent("cache"), downloadsDir: root.appendingPathComponent("downloads"),
+        tempDir: root.appendingPathComponent("temp"), databaseDir: root.appendingPathComponent("db")
+    )
+}
+
+@MainActor
+private func pollCore<T>(_ read: () async throws -> T?) async throws -> T {
+    let clock = ContinuousClock()
+    let deadline = clock.now.advanced(by: .seconds(5))
+    while clock.now < deadline {
+        if let value = try await read() { return value }
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    throw URLError(.timedOut)
+}
+
+private actor RecordingCorePlayer: CoreAudioPlayerBackend {
+    private var stream: AsyncThrowingStream<HostAudioPlayerEvent, Error>.Continuation?
+    var isObserving: Bool { stream != nil }
+    private(set) var loaded: HostAudioLoadRequest?
+    private(set) var gain = 1.0
+    private(set) var pauses = 0
+
+    func load(_ request: HostAudioLoadRequest) {
+        loaded = request
+        stream?.yield(.stateChanged(durationSec: 50, status: request.autoplay ? .playing : .paused))
+        stream?.yield(.clockAnchor(anchor: .init(
+            anchorMonotonicMs: "2000", baseTimeSec: 2.5, isPlaying: request.autoplay,
+            outputLatencyMs: 10, rate: request.autoplay ? 1 : 0
+        )))
+    }
+
+    func preloadNext(_ source: HostAudioSource) {}
+    func play() {}
+
+    func pause() {
+        pauses += 1
+        stream?.yield(.stateChanged(durationSec: 50, status: .paused))
+    }
+
+    func seek(_ request: HostAudioSeekRequest) {}
+    func stop() {}
+    func setGain(_ request: HostAudioGainRequest) { gain = request.linearGain }
+
+    func events() -> AsyncThrowingStream<HostAudioPlayerEvent, Error> {
+        let (events, continuation) = AsyncThrowingStream<HostAudioPlayerEvent, Error>.makeStream()
+        stream = continuation
+        return events
+    }
+}
+
+private final class RecordingCoreMedia: SystemMediaSession, @unchecked Sendable {
+    private let lock = NSLock()
+    private var currentHandler: SystemMediaCommandHandler?
+    var handler: SystemMediaCommandHandler? { lock.withLock { currentHandler } }
+    private(set) var info: SystemNowPlayingInfo?
+    private(set) var state: SystemPlaybackState = .stopped
+
+    func publish(_ info: SystemNowPlayingInfo?, state: SystemPlaybackState) {
+        self.info = info
+        self.state = state
+    }
+
+    func startReceivingCommands(_ handler: @escaping SystemMediaCommandHandler) -> ObservationToken {
+        lock.withLock { currentHandler = handler }
+        return ObservationToken { self.lock.withLock { self.currentHandler = nil } }
+    }
+
+    func setLikeActive(_ active: Bool) {}
+}
+
+private final class CoreDownloadFixture {
+    private let listener: NWListener
+    let url: String
+
+    init(body: Data) throws {
+        let queue = DispatchQueue(label: "aonsoku.tests.core-download")
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
+        listener = try NWListener(using: parameters)
+        let ready = DispatchSemaphore(value: 0)
+        listener.stateUpdateHandler = { state in
+            if case .ready = state { ready.signal() }
+            if case .failed = state { ready.signal() }
+        }
+        listener.newConnectionHandler = { connection in
+            connection.start(queue: queue)
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 32_768) { request, _, _, _ in
+                guard let request, String(decoding: request, as: UTF8.self).hasPrefix("GET /rest/stream.view?") else {
+                    connection.cancel()
+                    return
+                }
+                var response = Data("HTTP/1.1 200 OK\r\nContent-Type: audio/flac\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n".utf8)
+                response.append(body)
+                connection.send(content: response, completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+        listener.start(queue: queue)
+        guard ready.wait(timeout: .now() + 3) == .success, let port = listener.port else {
+            listener.cancel()
+            throw URLError(.cannotConnectToHost)
+        }
+        url = "http://127.0.0.1:\(port.rawValue)"
+    }
+
+    func stop() { listener.cancel() }
+}

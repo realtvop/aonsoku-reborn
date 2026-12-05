@@ -40,6 +40,36 @@ pnpm run lint:format      # Format files
 pnpm run test:unit        # Vitest unit tests
 pnpm run test             # Cypress component tests
 
+# Unified core protocol
+pnpm --filter @aonsoku/core-protocol exec tsc --noEmit
+pnpm --filter @aonsoku/rpc-codegen exec tsc --noEmit
+pnpm exec vitest run packages/rpc-codegen/src/codegen.test.ts
+node --experimental-transform-types packages/rpc-codegen/src/cli.ts --contract <ts-file> --swift-out <dir> \
+  --kotlin-out <dir> --vectors-out <file> # Node 22.18+
+pnpm exec vitest run packages/core-protocol/src/duplex-protocol.test.ts
+pnpm exec vitest run packages/core/src/host/phase3-host-ports.test.ts
+pnpm exec vitest run packages/core/src/offline/offline-service.test.ts
+pnpm exec vitest run packages/core/src/playback/playback-orchestrator.test.ts
+pnpm exec node packages/core-protocol/scripts/build-bundle.mjs [entry.ts] [output.js]
+pnpm --filter @aonsoku/core exec tsc --noEmit
+pnpm --filter @aonsoku/core build:phase0 # Writes the Phase 0 ESM bundle and source map to packages/core/dist
+pnpm --filter @aonsoku/core build:core # Builds the production QuickJS bundle and syncs the native resources
+node --experimental-transform-types packages/rpc-codegen/src/cli.ts --contract packages/core/src/contract.ts \
+  --group-by-prefix --kotlin-package github.realtvop.aonsoku.sdk.generated \
+  --swift-out native/sdk-swift/Sources/AonsokuCoreGenerated \
+  --kotlin-out native/sdk-kotlin/src/main/java/github/realtvop/aonsoku/sdk/generated \
+  --vectors-out native/sdk-swift/Tests/EffectRpcSDKTests/Fixtures/core-contract-vectors.json
+cp native/sdk-swift/Tests/EffectRpcSDKTests/Fixtures/core-contract-vectors.json native/sdk-kotlin/src/test/resources/
+(cd native/sdk-swift && swift test) # Builds the fixtures with Node and benchmarks Phase 0 on macOS
+(cd android && ./gradlew :sdk-kotlin:testDebugUnitTest :sdk-kotlin:compileDebugKotlin) # Kotlin host JVM and SDK compile
+# Queue and unified production contract integration checks
+pnpm exec vitest run electron/main/native/audio/queue-engine.test.ts
+pnpm exec tsc -p tsconfig.node.json --noEmit
+pnpm exec vitest run packages/core/src packages/rpc-codegen/src/codegen.test.ts
+(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|PlatformBoundaryTests') # macOS host with real QuickJS and loopback downloads
+(cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
+  ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest --tests '*CoreBridgeTest*')
+
 # Coordination server
 cd coordination-server && cargo fmt --all
 cd coordination-server && cargo clippy --all-targets -- -D warnings
@@ -132,6 +162,179 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
 
 ## Architecture
 
+### Unified Core Protocol
+
+`packages/core-protocol` provides the Effect RPC transport for the unified
+core. One framed connection carries frontend calls to the core (channel 0)
+and core calls to host services (channel 1). The QuickJS runtime shim is a
+separate export that maps standard globals to the native host primitives.
+The core RPC server reports handler defects in the affected request’s Exit.
+The generated contract uses finite JSON numbers for Swift and Kotlin doubles.
+The SPM package in `native/sdk-swift` builds the same vendored QuickJS-ng
+sources in `native/quickjs-ng`. `QuickJSHost` owns the engine, timers
+and microtask pump on a serial queue. The pure Swift `EffectRpcSDK` calls
+the core and serves native handlers through `RpcFrameTransport`.
+Android's `:sdk-kotlin` module builds the same QuickJS-ng sources into
+`libaonsoku_qjs.so` with CMake and the NDK. Its `QuickJSHost` pins JNI calls
+to a dedicated worker. The Kotlin `EffectRpcSdk` uses only
+`RpcFrameTransport` for coroutine calls, streams, and native handlers.
+`packages/core` owns the Effect contracts and QuickJS bundle entry points.
+`packages/rpc-codegen` generates the typed clients, host dispatchers, and
+contract vectors from the contracts. Phase 0 bindings live in the
+`native/sdk-swift` and `native/sdk-kotlin` test targets.
+
+The production QuickJS entry in `packages/core` serves Queue, Lyrics, Session,
+Subsonic, Library, Sync, Coordination, Offline, and Playback over the same
+frame transport as Phase 0. Lyrics shares the Phase 2 HTTP port and retains its
+storage RPCs.
+The unified library schema migrates on first SQL use. The build leaves its
+source map in `packages/core/dist` and copies the bundle into the Swift package's
+`AonsokuCoreGenerated` resource directory and Android SDK assets.
+The SwiftPM `AonsokuCoreGenerated` library exposes that resource as
+`AonsokuCoreBundle.url` and provides the typed clients and host dispatcher.
+Android's generated bindings live in `github.realtvop.aonsoku.sdk.generated`
+and use the domain-agnostic SDK at `github.realtvop.aonsoku.sdk.rpc`. Its
+`src/main/assets/aonsoku-core.bundle.js` ships as a library asset in `:sdk-kotlin`.
+Both resource copies contain the same bytes. The native vector tests cover both
+channels, including all nine core groups, the eight platform host ports and
+lyrics storage.
+
+AonsokuKit and Android `:core` expose opt-in `CoreRuntimeBridge` factories
+through `AppServices`. The production Apple host provides NetworkService HTTP,
+URLSession downloads and WebSockets, Keychain, and GRDB. Android provides
+OkHttp, Android Keystore and SupportSQLite, and can attach to a caller-owned
+frame transport. Both hosts open a core-owned `unified-core.sqlite` and acquire
+an exclusive runtime lease. Android opens its bridge in the app process,
+where credential preferences stay current. The caller supplies account-scoped
+lyrics storage. The native ports cap buffered HTTP bodies and SQL replies and
+terminate pending RPCs on frame delivery failure. A host that opens an existing
+Room or GRDB library must establish its owner before admitting a session.
+
+The Phase 1 queue slice in `packages/core/src/queue` owns context and manual
+queues, shuffle and repeat, replacement confirmation, and handoff snapshots.
+`QueueRpcs` exposes queue state and returns playback actions and events for
+callers to execute. In the production core, `SessionScope` owns a queue per
+admitted account and a separate signed-out queue. Watchers follow the active
+queue through a capacity-one sliding subscription. The departing account's
+queue is cleared during scope closure, even if Playback never started.
+Electron's `DesktopQueueEngine`
+delegates transitions to `@aonsoku/core/queue` in process and adapts effects to
+its existing delegate. Its desktop behavior preserves native event delivery,
+queue order, and renderer song snapshots in memory alongside their queue
+entries. Swift and Kotlin playback still use their native queue engines.
+
+The Phase 1 lyrics slice in `packages/core/src/lyrics` resolves structured
+OpenSubsonic lyrics and text sources, applies file-level LRC offsets, and parses
+translations and romanization. Its in-memory five-minute miss cache scopes
+lookups to the caller's Subsonic account and server. `LyricsRpcs` serves channel 0.
+`layerLyricsHostBridge` uses channel 1 for HTTP and account-scoped lyrics
+storage. The caller supplies Subsonic session parameters. The storage adapter
+keeps the newest 50 per-song choices when it saves a choice. Platform players
+continue to use their existing adapters until the lyrics slice is mounted.
+
+The Phase 2 host contract lives in `packages/core/src/host`. Its channel 1
+bridge provides HTTP requests and streamed downloads, WebSocket streams and
+connection commands, secure storage, and parameterized SQL with atomic
+transactions. The Phase 1 lyrics bridge shares the HTTP request and response
+schemas and retains its native `LyricsError` wire contract.
+
+The opt-in native bridges mount `HostFileSystem`, `HostAudioPlayer`,
+`HostSystemMedia`, and `HostLifecycle` on channel 1. Filesystem and download
+destinations stay inside canonical core-owned roots. Both hosts validate
+canonical Int64 strings for file sizes, timestamps, free space, and playback
+clock anchors. Apple uses an AVPlayer executor, SystemMedia, and application,
+power, network and audio-session observations. Android uses ExoPlayer,
+MediaSession, and application, connectivity, audio route and focus callbacks.
+Callers can inject a player backend. RPC cancellation releases the event and
+command subscriptions. Existing SwiftUI and Compose entry points use their
+native playback and download services.
+The playback contract carries a load generation on player requests and item
+events. A preload request with a null source clears the prepared item. Player
+error events carry a typed kind. The host event subscriptions replay current
+player and lifecycle state when opened. Playback reconnects after terminal
+host stream failures.
+
+The Phase 3 offline domain in `packages/core/src/offline` persists cache metadata,
+the download queue, and policy by primary server and username. The first Offline
+call opens a four-slot scheduler in the signed-in session. It waits for the
+host's first network observation. Playing, explicit, smart, and LRU downloads
+run in that priority order. The host acknowledges cancellation before a
+preempted slot is reused. Completed transfers carry the response MIME type
+and the core publishes verified audio. SQLite tracks staging and quarantine
+paths for recovery on startup and erasure. Quota changes quarantine unpinned,
+unleased files in access order, commit replacement metadata and victim
+deletions together, then remove the quarantine. Playback leases local files
+through load and preload. Sign-out closes the scheduler and its state streams.
+An account switch with erase also deletes the previous owner's offline files
+and rows.
+
+The Phase 3 playback domain in `packages/core/src/playback` shares QueueService
+with the Queue RPCs. Playback resolves cached audio through OfflineService and
+otherwise supplies a signed stream URL to the host player. It also supplies the
+deterministic next source for preload. The account scope owns the audio event,
+system media, and lifecycle subscriptions, plus sleep timers and scrobble
+submission. Playback applies ReplayGain and volume to host gain, publishes
+native clock anchors, and checkpoints position periodically and on
+backgrounding, sleep, stop, and teardown. Handoff preparation keeps the target
+paused. The committed application adopts the transferred session ID and
+generation and uses the target's autoplay intent. The source holds its episode
+during relinquish and gives up ownership on commit. Playback records and
+scrobble delivery outcomes live in account-scoped SQLite tables and are erased
+with the owner's data. The outbox backs off individual transient failures and
+retains uncertain submissions. Restoring a record resolves its source again
+and loads it paused. Playback records omit signed URLs and platform-private
+song data. `@aonsoku/core/playback-shared` supplies pure ReplayGain math to the
+Web renderer and shared gain, scrobble tracking and threshold rules, and
+playback time sanitization to Electron's native audio service. Electron
+restores its existing persisted queue and renderer song snapshots.
+
+The Phase 2 session contract serves Session and Subsonic RPCs on channel 0.
+Session restoration is retried on account operations when secure storage is
+unavailable. Queue and Lyrics can serve requests independently.
+The Phase 2 HTTP port carries an optional idempotency flag. Subsonic sets it
+explicitly on reads and mutations. Pre-dispatch Tailscale route failures can
+try a configured alternate URL. The RPC reports Tailscale login and device
+approval as distinct errors. SQL integers and insert row IDs travel as
+canonical signed 64-bit decimal strings. Library queries only convert integers
+that fit JavaScript's safe number range.
+`SessionScope` owns one closeable scope per admitted account. Closing it
+interrupts the account's calls through channel 1. `Session.shutdown` awaits
+account cleanup while reverse host calls can still complete and preserves the
+secure-storage sign-in record for the next launch. The secure-storage session
+record retains the library owner across sign-out and restores a pending
+switch before opening another account's services. The library adapter supplies
+the previous owner's data erase operation. Subsonic negotiates authentication
+on sign-in and uses the configured alternate address when the active one
+fails. Only a confirmed pre-dispatch connection failure can retry a write
+at the alternate address. The standalone Phase 2 contract remains available to tests.
+
+The Phase 2 library domain in `packages/core/src/library` uses bound SQL on
+channel 1. Its migration preserves native Room/GRDB tables and imports their
+rows once into the unified tables, including ordered playlist entries. Hosts
+opening a preexisting database must restore its account owner into Session
+before admission. The Phase 2 contract exposes Library and Sync on channel 0
+alongside Session and Subsonic. SessionScope interrupts pending calls before
+account erasure, which clears the unified library and the owner's Home snapshot
+before invoking the host's existing erase adapter. Metadata sync stages persist
+tier checkpoints and report progress through a cancellable stream. Home scopes
+`home.snapshot.v1` to the primary address and username. Only a local carousel
+selection or a server fallback for an empty local library starts its 24-hour
+timer. Section refreshes preserve that timer. Native screens continue to use
+their existing adapters until they mount this contract.
+
+The Phase 2 coordination domain in `packages/core/src/coordination` adds
+Coordination RPCs on channel 0. It keeps device credentials in secure storage
+by coordination server and Subsonic account, and owns fresh-ticket WebSocket
+connections inside the account scope. The service coalesces playback snapshots,
+routes remote commands and acknowledgements, and handles handoff deadlines.
+Receivers check the playback generation and remember completed command
+acknowledgements across socket reconnects. The Rust and Worker servers give
+relinquish its own deadline, persist the terminal commit with the ownership
+change, and notify both participants. A runtime awaiting the outcome can
+retrieve it by transaction ID after a timeout or reconnect.
+Platform playback adapters apply the commands, prepare or relinquish playback,
+and restore the previous snapshot on handoff failure.
+
 ### Multi-Target Build
 
 - **Web**: Vite (`vite.config.ts`) builds `src/` as a standard SPA.
@@ -146,13 +349,15 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   the player store. Portrait continues to use the router's player tab.
 - **Android (native)**: `android/` is a standalone Gradle project (Kotlin DSL,
   version catalog in `android/gradle/libs.versions.toml`, AGP 9 with built-in
-  Kotlin) with two modules. It does not use Capacitor, a WebView, or the web
+  Kotlin) with three modules. It does not use Capacitor, a WebView, or the web
   bundle. See "Android Native App" below.
   - `android/core` (`:core`, namespace `github.realtvop.aonsoku.plugins`) holds
     the long-lived native services: authentication, preferences, library/Room,
     playback, downloads, scrobbling, and the coordination socket runtime.
   - `android/app` (`:app`, namespace `github.realtvop.aonsoku`) is the Jetpack
     Compose / Material 3 Expressive UI.
+  - `native/sdk-kotlin` (`:sdk-kotlin`) builds QuickJS-ng and packages the
+    generated RPC bindings and core bundle.
 - **Native iOS**: `ios/Aonsoku.xcodeproj` builds the iOS 16+ SwiftUI app and
   links the local `ios/AonsokuKit` Swift package. The app does not load the
   shared `src/` SPA or Capacitor. SwiftUI owns presentation; `AonsokuKit` owns

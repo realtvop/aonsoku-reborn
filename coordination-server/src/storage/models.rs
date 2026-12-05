@@ -5,6 +5,18 @@
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
+/// The outcome is stored atomically with the transfer so either participant can
+/// recover it after a dropped connection or a server restart.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct HandoffCommit {
+    pub transaction_id: Uuid,
+    pub account_id: Uuid,
+    pub source: Uuid,
+    pub target: Uuid,
+    pub generation: i64,
+    pub snapshot: crate::protocol::PlaybackSnapshot,
+}
+
 /// Account row (design §7.1).
 #[derive(Debug, Clone)]
 pub struct Account {

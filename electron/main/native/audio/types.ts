@@ -103,7 +103,7 @@ export interface DesktopAudioEngine {
   clearRemotePlaybackState(): Promise<void>;
   settlePlaybackEnded(): Promise<void>;
   onEvent(listener: DesktopAudioEngineEventListener): () => void;
-  getDiagnostics?(): DesktopAudioEngineDiagnostics;
+  getDiagnostics?(): DesktopAudioEngineDiagnostics | undefined;
   checkAvailability?(): Promise<DesktopAudioEngineDiagnostics>;
   destroy?(): Promise<void> | void;
 }

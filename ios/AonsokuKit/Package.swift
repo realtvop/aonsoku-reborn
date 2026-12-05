@@ -13,6 +13,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0"),
         .package(url: "https://github.com/pointfreeco/swift-perception", exact: "2.0.12"),
+        .package(path: "../../native/sdk-swift"),
     ],
     targets: [
         .target(
@@ -23,6 +24,9 @@ let package = Package(
                 .target(name: "CTailscale", condition: .when(platforms: [.iOS])),
                 .product(name: "GRDB", package: "GRDB.swift"),
                 .product(name: "Perception", package: "swift-perception"),
+                .product(name: "AonsokuCoreGenerated", package: "sdk-swift"),
+                .product(name: "EffectRpcSDK", package: "sdk-swift"),
+                .product(name: "QuickJSHost", package: "sdk-swift"),
             ],
             path: "Sources/AonsokuKit",
             resources: [.copy("Audio/Resources/DepthAnythingV2-LICENSE.txt")],
@@ -33,6 +37,7 @@ let package = Package(
             name: "AonsokuKitTests",
             dependencies: [
                 "AonsokuKit",
+                .product(name: "AonsokuCoreGenerated", package: "sdk-swift"),
                 .product(name: "Perception", package: "swift-perception"),
             ],
             path: "Tests/AonsokuKitTests"),
