@@ -19,6 +19,7 @@ import { usePlayerBreakpoint } from "@/app/hooks/use-player-breakpoint";
 import { usePreloadAudio } from "@/app/hooks/use-preload-audio";
 import { useScrobble } from "@/app/hooks/use-scrobble";
 import { useSleepTimer } from "@/app/hooks/use-sleep-timer";
+import { useTrackSwipe } from "@/app/hooks/use-track-swipe";
 import { cn } from "@/lib/utils";
 import {
   getAudioDurationSeconds,
@@ -36,6 +37,7 @@ import {
   useIsRemoteControlActive,
   useMainDrawerState,
   usePlayerActions,
+  usePlayerAdjacentSongs,
   usePlayerIsPlaying,
   usePlayerIsTransitioning,
   usePlayerLoop,
@@ -122,6 +124,7 @@ export function Player() {
     getCurrentProgress,
     togglePlayPause,
     playNextSong,
+    playPrevSongNow,
   } = usePlayerActions();
   const { currentList, currentSongIndex, radioList } = usePlayerSonglist();
   const isPlaying = usePlayerIsPlaying();
@@ -131,6 +134,7 @@ export function Player() {
   const { replayGainType, replayGainPreAmp, replayGainDefaultGain } =
     useReplayGainState();
   const { hasNext } = usePlayerPrevAndNext();
+  const adjacentSongs = usePlayerAdjacentSongs();
   const remoteProjection = useRemotePlaybackProjection();
   const { isCollapsed: isSidebarCollapsed } = useSidebar();
   const { mainDrawerState } = useMainDrawerState();
@@ -160,6 +164,17 @@ export function Player() {
   const song = currentList[currentSongIndex] ?? null;
   const radio = radioList[currentSongIndex];
   const displaySong = remoteProjection.song ?? song;
+  // Paging by swipe follows this device's own queue.
+  const canSwipeTracks =
+    isSong && !!song && !isRemoteControlActive && !remoteProjection.active;
+  const { strip: trackSwipe, handlers: trackSwipeHandlers } = useTrackSwipe({
+    previous: canSwipeTracks ? adjacentSongs.previous : null,
+    current: displaySong ?? undefined,
+    next: canSwipeTracks ? adjacentSongs.next : null,
+    enabled: canSwipeTracks,
+    onNext: playNextSong,
+    onPrevious: playPrevSongNow,
+  });
   const displayIsPlaying = remoteProjection.active
     ? remoteProjection.isPlaying
     : isPlaying;
@@ -430,9 +445,16 @@ export function Player() {
         <div className="grid h-full w-full grid-cols-[1fr_auto] gap-3 px-3 md:flex md:items-center md:gap-3.5 md:px-4">
           {/* The song: artwork, title and artists, and below them on a wide
               bar the progress */}
-          <div className="flex w-full min-w-0 items-center gap-1 md:flex-1 md:gap-2">
+          <div
+            className="flex w-full min-w-0 touch-pan-y touch-pinch-zoom items-center gap-1 md:flex-1 md:gap-2"
+            {...trackSwipeHandlers}
+          >
             {(isSong || remoteProjection.active) && (
-              <MemoTrackInfo song={displaySong} footer={progressFooter} />
+              <MemoTrackInfo
+                song={displaySong}
+                footer={progressFooter}
+                swipe={trackSwipe}
+              />
             )}
             {!remoteProjection.active && isRadio && (
               <MemoRadioInfo radio={radio} />

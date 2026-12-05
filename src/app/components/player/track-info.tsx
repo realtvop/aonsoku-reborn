@@ -1,6 +1,8 @@
 import randomCSSHexColor from "@chriscodesthings/random-css-hex-color";
+import { motion } from "framer-motion";
 import { AudioLines, Maximize2 } from "lucide-react";
 import {
+  type CSSProperties,
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
@@ -17,6 +19,10 @@ import FullscreenMode from "@/app/components/fullscreen/page";
 import { ScrollingText } from "@/app/components/scrolling-text/scrolling-text";
 
 import { useIsMobile } from "@/app/hooks/use-mobile";
+import {
+  TRACK_SWIPE_SPACING,
+  type TrackSwipeStrip,
+} from "@/app/hooks/use-track-swipe";
 import { cn } from "@/lib/utils";
 import { openFullscreenPlayerWithHistory } from "@/routes/fullscreenRouter";
 import { ROUTES } from "@/routes/routesList";
@@ -108,9 +114,11 @@ interface TrackInfoProps {
   song: ISong | undefined;
   /** Shown below the title and artists on a wide bar: the progress. */
   footer?: ReactNode;
+  /** Slides the title and artists to page through songs. */
+  swipe?: TrackSwipeStrip;
 }
 
-export function TrackInfo({ song, footer }: TrackInfoProps) {
+export function TrackInfo({ song, footer, swipe }: TrackInfoProps) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const { setCurrentSongColor } = useSongColor();
@@ -153,11 +161,18 @@ export function TrackInfo({ song, footer }: TrackInfoProps) {
           >
             {t("player.noSongPlaying")}
           </span>
-          {footer && <div className="hidden pt-1 md:block">{footer}</div>}
+          {footer && (
+            <div className="hidden pt-1 md:block" data-track-swipe-ignore="">
+              {footer}
+            </div>
+          )}
         </div>
       </Fragment>
     );
   }
+
+  // While a swipe moves the titles, they show the song it started on.
+  const titleSong = swipe?.current ?? song;
 
   return (
     <Fragment>
@@ -195,35 +210,100 @@ export function TrackInfo({ song, footer }: TrackInfoProps) {
         </FullscreenMode>
       </div>
       <div className="flex flex-col justify-center w-full overflow-hidden ml-1">
-        <ScrollingText loop={2} pauseOnHover>
-          {isMobile ? (
-            <span
-              className="text-xs md:text-sm font-medium"
-              data-testid="track-title"
-            >
-              {song.title}
-            </span>
-          ) : (
-            <TouchGuardedLink
-              to={ROUTES.ALBUM.PAGE(song.albumId)}
-              tabIndex={-1}
-            >
+        <TrackTitlesStrip swipe={swipe}>
+          <ScrollingText loop={2} pauseOnHover>
+            {isMobile ? (
               <span
-                className={cn(
-                  "text-xs md:text-sm font-medium",
-                  "hover-supported:underline cursor-pointer",
-                )}
+                className="text-xs md:text-sm font-medium"
                 data-testid="track-title"
               >
-                {song.title}
+                {titleSong.title}
               </span>
-            </TouchGuardedLink>
-          )}
-        </ScrollingText>
-        <TrackInfoArtistsLinks disableNavigation={isMobile} song={song} />
-        {footer && <div className="hidden pt-1 md:block">{footer}</div>}
+            ) : (
+              <TouchGuardedLink
+                to={ROUTES.ALBUM.PAGE(titleSong.albumId)}
+                tabIndex={-1}
+              >
+                <span
+                  className={cn(
+                    "text-xs md:text-sm font-medium",
+                    "hover-supported:underline cursor-pointer",
+                  )}
+                  data-testid="track-title"
+                >
+                  {titleSong.title}
+                </span>
+              </TouchGuardedLink>
+            )}
+          </ScrollingText>
+          <TrackInfoArtistsLinks
+            disableNavigation={isMobile}
+            song={titleSong}
+          />
+        </TrackTitlesStrip>
+        {footer && (
+          <div className="hidden pt-1 md:block" data-track-swipe-ignore="">
+            {footer}
+          </div>
+        )}
       </div>
     </Fragment>
+  );
+}
+
+type TrackTitlesStripProps = {
+  swipe?: TrackSwipeStrip;
+  children: ReactNode;
+};
+
+/**
+ * The title and artists, with the previous and next songs' beside them out
+ * of sight, 32 points apart as on iOS, for a swipe to slide in.
+ */
+function TrackTitlesStrip({ swipe, children }: TrackTitlesStripProps) {
+  if (!swipe) return <>{children}</>;
+
+  return (
+    <div ref={swipe.viewportRef} className="relative w-full overflow-hidden">
+      <motion.div className="relative flex flex-col" style={{ x: swipe.x }}>
+        {children}
+        {swipe.previous && (
+          <AdjacentTrackTitles
+            song={swipe.previous}
+            style={{ right: `calc(100% + ${TRACK_SWIPE_SPACING}px)` }}
+          />
+        )}
+        {swipe.next && (
+          <AdjacentTrackTitles
+            song={swipe.next}
+            style={{ left: `calc(100% + ${TRACK_SWIPE_SPACING}px)` }}
+          />
+        )}
+      </motion.div>
+    </div>
+  );
+}
+
+function AdjacentTrackTitles({
+  song,
+  style,
+}: {
+  song: ISong;
+  style: CSSProperties;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute top-0 flex w-full flex-col"
+      style={style}
+    >
+      <span className="truncate text-xs font-medium md:text-sm">
+        {song.title}
+      </span>
+      <span className="truncate text-[10px] text-muted-foreground md:text-xs">
+        {song.artist}
+      </span>
+    </div>
   );
 }
 
