@@ -1,6 +1,11 @@
 import randomCSSHexColor from "@chriscodesthings/random-css-hex-color";
 import clsx from "clsx";
-import { type ReactNode, type SyntheticEvent, useState } from "react";
+import {
+  type ReactNode,
+  type SyntheticEvent,
+  useEffect,
+  useState,
+} from "react";
 import { getCoverArtUrl } from "@/api/httpClient";
 import {
   CachedImage,
@@ -10,9 +15,11 @@ import { AlbumHeaderFallback } from "@/app/components/fallbacks/album-fallbacks"
 import { BadgesData, HeaderInfoGenerator } from "@/app/components/header-info";
 import { CustomLightBox } from "@/app/components/lightbox";
 import { cn } from "@/lib/utils";
+import { useThemeStore } from "@/store/theme.store";
 import { CoverArt } from "@/types/coverArtType";
 import { IFeaturedArtist } from "@/types/responses/artist";
-import { getAverageColor } from "@/utils/getAverageColor";
+import { isDarkTheme } from "@/types/themeContext";
+import { getAverageColor, headerBandColor } from "@/utils/getAverageColor";
 import { getTextSizeClass } from "@/utils/getTextSizeClass";
 import { AlbumArtistInfo, AlbumMultipleArtistsInfo } from "./artists";
 import { ImageHeaderEffect } from "./header-effect";
@@ -120,9 +127,17 @@ export default function ImageHeader({
 
   const [loaded, setLoaded] = useState(!!customIcon);
   const [open, setOpen] = useState(false);
-  const [bgColor, setBgColor] = useState(
-    customColor ?? (customIcon ? "var(--background)" : ""),
-  );
+  const [coverColor, setCoverColor] = useState("");
+  const isDark = isDarkTheme(useThemeStore((state) => state.theme));
+
+  // The band keeps the cover's hue but is held to the native range, so the
+  // header text, white in dark mode and black in light mode, stays clear.
+  const bandColor = coverColor ? headerBandColor(coverColor, isDark) : "";
+  const bgColor = customColor ?? (customIcon ? "var(--background)" : bandColor);
+
+  useEffect(() => {
+    if (bandColor) onColorExtracted?.(bandColor);
+  }, [bandColor, onColorExtracted]);
 
   const lightboxFallback = !customIcon
     ? getCoverArtUrl(coverArtId, coverArtType, "700")
@@ -152,8 +167,7 @@ export default function ImageHeader({
 
     if (!img.isConnected) return;
 
-    setBgColor(color);
-    onColorExtracted?.(color);
+    setCoverColor(color);
   }
 
   function handleError(event: SyntheticEvent<HTMLImageElement>) {
@@ -196,7 +210,7 @@ export default function ImageHeader({
             "flex-col",
             "pt-album-header px-album-header",
             !loaded && "bg-background-foreground",
-            customColor && "text-white",
+            customColor || isDark ? "text-white" : "text-black",
           )}
           style={loaded ? { backgroundColor: bgColor } : undefined}
         >

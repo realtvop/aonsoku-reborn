@@ -118,6 +118,59 @@ export function blendColors(
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 }
 
+function rgbToHsl([red, green, blue]: number[]): [number, number, number] {
+  const r = red / 255;
+  const g = green / 255;
+  const b = blue / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const lightness = (max + min) / 2;
+
+  if (max === min) return [0, 0, lightness * 100];
+
+  const delta = max - min;
+  const saturation = delta / (1 - Math.abs(2 * lightness - 1));
+  let hue: number;
+
+  if (max === r) {
+    hue = ((g - b) / delta) % 6;
+  } else if (max === g) {
+    hue = (b - r) / delta + 2;
+  } else {
+    hue = (r - g) / delta + 4;
+  }
+
+  hue *= 60;
+  if (hue < 0) hue += 360;
+
+  return [hue, saturation * 100, lightness * 100];
+}
+
+/** The most saturation a detail header band keeps from its cover. */
+const HEADER_BAND_MAX_SATURATION = 40;
+/** The lightest a band gets in dark mode, so white text stays clear. */
+const HEADER_BAND_DARK_MAX_LIGHTNESS = 30;
+/** The darkest a band gets in light mode, so black text stays clear. */
+const HEADER_BAND_LIGHT_MIN_LIGHTNESS = 60;
+
+/**
+ * Holds a cover's average color to the range the native detail headers
+ * draw their band in: a muted saturation, dark enough for white text in dark
+ * mode and light enough for black text in light mode.
+ */
+export function headerBandColor(hex: string, isDark: boolean) {
+  const rgb = hexToRgb(hex);
+  if (!rgb || rgb.some(Number.isNaN)) return hex;
+
+  const [hue, saturation, lightness] = rgbToHsl(rgb);
+  const bandSaturation = Math.min(saturation, HEADER_BAND_MAX_SATURATION);
+  const bandLightness = isDark
+    ? Math.min(lightness, HEADER_BAND_DARK_MAX_LIGHTNESS)
+    : Math.max(lightness, HEADER_BAND_LIGHT_MIN_LIGHTNESS);
+
+  return hslToHex(`${hue} ${bandSaturation}% ${bandLightness}%`);
+}
+
 export function hslToHex(hsl: string) {
   const rgb = hslToRgb(hsl);
   if (!rgb) return "#000000";
