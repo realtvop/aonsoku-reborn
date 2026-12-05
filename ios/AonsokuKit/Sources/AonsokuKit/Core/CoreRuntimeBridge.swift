@@ -11,6 +11,10 @@ public final class CoreRuntimeBridge: Sendable {
     public let client: CoreRpcClient
     private let hostServer: HostRpcServer
 
+    public convenience init(lyrics: any HostLyricsService) throws {
+        try self.init(host: NativeCoreHost.production(lyrics: lyrics))
+    }
+
     public init(host: (any HostServices)? = nil) throws {
         let host = host ?? UnconfiguredCoreHost()
         let url = AonsokuCoreBundle.url

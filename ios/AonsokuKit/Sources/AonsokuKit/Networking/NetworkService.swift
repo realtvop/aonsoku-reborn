@@ -6,6 +6,7 @@ public enum HTTPRequestProfile: Sendable, Hashable {
     case standard
     case subsonic
     case artwork
+    case core
 }
 
 /// A small injectable HTTP boundary. Responses and errors retain URLSession's
@@ -43,11 +44,17 @@ public final class NetworkService: Sendable {
         URLRequest, HTTPRequestProfile
     ) async throws -> (Data, URLResponse)
 
+    public typealias StreamingSession = @Sendable (URL, URLSessionDelegate, URLSessionConfiguration) async throws -> URLSession
+
     public static let shared = NetworkService()
     private let transport: Transport
+    let makeStreamingSession: StreamingSession
 
     public convenience init() {
         let subsonicSession = URLSession(configuration: Self.configuration(for: .subsonic))
+        let coreSession = URLSession(
+            configuration: Self.configuration(for: .core), delegate: CoreHTTPRedirectPolicy(), delegateQueue: nil
+        )
         let artworkSession = URLSession(configuration: Self.configuration(for: .artwork))
 
         self.init(prepareRoute: { url in try await Self.prepareConnection(for: url) }, direct: { request, profile in
@@ -56,6 +63,7 @@ public final class NetworkService: Sendable {
             case .standard: session = .shared
             case .subsonic: session = subsonicSession
             case .artwork: session = artworkSession
+            case .core: session = coreSession
             }
             return try await session.data(for: request)
         }, tailnet: { request, profile in
@@ -101,8 +109,13 @@ public final class NetworkService: Sendable {
                 throw error
             }
         }
+        self.makeStreamingSession = { url, delegate, configuration in
+            try await Self.streamingSession(for: url, delegate: delegate, configuration: configuration)
+        }
         self.transport = { request, profile in
             let endpoint = request.url?.deletingPathExtension().lastPathComponent
+            // Core owns alternate-address decisions, including write retry safety.
+            if profile == .core { return try await attempt(request, profile) }
             // Login and address-edit probes must test exactly the entered URL.
             if case .subsonic = profile, endpoint == "ping" {
                 return try await attempt(request, profile)
@@ -126,6 +139,14 @@ public final class NetworkService: Sendable {
 
     public init(transport: @escaping Transport) {
         self.transport = transport
+        self.makeStreamingSession = { url, delegate, configuration in
+            try await Self.streamingSession(for: url, delegate: delegate, configuration: configuration)
+        }
+    }
+
+    public init(transport: @escaping Transport, streamingSession: @escaping StreamingSession) {
+        self.transport = transport
+        self.makeStreamingSession = streamingSession
     }
 
     public func client(for profile: HTTPRequestProfile = .standard) -> HTTPClient {
@@ -133,9 +154,9 @@ public final class NetworkService: Sendable {
     }
 
     static func configuration(for profile: HTTPRequestProfile) -> URLSessionConfiguration {
-        let configuration = URLSessionConfiguration.default
+        let configuration: URLSessionConfiguration = profile == .core ? .ephemeral : .default
         switch profile {
-        case .standard: break
+        case .standard, .core: break
         case .subsonic:
             configuration.timeoutIntervalForRequest = 30
             configuration.timeoutIntervalForResource = 300
@@ -164,5 +185,15 @@ public final class NetworkService: Sendable {
         guard #available(iOS 18.1, *), TailscaleRouting.shared.requiresTailscale(url) else { return false }
         try await TailscaleService.shared.ensureReady(for: url)
         return true
+    }
+}
+
+/// Forward redirect responses to the core before any new request is dispatched.
+final class CoreHTTPRedirectPolicy: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
     }
 }
