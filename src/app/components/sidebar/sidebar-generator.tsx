@@ -3,14 +3,14 @@ import { ListMusicIcon } from "lucide-react";
 import { ElementType, Fragment, memo, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
-import { FavoritesArtwork } from "@/app/components/playlist/favorites-artwork";
+import { CachedImage } from "@/app/components/cover-image/cached-image";
 import { PlaylistOptions } from "@/app/components/playlist/options";
 import { ContextMenuProvider } from "@/app/components/table/context-menu";
 import { Button } from "@/app/components/ui/button";
-import { SidebarItems } from "@/app/layout/sidebar";
+import { SidebarItems } from "@/app/layout/sidebar-items";
 import { ROUTES } from "@/routes/routesList";
 import { useAppStore } from "@/store/app.store";
-import { FAVORITES_PLAYLIST_ID, Playlist } from "@/types/responses/playlist";
+import { Playlist } from "@/types/responses/playlist";
 import { GridViewWrapperType, resetGridClickedItem } from "@/utils/gridTools";
 
 const ListMusic = memo(ListMusicIcon);
@@ -72,6 +72,36 @@ export function SidebarGenerator({ list }: { list: ISidebarItem[] }) {
   );
 }
 
+/**
+ * A playlist's cover beside its name, as in the native iPad and Mac
+ * sidebars. Favorite Songs draws its heart; a playlist without a cover gets
+ * the playlist symbol on a tile.
+ */
+function SidebarPlaylistArtwork({ playlist }: { playlist: Playlist }) {
+  if (!playlist.coverArt) {
+    return (
+      <span className="mr-2 flex size-6 shrink-0 items-center justify-center rounded-[5px] bg-muted">
+        <ListMusic className="size-3.5 text-muted-foreground" />
+      </span>
+    );
+  }
+
+  return (
+    <span className="relative mr-2 size-6 shrink-0 overflow-hidden rounded-[5px] bg-skeleton">
+      <CachedImage
+        coverArtId={playlist.coverArt}
+        coverArtType="playlist"
+        coverArtSize="100"
+        alt=""
+        effect="opacity"
+        width="100%"
+        height="100%"
+        className="absolute inset-0 aspect-square h-full w-full object-cover"
+      />
+    </span>
+  );
+}
+
 export function SidebarPlaylistGenerator({
   playlists,
 }: {
@@ -118,11 +148,7 @@ export function SidebarPlaylistGenerator({
                     "cursor-default hover-supported:bg-accent",
                 )}
               >
-                {playlist.id === FAVORITES_PLAYLIST_ID ? (
-                  <FavoritesArtwork className="mr-2 size-4 shrink-0 rounded-sm" />
-                ) : (
-                  <ListMusic className="mr-2 size-4 shrink-0" />
-                )}
+                <SidebarPlaylistArtwork playlist={playlist} />
                 <span className="w-full truncate text-left">
                   {playlist.name}
                 </span>

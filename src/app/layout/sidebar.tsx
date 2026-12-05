@@ -1,40 +1,24 @@
-import {
-  DiscAlbumIcon,
-  HomeIcon,
-  ListMusicIcon,
-  Mic2Icon,
-  Music2Icon,
-  RadioIcon,
-} from "lucide-react";
 import { memo } from "react";
-import { useTranslation } from "react-i18next";
 
+import { SidebarAccountBar } from "@/app/components/header/user-dropdown";
 import { CreatePlaylistDialog } from "@/app/components/playlist/form-dialog";
 import {
-  SectionTitle,
   SidebarPlaylists,
   SidebarSection,
 } from "@/app/components/playlist/sidebar-list";
+import { SidebarLibrarySection } from "@/app/components/sidebar/library-section";
 import { SidebarGenerator } from "@/app/components/sidebar/sidebar-generator";
 import { ResizeHandle } from "@/app/components/ui/resize-handle";
 import { useResizePanel } from "@/app/hooks/use-resize-panel";
 import { cn } from "@/lib/utils";
-import { ROUTES } from "@/routes/routesList";
 import { DEFAULT_SIDEBAR_WIDTH, useSidebar } from "@/store/ui.store";
+import { mainMenuItems } from "./sidebar-items";
 
 interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {}
-
-const ListMusic = memo(ListMusicIcon);
-const Mic2 = memo(Mic2Icon);
-const Music2 = memo(Music2Icon);
-const Radio = memo(RadioIcon);
-const DiscAlbum = memo(DiscAlbumIcon);
-const Home = memo(HomeIcon);
 
 const MemoSidebarGenerator = memo(SidebarGenerator);
 
 export function Sidebar({ className }: SidebarProps) {
-  const { t } = useTranslation();
   const { isCollapsed, setWidth, setIsCollapsed } = useSidebar();
 
   const { handleMouseDown, handleDoubleClick } = useResizePanel({
@@ -53,7 +37,7 @@ export function Sidebar({ className }: SidebarProps) {
     <aside>
       <div
         className={cn(
-          "hidden flex-col min-w-sidebar max-w-sidebar border-r fixed top-header left-0 bottom-0 pb-player bg-background z-30",
+          "hidden flex-col min-w-sidebar max-w-sidebar border-r fixed top-header left-0 bottom-0 pb-safe-bottom bg-background z-30",
           isCollapsed ? "xl:hidden" : "xl:flex",
           className,
         )}
@@ -65,19 +49,11 @@ export function Sidebar({ className }: SidebarProps) {
               <MemoSidebarGenerator list={mainMenuItems} />
             </div>
           </SidebarSection>
-          <SidebarSection>
-            <SectionTitle>{t("sidebar.library")}</SectionTitle>
-            <div>
-              <MemoSidebarGenerator
-                list={libraryItems.filter(
-                  (item) => item.id !== SidebarItems.Playlists,
-                )}
-              />
-            </div>
-          </SidebarSection>
+          <SidebarLibrarySection />
         </div>
 
         <SidebarPlaylists />
+        <SidebarAccountBar />
         <ResizeHandle
           side="right"
           onMouseDown={handleMouseDown}
@@ -89,54 +65,3 @@ export function Sidebar({ className }: SidebarProps) {
     </aside>
   );
 }
-
-export enum SidebarItems {
-  Home = "home",
-  Artists = "artists",
-  Songs = "songs",
-  Albums = "albums",
-  Playlists = "playlists",
-  Radios = "radios",
-}
-
-export const mainMenuItems = [
-  {
-    id: SidebarItems.Home,
-    title: "sidebar.home",
-    route: ROUTES.LIBRARY.HOME,
-    icon: Home,
-  },
-];
-
-export const libraryItems = [
-  {
-    id: SidebarItems.Artists,
-    title: "sidebar.artists",
-    route: ROUTES.LIBRARY.ARTISTS,
-    icon: Mic2,
-  },
-  {
-    id: SidebarItems.Songs,
-    title: "sidebar.songs",
-    route: ROUTES.LIBRARY.SONGS,
-    icon: Music2,
-  },
-  {
-    id: SidebarItems.Albums,
-    title: "sidebar.albums",
-    route: ROUTES.LIBRARY.ALBUMS,
-    icon: DiscAlbum,
-  },
-  {
-    id: SidebarItems.Playlists,
-    title: "sidebar.playlists",
-    route: ROUTES.LIBRARY.PLAYLISTS,
-    icon: ListMusic,
-  },
-  {
-    id: SidebarItems.Radios,
-    title: "sidebar.radios",
-    route: ROUTES.LIBRARY.RADIOS,
-    icon: Radio,
-  },
-];

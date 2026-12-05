@@ -110,7 +110,7 @@ export const aonsokuNativeAudioBridge: AonsokuAudioBridge = {
   markAsShuffled: (options) => invokeNativeAudio("markAsShuffled", options),
   setQueue: (options) => invokeNativeAudio("setQueue", options),
   skipToNext: () => invokeNativeAudio("skipToNext"),
-  skipToPrevious: () => invokeNativeAudio("skipToPrevious"),
+  skipToPrevious: (options) => invokeNativeAudio("skipToPrevious", options),
   updateMetadata: (metadata) => invokeNativeAudio("updateMetadata", metadata),
   updateRemotePlaybackState: (options) =>
     invokeNativeAudio("updateRemotePlaybackState", options),

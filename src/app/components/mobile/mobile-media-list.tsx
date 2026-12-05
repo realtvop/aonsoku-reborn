@@ -1,4 +1,4 @@
-import { Disc2Icon, EllipsisVertical } from "lucide-react";
+import { Disc2Icon, EllipsisVertical, Heart } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, startTransition } from "react";
 import { useTranslation } from "react-i18next";
 import { SongMenuOptions } from "@/app/components/song/menu-options";
@@ -13,7 +13,11 @@ import {
 } from "@/app/components/ui/dropdown-menu";
 import { useTouchMenuGuard } from "@/app/hooks/use-touch-menu-guard";
 import { cn } from "@/lib/utils";
-import { useIsCurrentPlaying } from "@/store/player.store";
+import {
+  useIsCurrentPlaying,
+  usePlayerCurrentSong,
+  usePlayerSongStarred,
+} from "@/store/player.store";
 import { ISong } from "@/types/responses/song";
 
 interface MobileMediaListProps<TItem> {
@@ -54,6 +58,8 @@ interface MobileSongListProps {
   className?: string;
   getIndexLabel?: (song: ISong, index: number) => number;
   showDiscNumber?: boolean;
+  /** Hearts favorite songs; lists of favorites leave the mark out. */
+  marksFavorites?: boolean;
 }
 
 export function MobileSongList({
@@ -63,6 +69,7 @@ export function MobileSongList({
   className,
   getIndexLabel = (_song, index) => index + 1,
   showDiscNumber = false,
+  marksFavorites = true,
 }: MobileSongListProps) {
   const { t } = useTranslation();
 
@@ -111,6 +118,7 @@ export function MobileSongList({
               index={index}
               indexLabel={getIndexLabel(song, index)}
               onPlaySong={onPlaySong}
+              marksFavorite={marksFavorites}
             />
           </div>
         );
@@ -119,11 +127,45 @@ export function MobileSongList({
   );
 }
 
+/**
+ * A small red heart on a favorite song, in the row's leading margin beside the
+ * cover, as on the native iOS song rows. The playing song follows the
+ * player's heart at once; other rows follow their refreshed data.
+ */
+export function FavoriteMark({
+  song,
+  className,
+}: {
+  song: ISong;
+  /** Where in the row's leading margin it goes. */
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  const isCurrentSong = usePlayerCurrentSong()?.id === song.id;
+  const currentSongStarred = usePlayerSongStarred();
+  const isStarred = isCurrentSong ? currentSongStarred : !!song.starred;
+
+  if (!isStarred) return null;
+
+  return (
+    <Heart
+      role="img"
+      aria-label={t("table.columns.favorite")}
+      className={cn(
+        "pointer-events-none absolute left-0.5 top-1/2 size-2 -translate-y-1/2 fill-red-500 text-red-500",
+        className,
+      )}
+      data-testid="mobile-song-favorite"
+    />
+  );
+}
+
 interface MobileSongRowProps {
   song: ISong;
   index: number;
   indexLabel: number;
   onPlaySong: (index: number) => void;
+  marksFavorite: boolean;
 }
 
 function MobileSongRow({
@@ -131,6 +173,7 @@ function MobileSongRow({
   index,
   indexLabel,
   onPlaySong,
+  marksFavorite,
 }: MobileSongRowProps) {
   const isCurrentPlaying = useIsCurrentPlaying(song.id);
   const { open, setOpen, triggerProps } = useTouchMenuGuard();
@@ -167,7 +210,7 @@ function MobileSongRow({
       data-testid="mobile-song-row"
       data-row-index={index}
       className={cn(
-        "group flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors active:bg-accent/70",
+        "group relative flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors active:bg-accent/70",
       )}
       onClick={() =>
         startTransition(() => {
@@ -176,6 +219,8 @@ function MobileSongRow({
       }
       onKeyDown={handleKeyDown}
     >
+      {marksFavorite && <FavoriteMark song={song} />}
+
       <CoverImage
         coverArt={song.coverArt}
         coverArtType="song"

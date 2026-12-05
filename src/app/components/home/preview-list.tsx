@@ -1,6 +1,10 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import {
+  shelfScrollerClassName,
+  shelfTileClassName,
+} from "@/app/components/home/shelf";
 import { PreviewCard } from "@/app/components/preview-card/card";
 import { CarouselButton } from "@/app/components/ui/carousel-button";
 import { useHasHover } from "@/app/hooks/use-input-mode";
@@ -78,7 +82,7 @@ export default function PreviewList({
 
       <div
         {...scrollCarouselProps}
-        className="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory scroll-pl-0 scroll-pr-0 no-scrollbar sm:pl-4 sm:pr-4 sm:scroll-pl-4 sm:scroll-pr-4"
+        className={shelfScrollerClassName}
         data-testid="preview-list-carousel"
       >
         {displayList.map((album, index) => (
@@ -87,7 +91,7 @@ export default function PreviewList({
             role="group"
             aria-roledescription="slide"
             aria-label={`${index + 1} of ${displayList.length}`}
-            className="shrink-0 snap-start w-1/3 sm:w-1/6 2xl:w-1/8"
+            className={shelfTileClassName}
             data-testid={`preview-list-carousel-item-${index}`}
           >
             <PreviewCard.Root>

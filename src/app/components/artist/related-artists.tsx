@@ -1,4 +1,8 @@
 import { useMemo } from "react";
+import {
+  shelfScrollerClassName,
+  shelfTileClassName,
+} from "@/app/components/home/shelf";
 import { PreviewCard } from "@/app/components/preview-card/card";
 import { CarouselButton } from "@/app/components/ui/carousel-button";
 import { useScrollCarousel } from "@/app/hooks/use-scroll-carousel";
@@ -50,17 +54,14 @@ export default function RelatedArtistsList({
         </div>
       </div>
 
-      <div
-        {...scrollCarouselProps}
-        className="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory pl-4 scroll-pl-4 pr-4 scroll-pr-4 no-scrollbar"
-      >
+      <div {...scrollCarouselProps} className={shelfScrollerClassName}>
         {displayList.map((artist, index) => (
           <div
             key={artist.id}
             role="group"
             aria-roledescription="slide"
             aria-label={`${index + 1} of ${displayList.length}`}
-            className="shrink-0 snap-start w-1/6 2xl:w-1/8"
+            className={shelfTileClassName}
           >
             <PreviewCard.Root>
               <PreviewCard.ImageWrapper link={ROUTES.ARTIST.PAGE(artist.id)}>

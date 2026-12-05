@@ -3,9 +3,11 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
 } from "react";
 import { closeFullscreenPlayerWithHistory } from "@/routes/fullscreenRouter";
+import { type PlayerPull, pullPlayer, settlePlayer } from "./pull-to-dismiss";
 
 const MOUSE_DRAG_START_THRESHOLD_PX = 2;
 const MOUSE_DRAG_CLOSE_DISTANCE_PX = 48;
@@ -28,6 +30,8 @@ type UseFullscreenMouseDrawerDragOptions = {
   drawerRef: RefObject<HTMLElement>;
   open?: boolean;
   disabled?: boolean;
+  /** Called as the drawer starts to slide away, before the player closes. */
+  onClose?: () => void;
 };
 
 function isMouseDrawerDragBlocked(target: EventTarget | null) {
@@ -78,6 +82,7 @@ export function useFullscreenMouseDrawerDrag({
   drawerRef,
   open,
   disabled = false,
+  onClose,
 }: UseFullscreenMouseDrawerDragOptions) {
   const dragStateRef = useRef<MouseDrawerDragState | null>(null);
   const resetTimerRef = useRef<number | null>(null);
@@ -101,11 +106,19 @@ export function useFullscreenMouseDrawerDrag({
     [clearResetTimer],
   );
 
+  const moveDrawer = useCallback((drawer: HTMLElement, distance: number) => {
+    const translateY = Math.max(0, distance);
+    drawer.style.transition = "none";
+    drawer.style.transform = `translate3d(0, ${translateY}px, 0)`;
+    pullPlayer(drawer, translateY);
+  }, []);
+
   const resetDrawer = useCallback(
     (drawer: HTMLElement) => {
       drawer.style.transition =
         getDrawerMouseReleaseTransition(closeAnimationMs);
       drawer.style.transform = "translate3d(0, 0, 0)";
+      settlePlayer(drawer, closeAnimationMs);
       clearDrawerStylesLater(drawer, closeAnimationMs);
     },
     [clearDrawerStylesLater, closeAnimationMs],
@@ -114,6 +127,7 @@ export function useFullscreenMouseDrawerDrag({
   const closeDrawer = useCallback(
     (drawer: HTMLElement) => {
       clearResetTimer();
+      onClose?.();
       drawer.style.transform = "translate3d(0, 100%, 0)";
       drawer.style.transition =
         getDrawerMouseReleaseTransition(closeAnimationMs);
@@ -123,7 +137,7 @@ export function useFullscreenMouseDrawerDrag({
         closeFullscreenPlayerWithHistory();
       }, closeAnimationMs);
     },
-    [clearResetTimer, closeAnimationMs],
+    [clearResetTimer, closeAnimationMs, onClose],
   );
 
   const releasePointerCapture = useCallback(
@@ -195,15 +209,13 @@ export function useFullscreenMouseDrawerDrag({
         dragState.hasDragged = true;
       }
 
-      const translateY = Math.max(0, deltaY);
       dragState.lastY = event.clientY;
-      dragState.drawer.style.transition = "none";
-      dragState.drawer.style.transform = `translate3d(0, ${translateY}px, 0)`;
+      moveDrawer(dragState.drawer, deltaY);
 
       event.preventDefault();
       event.stopPropagation();
     },
-    [releasePointerCapture],
+    [moveDrawer, releasePointerCapture],
   );
 
   const finishPointerDrag = useCallback(
@@ -261,11 +273,42 @@ export function useFullscreenMouseDrawerDrag({
     return () => window.cancelAnimationFrame(frame);
   }, [drawerRef, open]);
 
+  // A touch on the queue's current song pulls the player the same way, with
+  // iOS's own rule for when it closes (pull-to-dismiss.ts).
+  const pull = useMemo<PlayerPull>(
+    () => ({
+      canStart: () => !disabled,
+      move(distance) {
+        const drawer = drawerRef.current;
+        if (!drawer) return;
+        clearResetTimer();
+        moveDrawer(drawer, distance);
+      },
+      end(close) {
+        const drawer = drawerRef.current;
+        if (!drawer) return;
+        if (close && !disabled) closeDrawer(drawer);
+        else resetDrawer(drawer);
+      },
+    }),
+    [
+      clearResetTimer,
+      closeDrawer,
+      disabled,
+      drawerRef,
+      moveDrawer,
+      resetDrawer,
+    ],
+  );
+
   return {
-    onPointerDown: handlePointerDown,
-    onPointerMove: handlePointerMove,
-    onPointerUp: finishPointerDrag,
-    onPointerCancel: finishPointerDrag,
-    onPointerOut: handlePointerOut,
+    handlers: {
+      onPointerDown: handlePointerDown,
+      onPointerMove: handlePointerMove,
+      onPointerUp: finishPointerDrag,
+      onPointerCancel: finishPointerDrag,
+      onPointerOut: handlePointerOut,
+    },
+    pull,
   };
 }

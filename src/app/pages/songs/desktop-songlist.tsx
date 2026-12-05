@@ -128,6 +128,7 @@ export default function DesktopSongList() {
       }}
       hasNextPage={hasNextPage ?? false}
       sourceName={filterByArtist ? artistName : title}
+      marksFavorites={!favoritesOnly}
       headerActions={
         <>
           {filterByArtist && <ClearFilterButton />}

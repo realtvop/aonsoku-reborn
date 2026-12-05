@@ -80,6 +80,7 @@
     },
     "recentAlbums": "Ostatnie albumy",
     "relatedArtists": "Powiązani wykonawcy",
+    "latestRelease": "Najnowsze wydanie",
     "topSongs": "Popularne"
   },
   "command": {
@@ -1007,6 +1008,8 @@
     "favorites": "Ulubione",
     "home": "Strona główna",
     "library": "Biblioteka",
+    "edit": "Edytuj",
+    "done": "Gotowe",
     "miniSearch": "Wyszukiwanie",
     "playlists": "Playlisty",
     "radios": "Radia",

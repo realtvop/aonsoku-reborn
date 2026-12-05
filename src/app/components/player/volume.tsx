@@ -1,9 +1,7 @@
 import clsx from "clsx";
 import { ComponentPropsWithoutRef, RefObject, WheelEvent } from "react";
-import { useTranslation } from "react-i18next";
 import { VolumeIcon } from "@/app/components/icons/volume-icon";
 import { Button } from "@/app/components/ui/button";
-import { SimpleTooltip } from "@/app/components/ui/simple-tooltip";
 import { Slider } from "@/app/components/ui/slider";
 import { usePlayerHotkeys } from "@/app/hooks/use-audio-hotkeys";
 import { useMuteToggle } from "@/app/hooks/use-mute-toggle";
@@ -18,8 +16,11 @@ interface PlayerVolumeProps {
   audioRef: RefObject<HTMLAudioElement>;
 }
 
+/**
+ * The volume button of the player bar, which opens the slider. The bar is at
+ * most 900px wide, so the slider never stays in it.
+ */
 export function PlayerVolume({ disabled, audioRef }: PlayerVolumeProps) {
-  const { t } = useTranslation();
   const { volume: playerVolume, handleVolumeWheel: handlePlayerWheel } =
     usePlayerVolume();
   const {
@@ -51,31 +52,11 @@ export function PlayerVolume({ disabled, audioRef }: PlayerVolumeProps) {
     }
   });
 
-  const tooltipText =
-    displayVolume === 0
-      ? t("player.tooltips.volume.unmute")
-      : t("player.tooltips.volume.mute");
-
   return (
-    <div className={clsx(isDisabled && "opacity-50")}>
-      <div className="flex 2xl:hidden">
-        <PopoverVolume>
-          <VolumeIcon volume={displayVolume} size={18} />
-        </PopoverVolume>
-      </div>
-
-      <div className="hidden 2xl:flex gap-2 pr-2 items-center">
-        <SimpleTooltip text={tooltipText} disabled={isDisabled}>
-          <div className="h-10 flex items-center">
-            <MuteButton disabled={isDisabled}>
-              <div className="text-secondary-foreground">
-                <VolumeIcon volume={displayVolume} size={18} />
-              </div>
-            </MuteButton>
-          </div>
-        </SimpleTooltip>
-        <VolumeSlider disabled={isDisabled} />
-      </div>
+    <div className={clsx("flex", isDisabled && "opacity-50")}>
+      <PopoverVolume disabled={isDisabled}>
+        <VolumeIcon volume={displayVolume} size={18} />
+      </PopoverVolume>
     </div>
   );
 }

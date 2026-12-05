@@ -14,6 +14,7 @@ import { usePlayerStore } from "@/store/player.store";
 import { CONTENT_MAX_WIDTH } from "./constants";
 import { CurrentSongMenuOptions } from "./current-song-menu-options";
 import { LikeButton } from "./like-button";
+import { PageMetadata } from "./page-transition";
 import { FullscreenSongArtwork } from "./song-artwork";
 import { AlbumName, SongInfo } from "./song-info";
 
@@ -109,21 +110,19 @@ export const ArtworkWithInfo = memo(function ArtworkWithInfo({
             : "flex-1",
         )}
       >
-        <div
+        <PageMetadata
           className={clsx(
             "mx-auto w-full min-w-0 shrink-0 justify-self-center pb-2",
             CONTENT_MAX_WIDTH,
           )}
         >
           <AlbumName className="pt-0.5 pb-1.5 [&_p]:leading-normal" />
-        </div>
+        </PageMetadata>
 
         <div
           className={clsx(
             "flex min-h-0 w-full items-center justify-center [container-type:size]",
-            preferCompactLayout
-              ? "flex-[0_1_min(480px,100cqw)]"
-              : "flex-1",
+            preferCompactLayout ? "flex-[0_1_min(480px,100cqw)]" : "flex-1",
           )}
         >
           <div className="aspect-square flex-none w-[min(100cqw,100cqh,clamp(280px,85vw,480px))]">

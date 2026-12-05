@@ -42,9 +42,9 @@ function AlbumHeaderContent({
     <>
       {showArtistAboveCover && <ArtistAboveCoverFallback />}
 
-      <div className="flex flex-col items-center md:flex-row md:items-center w-full gap-3 md:gap-6 lg:gap-8">
-        <Skeleton className="rounded shadow-header-image w-[168px] h-[168px] min-w-[168px] min-h-[168px] sm:w-[200px] sm:h-[200px] sm:min-w-[200px] sm:min-h-[200px] 2xl:w-[250px] 2xl:h-[250px] 2xl:min-w-[250px] 2xl:min-h-[250px] aspect-square" />
-        <div className="flex w-full items-center flex-col md:items-start md:max-w-[calc(100%-216px)] 2xl:max-w-[calc(100%-266px)] md:justify-end">
+      <div className="flex flex-col items-center md:flex-row md:items-end w-full gap-3 md:gap-6 lg:gap-8">
+        <Skeleton className="rounded shadow-header-image w-[200px] h-[200px] min-w-[200px] min-h-[200px] md:w-[220px] md:h-[220px] md:min-w-[220px] md:min-h-[220px] aspect-square" />
+        <div className="flex w-full min-w-0 items-center flex-col md:flex-1 md:items-start md:justify-end">
           <Skeleton className="text-[10px] md:text-xs 2xl:text-sm h-3 md:h-4 2xl:h-5 w-16 mb-2" />
           <Skeleton className="h-6 md:h-12 w-[200px] md:w-[260px] mb-2" />
 
@@ -109,7 +109,7 @@ export function HeaderWithImageEffect({
 }: HeaderContentProps) {
   return (
     <div className="flex flex-col relative w-full">
-      <div className="relative w-full h-auto md:h-[calc(3rem+200px)] 2xl:h-[calc(3rem+250px)]">
+      <div className="relative w-full h-auto md:h-[calc(3rem+220px)]">
         <div
           className={cn(
             IMAGE_HEADER_MAIN_GRADIENT,

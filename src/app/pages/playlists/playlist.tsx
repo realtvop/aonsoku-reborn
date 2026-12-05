@@ -128,6 +128,7 @@ export default function Playlist() {
               setSongList(playlist.entry, index, false, sourceId, playlist.name)
             }
             emptyMessage={emptyMessage}
+            marksFavorites={!isFavorites}
           />
         ) : (
           <DataTable

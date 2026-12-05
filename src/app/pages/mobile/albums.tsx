@@ -3,21 +3,26 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlbumGridCard } from "@/app/components/albums/album-grid-card";
+import { AlbumRows } from "@/app/components/albums/album-list-row";
 import { CardSkeleton } from "@/app/components/fallbacks/ui-fallbacks";
 import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
 import { InfiniteScroll } from "@/app/components/infinite-scroll";
+import { LibraryPlaybackRow } from "@/app/components/library/playback-row";
 import { MobileAlbumFilterDrawer } from "@/app/components/mobile/album-filter-drawer";
 import { MobileSearchBar } from "@/app/components/mobile/search-bar";
 import { Button } from "@/app/components/ui/button";
 import { Skeleton } from "@/app/components/ui/skeleton";
 import { ROUTES } from "@/routes/routesList";
+import { useAppAlbumsViewType } from "@/store/app.store";
 import { getPreferenceValue } from "@/store/native-storage";
 import {
   AlbumsFilters,
   AlbumsSearchParams,
   PersistedAlbumListKeys,
 } from "@/utils/albumsFilter";
+import { getAlbumsSongs } from "@/utils/list-playback";
 import { SearchParamsHandler } from "@/utils/searchParamsHandler";
+import { shuffleSongList } from "@/utils/songListFunctions";
 import { useAlbumsListModel } from "../albums/list.model";
 
 function MobileAlbumsFallback() {
@@ -64,6 +69,7 @@ export default function MobileAlbumsList() {
     hasNextPage,
     isFetchingNextPage,
   } = useAlbumsListModel();
+  const { isListView } = useAppAlbumsViewType();
 
   useEffect(() => {
     if (
@@ -97,6 +103,12 @@ export default function MobileAlbumsList() {
 
   const query = getSearchParam<string>(AlbumsSearchParams.Query, "");
   const hasSearchFilter = query !== "";
+
+  // Play takes the songs of the albums the page has loaded one album after
+  // the other, Shuffle those of the same albums in a random order.
+  function loadAlbumSongs(shuffled: boolean) {
+    return getAlbumsSongs(shuffled ? shuffleSongList(albums, 0, true) : albums);
+  }
 
   if (isLoading && albums.length === 0 && !hasSearchFilter) {
     return <MobileAlbumsFallback />;
@@ -147,11 +159,23 @@ export default function MobileAlbumsList() {
           onOpenChange={handleSearchOpenChange}
           placeholder={t("album.list.search.placeholder")}
         />
+        {albums.length > 0 && (
+          <LibraryPlaybackRow
+            className="mb-4"
+            loadSongs={loadAlbumSongs}
+            sourceName={t("sidebar.albums")}
+          />
+        )}
         {albums.length === 0 ? (
           <div className="flex justify-center items-center py-16">
             <p className="text-sm text-muted-foreground">
               {t(favoritesOnly ? "favorites.noAlbums" : "common.noResults")}
             </p>
+          </div>
+        ) : isListView ? (
+          // The rows pad themselves, so the covers line up with the title.
+          <div className="-mx-2">
+            <AlbumRows albums={albums} />
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-x-4 gap-y-6">

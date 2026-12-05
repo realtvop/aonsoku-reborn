@@ -79,6 +79,7 @@
     },
     "recentAlbums": "Album recenti",
     "relatedArtists": "Artisti correlati",
+    "latestRelease": "Ultima uscita",
     "topSongs": "Popolari"
   },
   "command": {
@@ -1000,6 +1001,8 @@
     "favorites": "Preferiti",
     "home": "Home",
     "library": "Libreria",
+    "edit": "Modifica",
+    "done": "Fine",
     "miniSearch": "Cerca",
     "playlists": "Playlist",
     "radios": "Radio",

@@ -53,57 +53,16 @@ import {
 import { LoopState } from "@/types/playerContext";
 import type { ISong } from "@/types/responses/song";
 import { FULLSCREEN_QUEUE_BG_CLASS } from "./constants";
+import { PageContent } from "./page-transition";
+import { listenForTouchPull, usePlayerPull } from "./pull-to-dismiss";
 import { QueueCurrentSong, QueueModeButtons } from "./queue-current-song";
-
-function syncQueueCurrentSongPosition({
-  container,
-  el,
-  spacer,
-  behavior,
-}: {
-  container: HTMLDivElement;
-  el: HTMLDivElement;
-  spacer: HTMLDivElement;
-  behavior?: ScrollBehavior;
-}) {
-  if (container.clientHeight === 0) return;
-
-  const distance = Math.abs(
-    el.getBoundingClientRect().top - container.getBoundingClientRect().top,
-  );
-  const resolvedBehavior: ScrollBehavior =
-    behavior ??
-    (distance > container.clientHeight * 0.5 ? "instant" : "smooth");
-
-  const currentTop =
-    el.getBoundingClientRect().top -
-    container.getBoundingClientRect().top +
-    container.scrollTop;
-
-  spacer.style.height = "0px";
-
-  let contentBelowTop = 0;
-  let foundCurrent = false;
-  for (const child of container.children) {
-    if (child === el) foundCurrent = true;
-    if (foundCurrent) {
-      const styled = child as HTMLElement;
-      if (styled.offsetParent === null) continue;
-      const computed = getComputedStyle(styled);
-      if (computed.position === "fixed") continue;
-      contentBelowTop += styled.offsetHeight;
-    }
-  }
-
-  const scrollPad = Math.max(0, container.clientHeight - contentBelowTop);
-  spacer.style.height = `${scrollPad}px`;
-
-  if (resolvedBehavior === "instant") {
-    container.scrollTop = currentTop;
-  } else {
-    container.scrollTo({ top: currentTop, behavior: "smooth" });
-  }
-}
+import type { QueueAnchor } from "./queue-scroll";
+import {
+  animateQueueScroll,
+  fitQueueSpacers,
+  getQueueAnchors,
+  getSnapAnchor,
+} from "./queue-scroll";
 
 interface FullscreenSongQueueProps {
   hideModeButtons?: boolean;
@@ -164,7 +123,7 @@ export const FullscreenSongQueue = memo(function FullscreenSongQueue({
   const { clearHistory: clearPlayHistory } = usePlayHistoryActions();
 
   const { trigger: hapticTrigger } = useHaptic();
-  const snapHaptic = hapticTrigger ? () => hapticTrigger("heavy") : undefined;
+  const snapHaptic = hapticTrigger ? () => hapticTrigger("light") : undefined;
 
   const upcomingContext = useMemo(
     () => contextSongs.slice(contextIndex + 1),
@@ -290,12 +249,27 @@ function UnifiedQueueView({
   };
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const historyPadRef = useRef<HTMLDivElement>(null);
   const currentSongRef = useRef<HTMLDivElement>(null);
   const spacerRef = useRef<HTMLDivElement>(null);
+  const stopScrollRef = useRef<(() => void) | null>(null);
   const [dragOverlayBg, setDragOverlayBg] = useState<string>("");
+  const playerPull = usePlayerPull();
+  const playerPullRef = useRef(playerPull);
+  playerPullRef.current = playerPull;
+
+  // Like iOS's compact queue, this one snaps to the current song and lets
+  // its row pull the player down while it shows that row. The wide player's
+  // queue, where the row takes no room, only opens there.
+  const snaps = !hideCurrentSong && !hideCurrentSongContent;
+  const hasHistory = playHistory.length > 0;
+  const hasHistoryRef = useRef(hasHistory);
+  hasHistoryRef.current = hasHistory;
 
   const sensors = useQueueDndSensors();
-  const queueScrollKey = `${currentSong?.id}:${currentSongIndex}:${contextSongs.length + userQueueSongs.length}:${effectiveLoopState}`;
+  // The history grows just after the song changes, once the song that
+  // ended had played long enough.
+  const queueScrollKey = `${currentSong?.id}:${currentSongIndex}:${contextSongs.length + userQueueSongs.length}:${effectiveLoopState}:${playHistory.length}`;
 
   const userSortableItems = useMemo(
     () =>
@@ -310,77 +284,139 @@ function UnifiedQueueView({
     [upcomingContext],
   );
 
+  /** Stops a scroll the queue is making itself. */
+  const stopScroll = useCallback(() => {
+    stopScrollRef.current?.();
+    stopScrollRef.current = null;
+  }, []);
+
+  /** Scrolls to one of the places the queue rests at. */
+  const scrollToAnchor = useCallback(
+    (anchor: QueueAnchor, animated: boolean) => {
+      const container = scrollContainerRef.current;
+      const row = currentSongRef.current;
+      if (!container || !row) return;
+      stopScroll();
+      const target = () =>
+        getQueueAnchors(container, row, hasHistoryRef.current)[anchor] ??
+        container.scrollTop;
+      if (!animated) {
+        container.scrollTop = target();
+        return;
+      }
+      stopScrollRef.current = animateQueueScroll(container, target, () => {
+        stopScrollRef.current = null;
+      });
+    },
+    [stopScroll],
+  );
+
+  /**
+   * Gives the queue its room before and after, then puts the current song
+   * at the top: at once unless `animated`, and when it is a long way off.
+   */
+  const syncScroll = useCallback(
+    (animated: boolean) => {
+      const container = scrollContainerRef.current;
+      const row = currentSongRef.current;
+      const spacer = spacerRef.current;
+      if (!container || !row || !spacer || container.clientHeight === 0) {
+        return false;
+      }
+      fitQueueSpacers(container, row, spacer, historyPadRef.current);
+      const { current } = getQueueAnchors(
+        container,
+        row,
+        hasHistoryRef.current,
+      );
+      const far =
+        Math.abs(container.scrollTop - current) > container.clientHeight / 2;
+      scrollToAnchor("current", animated && !far);
+      return true;
+    },
+    [scrollToAnchor],
+  );
+
+  // The queue opens with the current song in place at once, so the cover
+  // that moves to its row in the mobile player lands where it stays.
+  const hasSyncedRef = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the key says when the queue changed
   useLayoutEffect(() => {
     if (useVirtualization) return;
-    if (!queueScrollKey) return;
-    const el = currentSongRef.current;
-    const container = scrollContainerRef.current;
-    const spacer = spacerRef.current;
-    if (!el || !container || !spacer) return;
-    syncQueueCurrentSongPosition({ container, el, spacer });
-  }, [queueScrollKey, useVirtualization]);
+    if (syncScroll(hasSyncedRef.current)) hasSyncedRef.current = true;
+  }, [queueScrollKey, syncScroll, useVirtualization]);
 
   useEffect(() => {
     if (useVirtualization) return;
-    let rafId = 0;
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => {
-        const el = currentSongRef.current;
-        const container = scrollContainerRef.current;
-        const spacer = spacerRef.current;
-        if (!el || !container || !spacer) return;
-        syncQueueCurrentSongPosition({
-          container,
-          el,
-          spacer,
-          behavior: "instant",
-        });
-      });
-    });
     const container = scrollContainerRef.current;
     if (!container) return;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (syncScroll(false)) hasSyncedRef.current = true;
+      });
+    });
     observer.observe(container);
     return () => {
-      cancelAnimationFrame(rafId);
+      cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [useVirtualization]);
+  }, [syncScroll, useVirtualization]);
 
-  useScrollEndListener(() =>
-    useVirtualization ? null : scrollContainerRef.current, () => {
+  // A touch, the wheel or a click takes over from a scroll the queue makes.
+  useEffect(() => {
+    if (useVirtualization) return;
     const container = scrollContainerRef.current;
-    const el = currentSongRef.current;
-    const spacer = spacerRef.current;
-    if (!el || !container || !spacer) return;
-    if (container.scrollTop <= 1) return;
-    const containerRect = container.getBoundingClientRect();
-    const historySection = container.querySelector<HTMLElement>(
-      "[data-history-section]",
+    if (!container) return;
+    container.addEventListener("touchstart", stopScroll, { passive: true });
+    container.addEventListener("wheel", stopScroll, { passive: true });
+    container.addEventListener("mousedown", stopScroll);
+    return () => {
+      container.removeEventListener("touchstart", stopScroll);
+      container.removeEventListener("wheel", stopScroll);
+      container.removeEventListener("mousedown", stopScroll);
+      stopScroll();
+    };
+  }, [stopScroll, useVirtualization]);
+
+  // A scroll that ends near one of the places the queue rests at is drawn
+  // there (queue-scroll.ts).
+  useScrollEndListener(() =>
+    useVirtualization || !snaps ? null : scrollContainerRef.current, () => {
+    // The queue's own scroll ends where it should.
+    if (stopScrollRef.current) return;
+    const container = scrollContainerRef.current;
+    const row = currentSongRef.current;
+    if (!container || !row) return;
+    const anchor = getSnapAnchor(
+      getQueueAnchors(container, row, hasHistoryRef.current),
+      container.scrollTop,
     );
-    let visibleHistoryCount = 0;
-    if (historySection) {
-      const sectionRect = historySection.getBoundingClientRect();
-      const visibleTop = Math.max(sectionRect.top, containerRect.top);
-      const visibleBottom = Math.min(sectionRect.bottom, containerRect.bottom);
-      const visibleHeight = Math.max(0, visibleBottom - visibleTop);
-      const headerHeight = 32;
-      const itemHeight = 64;
-      const itemsVisibleHeight = visibleHeight - headerHeight;
-      if (itemsVisibleHeight > 0) {
-        visibleHistoryCount = Math.ceil(itemsVisibleHeight / itemHeight);
-      }
-    }
-    if (visibleHistoryCount >= 1 && visibleHistoryCount <= 3) {
-      syncQueueCurrentSongPosition({
-        container,
-        el,
-        spacer,
-        behavior: "smooth",
-      });
-      snapHaptic?.();
-    }
-  }, [useVirtualization, snapHaptic]);
+    if (!anchor) return;
+    scrollToAnchor(anchor, true);
+    snapHaptic?.();
+  }, [snaps, useVirtualization]);
+
+  // On iOS a pull down that starts on the current song's row while the
+  // queue rests there closes the player; anywhere else it goes back
+  // through the history.
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    const row = currentSongRef.current;
+    if (useVirtualization || !snaps || !container || !row) return;
+    return listenForTouchPull(row, {
+      canStart: () =>
+        !stopScrollRef.current &&
+        !!playerPullRef.current?.canStart() &&
+        Math.abs(
+          container.scrollTop -
+            getQueueAnchors(container, row, hasHistoryRef.current).current,
+        ) <= 1,
+      move: (distance) => playerPullRef.current?.move(distance),
+      end: (close) => playerPullRef.current?.end(close),
+    });
+  }, [snaps, useVirtualization]);
 
   const contextPlayedCount = contextIndex + 1;
   const userQueueStart = contextPlayedCount;
@@ -516,8 +552,13 @@ function UnifiedQueueView({
         data-vaul-no-drag
         ref={scrollContainerRef}
       >
-        {playHistory.length > 0 && (
-          <div data-history-section>
+        {snaps && hasHistory && (
+          // Room for the current song to go below the bottom edge after a
+          // short history, as on iOS.
+          <div ref={historyPadRef} className="shrink-0" aria-hidden="true" />
+        )}
+        {hasHistory && (
+          <PageContent data-history-section>
             <div
               className={cn(
                 FULLSCREEN_QUEUE_BG_CLASS,
@@ -551,7 +592,7 @@ function UnifiedQueueView({
                 />
               );
             })}
-          </div>
+          </PageContent>
         )}
 
         {!hideCurrentSong && (
@@ -559,7 +600,7 @@ function UnifiedQueueView({
             ref={currentSongRef}
             className={cn(
               "shrink-0",
-              hideCurrentSongContent ? "h-0 overflow-hidden" : "pt-2 pb-1",
+              hideCurrentSongContent ? "h-0 overflow-hidden" : "py-2",
             )}
             aria-hidden={hideCurrentSongContent || undefined}
           >
@@ -570,13 +611,13 @@ function UnifiedQueueView({
         )}
 
         {!hideModeButtons && (
-          <div className="pt-1 pb-1">
+          <PageContent className="pt-1 pb-1">
             <QueueModeButtons />
-          </div>
+          </PageContent>
         )}
 
         {userQueueSongs.length > 0 && (
-          <div>
+          <PageContent>
             <UserQueueSection
               userQueueSongs={userQueueSongs}
               userSortableItems={userSortableItems}
@@ -592,11 +633,11 @@ function UnifiedQueueView({
               sticky
               queueItemProps={queueItemProps}
             />
-          </div>
+          </PageContent>
         )}
 
         {hasNoUpcoming && !isRepeatAll ? (
-          <div>
+          <PageContent>
             <div className="flex items-center justify-center py-4">
               <span className="text-foreground/50 text-xs">
                 {t("fullscreen.emptyQueue")}
@@ -614,9 +655,9 @@ function UnifiedQueueView({
                 label={t("fullscreen.queueShuffling")}
               />
             )}
-          </div>
+          </PageContent>
         ) : (
-          <div>
+          <PageContent>
             <div
               className={cn(
                 FULLSCREEN_QUEUE_BG_CLASS,
@@ -689,7 +730,7 @@ function UnifiedQueueView({
                 label={t("fullscreen.queueShuffling")}
               />
             )}
-          </div>
+          </PageContent>
         )}
         <div ref={spacerRef} className="shrink-0" aria-hidden="true" />
       </div>
@@ -1056,7 +1097,7 @@ function VirtualizedQueueView({
                             className={cn(
                               hideCurrentSongContent
                                 ? "h-px overflow-hidden"
-                                : "px-0 pt-2 pb-0.5",
+                                : "px-0 pt-4 pb-1",
                             )}
                             aria-hidden={hideCurrentSongContent || undefined}
                           >

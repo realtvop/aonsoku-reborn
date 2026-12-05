@@ -1,3 +1,4 @@
+import { clsx } from "clsx";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -16,8 +17,10 @@ import {
   usePlayerMediaType,
   usePlayerProgress,
   usePlayerRef,
+  usePlayerStore,
 } from "@/store/player.store";
 import { convertSecondsToTime } from "@/utils/convertSecondsToTime";
+import { formatSongQuality } from "@/utils/songQuality";
 
 /** How long playback waits for audio before the track shows it. */
 const BUFFERING_DELAY_MS = 800;
@@ -87,14 +90,30 @@ export function FullscreenProgress({
   const effectiveDuration = remoteProjection.active
     ? remoteProjection.duration
     : currentDuration;
-  const currentTime = convertSecondsToTime(
-    isSeeking ? localProgress : effectiveProgress,
-  );
+  const position = isSeeking ? localProgress : effectiveProgress;
+  const currentTime = convertSecondsToTime(position);
 
   const songDuration = useMemo(
     () => convertSecondsToTime(effectiveDuration ?? 0),
     [effectiveDuration],
   );
+  // iOS counts down what is left; without a duration, as for a radio, the
+  // total stays.
+  const remainingTime =
+    effectiveDuration && Number.isFinite(effectiveDuration)
+      ? `-${convertSecondsToTime(Math.max(effectiveDuration - position, 0))}`
+      : songDuration;
+
+  const currentSong = usePlayerStore(
+    (state) => state.songlist.currentSong,
+    (a, b) => a?.id === b?.id,
+  );
+  const qualitySong = remoteProjection.active
+    ? remoteProjection.song
+    : isSong
+      ? currentSong
+      : null;
+  const quality = qualitySong ? formatSongQuality(qualitySong) : null;
 
   const sliderProps = {
     variant: "secondary" as const,
@@ -116,12 +135,28 @@ export function FullscreenProgress({
     return (
       <div className="w-full">
         <ProgressSlider {...sliderProps} />
-        <div className="flex justify-between mt-1">
+        {/* As on iOS, the song's format sits between the times. */}
+        <div className="mt-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <div className="tabular-nums text-foreground/50 text-xs">
             {currentTime}
           </div>
-          <div className="tabular-nums text-foreground/50 text-xs">
-            {songDuration}
+          {quality ? (
+            <div
+              className={clsx(
+                "min-w-0 truncate rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-[13px]",
+                contrast.isBackdropDark
+                  ? "bg-white/[0.12] text-white/60"
+                  : "bg-foreground/[0.12] text-foreground/60",
+              )}
+              data-testid="fullscreen-song-quality"
+            >
+              {quality}
+            </div>
+          ) : (
+            <div />
+          )}
+          <div className="text-right tabular-nums text-foreground/50 text-xs">
+            {remainingTime}
           </div>
         </div>
       </div>

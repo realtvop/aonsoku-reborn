@@ -92,7 +92,8 @@ export default function DesktopArtistsList() {
           <FavoritesFilterMenu />
           <MemoViewTypeSelector
             viewType={artistsPageViewType}
-            setView_type={setArtistsPageViewType}
+            setViewType={setArtistsPageViewType}
+            betaMode="grid"
           />
         </div>
       </MemoShadowHeader>

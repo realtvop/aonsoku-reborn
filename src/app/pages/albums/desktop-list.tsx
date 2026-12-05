@@ -2,12 +2,14 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlbumGridCard } from "@/app/components/albums/album-grid-card";
+import { AlbumRows } from "@/app/components/albums/album-list-row";
 import { AlbumsHeader } from "@/app/components/albums/header";
 import { AlbumsFallback } from "@/app/components/fallbacks/album-fallbacks";
 import { GridViewWrapper } from "@/app/components/grid-view-wrapper";
 import { InfiniteScroll } from "@/app/components/infinite-scroll";
 import ListWrapper from "@/app/components/list-wrapper";
 import { ROUTES } from "@/routes/routesList";
+import { useAppAlbumsViewType } from "@/store/app.store";
 import { getPreferenceValue, setPreferenceValue } from "@/store/native-storage";
 import {
   AlbumsFilters,
@@ -30,6 +32,7 @@ export default function DesktopAlbumsList() {
     hasNextPage,
     isFetchingNextPage,
   } = useAlbumsListModel();
+  const { isListView } = useAppAlbumsViewType();
 
   useEffect(() => {
     if (
@@ -127,9 +130,19 @@ export default function DesktopAlbumsList() {
             {t(favoritesOnly ? "favorites.noAlbums" : "common.noResults")}
           </p>
         )}
-        <GridViewWrapper list={albums} data-testid="albums-grid" type="albums">
-          {(album) => <AlbumGridCard album={album} />}
-        </GridViewWrapper>
+        {isListView ? (
+          <div className="px-6">
+            <AlbumRows albums={albums} />
+          </div>
+        ) : (
+          <GridViewWrapper
+            list={albums}
+            data-testid="albums-grid"
+            type="albums"
+          >
+            {(album) => <AlbumGridCard album={album} />}
+          </GridViewWrapper>
+        )}
         <InfiniteScroll
           fetchNextPage={fetchNextPage}
           hasNextPage={hasNextPage}

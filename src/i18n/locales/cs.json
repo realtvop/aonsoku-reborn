@@ -80,6 +80,7 @@
     },
     "recentAlbums": "Nedávná alba",
     "relatedArtists": "Příbuzní umělci",
+    "latestRelease": "Nejnovější vydání",
     "topSongs": "Nejpopulárnější"
   },
   "command": {
@@ -1007,6 +1008,8 @@
     "favorites": "Oblíbené",
     "home": "Domů",
     "library": "Knihovna",
+    "edit": "Upravit",
+    "done": "Hotovo",
     "miniSearch": "Hledat",
     "playlists": "Playlisty",
     "radios": "Rádiové stanice",

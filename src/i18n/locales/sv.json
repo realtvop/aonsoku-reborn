@@ -78,6 +78,7 @@
     },
     "recentAlbums": "Senaste albumen",
     "relatedArtists": "Relaterade artister",
+    "latestRelease": "Senaste utgåvan",
     "topSongs": "Populär"
   },
   "command": {
@@ -993,6 +994,8 @@
     "favorites": "Favoriter",
     "home": "Hem",
     "library": "Bibliotek",
+    "edit": "Redigera",
+    "done": "Klar",
     "miniSearch": "Sök",
     "playlists": "Spellista",
     "radios": "Radio",

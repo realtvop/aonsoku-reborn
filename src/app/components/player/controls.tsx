@@ -74,7 +74,7 @@ export function PlayerControls({ song, radio }: PlayerControlsProps) {
   const disableButtons = !song && !radio;
 
   return (
-    <div className="flex w-full gap-1 justify-center items-center mb-1">
+    <div className="flex items-center gap-1">
       {isSong && (
         <PlayerButton
           className={clsx(isShuffleActive && "player-button-active")}

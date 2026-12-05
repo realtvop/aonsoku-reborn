@@ -102,8 +102,35 @@
   }
 
   .px-content-area {
-    padding-left: max(var(--safe-area-left), 1rem);
-    padding-right: max(var(--safe-area-right), 1rem);
+    --content-inset-left: max(var(--safe-area-left), 1rem);
+    --content-inset-right: max(var(--safe-area-right), 1rem);
+    padding-left: var(--content-inset-left);
+    padding-right: var(--content-inset-right);
+  }
+
+  .px-home-area {
+    --content-inset-left: 1rem;
+    --content-inset-right: 1rem;
+    padding-left: var(--content-inset-left);
+    padding-right: var(--content-inset-right);
+  }
+
+  /* Shelves scroll past the page margins to the window edges, as on iOS,
+     while their first tile lines up with the page content. */
+  .shelf-bleed {
+    margin-left: calc(-1 * var(--content-inset-left, 0px));
+    margin-right: calc(-1 * var(--content-inset-right, 0px));
+    padding-left: var(--content-inset-left, 0px);
+    padding-right: var(--content-inset-right, 0px);
+    scroll-padding-left: var(--content-inset-left, 0px);
+    scroll-padding-right: var(--content-inset-right, 0px);
+  }
+
+  @media (min-width: 640px) {
+    .px-home-area {
+      --content-inset-left: 2rem;
+      --content-inset-right: 2rem;
+    }
   }
 
   @media (min-width: 768px) {
@@ -111,10 +138,14 @@
       padding-top: 1.5rem;
     }
 
-    .px-album-header,
-    .px-content-area {
+    .px-album-header {
       padding-left: 1.5rem;
       padding-right: 1.5rem;
+    }
+
+    .px-content-area {
+      --content-inset-left: 1.5rem;
+      --content-inset-right: 1.5rem;
     }
   }
 
@@ -242,6 +273,33 @@
 [data-testid="fullscreen-desktop-side-panel"] .fullscreen-queue-bg::before,
 [data-testid="fullscreen-desktop-side-panel"] .fullscreen-queue-bg::after {
   display: none;
+}
+
+/* Mobile player queue page: transparent, like the other pages, so a page
+   that leaves stays in sight behind it while its parts move away. The
+   drawer behind paints the same colours; sticky headers keep theirs. */
+[data-fullscreen-page="queue"].fullscreen-queue-bg,
+[data-fullscreen-page="queue"] > .fullscreen-queue-bg {
+  background: transparent;
+}
+
+[data-fullscreen-page="queue"].fullscreen-queue-bg::before,
+[data-fullscreen-page="queue"].fullscreen-queue-bg::after,
+[data-fullscreen-page="queue"] > .fullscreen-queue-bg::before,
+[data-fullscreen-page="queue"] > .fullscreen-queue-bg::after {
+  display: none;
+}
+
+/* A mobile player page that is leaving takes no more taps. */
+[data-fullscreen-pages] > [data-motion-pop-id] {
+  pointer-events: none;
+}
+
+/* While the cover flies between the player bar and the full player
+   (artwork-flight.ts), the places it leaves and lands in stay empty. */
+html[data-artwork-flight] [data-player-bar-artwork],
+html[data-artwork-flight] [data-fullscreen-artwork] {
+  visibility: hidden;
 }
 
 .fullscreen-drawer-surface {
@@ -800,4 +858,111 @@ html {
 .no-pointer-cursors .markdown a,
 .no-pointer-cursors a.external-link {
   cursor: pointer !important;
+}
+
+/* Press feedback of the native tiles (PressableStyle): a tile shrinks to
+   0.97 while pressed and springs back. Scrolling cancels :active, so a tile
+   only shrinks when it is about to be opened. */
+@layer components {
+  .pressable {
+    transition: transform 250ms cubic-bezier(0.25, 1, 0.5, 1);
+  }
+
+  .pressable:active {
+    transform: scale(0.97);
+  }
+}
+
+/* Toasts follow the native ToastOverlay: one at a time, dropping in from
+   the top on a slightly bouncy spring (0.4s, bounce 0.25) and fading out
+   while they shrink to 0.9. A toast leaving gives up its place at once, so
+   the one replacing it shows where it was. */
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -100%, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes toast-exit {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+.toast-enter {
+  animation: toast-enter 400ms cubic-bezier(0.34, 1.2, 0.64, 1) both;
+}
+
+.toast-exit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  animation: toast-exit 300ms cubic-bezier(0.25, 1, 0.5, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-enter,
+  .toast-exit {
+    animation-duration: 1ms;
+  }
+}
+
+/* The wide player bar floats in the content column, as on iPad
+   (PadPlayerBarLayout.width): 64% of the column, from 600 to 900px, or 85%,
+   from 660 to 900px, while the sidebar is open, and at least 16px from each
+   side of the column. */
+@layer utilities {
+  .w-player-bar {
+    width: max(0px, min(clamp(600px, 64%, 900px), calc(100% - 32px)));
+  }
+
+  .w-player-bar-docked {
+    width: max(0px, min(clamp(660px, 85%, 900px), calc(100% - 32px)));
+  }
+}
+
+/* Favorite joins the other actions once the bar is 660px wide, as
+   PadPlayerBarLayout.showsSecondaryActions has it, and the mini player
+   button and the progress's times at 760px. Devices stays at every width, since its panel opens from
+   the button. Browsers without container queries show them all. */
+@layer components {
+  .player-bar-secondary,
+  .player-bar-tertiary {
+    display: contents;
+  }
+
+  @media (min-width: 768px) {
+    @supports (container-type: inline-size) {
+      .player-bar {
+        container: player-bar / inline-size;
+      }
+
+      @container player-bar (max-width: 759.98px) {
+        .player-bar-tertiary,
+        .player-bar-time {
+          display: none;
+        }
+      }
+
+      @container player-bar (max-width: 659.98px) {
+        .player-bar-secondary {
+          display: none;
+        }
+      }
+    }
+  }
 }

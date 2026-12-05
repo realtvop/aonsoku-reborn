@@ -4,7 +4,7 @@ import {
   setPreferenceValue,
 } from "@/store/native-storage";
 
-export type GridViewWrapperType = "artists" | "albums";
+export type GridViewWrapperType = "artists" | "albums" | "playlists";
 
 type SavedGridItem = Record<string, number>;
 

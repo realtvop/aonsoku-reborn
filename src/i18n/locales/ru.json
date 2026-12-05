@@ -80,6 +80,7 @@
     },
     "recentAlbums": "Недавние альбомы",
     "relatedArtists": "Похожие исполнители",
+    "latestRelease": "Последний релиз",
     "topSongs": "Популярные"
   },
   "command": {
@@ -1007,6 +1008,8 @@
     "favorites": "Избранное",
     "home": "Главная",
     "library": "Библиотека",
+    "edit": "Изменить",
+    "done": "Готово",
     "miniSearch": "Поиск",
     "playlists": "Плейлисты",
     "radios": "Радио",

@@ -15,6 +15,7 @@ import type {
   NativeAudioRepeatModeOptions,
   NativeAudioResolveFileResult,
   NativeAudioSeekOptions,
+  NativeAudioSkipToPreviousOptions,
   NativeAudioShuffleOptions,
   NativeAudioSource,
   NativeAudioStoreFileOptions,
@@ -386,16 +387,21 @@ export class NativeAudioService implements AonsokuAudioApi {
     await this.#queueEngine.skipToNext();
   }
 
-  skipToPrevious(): Promise<void> {
+  skipToPrevious(options?: NativeAudioSkipToPreviousOptions): Promise<void> {
     return this.#enqueuePlaybackCommand(() =>
-      this.#runQueueTransaction(() => this.#skipToPrevious()),
+      this.#runQueueTransaction(() => this.#skipToPrevious(options)),
     );
   }
 
-  async #skipToPrevious(): Promise<void> {
+  async #skipToPrevious(
+    options?: NativeAudioSkipToPreviousOptions,
+  ): Promise<void> {
     if (!this.#queueEngine.currentSong) return;
     nativeLogger.debug("skipToPrevious", "audio-service");
-    await this.#queueEngine.skipToPrevious(this.#currentTime);
+    // Without a restart the engine goes back from any position.
+    await this.#queueEngine.skipToPrevious(
+      options?.restart === false ? 0 : this.#currentTime,
+    );
   }
 
   updateMetadata(metadata: NativeAudioMetadata): Promise<void> {

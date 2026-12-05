@@ -1,12 +1,14 @@
 import { memo } from "react";
 import { CachedImage } from "@/app/components/cover-image/cached-image";
+import { SPLIT_PLAYBACK_CENTER_CSS } from "./wide-layout";
 
 interface FullscreenAmbientAtmosphereProps {
   coverArtId?: string;
   albumId?: string;
   active: boolean;
   hasRightPanel?: boolean;
-  isPortrait?: boolean;
+  /** Whether the player stacks its parts rather than putting them side by side. */
+  isStacked?: boolean;
 }
 
 /**
@@ -20,17 +22,18 @@ export const FullscreenAmbientAtmosphere = memo(
     albumId,
     active,
     hasRightPanel = false,
-    isPortrait = false,
+    isStacked = false,
   }: FullscreenAmbientAtmosphereProps) {
     if (!coverArtId || !active) return null;
 
     // Anchor the glow center to the artwork's visual focal point:
-    // - On desktop with side panel open: centered on the left playing column (x: 25%, y: 44%)
-    // - On desktop full width (panel closed): centered in the viewport (x: 50%, y: 44%)
-    // - On mobile: centered horizontally, slightly upper-middle (x: 50%, y: 38%)
+    // - Side by side with the panel open: on the playback column, moved
+    //   aside for the panel (wide-layout.ts), at 44% of the height
+    // - Side by side with the panel closed: centered (x: 50%, y: 44%)
+    // - Stacked: centered horizontally, slightly upper-middle (x: 50%, y: 38%)
     const centerStyle = {
-      left: !isPortrait && hasRightPanel ? "25%" : "50%",
-      top: isPortrait ? "38%" : "44%",
+      left: !isStacked && hasRightPanel ? SPLIT_PLAYBACK_CENTER_CSS : "50%",
+      top: isStacked ? "38%" : "44%",
     };
 
     return (

@@ -20,7 +20,7 @@ const navItems = [
   {
     id: "search",
     title: "sidebar.miniSearch",
-    route: ROUTES.MOBILE.SEARCH,
+    route: ROUTES.SEARCH,
     icon: SearchIcon,
   },
 ] as const;
