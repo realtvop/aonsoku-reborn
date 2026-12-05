@@ -14,7 +14,12 @@ export interface DiscTitle {
   disc: number;
 }
 
-export interface ReleaseDate {}
+/** An OpenSubsonic item date: any part the server does not know is left out. */
+export interface ReleaseDate {
+  year?: number;
+  month?: number;
+  day?: number;
+}
 
 export interface SingleAlbum {
   id: string;

@@ -237,6 +237,7 @@
       "albumsCount_one": "{{count}} 枚のアルバム",
       "albumsCount_other": "{{count}} 枚のアルバム"
     },
+    "latestRelease": "最新リリース",
     "topSongs": "人気の曲",
     "recentAlbums": "最近のアルバム",
     "relatedArtists": "関連アーティスト"
