@@ -187,8 +187,17 @@ public actor TailscaleService {
 
     func data(for request: URLRequest, profile: HTTPRequestProfile) async throws -> (Data, URLResponse) {
         guard let url = request.url else { throw URLError(.badURL) }
-        try await ensureReady(for: url)
+        do { try await ensureReady(for: url) }
+        catch { throw profile == .core ? NetworkService.coreRouteError(error) : error }
         let generation = revision
+        if profile == .core && !NetworkService.coreRequestIdempotent {
+            let session: URLSession
+            do { session = try await makeSession(for: url, configuration: NetworkService.configuration(for: .core)) }
+            catch { throw NetworkService.coreRouteError(error) }
+            defer { session.invalidateAndCancel() }
+            guard generation == revision else { throw CancellationError() }
+            return try await NetworkService.boundedCoreData(for: request, session: session)
+        }
         let key = "\(profile):\(url.host ?? "")"
         let session: URLSession
         if let cached = sessions[key] {
@@ -201,6 +210,9 @@ public actor TailscaleService {
             guard generation == revision else { session.invalidateAndCancel(); throw CancellationError() }
             sessions[key] = session
             NativeLogger.shared.info("Created proxy session revision=\(generation) profile=\(profile) \(NetworkDiagnostics.target(url))", source: "Tailscale")
+        }
+        if profile == .core {
+            return try await NetworkService.boundedCoreData(for: request, session: session)
         }
         return try await session.data(for: request)
     }

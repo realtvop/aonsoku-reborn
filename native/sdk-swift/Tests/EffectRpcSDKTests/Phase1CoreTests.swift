@@ -5,6 +5,23 @@ import QuickJSHost
 import XCTest
 
 final class Phase1CoreTests: XCTestCase {
+    func testFrameDeliveryFailureFinishesPendingCalls() async throws {
+        let engine = try QuickJSHost()
+        let rpc = EffectRpcClient(transport: engine)
+        try engine.evalModule(
+            "globalThis.__qjs_on_frame = () => { throw new Error('frame failed'); };",
+            filename: "failed-frame.js"
+        )
+        for _ in 0..<2 {
+            do {
+                let _: RpcVoid = try await rpc.callUnary(tag: "Test.ping", payload: RpcVoid())
+                XCTFail("Expected the failed transport to finish the call")
+            } catch let error as RpcDefectError {
+                XCTAssertTrue(String(describing: error).contains("QuickJS frame delivery failed"))
+            }
+        }
+    }
+
     func testQueueActionsWatchAndHandoff() async throws {
         try await withCore { core, _, _ in
             let queue = core.queue

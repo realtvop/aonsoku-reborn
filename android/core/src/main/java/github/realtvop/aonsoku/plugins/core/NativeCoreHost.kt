@@ -1,6 +1,8 @@
 package github.realtvop.aonsoku.plugins.core
 
+import android.app.Application
 import android.content.Context
+import android.os.Build
 import github.realtvop.aonsoku.sdk.generated.HostDownloadEvent
 import github.realtvop.aonsoku.sdk.generated.HostDownloadRequest
 import github.realtvop.aonsoku.sdk.generated.HostHttpRequest
@@ -15,6 +17,10 @@ import github.realtvop.aonsoku.sdk.generated.HostWsClosePayload
 import github.realtvop.aonsoku.sdk.generated.HostWsSendPayload
 import github.realtvop.aonsoku.sdk.generated.SqlStatement
 import java.io.Closeable
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.channels.OverlappingFileLockException
+import java.util.concurrent.atomic.AtomicBoolean
 import okhttp3.OkHttpClient
 
 internal class NativeCoreHost(
@@ -22,7 +28,43 @@ internal class NativeCoreHost(
     private val sockets: HostWebSocketAdapter,
     private val secure: HostSecureStorageAdapter,
     private val sql: HostSqlAdapter,
+    private val namespaceLock: File? = null,
 ) : HostService, Closeable {
+    private val active = AtomicBoolean(false)
+
+    // The file lock protects the production database and keystore namespace
+    // across app processes; the instance guard also fences injected hosts.
+    fun claimRuntime(): Closeable {
+        check(active.compareAndSet(false, true)) { "Core runtime is already active" }
+        val file = try {
+            namespaceLock?.let { path ->
+                RandomAccessFile(path, "rw").also {
+                    try {
+                        checkNotNull(it.channel.tryLock()) { "Core runtime is already active" }
+                    } catch (error: Throwable) {
+                        it.close()
+                        if (error is OverlappingFileLockException) {
+                            throw IllegalStateException("Core runtime is already active", error)
+                        }
+                        throw error
+                    }
+                }
+            }
+        } catch (error: Throwable) {
+            active.set(false)
+            throw error
+        }
+        return Closeable {
+            try {
+                sql.drain()
+                secure.drain()
+                file?.close()
+            } finally {
+                active.set(false)
+            }
+        }
+    }
+
     override suspend fun httpRequest(payload: HostHttpRequest) = http.httpRequest(payload)
     override suspend fun downloadToFile(payload: HostDownloadRequest, emit: suspend (List<HostDownloadEvent>) -> Unit) =
         http.downloadToFile(payload, emit)
@@ -45,9 +87,18 @@ internal class NativeCoreHost(
     companion object {
         private val network = OkHttpClient()
 
-        fun production(context: Context): NativeCoreHost = NativeCoreHost(
-            HostHttpAdapter(network), HostWebSocketAdapter(network),
-            HostSecureStorageAdapter(CoreKeystoreStorage(context)), HostSqlAdapter.production(context),
-        )
+        fun production(context: Context): NativeCoreHost {
+            val app = context.applicationContext
+            val process = if (Build.VERSION.SDK_INT >= 28) Application.getProcessName()
+            else File("/proc/self/cmdline").readText().substringBefore('\u0000')
+            // SharedPreferences caches credentials within a process. Keep
+            // production ownership in the app process so reopen sees the last write.
+            check(process == app.applicationInfo.processName) { "Core runtime belongs to the app process" }
+            return NativeCoreHost(
+                HostHttpAdapter(network), HostWebSocketAdapter(network),
+                HostSecureStorageAdapter(CoreKeystoreStorage(app)), HostSqlAdapter.production(app),
+                File(app.noBackupFilesDir, "unified-core.runtime-lock"),
+            )
+        }
     }
 }

@@ -20,6 +20,8 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.toByteString
@@ -31,6 +33,10 @@ internal interface CoreSecureStorage {
 }
 
 internal class HostSecureStorageAdapter(private val backend: CoreSecureStorage) {
+    private val lock = Any()
+
+    fun drain() = synchronized(lock) { Unit }
+
     suspend fun secureGet(payload: HostSecureGetPayload): String? = storageOperation(
         { backend.get(payload.key) },
         { HostSecureGetErrorException(HostSecureGetError.HostError(HostErrorKind.Other)) },
@@ -48,8 +54,12 @@ internal class HostSecureStorageAdapter(private val backend: CoreSecureStorage) 
 
     private suspend fun <T> storageOperation(operation: () -> T, failure: () -> Exception): T =
         withContext(Dispatchers.IO) {
+            val context = currentCoroutineContext()
             try {
-                operation()
+                synchronized(lock) {
+                    context.ensureActive()
+                    operation()
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

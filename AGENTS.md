@@ -203,7 +203,11 @@ Android callers can use `AppServices.makeCoreBridge(context, hostLyrics)` for
 OkHttp HTTP, downloads and WebSockets, Android Keystore-backed storage, and
 a core-owned SupportSQLite database. Android's bridge can also attach to a
 caller-owned frame transport. Both production factories open their own
-`unified-core.sqlite`. An integration that supplies an existing Room or GRDB
+`unified-core.sqlite` and hold an exclusive runtime lease until the native
+storage work ends. Android opens the production bridge in the app process,
+where the credential preferences stay current. The native ports cap buffered
+HTTP bodies and SQL replies and terminate pending native RPCs on frame delivery
+failure. An integration that supplies an existing Room or GRDB
 database must establish its owner before admitting a session.
 
 The Phase 1 queue slice in `packages/core/src/queue` owns context and manual
@@ -237,7 +241,7 @@ Session restoration is retried on account operations when secure storage is
 unavailable. Queue and Lyrics can serve requests independently.
 The Phase 2 HTTP port carries an optional idempotency flag. Subsonic sets it
 explicitly on reads and mutations. SQL integers and insert row IDs travel as
-canonical signed 64-bit decimal strings; library queries only convert integers
+canonical signed 64-bit decimal strings. Library queries only convert integers
 that fit JavaScript's safe number range.
 `SessionScope` owns one closeable scope per admitted account. Closing it
 interrupts the account's calls through channel 1. The secure-storage session

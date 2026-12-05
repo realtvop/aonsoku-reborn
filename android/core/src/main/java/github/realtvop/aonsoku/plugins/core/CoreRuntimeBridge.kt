@@ -26,21 +26,35 @@ internal class CoreRuntimeBridge private constructor(
         hostLyrics: HostLyricsService,
     ) : this(transport, host, hostLyrics, ownedRuntime = null)
 
-    private val sdk = EffectRpcSdk(transport)
+    private val runtimeLease = (host as? NativeCoreHost)?.claimRuntime()
+    private val sdk = try {
+        EffectRpcSdk(transport)
+    } catch (error: Throwable) {
+        runtimeLease?.close()
+        throw error
+    }
+    private var closed = false
     val client = CoreRpcClient(sdk.client)
 
     init {
         HostRpcDispatcher.register(sdk.host, host, hostLyrics)
     }
 
+    @Synchronized
     override fun close() {
+        if (closed) return
+        closed = true
         try {
             sdk.close()
         } finally {
             try {
                 ownedRuntime?.close()
             } finally {
-                ownedHost?.close()
+                try {
+                    ownedHost?.close()
+                } finally {
+                    runtimeLease?.close()
+                }
             }
         }
     }
@@ -66,7 +80,12 @@ internal class CoreRuntimeBridge private constructor(
         ): CoreRuntimeBridge {
             val source = assets.open(CORE_BUNDLE).bufferedReader().use { it.readText() }
             val runtime = QuickJSHost()
-            val bridge = CoreRuntimeBridge(runtime, host, hostLyrics, ownedRuntime = runtime, ownedHost = ownedHost)
+            val bridge = try {
+                CoreRuntimeBridge(runtime, host, hostLyrics, ownedRuntime = runtime, ownedHost = ownedHost)
+            } catch (failure: Throwable) {
+                runtime.close()
+                throw failure
+            }
             try {
                 runtime.evalModule(source, CORE_BUNDLE)
                 return bridge

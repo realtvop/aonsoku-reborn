@@ -22,6 +22,7 @@ typedef struct {
     JNIEnv *env;
     jobject owner;
     jmethodID post_frame;
+    jmethodID frame_failure;
     jmethodID set_timer;
     jmethodID clear_timer;
     jmethodID random_bytes;
@@ -44,6 +45,13 @@ static JSValue callback_result(Host *host) {
     return JS_ThrowInternalError(host->context, "QuickJS host callback failed");
 }
 
+static void report_frame_failure(Host *host) {
+    JNIEnv *env = host->env;
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+    (*env)->CallVoidMethod(env, host->owner, host->frame_failure);
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+}
+
 static JSValue post_frame(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv) {
     if (argc < 1 || !JS_IsString(argv[0])) {
         return JS_ThrowTypeError(ctx, "Expected a UTF-8 frame string");
@@ -52,12 +60,16 @@ static JSValue post_frame(JSContext *ctx, JSValueConst self, int argc, JSValueCo
     JNIEnv *env = host->env;
     jstring frame = java_string(env, ctx, argv[0]);
     if (!frame) {
-        JSValue result = callback_result(host);
-        return JS_IsException(result) ? result : JS_EXCEPTION;
+        report_frame_failure(host);
+        return JS_ThrowInternalError(ctx, "Could not copy QuickJS frame");
     }
     (*env)->CallVoidMethod(env, host->owner, host->post_frame, frame);
     (*env)->DeleteLocalRef(env, frame);
-    return callback_result(host);
+    if ((*env)->ExceptionCheck(env)) {
+        report_frame_failure(host);
+        return JS_ThrowInternalError(ctx, "QuickJS frame callback failed");
+    }
+    return JS_UNDEFINED;
 }
 
 static JSValue set_timer(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv) {
@@ -211,15 +223,18 @@ static void log_error(Host *host, const char *source, jstring error) {
     (*env)->DeleteLocalRef(env, error);
 }
 
-static jstring finish_entry(Host *host, JSValue value, int is_module) {
+static jstring finish_entry(Host *host, JSValue value, int is_module, int *failed) {
     JSContext *ctx = host->context;
     JNIEnv *env = host->env;
-    jstring error = JS_IsException(value) ? take_exception(env, ctx) : NULL;
+    int exception = JS_IsException(value);
+    if (failed) *failed = exception;
+    jstring error = exception ? take_exception(env, ctx) : NULL;
     jstring job_error = NULL;
     JSContext *job_context = NULL;
     int status;
     while ((status = JS_ExecutePendingJob(host->runtime, &job_context)) != 0) {
         if (status < 0) {
+            if (failed) *failed = 1;
             jstring next = take_exception(env, job_context ? job_context : ctx);
             if (job_error) log_error(host, "QuickJS microtask", next);
             else job_error = next;
@@ -281,6 +296,8 @@ JNIEXPORT jlong JNICALL HOST_JNI(nativeCreate)(JNIEnv *env, jobject owner, jint 
     if (!type) goto failed;
     host->post_frame = (*env)->GetMethodID(env, type, "postFrameFromJs", "(Ljava/lang/String;)V");
     if (!host->post_frame) goto failed;
+    host->frame_failure = (*env)->GetMethodID(env, type, "frameDeliveryFailed", "()V");
+    if (!host->frame_failure) goto failed;
     host->set_timer = (*env)->GetMethodID(env, type, "setTimerFromJs", "(DD)V");
     if (!host->set_timer) goto failed;
     host->clear_timer = (*env)->GetMethodID(env, type, "clearTimerFromJs", "(D)V");
@@ -343,10 +360,10 @@ JNIEXPORT jstring JNICALL HOST_JNI(nativeEval)(JNIEnv *env, jobject owner, jlong
                             module ? JS_EVAL_TYPE_MODULE : JS_EVAL_TYPE_GLOBAL);
     free(input);
     free(name);
-    return finish_entry(host, value, module);
+    return finish_entry(host, value, module, NULL);
 }
 
-static void invoke(Host *host, const char *name, JSValue argument) {
+static jboolean invoke(Host *host, const char *name, JSValue argument) {
     JSContext *ctx = host->context;
     JSValue result = argument;
     if (!JS_IsException(argument)) {
@@ -359,26 +376,36 @@ static void invoke(Host *host, const char *name, JSValue argument) {
         JS_FreeValue(ctx, global);
     }
     JS_FreeValue(ctx, argument);
-    log_error(host, name, finish_entry(host, result, 0));
+    int failed = 0;
+    jstring error = finish_entry(host, result, 0, &failed);
+    log_error(host, name, error);
+    if ((*host->env)->ExceptionCheck(host->env)) {
+        (*host->env)->ExceptionClear(host->env);
+        failed = 1;
+    }
+    return failed ? JNI_FALSE : JNI_TRUE;
 }
 
-JNIEXPORT void JNICALL HOST_JNI(nativeSendFrame)(JNIEnv *env, jobject owner, jlong handle, jstring frame) {
+JNIEXPORT jboolean JNICALL HOST_JNI(nativeSendFrame)(JNIEnv *env, jobject owner, jlong handle, jstring frame) {
     Host *host = (Host *)(intptr_t)handle;
     jsize length = (*env)->GetStringLength(env, frame);
     const jchar *chars = (*env)->GetStringChars(env, frame, NULL);
-    if (!chars) return;
+    if (!chars) {
+        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+        return JNI_FALSE;
+    }
     host->env = env;
     host->owner = owner;
     JS_UpdateStackTop(host->runtime);
     JSValue argument = JS_NewStringUTF16(host->context, chars, (size_t)length);
     (*env)->ReleaseStringChars(env, frame, chars);
-    invoke(host, "__qjs_on_frame", argument);
+    return invoke(host, "__qjs_on_frame", argument);
 }
 
-JNIEXPORT void JNICALL HOST_JNI(nativeFireTimer)(JNIEnv *env, jobject owner, jlong handle, jdouble id) {
+JNIEXPORT jboolean JNICALL HOST_JNI(nativeFireTimer)(JNIEnv *env, jobject owner, jlong handle, jdouble id) {
     Host *host = (Host *)(intptr_t)handle;
     host->env = env;
     host->owner = owner;
     JS_UpdateStackTop(host->runtime);
-    invoke(host, "__qjs_on_timer", JS_NewFloat64(host->context, id));
+    return invoke(host, "__qjs_on_timer", JS_NewFloat64(host->context, id));
 }

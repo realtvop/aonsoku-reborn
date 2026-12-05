@@ -13,6 +13,8 @@ public final class EffectRpcClient: @unchecked Sendable {
     // Serialize registration, receive and cancellation, including their outgoing frames.
     private let queue = DispatchQueue(label: "aonsoku.rpc.client")
     private var pending: [RpcRequestID: Pending] = [:]
+    private var transportError: RpcDefectError?
+    private var unsubscribeFailure: (@Sendable () -> Void)?
     private var unsubscribe: (@Sendable () -> Void)?
 
     public init(transport: any RpcFrameTransport) {
@@ -21,10 +23,19 @@ public final class EffectRpcClient: @unchecked Sendable {
             guard let self else { return }
             queue.async { self.receive(frame) }
         }
+        unsubscribeFailure = transport.onFailure { [weak self] error in
+            guard let self else { return }
+            queue.async {
+                let failure = RpcDefectError.protocolViolation("RPC transport failed: \(error)")
+                self.transportError = failure
+                self.fail(failure)
+            }
+        }
     }
 
     deinit {
         unsubscribe?()
+        unsubscribeFailure?()
         let pending = pending
         let transport = transport
         queue.async {
@@ -76,6 +87,10 @@ public final class EffectRpcClient: @unchecked Sendable {
                         continuation.resume(throwing: CancellationError())
                         return
                     }
+                    if let error = self.transportError {
+                        continuation.resume(throwing: error)
+                        return
+                    }
                     self.pending[id] = Pending(chunk: nil, finish: { result in
                         continuation.resume(with: Result {
                             let value = try result.get().value(decodeFailure: decodeFailure)
@@ -108,6 +123,10 @@ public final class EffectRpcClient: @unchecked Sendable {
         }
         let lifetime = RpcStreamLifetime { [self] in cancel(id) }
         queue.async {
+            if let error = self.transportError {
+                buffer.finish(.failure(error))
+                return
+            }
             self.pending[id] = Pending { values in
                 try buffer.append(Self.decode(.array(values), as: [Item].self, field: "stream chunk"))
             } finish: { result in
