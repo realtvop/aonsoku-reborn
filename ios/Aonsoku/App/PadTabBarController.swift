@@ -39,6 +39,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
         controller.onContentColumnChange = { [weak coordinator = context.coordinator] controller, column in
             coordinator?.applyContentColumn(column, in: controller)
         }
+        controller.onContentColumnTransitionComplete = { [weak coordinator = context.coordinator] controller in
+            coordinator?.handleContentColumnTransitionComplete(in: controller)
+        }
         return controller
     }
 
@@ -70,7 +73,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private var isEditingSidebar = false
         private var loadingPlaylistCovers: Set<String> = []
         private var lastSidebarTab: UITab?
-        private let currentPageContainer = UIViewController()
+        private let currentPageContainer = TabHostContainerController()
         private var currentPageHost: AppTab?
         private lazy var currentPageTab: UITab = {
             let tab = UITab(title: "", image: nil, identifier: "current-page") { [currentPageContainer] _ in
@@ -173,6 +176,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
 
             if controller.tabs.isEmpty {
                 currentPageContainer.view.backgroundColor = .clear
+                currentPageContainer.onLayoutChange = { [weak self] in
+                    (self?.controller as? AdaptivePadTabBarController)?.scheduleContentColumnUpdate()
+                }
                 let home = tab(.home, identifier: "home", title: t("sidebar.home"), symbol: "house.fill")
                 let library = tab(
                     .library, identifier: "library", title: t("sidebar.library"), symbol: "books.vertical.fill"
@@ -353,8 +359,11 @@ struct PadTabBarController: UIViewControllerRepresentable {
 
         private func host(for page: AppTab) -> TabHost {
             if let host = hosts[page] { return host }
-            let container = UIViewController()
+            let container = TabHostContainerController()
             container.view.backgroundColor = .clear
+            container.onLayoutChange = { [weak self] in
+                (self?.controller as? AdaptivePadTabBarController)?.scheduleContentColumnUpdate()
+            }
             let content = makeHost(AppTabStack(tab: page, windowState: configuration.windowState))
             content.view.backgroundColor = .clear
             hosts[page] = (container, content)
@@ -657,7 +666,10 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 }
                 lastSidebarTab = selectedTab
             }
-            if controller.selectedTab !== selectedTab { controller.selectedTab = selectedTab }
+            if controller.selectedTab !== selectedTab {
+                controller.selectedTab = selectedTab
+                (controller as? AdaptivePadTabBarController)?.scheduleContentColumnUpdate()
+            }
             if selectedTab !== currentPageTab, !currentPageTab.isHidden { currentPageTab.isHidden = true }
             if showSidebar, library?.isHidden == false { library?.isHidden = true }
             if !compact, !isEditingSidebar, let previousSidebarTab, previousSidebarTab !== selectedTab {
@@ -867,6 +879,14 @@ struct PadTabBarController: UIViewControllerRepresentable {
             scheduleSynchronize(in: controller, animatedHomeChrome: true)
         }
 
+        func handleContentColumnTransitionComplete(in controller: UITabBarController) {
+            configuration.padChrome.sidebarLayoutRevision &+= 1
+            if let page = (controller.selectedTab?.userInfo as? AppTab) ?? currentPageHost,
+               let host = hosts[page]?.content {
+                observeNavigationBar(in: host, controller: controller)
+            }
+        }
+
         func applyContentColumn(_ column: CGRect?, in controller: UITabBarController) {
             let page = (controller.selectedTab?.userInfo as? AppTab) ?? currentPageHost
             guard let page, let host = hosts[page]?.content, let container = host.parent?.view,
@@ -878,8 +898,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
             // its player bar clearance via `padPlayerBarInset()`, while the
             // overlay slot stays anchored at the window's bottom safe area.
             var insets = host.additionalSafeAreaInsets
-            let left = column.map { $0.minX - native.minX } ?? 0
-            let right = column.map { native.maxX - $0.maxX } ?? 0
+            let left = column.map { max(0, $0.minX - native.minX) } ?? 0
+            let right = column.map { max(0, native.maxX - $0.maxX) } ?? 0
             guard abs(insets.left - left) > 0.25 || abs(insets.right - right) > 0.25 else { return }
             insets.left = left
             insets.right = right
@@ -1181,6 +1201,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
         func tabBarController(
             _ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?
         ) {
+            (tabBarController as? AdaptivePadTabBarController)?.scheduleContentColumnUpdate()
             guard !isSynchronizing, let page = selectedTab.userInfo as? AppTab else { return }
             if currentPageHost != nil, selectedTab !== currentPageTab { restoreCurrentPageHost() }
             // UIKit can update its traits before SwiftUI transfers the sidebar stack.
@@ -1461,13 +1482,47 @@ private final class SidebarAccountBottomBar: UIView {
 }
 
 @available(iOS 26, *)
+private final class ContentColumnMarkerView: UIView {
+    var onLayoutChange: (() -> Void)?
+    private var lastFrame: CGRect?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard frame != lastFrame else { return }
+        lastFrame = frame
+        onLayoutChange?()
+    }
+}
+
+@available(iOS 26, *)
+private final class TabHostContainerController: UIViewController {
+    var onLayoutChange: (() -> Void)?
+    private var lastBounds: CGRect?
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        onLayoutChange?()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard view.bounds != lastBounds else { return }
+        lastBounds = view.bounds
+        onLayoutChange?()
+    }
+}
+
+@available(iOS 26, *)
 private final class AdaptivePadTabBarController: UITabBarController {
     var onHorizontalSizeClassChange: ((UITabBarController) -> Void)?
     var onContentColumnChange: ((UITabBarController, CGRect?) -> Void)?
+    var onContentColumnTransitionComplete: ((UITabBarController) -> Void)?
 
-    private let contentColumnMarker = UIView()
+    private let contentColumnMarker = ContentColumnMarkerView()
     private var contentColumnLink: UIUpdateLink?
     private var sidebarTransition = 0
+    private var isTransitioningSize = false
+    private var pendingContentColumnTask: Task<Void, Never>?
     private var hasAppliedContentColumn = false
     private var sceneObservers: [NSObjectProtocol] = []
     private var pageScrollPosition: PageScrollPosition?
@@ -1512,6 +1567,9 @@ private final class AdaptivePadTabBarController: UITabBarController {
         super.viewDidLoad()
         contentColumnMarker.isUserInteractionEnabled = false
         contentColumnMarker.translatesAutoresizingMaskIntoConstraints = false
+        contentColumnMarker.onLayoutChange = { [weak self] in
+            self?.scheduleContentColumnUpdate()
+        }
         view.addSubview(contentColumnMarker)
         NSLayoutConstraint.activate([
             contentColumnMarker.leftAnchor.constraint(equalTo: contentLayoutGuide.leftAnchor),
@@ -1524,6 +1582,42 @@ private final class AdaptivePadTabBarController: UITabBarController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateContentColumn()
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        updateContentColumn()
+        scheduleContentColumnUpdate()
+    }
+
+    override func viewWillTransition(
+        to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator
+    ) {
+        super.viewWillTransition(to: size, with: coordinator)
+        isTransitioningSize = true
+        coordinator.animate(alongsideTransition: { [weak self] _ in
+            self?.updateContentColumn()
+        }, completion: { [weak self] _ in
+            guard let self else { return }
+            self.isTransitioningSize = false
+            if self.contentColumnLink != nil {
+                self.sidebarTransition &+= 1
+                self.contentColumnLink?.isEnabled = false
+                self.contentColumnLink = nil
+            }
+            self.updateContentColumn()
+            self.scheduleContentColumnUpdate()
+            self.onContentColumnTransitionComplete?(self)
+        })
+    }
+
+    func scheduleContentColumnUpdate() {
+        guard pendingContentColumnTask == nil else { return }
+        pendingContentColumnTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.pendingContentColumnTask = nil
+            self.updateContentColumn()
+        }
     }
 
     private func sceneChanged(_ name: Notification.Name, in window: UIWindow) {
@@ -1609,6 +1703,7 @@ private final class AdaptivePadTabBarController: UITabBarController {
             contentColumnLink?.isEnabled = false
             contentColumnLink = nil
             updateContentColumn()
+            scheduleContentColumnUpdate()
             // A floating sidebar may leave the slot's own geometry unchanged.
             Task { @MainActor in completion() }
         }
@@ -1625,7 +1720,7 @@ private final class AdaptivePadTabBarController: UITabBarController {
             return
         }
         // A view pinned to the guide exposes its onscreen frame while UIKit animates.
-        let guideFrame = contentColumnLink != nil
+        let guideFrame = (contentColumnLink != nil && !isTransitioningSize)
             ? contentColumnMarker.layer.presentation()?.frame ?? contentColumnMarker.frame
             : sidebar.isHidden ? nil : contentLayoutGuide.layoutFrame
         if let guideFrame, guideFrame.isEmpty { return }
