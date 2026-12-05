@@ -107,7 +107,10 @@ export function Header() {
         </div>
       </div>
       <div className="flex justify-end items-center gap-2">
-        <DesktopHeaderStatusItems />
+        {/* The open sidebar has the account at its bottom, as on iPad. */}
+        <div className={cn("flex items-center", !isCollapsed && "xl:hidden")}>
+          <DesktopHeaderStatusItems />
+        </div>
         {rightSpacingWidth > 10 && (
           <div
             style={{ width: `${rightSpacingWidth - 10}px` }}
