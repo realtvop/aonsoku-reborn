@@ -5,6 +5,7 @@ public final class LibraryService: @unchecked Sendable {
     public typealias EventHandler = @Sendable (LibraryEvent) -> Void
 
     private let dbManager: DatabaseManager
+    var databasePath: String { dbManager.dbPool.path }
     private let syncEngine: SyncEngine
     private let syncScheduler: SyncScheduler
     private let imageCache: ImageCacheManager

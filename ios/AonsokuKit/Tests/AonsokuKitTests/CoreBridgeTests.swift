@@ -87,6 +87,178 @@ final class CoreBridgeTests: XCTestCase {
         XCTAssertEqual(afterSignOut, .signedOut)
     }
 
+    #if os(macOS)
+    @MainActor
+    func testAppleAppModelRestoresAndSwitchesAccountsThroughPackagedCore() async throws {
+        let writer = try DatabaseQueue()
+        let storage = TestCoreSecureStorage()
+        let requests = LockedTestBox<[String]>([])
+        let network = NetworkService(transport: { request, _ in
+            let url = try XCTUnwrap(request.url)
+            requests.update { $0.append(url.path) }
+            return try coreSubsonicResponse(url, fields: #""type":"navidrome","openSubsonic":true"#)
+        })
+        let fixture = try AppModelFixture(libraryData: true, isolateStorage: true, makeBridge: {
+            try CoreRuntimeBridge(host: NativeCoreHost(
+                writer: writer, secureStorage: storage, lyrics: TestCoreHost(), network: network
+            ))
+        })
+        let app = fixture.model
+        let table = try await writer.read { try String.fetchOne($0, sql: "SELECT name FROM sqlite_master WHERE name = 'songs'") }
+        XCTAssertNil(table)
+        app.start()
+        try await app.waitForAccountTransition()
+        XCTAssertTrue(app.isActive)
+        XCTAssertEqual(app.session.account?.username, "alice")
+        XCTAssertTrue(requests.read { $0.isEmpty }, "Restoring saved credentials must work offline")
+        let bridge = try await fixture.services.coreBridge()
+        guard case .signedIn(let alice) = try await bridge.client.session.getState() else {
+            return XCTFail("Expected the native account in the core")
+        }
+        XCTAssertEqual(alice.account.username, "alice")
+        let importedSongs = try await app.repository.songs(.init(), offset: 0, limit: 10)
+        XCTAssertEqual(importedSongs.items.map(\.id), ["old"])
+        let stagedTable = try await writer.read {
+            try String.fetchOne($0, sql: "SELECT name FROM sqlite_master WHERE name = 'song'")
+        }
+        XCTAssertNil(stagedTable)
+
+        try await fixture.signInAsBob()
+        XCTAssertFalse(app.isActive)
+        XCTAssertEqual(fixture.storedCredentials?.password, SubsonicAuthBuilder.generateToken(password: "secret"))
+        XCTAssertEqual(app.pendingAccountSwitch?.reason,
+                       .differentAccount(previousServer: "https://old.test", previousUsername: "alice"))
+        let pendingBridge = try await fixture.services.coreBridge()
+        guard case .pendingSwitch = try await pendingBridge.client.session.getState() else {
+            return XCTFail("Expected a pending core switch")
+        }
+        let oldRows = try await writer.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM songs") }
+        XCTAssertEqual(oldRows, 1)
+        do {
+            _ = try await app.repository.songs(.init(), offset: 0, limit: 10)
+            XCTFail("Pending account could read its predecessor's library")
+        } catch let error as SubsonicAPIError {
+            XCTAssertEqual(error, .notSignedIn)
+        }
+        XCTAssertThrowsError(try app.keepLibraryData())
+
+        try await fixture.services.shutdownCoreBridge()
+        let relaunched = fixture.relaunch()
+        relaunched.start()
+        try await relaunched.waitForAccountTransition()
+        XCTAssertEqual(relaunched.pendingAccountSwitch?.username, "bob")
+        try relaunched.confirmAccountSwitch()
+        try await relaunched.waitForAccountTransition()
+        XCTAssertTrue(relaunched.isActive)
+        XCTAssertNil(relaunched.pendingAccountSwitch)
+        let nextBridge = try await fixture.services.coreBridge()
+        guard case .signedIn(let bob) = try await nextBridge.client.session.getState() else {
+            return XCTFail("Expected the confirmed core account")
+        }
+        XCTAssertEqual(bob.account.username, "bob")
+        let songs = try await nextBridge.client.library.querySongs(.init())
+        XCTAssertTrue(songs.isEmpty)
+        XCTAssertEqual(fixture.libraryOwner?.username, "bob")
+
+        fixture.reachableServers.update { $0.insert("https://new.test") }
+        try await relaunched.updateServerUrls(primaryUrl: "https://new.test", fallbackUrl: "https://fallback.test")
+        XCTAssertEqual(relaunched.session.account?.fallbackUrl, "https://fallback.test")
+        let updated = try await fixture.services.coreBridge().client.session.getState()
+        guard case .signedIn(let updatedAccount) = updated else { return XCTFail("Expected updated core URLs") }
+        XCTAssertEqual(updatedAccount.fallbackUrl, "https://fallback.test")
+
+        fixture.reachableServers.update { $0.insert("https://moved.test") }
+        try await relaunched.updateServerUrls(primaryUrl: "https://moved.test", fallbackUrl: nil)
+        XCTAssertEqual(relaunched.pendingAccountSwitch?.reason, .differentServer(previousServer: "https://new.test"))
+        XCTAssertFalse(relaunched.isActive)
+        try relaunched.keepLibraryData()
+        try await relaunched.waitForAccountTransition()
+        XCTAssertTrue(relaunched.isActive)
+        XCTAssertEqual(fixture.libraryOwner?.serverUrl, "https://moved.test")
+
+        relaunched.signOut()
+        try await relaunched.waitForAccountTransition()
+        XCTAssertNil(fixture.storedCredentials)
+        XCTAssertEqual(fixture.libraryOwner?.username, "bob")
+        XCTAssertFalse(relaunched.isActive)
+        let signedOut = try await fixture.services.coreBridge().client.session.getState()
+        XCTAssertEqual(signedOut, .signedOut)
+        try await fixture.services.shutdownCoreBridge()
+    }
+
+    @MainActor
+    func testAppleLibrarySyncRepositoryAndHomeThroughPackagedCore() async throws {
+        let writer = try DatabaseQueue()
+        let storage = TestCoreSecureStorage()
+        let song = #"{"id":"s1","title":"Star Light","album":"Orbit","albumId":"a1","artist":"Nova","artistId":"ar1","duration":42,"genre":"Pop","starred":"2026-01-01T00:00:00Z"}"#
+        let album = #"{"id":"a1","name":"Orbit","artist":"Nova","artistId":"ar1","songCount":1,"duration":42}"#
+        let network = NetworkService(transport: { request, _ in
+            let url = try XCTUnwrap(request.url)
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            let type = query.first { $0.name == "type" }?.value
+            let fields: String
+            switch url.lastPathComponent {
+            case "ping.view": fields = #""type":"navidrome","openSubsonic":true"#
+            case "getGenres.view": fields = #""genres":{"genre":[{"value":"Pop","songCount":1,"albumCount":1}]}"#
+            case "getPlaylists.view": fields = #""playlists":{"playlist":[]}"#
+            case "getStarred2.view": fields = #""starred2":{"song":[\#(song)]}"#
+            case "getArtists.view": fields = #""artists":{"index":[{"artist":[{"id":"ar1","name":"Nova","albumCount":1}]}]}"#
+            case "getAlbumList2.view":
+                fields = type == "alphabeticalByName"
+                    ? #""albumList2":{"album":[\#(album)]}"#
+                    : #""albumList2":{"album":[{"id":"remote-\#(type ?? "missing")","name":"Server section"}]}"#
+            case "search3.view": fields = #""searchResult3":{"song":[\#(song)]}"#
+            case "getAlbum.view": fields = #""album":{"id":"a1","name":"Orbit (server)","song":[\#(song)]}"#
+            case "unstar.view", "star.view": fields = ""
+            default: return try XCTUnwrap(nil, "Unexpected core endpoint: \(url.path)")
+            }
+            return try coreSubsonicResponse(url, fields: fields)
+        })
+        let fixture = try AppModelFixture(account: nil, isolateStorage: true, makeBridge: {
+            try CoreRuntimeBridge(host: NativeCoreHost(
+                writer: writer, secureStorage: storage, lyrics: TestCoreHost(), network: network
+            ))
+        })
+        fixture.setOnline(true)
+        let app = fixture.model
+        app.start()
+        try await fixture.signInAsBob()
+        _ = try await pollCore { app.sync.phase == .done ? true : nil }
+        XCTAssertEqual(app.sync.revision, 1)
+        XCTAssertNotNil(app.sync.lastSyncedAt)
+        let albums = try await app.repository.albums(.alphabeticalByName, offset: 0, limit: 10)
+        XCTAssertEqual(albums.items.map(\.name), ["Orbit"])
+        let songs = try await app.repository.songs(.init(scope: .album(id: "a1")), offset: 0, limit: 10)
+        XCTAssertEqual(songs.items.map(\.title), ["Star Light"])
+        let favorite = try await app.repository.playlist(id: Playlist.favoritesID)
+        XCTAssertEqual(favorite.songs.map(\.id), ["s1"])
+        XCTAssertEqual(favorite.playlist.duration, 42)
+        let detail = try await app.repository.album(id: "a1")
+        XCTAssertEqual(detail.album.name, "Orbit (server)")
+        try await app.repository.unstar(.song("s1"))
+        let unstarred = try await app.repository.playlistSongs(id: Playlist.favoritesID)
+        XCTAssertTrue(unstarred.isEmpty)
+        try await app.repository.star(.song("s1"))
+
+        await app.home.loadIfNeeded()
+        XCTAssertEqual(app.home.phase, .loaded)
+        XCTAssertEqual(app.home.carousel.map(\.id), ["a1"])
+        XCTAssertEqual(app.home.albums(in: .recentlyAdded).map(\.id), ["remote-newest"])
+        await app.home.refreshAutomatically()
+        XCTAssertEqual(app.home.albums(in: .explore).map(\.id), ["remote-random"])
+        fixture.setOnline(false)
+        await app.home.refresh()
+        XCTAssertEqual(app.home.carousel.map(\.id), ["a1"])
+        let restoredHome = HomeStore(repository: app.repository, preferences: fixture.preferences)
+        restoredHome.restoreCached(accountKey: "16:https://new.testbob")
+        XCTAssertEqual(restoredHome.carousel.map(\.id), ["a1"])
+
+        app.signOut()
+        try await app.waitForAccountTransition()
+        XCTAssertEqual(app.sync.phase, .idle)
+    }
+    #endif
+
     func testPhase3FileSystemRejectsTraversalAndSymlinkEscapes() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -603,6 +775,16 @@ private actor TestCoreHost: CoreRuntimeBridge.HostServices {
     func saveChoice(_ payload: HostLyricsSaveChoicePayload) async throws {}
     func saveStructured(_ payload: HostLyricsSaveStructuredPayload) async throws {}
 }
+
+#if os(macOS)
+private func coreSubsonicResponse(_ url: URL, fields: String) throws -> (Data, URLResponse) {
+    let extraFields = fields.isEmpty ? "" : "," + fields
+    return (
+        Data(#"{"subsonic-response":{"status":"ok","version":"1.16.1"\#(extraFields)}}"#.utf8),
+        try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+    )
+}
+#endif
 
 actor TestCoreSecureStorage: CoreSecureStorage {
     private var values: [String: String] = [:]

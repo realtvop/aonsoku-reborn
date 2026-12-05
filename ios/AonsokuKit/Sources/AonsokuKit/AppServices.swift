@@ -17,9 +17,23 @@ public final class AppServices: @unchecked Sendable {
     private var bridge: CoreRuntimeBridge?
     private var bridgeShutdown: Task<Void, Error>?
 
-    var coreLyrics: (@Sendable () async throws -> LyricsClient)? {
-        guard makeBridge != nil else { return nil }
-        return { try await self.coreBridge().client.lyrics }
+    var usesCore: Bool { makeBridge != nil }
+
+    var coreLyrics: (@Sendable () async throws -> LyricsClient)? { coreClient(\.lyrics) }
+    var coreLibrary: (@Sendable () async throws -> LibraryClient)? { coreClient(\.library) }
+    var coreSubsonic: (@Sendable () async throws -> SubsonicClient)? { coreClient(\.subsonic) }
+    var coreSync: (@Sendable () async throws -> SyncClient)? { coreClient(\.sync) }
+
+    private func coreClient<Client: Sendable>(
+        _ keyPath: KeyPath<CoreRpcClient, Client> & Sendable
+    ) -> (@Sendable () async throws -> Client)? {
+        guard usesCore else { return nil }
+        return { try await self.coreBridge().client[keyPath: keyPath] }
+    }
+
+    var coreLibrarySyncDate: (@Sendable () async throws -> Date?)? {
+        guard usesCore else { return nil }
+        return { try await self.coreBridge().librarySyncDate() }
     }
 
     /// Creates the shared bridge on first use and waits for any preceding shutdown.
@@ -41,13 +55,23 @@ public final class AppServices: @unchecked Sendable {
     }
 
     public func shutdownCoreBridge() async throws {
-        let task = coreBridgeLock.withLock { () -> Task<Void, Error>? in
+        try await retireCoreBridge()
+    }
+
+    func replaceCoreSessionRecord(_ record: CoreSessionRecord, in bridge: CoreRuntimeBridge) async throws {
+        try await retireCoreBridge(replacement: (bridge, record))
+    }
+
+    private func retireCoreBridge(replacement: (CoreRuntimeBridge, CoreSessionRecord)? = nil) async throws {
+        let task = try coreBridgeLock.withLock { () throws -> Task<Void, Error>? in
+            if let (expected, _) = replacement, bridge !== expected { throw CancellationError() }
             if let bridgeShutdown { return bridgeShutdown }
             guard let bridge else { return nil }
             self.bridge = nil
             let task = Task {
                 defer { self.coreBridgeLock.withLock { self.bridgeShutdown = nil } }
                 try await bridge.shutdown()
+                if let (_, record) = replacement { try await record.write(to: bridge.sessionStorage) }
             }
             bridgeShutdown = task
             return task

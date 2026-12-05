@@ -14,6 +14,8 @@ public final class CoreRuntimeBridge: @unchecked Sendable {
     public typealias HostServices = HostService & HostLyricsService
 
     public let client: CoreRpcClient
+    let sessionStorage: any CoreSecureStorage
+    private let sql: HostSqlAdapter?
     private let hostServer: HostRpcServer
     private let engine: QuickJSHost
     private let teardown: (@Sendable () async -> Void)?
@@ -45,10 +47,28 @@ public final class CoreRuntimeBridge: @unchecked Sendable {
         )
         let client = CoreRpcClient(client: EffectRpcClient(transport: engine))
         try engine.evalModule(source, filename: url.lastPathComponent)
+        sessionStorage = native?.sessionStorage ?? RpcCoreSessionStorage(host: host)
+        sql = native?.sql
         self.engine = engine
         self.hostServer = server
         self.client = client
         self.teardown = native?.makeTeardown()
+    }
+
+    func stageLegacyLibrary(at path: String) async throws {
+        try await sql?.stageLegacyLibrary(at: path)
+    }
+
+    func librarySyncDate() async throws -> Date? {
+        // Initialize the library schema through the account-scoped RPC first.
+        _ = try await client.library.queryAlbums(.init(limit: 0))
+        let result = try await sql?.sqlQuery(.init(
+            params: [.text(value: "full-sync")],
+            sql: "SELECT lastSyncedAt FROM sync_state WHERE key = ?"
+        ))
+        guard case .int(let value) = result?.rows.first?.first,
+              let milliseconds = Double(value) else { return nil }
+        return Date(timeIntervalSince1970: milliseconds / 1_000)
     }
 
     /// Finishes the account scope while reverse RPCs are available, then releases the runtime.
@@ -83,6 +103,16 @@ public final class CoreRuntimeBridge: @unchecked Sendable {
             await engine.shutdown()
         }
     }
+}
+
+private struct RpcCoreSessionStorage: CoreSecureStorage {
+    let host: any HostService
+
+    func get(_ key: String) async throws -> String? { try await host.secureGet(.init(key: key)) }
+    func set(_ value: String, for key: String) async throws {
+        try await host.secureSet(.init(key: key, value: value))
+    }
+    func delete(_ key: String) async throws { try await host.secureDelete(.init(key: key)) }
 }
 
 /// The opt-in bridge can run pure queue and lyrics parsing without platform ports.

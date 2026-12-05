@@ -6,7 +6,8 @@ public struct NativeCoreHost: CoreRuntimeBridge.HostServices {
     private let http: HostHttpAdapter
     private let sockets: HostWebSocketAdapter
     private let secure: HostSecureStorageAdapter
-    private let sql: HostSqlAdapter
+    let sessionStorage: any CoreSecureStorage
+    let sql: HostSqlAdapter
     private let lyrics: any HostLyricsService
     private let fileSystem: HostFileSystemAdapter?
     let audioPlayer: any HostAudioPlayerService
@@ -42,6 +43,7 @@ public struct NativeCoreHost: CoreRuntimeBridge.HostServices {
         }
         http = HostHttpAdapter(network: network)
         sockets = HostWebSocketAdapter()
+        sessionStorage = secureStorage
         secure = HostSecureStorageAdapter(storage: secureStorage)
         sql = HostSqlAdapter(writer: writer)
         self.lyrics = lyrics
@@ -60,8 +62,6 @@ public struct NativeCoreHost: CoreRuntimeBridge.HostServices {
         return host
     }
 
-    // The screens still use native library storage. The opt-in core runtime
-    // owns a different database and its own account record.
     public static func production(
         lyrics: any HostLyricsService, audioBackend: (any CoreAudioPlayerBackend)? = nil
     ) throws -> NativeCoreHost {

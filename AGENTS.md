@@ -68,6 +68,7 @@ pnpm exec tsc -p tsconfig.node.json --noEmit
 pnpm exec vitest run packages/core/src packages/rpc-codegen/src/codegen.test.ts
 (cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|PlatformBoundaryTests') # macOS host with real QuickJS and loopback downloads
 (cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|LyricsStoreTests|PlatformBoundaryTests') # Apple lyrics cutover on macOS
+(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|SessionStoreTests|HomeStoreTests|LibraryRepositoryTests|LibrarySyncStoreTests|AppModelTests|PlatformBoundaryTests')
 # Physical iOS unified core tests. The separate test host signs the XCTest bundles.
 bash scripts/prepare-ios-device-tests.sh
 xcodebuild test -project ios/AonsokuCoreDeviceTests.xcodeproj -scheme AonsokuCoreDeviceTests \
@@ -221,8 +222,9 @@ lyrics storage.
 
 AonsokuKit and Android `:core` expose `CoreRuntimeBridge` factories through
 `AppServices`. Apple creates one process-scoped bridge lazily through
-`AppServices.shared` for the live lyrics store. Custom services can opt in
-with a factory. `shutdownCoreBridge()` drains and releases the runtime.
+`AppServices.shared` for session, library, Home, metadata sync, and lyrics.
+Custom services opt in with a factory. `shutdownCoreBridge()` drains and
+releases the runtime.
 The production Apple host provides NetworkService HTTP,
 URLSession downloads and WebSockets, Keychain, and GRDB. Android provides
 OkHttp, Android Keystore and SupportSQLite, and can attach to a caller-owned
@@ -353,12 +355,21 @@ opening a preexisting database must restore its account owner into Session
 before admission. The Phase 2 contract exposes Library and Sync on channel 0
 alongside Session and Subsonic. SessionScope interrupts pending calls before
 account erasure, which clears the unified library and the owner's Home snapshot
-before invoking the host's existing erase adapter. Metadata sync stages persist
-tier checkpoints and report progress through a cancellable stream. Home scopes
+before invoking the host's existing erase adapter. Apple restores the native
+library owner and its Keychain signing secret into the core before the first
+account admission. When upgrading from native library storage, the Apple host
+stages GRDB metadata and the Home snapshot in the core database. The core's
+migration imports them and the same transaction drops the staged tables.
+`AppModel` mirrors admitted credentials and pending switches for native services
+and erases native account data before confirming a core erase. Sign-out closes
+the core scope and drains the bridge. Metadata sync stages persist tier
+checkpoints and report progress through a cancellable stream. Home scopes
 `home.snapshot.v1` to the primary address and username. Only a local carousel
 selection or a server fallback for an empty local library starts its 24-hour
-timer. Section refreshes preserve that timer. Native screens continue to use
-their existing adapters until they mount this contract.
+timer. Section refreshes preserve that timer. The Apple repository and Home
+store use Library and Subsonic RPCs. Home also restores its account-scoped
+native snapshot synchronously.
+Android screens continue to use their Room-backed adapters.
 
 The Phase 2 coordination domain in `packages/core/src/coordination` adds
 Coordination RPCs on channel 0. It keeps device credentials in secure storage
@@ -1866,12 +1877,11 @@ Metadata/library sync is runtime-specific:
   Worker/IndexedDB sync path.
 - **Android (native)**: the Compose app drives `LibraryService` (Room +
   `SyncEngine`) directly; no TypeScript is involved.
-- **Native iOS**: `AonsokuKit.LibraryService` owns GRDB-backed queries and
-  `SyncEngine`/`SyncScheduler`; `LibrarySyncStore` exposes sync state to
-  SwiftUI and is the sole foreground scheduling owner, so `AppModel` disables
-  `SyncScheduler`'s raw foreground timer while preserving its system
-  background-refresh handling. It does not use the TypeScript adapter or
-  IndexedDB.
+- **Native iOS and macOS**: `LibrarySyncStore` schedules foreground metadata
+  sync and consumes the unified core's `Sync.run` stream over QuickJS.
+  Apple cover art downloads use the existing native cache and concurrency
+  settings. `AppModel` disables the legacy scheduler's foreground timer.
+  The native scheduler continues to handle iOS system background refresh.
 
 ### Data Flow
 

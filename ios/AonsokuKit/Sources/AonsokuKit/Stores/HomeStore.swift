@@ -1,3 +1,4 @@
+import AonsokuCoreGenerated
 import Foundation
 import Perception
 
@@ -12,6 +13,7 @@ public final class HomeStore {
 
     @PerceptionIgnored public let repository: LibraryRepository
     @PerceptionIgnored private var loadTask: Task<Void, Never>?
+    @PerceptionIgnored private let coreLibrary: (@Sendable () async throws -> LibraryClient)?
     @PerceptionIgnored private let preferences: PreferencesService?
     @PerceptionIgnored private var accountKey: String?
     static let cacheKey = "home.snapshot.v1"
@@ -27,12 +29,16 @@ public final class HomeStore {
 
     public init(
         repository: LibraryRepository, preferences: PreferencesService? = nil,
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        coreLibrary: (@Sendable () async throws -> LibraryClient)? = nil
     ) {
         self.repository = repository
         self.preferences = preferences
         self.now = now
+        self.coreLibrary = coreLibrary
     }
+
+    func isScoped(to accountKey: String) -> Bool { self.accountKey == accountKey }
 
     /// Restore the account's last Home results before its first frame.
     public func restoreCached(accountKey: String) {
@@ -101,10 +107,18 @@ public final class HomeStore {
     /// minutes while visible and online.
     public func refreshRecentlyPlayed() async {
         let generation = generation
-        guard let albums = try? await repository.homeAlbums(
-            .recentlyPlayed,
-            size: HomeSection.size, fallbackToLocal: sections[.recentlyPlayed] == nil
-        ), generation == self.generation else { return }
+        let albums: [Album]?
+        if let coreLibrary {
+            albums = try? await coreLibrary().refreshHomeSection(.init(
+                offline: !repository.connectivity.isOnline, section: .recentlyPlayed
+            )).map(\.mediaValue)
+        } else {
+            albums = try? await repository.homeAlbums(
+                .recentlyPlayed,
+                size: HomeSection.size, fallbackToLocal: sections[.recentlyPlayed] == nil
+            )
+        }
+        guard let albums, generation == self.generation, !Task.isCancelled else { return }
         sections[.recentlyPlayed] = albums
         persist()
     }
@@ -151,6 +165,10 @@ public final class HomeStore {
     }
 
     private func performRefresh(generation: UInt64, refreshRandom: Bool) async {
+        if let coreLibrary {
+            await refreshCore(coreLibrary, generation: generation, manual: refreshRandom)
+            return
+        }
         let hadContent = !isEmpty
         phase = .loading
         var successes = 0
@@ -208,6 +226,71 @@ public final class HomeStore {
         } else {
             phase = .loaded
         }
+    }
+
+    private func refreshCore(
+        _ getClient: @Sendable () async throws -> LibraryClient, generation: UInt64, manual: Bool
+    ) async {
+        let hadContent = !isEmpty
+        phase = .loading
+        let offline = !repository.connectivity.isOnline
+        var firstError: String?
+        var successes = 0
+        do {
+            let client = try await getClient()
+            do {
+                let snapshot = try await coreRequest {
+                    try await client.getHome(.init(manual: manual, offline: offline))
+                }
+                guard generation == self.generation, !Task.isCancelled else { return }
+                if !snapshot.carousel.isEmpty,
+                   manual || !hasCarousel || isExpired(carouselUpdatedAt) {
+                    carousel = snapshot.carousel.map(\.mediaValue)
+                    hasCarousel = true
+                    carouselUpdatedAt = snapshot.carouselUpdatedAt.map { Date(timeIntervalSince1970: Double($0) / 1_000) }
+                }
+                for section in HomeSection.allCases where sections[section] == nil {
+                    sections[section] = snapshot.sections[section.rawValue]?.map(\.mediaValue)
+                }
+                if !isEmpty || offline { successes += 1 }
+            } catch {
+                firstError = error.localizedDescription
+            }
+            let sectionsToRefresh = HomeSection.allCases.filter { !offline || sections[$0] == nil }
+            await withTaskGroup(of: HomeRefreshResult.self) { group in
+                for section in sectionsToRefresh {
+                    guard let rpcSection = LibraryRefreshHomeSectionPayloadSection(rawValue: section.rawValue) else { continue }
+                    group.addTask {
+                        do {
+                            let albums = try await coreRequest {
+                                try await client.refreshHomeSection(.init(offline: offline, section: rpcSection))
+                            }
+                            return .section(section, albums.map(\.mediaValue))
+                        } catch {
+                            return .failure(error.localizedDescription)
+                        }
+                    }
+                }
+                for await result in group {
+                    guard generation == self.generation, !Task.isCancelled else { continue }
+                    switch result {
+                    case let .section(section, albums):
+                        sections[section] = albums
+                        successes += 1
+                    case let .failure(message):
+                        if firstError == nil { firstError = message }
+                    case .carousel:
+                        break
+                    }
+                }
+            }
+        } catch {
+            firstError = error.localizedDescription
+        }
+        guard generation == self.generation, !Task.isCancelled else { return }
+        persist()
+        hasLoaded = true
+        phase = successes > 0 || hadContent ? .loaded : .failed(firstError ?? "Unable to load Home")
     }
 }
 
