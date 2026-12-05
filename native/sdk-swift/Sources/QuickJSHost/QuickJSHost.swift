@@ -54,15 +54,17 @@ public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
             }
         }
 
-        func async(_ work: @escaping () -> Void) {
+        @discardableResult
+        func async(_ work: @escaping () -> Void) -> Bool {
             condition.lock()
             guard !stopped else {
                 condition.unlock()
-                return
+                return false
             }
             jobs.append(work)
             condition.signal()
             condition.unlock()
+            return true
         }
 
         func sync<T>(_ work: @escaping () throws -> T) throws -> T {
@@ -71,10 +73,10 @@ public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
             }
             let semaphore = DispatchSemaphore(value: 0)
             var result: Result<T, Error>!
-            async {
+            guard async({
                 result = Result { try work() }
                 semaphore.signal()
-            }
+            }) else { throw QuickJSHostError("QuickJS transport closed") }
             semaphore.wait()
             return try result.get()
         }
@@ -85,11 +87,10 @@ public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
                 return
             }
             let semaphore = DispatchSemaphore(value: 0)
-            async {
+            if async({
                 work()
                 semaphore.signal()
-            }
-            semaphore.wait()
+            }) { semaphore.wait() }
         }
 
         func stop() {
@@ -163,6 +164,7 @@ public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
             throw QuickJSHostError("Cannot evaluate a module from a QuickJS callback")
         }
         try worker.sync { [self] in
+            guard let runtime else { throw QuickJSHostError("QuickJS transport closed") }
             JS_UpdateStackTop(runtime)
             let result = source.utf8CString.withUnsafeBufferPointer {
                 JS_Eval(context, $0.baseAddress, $0.count - 1, filename, Int32(JS_EVAL_TYPE_MODULE))
@@ -173,6 +175,7 @@ public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
 
     public func runGC() {
         worker.async { [self] in
+            guard let runtime else { return }
             JS_UpdateStackTop(runtime)
             JS_RunGC(runtime)
         }
@@ -215,6 +218,23 @@ public final class QuickJSHost: RpcFrameTransport, @unchecked Sendable {
     }
 
     public func invalidate() { failTransport(QuickJSHostError("QuickJS transport closed")) }
+
+    /// Releases the engine on its worker after callers finish using the transport.
+    public func shutdown() async {
+        invalidate()
+        await withCheckedContinuation { continuation in
+            let scheduled = worker.async { [self] in
+                Self.tearDown(runtime: runtime, context: context, timers: timers, pendingModules: pendingModules)
+                runtime = nil
+                context = nil
+                timers.removeAll()
+                pendingModules.removeAll()
+                worker.stop()
+                continuation.resume()
+            }
+            if !scheduled { continuation.resume() }
+        }
+    }
 
     private func failTransport(_ error: QuickJSHostError) {
         let handlers: [@Sendable (any Error) -> Void] = subscriberLock.withLock {

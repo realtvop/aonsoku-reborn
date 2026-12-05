@@ -35,6 +35,8 @@ data class HostAudioSource(
 data class HostAudioLoadRequest(
     @SerialName("autoplay")
     val autoplay: kotlin.Boolean,
+    @SerialName("loadGeneration")
+    val loadGeneration: kotlin.Long,
     @SerialName("source")
     val source: github.realtvop.aonsoku.sdk.generated.HostAudioSource,
     @SerialName("startTimeSec")
@@ -99,6 +101,8 @@ sealed interface HostAudioPlayerEvent {
     data class StateChanged(
         @SerialName("durationSec")
         val durationSec: kotlin.Double?,
+        @SerialName("loadGeneration")
+        val loadGeneration: kotlin.Long,
         @SerialName("status")
         val status: github.realtvop.aonsoku.sdk.generated.HostAudioPlaybackStatus,
     ) : HostAudioPlayerEvent
@@ -107,6 +111,8 @@ sealed interface HostAudioPlayerEvent {
     data class ClockAnchor(
         @SerialName("anchor")
         val anchor: github.realtvop.aonsoku.sdk.generated.HostPlaybackClockAnchor,
+        @SerialName("loadGeneration")
+        val loadGeneration: kotlin.Long,
     ) : HostAudioPlayerEvent
     @Serializable
     @SerialName("buffering")
@@ -115,19 +121,32 @@ sealed interface HostAudioPlayerEvent {
         val bufferedSec: kotlin.Double?,
         @SerialName("isBuffering")
         val isBuffering: kotlin.Boolean,
+        @SerialName("loadGeneration")
+        val loadGeneration: kotlin.Long,
     ) : HostAudioPlayerEvent
     @Serializable
     @SerialName("ended")
-    data object Ended : HostAudioPlayerEvent
+    data class Ended(
+        @SerialName("loadGeneration")
+        val loadGeneration: kotlin.Long,
+    ) : HostAudioPlayerEvent
     @Serializable
     @SerialName("error")
     data class Error(
         @SerialName("kind")
         val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
-        @SerialName("message")
-        val message: kotlin.String,
+        @SerialName("loadGeneration")
+        val loadGeneration: kotlin.Long,
     ) : HostAudioPlayerEvent
 }
+
+@Serializable
+data class HostAudioPreloadRequest(
+    @SerialName("loadGeneration")
+    val loadGeneration: kotlin.Long,
+    @SerialName("source")
+    val source: github.realtvop.aonsoku.sdk.generated.HostAudioSource?,
+)
 
 @Serializable
 data class HostAudioSeekRequest(
@@ -149,6 +168,8 @@ sealed interface HostDownloadEvent {
     @Serializable
     @SerialName("completed")
     data class Completed(
+        @SerialName("mimeType")
+        val mimeType: kotlin.String?,
         @SerialName("path")
         val path: kotlin.String,
     ) : HostDownloadEvent
@@ -228,6 +249,8 @@ enum class HostInterruptionPhase {
     Began,
     @SerialName("ended")
     Ended,
+    @SerialName("lost")
+    Lost,
 }
 
 @Serializable
@@ -444,6 +467,23 @@ data class SqlStatement(
     @SerialName("sql")
     val sql: kotlin.String,
 )
+
+@Serializable
+data class HostCancelDownloadPayload(
+    @SerialName("destPath")
+    val destPath: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface HostCancelDownloadError {
+    @Serializable
+    @SerialName("HostError")
+    data class HostError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.HostErrorKind,
+    ) : HostCancelDownloadError
+}
 
 @Serializable
 @JsonClassDiscriminator("_tag")
@@ -992,6 +1032,18 @@ sealed interface HostSystemMediaPublishNowPlayingError {
     ) : HostSystemMediaPublishNowPlayingError
 }
 
+
+@Serializable(with = HostCancelDownloadErrorException.Serializer::class)
+class HostCancelDownloadErrorException(val error: HostCancelDownloadError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<HostCancelDownloadErrorException> {
+        private val delegate = HostCancelDownloadError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: HostCancelDownloadErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): HostCancelDownloadErrorException =
+            HostCancelDownloadErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
 
 @Serializable(with = HostDownloadToFileErrorException.Serializer::class)
 class HostDownloadToFileErrorException(val error: HostDownloadToFileError) : RuntimeException(error.toString()) {

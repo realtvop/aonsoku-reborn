@@ -1,5 +1,6 @@
 import AonsokuCoreGenerated
 @testable import AonsokuKit
+import AVFoundation
 import Foundation
 import GRDB
 import Network
@@ -121,6 +122,96 @@ final class CoreBridgeTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: outside), bytes)
     }
 
+    func testDownloadRejectsSubsonicErrorDocumentsBeforePublishing() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fs = try makeCoreFileSystem(root)
+        let paths = await fs.storagePaths()
+        let path = paths.tempDir + "/track.partial"
+        let http = HostHttpAdapter()
+        for (body, contentType) in [
+            ("<?xml version=\"1.0\"?><subsonic-response status=\"failed\"/>", "text/xml"),
+            (#"{"subsonic-response":{"status":"failed"}}"#, "audio/flac"),
+            ("<html><body>Authentication required</body></html>", "text/html"),
+            ("Authentication required", "application/octet-stream"),
+        ] {
+            let server = try CoreDownloadFixture(body: Data(body.utf8), contentType: contentType)
+            defer { server.stop() }
+            do {
+                try await http.downloadToFile(server.request(path), fileSystem: fs) { _ in }
+                XCTFail("Published an HTTP 200 error body")
+            } catch let error as HostDownloadToFileError {
+                XCTAssertEqual(error, .hostError(kind: .network))
+            }
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: paths.tempDir), [])
+        }
+    }
+
+    func testCancelDownloadAcknowledgesBeforeAnyMoreWrites() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fs = try makeCoreFileSystem(root)
+        let paths = await fs.storagePaths()
+        let path = paths.tempDir + "/track.partial"
+        let gate = CoreDownloadGate()
+        let server = try CoreDownloadFixture(body: Data([0, 1, 255]), gate: gate)
+        defer { server.stop() }
+        let http = HostHttpAdapter()
+        let transfer = Task { try await http.downloadToFile(server.request(path), fileSystem: fs) { _ in } }
+        _ = try await pollCore { gate.hasRequest ? true : nil }
+        try await http.cancelDownload(.init(destPath: path), fileSystem: fs)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: paths.tempDir), [])
+        gate.release()
+        do {
+            try await transfer.value
+            XCTFail("The cancelled download completed")
+        } catch let error as HostDownloadToFileError {
+            XCTAssertEqual(error, .hostError(kind: .cancelled))
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: paths.tempDir), [])
+    }
+
+    func testDownloadRejectsDirectoryReplacedDuringTransfer() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fs = try makeCoreFileSystem(root)
+        let paths = await fs.storagePaths()
+        let original = paths.tempDir + "/nested"
+        let retained = paths.tempDir + "/renamed"
+        let outside = root.appendingPathComponent("outside")
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        let gate = CoreDownloadGate()
+        let server = try CoreDownloadFixture(body: Data([0, 1, 255]), gate: gate)
+        defer { server.stop() }
+        let http = HostHttpAdapter()
+        let transfer = Task {
+            try await http.downloadToFile(server.request(original + "/track.partial"), fileSystem: fs) { _ in }
+        }
+        _ = try await pollCore { gate.hasRequest ? true : nil }
+        try FileManager.default.moveItem(atPath: original, toPath: retained)
+        try FileManager.default.createSymbolicLink(atPath: original, withDestinationPath: outside.path)
+        gate.release()
+        do {
+            try await transfer.value
+            XCTFail("Published after the original destination directory was replaced")
+        } catch let error as HostDownloadToFileError {
+            XCTAssertEqual(error, .hostError(kind: .other))
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: retained), [])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: outside.path), [])
+    }
+
+    @MainActor
+    func testCoreRemoteItemRetainsTailscaleResourceLoader() throws {
+        let player = PlatformCoreAudioPlayer(requiresTailscale: { _ in true })
+        let source = HostAudioSource(headers: [:], mimeType: nil, songId: "fixture", urlOrPath: "https://music.example.test/rest/stream.view?id=fixture")
+        let item = try player.makeItem(source)
+        let asset = try XCTUnwrap(item.asset as? AVURLAsset)
+        XCTAssertEqual(asset.url.scheme, StreamingResourceLoader.scheme)
+        XCTAssertEqual(StreamingResourceLoader.originalURL(from: asset.url)?.absoluteString, source.urlOrPath)
+        XCTAssertTrue(asset.resourceLoader.delegate is StreamingResourceLoader)
+    }
+
     @MainActor
     func testPhase3OfflineAndPlaybackRoundTripThroughPackagedQuickJS() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -196,6 +287,19 @@ final class CoreBridgeTests: XCTestCase {
         XCTAssertEqual(playing.sourceMode, .localFile)
         XCTAssertEqual(playing.clockAnchor?.baseTimeSec, 2.5)
         XCTAssertEqual(playing.clockAnchor?.anchorMonotonicMs, "2000")
+        let generation = try XCTUnwrap(loaded?.loadGeneration)
+        await player.emit(.ended(loadGeneration: generation - 1))
+        await player.emit(.error(kind: .network, loadGeneration: generation - 1))
+        await player.emit(.clockAnchor(anchor: .init(
+            anchorMonotonicMs: "3000", baseTimeSec: 3, isPlaying: true, outputLatencyMs: 0, rate: 1
+        ), loadGeneration: generation))
+        let afterStaleEvents = try await pollCore {
+            let state = try await client.playback.getState()
+            return state.clockAnchor?.anchorMonotonicMs == "3000" ? state : nil
+        }
+        XCTAssertEqual(afterStaleEvents.status, .playing)
+        XCTAssertEqual(afterStaleEvents.currentSong?.id, songID)
+
         XCTAssertEqual(systemMedia.info?.title, song.title)
         XCTAssertEqual(systemMedia.state, .playing)
         XCTAssertEqual(systemMedia.handler?(.pause), .success)
@@ -218,9 +322,21 @@ final class CoreBridgeTests: XCTestCase {
         } catch let error as OfflineGetCachedSongError {
             XCTAssertEqual(error, .offlineError(kind: .storage))
         }
-        try await client.session.signOut()
-        _ = try await pollCore { systemMedia.handler == nil ? true : nil }
+        try await bridge.shutdown()
+        XCTAssertNil(systemMedia.handler)
         XCTAssertNil(systemMedia.info)
+        let stops = await player.stops
+        XCTAssertGreaterThan(stops, 0)
+        let saved = try await host.sqlQuery(.init(params: [], sql: "SELECT recordJson FROM playback_persisted_state"))
+        XCTAssertEqual(saved.rows.count, 1)
+        let session = try await host.secureGet(.init(key: "session.state.v1"))
+        XCTAssertNotNil(session)
+        try await bridge.shutdown()
+        let reopened = try CoreRuntimeBridge(host: host)
+        guard case .signedIn = try await reopened.client.session.getState() else {
+            return XCTFail("Shutdown did not preserve the sign-in record")
+        }
+        try await reopened.shutdown()
         XCTAssertEqual(try Data(contentsOf: outside), bytes)
     }
 
@@ -390,6 +506,7 @@ private actor TestCoreHost: CoreRuntimeBridge.HostServices {
     private(set) var requests: [HostHttpRequest] = []
     private(set) var writes: [HostLyricsSaveCachedTextPayload] = []
 
+    func cancelDownload(_ payload: HostCancelDownloadPayload) async throws { throw HostCancelDownloadError.hostError(kind: .other) }
     func downloadToFile(_ payload: HostDownloadRequest, emit: @escaping @Sendable ([HostDownloadEvent]) async throws -> Void) async throws { throw HostDownloadToFileError.hostError(kind: .other) }
     func secureDelete(_ payload: HostSecureDeletePayload) async throws { throw HostSecureDeleteError.hostError(kind: .other) }
     private var secureReadFailure = false
@@ -459,26 +576,28 @@ private actor RecordingCorePlayer: CoreAudioPlayerBackend {
     private(set) var loaded: HostAudioLoadRequest?
     private(set) var gain = 1.0
     private(set) var pauses = 0
+    private(set) var stops = 0
 
     func load(_ request: HostAudioLoadRequest) {
         loaded = request
-        stream?.yield(.stateChanged(durationSec: 50, status: request.autoplay ? .playing : .paused))
+        stream?.yield(.stateChanged(durationSec: 50, loadGeneration: request.loadGeneration, status: request.autoplay ? .playing : .paused))
         stream?.yield(.clockAnchor(anchor: .init(
             anchorMonotonicMs: "2000", baseTimeSec: 2.5, isPlaying: request.autoplay,
             outputLatencyMs: 10, rate: request.autoplay ? 1 : 0
-        )))
+        ), loadGeneration: request.loadGeneration))
     }
 
-    func preloadNext(_ source: HostAudioSource) {}
+    func preloadNext(_ request: HostAudioPreloadRequest) {}
     func play() {}
 
     func pause() {
         pauses += 1
-        stream?.yield(.stateChanged(durationSec: 50, status: .paused))
+        if let loaded { emit(.stateChanged(durationSec: 50, loadGeneration: loaded.loadGeneration, status: .paused)) }
     }
 
     func seek(_ request: HostAudioSeekRequest) {}
-    func stop() {}
+    func stop() { stops += 1 }
+    func emit(_ event: HostAudioPlayerEvent) { stream?.yield(event) }
     func setGain(_ request: HostAudioGainRequest) { gain = request.linearGain }
 
     func events() -> AsyncThrowingStream<HostAudioPlayerEvent, Error> {
@@ -508,11 +627,30 @@ private final class RecordingCoreMedia: SystemMediaSession, @unchecked Sendable 
     func setLikeActive(_ active: Bool) {}
 }
 
-private final class CoreDownloadFixture {
+private final class CoreDownloadGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var action: (@Sendable () -> Void)?
+    var hasRequest: Bool { lock.withLock { action != nil } }
+
+    func hold(_ response: @escaping @Sendable () -> Void) {
+        lock.withLock { action = response }
+    }
+
+    func release() {
+        let send = lock.withLock {
+            let send = action
+            action = nil
+            return send
+        }
+        send?()
+    }
+}
+
+private final class CoreDownloadFixture: Sendable {
     private let listener: NWListener
     let url: String
 
-    init(body: Data) throws {
+    init(body: Data, contentType: String = "audio/flac", gate: CoreDownloadGate? = nil) throws {
         let queue = DispatchQueue(label: "aonsoku.tests.core-download")
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
@@ -529,9 +667,12 @@ private final class CoreDownloadFixture {
                     connection.cancel()
                     return
                 }
-                var response = Data("HTTP/1.1 200 OK\r\nContent-Type: audio/flac\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n".utf8)
-                response.append(body)
-                connection.send(content: response, completion: .contentProcessed { _ in connection.cancel() })
+                let send: @Sendable () -> Void = {
+                    var response = Data("HTTP/1.1 200 OK\r\nContent-Type: \(contentType)\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n".utf8)
+                    response.append(body)
+                    connection.send(content: response, completion: .contentProcessed { _ in connection.cancel() })
+                }
+                if let gate { gate.hold(send) } else { send() }
             }
         }
         listener.start(queue: queue)
@@ -540,6 +681,13 @@ private final class CoreDownloadFixture {
             throw URLError(.cannotConnectToHost)
         }
         url = "http://127.0.0.1:\(port.rawValue)"
+    }
+
+    func request(_ path: String) -> HostDownloadRequest {
+        .init(destPath: path, request: .init(
+            body: nil, headers: [:], idempotent: true, method: "GET", timeoutMs: 10_000,
+            url: url + "/rest/stream.view?id=fixture"
+        ))
     }
 
     func stop() { listener.cancel() }

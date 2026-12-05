@@ -243,7 +243,12 @@ The opt-in native bridges mount `HostFileSystem`, `HostAudioPlayer`,
 destinations stay inside canonical core-owned roots. Both hosts validate
 canonical Int64 strings for file sizes, timestamps, free space, and playback
 clock anchors. Apple uses an AVPlayer executor, SystemMedia, and application,
-power, network and audio-session observations. Android uses ExoPlayer,
+power, network and audio-session observations. Apple pins the filesystem roots
+and publishes validated downloads relative to open directory descriptors.
+Its AVPlayer uses the shared Tailscale resource loader for routed streams.
+The core and legacy player share one Now Playing command coordinator.
+Callers await the Apple bridge's shutdown to finish account finalizers and
+drain native RPC handlers before disposing of QuickJS. Android uses ExoPlayer,
 MediaSession, and application, connectivity, audio route and focus callbacks.
 Callers can inject a player backend. RPC cancellation releases the event and
 command subscriptions. Existing SwiftUI and Compose entry points use their

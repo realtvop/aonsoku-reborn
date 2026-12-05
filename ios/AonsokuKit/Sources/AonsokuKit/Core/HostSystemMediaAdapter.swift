@@ -3,10 +3,11 @@ import AonsokuCoreGenerated
 @MainActor
 public final class HostSystemMediaAdapter: HostSystemMediaService {
     private lazy var system = makeSession()
+    private var hasPublished = false
     private let makeSession: @MainActor @Sendable () -> any SystemMediaSession
 
     public nonisolated init() {
-        makeSession = { PlatformSystemMedia.makeSession() }
+        makeSession = { PlatformSystemMedia.makeSession(isCore: true) }
     }
 
     init(session: any SystemMediaSession) {
@@ -14,6 +15,7 @@ public final class HostSystemMediaAdapter: HostSystemMediaService {
     }
 
     public func publishNowPlaying(_ payload: HostNowPlayingInfo) {
+        hasPublished = true
         system.publish(
             .init(
                 title: payload.title, artist: payload.artist, album: payload.album,
@@ -29,8 +31,12 @@ public final class HostSystemMediaAdapter: HostSystemMediaService {
     }
 
     public func clear() {
+        guard hasPublished else { return }
+        hasPublished = false
         system.publish(nil, state: .stopped)
     }
+
+    func shutdown() { clear() }
 
     public func commands(
         emit: @escaping @Sendable ([HostSystemMediaCommand]) async throws -> Void

@@ -147,6 +147,124 @@ data class CachedSongFile(
 )
 
 @Serializable
+enum class PlaybackSnapshotMediaKind {
+    @SerialName("song")
+    Song,
+}
+
+@Serializable
+enum class PlaybackSnapshotRepeat {
+    @SerialName("all")
+    All,
+    @SerialName("off")
+    Off,
+    @SerialName("one")
+    One,
+}
+
+@Serializable
+data class PlaybackSnapshot(
+    @SerialName("accumulatedPlaySeconds")
+    val accumulatedPlaySeconds: kotlin.Double,
+    @SerialName("contextIndex")
+    val contextIndex: kotlin.Long?,
+    @SerialName("contextQueue")
+    val contextQueue: kotlin.collections.List<kotlin.String>,
+    @SerialName("durationSeconds")
+    val durationSeconds: kotlin.Double,
+    @SerialName("generation")
+    val generation: kotlin.Long? = null,
+    @SerialName("historyWritten")
+    val historyWritten: kotlin.Boolean,
+    @SerialName("inUserQueue")
+    val inUserQueue: kotlin.Boolean,
+    @SerialName("isPlaying")
+    val isPlaying: kotlin.Boolean,
+    @SerialName("logicalPlaybackSessionId")
+    val logicalPlaybackSessionId: kotlin.String,
+    @SerialName("mediaKind")
+    val mediaKind: github.realtvop.aonsoku.sdk.generated.PlaybackSnapshotMediaKind,
+    @SerialName("nowPlayingSent")
+    val nowPlayingSent: kotlin.Boolean,
+    @SerialName("progressSeconds")
+    val progressSeconds: kotlin.Double,
+    @SerialName("repeat")
+    val rpcRepeat: github.realtvop.aonsoku.sdk.generated.PlaybackSnapshotRepeat,
+    @SerialName("restorePrevious")
+    val restorePrevious: kotlin.collections.List<kotlin.String>,
+    @SerialName("sampledAt")
+    val sampledAt: kotlin.Double,
+    @SerialName("scrobbleSent")
+    val scrobbleSent: kotlin.Boolean,
+    @SerialName("sessionId")
+    val sessionId: kotlin.String,
+    @SerialName("shuffle")
+    val shuffle: kotlin.Boolean,
+    @SerialName("songId")
+    val songId: kotlin.String,
+    @SerialName("sourceId")
+    val sourceId: kotlin.String?,
+    @SerialName("sourceName")
+    val sourceName: kotlin.String?,
+    @SerialName("userQueue")
+    val userQueue: kotlin.collections.List<kotlin.String>,
+    @SerialName("volume")
+    val volume: kotlin.Double?,
+)
+
+@Serializable
+data class QueueSongReplayGain(
+    @SerialName("albumGain")
+    val albumGain: kotlin.Double? = null,
+    @SerialName("albumPeak")
+    val albumPeak: kotlin.Double? = null,
+    @SerialName("trackGain")
+    val trackGain: kotlin.Double? = null,
+    @SerialName("trackPeak")
+    val trackPeak: kotlin.Double? = null,
+)
+
+@Serializable
+data class QueueSong(
+    @SerialName("album")
+    val album: kotlin.String,
+    @SerialName("albumId")
+    val albumId: kotlin.String? = null,
+    @SerialName("artist")
+    val artist: kotlin.String,
+    @SerialName("artistId")
+    val artistId: kotlin.String? = null,
+    @SerialName("cachedFileUri")
+    val cachedFileUri: kotlin.String? = null,
+    @SerialName("coverArtId")
+    val coverArtId: kotlin.String? = null,
+    @SerialName("duration")
+    val duration: kotlin.Double,
+    @SerialName("extraJson")
+    val extraJson: kotlin.String? = null,
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("replayGain")
+    val replayGain: github.realtvop.aonsoku.sdk.generated.QueueSongReplayGain? = null,
+    @SerialName("streamUrl")
+    val streamUrl: kotlin.String,
+    @SerialName("title")
+    val title: kotlin.String,
+)
+
+@Serializable
+data class CommittedHandoffInput(
+    @SerialName("autoplay")
+    val autoplay: kotlin.Boolean,
+    @SerialName("generation")
+    val generation: kotlin.Long,
+    @SerialName("snapshot")
+    val snapshot: github.realtvop.aonsoku.sdk.generated.PlaybackSnapshot,
+    @SerialName("songs")
+    val songs: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.QueueSong>,
+)
+
+@Serializable
 data class CoordinationConnectInput(
     @SerialName("capabilities")
     val capabilities: kotlin.Long? = null,
@@ -185,16 +303,6 @@ data class CoordinationDevice(
     @SerialName("revokedAt")
     val revokedAt: kotlin.String?,
 )
-
-@Serializable
-enum class RemoteCommandSetRepeatMode {
-    @SerialName("all")
-    All,
-    @SerialName("off")
-    Off,
-    @SerialName("one")
-    One,
-}
 
 @Serializable
 @JsonClassDiscriminator("_tag")
@@ -236,7 +344,7 @@ sealed interface RemoteCommand {
     @SerialName("setRepeat")
     data class SetRepeat(
         @SerialName("mode")
-        val mode: github.realtvop.aonsoku.sdk.generated.RemoteCommandSetRepeatMode,
+        val mode: github.realtvop.aonsoku.sdk.generated.PlaybackSnapshotRepeat,
     ) : RemoteCommand
     @Serializable
     @SerialName("toggleLike")
@@ -313,60 +421,6 @@ enum class CoordinationEventHandoffPreparedRole {
     @SerialName("target")
     Target,
 }
-
-@Serializable
-enum class PlaybackSnapshotMediaKind {
-    @SerialName("song")
-    Song,
-}
-
-@Serializable
-data class PlaybackSnapshot(
-    @SerialName("accumulatedPlaySeconds")
-    val accumulatedPlaySeconds: kotlin.Double,
-    @SerialName("contextIndex")
-    val contextIndex: kotlin.Long?,
-    @SerialName("contextQueue")
-    val contextQueue: kotlin.collections.List<kotlin.String>,
-    @SerialName("durationSeconds")
-    val durationSeconds: kotlin.Double,
-    @SerialName("historyWritten")
-    val historyWritten: kotlin.Boolean,
-    @SerialName("inUserQueue")
-    val inUserQueue: kotlin.Boolean,
-    @SerialName("isPlaying")
-    val isPlaying: kotlin.Boolean,
-    @SerialName("logicalPlaybackSessionId")
-    val logicalPlaybackSessionId: kotlin.String,
-    @SerialName("mediaKind")
-    val mediaKind: github.realtvop.aonsoku.sdk.generated.PlaybackSnapshotMediaKind,
-    @SerialName("nowPlayingSent")
-    val nowPlayingSent: kotlin.Boolean,
-    @SerialName("progressSeconds")
-    val progressSeconds: kotlin.Double,
-    @SerialName("repeat")
-    val rpcRepeat: github.realtvop.aonsoku.sdk.generated.RemoteCommandSetRepeatMode,
-    @SerialName("restorePrevious")
-    val restorePrevious: kotlin.collections.List<kotlin.String>,
-    @SerialName("sampledAt")
-    val sampledAt: kotlin.Double,
-    @SerialName("scrobbleSent")
-    val scrobbleSent: kotlin.Boolean,
-    @SerialName("sessionId")
-    val sessionId: kotlin.String,
-    @SerialName("shuffle")
-    val shuffle: kotlin.Boolean,
-    @SerialName("songId")
-    val songId: kotlin.String,
-    @SerialName("sourceId")
-    val sourceId: kotlin.String?,
-    @SerialName("sourceName")
-    val sourceName: kotlin.String?,
-    @SerialName("userQueue")
-    val userQueue: kotlin.collections.List<kotlin.String>,
-    @SerialName("volume")
-    val volume: kotlin.Double?,
-)
 
 @Serializable
 enum class CoordinationEventHandoffFailedCode {
@@ -462,6 +516,8 @@ sealed interface CoordinationEvent {
     @Serializable
     @SerialName("handoffCommitted")
     data class HandoffCommitted(
+        @SerialName("autoplay")
+        val autoplay: kotlin.Boolean,
         @SerialName("newGeneration")
         val newGeneration: kotlin.Long,
         @SerialName("snapshot")
@@ -1071,46 +1127,6 @@ data class PlaybackStateClockAnchor(
     val outputLatencyMs: kotlin.Double,
     @SerialName("rate")
     val rate: kotlin.Double,
-)
-
-@Serializable
-data class QueueSongReplayGain(
-    @SerialName("albumGain")
-    val albumGain: kotlin.Double? = null,
-    @SerialName("albumPeak")
-    val albumPeak: kotlin.Double? = null,
-    @SerialName("trackGain")
-    val trackGain: kotlin.Double? = null,
-    @SerialName("trackPeak")
-    val trackPeak: kotlin.Double? = null,
-)
-
-@Serializable
-data class QueueSong(
-    @SerialName("album")
-    val album: kotlin.String,
-    @SerialName("albumId")
-    val albumId: kotlin.String? = null,
-    @SerialName("artist")
-    val artist: kotlin.String,
-    @SerialName("artistId")
-    val artistId: kotlin.String? = null,
-    @SerialName("cachedFileUri")
-    val cachedFileUri: kotlin.String? = null,
-    @SerialName("coverArtId")
-    val coverArtId: kotlin.String? = null,
-    @SerialName("duration")
-    val duration: kotlin.Double,
-    @SerialName("extraJson")
-    val extraJson: kotlin.String? = null,
-    @SerialName("id")
-    val id: kotlin.String,
-    @SerialName("replayGain")
-    val replayGain: github.realtvop.aonsoku.sdk.generated.QueueSongReplayGain? = null,
-    @SerialName("streamUrl")
-    val streamUrl: kotlin.String,
-    @SerialName("title")
-    val title: kotlin.String,
 )
 
 @Serializable
@@ -1824,6 +1840,8 @@ sealed interface CoordinationSendCommandError {
 
 @Serializable
 data class CoordinationTargetReadyPayload(
+    @SerialName("autoplay")
+    val autoplay: kotlin.Boolean? = null,
     @SerialName("transactionId")
     val transactionId: kotlin.String,
 )
@@ -2410,7 +2428,20 @@ sealed interface OfflineWatchStateError {
 }
 
 @Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface PlaybackApplyCommittedHandoffSnapshotError {
+    @Serializable
+    @SerialName("PlaybackError")
+    data class PlaybackError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.PlaybackErrorKind,
+    ) : PlaybackApplyCommittedHandoffSnapshotError
+}
+
+@Serializable
 data class PlaybackApplyHandoffSnapshotPayload(
+    @SerialName("prepare")
+    val prepare: kotlin.Boolean? = null,
     @SerialName("snapshot")
     val snapshot: github.realtvop.aonsoku.sdk.generated.PlaybackSnapshot,
     @SerialName("songs")
@@ -3795,6 +3826,18 @@ class OfflineWatchStateErrorException(val error: OfflineWatchStateError) : Runti
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): OfflineWatchStateErrorException =
             OfflineWatchStateErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = PlaybackApplyCommittedHandoffSnapshotErrorException.Serializer::class)
+class PlaybackApplyCommittedHandoffSnapshotErrorException(val error: PlaybackApplyCommittedHandoffSnapshotError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<PlaybackApplyCommittedHandoffSnapshotErrorException> {
+        private val delegate = PlaybackApplyCommittedHandoffSnapshotError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: PlaybackApplyCommittedHandoffSnapshotErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): PlaybackApplyCommittedHandoffSnapshotErrorException =
+            PlaybackApplyCommittedHandoffSnapshotErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 

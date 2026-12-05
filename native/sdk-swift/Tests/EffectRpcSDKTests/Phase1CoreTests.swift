@@ -199,6 +199,7 @@ final class Phase1CoreTests: XCTestCase {
             error: HostLyricsSaveStructuredError.self)
 
         try golden.schema("AccountScope", AccountScope.self)
+        try golden.schema("CommittedHandoffInput", CommittedHandoffInput.self)
         try golden.schema("AlbumListOptions", AlbumListOptions.self)
         try golden.schema("AlbumQuery", AlbumQuery.self)
         try golden.schema("ArtistQuery", ArtistQuery.self)
@@ -265,6 +266,7 @@ final class Phase1CoreTests: XCTestCase {
         try golden.rpc("Library.updatePlaylist", PlaylistUpdate.self, RpcVoid.self, error: LibraryUpdatePlaylistError.self)
         try golden.rpc("Session.getState", RpcVoid.self, SessionState.self, error: SessionGetStateError.self)
         try golden.rpc("Session.resolveAccountSwitch", SessionResolveAccountSwitchPayload.self, SessionState.self, error: SessionResolveAccountSwitchError.self)
+        try golden.rpc("Session.shutdown", RpcVoid.self, RpcVoid.self)
         try golden.rpc("Session.signIn", SignInInput.self, SessionState.self, error: SessionSignInError.self)
         try golden.rpc("Session.signOut", RpcVoid.self, RpcVoid.self, error: SessionSignOutError.self)
         try golden.rpc("Session.updateFallbackUrl", SessionUpdateFallbackUrlPayload.self, SessionState.self, error: SessionUpdateFallbackUrlError.self)
@@ -287,6 +289,7 @@ final class Phase1CoreTests: XCTestCase {
         try golden.schema("SqlQueryResult", SqlQueryResult.self)
         try golden.schema("SqlStatement", SqlStatement.self)
         try golden.schema("SqlValue", SqlValue.self)
+        try golden.rpc("Host.cancelDownload", HostCancelDownloadPayload.self, RpcVoid.self, error: HostCancelDownloadError.self)
         try golden.rpc("Host.downloadToFile", HostDownloadRequest.self, HostDownloadEvent.self, error: HostDownloadToFileError.self)
         try golden.rpc("Host.secureDelete", HostSecureDeletePayload.self, RpcVoid.self, error: HostSecureDeleteError.self)
         try golden.rpc("Host.secureGet", HostSecureGetPayload.self, (String?).self, error: HostSecureGetError.self)
@@ -323,6 +326,7 @@ final class Phase1CoreTests: XCTestCase {
         try golden.rpc("Offline.getState", RpcVoid.self, OfflineStateSnapshot.self, error: OfflineGetStateError.self)
         try golden.rpc("Offline.setPolicy", OfflinePolicy.self, RpcVoid.self, error: OfflineSetPolicyError.self)
         try golden.rpc("Offline.watchState", RpcVoid.self, OfflineStateSnapshot.self, error: OfflineWatchStateError.self)
+        try golden.rpc("Playback.applyCommittedHandoffSnapshot", CommittedHandoffInput.self, RpcVoid.self, error: PlaybackApplyCommittedHandoffSnapshotError.self)
         try golden.rpc("Playback.applyHandoffSnapshot", PlaybackApplyHandoffSnapshotPayload.self, RpcVoid.self, error: PlaybackApplyHandoffSnapshotError.self)
         try golden.rpc("Playback.clearSleepTimer", RpcVoid.self, RpcVoid.self, error: PlaybackClearSleepTimerError.self)
         try golden.rpc("Playback.exportHandoffSnapshot", RpcVoid.self, PlaybackSnapshot?.self, error: PlaybackExportHandoffSnapshotError.self)
@@ -344,6 +348,7 @@ final class Phase1CoreTests: XCTestCase {
         try golden.schema("HostAudioLoadRequest", HostAudioLoadRequest.self)
         try golden.schema("HostAudioPlaybackStatus", HostAudioPlaybackStatus.self)
         try golden.schema("HostAudioPlayerEvent", HostAudioPlayerEvent.self)
+        try golden.schema("HostAudioPreloadRequest", HostAudioPreloadRequest.self)
         try golden.schema("HostAudioSeekRequest", HostAudioSeekRequest.self)
         try golden.schema("HostAudioSource", HostAudioSource.self)
         try golden.schema("HostFileDeleteRequest", HostFileDeleteRequest.self)
@@ -360,7 +365,7 @@ final class Phase1CoreTests: XCTestCase {
         try golden.rpc("HostAudioPlayer.load", HostAudioLoadRequest.self, RpcVoid.self, error: HostAudioPlayerLoadError.self)
         try golden.rpc("HostAudioPlayer.pause", RpcVoid.self, RpcVoid.self, error: HostAudioPlayerPauseError.self)
         try golden.rpc("HostAudioPlayer.play", RpcVoid.self, RpcVoid.self, error: HostAudioPlayerPlayError.self)
-        try golden.rpc("HostAudioPlayer.preloadNext", HostAudioSource.self, RpcVoid.self, error: HostAudioPlayerPreloadNextError.self)
+        try golden.rpc("HostAudioPlayer.preloadNext", HostAudioPreloadRequest.self, RpcVoid.self, error: HostAudioPlayerPreloadNextError.self)
         try golden.rpc("HostAudioPlayer.seek", HostAudioSeekRequest.self, RpcVoid.self, error: HostAudioPlayerSeekError.self)
         try golden.rpc("HostAudioPlayer.setGain", HostAudioGainRequest.self, RpcVoid.self, error: HostAudioPlayerSetGainError.self)
         try golden.rpc("HostAudioPlayer.stop", RpcVoid.self, RpcVoid.self, error: HostAudioPlayerStopError.self)
@@ -423,6 +428,7 @@ private actor Phase1Host: HostService, HostLyricsService {
     private(set) var cachedTextHits = 0
     private(set) var requestedTitles: [String] = []
 
+    func cancelDownload(_ payload: HostCancelDownloadPayload) async throws { throw HostCancelDownloadError.hostError(kind: .other) }
     func downloadToFile(_ payload: HostDownloadRequest, emit: @escaping @Sendable ([HostDownloadEvent]) async throws -> Void) async throws { throw HostDownloadToFileError.hostError(kind: .other) }
     func secureDelete(_ payload: HostSecureDeletePayload) async throws { throw HostSecureDeleteError.hostError(kind: .other) }
     func secureGet(_ payload: HostSecureGetPayload) async throws -> String? { nil }

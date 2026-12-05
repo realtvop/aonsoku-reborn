@@ -261,6 +261,299 @@ public struct CachedSongFile: Codable, Sendable, Equatable {
     }
 }
 
+public enum PlaybackSnapshotMediaKind: String, Codable, Sendable, Equatable {
+    case song = "song"
+}
+
+public enum PlaybackSnapshotRepeat: String, Codable, Sendable, Equatable {
+    case all = "all"
+    case off = "off"
+    case one = "one"
+}
+
+public struct PlaybackSnapshot: Codable, Sendable, Equatable {
+    public let accumulatedPlaySeconds: Double
+    public let contextIndex: Int64?
+    public let contextQueue: [String]
+    public let durationSeconds: Double
+    public let generation: Int64?
+    public let historyWritten: Bool
+    public let inUserQueue: Bool
+    public let isPlaying: Bool
+    public let logicalPlaybackSessionId: String
+    public let mediaKind: PlaybackSnapshotMediaKind
+    public let nowPlayingSent: Bool
+    public let progressSeconds: Double
+    public let rpcRepeat: PlaybackSnapshotRepeat
+    public let restorePrevious: [String]
+    public let sampledAt: Double
+    public let scrobbleSent: Bool
+    public let sessionId: String
+    public let shuffle: Bool
+    public let songId: String
+    public let sourceId: String?
+    public let sourceName: String?
+    public let userQueue: [String]
+    public let volume: Double?
+
+    public init(accumulatedPlaySeconds: Double, contextIndex: Int64?, contextQueue: [String], durationSeconds: Double, generation: Int64? = nil, historyWritten: Bool, inUserQueue: Bool, isPlaying: Bool, logicalPlaybackSessionId: String, mediaKind: PlaybackSnapshotMediaKind, nowPlayingSent: Bool, progressSeconds: Double, rpcRepeat: PlaybackSnapshotRepeat, restorePrevious: [String], sampledAt: Double, scrobbleSent: Bool, sessionId: String, shuffle: Bool, songId: String, sourceId: String?, sourceName: String?, userQueue: [String], volume: Double?) {
+        self.accumulatedPlaySeconds = accumulatedPlaySeconds
+        self.contextIndex = contextIndex
+        self.contextQueue = contextQueue
+        self.durationSeconds = durationSeconds
+        self.generation = generation
+        self.historyWritten = historyWritten
+        self.inUserQueue = inUserQueue
+        self.isPlaying = isPlaying
+        self.logicalPlaybackSessionId = logicalPlaybackSessionId
+        self.mediaKind = mediaKind
+        self.nowPlayingSent = nowPlayingSent
+        self.progressSeconds = progressSeconds
+        self.rpcRepeat = rpcRepeat
+        self.restorePrevious = restorePrevious
+        self.sampledAt = sampledAt
+        self.scrobbleSent = scrobbleSent
+        self.sessionId = sessionId
+        self.shuffle = shuffle
+        self.songId = songId
+        self.sourceId = sourceId
+        self.sourceName = sourceName
+        self.userQueue = userQueue
+        self.volume = volume
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "accumulatedPlaySeconds"
+        case field1 = "contextIndex"
+        case field2 = "contextQueue"
+        case field3 = "durationSeconds"
+        case field4 = "generation"
+        case field5 = "historyWritten"
+        case field6 = "inUserQueue"
+        case field7 = "isPlaying"
+        case field8 = "logicalPlaybackSessionId"
+        case field9 = "mediaKind"
+        case field10 = "nowPlayingSent"
+        case field11 = "progressSeconds"
+        case field12 = "repeat"
+        case field13 = "restorePrevious"
+        case field14 = "sampledAt"
+        case field15 = "scrobbleSent"
+        case field16 = "sessionId"
+        case field17 = "shuffle"
+        case field18 = "songId"
+        case field19 = "sourceId"
+        case field20 = "sourceName"
+        case field21 = "userQueue"
+        case field22 = "volume"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.accumulatedPlaySeconds = try container.decode(Double.self, forKey: .field0)
+        self.contextIndex = try container.decode(Int64?.self, forKey: .field1)
+        self.contextQueue = try container.decode([String].self, forKey: .field2)
+        self.durationSeconds = try container.decode(Double.self, forKey: .field3)
+        self.generation = try container.decodeIfPresent(Int64.self, forKey: .field4)
+        self.historyWritten = try container.decode(Bool.self, forKey: .field5)
+        self.inUserQueue = try container.decode(Bool.self, forKey: .field6)
+        self.isPlaying = try container.decode(Bool.self, forKey: .field7)
+        self.logicalPlaybackSessionId = try container.decode(String.self, forKey: .field8)
+        self.mediaKind = try container.decode(PlaybackSnapshotMediaKind.self, forKey: .field9)
+        self.nowPlayingSent = try container.decode(Bool.self, forKey: .field10)
+        self.progressSeconds = try container.decode(Double.self, forKey: .field11)
+        self.rpcRepeat = try container.decode(PlaybackSnapshotRepeat.self, forKey: .field12)
+        self.restorePrevious = try container.decode([String].self, forKey: .field13)
+        self.sampledAt = try container.decode(Double.self, forKey: .field14)
+        self.scrobbleSent = try container.decode(Bool.self, forKey: .field15)
+        self.sessionId = try container.decode(String.self, forKey: .field16)
+        self.shuffle = try container.decode(Bool.self, forKey: .field17)
+        self.songId = try container.decode(String.self, forKey: .field18)
+        self.sourceId = try container.decode(String?.self, forKey: .field19)
+        self.sourceName = try container.decode(String?.self, forKey: .field20)
+        self.userQueue = try container.decode([String].self, forKey: .field21)
+        self.volume = try container.decode(Double?.self, forKey: .field22)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.accumulatedPlaySeconds, forKey: .field0)
+        try container.encode(self.contextIndex, forKey: .field1)
+        try container.encode(self.contextQueue, forKey: .field2)
+        try container.encode(self.durationSeconds, forKey: .field3)
+        try container.encodeIfPresent(self.generation, forKey: .field4)
+        try container.encode(self.historyWritten, forKey: .field5)
+        try container.encode(self.inUserQueue, forKey: .field6)
+        try container.encode(self.isPlaying, forKey: .field7)
+        try container.encode(self.logicalPlaybackSessionId, forKey: .field8)
+        try container.encode(self.mediaKind, forKey: .field9)
+        try container.encode(self.nowPlayingSent, forKey: .field10)
+        try container.encode(self.progressSeconds, forKey: .field11)
+        try container.encode(self.rpcRepeat, forKey: .field12)
+        try container.encode(self.restorePrevious, forKey: .field13)
+        try container.encode(self.sampledAt, forKey: .field14)
+        try container.encode(self.scrobbleSent, forKey: .field15)
+        try container.encode(self.sessionId, forKey: .field16)
+        try container.encode(self.shuffle, forKey: .field17)
+        try container.encode(self.songId, forKey: .field18)
+        try container.encode(self.sourceId, forKey: .field19)
+        try container.encode(self.sourceName, forKey: .field20)
+        try container.encode(self.userQueue, forKey: .field21)
+        try container.encode(self.volume, forKey: .field22)
+    }
+}
+
+public struct QueueSongReplayGain: Codable, Sendable, Equatable {
+    public let albumGain: Double?
+    public let albumPeak: Double?
+    public let trackGain: Double?
+    public let trackPeak: Double?
+
+    public init(albumGain: Double? = nil, albumPeak: Double? = nil, trackGain: Double? = nil, trackPeak: Double? = nil) {
+        self.albumGain = albumGain
+        self.albumPeak = albumPeak
+        self.trackGain = trackGain
+        self.trackPeak = trackPeak
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "albumGain"
+        case field1 = "albumPeak"
+        case field2 = "trackGain"
+        case field3 = "trackPeak"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.albumGain = try container.decodeIfPresent(Double.self, forKey: .field0)
+        self.albumPeak = try container.decodeIfPresent(Double.self, forKey: .field1)
+        self.trackGain = try container.decodeIfPresent(Double.self, forKey: .field2)
+        self.trackPeak = try container.decodeIfPresent(Double.self, forKey: .field3)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(self.albumGain, forKey: .field0)
+        try container.encodeIfPresent(self.albumPeak, forKey: .field1)
+        try container.encodeIfPresent(self.trackGain, forKey: .field2)
+        try container.encodeIfPresent(self.trackPeak, forKey: .field3)
+    }
+}
+
+public struct QueueSong: Codable, Sendable, Equatable {
+    public let album: String
+    public let albumId: String?
+    public let artist: String
+    public let artistId: String?
+    public let cachedFileUri: String?
+    public let coverArtId: String?
+    public let duration: Double
+    public let extraJson: String?
+    public let id: String
+    public let replayGain: QueueSongReplayGain?
+    public let streamUrl: String
+    public let title: String
+
+    public init(album: String, albumId: String? = nil, artist: String, artistId: String? = nil, cachedFileUri: String? = nil, coverArtId: String? = nil, duration: Double, extraJson: String? = nil, id: String, replayGain: QueueSongReplayGain? = nil, streamUrl: String, title: String) {
+        self.album = album
+        self.albumId = albumId
+        self.artist = artist
+        self.artistId = artistId
+        self.cachedFileUri = cachedFileUri
+        self.coverArtId = coverArtId
+        self.duration = duration
+        self.extraJson = extraJson
+        self.id = id
+        self.replayGain = replayGain
+        self.streamUrl = streamUrl
+        self.title = title
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "album"
+        case field1 = "albumId"
+        case field2 = "artist"
+        case field3 = "artistId"
+        case field4 = "cachedFileUri"
+        case field5 = "coverArtId"
+        case field6 = "duration"
+        case field7 = "extraJson"
+        case field8 = "id"
+        case field9 = "replayGain"
+        case field10 = "streamUrl"
+        case field11 = "title"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.album = try container.decode(String.self, forKey: .field0)
+        self.albumId = try container.decodeIfPresent(String.self, forKey: .field1)
+        self.artist = try container.decode(String.self, forKey: .field2)
+        self.artistId = try container.decodeIfPresent(String.self, forKey: .field3)
+        self.cachedFileUri = try container.decodeIfPresent(String.self, forKey: .field4)
+        self.coverArtId = try container.decodeIfPresent(String.self, forKey: .field5)
+        self.duration = try container.decode(Double.self, forKey: .field6)
+        self.extraJson = try container.decodeIfPresent(String.self, forKey: .field7)
+        self.id = try container.decode(String.self, forKey: .field8)
+        self.replayGain = try container.decodeIfPresent(QueueSongReplayGain.self, forKey: .field9)
+        self.streamUrl = try container.decode(String.self, forKey: .field10)
+        self.title = try container.decode(String.self, forKey: .field11)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.album, forKey: .field0)
+        try container.encodeIfPresent(self.albumId, forKey: .field1)
+        try container.encode(self.artist, forKey: .field2)
+        try container.encodeIfPresent(self.artistId, forKey: .field3)
+        try container.encodeIfPresent(self.cachedFileUri, forKey: .field4)
+        try container.encodeIfPresent(self.coverArtId, forKey: .field5)
+        try container.encode(self.duration, forKey: .field6)
+        try container.encodeIfPresent(self.extraJson, forKey: .field7)
+        try container.encode(self.id, forKey: .field8)
+        try container.encodeIfPresent(self.replayGain, forKey: .field9)
+        try container.encode(self.streamUrl, forKey: .field10)
+        try container.encode(self.title, forKey: .field11)
+    }
+}
+
+public struct CommittedHandoffInput: Codable, Sendable, Equatable {
+    public let autoplay: Bool
+    public let generation: Int64
+    public let snapshot: PlaybackSnapshot
+    public let songs: [QueueSong]
+
+    public init(autoplay: Bool, generation: Int64, snapshot: PlaybackSnapshot, songs: [QueueSong]) {
+        self.autoplay = autoplay
+        self.generation = generation
+        self.snapshot = snapshot
+        self.songs = songs
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "autoplay"
+        case field1 = "generation"
+        case field2 = "snapshot"
+        case field3 = "songs"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.autoplay = try container.decode(Bool.self, forKey: .field0)
+        self.generation = try container.decode(Int64.self, forKey: .field1)
+        self.snapshot = try container.decode(PlaybackSnapshot.self, forKey: .field2)
+        self.songs = try container.decode([QueueSong].self, forKey: .field3)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.autoplay, forKey: .field0)
+        try container.encode(self.generation, forKey: .field1)
+        try container.encode(self.snapshot, forKey: .field2)
+        try container.encode(self.songs, forKey: .field3)
+    }
+}
+
 public struct CoordinationConnectInput: Codable, Sendable, Equatable {
     public let capabilities: Int64?
     public let clientVersion: String?
@@ -375,12 +668,6 @@ public struct CoordinationDevice: Codable, Sendable, Equatable {
     }
 }
 
-public enum RemoteCommandSetRepeatMode: String, Codable, Sendable, Equatable {
-    case all = "all"
-    case off = "off"
-    case one = "one"
-}
-
 public enum RemoteCommand: Codable, Sendable, Equatable {
     case play
     case pause
@@ -390,7 +677,7 @@ public enum RemoteCommand: Codable, Sendable, Equatable {
     case seek(seconds: Double)
     case setVolume(volume: Double)
     case setShuffle(enabled: Bool)
-    case setRepeat(mode: RemoteCommandSetRepeatMode)
+    case setRepeat(mode: PlaybackSnapshotRepeat)
     case toggleLike
     case playSong(songId: String)
     case playAlbum(albumId: String, index: Int64? = nil, shuffle: Bool? = nil)
@@ -446,7 +733,7 @@ public enum RemoteCommand: Codable, Sendable, Equatable {
             )
         case "setRepeat":
             self = .setRepeat(
-                mode: try container.decode(RemoteCommandSetRepeatMode.self, forKey: .field3)
+                mode: try container.decode(PlaybackSnapshotRepeat.self, forKey: .field3)
             )
         case "toggleLike":
             self = .toggleLike
@@ -565,137 +852,6 @@ public enum CoordinationEventHandoffPreparedRole: String, Codable, Sendable, Equ
     case target = "target"
 }
 
-public enum PlaybackSnapshotMediaKind: String, Codable, Sendable, Equatable {
-    case song = "song"
-}
-
-public struct PlaybackSnapshot: Codable, Sendable, Equatable {
-    public let accumulatedPlaySeconds: Double
-    public let contextIndex: Int64?
-    public let contextQueue: [String]
-    public let durationSeconds: Double
-    public let historyWritten: Bool
-    public let inUserQueue: Bool
-    public let isPlaying: Bool
-    public let logicalPlaybackSessionId: String
-    public let mediaKind: PlaybackSnapshotMediaKind
-    public let nowPlayingSent: Bool
-    public let progressSeconds: Double
-    public let rpcRepeat: RemoteCommandSetRepeatMode
-    public let restorePrevious: [String]
-    public let sampledAt: Double
-    public let scrobbleSent: Bool
-    public let sessionId: String
-    public let shuffle: Bool
-    public let songId: String
-    public let sourceId: String?
-    public let sourceName: String?
-    public let userQueue: [String]
-    public let volume: Double?
-
-    public init(accumulatedPlaySeconds: Double, contextIndex: Int64?, contextQueue: [String], durationSeconds: Double, historyWritten: Bool, inUserQueue: Bool, isPlaying: Bool, logicalPlaybackSessionId: String, mediaKind: PlaybackSnapshotMediaKind, nowPlayingSent: Bool, progressSeconds: Double, rpcRepeat: RemoteCommandSetRepeatMode, restorePrevious: [String], sampledAt: Double, scrobbleSent: Bool, sessionId: String, shuffle: Bool, songId: String, sourceId: String?, sourceName: String?, userQueue: [String], volume: Double?) {
-        self.accumulatedPlaySeconds = accumulatedPlaySeconds
-        self.contextIndex = contextIndex
-        self.contextQueue = contextQueue
-        self.durationSeconds = durationSeconds
-        self.historyWritten = historyWritten
-        self.inUserQueue = inUserQueue
-        self.isPlaying = isPlaying
-        self.logicalPlaybackSessionId = logicalPlaybackSessionId
-        self.mediaKind = mediaKind
-        self.nowPlayingSent = nowPlayingSent
-        self.progressSeconds = progressSeconds
-        self.rpcRepeat = rpcRepeat
-        self.restorePrevious = restorePrevious
-        self.sampledAt = sampledAt
-        self.scrobbleSent = scrobbleSent
-        self.sessionId = sessionId
-        self.shuffle = shuffle
-        self.songId = songId
-        self.sourceId = sourceId
-        self.sourceName = sourceName
-        self.userQueue = userQueue
-        self.volume = volume
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case field0 = "accumulatedPlaySeconds"
-        case field1 = "contextIndex"
-        case field2 = "contextQueue"
-        case field3 = "durationSeconds"
-        case field4 = "historyWritten"
-        case field5 = "inUserQueue"
-        case field6 = "isPlaying"
-        case field7 = "logicalPlaybackSessionId"
-        case field8 = "mediaKind"
-        case field9 = "nowPlayingSent"
-        case field10 = "progressSeconds"
-        case field11 = "repeat"
-        case field12 = "restorePrevious"
-        case field13 = "sampledAt"
-        case field14 = "scrobbleSent"
-        case field15 = "sessionId"
-        case field16 = "shuffle"
-        case field17 = "songId"
-        case field18 = "sourceId"
-        case field19 = "sourceName"
-        case field20 = "userQueue"
-        case field21 = "volume"
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.accumulatedPlaySeconds = try container.decode(Double.self, forKey: .field0)
-        self.contextIndex = try container.decode(Int64?.self, forKey: .field1)
-        self.contextQueue = try container.decode([String].self, forKey: .field2)
-        self.durationSeconds = try container.decode(Double.self, forKey: .field3)
-        self.historyWritten = try container.decode(Bool.self, forKey: .field4)
-        self.inUserQueue = try container.decode(Bool.self, forKey: .field5)
-        self.isPlaying = try container.decode(Bool.self, forKey: .field6)
-        self.logicalPlaybackSessionId = try container.decode(String.self, forKey: .field7)
-        self.mediaKind = try container.decode(PlaybackSnapshotMediaKind.self, forKey: .field8)
-        self.nowPlayingSent = try container.decode(Bool.self, forKey: .field9)
-        self.progressSeconds = try container.decode(Double.self, forKey: .field10)
-        self.rpcRepeat = try container.decode(RemoteCommandSetRepeatMode.self, forKey: .field11)
-        self.restorePrevious = try container.decode([String].self, forKey: .field12)
-        self.sampledAt = try container.decode(Double.self, forKey: .field13)
-        self.scrobbleSent = try container.decode(Bool.self, forKey: .field14)
-        self.sessionId = try container.decode(String.self, forKey: .field15)
-        self.shuffle = try container.decode(Bool.self, forKey: .field16)
-        self.songId = try container.decode(String.self, forKey: .field17)
-        self.sourceId = try container.decode(String?.self, forKey: .field18)
-        self.sourceName = try container.decode(String?.self, forKey: .field19)
-        self.userQueue = try container.decode([String].self, forKey: .field20)
-        self.volume = try container.decode(Double?.self, forKey: .field21)
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(self.accumulatedPlaySeconds, forKey: .field0)
-        try container.encode(self.contextIndex, forKey: .field1)
-        try container.encode(self.contextQueue, forKey: .field2)
-        try container.encode(self.durationSeconds, forKey: .field3)
-        try container.encode(self.historyWritten, forKey: .field4)
-        try container.encode(self.inUserQueue, forKey: .field5)
-        try container.encode(self.isPlaying, forKey: .field6)
-        try container.encode(self.logicalPlaybackSessionId, forKey: .field7)
-        try container.encode(self.mediaKind, forKey: .field8)
-        try container.encode(self.nowPlayingSent, forKey: .field9)
-        try container.encode(self.progressSeconds, forKey: .field10)
-        try container.encode(self.rpcRepeat, forKey: .field11)
-        try container.encode(self.restorePrevious, forKey: .field12)
-        try container.encode(self.sampledAt, forKey: .field13)
-        try container.encode(self.scrobbleSent, forKey: .field14)
-        try container.encode(self.sessionId, forKey: .field15)
-        try container.encode(self.shuffle, forKey: .field16)
-        try container.encode(self.songId, forKey: .field17)
-        try container.encode(self.sourceId, forKey: .field18)
-        try container.encode(self.sourceName, forKey: .field19)
-        try container.encode(self.userQueue, forKey: .field20)
-        try container.encode(self.volume, forKey: .field21)
-    }
-}
-
 public enum CoordinationEventHandoffFailedCode: String, Codable, Sendable, Equatable {
     case authenticationFailed = "authentication_failed"
     case badMessage = "bad_message"
@@ -730,7 +886,7 @@ public enum CoordinationEvent: Codable, Sendable, Equatable {
     case remoteCommand(command: RemoteCommand, messageId: String, sourceDeviceId: String?)
     case sessionSuperseded(supersededGeneration: Int64, transferredToDevice: String?)
     case handoffPrepared(deadline: Double, role: CoordinationEventHandoffPreparedRole, snapshot: PlaybackSnapshot, transactionId: String)
-    case handoffCommitted(newGeneration: Int64, snapshot: PlaybackSnapshot, transactionId: String)
+    case handoffCommitted(autoplay: Bool, newGeneration: Int64, snapshot: PlaybackSnapshot, transactionId: String)
     case handoffFailed(code: CoordinationEventHandoffFailedCode, rollbackSnapshot: PlaybackSnapshot?, transactionId: String?)
     case deviceRevoked(deviceId: String?)
 
@@ -745,10 +901,11 @@ public enum CoordinationEvent: Codable, Sendable, Equatable {
         case field6 = "role"
         case field7 = "snapshot"
         case field8 = "transactionId"
-        case field9 = "newGeneration"
-        case field10 = "code"
-        case field11 = "rollbackSnapshot"
-        case field12 = "deviceId"
+        case field9 = "autoplay"
+        case field10 = "newGeneration"
+        case field11 = "code"
+        case field12 = "rollbackSnapshot"
+        case field13 = "deviceId"
     }
 
     public init(from decoder: Decoder) throws {
@@ -775,19 +932,20 @@ public enum CoordinationEvent: Codable, Sendable, Equatable {
             )
         case "handoffCommitted":
             self = .handoffCommitted(
-                newGeneration: try container.decode(Int64.self, forKey: .field9),
+                autoplay: try container.decode(Bool.self, forKey: .field9),
+                newGeneration: try container.decode(Int64.self, forKey: .field10),
                 snapshot: try container.decode(PlaybackSnapshot.self, forKey: .field7),
                 transactionId: try container.decode(String.self, forKey: .field8)
             )
         case "handoffFailed":
             self = .handoffFailed(
-                code: try container.decode(CoordinationEventHandoffFailedCode.self, forKey: .field10),
-                rollbackSnapshot: try container.decode(PlaybackSnapshot?.self, forKey: .field11),
+                code: try container.decode(CoordinationEventHandoffFailedCode.self, forKey: .field11),
+                rollbackSnapshot: try container.decode(PlaybackSnapshot?.self, forKey: .field12),
                 transactionId: try container.decode(String?.self, forKey: .field8)
             )
         case "deviceRevoked":
             self = .deviceRevoked(
-                deviceId: try container.decode(String?.self, forKey: .field12)
+                deviceId: try container.decode(String?.self, forKey: .field13)
             )
         default:
             throw DecodingError.dataCorruptedError(
@@ -814,19 +972,20 @@ public enum CoordinationEvent: Codable, Sendable, Equatable {
             try container.encode(value1, forKey: .field6)
             try container.encode(value2, forKey: .field7)
             try container.encode(value3, forKey: .field8)
-        case let .handoffCommitted(value0, value1, value2):
+        case let .handoffCommitted(value0, value1, value2, value3):
             try container.encode("handoffCommitted", forKey: .tag)
             try container.encode(value0, forKey: .field9)
-            try container.encode(value1, forKey: .field7)
-            try container.encode(value2, forKey: .field8)
+            try container.encode(value1, forKey: .field10)
+            try container.encode(value2, forKey: .field7)
+            try container.encode(value3, forKey: .field8)
         case let .handoffFailed(value0, value1, value2):
             try container.encode("handoffFailed", forKey: .tag)
-            try container.encode(value0, forKey: .field10)
-            try container.encode(value1, forKey: .field11)
+            try container.encode(value0, forKey: .field11)
+            try container.encode(value1, forKey: .field12)
             try container.encode(value2, forKey: .field8)
         case let .deviceRevoked(value0):
             try container.encode("deviceRevoked", forKey: .tag)
-            try container.encode(value0, forKey: .field12)
+            try container.encode(value0, forKey: .field13)
         }
     }
 }
@@ -2199,120 +2358,6 @@ public struct PlaybackStateClockAnchor: Codable, Sendable, Equatable {
         try container.encode(self.isPlaying, forKey: .field2)
         try container.encode(self.outputLatencyMs, forKey: .field3)
         try container.encode(self.rate, forKey: .field4)
-    }
-}
-
-public struct QueueSongReplayGain: Codable, Sendable, Equatable {
-    public let albumGain: Double?
-    public let albumPeak: Double?
-    public let trackGain: Double?
-    public let trackPeak: Double?
-
-    public init(albumGain: Double? = nil, albumPeak: Double? = nil, trackGain: Double? = nil, trackPeak: Double? = nil) {
-        self.albumGain = albumGain
-        self.albumPeak = albumPeak
-        self.trackGain = trackGain
-        self.trackPeak = trackPeak
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case field0 = "albumGain"
-        case field1 = "albumPeak"
-        case field2 = "trackGain"
-        case field3 = "trackPeak"
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.albumGain = try container.decodeIfPresent(Double.self, forKey: .field0)
-        self.albumPeak = try container.decodeIfPresent(Double.self, forKey: .field1)
-        self.trackGain = try container.decodeIfPresent(Double.self, forKey: .field2)
-        self.trackPeak = try container.decodeIfPresent(Double.self, forKey: .field3)
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encodeIfPresent(self.albumGain, forKey: .field0)
-        try container.encodeIfPresent(self.albumPeak, forKey: .field1)
-        try container.encodeIfPresent(self.trackGain, forKey: .field2)
-        try container.encodeIfPresent(self.trackPeak, forKey: .field3)
-    }
-}
-
-public struct QueueSong: Codable, Sendable, Equatable {
-    public let album: String
-    public let albumId: String?
-    public let artist: String
-    public let artistId: String?
-    public let cachedFileUri: String?
-    public let coverArtId: String?
-    public let duration: Double
-    public let extraJson: String?
-    public let id: String
-    public let replayGain: QueueSongReplayGain?
-    public let streamUrl: String
-    public let title: String
-
-    public init(album: String, albumId: String? = nil, artist: String, artistId: String? = nil, cachedFileUri: String? = nil, coverArtId: String? = nil, duration: Double, extraJson: String? = nil, id: String, replayGain: QueueSongReplayGain? = nil, streamUrl: String, title: String) {
-        self.album = album
-        self.albumId = albumId
-        self.artist = artist
-        self.artistId = artistId
-        self.cachedFileUri = cachedFileUri
-        self.coverArtId = coverArtId
-        self.duration = duration
-        self.extraJson = extraJson
-        self.id = id
-        self.replayGain = replayGain
-        self.streamUrl = streamUrl
-        self.title = title
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case field0 = "album"
-        case field1 = "albumId"
-        case field2 = "artist"
-        case field3 = "artistId"
-        case field4 = "cachedFileUri"
-        case field5 = "coverArtId"
-        case field6 = "duration"
-        case field7 = "extraJson"
-        case field8 = "id"
-        case field9 = "replayGain"
-        case field10 = "streamUrl"
-        case field11 = "title"
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.album = try container.decode(String.self, forKey: .field0)
-        self.albumId = try container.decodeIfPresent(String.self, forKey: .field1)
-        self.artist = try container.decode(String.self, forKey: .field2)
-        self.artistId = try container.decodeIfPresent(String.self, forKey: .field3)
-        self.cachedFileUri = try container.decodeIfPresent(String.self, forKey: .field4)
-        self.coverArtId = try container.decodeIfPresent(String.self, forKey: .field5)
-        self.duration = try container.decode(Double.self, forKey: .field6)
-        self.extraJson = try container.decodeIfPresent(String.self, forKey: .field7)
-        self.id = try container.decode(String.self, forKey: .field8)
-        self.replayGain = try container.decodeIfPresent(QueueSongReplayGain.self, forKey: .field9)
-        self.streamUrl = try container.decode(String.self, forKey: .field10)
-        self.title = try container.decode(String.self, forKey: .field11)
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(self.album, forKey: .field0)
-        try container.encodeIfPresent(self.albumId, forKey: .field1)
-        try container.encode(self.artist, forKey: .field2)
-        try container.encodeIfPresent(self.artistId, forKey: .field3)
-        try container.encodeIfPresent(self.cachedFileUri, forKey: .field4)
-        try container.encodeIfPresent(self.coverArtId, forKey: .field5)
-        try container.encode(self.duration, forKey: .field6)
-        try container.encodeIfPresent(self.extraJson, forKey: .field7)
-        try container.encode(self.id, forKey: .field8)
-        try container.encodeIfPresent(self.replayGain, forKey: .field9)
-        try container.encode(self.streamUrl, forKey: .field10)
-        try container.encode(self.title, forKey: .field11)
     }
 }
 
@@ -4101,24 +4146,29 @@ public enum CoordinationSendCommandError: Error, Codable, Sendable, Equatable {
 }
 
 public struct CoordinationTargetReadyPayload: Codable, Sendable, Equatable {
+    public let autoplay: Bool?
     public let transactionId: String
 
-    public init(transactionId: String) {
+    public init(autoplay: Bool? = nil, transactionId: String) {
+        self.autoplay = autoplay
         self.transactionId = transactionId
     }
 
     private enum CodingKeys: String, CodingKey {
-        case field0 = "transactionId"
+        case field0 = "autoplay"
+        case field1 = "transactionId"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.transactionId = try container.decode(String.self, forKey: .field0)
+        self.autoplay = try container.decodeIfPresent(Bool.self, forKey: .field0)
+        self.transactionId = try container.decode(String.self, forKey: .field1)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(self.transactionId, forKey: .field0)
+        try container.encodeIfPresent(self.autoplay, forKey: .field0)
+        try container.encode(self.transactionId, forKey: .field1)
     }
 }
 
@@ -5581,30 +5631,68 @@ public enum OfflineWatchStateError: Error, Codable, Sendable, Equatable {
     }
 }
 
+public enum PlaybackApplyCommittedHandoffSnapshotError: Error, Codable, Sendable, Equatable {
+    case playbackError(kind: PlaybackErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "PlaybackError":
+            self = .playbackError(
+                kind: try container.decode(PlaybackErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .playbackError(value0):
+            try container.encode("PlaybackError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
 public struct PlaybackApplyHandoffSnapshotPayload: Codable, Sendable, Equatable {
+    public let prepare: Bool?
     public let snapshot: PlaybackSnapshot
     public let songs: [QueueSong]
 
-    public init(snapshot: PlaybackSnapshot, songs: [QueueSong]) {
+    public init(prepare: Bool? = nil, snapshot: PlaybackSnapshot, songs: [QueueSong]) {
+        self.prepare = prepare
         self.snapshot = snapshot
         self.songs = songs
     }
 
     private enum CodingKeys: String, CodingKey {
-        case field0 = "snapshot"
-        case field1 = "songs"
+        case field0 = "prepare"
+        case field1 = "snapshot"
+        case field2 = "songs"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.snapshot = try container.decode(PlaybackSnapshot.self, forKey: .field0)
-        self.songs = try container.decode([QueueSong].self, forKey: .field1)
+        self.prepare = try container.decodeIfPresent(Bool.self, forKey: .field0)
+        self.snapshot = try container.decode(PlaybackSnapshot.self, forKey: .field1)
+        self.songs = try container.decode([QueueSong].self, forKey: .field2)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(self.snapshot, forKey: .field0)
-        try container.encode(self.songs, forKey: .field1)
+        try container.encodeIfPresent(self.prepare, forKey: .field0)
+        try container.encode(self.snapshot, forKey: .field1)
+        try container.encode(self.songs, forKey: .field2)
     }
 }
 

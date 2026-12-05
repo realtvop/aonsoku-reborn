@@ -1,22 +1,34 @@
 import AonsokuCoreGenerated
+import Darwin
 import Foundation
 
-/// Files owned by the opt-in core. Canonical roots are fixed for the adapter's lifetime.
+/// Files owned by the opt-in core. Each canonical root stays open for the adapter's lifetime.
 public actor HostFileSystemAdapter: HostFileSystemService {
     private let paths: HostStoragePaths
-    private let roots: [String]
-    private let files = FileManager.default
+    private let roots: [Root]
+
+    private struct Root: Sendable {
+        let path: String
+        let directory: CoreFileDescriptor
+    }
 
     public init(cacheDir: URL, downloadsDir: URL, tempDir: URL, databaseDir: URL) throws {
         let directories = try [cacheDir, downloadsDir, tempDir, databaseDir].map { directory in
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            return try Self.resolve(directory.resolvingSymlinksInPath().path)
+            guard let canonical = realpath(directory.path, nil) else { throw CoreFileDescriptor.failure() }
+            defer { free(canonical) }
+            let path = String(cString: canonical)
+            guard path != "/" else { throw CoreHostFailure(.other) }
+            var descriptor = try CoreFileDescriptor(open("/", CoreFileDescriptor.directoryFlags))
+            for component in path.split(separator: "/") {
+                descriptor = try descriptor.openDirectory(String(component))
+            }
+            return Root(path: path, directory: descriptor)
         }
-        guard !directories.contains("/") else { throw CoreHostFailure(.other) }
-        roots = directories
+        roots = directories.sorted { $0.path.count > $1.path.count }
         paths = HostStoragePaths(
-            cacheDir: directories[0], databaseDir: directories[3],
-            downloadsDir: directories[1], tempDir: directories[2]
+            cacheDir: directories[0].path, databaseDir: directories[3].path,
+            downloadsDir: directories[1].path, tempDir: directories[2].path
         )
     }
 
@@ -34,121 +46,199 @@ public actor HostFileSystemAdapter: HostFileSystemService {
 
     public func stat(_ payload: HostFilePath) throws -> HostFileStat {
         do {
-            let path = try checkedPath(payload.path)
-            let attributes: [FileAttributeKey: Any]
-            do {
-                attributes = try files.attributesOfItem(atPath: path)
-            } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            guard let info = try attributes(payload.path) else {
                 return .init(exists: false, isDirectory: false, modifiedAtMs: nil, sizeBytes: "0")
             }
-            let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
-            let modified = (attributes[.modificationDate] as? Date)
-                .flatMap { Int64(exactly: ($0.timeIntervalSince1970 * 1_000).rounded(.down)) }
+            let time = info.st_mtimespec
+            let modified = Int64(exactly: Double(time.tv_sec) * 1_000 + Double(time.tv_nsec / 1_000_000))
             return .init(
-                exists: true, isDirectory: attributes[.type] as? FileAttributeType == .typeDirectory,
-                modifiedAtMs: modified.map(String.init), sizeBytes: String(max(0, size))
+                exists: true, isDirectory: info.st_mode & S_IFMT == S_IFDIR,
+                modifiedAtMs: modified.map(String.init), sizeBytes: String(max(0, info.st_size))
             )
         } catch { throw HostFileSystemStatError.hostError(kind: CoreHostFailure.kind(for: error)) }
     }
 
     public func exists(_ payload: HostFilePath) throws -> Bool {
-        do {
-            return files.fileExists(atPath: try checkedPath(payload.path))
-        } catch { throw HostFileSystemExistsError.hostError(kind: CoreHostFailure.kind(for: error)) }
+        do { return try attributes(payload.path) != nil }
+        catch { throw HostFileSystemExistsError.hostError(kind: CoreHostFailure.kind(for: error)) }
     }
 
     public func delete(_ payload: HostFileDeleteRequest) throws {
         do {
-            let path = try checkedPath(payload.path, mutating: true)
-            var directory: ObjCBool = false
-            guard files.fileExists(atPath: path, isDirectory: &directory) else { return }
-            if directory.boolValue && payload.recursive != true {
-                guard rmdir(path) == 0 else { throw Self.posixFailure() }
-            } else {
-                try files.removeItem(atPath: path)
-            }
+            let entry = try entry(payload.path, mutating: true)
+            try entry.remove(recursive: payload.recursive == true)
+        } catch let error as POSIXError where error.code == .ENOENT {
+            return
         } catch { throw HostFileSystemDeleteError.hostError(kind: CoreHostFailure.kind(for: error)) }
     }
 
     public func atomicMove(_ payload: HostFileTransferRequest) throws {
         do {
-            let from = try checkedPath(payload.fromPath, mutating: true)
-            let to = try checkedPath(payload.toPath, mutating: true)
-            guard rename(from, to) != 0 else { return }
-            guard errno == EXDEV else { throw Self.posixFailure() }
+            let from = try entry(payload.fromPath, mutating: true)
+            let to = try entry(payload.toPath, mutating: true)
+            guard renameat(from.parent.fd, from.name, to.parent.fd, to.name) != 0 else { return }
+            guard errno == EXDEV else { throw CoreFileDescriptor.failure() }
 
-            // Stage on the destination volume before atomically replacing its entry.
-            try stageCopy(from: from, to: to) { staged in
-                guard rename(staged, to) == 0 else { throw Self.posixFailure() }
-            }
-            try files.removeItem(atPath: from)
+            try to.copy(from: from.openFile(), replacing: true)
+            try from.remove()
         } catch { throw HostFileSystemAtomicMoveError.hostError(kind: CoreHostFailure.kind(for: error)) }
     }
 
     public func copyFile(_ payload: HostFileTransferRequest) throws {
         do {
-            let from = try checkedPath(payload.fromPath)
-            let to = try checkedPath(payload.toPath, mutating: true)
-            try stageCopy(from: from, to: to) { staged in
-                guard renamex_np(staged, to, UInt32(RENAME_EXCL)) == 0 else { throw Self.posixFailure() }
-            }
+            let from = try entry(payload.fromPath)
+            let to = try entry(payload.toPath, mutating: true)
+            try to.copy(from: from.openFile(), replacing: false)
         } catch { throw HostFileSystemCopyFileError.hostError(kind: CoreHostFailure.kind(for: error)) }
     }
 
     public func freeBytes(_ payload: HostFilePath) throws -> String {
         do {
-            let path = try checkedPath(payload.path)
-            let values = try URL(fileURLWithPath: path).resourceValues(
-                forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]
-            )
-            guard let capacity = values.volumeAvailableCapacityForImportantUsage
-                ?? values.volumeAvailableCapacity.map(Int64.init), capacity >= 0 else {
-                throw CoreHostFailure(.other)
-            }
-            return String(capacity)
+            let entry = try entry(payload.path)
+            let descriptor = try entry.openFile()
+            var volume = statvfs()
+            guard fstatvfs(descriptor.fd, &volume) == 0 else { throw CoreFileDescriptor.failure() }
+            let (bytes, overflow) = UInt64(volume.f_bavail).multipliedReportingOverflow(by: UInt64(volume.f_frsize))
+            return String(overflow ? Int64.max : Int64(clamping: bytes))
         } catch { throw HostFileSystemFreeBytesError.hostError(kind: CoreHostFailure.kind(for: error)) }
     }
 
-    func checkedPath(_ path: String, mutating: Bool = false) throws -> String {
-        guard path.hasPrefix("/"), !path.utf8.contains(0), !path.split(separator: "/").contains("..") else {
-            throw CoreHostFailure(.other)
-        }
-        let resolved = try Self.resolve(URL(fileURLWithPath: path).standardizedFileURL.path)
-        guard roots.contains(where: { resolved == $0 || resolved.hasPrefix($0 + "/") }),
-              !mutating || !roots.contains(where: { $0 == resolved || $0.hasPrefix(resolved + "/") }) else {
-            throw CoreHostFailure(.other)
-        }
-        return resolved
+    nonisolated func downloadDestination(_ path: String, createParents: Bool = false) throws -> CoreFileEntry {
+        try entry(path, mutating: true, createParents: createParents)
     }
 
-    // realpath catches symlink chains even when Foundation cannot resolve the leaf.
-    // A missing leaf inherits its nearest existing parent's canonical location.
-    private static func resolve(_ path: String) throws -> String {
-        if let canonical = realpath(path, nil) {
-            defer { free(canonical) }
-            return String(cString: canonical)
+    nonisolated func downloadKey(_ path: String) throws -> String {
+        try confinedPath(path, mutating: true).path
+    }
+
+    private func attributes(_ path: String) throws -> Darwin.stat? {
+        do { return try entry(path).attributes() }
+        catch let error as POSIXError where error.code == .ENOENT { return nil }
+    }
+
+    private nonisolated func confinedPath(_ path: String, mutating: Bool) throws -> (root: Root, path: String) {
+        let components = path.split(separator: "/")
+        guard path.hasPrefix("/"), !path.utf8.contains(0), !components.contains("..") else {
+            throw CoreHostFailure(.other)
         }
-        guard errno == ENOENT else { throw posixFailure() }
+        let normalized = "/" + components.filter { $0 != "." }.joined(separator: "/")
+        guard let root = roots.first(where: { normalized == $0.path || normalized.hasPrefix($0.path + "/") }),
+              !mutating || !roots.contains(where: { $0.path == normalized || $0.path.hasPrefix(normalized + "/") }) else {
+            throw CoreHostFailure(.other)
+        }
+        return (root, normalized)
+    }
+
+    private nonisolated func entry(
+        _ path: String, mutating: Bool = false, createParents: Bool = false
+    ) throws -> CoreFileEntry {
+        let (root, path) = try confinedPath(path, mutating: mutating)
+        var components = path.dropFirst(root.path.count).split(separator: "/").map(String.init)
+        let name = components.popLast() ?? "."
+        var directory = root.directory
+        for component in components {
+            directory = try directory.openDirectory(component, create: createParents)
+        }
+        let entry = CoreFileEntry(parent: directory, name: name)
+        _ = try entry.attributes()
+        return entry
+    }
+}
+
+final class CoreFileDescriptor: Sendable {
+    static let directoryFlags = O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW
+    let fd: Int32
+
+    init(_ fd: Int32) throws {
+        guard fd >= 0 else { throw Self.failure() }
+        self.fd = fd
+    }
+
+    deinit { close(fd) }
+
+    func openDirectory(_ name: String, create: Bool = false) throws -> CoreFileDescriptor {
+        let child = openat(fd, name, Self.directoryFlags)
+        guard create, child < 0, errno == ENOENT else { return try CoreFileDescriptor(child) }
+        guard mkdirat(fd, name, S_IRWXU) == 0 || errno == EEXIST else { throw Self.failure() }
+        return try CoreFileDescriptor(openat(fd, name, Self.directoryFlags))
+    }
+
+    func attributes() throws -> Darwin.stat {
         var info = Darwin.stat()
-        guard lstat(path, &info) != 0, errno == ENOENT else { throw CoreHostFailure(.other) }
-        let url = URL(fileURLWithPath: path)
-        let parent = url.deletingLastPathComponent().path
-        guard parent != path, !parent.isEmpty else { throw CoreHostFailure(.other) }
-        let prefix = try resolve(parent)
-        return (prefix == "/" ? "" : prefix) + "/" + url.lastPathComponent
+        guard fstat(fd, &info) == 0 else { throw Self.failure() }
+        return info
     }
 
-    private func stageCopy(from: String, to: String, publish: (String) throws -> Void) throws {
-        let attributes = try files.attributesOfItem(atPath: from)
-        guard attributes[.type] as? FileAttributeType == .typeRegular else { throw CoreHostFailure(.other) }
-        let staged = URL(fileURLWithPath: to).deletingLastPathComponent()
-            .appendingPathComponent(".\(UUID().uuidString).partial").path
-        defer { try? files.removeItem(atPath: staged) }
-        try files.copyItem(atPath: from, toPath: staged)
-        try publish(staged)
-    }
-
-    private static func posixFailure() -> POSIXError {
+    static func failure() -> POSIXError {
         POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+    }
+}
+
+struct CoreFileEntry: Sendable {
+    let parent: CoreFileDescriptor
+    let name: String
+
+    func attributes(rejectSymlink: Bool = true) throws -> Darwin.stat? {
+        var info = Darwin.stat()
+        guard fstatat(parent.fd, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
+            if errno == ENOENT { return nil }
+            throw CoreFileDescriptor.failure()
+        }
+        guard !rejectSymlink || info.st_mode & S_IFMT != S_IFLNK else { throw CoreHostFailure(.other) }
+        return info
+    }
+
+    func openFile() throws -> CoreFileDescriptor {
+        try CoreFileDescriptor(openat(parent.fd, name, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK))
+    }
+
+    func copy(
+        from source: CoreFileDescriptor, replacing: Bool,
+        publish: (() throws -> Void) throws -> Void = { try $0() }
+    ) throws {
+        guard try source.attributes().st_mode & S_IFMT == S_IFREG else { throw CoreHostFailure(.other) }
+        let staging = ".\(UUID().uuidString).partial"
+        let output = try CoreFileDescriptor(openat(parent.fd, staging, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, S_IRUSR | S_IWUSR))
+        defer { _ = unlinkat(parent.fd, staging, 0) }
+        guard fcopyfile(source.fd, output.fd, nil, copyfile_flags_t(COPYFILE_DATA)) == 0 else {
+            throw CoreFileDescriptor.failure()
+        }
+        try publish {
+            _ = try attributes()
+            let result = replacing ? renameat(parent.fd, staging, parent.fd, name)
+                : renameatx_np(parent.fd, staging, parent.fd, name, UInt32(RENAME_EXCL))
+            guard result == 0 else { throw CoreFileDescriptor.failure() }
+        }
+    }
+
+    func remove(recursive: Bool = false, rejectSymlink: Bool = true) throws {
+        guard let attributes = try attributes(rejectSymlink: rejectSymlink) else { return }
+        let isDirectory = attributes.st_mode & S_IFMT == S_IFDIR
+        if recursive, isDirectory {
+            let directory = try parent.openDirectory(name)
+            let iteratorFd = dup(directory.fd)
+            guard iteratorFd >= 0 else { throw CoreFileDescriptor.failure() }
+            guard let iterator = fdopendir(iteratorFd) else {
+                let error = CoreFileDescriptor.failure()
+                close(iteratorFd)
+                throw error
+            }
+            defer { closedir(iterator) }
+            while true {
+                errno = 0
+                guard let child = readdir(iterator) else {
+                    if errno != 0 { throw CoreFileDescriptor.failure() }
+                    break
+                }
+                let childName = withUnsafeBytes(of: child.pointee.d_name) {
+                    String(cString: $0.baseAddress!.assumingMemoryBound(to: CChar.self))
+                }
+                if childName == "." || childName == ".." { continue }
+                try CoreFileEntry(parent: directory, name: childName).remove(recursive: true, rejectSymlink: false)
+            }
+        }
+        guard unlinkat(parent.fd, name, isDirectory ? AT_REMOVEDIR : 0) == 0 || errno == ENOENT else {
+            throw CoreFileDescriptor.failure()
+        }
     }
 }
