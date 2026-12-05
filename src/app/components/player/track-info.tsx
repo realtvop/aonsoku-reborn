@@ -104,7 +104,13 @@ function TouchGuardedLink({
   );
 }
 
-export function TrackInfo({ song }: { song: ISong | undefined }) {
+interface TrackInfoProps {
+  song: ISong | undefined;
+  /** Shown below the title and artists on a wide bar: the progress. */
+  footer?: ReactNode;
+}
+
+export function TrackInfo({ song, footer }: TrackInfoProps) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const { setCurrentSongColor } = useSongColor();
@@ -134,19 +140,20 @@ export function TrackInfo({ song }: { song: ISong | undefined }) {
   if (!song) {
     return (
       <Fragment>
-        <div className="w-12 h-12 md:w-[70px] md:h-[70px] flex justify-center items-center bg-muted rounded">
+        <div className="flex size-12 shrink-0 items-center justify-center rounded bg-muted md:rounded-[10px]">
           <AudioLines
             data-testid="song-no-playing-icon"
             className="size-5 md:size-6"
           />
         </div>
-        <div className="flex flex-col justify-center">
+        <div className="ml-1 flex w-full flex-col justify-center overflow-hidden">
           <span
             className="text-xs md:text-sm font-medium"
             data-testid="song-no-playing-label"
           >
             {t("player.noSongPlaying")}
           </span>
+          {footer && <div className="hidden pt-1 md:block">{footer}</div>}
         </div>
       </Fragment>
     );
@@ -155,7 +162,7 @@ export function TrackInfo({ song }: { song: ISong | undefined }) {
   return (
     <Fragment>
       <div className="group relative">
-        <div className="w-12 h-12 md:w-[70px] md:h-[70px] md:min-w-[70px] md:max-w-[70px] aspect-square bg-cover bg-center bg-skeleton rounded overflow-hidden shadow-md">
+        <div className="size-12 shrink-0 aspect-square bg-cover bg-center bg-skeleton rounded overflow-hidden shadow-md md:rounded-[10px]">
           <CachedImage
             key={song.id}
             id="track-song-image"
@@ -179,7 +186,7 @@ export function TrackInfo({ song }: { song: ISong | undefined }) {
           }}
         >
           <div
-            className="hidden md:flex absolute inset-0 items-center justify-center bg-black/0 group-hover-supported:bg-black/40 cursor-pointer rounded"
+            className="hidden md:flex absolute inset-0 items-center justify-center bg-black/0 group-hover-supported:bg-black/40 cursor-pointer rounded md:rounded-[10px]"
             tabIndex={-1}
             data-testid="track-fullscreen-button"
           >
@@ -214,6 +221,7 @@ export function TrackInfo({ song }: { song: ISong | undefined }) {
           )}
         </ScrollingText>
         <TrackInfoArtistsLinks disableNavigation={isMobile} song={song} />
+        {footer && <div className="hidden pt-1 md:block">{footer}</div>}
       </div>
     </Fragment>
   );

@@ -55,7 +55,7 @@ export function PlayerProgress({ audioRef }: PlayerProgressProps) {
     >
       <small
         className={clsx(
-          "text-xs text-muted-foreground text-right",
+          "player-bar-time text-xs text-muted-foreground text-right",
           isProgressLarge ? "min-w-14" : "min-w-10",
         )}
         data-testid="player-current-time"
@@ -68,7 +68,7 @@ export function PlayerProgress({ audioRef }: PlayerProgressProps) {
           value={isLocalSeeking ? [localProgress] : [progress]}
           max={currentDuration ?? 0}
           step={1}
-          className="cursor-pointer w-[32rem] before:-top-1.5 before:-bottom-1.5"
+          className="cursor-pointer min-w-0 flex-1 before:-top-1.5 before:-bottom-1.5"
           bufferedProgress={isRemoteActive ? 0 : bufferedProgress}
           onValueChange={([value]) => handleSeeking(value)}
           onValueCommit={([value]) => handleSeeked(value)}
@@ -80,12 +80,12 @@ export function PlayerProgress({ audioRef }: PlayerProgressProps) {
           max={100}
           step={1}
           disabled={true}
-          className="cursor-pointer w-[32rem] pointer-events-none before:-top-1.5 before:-bottom-1.5"
+          className="cursor-pointer min-w-0 flex-1 pointer-events-none before:-top-1.5 before:-bottom-1.5"
         />
       )}
       <small
         className={clsx(
-          "text-xs text-muted-foreground text-left",
+          "player-bar-time text-xs text-muted-foreground text-left",
           isDurationLarge ? "min-w-14" : "min-w-10",
         )}
         data-testid="player-duration-time"

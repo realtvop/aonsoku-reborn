@@ -37,7 +37,7 @@ export function Sidebar({ className }: SidebarProps) {
     <aside>
       <div
         className={cn(
-          "hidden flex-col min-w-sidebar max-w-sidebar border-r fixed top-header left-0 bottom-0 pb-player bg-background z-30",
+          "hidden flex-col min-w-sidebar max-w-sidebar border-r fixed top-header left-0 bottom-0 pb-safe-bottom bg-background z-30",
           isCollapsed ? "xl:hidden" : "xl:flex",
           className,
         )}

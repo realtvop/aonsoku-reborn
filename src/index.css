@@ -893,3 +893,49 @@ html {
     animation-duration: 1ms;
   }
 }
+
+/* The wide player bar floats in the content column, as on iPad
+   (PadPlayerBarLayout.width): 64% of the column, from 600 to 900px, or 85%,
+   from 660 to 900px, while the sidebar is open, and at least 16px from each
+   side of the column. */
+@layer utilities {
+  .w-player-bar {
+    width: max(0px, min(clamp(600px, 64%, 900px), calc(100% - 32px)));
+  }
+
+  .w-player-bar-docked {
+    width: max(0px, min(clamp(660px, 85%, 900px), calc(100% - 32px)));
+  }
+}
+
+/* Favorite joins the other actions once the bar is 660px wide, as
+   PadPlayerBarLayout.showsSecondaryActions has it, and the mini player
+   button and the progress's times at 760px. Devices stays at every width, since its panel opens from
+   the button. Browsers without container queries show them all. */
+@layer components {
+  .player-bar-secondary,
+  .player-bar-tertiary {
+    display: contents;
+  }
+
+  @media (min-width: 768px) {
+    @supports (container-type: inline-size) {
+      .player-bar {
+        container: player-bar / inline-size;
+      }
+
+      @container player-bar (max-width: 759.98px) {
+        .player-bar-tertiary,
+        .player-bar-time {
+          display: none;
+        }
+      }
+
+      @container player-bar (max-width: 659.98px) {
+        .player-bar-secondary {
+          display: none;
+        }
+      }
+    }
+  }
+}
