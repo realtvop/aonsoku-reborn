@@ -463,5 +463,40 @@ runtime. They also covered iOS Keychain, on-disk GRDB and scrobble migration,
 and descriptor-relative file operations and symlink containment. Playback
 used an injected audio backend and the download test used loopback HTTP.
 
-The mobile Go/No-Go and JSON versus binary framing decision remain open
-pending Android JNI streaming and memory measurements on a physical device.
+### Physical Android device
+
+Measured on a Pixel 5 (`redfin`, `arm64-v8a`, Android 16/API 36, build
+`BP4A.251205.006`) in the Debug instrumentation APK. The Phase 0 fixture
+uses the same Effect ESM and 200-song wire chunks as the iPad benchmark.
+Cold start measures QuickJS creation through the first echo after reading
+the bundle. RSS is process-wide `VmRSS` in MiB, sampled every 5 ms during
+the transfer for the peak. The post-GC sample follows a QuickJS GC and an echo.
+
+The benchmark passed in the first SDK run, which exposed a missing fixture
+handler in the production Lyrics test.
+
+```text
+[ANDROID_BENCH] bundleKB=1218.91 coldStartMs=808.39 idleRssMB=160.28 stream10kMs=3934.04 peakRssMB=184.58 postGcRssMB=147.96
+```
+
+The complete rerun passed all 5 device tests with zero skips (2 SDK, 3 core).
+
+```text
+[ANDROID_BENCH] bundleKB=1218.91 coldStartMs=1030.49 idleRssMB=160.15 stream10kMs=4140.29 peakRssMB=184.03 postGcRssMB=149.05
+```
+
+Cancelling the Kotlin caller cancelled the reverse host handler and ran one
+Effect finalizer. The production QuickJS bundle round-tripped Queue and Lyrics.
+The Android bridge tests exercised SQLite migration, upserts and rollback,
+Android Keystore, descriptor-relative file operations and symlink rejection,
+loopback downloads with HTTP 200 XML rejection and in-flight cancellation,
+cached playback through ExoPlayer, and awaited shutdown and session reopen.
+All four packaged JNI ABIs have 16 KB ELF load-segment alignment. The Pixel 5
+ran with 4 KB system pages.
+
+**Mobile Go.** Keep UTF-8 JSON for the current protocol. Both physical devices
+completed the stream and bidirectional cancellation checks. The Pixel 5
+Debug baseline is about four seconds for 10,000 songs, with peak RSS about
+24 MiB above idle. These timings include JNI, transport, and decoding.
+The contribution of JSON encoding and decoding and the performance of
+binary framing remain unmeasured.
