@@ -1,5 +1,14 @@
 package github.realtvop.aonsoku.plugins.core
 
+import github.realtvop.aonsoku.sdk.generated.HostAudioGainRequest
+import github.realtvop.aonsoku.sdk.generated.HostAudioLoadRequest
+import github.realtvop.aonsoku.sdk.generated.HostAudioPlayerEvent
+import github.realtvop.aonsoku.sdk.generated.HostAudioSeekRequest
+import github.realtvop.aonsoku.sdk.generated.HostAudioSource
+import github.realtvop.aonsoku.sdk.generated.HostLifecycleEvent
+import github.realtvop.aonsoku.sdk.generated.HostNowPlayingInfo
+import github.realtvop.aonsoku.sdk.generated.HostPlaybackClockAnchor
+import github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand
 import github.realtvop.aonsoku.sdk.generated.HostDownloadEvent
 import github.realtvop.aonsoku.sdk.generated.HostDownloadRequest
 import github.realtvop.aonsoku.sdk.generated.HostErrorKind
@@ -31,13 +40,18 @@ import github.realtvop.aonsoku.sdk.generated.SqlExecuteResult
 import github.realtvop.aonsoku.sdk.generated.SqlQueryResult
 import github.realtvop.aonsoku.sdk.generated.SqlStatement
 import github.realtvop.aonsoku.sdk.rpc.RpcFrameTransport
+import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -307,6 +321,185 @@ class CoreBridgeTest {
         }
     }
 
+    @Test
+    fun phase3PortsRoundTripThroughGeneratedDispatcher() = runBlocking {
+        withTimeout(10_000) {
+            val root = Files.createTempDirectory("aonsoku-core-files").toFile()
+            try {
+                val fs = HostFileSystemAdapter(
+                    root.resolve("cache"), root.resolve("downloads"), root.resolve("temp"), root.resolve("db"),
+                )
+                JdbcCoreTestDatabase().use { database ->
+                    val network = OkHttpClient()
+                    val audio = RecordingCoreAudio()
+                    val media = RecordingCoreMedia()
+                    val lifecycleEnded = CompletableDeferred<Unit>()
+                    val lifecycle = HostLifecycleAdapter {
+                        heldEvent(HostLifecycleEvent.NetworkChanged(metered = true, online = true), lifecycleEnded)
+                    }
+                    val transport = CorePeer()
+                    NativeCoreHost(
+                        HostHttpAdapter(network), HostWebSocketAdapter(network),
+                        HostSecureStorageAdapter(MemoryCoreSecureStorage()),
+                        HostSqlAdapter({ database.database }, cancellationSignal = { null }),
+                        fileSystem = fs, audioPlayer = HostAudioPlayerAdapter(audio),
+                        lifecycle = lifecycle, systemMedia = HostSystemMediaAdapter(media),
+                    ).use { host ->
+                        CoreRuntimeBridge(transport, host, TestHost()).use {
+                            val paths = transport.hostExit("HostFileSystem.storagePaths").getJSONObject("value")
+                            val cache = File(paths.getString("cacheDir"))
+                            val downloads = File(paths.getString("downloadsDir"))
+                            val stage = File(paths.getString("tempDir"), "song.partial")
+                            val local = downloads.resolve("song.flac")
+                            val copy = cache.resolve("copy.flac")
+                            val bytes = byteArrayOf(0, 17, -1)
+                            stage.writeBytes(bytes)
+                            local.writeText("replace this file")
+                            assertArrayEquals(bytes, stage.readBytes())
+                            transport.hostExit("HostFileSystem.atomicMove", transfer(stage.path, local.path)).assertSuccess()
+                            transport.hostExit("HostFileSystem.copyFile", transfer(local.path, copy.path)).assertSuccess()
+                            assertArrayEquals(bytes, local.readBytes())
+                            assertArrayEquals(bytes, copy.readBytes())
+                            val stat = transport.hostExit("HostFileSystem.stat", fileAt(copy.path)).getJSONObject("value")
+                            assertTrue(stat.getBoolean("exists"))
+                            assertEquals("3", stat.getString("sizeBytes"))
+                            assertTrue(stat.getString("modifiedAtMs").toLong() > 0)
+                            val capacity = transport.hostExit("HostFileSystem.freeBytes", fileAt(cache.path))
+                            assertTrue(capacity.getString("value").toLong() > 0)
+
+                            val outsideDirectory = root.resolve("cache2").apply { mkdir() }
+                            val outside = outsideDirectory.resolve("outside.flac")
+                            outside.writeBytes(bytes)
+                            val outsideLink = cache.resolve("escape")
+                            Files.createSymbolicLink(outsideLink.toPath(), outsideDirectory.toPath())
+                            val dangling = cache.resolve("dangling")
+                            Files.createSymbolicLink(dangling.toPath(), outsideDirectory.resolve("missing").toPath())
+                            for (path in listOf(outside.path, cache.path + "/../cache2/outside.flac",
+                                outsideLink.resolve(outside.name).path, outsideLink.resolve("missing").path, dangling.path)) {
+                                transport.hostExit("HostFileSystem.stat", fileAt(path)).assertHostError()
+                            }
+                            transport.hostExit(
+                                "HostFileSystem.atomicMove", transfer(copy.path, outsideLink.resolve("new.flac").path),
+                            ).assertHostError()
+                            transport.hostExit("Host.downloadToFile", JSONObject().put("destPath", outside.path)
+                                .put("request", JSONObject("""{
+                                    "body":null,"headers":{},"method":"GET","timeoutMs":1000,"url":"http://127.0.0.1:1"
+                                }"""))).assertHostError()
+                            transport.hostExit("HostFileSystem.delete", fileAt(cache.path).put("recursive", true)).assertHostError()
+                            transport.hostExit("HostFileSystem.delete", fileAt(copy.path)).assertSuccess()
+                            assertEquals(false, transport.hostExit("HostFileSystem.exists", fileAt(copy.path)).getBoolean("value"))
+                            assertArrayEquals(bytes, outside.readBytes())
+                            // Remove the fixture links before the test root's recursive cleanup.
+                            Files.delete(outsideLink.toPath())
+                            Files.delete(dangling.toPath())
+
+                            val source = JSONObject().put("urlOrPath", local.path).put("headers", JSONObject())
+                                .put("mimeType", "audio/flac").put("songId", "track")
+                            transport.hostExit("HostAudioPlayer.load", JSONObject().put("source", source)
+                                .put("startTimeSec", 2.5).put("autoplay", true)).assertSuccess()
+                            transport.hostExit("HostAudioPlayer.preloadNext", source).assertSuccess()
+                            transport.hostExit("HostAudioPlayer.setGain", JSONObject().put("linearGain", 0.5)).assertSuccess()
+                            transport.hostExit("HostAudioPlayer.pause").assertSuccess()
+                            transport.hostExit("HostAudioPlayer.seek", JSONObject().put("positionSec", 1.25)).assertSuccess()
+                            transport.hostExit("HostAudioPlayer.play").assertSuccess()
+                            transport.hostExit("HostAudioPlayer.stop").assertSuccess()
+                            assertEquals(local.path, audio.loaded?.source?.urlOrPath)
+                            assertEquals(listOf("load", "preload", "gain", "pause", "seek", "play", "stop"), audio.calls)
+                            assertEquals(0.5, audio.lastGain, 0.0)
+
+                            transport.hostExit("HostSystemMedia.publishNowPlaying", JSONObject("""{
+                                "album":"Album","artist":"Artist","artworkUrl":null,"canNext":true,"canPause":true,
+                                "canPlay":false,"canPrevious":false,"canSeek":true,"durationSec":40,
+                                "isPlaying":true,"playbackRate":1,"positionSec":2.5,"songId":"track","title":"Song"
+                            }""")).assertSuccess()
+                            assertEquals("Song", media.info?.title)
+
+                            transport.hostEvent("HostAudioPlayer.events") { event ->
+                                assertEquals("clockAnchor", event.getString("_tag"))
+                                assertEquals("2000", event.getJSONObject("anchor").getString("anchorMonotonicMs"))
+                            }
+                            audio.ended.await()
+                            transport.hostEvent("HostSystemMedia.commands") { event ->
+                                assertEquals("seek", event.getString("_tag"))
+                                assertEquals(2.5, event.getDouble("positionSec"), 0.0)
+                            }
+                            media.ended.await()
+                            transport.hostEvent("HostLifecycle.events") { event ->
+                                assertEquals("networkChanged", event.getString("_tag"))
+                                assertTrue(event.getBoolean("online"))
+                                assertTrue(event.getBoolean("metered"))
+                            }
+                            lifecycleEnded.await()
+                            transport.hostExit("HostSystemMedia.clear").assertSuccess()
+                            assertEquals(null, media.info)
+                        }
+                    }
+                    assertEquals(0, transport.subscriberCount)
+                }
+            } finally {
+                root.deleteRecursively()
+            }
+        }
+    }
+
+    private fun JSONObject.assertSuccess() = assertEquals("Success", getString("_tag"))
+
+    private fun JSONObject.assertHostError() {
+        assertEquals("Failure", getString("_tag"))
+        val error = getJSONArray("cause").getJSONObject(0).getJSONObject("error")
+        assertEquals("HostError", error.getString("_tag"))
+        assertEquals("other", error.getString("kind"))
+    }
+
+    private fun fileAt(path: String) = JSONObject().put("path", path)
+
+    private fun transfer(from: String, to: String) = JSONObject().put("fromPath", from).put("toPath", to)
+
+    private class RecordingCoreAudio : CoreAudioPlayerBackend {
+        val ended = CompletableDeferred<Unit>()
+        val calls = mutableListOf<String>()
+        var loaded: HostAudioLoadRequest? = null
+        var lastGain = 1.0
+
+        override suspend fun load(request: HostAudioLoadRequest) {
+            loaded = request
+            calls += "load"
+        }
+        override suspend fun preloadNext(source: HostAudioSource) { calls += "preload" }
+        override suspend fun play() { calls += "play" }
+        override suspend fun pause() { calls += "pause" }
+        override suspend fun seek(request: HostAudioSeekRequest) { calls += "seek" }
+        override suspend fun stop() { calls += "stop" }
+        override suspend fun setGain(request: HostAudioGainRequest) {
+            lastGain = request.linearGain
+            calls += "gain"
+        }
+
+        override fun events() = heldEvent(HostAudioPlayerEvent.ClockAnchor(
+            HostPlaybackClockAnchor("2000", 2.5, true, 10.0, 1.0),
+        ), ended)
+    }
+
+    private class RecordingCoreMedia : CoreSystemMediaBackend {
+        val ended = CompletableDeferred<Unit>()
+        var info: HostNowPlayingInfo? = null
+
+        override suspend fun publishNowPlaying(info: HostNowPlayingInfo) { this.info = info }
+        override suspend fun clear() { info = null }
+        override fun commands() = heldEvent(HostSystemMediaCommand.Seek(2.5), ended)
+    }
+
+    private companion object {
+        fun <T> heldEvent(value: T, ended: CompletableDeferred<Unit>): Flow<T> = flow {
+            try {
+                emit(value)
+                awaitCancellation()
+            } finally {
+                ended.complete(Unit)
+            }
+        }
+    }
+
     private fun statement(sql: String, params: JSONArray = JSONArray()) =
         JSONObject().put("sql", sql).put("params", params)
 
@@ -337,10 +530,21 @@ class CoreBridgeTest {
 
         private var nextHostId = 100
 
-        suspend fun hostExit(tag: String, payload: JSONObject): JSONObject {
-            val id = nextHostId++
+        private fun hostRequest(tag: String, payload: Any): Int = nextHostId++.also { id ->
             deliver(1, JSONObject().put("_tag", "Request").put("id", id).put("tag", tag)
                 .put("headers", JSONArray()).put("payload", payload).toString())
+        }
+
+        suspend fun hostEvent(tag: String, check: (JSONObject) -> Unit) {
+            val id = hostRequest(tag, JSONObject.NULL)
+            val chunk = next(channel = 1, type = "Chunk")
+            assertEquals(id, chunk.getInt("requestId"))
+            check(chunk.getJSONArray("values").getJSONObject(0))
+            deliver(1, """{"_tag":"Interrupt","requestId":$id}""")
+        }
+
+        suspend fun hostExit(tag: String, payload: Any = JSONObject.NULL): JSONObject {
+            val id = hostRequest(tag, payload)
             val reply = next(channel = 1, type = "Exit")
             assertEquals(id, reply.getInt("requestId"))
             return reply.getJSONObject("exit")
