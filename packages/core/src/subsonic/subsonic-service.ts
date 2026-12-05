@@ -243,7 +243,11 @@ function makeSubsonicService(routing: SessionRouting) {
         ),
       star: (target: StarTarget) => annotate("star", target),
       unstar: (target: StarTarget) => annotate("unstar", target),
-      scrobble: (songId: string, submission: boolean, timeMs?: number) =>
+      scrobble: ({ songId, timeMs, submission }: {
+        readonly songId: string;
+        readonly timeMs: number | null;
+        readonly submission: boolean;
+      }) =>
         Effect.asVoid(
           send(
             "scrobble",
