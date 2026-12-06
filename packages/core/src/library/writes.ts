@@ -5,6 +5,7 @@ import type {
   SubsonicPlaylist,
   SubsonicPlaylistDetail,
   SubsonicSong,
+  SubsonicSearchResult,
 } from "../subsonic/models.ts";
 import { timestamp } from "../subsonic/response.ts";
 import { statement } from "./sql-client.ts";
@@ -121,7 +122,7 @@ function starTime(starred: string | null, favorite: boolean) {
   return timestamp(starred) ?? (favorite ? 0 : null);
 }
 
-function savePlaylist(playlist: SubsonicPlaylist) {
+export function savePlaylist(playlist: SubsonicPlaylist) {
   return upsert(
     "playlists",
     "id, name, comment, songCount, duration, isPublic, owner, created, changed, coverArt, starred, starredAt",
@@ -139,6 +140,27 @@ function savePlaylist(playlist: SubsonicPlaylist) {
     playlist.starred,
     timestamp(playlist.starred),
   );
+}
+
+export function replaceFavorites(favorites: SubsonicSearchResult) {
+  return [
+    statement(
+      "UPDATE albums SET starred = NULL, starredAt = NULL WHERE starredAt IS NOT NULL",
+    ),
+    statement(
+      "UPDATE artists SET starred = NULL, starredAt = NULL WHERE starredAt IS NOT NULL",
+    ),
+    statement(
+      "UPDATE songs SET starred = NULL, starredAt = NULL WHERE starredAt IS NOT NULL",
+    ),
+    ...favorites.albums.flatMap((item) => saveAlbum(item, true)),
+    ...favorites.artists.flatMap((item) => saveArtist(item, true)),
+    ...favorites.songs.flatMap((item) => saveSong(item, true)),
+  ];
+}
+
+export function insertSongIfAbsent(song: SubsonicSong): SqlStatement {
+  return saveSong(song)[0];
 }
 
 export function removePlaylist(id: string) {

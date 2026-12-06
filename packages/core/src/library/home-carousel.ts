@@ -141,7 +141,12 @@ const makeHome = Effect.gen(function* () {
     });
   }
 
-  function save(account: AccountScope, snapshot: Snapshot, now: number) {
+  function save(
+    account: AccountScope,
+    snapshot: Snapshot,
+    now: number,
+    seed = false,
+  ) {
     const key = [
       HOME_SNAPSHOT_KEY,
       account.primaryServerUrl,
@@ -156,12 +161,16 @@ const makeHome = Effect.gen(function* () {
           value,
           now,
         ),
-        statement(
-          "UPDATE kv_snapshots SET value = ?, updatedAt = ? WHERE key = ? AND primaryServerUrl = ? AND username = ?",
-          value,
-          now,
-          ...key,
-        ),
+        ...(seed
+          ? []
+          : [
+              statement(
+                "UPDATE kv_snapshots SET value = ?, updatedAt = ? WHERE key = ? AND primaryServerUrl = ? AND username = ?",
+                value,
+                now,
+                ...key,
+              ),
+            ]),
       ]),
     );
   }
@@ -277,7 +286,18 @@ const makeHome = Effect.gen(function* () {
     });
   }
 
-  return { get, refreshSection };
+  return {
+    get,
+    refreshSection,
+    seed: (account: AccountScope, snapshot: Snapshot) =>
+      lock.withPermit(
+        Effect.asVoid(
+          Effect.flatMap(Clock.currentTimeMillis, (now) =>
+            save(account, snapshot, now, true),
+          ),
+        ),
+      ),
+  };
 });
 
 export class HomeCarousel extends Context.Service<

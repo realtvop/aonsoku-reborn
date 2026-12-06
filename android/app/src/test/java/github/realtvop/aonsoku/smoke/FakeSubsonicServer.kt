@@ -85,6 +85,9 @@ class FakeSubsonicServer {
 
     @Volatile var holdArtwork = false
 
+    @Volatile var failPing = false
+    @Volatile var protocolVersion = "1.16.1"
+
     val url: String get() = server.url("/").toString().trimEnd('/')
 
     /** The server also stands in for LRCLIB and for a custom lyrics server. */
@@ -122,7 +125,8 @@ class FakeSubsonicServer {
         fun int(name: String, default: Int): Int = param(name)?.toIntOrNull() ?: default
 
         return when (endpoint) {
-            "ping", "scrobble", "startScan" -> ok()
+            "ping" -> if (failPing) MockResponse().setResponseCode(503) else ok()
+            "scrobble", "startScan", "setRating" -> ok()
             "getArtists" -> ok("artists", artistIndex())
             "getArtist" -> artists.find { it.id == param("id") }
                 ?.let { artist ->
@@ -215,7 +219,21 @@ class FakeSubsonicServer {
                 playlists += created
                 ok("playlist", playlistJson(created).put("entry", songArray(created.songs.map { songs[it] })))
             }
-            "updatePlaylist" -> ok()
+            "updatePlaylist" -> {
+                val index = playlists.indexOfFirst { it.id == param("playlistId") }
+                if (index < 0) return notFound()
+                val playlist = playlists[index]
+                val remove = url.queryParameterValues("songIndexToRemove").mapNotNull { it?.toIntOrNull() }.toSet()
+                val add = url.queryParameterValues("songIdToAdd").mapNotNull { id ->
+                    songs.indexOfFirst { it.id == id }.takeIf { it >= 0 }
+                }
+                playlists[index] = playlist.copy(
+                    name = param("name") ?: playlist.name,
+                    comment = param("comment") ?: playlist.comment,
+                    songs = playlist.songs.filterIndexed { position, _ -> position !in remove } + add,
+                )
+                ok()
+            }
             "deletePlaylist" -> {
                 playlists.removeAll { it.id == param("id") }
                 ok()
@@ -499,7 +517,7 @@ class FakeSubsonicServer {
 
     private fun envelope(status: String): JSONObject = JSONObject()
         .put("status", status)
-        .put("version", "1.16.1")
+        .put("version", protocolVersion)
         .put("type", "navidrome")
         .put("serverVersion", "0.53.3 (smoke)")
         .put("openSubsonic", true)

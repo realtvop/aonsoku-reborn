@@ -5,6 +5,8 @@ import android.content.res.AssetManager
 import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
 import github.realtvop.aonsoku.sdk.generated.HostLyricsService
 import github.realtvop.aonsoku.sdk.generated.HostRpcDispatcher
+import github.realtvop.aonsoku.sdk.generated.HostSecureGetPayload
+import github.realtvop.aonsoku.sdk.generated.HostSecureSetPayload
 import github.realtvop.aonsoku.sdk.generated.HostService
 import github.realtvop.aonsoku.sdk.generated.UnconfiguredPhase3Ports
 import github.realtvop.aonsoku.sdk.quickjs.QuickJSHost
@@ -19,7 +21,7 @@ import kotlinx.coroutines.withContext
 /** Owns both directions of a core connection for the lifetime of the bridge. */
 class CoreRuntimeBridge private constructor(
     transport: RpcFrameTransport,
-    host: HostService,
+    private val host: HostService,
     hostLyrics: HostLyricsService,
     private val ownedRuntime: QuickJSHost?,
     private val ownedHost: Closeable? = null,
@@ -50,6 +52,17 @@ class CoreRuntimeBridge private constructor(
             native?.lifecycle ?: ports.lifecycle, hostLyrics, native?.systemMedia ?: ports.systemMedia,
         )
     }
+
+    suspend fun readSessionRecord(): String? = host.secureGet(HostSecureGetPayload(sessionKey))
+
+    /** Only used before SessionScope first restores its encrypted record. */
+    suspend fun seedSessionRecord(record: String) {
+        check(readSessionRecord() == null)
+        host.secureSet(HostSecureSetPayload(sessionKey, record))
+    }
+
+    internal suspend fun stageLegacyLibrary(path: String) =
+        checkNotNull(host as? NativeCoreHost).stageLegacyLibrary(path)
 
     /** Finishes the Effect account scope while reverse RPCs are still available. */
     suspend fun shutdown() {
@@ -125,6 +138,7 @@ class CoreRuntimeBridge private constructor(
     }
 
     companion object {
+        private const val sessionKey = "session.state.v1"
         private const val CORE_BUNDLE = "aonsoku-core.bundle.js"
 
         fun fromContext(

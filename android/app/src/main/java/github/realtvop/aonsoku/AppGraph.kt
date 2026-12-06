@@ -8,7 +8,9 @@ import github.realtvop.aonsoku.data.LibraryChange
 import github.realtvop.aonsoku.data.LibraryRepository
 import github.realtvop.aonsoku.data.LibrarySyncCoordinator
 import github.realtvop.aonsoku.data.NetworkMonitor
+import github.realtvop.aonsoku.data.api.ApiException
 import github.realtvop.aonsoku.data.api.SubsonicApi
+import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.data.coordination.CoordinationManager
 import github.realtvop.aonsoku.data.image.ArtworkStore
 import github.realtvop.aonsoku.data.lyrics.CoreLyricsHostAdapter
@@ -21,6 +23,7 @@ import github.realtvop.aonsoku.i18n.Translations
 import github.realtvop.aonsoku.player.PlayerController
 import github.realtvop.aonsoku.plugins.AppServices
 import github.realtvop.aonsoku.plugins.coordination.CoordinationRuntime
+import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
 import github.realtvop.aonsoku.session.SessionManager
 import github.realtvop.aonsoku.session.SessionState
 import github.realtvop.aonsoku.settings.SettingsRepository
@@ -28,7 +31,9 @@ import github.realtvop.aonsoku.ui.components.Toaster
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -46,28 +51,6 @@ class AppGraph(
     val services: AppServices = AppServices.getInstance(application)
     val settings = SettingsRepository(services.preferences, scope)
     private var needsServerRestart = false
-    val session: SessionManager = SessionManager(services.authentication, settings) {
-        clearAccountData()
-        coordination.forgetRegistration()
-        needsServerRestart = true
-    }
-    val toaster = Toaster()
-
-    val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .build()
-    val network = NetworkMonitor(application, scope) { session.isServerReachable() }
-    val api = SubsonicApi(
-        credentials = { session.credentials },
-        client = httpClient,
-        onUnreachable = network::markServerUnreachable,
-    )
-    val artwork = ArtworkStore(services.library, network, scope)
-    val library = LibraryRepository(api, services.library, network) {
-        strings().t("favorites.playlistTitle")
-    }
-    val homeCache = HomeCache(services.preferences)
     private val lyricsHost = CoreLyricsHostAdapter(
         library = services.library,
         settings = settings,
@@ -76,6 +59,54 @@ class AppGraph(
             cache = File(application.cacheDir, "lyrics"),
         ),
     )
+
+    internal suspend fun coreBridge() = services.coreBridge(lyricsHost)
+
+    private suspend fun accountClient(): CoreRpcClient {
+        val admitted = session.accountRevision() ?: throw ApiException.NotSignedIn()
+        val client = coreBridge().client
+        if (session.accountRevision() != admitted) throw ApiException.NotSignedIn()
+        return client
+    }
+
+    val session = SessionManager(
+        authentication = services.authentication,
+        preferences = services.preferences,
+        settings = settings,
+        scope = scope,
+        bridge = ::coreBridge,
+        stageLegacyLibrary = services::stageLegacyCoreLibrary,
+        hasLegacyLibrary = {
+            settings.current.pinnedHome.isNotEmpty() ||
+                services.preferences.getQueueState() != null ||
+                services.preferences.getPlayHistory(1).isNotEmpty() ||
+                services.library.hasLegacyAccountData()
+        },
+        shutdownBridge = { services.shutdownCoreBridge() },
+        clearAccountData = ::clearAccountData,
+    )
+    val toaster = Toaster()
+
+    val httpClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .build()
+    val network = NetworkMonitor(application, scope) {
+        session.credentials != null && session.isServerReachable()
+    }
+    val api = SubsonicApi(
+        credentials = { session.credentials },
+        client = httpClient,
+        onUnreachable = network::markServerUnreachable,
+        core = { accountClient().subsonic },
+    )
+    val artwork = ArtworkStore(services.library, network, scope)
+    val library = LibraryRepository(
+        api = api, core = ::accountClient, network = network,
+        hasSynced = { settings.current.cache.lastSyncedAt != null },
+        favoritePlaylistTitle = { strings().t("favorites.playlistTitle") },
+    )
+    val homeCache = HomeCache(services.preferences) { accountClient().library }
     val lyrics = LyricsRepository(
         services = services,
         songs = library,
@@ -98,7 +129,7 @@ class AppGraph(
         scope = scope,
     )
     val sync = LibrarySyncCoordinator(
-        library = services.library,
+        core = { accountClient().sync },
         network = network,
         settings = settings,
         scope = scope,
@@ -144,16 +175,31 @@ class AppGraph(
     /** Strings for the current language, for code that runs outside composition. */
     fun strings(): Translations = I18n.load(application, settings.current.language)
 
-    /**
-     * Loads what the first frame depends on (theme, language, session). Both
-     * reads are local and short, and the splash screen covers them.
-     */
+    private val _initialized = MutableStateFlow(false)
+    val initialized = _initialized.asStateFlow()
+
+    /** The splash screen stays up until settings, the account and its Home mirror are ready. */
     fun initialize() {
-        runBlocking(Dispatchers.IO) {
-            settings.load()
-            session.restore()
+        scope.launch {
+            try {
+                settings.load()
+                session.restore()
+                homeAccountKey()?.let { homeCache.prime(it) }
+                if (session.state.value is SessionState.SignedIn) startSession()
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                android.util.Log.w("AppGraph", "Core session restore failed", error)
+            } finally {
+                _initialized.value = true
+            }
         }
-        if (session.state.value is SessionState.SignedIn) startSession()
+    }
+
+    internal fun homeAccountKey(): String? {
+        val credentials = session.credentials ?: return null
+        val server = settings.current.server.primaryUrl.ifEmpty { credentials.serverUrl }
+        return "${server.length}:$server${credentials.username}"
     }
 
     /** Starts everything that only runs while signed in. */
@@ -187,21 +233,21 @@ class AppGraph(
     }
 
     /** Ends the session and drops everything tied to the signed-in account. */
-    suspend fun signOut() {
-        clearAccountData()
-        session.logout()
-    }
+    suspend fun signOut() = session.logout()
 
-    private suspend fun clearAccountData() {
-        coordination.end()
-        player.shutdown()
+    private suspend fun clearAccountData(switching: Boolean) {
+        needsServerRestart = true
+        network.clearReachability()
+        if (switching) coordination.forgetRegistration() else coordination.end()
         sync.onSessionEnded()
+        library.resetAccount()
+        player.shutdown()
         artwork.reset()
         offline.end()
         homeCache.clear()
         services.library.clearLibraryData()
         lyrics.clearAccount()
-        settings.update {
+        settings.updateAndPersist {
             it.copy(pinnedHome = emptyList(), cache = it.cache.copy(lastSyncedAt = null))
         }
     }

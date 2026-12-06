@@ -120,7 +120,9 @@ export function decodeResponse(response: HostHttpResponse) {
 }
 
 export function serverInfo(response: JsonObject): SubsonicServerInfo {
+  const version = text(response.serverVersion);
   return {
+    ...(version !== null && { serverVersion: version }),
     protocolVersion:
       protocolVersion(response.version) ?? DEFAULT_PROTOCOL_VERSION,
     serverType: text(response.type)?.toLowerCase() ?? "subsonic",
@@ -145,6 +147,24 @@ export function album(value: JsonObject): SubsonicAlbum | null {
     created: text(value.created),
     played: text(value.played),
     starred: text(value.starred),
+    ...(Array.isArray(value.recordLabels) && {
+      recordLabels: items(value.recordLabels, (label) => {
+        const name = text(label.name);
+        return name === null ? null : { name };
+      }),
+    }),
+  };
+}
+
+export function radio(value: JsonObject) {
+  const id = text(value.id);
+  const streamUrl = text(value.streamUrl);
+  if (id === null || streamUrl === null) return null;
+  return {
+    id,
+    streamUrl,
+    name: text(value.name) ?? "",
+    homePageUrl: text(value.homePageUrl),
   };
 }
 

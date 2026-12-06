@@ -4,6 +4,7 @@ import {
   type StarTarget,
   SubsonicError,
   type SubsonicPlaylistDetail,
+  type SubsonicSong,
 } from "../subsonic/models.ts";
 import { object, song, timestamp } from "../subsonic/response.ts";
 import type { SubsonicService } from "../subsonic/subsonic-service.ts";
@@ -28,7 +29,16 @@ import {
   SongRow,
 } from "./models.ts";
 import { CoreSqlClient, statement } from "./sql-client.ts";
-import { removePlaylist, savePlaylistDetail } from "./writes.ts";
+import {
+  insertSongIfAbsent,
+  removePlaylist,
+  saveAlbum,
+  saveArtist,
+  savePlaylist,
+  savePlaylistDetail,
+  saveSong,
+  replaceFavorites,
+} from "./writes.ts";
 
 type Options = typeof ArtistQuery.Type;
 type Filter = readonly [
@@ -53,6 +63,14 @@ function searchFilters(
         ...columns.map(() => pattern),
       ];
     });
+}
+
+function idFilter(options: Options): Filter[] {
+  if (options.ids === undefined) return [];
+  if (options.ids.length === 0) return [["0 = 1"]];
+  return [
+    ["id IN (" + options.ids.map(() => "?").join(", ") + ")", ...options.ids],
+  ];
 }
 
 function page({ wholeList, limit, offset }: Options) {
@@ -166,10 +184,8 @@ const makeLibrary = Effect.gen(function* () {
   const sql = yield* CoreSqlClient;
   const writeLock = yield* Semaphore.make(1);
 
-  function queryAlbums(options: typeof AlbumQuery.Type = {}) {
-    const sort = options.sort ?? "name";
-    const [column, defaultAscending] = albumOrders[sort];
-    const ascending = options.ascending ?? defaultAscending;
+  function albumFilters(options: typeof AlbumQuery.Type) {
+    const sort = options.sort;
     const filters = searchFilters(options.search, ["name", "artist", "genre"]);
     if (options.artistId !== undefined)
       filters.push(["artistId = ?", options.artistId]);
@@ -180,6 +196,14 @@ const makeLibrary = Effect.gen(function* () {
       filters.push(["played IS NOT NULL AND played != ''"]);
     if (sort === "mostPlayed") filters.push(["COALESCE(playCount, 0) > 0"]);
 
+    return [...filters, ...idFilter(options)];
+  }
+
+  function queryAlbums(options: typeof AlbumQuery.Type = {}) {
+    const sort = options.sort ?? "name";
+    const [column, defaultAscending] = albumOrders[sort];
+    const ascending = options.ascending ?? defaultAscending;
+    const filters = albumFilters(options);
     return sqlError(
       sql.query(
         select(
@@ -206,7 +230,10 @@ const makeLibrary = Effect.gen(function* () {
 
   function queryArtists(options: typeof ArtistQuery.Type = {}) {
     const ascending = options.ascending ?? true;
-    const filters = searchFilters(options.search, ["name"]);
+    const filters = [
+      ...searchFilters(options.search, ["name"]),
+      ...idFilter(options),
+    ];
     if (options.favoritesOnly) filters.push(["starredAt IS NOT NULL"]);
     return sqlError(
       sql.query(
@@ -230,10 +257,8 @@ const makeLibrary = Effect.gen(function* () {
     );
   }
 
-  function querySongs(options: typeof SongQuery.Type = {}) {
-    const sort = options.sort ?? "title";
-    const [column, defaultAscending, secondary] = songOrders[sort];
-    const ascending = options.ascending ?? defaultAscending;
+  function songFilters(options: typeof SongQuery.Type) {
+    const sort = options.sort;
     const filters = searchFilters(options.search, ["title", "artist", "album"]);
     if (options.artistId !== undefined)
       filters.push(["artistId = ?", options.artistId]);
@@ -242,6 +267,14 @@ const makeLibrary = Effect.gen(function* () {
     if (options.genre !== undefined) filters.push(["genre = ?", options.genre]);
     if (options.favoritesOnly || sort === "starred")
       filters.push(["starredAt IS NOT NULL"]);
+    return [...filters, ...idFilter(options)];
+  }
+
+  function querySongs(options: typeof SongQuery.Type = {}) {
+    const sort = options.sort ?? "title";
+    const [column, defaultAscending, secondary] = songOrders[sort];
+    const ascending = options.ascending ?? defaultAscending;
+    const filters = songFilters(options);
     return sqlError(
       sql.query(
         select(
@@ -277,7 +310,10 @@ const makeLibrary = Effect.gen(function* () {
   function queryPlaylists(options: typeof PlaylistQuery.Type = {}) {
     const sort = options.sort ?? "name";
     const [column, defaultAscending] = playlistOrders[sort];
-    const filters = searchFilters(options.search, ["name"]);
+    const filters = [
+      ...searchFilters(options.search, ["name"]),
+      ...idFilter(options),
+    ];
     if (options.favoritesOnly || sort === "starred")
       filters.push(["(pinned = 1 OR starredAt IS NOT NULL)"]);
     const list = select(
@@ -397,6 +433,94 @@ const makeLibrary = Effect.gen(function* () {
     });
   }
 
+  function count(table: "songs" | "albums", filters: Filter[]) {
+    const where = filters.length
+      ? " WHERE " + filters.map(([clause]) => clause).join(" AND ")
+      : "";
+    return sqlError(
+      sql.query(
+        statement(
+          "SELECT COUNT(*) AS total FROM " + table + where,
+          ...filters.flatMap(([, ...params]) => params),
+        ),
+        Schema.Struct({ total: Schema.Int }),
+      ),
+    ).pipe(Effect.map(([row]) => row.total));
+  }
+
+  function rememberSongs(songs: readonly SubsonicSong[]) {
+    return write(songs.map(insertSongIfAbsent));
+  }
+
+  function write(statements: Parameters<typeof sql.transaction>[0]) {
+    return sqlError(Effect.asVoid(sql.transaction(statements)));
+  }
+
+  function refreshFavorites(client: SubsonicService["Service"]) {
+    return writeLock.withPermit(
+      Effect.flatMap(client.getStarred2(), (favorites) =>
+        write(replaceFavorites(favorites)),
+      ),
+    );
+  }
+
+  function refreshPlaylists(client: SubsonicService["Service"]) {
+    return writeLock.withPermit(
+      Effect.gen(function* () {
+        const playlists = (yield* client.getPlaylists()).filter(
+          ({ id }) => id !== FAVORITE_SONGS_ID,
+        );
+        const ids = new Set(playlists.map(({ id }) => id));
+        const local = yield* sqlError(
+          sql.query(
+            statement("SELECT id FROM playlists"),
+            Schema.Struct({ id: Schema.String }),
+          ),
+        );
+        yield* write([
+          ...playlists.flatMap(savePlaylist),
+          ...local
+            .filter(({ id }) => !ids.has(id))
+            .flatMap(({ id }) => removePlaylist(id)),
+        ]);
+        return playlists;
+      }),
+    );
+  }
+
+  function refreshAlbum(client: SubsonicService["Service"], id: string) {
+    return Effect.gen(function* () {
+      const result = yield* client.getAlbum(id);
+      yield* write([
+        ...saveAlbum(result.album),
+        ...result.songs.flatMap((song) => saveSong(song)),
+      ]);
+      return result;
+    });
+  }
+
+  function refreshArtist(client: SubsonicService["Service"], id: string) {
+    return Effect.gen(function* () {
+      const result = yield* client.getArtist(id);
+      yield* write([
+        ...saveArtist(result.artist),
+        ...result.albums.flatMap((album) => saveAlbum(album)),
+      ]);
+      return result;
+    });
+  }
+
+  function refreshPlaylist(client: SubsonicService["Service"], id: string) {
+    return writeLock.withPermit(
+      Effect.gen(function* () {
+        yield* writable(id);
+        const result = yield* client.getPlaylist(id);
+        yield* putPlaylist(result);
+        return result;
+      }),
+    );
+  }
+
   function writable(id: string) {
     return id === FAVORITE_SONGS_ID
       ? Effect.fail(new LibraryError({ kind: "readOnlyPlaylist" }))
@@ -496,6 +620,16 @@ const makeLibrary = Effect.gen(function* () {
   }
 
   return {
+    countAlbums: (options: typeof AlbumQuery.Type) =>
+      count("albums", albumFilters(options)),
+    countSongs: (options: typeof SongQuery.Type) =>
+      count("songs", songFilters(options)),
+    rememberSongs,
+    refreshFavorites,
+    refreshPlaylists,
+    refreshAlbum,
+    refreshArtist,
+    refreshPlaylist,
     annotateFavorites,
     queryAlbums,
     queryArtists,

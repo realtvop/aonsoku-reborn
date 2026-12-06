@@ -38,14 +38,21 @@ data class HomeState(
 
 class HomeViewModel(
     private val graph: AppGraph,
-    private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(HomeState())
+    private val initialSnapshot = graph.homeCache.initial(graph.homeAccountKey())
+    private val _state = MutableStateFlow(initialSnapshot?.let { snapshot ->
+        val sections = snapshot.displaySections()
+        HomeState(
+            loading = false,
+            carouselLoading = snapshot.carousel == null,
+            carousel = snapshot.carousel.orEmpty(),
+            sections = sections,
+            loadingSections = HomeSection.entries.filterNot { it in sections }.toSet(),
+        )
+    } ?: HomeState())
     private var loadJob: Job? = null
-    private var cacheOwner: String? = null
-    private var restoredCache = false
-    private var hasCarousel = false
-    private var carouselUpdatedAt: Long? = null
+    private var cacheOwner: String? = initialSnapshot?.accountKey
+    private var cacheRevision = graph.session.accountRevision()
 
     val state: StateFlow<HomeState> = _state.asStateFlow()
 
@@ -113,68 +120,43 @@ class HomeViewModel(
         }
     }
 
-    private fun accountKey(): String? {
-        val credentials = graph.session.credentials ?: return null
-        val server = graph.settings.current.server.primaryUrl.ifEmpty { credentials.serverUrl }
-        return "${server.length}:$server${credentials.username}"
-    }
+    private fun accountKey(): String? = graph.homeAccountKey()
 
-    private suspend fun restoreCache(owner: String) {
-        val snapshot = runSuspendCatching { graph.homeCache.read(owner) }.getOrNull()
-        val carousel = snapshot?.carousel ?: runSuspendCatching {
-            graph.library.cachedCarouselAlbums().takeIf { it.isNotEmpty() }
-        }.getOrNull()
-        val sections = HomeSection.entries.mapNotNull { section ->
-            val albums = snapshot?.sections?.get(section.name) ?: runSuspendCatching {
-                graph.library.cachedHomeAlbums(section).takeIf { it.isNotEmpty() }
-            }.getOrNull()
-            albums?.let { section to it }
+    private fun HomeSnapshot.displaySections(): Map<HomeSection, List<Album>> =
+        HomeSection.entries.mapNotNull { section ->
+            (sections[section.snapshotKey] ?: sections[section.name])?.let { section to it }
         }.toMap()
-        val pinned = runSuspendCatching {
-            graph.library.pinnedItems(graph.settings.current.pinnedHome, localOnly = true)
-        }.getOrDefault(emptyList())
-        if (accountKey() != owner) return
-        hasCarousel = carousel != null
-        carouselUpdatedAt = snapshot?.carouselUpdatedAt ?: now().takeIf { hasCarousel }
-        _state.update {
-            it.copy(
-                loading = false,
-                carousel = carousel.orEmpty(),
-                pinned = pinned,
-                sections = sections,
-                carouselLoading = !hasCarousel,
-                loadingSections = HomeSection.entries.filter { it !in sections }.toSet(),
-            )
-        }
-        restoredCache = true
-        persistCache(owner)
-    }
 
     private suspend fun fetch(refreshRandom: Boolean) = coroutineScope {
         val owner = accountKey() ?: return@coroutineScope
-        if (cacheOwner != owner) {
+        val revision = graph.session.accountRevision() ?: return@coroutineScope
+        fun isCurrent() = accountKey() == owner && graph.session.accountRevision() == revision
+        if (cacheOwner != owner || cacheRevision != revision) {
+            cacheRevision = revision
             cacheOwner = owner
-            restoredCache = false
-            hasCarousel = false
-            carouselUpdatedAt = null
             _state.value = HomeState()
         }
-        if (!restoredCache) restoreCache(owner)
-        if (accountKey() != owner) return@coroutineScope
         val online = graph.network.online
-        val refreshCarousel = refreshRandom || _state.value.carousel.isEmpty() || expired(carouselUpdatedAt)
+        val previous = graph.homeCache.initial(owner)
+        val snapshot = runSuspendCatching { graph.homeCache.refresh(owner, refreshRandom, offline = !online) }
+            .getOrNull() ?: previous
+        if (!isCurrent()) return@coroutineScope
+        val sections = snapshot?.displaySections().orEmpty()
         _state.update {
             it.copy(
-                carouselLoading = refreshCarousel && !hasCarousel,
-                loadingSections = if (online) HomeSection.entries.filter { section -> section !in it.sections }.toSet() else emptySet(),
+                loading = false,
+                carouselLoading = false,
+                carousel = snapshot?.carousel ?: it.carousel,
+                sections = it.sections + sections,
+                loadingSections = if (online) HomeSection.entries.filterNot { section -> section in sections }.toSet()
+                    else emptySet(),
             )
         }
-        val tasks = HomeSection.entries.filter { online }.map { section ->
+        if (snapshot != null) persist(snapshot, ::isCurrent)
+        val tasks = HomeSection.entries.filter { online || it !in sections }.map { section ->
             async {
-                val albums = runSuspendCatching {
-                    graph.library.homeAlbums(section, fallbackToLocal = false)
-                }.getOrNull()
-                if (accountKey() == owner) {
+                val albums = runSuspendCatching { graph.library.homeAlbums(section) }.getOrNull()
+                if (isCurrent()) {
                     _state.update {
                         it.copy(
                             sections = if (albums != null) it.sections + (section to albums) else it.sections,
@@ -183,55 +165,34 @@ class HomeViewModel(
                     }
                 }
             }
-        } + listOf(
-            async {
-                if (refreshCarousel) {
-                    val albums = runSuspendCatching {
-                        graph.library.carouselAlbums(fallbackToLocal = false)
-                    }.getOrNull()
-                    if (accountKey() == owner) {
-                        if (albums != null) {
-                            hasCarousel = true
-                            carouselUpdatedAt = now()
-                        }
-                        _state.update {
-                            it.copy(carousel = albums ?: it.carousel, carouselLoading = false)
-                        }
-                    }
-                }
-            },
-            async { reloadPinnedNow(owner) },
-        )
+        } + async {
+            reloadPinnedNow(owner, refreshFromServer = false, localOnly = true)
+            if (online && isCurrent()) reloadPinnedNow(owner)
+        }
         tasks.awaitAll()
-        if (accountKey() != owner) return@coroutineScope
-        persistCache(owner)
+        if (snapshot != null) persist(snapshot, ::isCurrent)
     }
 
-    private fun expired(updatedAt: Long?): Boolean =
-        updatedAt == null || now() - updatedAt >= RANDOM_CACHE_LIFETIME_MS
-
-    private suspend fun persistCache(owner: String) {
-        if (accountKey() != owner) return
-        val current = _state.value
+    private suspend fun persist(snapshot: HomeSnapshot, isCurrent: () -> Boolean) {
+        if (!isCurrent()) return
         runSuspendCatching {
-            graph.homeCache.write(HomeSnapshot(
-                accountKey = owner,
-                carousel = current.carousel.takeIf { hasCarousel },
-                sections = current.sections.mapKeys { it.key.name },
-                carouselUpdatedAt = carouselUpdatedAt,
-            ))
+            graph.homeCache.write(snapshot.copy(sections = _state.value.sections.mapKeys { it.key.snapshotKey }), isCurrent)
         }
     }
 
-    private suspend fun reloadPinnedNow(owner: String, refreshFromServer: Boolean = true) {
+    private suspend fun reloadPinnedNow(
+        owner: String, refreshFromServer: Boolean = true, localOnly: Boolean = false,
+    ) {
+        val revision = graph.session.accountRevision() ?: return
         val pins = runSuspendCatching {
-            graph.library.pinnedItems(graph.settings.current.pinnedHome, refreshFromServer = refreshFromServer)
+            graph.library.pinnedItems(graph.settings.current.pinnedHome, localOnly, refreshFromServer)
         }.getOrNull() ?: return
-        if (accountKey() == owner) _state.update { it.copy(pinned = pins) }
+        if (accountKey() == owner && graph.session.accountRevision() == revision) {
+            _state.update { it.copy(pinned = pins) }
+        }
     }
 
     private companion object {
         const val MIN_REFRESH_MS = 600L
-        const val RANDOM_CACHE_LIFETIME_MS = 24 * 60 * 60 * 1000L
     }
 }

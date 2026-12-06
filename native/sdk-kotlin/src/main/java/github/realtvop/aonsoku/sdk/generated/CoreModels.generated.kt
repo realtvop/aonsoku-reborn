@@ -100,6 +100,8 @@ data class AlbumQuery(
     val favoritesOnly: kotlin.Boolean? = null,
     @SerialName("genre")
     val genre: kotlin.String? = null,
+    @SerialName("ids")
+    val ids: kotlin.collections.List<kotlin.String>? = null,
     @SerialName("limit")
     val limit: kotlin.Long? = null,
     @SerialName("offset")
@@ -120,6 +122,8 @@ data class ArtistQuery(
     val ascending: kotlin.Boolean? = null,
     @SerialName("favoritesOnly")
     val favoritesOnly: kotlin.Boolean? = null,
+    @SerialName("ids")
+    val ids: kotlin.collections.List<kotlin.String>? = null,
     @SerialName("limit")
     val limit: kotlin.Long? = null,
     @SerialName("offset")
@@ -663,6 +667,8 @@ data class GenreQuery(
     val ascending: kotlin.Boolean? = null,
     @SerialName("favoritesOnly")
     val favoritesOnly: kotlin.Boolean? = null,
+    @SerialName("ids")
+    val ids: kotlin.collections.List<kotlin.String>? = null,
     @SerialName("limit")
     val limit: kotlin.Long? = null,
     @SerialName("offset")
@@ -673,6 +679,12 @@ data class GenreQuery(
     val sort: github.realtvop.aonsoku.sdk.generated.GenreQuerySort? = null,
     @SerialName("wholeList")
     val wholeList: kotlin.Boolean? = null,
+)
+
+@Serializable
+data class LibraryAlbumRecordLabelsItem(
+    @SerialName("name")
+    val rpcName: kotlin.String,
 )
 
 @Serializable
@@ -699,6 +711,8 @@ data class LibraryAlbum(
     val playCount: kotlin.Long?,
     @SerialName("played")
     val played: kotlin.String?,
+    @SerialName("recordLabels")
+    val recordLabels: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.LibraryAlbumRecordLabelsItem>? = null,
     @SerialName("songCount")
     val songCount: kotlin.Long,
     @SerialName("starred")
@@ -791,6 +805,8 @@ data class LibrarySearch(
     val ascending: kotlin.Boolean? = null,
     @SerialName("favoritesOnly")
     val favoritesOnly: kotlin.Boolean? = null,
+    @SerialName("ids")
+    val ids: kotlin.collections.List<kotlin.String>? = null,
     @SerialName("limit")
     val limit: kotlin.Long? = null,
     @SerialName("offset")
@@ -1238,6 +1254,8 @@ data class PlaylistQuery(
     val ascending: kotlin.Boolean? = null,
     @SerialName("favoritesOnly")
     val favoritesOnly: kotlin.Boolean? = null,
+    @SerialName("ids")
+    val ids: kotlin.collections.List<kotlin.String>? = null,
     @SerialName("limit")
     val limit: kotlin.Long? = null,
     @SerialName("offset")
@@ -1413,6 +1431,8 @@ data class SubsonicServerInfo(
     val protocolVersion: kotlin.String,
     @SerialName("serverType")
     val serverType: kotlin.String,
+    @SerialName("serverVersion")
+    val serverVersion: kotlin.String? = null,
 )
 
 @Serializable
@@ -1509,6 +1529,8 @@ data class SongQuery(
     val favoritesOnly: kotlin.Boolean? = null,
     @SerialName("genre")
     val genre: kotlin.String? = null,
+    @SerialName("ids")
+    val ids: kotlin.collections.List<kotlin.String>? = null,
     @SerialName("limit")
     val limit: kotlin.Long? = null,
     @SerialName("offset")
@@ -1553,6 +1575,8 @@ data class SubsonicAlbum(
     val playCount: kotlin.Long?,
     @SerialName("played")
     val played: kotlin.String?,
+    @SerialName("recordLabels")
+    val recordLabels: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.LibraryAlbumRecordLabelsItem>? = null,
     @SerialName("songCount")
     val songCount: kotlin.Long,
     @SerialName("starred")
@@ -2030,7 +2054,7 @@ sealed interface CoordinationWatchStateError {
 }
 
 @Serializable
-enum class LibraryCreatePlaylistErrorLibraryErrorKind {
+enum class LibraryCountAlbumsErrorLibraryErrorKind {
     @SerialName("readOnlyPlaylist")
     ReadOnlyPlaylist,
     @SerialName("storage")
@@ -2038,7 +2062,7 @@ enum class LibraryCreatePlaylistErrorLibraryErrorKind {
 }
 
 @Serializable
-enum class LibraryCreatePlaylistErrorSubsonicErrorKind {
+enum class LibraryCountAlbumsErrorSubsonicErrorKind {
     @SerialName("approvalRequired")
     ApprovalRequired,
     @SerialName("authentication")
@@ -2071,12 +2095,54 @@ enum class LibraryCreatePlaylistErrorSubsonicErrorKind {
 
 @Serializable
 @JsonClassDiscriminator("_tag")
+sealed interface LibraryCountAlbumsError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
+    ) : LibraryCountAlbumsError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryCountAlbumsError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryCountSongsError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
+    ) : LibraryCountSongsError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryCountSongsError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
 sealed interface LibraryCreatePlaylistError {
     @Serializable
     @SerialName("LibraryError")
     data class LibraryError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
     ) : LibraryCreatePlaylistError
     @Serializable
     @SerialName("SubsonicError")
@@ -2084,7 +2150,7 @@ sealed interface LibraryCreatePlaylistError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : LibraryCreatePlaylistError
@@ -2103,7 +2169,7 @@ sealed interface LibraryDeletePlaylistError {
     @SerialName("LibraryError")
     data class LibraryError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
     ) : LibraryDeletePlaylistError
     @Serializable
     @SerialName("SubsonicError")
@@ -2111,7 +2177,7 @@ sealed interface LibraryDeletePlaylistError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : LibraryDeletePlaylistError
@@ -2132,7 +2198,7 @@ sealed interface LibraryGetHomeError {
     @SerialName("LibraryError")
     data class LibraryError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
     ) : LibraryGetHomeError
     @Serializable
     @SerialName("SubsonicError")
@@ -2140,7 +2206,7 @@ sealed interface LibraryGetHomeError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : LibraryGetHomeError
@@ -2153,7 +2219,7 @@ sealed interface LibraryQueryAlbumsError {
     @SerialName("LibraryError")
     data class LibraryError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
     ) : LibraryQueryAlbumsError
     @Serializable
     @SerialName("SubsonicError")
@@ -2161,7 +2227,7 @@ sealed interface LibraryQueryAlbumsError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : LibraryQueryAlbumsError
@@ -2174,7 +2240,7 @@ sealed interface LibraryQueryArtistsError {
     @SerialName("LibraryError")
     data class LibraryError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
     ) : LibraryQueryArtistsError
     @Serializable
     @SerialName("SubsonicError")
@@ -2182,7 +2248,7 @@ sealed interface LibraryQueryArtistsError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : LibraryQueryArtistsError
@@ -2195,7 +2261,7 @@ sealed interface LibraryQueryGenresError {
     @SerialName("LibraryError")
     data class LibraryError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
     ) : LibraryQueryGenresError
     @Serializable
     @SerialName("SubsonicError")
@@ -2203,7 +2269,7 @@ sealed interface LibraryQueryGenresError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : LibraryQueryGenresError
@@ -2216,7 +2282,7 @@ sealed interface LibraryQueryPlaylistSongsError {
     @SerialName("LibraryError")
     data class LibraryError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
     ) : LibraryQueryPlaylistSongsError
     @Serializable
     @SerialName("SubsonicError")
@@ -2224,7 +2290,7 @@ sealed interface LibraryQueryPlaylistSongsError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : LibraryQueryPlaylistSongsError
@@ -2237,7 +2303,7 @@ sealed interface LibraryQueryPlaylistsError {
     @SerialName("LibraryError")
     data class LibraryError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
     ) : LibraryQueryPlaylistsError
     @Serializable
     @SerialName("SubsonicError")
@@ -2245,7 +2311,7 @@ sealed interface LibraryQueryPlaylistsError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : LibraryQueryPlaylistsError
@@ -2258,7 +2324,7 @@ sealed interface LibraryQuerySongsError {
     @SerialName("LibraryError")
     data class LibraryError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
     ) : LibraryQuerySongsError
     @Serializable
     @SerialName("SubsonicError")
@@ -2266,10 +2332,85 @@ sealed interface LibraryQuerySongsError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : LibraryQuerySongsError
+}
+
+@Serializable
+data class LibraryRefreshAlbumPayload(
+    @SerialName("id")
+    val id: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryRefreshAlbumError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
+    ) : LibraryRefreshAlbumError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryRefreshAlbumError
+}
+
+@Serializable
+data class LibraryRefreshArtistPayload(
+    @SerialName("id")
+    val id: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryRefreshArtistError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
+    ) : LibraryRefreshArtistError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryRefreshArtistError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryRefreshFavoritesError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
+    ) : LibraryRefreshFavoritesError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryRefreshFavoritesError
 }
 
 @Serializable
@@ -2299,7 +2440,7 @@ sealed interface LibraryRefreshHomeSectionError {
     @SerialName("LibraryError")
     data class LibraryError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
     ) : LibraryRefreshHomeSectionError
     @Serializable
     @SerialName("SubsonicError")
@@ -2307,10 +2448,85 @@ sealed interface LibraryRefreshHomeSectionError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : LibraryRefreshHomeSectionError
+}
+
+@Serializable
+data class LibraryRefreshPlaylistPayload(
+    @SerialName("id")
+    val id: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryRefreshPlaylistError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
+    ) : LibraryRefreshPlaylistError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryRefreshPlaylistError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryRefreshPlaylistsError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
+    ) : LibraryRefreshPlaylistsError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryRefreshPlaylistsError
+}
+
+@Serializable
+data class LibraryRememberSongsPayload(
+    @SerialName("songs")
+    val songs: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.SubsonicSong>,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibraryRememberSongsError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
+    ) : LibraryRememberSongsError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibraryRememberSongsError
 }
 
 @Serializable
@@ -2320,7 +2536,7 @@ sealed interface LibrarySearchError {
     @SerialName("LibraryError")
     data class LibraryError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
     ) : LibrarySearchError
     @Serializable
     @SerialName("SubsonicError")
@@ -2328,10 +2544,31 @@ sealed interface LibrarySearchError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : LibrarySearchError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface LibrarySeedHomeError {
+    @Serializable
+    @SerialName("LibraryError")
+    data class LibraryError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
+    ) : LibrarySeedHomeError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : LibrarySeedHomeError
 }
 
 @Serializable
@@ -2341,7 +2578,7 @@ sealed interface LibraryUpdatePlaylistError {
     @SerialName("LibraryError")
     data class LibraryError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
     ) : LibraryUpdatePlaylistError
     @Serializable
     @SerialName("SubsonicError")
@@ -2349,7 +2586,7 @@ sealed interface LibraryUpdatePlaylistError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : LibraryUpdatePlaylistError
@@ -3250,7 +3487,15 @@ sealed interface QueueUpdateContextQueueError {
 }
 
 @Serializable
-enum class SessionGetStateErrorSessionErrorKind {
+data class SessionChangeServerPayload(
+    @SerialName("fallbackUrl")
+    val fallbackUrl: kotlin.String?,
+    @SerialName("primaryServerUrl")
+    val primaryServerUrl: kotlin.String,
+)
+
+@Serializable
+enum class SessionChangeServerErrorSessionErrorKind {
     @SerialName("accountDataEraseFailed")
     AccountDataEraseFailed,
     @SerialName("decisionPending")
@@ -3269,12 +3514,44 @@ enum class SessionGetStateErrorSessionErrorKind {
 
 @Serializable
 @JsonClassDiscriminator("_tag")
+sealed interface SessionChangeServerError {
+    @Serializable
+    @SerialName("SessionError")
+    data class SessionError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionChangeServerErrorSessionErrorKind,
+    ) : SessionChangeServerError
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SessionChangeServerError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SessionEraseAccountError {
+    @Serializable
+    @SerialName("SessionError")
+    data class SessionError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionChangeServerErrorSessionErrorKind,
+    ) : SessionEraseAccountError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
 sealed interface SessionGetStateError {
     @Serializable
     @SerialName("SessionError")
     data class SessionError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.SessionGetStateErrorSessionErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionChangeServerErrorSessionErrorKind,
     ) : SessionGetStateError
 }
 
@@ -3301,7 +3578,7 @@ sealed interface SessionResolveAccountSwitchError {
     @SerialName("SessionError")
     data class SessionError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.SessionGetStateErrorSessionErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionChangeServerErrorSessionErrorKind,
     ) : SessionResolveAccountSwitchError
 }
 
@@ -3312,7 +3589,7 @@ sealed interface SessionSignInError {
     @SerialName("SessionError")
     data class SessionError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.SessionGetStateErrorSessionErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionChangeServerErrorSessionErrorKind,
     ) : SessionSignInError
     @Serializable
     @SerialName("SubsonicError")
@@ -3320,7 +3597,7 @@ sealed interface SessionSignInError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : SessionSignInError
@@ -3333,7 +3610,7 @@ sealed interface SessionSignOutError {
     @SerialName("SessionError")
     data class SessionError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.SessionGetStateErrorSessionErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionChangeServerErrorSessionErrorKind,
     ) : SessionSignOutError
 }
 
@@ -3350,7 +3627,7 @@ sealed interface SessionUpdateFallbackUrlError {
     @SerialName("SessionError")
     data class SessionError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.SessionGetStateErrorSessionErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionChangeServerErrorSessionErrorKind,
     ) : SessionUpdateFallbackUrlError
 }
 
@@ -3361,8 +3638,54 @@ sealed interface SessionWatchStateError {
     @SerialName("SessionError")
     data class SessionError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.SessionGetStateErrorSessionErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionChangeServerErrorSessionErrorKind,
     ) : SessionWatchStateError
+}
+
+@Serializable
+data class SubsonicCreateRadioPayload(
+    @SerialName("homePageUrl")
+    val homePageUrl: kotlin.String?,
+    @SerialName("name")
+    val rpcName: kotlin.String,
+    @SerialName("streamUrl")
+    val streamUrl: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SubsonicCreateRadioError {
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SubsonicCreateRadioError
+}
+
+@Serializable
+data class SubsonicDeleteRadioPayload(
+    @SerialName("id")
+    val id: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SubsonicDeleteRadioError {
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SubsonicDeleteRadioError
 }
 
 @Serializable
@@ -3380,7 +3703,7 @@ sealed interface SubsonicGetAlbumError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : SubsonicGetAlbumError
@@ -3395,10 +3718,33 @@ sealed interface SubsonicGetAlbumListError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : SubsonicGetAlbumListError
+}
+
+@Serializable
+data class SubsonicGetAlbumPageSuccess(
+    @SerialName("albums")
+    val albums: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.SubsonicAlbum>,
+    @SerialName("total")
+    val total: kotlin.Long,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SubsonicGetAlbumPageError {
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SubsonicGetAlbumPageError
 }
 
 @Serializable
@@ -3416,10 +3762,50 @@ sealed interface SubsonicGetArtistError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : SubsonicGetArtistError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SubsonicGetArtistsError {
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SubsonicGetArtistsError
+}
+
+@Serializable
+data class SubsonicGetGenresSuccessItem(
+    @SerialName("albumCount")
+    val albumCount: kotlin.Long,
+    @SerialName("name")
+    val rpcName: kotlin.String,
+    @SerialName("songCount")
+    val songCount: kotlin.Long,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SubsonicGetGenresError {
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SubsonicGetGenresError
 }
 
 @Serializable
@@ -3437,10 +3823,58 @@ sealed interface SubsonicGetPlaylistError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : SubsonicGetPlaylistError
+}
+
+@Serializable
+data class SubsonicGetRadiosSuccessItem(
+    @SerialName("homePageUrl")
+    val homePageUrl: kotlin.String?,
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("name")
+    val rpcName: kotlin.String,
+    @SerialName("streamUrl")
+    val streamUrl: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SubsonicGetRadiosError {
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SubsonicGetRadiosError
+}
+
+@Serializable
+data class SubsonicGetSongPayload(
+    @SerialName("id")
+    val id: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SubsonicGetSongError {
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SubsonicGetSongError
 }
 
 @Serializable
@@ -3452,10 +3886,31 @@ sealed interface SubsonicPingError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : SubsonicPingError
+}
+
+@Serializable
+data class SubsonicProbeServerPayload(
+    @SerialName("url")
+    val url: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SubsonicProbeServerError {
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SubsonicProbeServerError
 }
 
 @Serializable
@@ -3467,10 +3922,33 @@ sealed interface SubsonicSearch3Error {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : SubsonicSearch3Error
+}
+
+@Serializable
+data class SubsonicSetRatingPayload(
+    @SerialName("id")
+    val id: kotlin.String,
+    @SerialName("rating")
+    val rating: kotlin.Long,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SubsonicSetRatingError {
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SubsonicSetRatingError
 }
 
 @Serializable
@@ -3482,7 +3960,7 @@ sealed interface SubsonicStarError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : SubsonicStarError
@@ -3497,10 +3975,25 @@ sealed interface SubsonicUnstarError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : SubsonicUnstarError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface SubsonicUpdateRadioError {
+    @Serializable
+    @SerialName("SubsonicError")
+    data class SubsonicError(
+        @SerialName("code")
+        val code: kotlin.Long? = null,
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
+        @SerialName("protocolVersion")
+        val protocolVersion: kotlin.String? = null,
+    ) : SubsonicUpdateRadioError
 }
 
 @Serializable
@@ -3524,7 +4017,7 @@ sealed interface SyncRunError {
     @SerialName("LibraryError")
     data class LibraryError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorLibraryErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorLibraryErrorKind,
     ) : SyncRunError
     @Serializable
     @SerialName("SubsonicError")
@@ -3532,7 +4025,7 @@ sealed interface SyncRunError {
         @SerialName("code")
         val code: kotlin.Long? = null,
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCreatePlaylistErrorSubsonicErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.LibraryCountAlbumsErrorSubsonicErrorKind,
         @SerialName("protocolVersion")
         val protocolVersion: kotlin.String? = null,
     ) : SyncRunError
@@ -3755,6 +4248,30 @@ class CoordinationWatchStateErrorException(val error: CoordinationWatchStateErro
     }
 }
 
+@Serializable(with = LibraryCountAlbumsErrorException.Serializer::class)
+class LibraryCountAlbumsErrorException(val error: LibraryCountAlbumsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryCountAlbumsErrorException> {
+        private val delegate = LibraryCountAlbumsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryCountAlbumsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryCountAlbumsErrorException =
+            LibraryCountAlbumsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibraryCountSongsErrorException.Serializer::class)
+class LibraryCountSongsErrorException(val error: LibraryCountSongsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryCountSongsErrorException> {
+        private val delegate = LibraryCountSongsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryCountSongsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryCountSongsErrorException =
+            LibraryCountSongsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = LibraryCreatePlaylistErrorException.Serializer::class)
 class LibraryCreatePlaylistErrorException(val error: LibraryCreatePlaylistError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<LibraryCreatePlaylistErrorException> {
@@ -3863,6 +4380,42 @@ class LibraryQuerySongsErrorException(val error: LibraryQuerySongsError) : Runti
     }
 }
 
+@Serializable(with = LibraryRefreshAlbumErrorException.Serializer::class)
+class LibraryRefreshAlbumErrorException(val error: LibraryRefreshAlbumError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryRefreshAlbumErrorException> {
+        private val delegate = LibraryRefreshAlbumError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryRefreshAlbumErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryRefreshAlbumErrorException =
+            LibraryRefreshAlbumErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibraryRefreshArtistErrorException.Serializer::class)
+class LibraryRefreshArtistErrorException(val error: LibraryRefreshArtistError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryRefreshArtistErrorException> {
+        private val delegate = LibraryRefreshArtistError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryRefreshArtistErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryRefreshArtistErrorException =
+            LibraryRefreshArtistErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibraryRefreshFavoritesErrorException.Serializer::class)
+class LibraryRefreshFavoritesErrorException(val error: LibraryRefreshFavoritesError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryRefreshFavoritesErrorException> {
+        private val delegate = LibraryRefreshFavoritesError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryRefreshFavoritesErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryRefreshFavoritesErrorException =
+            LibraryRefreshFavoritesErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = LibraryRefreshHomeSectionErrorException.Serializer::class)
 class LibraryRefreshHomeSectionErrorException(val error: LibraryRefreshHomeSectionError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<LibraryRefreshHomeSectionErrorException> {
@@ -3875,6 +4428,42 @@ class LibraryRefreshHomeSectionErrorException(val error: LibraryRefreshHomeSecti
     }
 }
 
+@Serializable(with = LibraryRefreshPlaylistErrorException.Serializer::class)
+class LibraryRefreshPlaylistErrorException(val error: LibraryRefreshPlaylistError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryRefreshPlaylistErrorException> {
+        private val delegate = LibraryRefreshPlaylistError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryRefreshPlaylistErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryRefreshPlaylistErrorException =
+            LibraryRefreshPlaylistErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibraryRefreshPlaylistsErrorException.Serializer::class)
+class LibraryRefreshPlaylistsErrorException(val error: LibraryRefreshPlaylistsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryRefreshPlaylistsErrorException> {
+        private val delegate = LibraryRefreshPlaylistsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryRefreshPlaylistsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryRefreshPlaylistsErrorException =
+            LibraryRefreshPlaylistsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibraryRememberSongsErrorException.Serializer::class)
+class LibraryRememberSongsErrorException(val error: LibraryRememberSongsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibraryRememberSongsErrorException> {
+        private val delegate = LibraryRememberSongsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibraryRememberSongsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibraryRememberSongsErrorException =
+            LibraryRememberSongsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = LibrarySearchErrorException.Serializer::class)
 class LibrarySearchErrorException(val error: LibrarySearchError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<LibrarySearchErrorException> {
@@ -3884,6 +4473,18 @@ class LibrarySearchErrorException(val error: LibrarySearchError) : RuntimeExcept
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): LibrarySearchErrorException =
             LibrarySearchErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = LibrarySeedHomeErrorException.Serializer::class)
+class LibrarySeedHomeErrorException(val error: LibrarySeedHomeError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<LibrarySeedHomeErrorException> {
+        private val delegate = LibrarySeedHomeError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: LibrarySeedHomeErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): LibrarySeedHomeErrorException =
+            LibrarySeedHomeErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 
@@ -4463,6 +5064,30 @@ class QueueUpdateContextQueueErrorException(val error: QueueUpdateContextQueueEr
     }
 }
 
+@Serializable(with = SessionChangeServerErrorException.Serializer::class)
+class SessionChangeServerErrorException(val error: SessionChangeServerError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SessionChangeServerErrorException> {
+        private val delegate = SessionChangeServerError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SessionChangeServerErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SessionChangeServerErrorException =
+            SessionChangeServerErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SessionEraseAccountErrorException.Serializer::class)
+class SessionEraseAccountErrorException(val error: SessionEraseAccountError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SessionEraseAccountErrorException> {
+        private val delegate = SessionEraseAccountError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SessionEraseAccountErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SessionEraseAccountErrorException =
+            SessionEraseAccountErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = SessionGetStateErrorException.Serializer::class)
 class SessionGetStateErrorException(val error: SessionGetStateError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<SessionGetStateErrorException> {
@@ -4535,6 +5160,30 @@ class SessionWatchStateErrorException(val error: SessionWatchStateError) : Runti
     }
 }
 
+@Serializable(with = SubsonicCreateRadioErrorException.Serializer::class)
+class SubsonicCreateRadioErrorException(val error: SubsonicCreateRadioError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SubsonicCreateRadioErrorException> {
+        private val delegate = SubsonicCreateRadioError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SubsonicCreateRadioErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SubsonicCreateRadioErrorException =
+            SubsonicCreateRadioErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SubsonicDeleteRadioErrorException.Serializer::class)
+class SubsonicDeleteRadioErrorException(val error: SubsonicDeleteRadioError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SubsonicDeleteRadioErrorException> {
+        private val delegate = SubsonicDeleteRadioError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SubsonicDeleteRadioErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SubsonicDeleteRadioErrorException =
+            SubsonicDeleteRadioErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = SubsonicGetAlbumErrorException.Serializer::class)
 class SubsonicGetAlbumErrorException(val error: SubsonicGetAlbumError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<SubsonicGetAlbumErrorException> {
@@ -4559,6 +5208,18 @@ class SubsonicGetAlbumListErrorException(val error: SubsonicGetAlbumListError) :
     }
 }
 
+@Serializable(with = SubsonicGetAlbumPageErrorException.Serializer::class)
+class SubsonicGetAlbumPageErrorException(val error: SubsonicGetAlbumPageError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SubsonicGetAlbumPageErrorException> {
+        private val delegate = SubsonicGetAlbumPageError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SubsonicGetAlbumPageErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SubsonicGetAlbumPageErrorException =
+            SubsonicGetAlbumPageErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = SubsonicGetArtistErrorException.Serializer::class)
 class SubsonicGetArtistErrorException(val error: SubsonicGetArtistError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<SubsonicGetArtistErrorException> {
@@ -4568,6 +5229,30 @@ class SubsonicGetArtistErrorException(val error: SubsonicGetArtistError) : Runti
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): SubsonicGetArtistErrorException =
             SubsonicGetArtistErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SubsonicGetArtistsErrorException.Serializer::class)
+class SubsonicGetArtistsErrorException(val error: SubsonicGetArtistsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SubsonicGetArtistsErrorException> {
+        private val delegate = SubsonicGetArtistsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SubsonicGetArtistsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SubsonicGetArtistsErrorException =
+            SubsonicGetArtistsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SubsonicGetGenresErrorException.Serializer::class)
+class SubsonicGetGenresErrorException(val error: SubsonicGetGenresError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SubsonicGetGenresErrorException> {
+        private val delegate = SubsonicGetGenresError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SubsonicGetGenresErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SubsonicGetGenresErrorException =
+            SubsonicGetGenresErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 
@@ -4583,6 +5268,30 @@ class SubsonicGetPlaylistErrorException(val error: SubsonicGetPlaylistError) : R
     }
 }
 
+@Serializable(with = SubsonicGetRadiosErrorException.Serializer::class)
+class SubsonicGetRadiosErrorException(val error: SubsonicGetRadiosError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SubsonicGetRadiosErrorException> {
+        private val delegate = SubsonicGetRadiosError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SubsonicGetRadiosErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SubsonicGetRadiosErrorException =
+            SubsonicGetRadiosErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SubsonicGetSongErrorException.Serializer::class)
+class SubsonicGetSongErrorException(val error: SubsonicGetSongError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SubsonicGetSongErrorException> {
+        private val delegate = SubsonicGetSongError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SubsonicGetSongErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SubsonicGetSongErrorException =
+            SubsonicGetSongErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = SubsonicPingErrorException.Serializer::class)
 class SubsonicPingErrorException(val error: SubsonicPingError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<SubsonicPingErrorException> {
@@ -4595,6 +5304,18 @@ class SubsonicPingErrorException(val error: SubsonicPingError) : RuntimeExceptio
     }
 }
 
+@Serializable(with = SubsonicProbeServerErrorException.Serializer::class)
+class SubsonicProbeServerErrorException(val error: SubsonicProbeServerError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SubsonicProbeServerErrorException> {
+        private val delegate = SubsonicProbeServerError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SubsonicProbeServerErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SubsonicProbeServerErrorException =
+            SubsonicProbeServerErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = SubsonicSearch3ErrorException.Serializer::class)
 class SubsonicSearch3ErrorException(val error: SubsonicSearch3Error) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<SubsonicSearch3ErrorException> {
@@ -4604,6 +5325,18 @@ class SubsonicSearch3ErrorException(val error: SubsonicSearch3Error) : RuntimeEx
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): SubsonicSearch3ErrorException =
             SubsonicSearch3ErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SubsonicSetRatingErrorException.Serializer::class)
+class SubsonicSetRatingErrorException(val error: SubsonicSetRatingError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SubsonicSetRatingErrorException> {
+        private val delegate = SubsonicSetRatingError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SubsonicSetRatingErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SubsonicSetRatingErrorException =
+            SubsonicSetRatingErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 
@@ -4628,6 +5361,18 @@ class SubsonicUnstarErrorException(val error: SubsonicUnstarError) : RuntimeExce
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): SubsonicUnstarErrorException =
             SubsonicUnstarErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SubsonicUpdateRadioErrorException.Serializer::class)
+class SubsonicUpdateRadioErrorException(val error: SubsonicUpdateRadioError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SubsonicUpdateRadioErrorException> {
+        private val delegate = SubsonicUpdateRadioError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SubsonicUpdateRadioErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SubsonicUpdateRadioErrorException =
+            SubsonicUpdateRadioErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 

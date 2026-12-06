@@ -31,6 +31,15 @@ export const SessionRpcs = RpcGroup.make(
     success: SessionState,
     error: SessionError,
   }),
+  Rpc.make("Session.changeServer", {
+    payload: {
+      primaryServerUrl: Schema.String,
+      fallbackUrl: Schema.NullOr(Schema.String),
+    },
+    success: SessionState,
+    error: Schema.Union([SessionError, SubsonicError]),
+  }),
+  Rpc.make("Session.eraseAccount", { error: SessionError }),
   Rpc.make("Session.signOut", { error: SessionError }),
   Rpc.make("Session.shutdown", {}),
 );
@@ -46,6 +55,9 @@ export const SessionRpcHandlers = SessionRpcs.toLayer(
         session.resolveAccountSwitch(decision),
       "Session.updateFallbackUrl": ({ fallbackUrl }) =>
         session.updateFallbackUrl(fallbackUrl),
+      "Session.changeServer": ({ primaryServerUrl, fallbackUrl }) =>
+        session.changeServer(primaryServerUrl, fallbackUrl),
+      "Session.eraseAccount": () => session.eraseAccount,
       "Session.signOut": () => session.signOut(),
       "Session.shutdown": () => session.shutdown,
     };

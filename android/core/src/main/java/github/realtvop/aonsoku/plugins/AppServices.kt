@@ -41,7 +41,9 @@ class AppServices internal constructor(
     private val audio = AtomicReference<AudioService?>(null)
     private val coordination = AtomicReference<CoordinationService?>(null)
     private val coreBridgeLock = Mutex()
-    private var bridge: CoreRuntimeBridge? = null
+    @Volatile private var bridge: CoreRuntimeBridge? = null
+
+    internal fun currentCoreBridge(): CoreRuntimeBridge? = bridge
 
     /** Opens the process runtime off the UI thread and waits for any preceding shutdown. */
     suspend fun coreBridge(
@@ -50,6 +52,14 @@ class AppServices internal constructor(
     ): CoreRuntimeBridge = withContext(Dispatchers.IO) {
         coreBridgeLock.withLock {
             bridge ?: makeCoreBridge(checkNotNull(context), hostLyrics, audioBackend).also { bridge = it }
+        }
+    }
+
+    suspend fun stageLegacyCoreLibrary(bridge: CoreRuntimeBridge) {
+        val database = checkNotNull(context).getDatabasePath("aonsoku_library.db")
+        if (database.isFile) {
+            library.initialize()
+            bridge.stageLegacyLibrary(database.path)
         }
     }
 

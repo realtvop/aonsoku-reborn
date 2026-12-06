@@ -39235,6 +39235,7 @@ var AuthType = Schema_exports.Literals(["token", "password"]);
 var SubsonicServerInfo = Schema_exports.Struct({
   protocolVersion: Schema_exports.String,
   serverType: Schema_exports.String,
+  serverVersion: Schema_exports.optional(Schema_exports.String),
   openSubsonic: Schema_exports.Boolean
 });
 var Text = Schema_exports.NullOr(Schema_exports.String);
@@ -39255,7 +39256,10 @@ var SubsonicAlbum = Schema_exports.Struct({
   genre: Text,
   playCount: Integer,
   created: Text,
-  played: Text
+  played: Text,
+  recordLabels: Schema_exports.optional(
+    Schema_exports.Array(Schema_exports.Struct({ name: Schema_exports.String }))
+  )
 });
 var SubsonicArtist = Schema_exports.Struct({
   ...ID,
@@ -39311,6 +39315,17 @@ var SubsonicPlaylist = Schema_exports.Struct({
   duration: Schema_exports.Int,
   created: Text,
   changed: Text
+});
+var RadioStation = Schema_exports.Struct({
+  id: Schema_exports.String,
+  name: Schema_exports.String,
+  streamUrl: Schema_exports.String,
+  homePageUrl: Text
+});
+var RadioStationInput = Schema_exports.Struct({
+  name: Schema_exports.String,
+  streamUrl: Schema_exports.String,
+  homePageUrl: Text
 });
 var SubsonicGenre = Schema_exports.Struct({
   name: Schema_exports.String,
@@ -39481,7 +39496,9 @@ function decodeResponse(response) {
   });
 }
 function serverInfo(response) {
+  const version = text3(response.serverVersion);
   return {
+    ...version !== null && { serverVersion: version },
     protocolVersion: protocolVersion(response.version) ?? DEFAULT_PROTOCOL_VERSION,
     serverType: text3(response.type)?.toLowerCase() ?? "subsonic",
     openSubsonic: boolean2(response.openSubsonic) ?? false
@@ -39503,7 +39520,24 @@ function album(value3) {
     playCount: integer2(value3.playCount),
     created: text3(value3.created),
     played: text3(value3.played),
-    starred: text3(value3.starred)
+    starred: text3(value3.starred),
+    ...Array.isArray(value3.recordLabels) && {
+      recordLabels: items(value3.recordLabels, (label) => {
+        const name = text3(label.name);
+        return name === null ? null : { name };
+      })
+    }
+  };
+}
+function radio(value3) {
+  const id2 = text3(value3.id);
+  const streamUrl = text3(value3.streamUrl);
+  if (id2 === null || streamUrl === null) return null;
+  return {
+    id: id2,
+    streamUrl,
+    name: text3(value3.name) ?? "",
+    homePageUrl: text3(value3.homePageUrl)
   };
 }
 function artist(value3) {
@@ -39647,11 +39681,22 @@ function buildRestUrl(baseUrl2, endpoint, signed, query) {
   });
 }
 function request3(http, baseUrl2, endpoint, signed, query, timeoutMs2, idempotent = true) {
+  return requestWithHeaders(
+    http,
+    baseUrl2,
+    endpoint,
+    signed,
+    query,
+    timeoutMs2,
+    idempotent
+  ).pipe(Effect_exports.map(({ body }) => body));
+}
+function requestWithHeaders(http, baseUrl2, endpoint, signed, query, timeoutMs2, idempotent, method = "GET") {
   return buildRestUrl(baseUrl2, endpoint, signed, query).pipe(
     Effect_exports.flatMap(
       (url) => Effect_exports.suspend(
         () => http.httpRequest({
-          method: "GET",
+          method,
           url,
           headers: { Accept: "application/json" },
           body: null,
@@ -39667,7 +39712,45 @@ function request3(http, baseUrl2, endpoint, signed, query, timeoutMs2, idempoten
         })
       )
     ),
-    Effect_exports.flatMap(decodeResponse)
+    Effect_exports.flatMap(
+      (response) => decodeResponse(response).pipe(
+        Effect_exports.map((body) => ({ body, headers: response.headers }))
+      )
+    )
+  );
+}
+function probeServer(http, url) {
+  const base = normalizeServerUrl(url);
+  if (!base) return Effect_exports.fail(new SubsonicError({ kind: "invalidRequest" }));
+  return buildRestUrl(
+    base,
+    "ping",
+    authParams("probe", signingSecret("probe", "token"), "token"),
+    []
+  ).pipe(
+    Effect_exports.flatMap(
+      (url2) => http.httpRequest({
+        method: "GET",
+        url: url2,
+        headers: { Accept: "application/json" },
+        body: null,
+        timeoutMs: 5e3,
+        idempotent: true
+      })
+    ),
+    Effect_exports.flatMap(
+      ({ body }) => Effect_exports.try({
+        try: () => {
+          const response = JSON.parse(body)["subsonic-response"];
+          if (!response || typeof response !== "object") throw new Error();
+          return serverInfo(response);
+        },
+        catch: () => new SubsonicError({ kind: "invalidResponse" })
+      })
+    ),
+    Effect_exports.mapError(
+      (error6) => error6 instanceof SubsonicError ? error6 : new SubsonicError({ kind: "transport" })
+    )
   );
 }
 function authenticate(http, account, fallbackUrl, password) {
@@ -39738,7 +39821,7 @@ function authenticate(http, account, fallbackUrl, password) {
 function makeSubsonicService(routing2) {
   return Effect_exports.gen(function* () {
     const http = yield* HostHttp;
-    function send(endpoint, query = [], readOnly2 = true) {
+    function sendWithHeaders(endpoint, query, readOnly2, method) {
       return Effect_exports.gen(function* () {
         const credentials = routing2.credentials();
         const { account, activeUrl, fallbackUrl, authType, secret, server } = credentials;
@@ -39751,7 +39834,16 @@ function makeSubsonicService(routing2) {
         const result4 = yield* serverURLFallback(
           { ...account, fallbackUrl, activeUrl },
           readOnly2,
-          (url, timeoutMs2) => request3(http, url, endpoint, signed, query, timeoutMs2, readOnly2),
+          (url, timeoutMs2) => requestWithHeaders(
+            http,
+            url,
+            endpoint,
+            signed,
+            query,
+            timeoutMs2,
+            readOnly2,
+            method
+          ),
           () => routing2.credentials() === credentials
         );
         if (result4.activeUrl !== activeUrl) {
@@ -39759,6 +39851,45 @@ function makeSubsonicService(routing2) {
         }
         return result4.value;
       });
+    }
+    function send(endpoint, query = [], readOnly2 = true, method) {
+      return sendWithHeaders(endpoint, query, readOnly2, method).pipe(
+        Effect_exports.map(({ body }) => body)
+      );
+    }
+    function getAlbumPage({
+      type,
+      size: size9 = 10,
+      offset = 0,
+      fromYear,
+      toYear,
+      genre: genre2
+    }) {
+      return Effect_exports.flatMap(
+        sendWithHeaders(
+          "getAlbumList2",
+          queryParams({
+            type,
+            size: size9,
+            offset,
+            fromYear: type === "byYear" ? fromYear : void 0,
+            toYear: type === "byYear" ? toYear : void 0,
+            genre: type === "byGenre" ? genre2 : void 0
+          }),
+          true
+        ),
+        ({ body, headers }) => {
+          const total = Number(
+            Object.entries(headers).find(
+              ([name]) => name.toLowerCase() === "x-total-count"
+            )?.[1]
+          );
+          return readContainer(body, "albumList2", (list2) => ({
+            albums: collection(list2.album, album),
+            total: Number.isSafeInteger(total) && total > 0 ? total : 0
+          }));
+        }
+      );
     }
     function annotate4(endpoint, target) {
       const query = [
@@ -39790,7 +39921,12 @@ function makeSubsonicService(routing2) {
         return buildRestUrl(
           activeUrl,
           "stream",
-          authParams(account.username, secret, authType, server.protocolVersion),
+          authParams(
+            account.username,
+            secret,
+            authType,
+            server.protocolVersion
+          ),
           queryParams({
             id: songId,
             estimateContentLength: true,
@@ -39800,35 +39936,62 @@ function makeSubsonicService(routing2) {
         );
       }),
       ping: () => Effect_exports.map(send("ping"), serverInfo),
+      getSong: (id2) => Effect_exports.flatMap(
+        send("getSong", [["id", id2]]),
+        (response) => readContainer(response, "song", (value3) => {
+          const result4 = song(value3);
+          if (result4?.id !== id2)
+            throw new SubsonicError({ kind: "invalidResponse" });
+          return result4;
+        })
+      ),
+      getRadios: () => Effect_exports.flatMap(
+        send("getInternetRadioStations"),
+        (response) => readContainer(
+          response,
+          "internetRadioStations",
+          (stations) => items(stations.internetRadioStation, radio)
+        )
+      ),
+      createRadio: ({
+        name,
+        streamUrl,
+        homePageUrl
+      }) => Effect_exports.asVoid(
+        send(
+          "createInternetRadioStation",
+          queryParams({ name, streamUrl, homepageUrl: homePageUrl ?? "" }),
+          false,
+          "POST"
+        )
+      ),
+      updateRadio: ({
+        id: id2,
+        name,
+        streamUrl,
+        homePageUrl
+      }) => Effect_exports.asVoid(
+        send(
+          "updateInternetRadioStation",
+          queryParams({
+            id: id2,
+            name,
+            streamUrl,
+            homepageUrl: homePageUrl ?? ""
+          }),
+          false
+        )
+      ),
+      deleteRadio: (id2) => Effect_exports.asVoid(send("deleteInternetRadioStation", [["id", id2]], false)),
+      setRating: (id2, rating) => rating < 0 || rating > 5 ? Effect_exports.fail(new SubsonicError({ kind: "invalidRequest" })) : Effect_exports.asVoid(
+        send("setRating", queryParams({ id: id2, rating }), false)
+      ),
       getStarred2: () => Effect_exports.flatMap(
         send("getStarred2"),
         (response) => readContainer(response, "starred2", searchResult)
       ),
-      getAlbums: ({
-        type,
-        size: size9 = 10,
-        offset = 0,
-        fromYear,
-        toYear,
-        genre: genre2
-      }) => Effect_exports.flatMap(
-        send(
-          "getAlbumList2",
-          queryParams({
-            type,
-            size: size9,
-            offset,
-            fromYear: type === "byYear" ? fromYear : void 0,
-            toYear: type === "byYear" ? toYear : void 0,
-            genre: type === "byGenre" ? genre2 : void 0
-          })
-        ),
-        (response) => readContainer(
-          response,
-          "albumList2",
-          (list2) => collection(list2.album, album)
-        )
-      ),
+      getAlbumPage,
+      getAlbums: (options) => Effect_exports.map(getAlbumPage(options), ({ albums }) => albums),
       getAlbum: (id2) => Effect_exports.flatMap(send("getAlbum", [["id", id2]]), (response) => {
         const payload = object(response.album);
         const summary = album(payload);
@@ -39909,12 +40072,22 @@ function makeSubsonicService(routing2) {
         )
       ),
       search3: (options) => Effect_exports.flatMap(
-        send("search3", queryParams(options)),
+        send(
+          "search3",
+          queryParams({
+            ...options,
+            query: options.query || (routing2.credentials().server.serverType === "navidrome" ? '""' : "")
+          })
+        ),
         (response) => readContainer(response, "searchResult3", searchResult)
       ),
       star: (target) => annotate4("star", target),
       unstar: (target) => annotate4("unstar", target),
-      scrobble: ({ songId, timeMs, submission }) => Effect_exports.asVoid(
+      scrobble: ({
+        songId,
+        timeMs,
+        submission
+      }) => Effect_exports.asVoid(
         send(
           "scrobble",
           queryParams({ id: songId, submission, time: timeMs }),
@@ -40307,6 +40480,69 @@ function makeSessionScope(options) {
           });
         }));
       }),
+      changeServer: (primary, fallback) => Effect_exports.gen(function* () {
+        const primaryServerUrl = normalizeServerUrl(primary);
+        if (!primaryServerUrl)
+          return yield* new SessionError({ kind: "invalidServerUrl" });
+        const fallbackUrl = yield* parseFallback(fallback, primaryServerUrl);
+        const current = yield* locked(
+          Effect_exports.andThen(
+            ready,
+            Effect_exports.sync(() => active)
+          )
+        );
+        if (!current) return yield* new SessionError({ kind: "notSignedIn" });
+        const previous = current.credentials;
+        const { account, secret, authType, server } = previous;
+        const nextAccount = { ...account, primaryServerUrl };
+        if (sameAccount(account, nextAccount))
+          return yield* new SessionError({ kind: "invalidServerUrl" });
+        const signed = authParams(
+          account.username,
+          secret,
+          authType,
+          server.protocolVersion
+        );
+        const route = yield* runInScope(
+          current.scope,
+          serverURLFallback(
+            { ...nextAccount, fallbackUrl, activeUrl: primaryServerUrl },
+            true,
+            (url, timeoutMs2) => request3(http, url, "ping", signed, [], timeoutMs2)
+          )
+        );
+        return yield* locked(
+          Effect_exports.gen(function* () {
+            if (active !== current || current.credentials.fallbackUrl !== previous.fallbackUrl)
+              return yield* Effect_exports.interrupt;
+            const next2 = {
+              _tag: "pendingSwitch",
+              owner: account,
+              credentials: {
+                ...previous,
+                account: nextAccount,
+                fallbackUrl,
+                activeUrl: route.activeUrl,
+                server: serverInfo(route.value)
+              }
+            };
+            yield* persist(next2);
+            yield* closeSessions();
+            return yield* publish2(next2);
+          })
+        );
+      }),
+      eraseAccount: locked(
+        Effect_exports.gen(function* () {
+          yield* restore;
+          const owner = yield* stopSession();
+          if (!owner) return;
+          yield* options.eraseAccountData(owner);
+          const next2 = { ...signedOut, owner: null };
+          yield* persist(next2);
+          yield* publish2(next2);
+        })
+      ),
       signOut: () => Effect_exports.asVoid(locked(Effect_exports.andThen(restore, stopSession()))),
       shutdown: shutdown4,
       withQueue: (use2) => locked(Effect_exports.andThen(restoreQueue, Effect_exports.suspend(
@@ -41888,6 +42124,7 @@ var Page = {
 };
 var Filters = {
   ...Page,
+  ids: Schema_exports.optional(Schema_exports.Array(Schema_exports.String)),
   ascending: Schema_exports.optional(Schema_exports.Boolean),
   search: Schema_exports.optional(Schema_exports.String),
   favoritesOnly: Schema_exports.optional(Schema_exports.Boolean)
@@ -45916,6 +46153,25 @@ function savePlaylist(playlist2) {
     timestamp(playlist2.starred)
   );
 }
+function replaceFavorites(favorites) {
+  return [
+    statement(
+      "UPDATE albums SET starred = NULL, starredAt = NULL WHERE starredAt IS NOT NULL"
+    ),
+    statement(
+      "UPDATE artists SET starred = NULL, starredAt = NULL WHERE starredAt IS NOT NULL"
+    ),
+    statement(
+      "UPDATE songs SET starred = NULL, starredAt = NULL WHERE starredAt IS NOT NULL"
+    ),
+    ...favorites.albums.flatMap((item) => saveAlbum(item, true)),
+    ...favorites.artists.flatMap((item) => saveArtist(item, true)),
+    ...favorites.songs.flatMap((item) => saveSong(item, true))
+  ];
+}
+function insertSongIfAbsent(song3) {
+  return saveSong(song3)[0];
+}
 function removePlaylist(id2) {
   return [
     statement("DELETE FROM playlist_songs WHERE playlistId = ?", id2),
@@ -45950,6 +46206,13 @@ function searchFilters(query, columns) {
       ...columns.map(() => pattern)
     ];
   });
+}
+function idFilter(options) {
+  if (options.ids === void 0) return [];
+  if (options.ids.length === 0) return [["0 = 1"]];
+  return [
+    ["id IN (" + options.ids.map(() => "?").join(", ") + ")", ...options.ids]
+  ];
 }
 function page({ wholeList, limit, offset }) {
   return wholeList ? [-1, 0] : [limit === void 0 ? -1 : Math.max(0, limit), Math.max(0, offset ?? 0)];
@@ -46032,10 +46295,8 @@ function sqlError(effect2) {
 var makeLibrary = Effect_exports.gen(function* () {
   const sql = yield* CoreSqlClient;
   const writeLock = yield* Semaphore_exports.make(1);
-  function queryAlbums(options = {}) {
-    const sort2 = options.sort ?? "name";
-    const [column, defaultAscending] = albumOrders[sort2];
-    const ascending = options.ascending ?? defaultAscending;
+  function albumFilters(options) {
+    const sort2 = options.sort;
     const filters = searchFilters(options.search, ["name", "artist", "genre"]);
     if (options.artistId !== void 0)
       filters.push(["artistId = ?", options.artistId]);
@@ -46045,6 +46306,13 @@ var makeLibrary = Effect_exports.gen(function* () {
     if (options.playedOnly || sort2 === "recentlyPlayed")
       filters.push(["played IS NOT NULL AND played != ''"]);
     if (sort2 === "mostPlayed") filters.push(["COALESCE(playCount, 0) > 0"]);
+    return [...filters, ...idFilter(options)];
+  }
+  function queryAlbums(options = {}) {
+    const sort2 = options.sort ?? "name";
+    const [column, defaultAscending] = albumOrders[sort2];
+    const ascending = options.ascending ?? defaultAscending;
+    const filters = albumFilters(options);
     return sqlError(
       sql.query(
         select(
@@ -46070,7 +46338,10 @@ var makeLibrary = Effect_exports.gen(function* () {
   }
   function queryArtists(options = {}) {
     const ascending = options.ascending ?? true;
-    const filters = searchFilters(options.search, ["name"]);
+    const filters = [
+      ...searchFilters(options.search, ["name"]),
+      ...idFilter(options)
+    ];
     if (options.favoritesOnly) filters.push(["starredAt IS NOT NULL"]);
     return sqlError(
       sql.query(
@@ -46093,10 +46364,8 @@ var makeLibrary = Effect_exports.gen(function* () {
       )
     );
   }
-  function querySongs(options = {}) {
-    const sort2 = options.sort ?? "title";
-    const [column, defaultAscending, secondary] = songOrders[sort2];
-    const ascending = options.ascending ?? defaultAscending;
+  function songFilters(options) {
+    const sort2 = options.sort;
     const filters = searchFilters(options.search, ["title", "artist", "album"]);
     if (options.artistId !== void 0)
       filters.push(["artistId = ?", options.artistId]);
@@ -46105,6 +46374,13 @@ var makeLibrary = Effect_exports.gen(function* () {
     if (options.genre !== void 0) filters.push(["genre = ?", options.genre]);
     if (options.favoritesOnly || sort2 === "starred")
       filters.push(["starredAt IS NOT NULL"]);
+    return [...filters, ...idFilter(options)];
+  }
+  function querySongs(options = {}) {
+    const sort2 = options.sort ?? "title";
+    const [column, defaultAscending, secondary] = songOrders[sort2];
+    const ascending = options.ascending ?? defaultAscending;
+    const filters = songFilters(options);
     return sqlError(
       sql.query(
         select(
@@ -46134,7 +46410,10 @@ var makeLibrary = Effect_exports.gen(function* () {
   function queryPlaylists(options = {}) {
     const sort2 = options.sort ?? "name";
     const [column, defaultAscending] = playlistOrders[sort2];
-    const filters = searchFilters(options.search, ["name"]);
+    const filters = [
+      ...searchFilters(options.search, ["name"]),
+      ...idFilter(options)
+    ];
     if (options.favoritesOnly || sort2 === "starred")
       filters.push(["(pinned = 1 OR starredAt IS NOT NULL)"]);
     const list2 = select(
@@ -46244,6 +46523,83 @@ var makeLibrary = Effect_exports.gen(function* () {
       songs: querySongs(filters)
     });
   }
+  function count(table, filters) {
+    const where = filters.length ? " WHERE " + filters.map(([clause]) => clause).join(" AND ") : "";
+    return sqlError(
+      sql.query(
+        statement(
+          "SELECT COUNT(*) AS total FROM " + table + where,
+          ...filters.flatMap(([, ...params2]) => params2)
+        ),
+        Schema_exports.Struct({ total: Schema_exports.Int })
+      )
+    ).pipe(Effect_exports.map(([row]) => row.total));
+  }
+  function rememberSongs(songs) {
+    return write(songs.map(insertSongIfAbsent));
+  }
+  function write(statements) {
+    return sqlError(Effect_exports.asVoid(sql.transaction(statements)));
+  }
+  function refreshFavorites(client) {
+    return writeLock.withPermit(
+      Effect_exports.flatMap(
+        client.getStarred2(),
+        (favorites) => write(replaceFavorites(favorites))
+      )
+    );
+  }
+  function refreshPlaylists(client) {
+    return writeLock.withPermit(
+      Effect_exports.gen(function* () {
+        const playlists = (yield* client.getPlaylists()).filter(
+          ({ id: id2 }) => id2 !== FAVORITE_SONGS_ID
+        );
+        const ids = new Set(playlists.map(({ id: id2 }) => id2));
+        const local = yield* sqlError(
+          sql.query(
+            statement("SELECT id FROM playlists"),
+            Schema_exports.Struct({ id: Schema_exports.String })
+          )
+        );
+        yield* write([
+          ...playlists.flatMap(savePlaylist),
+          ...local.filter(({ id: id2 }) => !ids.has(id2)).flatMap(({ id: id2 }) => removePlaylist(id2))
+        ]);
+        return playlists;
+      })
+    );
+  }
+  function refreshAlbum(client, id2) {
+    return Effect_exports.gen(function* () {
+      const result4 = yield* client.getAlbum(id2);
+      yield* write([
+        ...saveAlbum(result4.album),
+        ...result4.songs.flatMap((song3) => saveSong(song3))
+      ]);
+      return result4;
+    });
+  }
+  function refreshArtist(client, id2) {
+    return Effect_exports.gen(function* () {
+      const result4 = yield* client.getArtist(id2);
+      yield* write([
+        ...saveArtist(result4.artist),
+        ...result4.albums.flatMap((album2) => saveAlbum(album2))
+      ]);
+      return result4;
+    });
+  }
+  function refreshPlaylist(client, id2) {
+    return writeLock.withPermit(
+      Effect_exports.gen(function* () {
+        yield* writable(id2);
+        const result4 = yield* client.getPlaylist(id2);
+        yield* putPlaylist(result4);
+        return result4;
+      })
+    );
+  }
   function writable(id2) {
     return id2 === FAVORITE_SONGS_ID ? Effect_exports.fail(new LibraryError({ kind: "readOnlyPlaylist" })) : Effect_exports.void;
   }
@@ -46323,6 +46679,14 @@ var makeLibrary = Effect_exports.gen(function* () {
     );
   }
   return {
+    countAlbums: (options) => count("albums", albumFilters(options)),
+    countSongs: (options) => count("songs", songFilters(options)),
+    rememberSongs,
+    refreshFavorites,
+    refreshPlaylists,
+    refreshAlbum,
+    refreshArtist,
+    refreshPlaylist,
     annotateFavorites,
     queryAlbums,
     queryArtists,
@@ -46476,7 +46840,7 @@ var makeHome = Effect_exports.gen(function* () {
       return { carousel: [], carouselUpdatedAt: null, sections: {} };
     });
   }
-  function save(account, snapshot2, now2) {
+  function save(account, snapshot2, now2, seed = false) {
     const key5 = [
       HOME_SNAPSHOT_KEY,
       account.primaryServerUrl,
@@ -46491,12 +46855,14 @@ var makeHome = Effect_exports.gen(function* () {
           value3,
           now2
         ),
-        statement(
-          "UPDATE kv_snapshots SET value = ?, updatedAt = ? WHERE key = ? AND primaryServerUrl = ? AND username = ?",
-          value3,
-          now2,
-          ...key5
-        )
+        ...seed ? [] : [
+          statement(
+            "UPDATE kv_snapshots SET value = ?, updatedAt = ? WHERE key = ? AND primaryServerUrl = ? AND username = ?",
+            value3,
+            now2,
+            ...key5
+          )
+        ]
       ])
     );
   }
@@ -46581,7 +46947,18 @@ var makeHome = Effect_exports.gen(function* () {
       );
     });
   }
-  return { get: get12, refreshSection };
+  return {
+    get: get12,
+    refreshSection,
+    seed: (account, snapshot2) => lock.withPermit(
+      Effect_exports.asVoid(
+        Effect_exports.flatMap(
+          Clock_exports.currentTimeMillis,
+          (now2) => save(account, snapshot2, now2, true)
+        )
+      )
+    )
+  };
 });
 var HomeCarousel = class _HomeCarousel extends Context_exports.Service()("@aonsoku/core/HomeCarousel") {
   static layer = Layer_exports.effect(_HomeCarousel, makeHome);
@@ -46758,46 +47135,11 @@ var makeSyncService = Effect_exports.gen(function* () {
           yield* tx2(gone.flatMap(removePlaylist));
           yield* emit(progress("favorites", "t1"));
           const favorites = yield* client.getStarred2();
-          const starred = [
-            {
-              read: "SELECT id FROM albums WHERE starredAt IS NOT NULL",
-              clear: "UPDATE albums SET starred = NULL, starredAt = NULL WHERE id = ?",
-              items: favorites.albums.map((item) => ({
-                id: item.id,
-                op: saveAlbum(item, true)
-              }))
-            },
-            {
-              read: "SELECT id FROM artists WHERE starredAt IS NOT NULL",
-              clear: "UPDATE artists SET starred = NULL, starredAt = NULL WHERE id = ?",
-              items: favorites.artists.map((item) => ({
-                id: item.id,
-                op: saveArtist(item, true)
-              }))
-            },
-            {
-              read: "SELECT id FROM songs WHERE starredAt IS NOT NULL",
-              clear: "UPDATE songs SET starred = NULL, starredAt = NULL WHERE id = ?",
-              items: favorites.songs.map((item) => ({
-                id: item.id,
-                op: saveSong(item, true)
-              }))
-            }
-          ];
-          const favoriteOps = [];
-          let total = 0;
-          for (const { read: read2, clear: clear4, items: items2 } of starred) {
-            const removed = yield* stale(
-              read2,
-              new Set(items2.map(({ id: id2 }) => id2))
-            );
-            favoriteOps.push(
-              ...removed.map((id2) => statement(clear4, id2)),
-              ...items2.flatMap(({ op }) => op)
-            );
-            total += items2.length;
-          }
-          yield* tx2([...favoriteOps, ...yield* checkpoint("t1")]);
+          const total = favorites.albums.length + favorites.artists.length + favorites.songs.length;
+          yield* tx2([
+            ...replaceFavorites(favorites),
+            ...yield* checkpoint("t1")
+          ]);
           yield* emit(progress("favorites", "t1", total, total));
         }
         if (yield* shouldRun("t2")) {
@@ -46928,6 +47270,41 @@ var LibraryRpcs = RpcGroup_exports.make(
     success: LibrarySearchResult,
     error: error2
   }),
+  Rpc_exports.make("Library.countAlbums", {
+    payload: AlbumQuery,
+    success: Schema_exports.Int,
+    error: error2
+  }),
+  Rpc_exports.make("Library.countSongs", {
+    payload: SongQuery,
+    success: Schema_exports.Int,
+    error: error2
+  }),
+  Rpc_exports.make("Library.rememberSongs", {
+    payload: { songs: Schema_exports.Array(SubsonicSong) },
+    error: error2
+  }),
+  Rpc_exports.make("Library.refreshFavorites", { error: error2 }),
+  Rpc_exports.make("Library.refreshPlaylists", {
+    success: Schema_exports.Array(SubsonicPlaylist),
+    error: error2
+  }),
+  Rpc_exports.make("Library.refreshAlbum", {
+    payload: { id: Schema_exports.String },
+    success: SubsonicAlbumDetail,
+    error: error2
+  }),
+  Rpc_exports.make("Library.refreshArtist", {
+    payload: { id: Schema_exports.String },
+    success: SubsonicArtistDetail,
+    error: error2
+  }),
+  Rpc_exports.make("Library.refreshPlaylist", {
+    payload: { id: Schema_exports.String },
+    success: SubsonicPlaylistDetail,
+    error: error2
+  }),
+  Rpc_exports.make("Library.seedHome", { payload: HomeSnapshot, error: error2 }),
   Rpc_exports.make("Library.createPlaylist", {
     payload: PlaylistCreate,
     success: Schema_exports.NullOr(Schema_exports.String),
@@ -46971,6 +47348,15 @@ var LibraryRpcHandlers = LibraryRpcs.toLayer(
       "Library.queryPlaylistSongs": (query) => session.run(library.queryPlaylistSongs(query)),
       "Library.queryGenres": (query) => session.run(library.queryGenres(query)),
       "Library.search": (query) => session.run(library.search(query)),
+      "Library.countAlbums": (query) => session.run(library.countAlbums(query)),
+      "Library.countSongs": (query) => session.run(library.countSongs(query)),
+      "Library.rememberSongs": ({ songs }) => session.run(library.rememberSongs(songs)),
+      "Library.refreshFavorites": () => withClient(library.refreshFavorites),
+      "Library.refreshPlaylists": () => withClient(library.refreshPlaylists),
+      "Library.refreshAlbum": ({ id: id2 }) => withClient((client) => library.refreshAlbum(client, id2)),
+      "Library.refreshArtist": ({ id: id2 }) => withClient((client) => library.refreshArtist(client, id2)),
+      "Library.refreshPlaylist": ({ id: id2 }) => withClient((client) => library.refreshPlaylist(client, id2)),
+      "Library.seedHome": (snapshot2) => withClient((client) => home.seed(client.getAccount(), snapshot2)),
       "Library.createPlaylist": (request4) => withClient((client) => library.createPlaylist(client, request4)),
       "Library.updatePlaylist": (request4) => withClient((client) => library.updatePlaylist(client, request4)),
       "Library.deletePlaylist": ({ id: id2 }) => withClient((client) => library.deletePlaylist(client, id2)),
@@ -50221,6 +50607,15 @@ var SessionRpcs = RpcGroup_exports.make(
     success: SessionState,
     error: SessionError
   }),
+  Rpc_exports.make("Session.changeServer", {
+    payload: {
+      primaryServerUrl: Schema_exports.String,
+      fallbackUrl: Schema_exports.NullOr(Schema_exports.String)
+    },
+    success: SessionState,
+    error: Schema_exports.Union([SessionError, SubsonicError])
+  }),
+  Rpc_exports.make("Session.eraseAccount", { error: SessionError }),
   Rpc_exports.make("Session.signOut", { error: SessionError }),
   Rpc_exports.make("Session.shutdown", {})
 );
@@ -50233,6 +50628,8 @@ var SessionRpcHandlers = SessionRpcs.toLayer(
       "Session.signIn": (input) => session.signIn(input),
       "Session.resolveAccountSwitch": ({ decision }) => session.resolveAccountSwitch(decision),
       "Session.updateFallbackUrl": ({ fallbackUrl }) => session.updateFallbackUrl(fallbackUrl),
+      "Session.changeServer": ({ primaryServerUrl, fallbackUrl }) => session.changeServer(primaryServerUrl, fallbackUrl),
+      "Session.eraseAccount": () => session.eraseAccount,
       "Session.signOut": () => session.signOut(),
       "Session.shutdown": () => session.shutdown
     };
@@ -50247,6 +50644,14 @@ var SubsonicRpcs = RpcGroup_exports.make(
   Rpc_exports.make("Subsonic.getAlbumList", {
     payload: AlbumListOptions,
     success: Schema_exports.Array(SubsonicAlbum),
+    error: error5
+  }),
+  Rpc_exports.make("Subsonic.getAlbumPage", {
+    payload: AlbumListOptions,
+    success: Schema_exports.Struct({
+      albums: Schema_exports.Array(SubsonicAlbum),
+      total: Schema_exports.Int
+    }),
     error: error5
   }),
   Rpc_exports.make("Subsonic.getAlbum", {
@@ -50269,6 +50674,31 @@ var SubsonicRpcs = RpcGroup_exports.make(
     success: SubsonicSearchResult,
     error: error5
   }),
+  Rpc_exports.make("Subsonic.probeServer", {
+    payload: { url: Schema_exports.String },
+    success: SubsonicServerInfo,
+    error: error5
+  }),
+  Rpc_exports.make("Subsonic.getArtists", {
+    success: Schema_exports.Array(SubsonicArtist),
+    error: error5
+  }),
+  Rpc_exports.make("Subsonic.getGenres", {
+    success: Schema_exports.Array(SubsonicGenre),
+    error: error5
+  }),
+  Rpc_exports.make("Subsonic.getSong", { payload: ID2, success: SubsonicSong, error: error5 }),
+  Rpc_exports.make("Subsonic.getRadios", {
+    success: Schema_exports.Array(RadioStation),
+    error: error5
+  }),
+  Rpc_exports.make("Subsonic.createRadio", { payload: RadioStationInput, error: error5 }),
+  Rpc_exports.make("Subsonic.updateRadio", { payload: RadioStation, error: error5 }),
+  Rpc_exports.make("Subsonic.deleteRadio", { payload: ID2, error: error5 }),
+  Rpc_exports.make("Subsonic.setRating", {
+    payload: { id: Schema_exports.String, rating: Schema_exports.Int },
+    error: error5
+  }),
   Rpc_exports.make("Subsonic.star", { payload: StarTarget, error: error5 }),
   Rpc_exports.make("Subsonic.unstar", { payload: StarTarget, error: error5 })
 );
@@ -50276,14 +50706,25 @@ function makeSubsonicRpcHandlers(annotate4) {
   return SubsonicRpcs.toLayer(
     Effect_exports.gen(function* () {
       const session = yield* SessionScope;
+      const http = yield* HostHttp;
       const run4 = (request4) => session.run(Effect_exports.flatMap(SubsonicService, request4));
       return {
         "Subsonic.ping": () => run4((client) => client.ping()),
         "Subsonic.getAlbumList": (options) => run4((client) => client.getAlbums(options)),
+        "Subsonic.getAlbumPage": (options) => run4((client) => client.getAlbumPage(options)),
         "Subsonic.getAlbum": ({ id: id2 }) => run4((client) => client.getAlbum(id2)),
         "Subsonic.getArtist": ({ id: id2 }) => run4((client) => client.getArtist(id2)),
         "Subsonic.getPlaylist": ({ id: id2 }) => run4((client) => client.getPlaylist(id2)),
         "Subsonic.search3": (options) => run4((client) => client.search3(options)),
+        "Subsonic.probeServer": ({ url }) => probeServer(http, url),
+        "Subsonic.getArtists": () => run4((client) => client.getArtists()),
+        "Subsonic.getGenres": () => run4((client) => client.getGenres()),
+        "Subsonic.getSong": ({ id: id2 }) => run4((client) => client.getSong(id2)),
+        "Subsonic.getRadios": () => run4((client) => client.getRadios()),
+        "Subsonic.createRadio": (input) => run4((client) => client.createRadio(input)),
+        "Subsonic.updateRadio": (input) => run4((client) => client.updateRadio(input)),
+        "Subsonic.deleteRadio": ({ id: id2 }) => run4((client) => client.deleteRadio(id2)),
+        "Subsonic.setRating": ({ id: id2, rating }) => run4((client) => client.setRating(id2, rating)),
         "Subsonic.star": (target) => run4(
           (client) => annotate4?.(client, target, true) ?? client.star(target)
         ),

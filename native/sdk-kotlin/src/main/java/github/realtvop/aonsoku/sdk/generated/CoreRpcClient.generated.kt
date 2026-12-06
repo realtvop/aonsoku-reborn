@@ -202,6 +202,24 @@ class CoordinationClient(private val client: EffectRpcClient) {
 }
 
 class LibraryClient(private val client: EffectRpcClient) {
+    suspend fun countAlbums(payload: AlbumQuery): Long =
+        client.callUnary(
+            tag = "Library.countAlbums",
+            payload = payload,
+            payloadSerializer = AlbumQuery.serializer(),
+            successSerializer = Long.serializer(),
+            errorSerializer = LibraryCountAlbumsErrorException.Serializer,
+        )
+
+    suspend fun countSongs(payload: SongQuery): Long =
+        client.callUnary(
+            tag = "Library.countSongs",
+            payload = payload,
+            payloadSerializer = SongQuery.serializer(),
+            successSerializer = Long.serializer(),
+            errorSerializer = LibraryCountSongsErrorException.Serializer,
+        )
+
     suspend fun createPlaylist(payload: PlaylistCreate): String? =
         client.callUnary(
             tag = "Library.createPlaylist",
@@ -284,6 +302,34 @@ class LibraryClient(private val client: EffectRpcClient) {
             errorSerializer = LibraryQuerySongsErrorException.Serializer,
         )
 
+    suspend fun refreshAlbum(payload: LibraryRefreshAlbumPayload): SubsonicAlbumDetail =
+        client.callUnary(
+            tag = "Library.refreshAlbum",
+            payload = payload,
+            payloadSerializer = LibraryRefreshAlbumPayload.serializer(),
+            successSerializer = SubsonicAlbumDetail.serializer(),
+            errorSerializer = LibraryRefreshAlbumErrorException.Serializer,
+        )
+
+    suspend fun refreshArtist(payload: LibraryRefreshArtistPayload): SubsonicArtistDetail =
+        client.callUnary(
+            tag = "Library.refreshArtist",
+            payload = payload,
+            payloadSerializer = LibraryRefreshArtistPayload.serializer(),
+            successSerializer = SubsonicArtistDetail.serializer(),
+            errorSerializer = LibraryRefreshArtistErrorException.Serializer,
+        )
+
+    suspend fun refreshFavorites(): Unit {
+        client.callUnary(
+            tag = "Library.refreshFavorites",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = LibraryRefreshFavoritesErrorException.Serializer,
+        )
+    }
+
     suspend fun refreshHomeSection(payload: LibraryRefreshHomeSectionPayload): List<LibraryAlbum> =
         client.callUnary(
             tag = "Library.refreshHomeSection",
@@ -293,6 +339,34 @@ class LibraryClient(private val client: EffectRpcClient) {
             errorSerializer = LibraryRefreshHomeSectionErrorException.Serializer,
         )
 
+    suspend fun refreshPlaylist(payload: LibraryRefreshPlaylistPayload): SubsonicPlaylistDetail =
+        client.callUnary(
+            tag = "Library.refreshPlaylist",
+            payload = payload,
+            payloadSerializer = LibraryRefreshPlaylistPayload.serializer(),
+            successSerializer = SubsonicPlaylistDetail.serializer(),
+            errorSerializer = LibraryRefreshPlaylistErrorException.Serializer,
+        )
+
+    suspend fun refreshPlaylists(): List<SubsonicPlaylist> =
+        client.callUnary(
+            tag = "Library.refreshPlaylists",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = ListSerializer(SubsonicPlaylist.serializer()),
+            errorSerializer = LibraryRefreshPlaylistsErrorException.Serializer,
+        )
+
+    suspend fun rememberSongs(payload: LibraryRememberSongsPayload): Unit {
+        client.callUnary(
+            tag = "Library.rememberSongs",
+            payload = payload,
+            payloadSerializer = LibraryRememberSongsPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = LibraryRememberSongsErrorException.Serializer,
+        )
+    }
+
     suspend fun search(payload: LibrarySearch): LibrarySearchResult =
         client.callUnary(
             tag = "Library.search",
@@ -301,6 +375,16 @@ class LibraryClient(private val client: EffectRpcClient) {
             successSerializer = LibrarySearchResult.serializer(),
             errorSerializer = LibrarySearchErrorException.Serializer,
         )
+
+    suspend fun seedHome(payload: HomeSnapshot): Unit {
+        client.callUnary(
+            tag = "Library.seedHome",
+            payload = payload,
+            payloadSerializer = HomeSnapshot.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = LibrarySeedHomeErrorException.Serializer,
+        )
+    }
 
     suspend fun updatePlaylist(payload: PlaylistUpdate): Unit {
         client.callUnary(
@@ -829,6 +913,25 @@ class QueueClient(private val client: EffectRpcClient) {
 }
 
 class SessionClient(private val client: EffectRpcClient) {
+    suspend fun changeServer(payload: SessionChangeServerPayload): SessionState =
+        client.callUnary(
+            tag = "Session.changeServer",
+            payload = payload,
+            payloadSerializer = SessionChangeServerPayload.serializer(),
+            successSerializer = SessionState.serializer(),
+            errorSerializer = SessionChangeServerErrorException.Serializer,
+        )
+
+    suspend fun eraseAccount(): Unit {
+        client.callUnary(
+            tag = "Session.eraseAccount",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = SessionEraseAccountErrorException.Serializer,
+        )
+    }
+
     suspend fun getState(): SessionState =
         client.callUnary(
             tag = "Session.getState",
@@ -896,6 +999,26 @@ class SessionClient(private val client: EffectRpcClient) {
 }
 
 class SubsonicClient(private val client: EffectRpcClient) {
+    suspend fun createRadio(payload: SubsonicCreateRadioPayload): Unit {
+        client.callUnary(
+            tag = "Subsonic.createRadio",
+            payload = payload,
+            payloadSerializer = SubsonicCreateRadioPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = SubsonicCreateRadioErrorException.Serializer,
+        )
+    }
+
+    suspend fun deleteRadio(payload: SubsonicDeleteRadioPayload): Unit {
+        client.callUnary(
+            tag = "Subsonic.deleteRadio",
+            payload = payload,
+            payloadSerializer = SubsonicDeleteRadioPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = SubsonicDeleteRadioErrorException.Serializer,
+        )
+    }
+
     suspend fun getAlbum(payload: SubsonicGetAlbumPayload): SubsonicAlbumDetail =
         client.callUnary(
             tag = "Subsonic.getAlbum",
@@ -914,6 +1037,15 @@ class SubsonicClient(private val client: EffectRpcClient) {
             errorSerializer = SubsonicGetAlbumListErrorException.Serializer,
         )
 
+    suspend fun getAlbumPage(payload: AlbumListOptions): SubsonicGetAlbumPageSuccess =
+        client.callUnary(
+            tag = "Subsonic.getAlbumPage",
+            payload = payload,
+            payloadSerializer = AlbumListOptions.serializer(),
+            successSerializer = SubsonicGetAlbumPageSuccess.serializer(),
+            errorSerializer = SubsonicGetAlbumPageErrorException.Serializer,
+        )
+
     suspend fun getArtist(payload: SubsonicGetArtistPayload): SubsonicArtistDetail =
         client.callUnary(
             tag = "Subsonic.getArtist",
@@ -921,6 +1053,24 @@ class SubsonicClient(private val client: EffectRpcClient) {
             payloadSerializer = SubsonicGetArtistPayload.serializer(),
             successSerializer = SubsonicArtistDetail.serializer(),
             errorSerializer = SubsonicGetArtistErrorException.Serializer,
+        )
+
+    suspend fun getArtists(): List<SubsonicArtist> =
+        client.callUnary(
+            tag = "Subsonic.getArtists",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = ListSerializer(SubsonicArtist.serializer()),
+            errorSerializer = SubsonicGetArtistsErrorException.Serializer,
+        )
+
+    suspend fun getGenres(): List<SubsonicGetGenresSuccessItem> =
+        client.callUnary(
+            tag = "Subsonic.getGenres",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = ListSerializer(SubsonicGetGenresSuccessItem.serializer()),
+            errorSerializer = SubsonicGetGenresErrorException.Serializer,
         )
 
     suspend fun getPlaylist(payload: SubsonicGetPlaylistPayload): SubsonicPlaylistDetail =
@@ -932,6 +1082,24 @@ class SubsonicClient(private val client: EffectRpcClient) {
             errorSerializer = SubsonicGetPlaylistErrorException.Serializer,
         )
 
+    suspend fun getRadios(): List<SubsonicGetRadiosSuccessItem> =
+        client.callUnary(
+            tag = "Subsonic.getRadios",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = ListSerializer(SubsonicGetRadiosSuccessItem.serializer()),
+            errorSerializer = SubsonicGetRadiosErrorException.Serializer,
+        )
+
+    suspend fun getSong(payload: SubsonicGetSongPayload): SubsonicSong =
+        client.callUnary(
+            tag = "Subsonic.getSong",
+            payload = payload,
+            payloadSerializer = SubsonicGetSongPayload.serializer(),
+            successSerializer = SubsonicSong.serializer(),
+            errorSerializer = SubsonicGetSongErrorException.Serializer,
+        )
+
     suspend fun ping(): SubsonicServerInfo =
         client.callUnary(
             tag = "Subsonic.ping",
@@ -939,6 +1107,15 @@ class SubsonicClient(private val client: EffectRpcClient) {
             payloadSerializer = RpcVoid.serializer(),
             successSerializer = SubsonicServerInfo.serializer(),
             errorSerializer = SubsonicPingErrorException.Serializer,
+        )
+
+    suspend fun probeServer(payload: SubsonicProbeServerPayload): SubsonicServerInfo =
+        client.callUnary(
+            tag = "Subsonic.probeServer",
+            payload = payload,
+            payloadSerializer = SubsonicProbeServerPayload.serializer(),
+            successSerializer = SubsonicServerInfo.serializer(),
+            errorSerializer = SubsonicProbeServerErrorException.Serializer,
         )
 
     suspend fun search3(payload: SearchOptions): SubsonicSearchResult =
@@ -949,6 +1126,16 @@ class SubsonicClient(private val client: EffectRpcClient) {
             successSerializer = SubsonicSearchResult.serializer(),
             errorSerializer = SubsonicSearch3ErrorException.Serializer,
         )
+
+    suspend fun setRating(payload: SubsonicSetRatingPayload): Unit {
+        client.callUnary(
+            tag = "Subsonic.setRating",
+            payload = payload,
+            payloadSerializer = SubsonicSetRatingPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = SubsonicSetRatingErrorException.Serializer,
+        )
+    }
 
     suspend fun star(payload: StarTarget): Unit {
         client.callUnary(
@@ -967,6 +1154,16 @@ class SubsonicClient(private val client: EffectRpcClient) {
             payloadSerializer = StarTarget.serializer(),
             successSerializer = RpcVoid.serializer(),
             errorSerializer = SubsonicUnstarErrorException.Serializer,
+        )
+    }
+
+    suspend fun updateRadio(payload: SubsonicGetRadiosSuccessItem): Unit {
+        client.callUnary(
+            tag = "Subsonic.updateRadio",
+            payload = payload,
+            payloadSerializer = SubsonicGetRadiosSuccessItem.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = SubsonicUpdateRadioErrorException.Serializer,
         )
     }
 
