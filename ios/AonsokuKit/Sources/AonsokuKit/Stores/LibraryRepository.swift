@@ -1,3 +1,4 @@
+import AonsokuCoreGenerated
 import Foundation
 
 /// Album sections on Home, in display order after the carousel and pins.
@@ -46,19 +47,28 @@ public final class LibraryRepository: @unchecked Sendable {
     /// thread. Navidrome needs `""` to list everything through `search3`.
     public let serverType: @Sendable () -> String?
     public let favoritesPlaylistName: @Sendable () -> String
+    let coreLibrary: (@Sendable () async throws -> LibraryClient)?
+    let coreSubsonic: (@Sendable () async throws -> SubsonicClient)?
+    private let coreSyncDate: (@Sendable () async throws -> Date?)?
 
     public init(
         api: any SubsonicAPI,
         library: LibraryService = AppServices.shared.library,
         connectivity: any Connectivity,
         serverType: @escaping @Sendable () -> String? = { nil },
-        favoritesPlaylistName: @escaping @Sendable () -> String = { "Favorite Songs" }
+        favoritesPlaylistName: @escaping @Sendable () -> String = { "Favorite Songs" },
+        coreLibrary: (@Sendable () async throws -> LibraryClient)? = nil,
+        coreSubsonic: (@Sendable () async throws -> SubsonicClient)? = nil,
+        coreSyncDate: (@Sendable () async throws -> Date?)? = nil
     ) {
         self.api = api
         self.library = library
         self.connectivity = connectivity
         self.serverType = serverType
         self.favoritesPlaylistName = favoritesPlaylistName
+        self.coreLibrary = coreLibrary
+        self.coreSubsonic = coreSubsonic
+        self.coreSyncDate = coreSyncDate
     }
 
     // MARK: - Lists
@@ -86,8 +96,13 @@ public final class LibraryRepository: @unchecked Sendable {
         offset: Int,
         limit: Int
     ) async throws -> LibraryPage<Album> {
-        if isLocalReady {
-            return try localAlbums(query, offset: offset, limit: limit)
+        if let coreLibrary {
+            let page = try await coreRequest {
+                try await localAlbums(query, offset: offset, limit: limit, client: coreLibrary())
+            }
+            if try await useCoreResult(hasRows: page.total > 0) { return page }
+        } else if isLocalReady {
+            return try await localAlbums(query, offset: offset, limit: limit)
         }
         return try await serverAlbums(query, offset: offset, limit: limit)
     }
@@ -98,7 +113,7 @@ public final class LibraryRepository: @unchecked Sendable {
         var songs: [Song] = []
         for album in albums where songs.count < limit {
             try Task.checkCancellation()
-            if isLocalReady, let cached = await cachedAlbum(id: album.id) {
+            if isLocalReady || coreLibrary != nil, let cached = await cachedAlbum(id: album.id) {
                 songs += cached.songs
             } else {
                 songs += try await self.album(id: album.id).songs
@@ -114,7 +129,15 @@ public final class LibraryRepository: @unchecked Sendable {
         offset: Int,
         limit: Int
     ) async throws -> LibraryPage<Artist> {
-        if isLocalReady {
+        if let coreLibrary {
+            let client = try await coreLibrary()
+            let values = try await corePages { offset, limit in
+                try await client.queryArtists(.init(favoritesOnly: starredOnly, limit: limit, offset: offset, search: search))
+            }.map(\.mediaValue)
+            if try await useCoreResult(hasRows: !values.isEmpty) {
+                return LibraryOrder.artists(values).page(offset: offset, limit: limit)
+            }
+        } else if isLocalReady {
             let all = try library.artists(
                 limit: Int.max,
                 filter: LibraryArtistFilter(
@@ -135,7 +158,12 @@ public final class LibraryRepository: @unchecked Sendable {
         offset: Int,
         limit: Int
     ) async throws -> LibraryPage<Song> {
-        if isLocalReady {
+        if let coreLibrary {
+            let page = try await coreRequest {
+                try await coreSongs(query, client: coreLibrary(), offset: offset, limit: limit)
+            }
+            if try await useCoreResult(hasRows: page.total > 0) { return page }
+        } else if isLocalReady {
             return try localSongs(query, offset: offset, limit: limit)
         }
         return try await serverSongs(query, offset: offset, limit: limit)
@@ -143,7 +171,13 @@ public final class LibraryRepository: @unchecked Sendable {
 
     /// Genres by name, with song and album counts.
     public func genres() async throws -> [Genre] {
-        let genres = if isLocalReady {
+        if let coreLibrary {
+            let values = try await coreRequest { try await coreLibrary().queryGenres(.init()).map(\.mediaValue) }
+            if try await useCoreResult(hasRows: !values.isEmpty) {
+                return values.sorted { $0.name.localizedAscending($1.name) }
+            }
+        }
+        let genres = if coreLibrary == nil, isLocalReady {
             try library.genres().map(\.mediaValue)
         } else {
             try await api.genres()
@@ -153,7 +187,17 @@ public final class LibraryRepository: @unchecked Sendable {
 
     /// The user's playlists, most recently changed first.
     public func playlists() async throws -> [Playlist] {
-        let values = if isLocalReady {
+        if let coreLibrary {
+            let client = try await coreLibrary()
+            // The views already present Favorite Songs separately.
+            let rows = try await corePages { offset, limit in
+                try await client.queryPlaylists(.init(limit: limit, offset: offset))
+            }.filter { $0.id != Playlist.favoritesID }
+            if try await useCoreResult(hasRows: !rows.isEmpty) {
+                return rows.map(\.mediaValue).sorted(by: Self.playlistOrder)
+            }
+        }
+        let values = if coreLibrary == nil, isLocalReady {
             try library.playlists(limit: Int.max).items.map(\.mediaValue)
         } else {
             try await api.playlists()
@@ -164,13 +208,26 @@ public final class LibraryRepository: @unchecked Sendable {
     // MARK: - Details
 
     public func album(id: String) async throws -> AlbumDetail {
-        try await detail(server: { try await api.album(id: id) }, cached: {
+        try await detail(server: {
+            if let coreSubsonic {
+                return try await coreRequest { try await coreSubsonic().getAlbum(.init(id: id)).mediaValue }
+            }
+            return try await api.album(id: id)
+        }, cached: {
             await cachedAlbum(id: id)
         })
     }
 
     public func cachedAlbum(id: String) async -> AlbumDetail? {
-        try? library.album(id: id).map {
+        if let coreLibrary {
+            guard let client = try? await coreLibrary(),
+                  let songs = try? await corePages({ offset, limit in
+                      try await client.querySongs(.init(albumId: id, limit: limit, offset: offset, sort: .albumOrder))
+                  }),
+                  let album = try? await findCoreAlbum(id: id, title: songs.first?.album, client: client) else { return nil }
+            return AlbumDetail(album: album, songs: songs.map(\.mediaValue))
+        }
+        return try? library.album(id: id).map {
             AlbumDetail(
                 album: $0.album.mediaValue,
                 songs: $0.songs.map(\.mediaValue)
@@ -181,7 +238,12 @@ public final class LibraryRepository: @unchecked Sendable {
     /// The artist and their albums, newest first (discography).
     public func artist(id: String) async throws -> ArtistDetail {
         try await detail(server: {
-            let result = try await api.artist(id: id)
+            let result: ArtistDetail
+            if let coreSubsonic {
+                result = try await coreRequest { try await coreSubsonic().getArtist(.init(id: id)).mediaValue }
+            } else {
+                result = try await api.artist(id: id)
+            }
             return ArtistDetail(
                 artist: result.artist,
                 albums: result.albums.sorted(by: Self.albumYearOrder)
@@ -192,6 +254,16 @@ public final class LibraryRepository: @unchecked Sendable {
     }
 
     public func cachedArtist(id: String) async -> ArtistDetail? {
+        if let coreLibrary {
+            guard let client = try? await coreLibrary(),
+                  let albums = try? await corePages({ offset, limit in
+                      try await client.queryAlbums(.init(artistId: id, limit: limit, offset: offset, sort: .yearNewest))
+                  }),
+                  let artist = try? await findCoreRow(id: id, idOf: \.id, load: { offset, limit in
+                      try await client.queryArtists(.init(limit: limit, offset: offset, search: albums.first?.artist))
+                  }) else { return nil }
+            return ArtistDetail(artist: artist.mediaValue, albums: albums.map(\.mediaValue).sorted(by: Self.albumYearOrder))
+        }
         guard let artist = try? library.artist(id: id)?.mediaValue else { return nil }
         let page = try? library.albums(
             limit: Int.max,
@@ -209,7 +281,12 @@ public final class LibraryRepository: @unchecked Sendable {
 
     public func playlist(id: String) async throws -> PlaylistDetail {
         if id == Playlist.favoritesID {
-            if isLocalReady {
+            if let coreLibrary {
+                let songs = try await corePlaylistSongs(id: id, client: coreLibrary())
+                if try await useCoreResult(hasRows: !songs.isEmpty) {
+                    return Self.favoritesPlaylistDetail(name: favoritesPlaylistName(), songs: songs)
+                }
+            } else if isLocalReady {
                 return try localFavoritesPlaylistDetail()
             }
             return try await detail(server: {
@@ -221,12 +298,28 @@ public final class LibraryRepository: @unchecked Sendable {
                 await cachedPlaylist(id: id)
             })
         }
-        return try await detail(server: { try await api.playlist(id: id) }, cached: {
+        return try await detail(server: {
+            if let coreSubsonic {
+                return try await coreRequest { try await coreSubsonic().getPlaylist(.init(id: id)).mediaValue }
+            }
+            return try await api.playlist(id: id)
+        }, cached: {
             await cachedPlaylist(id: id)
         })
     }
 
     public func cachedPlaylist(id: String) async -> PlaylistDetail? {
+        if let coreLibrary {
+            guard let client = try? await coreLibrary(),
+                  let songs = try? await corePlaylistSongs(id: id, client: client) else { return nil }
+            if id == Playlist.favoritesID {
+                return Self.favoritesPlaylistDetail(name: favoritesPlaylistName(), songs: songs)
+            }
+            guard let playlist = try? await findCoreRow(id: id, idOf: \.id, load: { offset, limit in
+                try await client.queryPlaylists(.init(limit: limit, offset: offset))
+            }) else { return nil }
+            return PlaylistDetail(playlist: playlist.mediaValue, songs: songs)
+        }
         if id == Playlist.favoritesID {
             return isLocalReady ? (try? localFavoritesPlaylistDetail()) : nil
         }
@@ -235,7 +328,8 @@ public final class LibraryRepository: @unchecked Sendable {
 
     public func song(id: String) async throws -> Song {
         try await detail(server: { try await api.song(id: id) }, cached: {
-            try? library.songs(ids: [id]).first?.mediaValue
+            if coreLibrary != nil { return try? await coreSongsByID([id]).first }
+            return try? library.songs(ids: [id]).first?.mediaValue
         })
     }
 
@@ -243,8 +337,12 @@ public final class LibraryRepository: @unchecked Sendable {
     /// the server for misses. Unknown ids are skipped.
     public func songs(ids: [String]) async throws -> [Song] {
         guard !ids.isEmpty else { return [] }
-        let local = (try? library.songs(ids: ids))?.map(\.mediaValue) ?? []
-        var byId = Dictionary(uniqueKeysWithValues: local.map { ($0.id, $0) })
+        let local = if coreLibrary != nil {
+            try await coreSongsByID(Set(ids))
+        } else {
+            (try? library.songs(ids: ids))?.map(\.mediaValue) ?? []
+        }
+        var byId = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
         if connectivity.isOnline {
             for id in ids where byId[id] == nil {
                 do {
@@ -343,7 +441,7 @@ public final class LibraryRepository: @unchecked Sendable {
         let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return SearchResults() }
         if connectivity.isOnline {
-            return try await api.search(
+            return try await searchServer(
                 query,
                 page: SearchPage(
                     artistCount: limit,
@@ -351,6 +449,15 @@ public final class LibraryRepository: @unchecked Sendable {
                     songCount: limit
                 )
             )
+        }
+        if let coreLibrary {
+            return try await coreRequest {
+                let result = try await coreLibrary().search(.init(limit: Int64(limit), query: query))
+                return SearchResults(
+                    artists: result.artists.map(\.mediaValue),
+                    albums: result.albums.map(\.mediaValue), songs: result.songs.map(\.mediaValue)
+                )
+            }
         }
         let result = try library.search(
             query: query,
@@ -374,11 +481,149 @@ public final class LibraryRepository: @unchecked Sendable {
                 toYear: nil
             )
         }
+        if let coreLibrary {
+            let client = try await coreLibrary()
+            let songs = try await corePages { offset, limit in
+                try await client.querySongs(.init(genre: genre, limit: limit, offset: offset))
+            }
+            return songs.shuffled().prefix(max(0, size)).map(\.mediaValue)
+        }
         let page = try library.songs(
             limit: Int.max,
             filter: LibrarySongFilter(genre: genre)
         )
         return Array(page.items.map(\.mediaValue).shuffled().prefix(size))
+    }
+
+    public func playlistSongs(id: String) async throws -> [Song] {
+        if let coreLibrary { return try await corePlaylistSongs(id: id, client: coreLibrary()) }
+        return try await playlist(id: id).songs
+    }
+
+    func coreStarredPlaylistSongIDs() async throws -> Set<String> {
+        guard let coreLibrary else { return [] }
+        let client = try await coreLibrary()
+        let playlists = try await corePages { offset, limit in
+            try await client.queryPlaylists(.init(favoritesOnly: true, limit: limit, offset: offset))
+        }
+        var ids: Set<String> = []
+        for playlist in playlists where playlist.id != Playlist.favoritesID {
+            try Task.checkCancellation()
+            let songs = try await corePlaylistSongs(id: playlist.id, client: client)
+            // Sync may have saved the playlist summary before its entries.
+            guard songs.count >= playlist.songCount else { throw CoreHostFailure(.other) }
+            ids.formUnion(songs.map(\.id))
+        }
+        return ids
+    }
+
+    func coreCarPlayRecentSongs() async throws -> [Song] {
+        guard let coreLibrary else { return [] }
+        let client = try await coreLibrary()
+        return try await corePages { offset, limit in
+            try await client.querySongs(.init(limit: limit, offset: offset))
+        }.map(\.mediaValue).filter { $0.played != nil }.sorted {
+            let left = $0.played ?? .distantPast
+            let right = $1.played ?? .distantPast
+            return left == right ? $0.id < $1.id : left > right
+        }
+    }
+
+    public func createPlaylist(name: String, songIds: [String]) async throws -> Playlist? {
+        if let coreLibrary {
+            let id = try await coreRequest {
+                try await coreLibrary().createPlaylist(.init(rpcName: name, songIds: songIds))
+            }
+            if let id {
+                if let detail = await cachedPlaylist(id: id) { return detail.playlist }
+                return try await playlist(id: id).playlist
+            }
+        } else if let created = try await api.createPlaylist(name: name, songIds: songIds) {
+            return created.playlist
+        }
+        return try await api.playlists()
+            .filter { $0.name == name }
+            .max { ($0.created ?? .distantPast) < ($1.created ?? .distantPast) }
+    }
+
+    public func updatePlaylist(id: String, changes: PlaylistChanges) async throws {
+        guard id != Playlist.favoritesID else { throw SubsonicAPIError.unsupported }
+        if let coreLibrary {
+            try await coreRequest {
+                try await coreLibrary().updatePlaylist(.init(
+                    comment: changes.comment, id: id, isPublic: changes.isPublic, rpcName: changes.name,
+                    songIdsToAdd: changes.songIdsToAdd, songIndexesToRemove: changes.songIndexesToRemove.map(Int64.init)
+                ))
+            }
+        } else {
+            try await api.updatePlaylist(id: id, changes: changes)
+        }
+    }
+
+    public func deletePlaylist(id: String) async throws {
+        guard id != Playlist.favoritesID else { throw SubsonicAPIError.unsupported }
+        if let coreLibrary {
+            try await coreRequest { try await coreLibrary().deletePlaylist(.init(id: id)) }
+        } else {
+            try await api.deletePlaylist(id: id)
+        }
+    }
+
+    public func star(_ target: StarTarget) async throws {
+        if let coreSubsonic {
+            try await coreRequest { try await coreSubsonic().star(target.coreValue) }
+        } else {
+            try await api.star(target)
+        }
+    }
+
+    public func unstar(_ target: StarTarget) async throws {
+        if let coreSubsonic {
+            try await coreRequest { try await coreSubsonic().unstar(target.coreValue) }
+        } else {
+            try await api.unstar(target)
+        }
+    }
+
+    func coreStarredIds() async throws -> LibraryStarredIds? {
+        guard let coreLibrary else { return nil }
+        let client = try await coreLibrary()
+        async let songs = corePlaylistSongs(id: Playlist.favoritesID, client: client)
+        async let albums = corePages { offset, limit in
+            try await client.queryAlbums(.init(favoritesOnly: true, limit: limit, offset: offset))
+        }
+        async let artists = corePages { offset, limit in
+            try await client.queryArtists(.init(favoritesOnly: true, limit: limit, offset: offset))
+        }
+        return try await LibraryStarredIds(
+            songIds: Set(songs.map(\.id)), albumIds: Set(albums.map(\.id)), artistIds: Set(artists.map(\.id))
+        )
+    }
+
+    func coreCoverArtIDs(useAlbumCoverForSongs: Bool) async throws -> [String] {
+        guard let coreLibrary else { return [] }
+        let client = try await coreLibrary()
+        let artists = try await corePages { offset, limit in
+            try await client.queryArtists(.init(limit: limit, offset: offset))
+        }
+        let albums = try await corePages { offset, limit in
+            try await client.queryAlbums(.init(limit: limit, offset: offset))
+        }
+        let playlists = try await corePages { offset, limit in
+            try await client.queryPlaylists(.init(limit: limit, offset: offset))
+        }
+        var ids = artists.compactMap(\.coverArt) + albums.compactMap(\.coverArt) + playlists.compactMap(\.coverArt)
+        if serverType()?.lowercased() != "lms" { ids += artists.map(\.id) }
+        if useAlbumCoverForSongs {
+            ids += albums.map(\.id)
+        } else {
+            let songs = try await corePages { offset, limit in
+                try await client.querySongs(.init(limit: limit, offset: offset))
+            }
+            ids += songs.compactMap(\.coverArt)
+        }
+        var seen = Set<String>()
+        return ids.filter { !$0.isEmpty && seen.insert($0).inserted }
     }
 
     // MARK: - Server
@@ -398,11 +643,121 @@ private extension LibraryRepository {
 
     var isLocalReady: Bool { library.availability().available }
 
+    func useCoreResult(hasRows: Bool) async throws -> Bool {
+        if hasRows || !connectivity.isOnline || coreSyncDate == nil { return true }
+        return try await coreSyncDate?() != nil
+    }
+
+    func searchServer(_ query: String, page: SearchPage) async throws -> SearchResults {
+        guard let coreSubsonic else { return try await api.search(query, page: page) }
+        return try await coreRequest {
+            try await coreSubsonic().search3(.init(
+                albumCount: Int64(page.albumCount), albumOffset: Int64(page.albumOffset),
+                artistCount: Int64(page.artistCount), artistOffset: Int64(page.artistOffset),
+                query: query, songCount: Int64(page.songCount), songOffset: Int64(page.songOffset)
+            )).mediaValue
+        }
+    }
+
+    func serverAlbumList(
+        _ type: AlbumListType, size: Int, offset: Int, fromYear: Int?, toYear: Int?, genre: String?
+    ) async throws -> [Album] {
+        guard let coreSubsonic, let coreType = AlbumListOptionsType(rawValue: type.rawValue) else {
+            return try await api.albumList(type, size: size, offset: offset, fromYear: fromYear, toYear: toYear, genre: genre)
+        }
+        return try await coreRequest {
+            try await coreSubsonic().getAlbumList(.init(
+                fromYear: fromYear.map(Int64.init), genre: genre, offset: Int64(offset),
+                size: Int64(size), toYear: toYear.map(Int64.init), type: coreType
+            )).map(\.mediaValue)
+        }
+    }
+
+    func coreSongs(_ query: SongListQuery, client: LibraryClient, offset: Int, limit: Int) async throws -> LibraryPage<Song> {
+        let favorites = query.favoritesOnly || query.scope == .favorites
+        if case let .album(id) = query.scope {
+            let songs = try await corePages { offset, limit in
+                try await client.querySongs(.init(
+                    albumId: id, favoritesOnly: favorites, limit: limit, offset: offset,
+                    search: query.search, sort: .albumOrder
+                ))
+            }
+            return songs.map(\.mediaValue).page(offset: offset, limit: limit)
+        }
+        let genre: String? = if case let .genre(name) = query.scope { name } else { nil }
+        let songs = try await corePages { offset, limit in
+            try await client.querySongs(.init(
+                favoritesOnly: favorites, genre: genre, limit: limit, offset: offset, search: query.search
+            ))
+        }.map(\.mediaValue)
+        let filtered: [Song]
+        if case let .artist(id, _) = query.scope {
+            let albums = try await corePages { offset, limit in
+                try await client.queryAlbums(.init(artistId: id, limit: limit, offset: offset))
+            }
+            let albumIds = Set(albums.map(\.id))
+            filtered = songs.filter { $0.artistId == id || $0.albumId.map(albumIds.contains) == true }
+        } else {
+            filtered = songs
+        }
+        return LibraryOrder.songs(filtered, by: query.sort, ascending: query.ascending)
+            .page(offset: offset, limit: limit)
+    }
+
+    func corePlaylistSongs(id: String, client: LibraryClient) async throws -> [Song] {
+        try await corePages { offset, limit in
+            try await client.queryPlaylistSongs(.init(id: id, limit: limit, offset: offset))
+        }.map(\.mediaValue)
+    }
+
+    func coreSongsByID(_ ids: Set<String>) async throws -> [Song] {
+        guard let coreLibrary else { return [] }
+        let client = try await coreLibrary()
+        var songs: [Song] = []
+        var offset: Int64 = 0
+        while songs.count < ids.count {
+            let page = try await coreRequest { try await client.querySongs(.init(limit: 500, offset: offset)) }
+            songs += page.filter { ids.contains($0.id) }.map(\.mediaValue)
+            if page.count < 500 { break }
+            offset += Int64(page.count)
+        }
+        return songs
+    }
+
+    func findCoreAlbum(id: String, title: String?, client: LibraryClient) async throws -> Album? {
+        try await findCoreRow(id: id, idOf: \.id, load: { offset, limit in
+            try await client.queryAlbums(.init(limit: limit, offset: offset, search: title))
+        })?.mediaValue
+    }
+
+    func findCoreRow<Row>(
+        id: String, idOf: KeyPath<Row, String>, load: (Int64, Int64) async throws -> [Row]
+    ) async throws -> Row? {
+        var offset: Int64 = 0
+        while true {
+            let page = try await coreRequest { try await load(offset, 500) }
+            if let row = page.first(where: { $0[keyPath: idOf] == id }) { return row }
+            if page.count < 500 { return nil }
+            offset += Int64(page.count)
+        }
+    }
+
+    func corePages<Row>(_ load: (Int64, Int64) async throws -> [Row]) async throws -> [Row] {
+        var values: [Row] = []
+        while true {
+            try Task.checkCancellation()
+            let page = try await coreRequest { try await load(Int64(values.count), 500) }
+            values += page
+            if page.count < 500 { return values }
+        }
+    }
+
     func localAlbums(
         _ query: AlbumListQuery,
         offset: Int,
-        limit: Int
-    ) throws -> LibraryPage<Album> {
+        limit: Int,
+        client: LibraryClient? = nil
+    ) async throws -> LibraryPage<Album> {
         if case let .search(text) = query.filter, SearchHelper.tokenize(text).isEmpty {
             return LibraryPage(items: [], total: 0, hasMore: false)
         }
@@ -415,6 +770,7 @@ private extension LibraryRepository {
         var isByName = false
         var isByArtist = false
         var isDescending = false
+        var sort = AlbumQuerySort.rpcName
         switch query.filter {
         case .alphabeticalByName:
             isByName = true
@@ -423,18 +779,23 @@ private extension LibraryRepository {
             isByArtist = true
         case .recentlyAdded:
             localFilter.sortBy = "created"
+            sort = .recentlyAdded
             isDescending = true
         case .recentlyPlayed:
             localFilter.sortBy = "played"
+            sort = .recentlyPlayed
             isDescending = true
         case .mostPlayed:
             localFilter.sortBy = "playCount"
+            sort = .mostPlayed
             isDescending = true
         case .random:
             localFilter.sortBy = "random"
+            sort = .random
         case .favorites:
             localFilter.starredOnly = true
             localFilter.sortBy = "starredAt"
+            sort = .starred
             isDescending = true
         case let .byYear(newestFirst):
             localFilter.sortBy = "year"
@@ -451,6 +812,27 @@ private extension LibraryRepository {
             isByName = true
         }
         isDescending = isDescending != query.isReversed
+        if let client {
+            if localFilter.sortBy == "year" { sort = isDescending ? .yearNewest : .yearOldest }
+            // SQL's random order cannot be paged repeatedly without repeats.
+            if sort == .random {
+                let limit = min(max(0, limit), Self.wholeList)
+                let values = try await client.queryAlbums(.init(
+                    favoritesOnly: localFilter.starredOnly, limit: Int64(limit) + 1,
+                    offset: Int64(max(0, offset)), search: localFilter.search, sort: sort
+                )).map(\.mediaValue)
+                return values.lookaheadPage(offset: offset, limit: limit)
+            }
+            let values = try await corePages { offset, limit in
+                try await client.queryAlbums(.init(
+                    artistId: localFilter.artistId, ascending: !isDescending,
+                    favoritesOnly: localFilter.starredOnly, genre: localFilter.genre,
+                    limit: limit, offset: offset, search: localFilter.search, sort: sort
+                ))
+            }.map(\.mediaValue)
+            let albums = isByName ? LibraryOrder.albums(values, byArtist: isByArtist, ascending: !isDescending) : values
+            return albums.page(offset: offset, limit: limit)
+        }
         if isByName {
             let all = try library.albums(limit: Int.max, filter: localFilter)
                 .items.map(\.mediaValue)
@@ -482,7 +864,7 @@ private extension LibraryRepository {
         let pageLimit = min(limit, Self.serverPageLimit)
         switch filter {
         case let .discography(artistId):
-            let detail = try await api.artist(id: artistId)
+            let detail = try await artist(id: artistId)
             let albums = detail.albums.sorted(by: Self.albumYearOrder)
             return (query.isReversed ? albums.reversed() : albums).page(
                 offset: offset,
@@ -492,7 +874,7 @@ private extension LibraryRepository {
             guard !SearchHelper.tokenize(text).isEmpty else {
                 return LibraryPage(items: [], total: 0, hasMore: false)
             }
-            let result = try await api.search(text, page: .albums(count: pageLimit, offset: offset))
+            let result = try await searchServer(text, page: .albums(count: pageLimit, offset: offset))
             return result.albums.serverPage(offset: offset, limit: pageLimit)
         default:
             let request: (AlbumListType, Int?, Int?, String?)
@@ -520,7 +902,7 @@ private extension LibraryRepository {
             case .discography, .search:
                 throw SubsonicAPIError.unsupported
             }
-            let items = try await api.albumList(
+            let items = try await serverAlbumList(
                 request.0,
                 size: pageLimit,
                 offset: offset,
@@ -597,22 +979,22 @@ private extension LibraryRepository {
             } else {
                 let search = query.search.trimmingCharacters(in: .whitespacesAndNewlines)
                 let text = search.isEmpty ? buildAllSongsQuery(serverType: serverType() ?? "") : search
-                values = try await api.search(text, page: .songs(count: pageLimit, offset: offset)).songs
+                values = try await searchServer(text, page: .songs(count: pageLimit, offset: offset)).songs
                 isKnownTotal = false
             }
         case .favorites:
             values = try await api.starred().songs
             isKnownTotal = true
         case let .artist(id, _):
-            let artist = try await api.artist(id: id)
+            let artist = try await artist(id: id)
             var songs: [Song] = []
             for album in artist.albums {
-                songs += try await api.album(id: album.id).songs
+                songs += try await self.album(id: album.id).songs
             }
             values = query.favoritesOnly ? songs.filter { $0.starred != nil } : songs
             isKnownTotal = true
         case let .album(id):
-            let songs = try await api.album(id: id).songs
+            let songs = try await album(id: id).songs
                 .filter { !query.favoritesOnly || $0.starred != nil }
                 .filter { query.search.matchesEveryWord(in: [$0.title, $0.artist, $0.album]) }
             return songs.page(offset: offset, limit: limit)
@@ -803,12 +1185,17 @@ private extension LibraryPage {
 private extension Array where Element: Sendable {
     func page(offset: Int, limit: Int) -> LibraryPage<Element> {
         let start = Swift.min(Swift.max(0, offset), count)
-        let end = Swift.min(start + Swift.max(0, limit), count)
+        let end = start + Swift.min(Swift.max(0, limit), count - start)
         return LibraryPage(
             items: Array(self[start..<end]),
             total: count,
             hasMore: end < count
         )
+    }
+
+    func lookaheadPage(offset: Int, limit: Int) -> LibraryPage<Element> {
+        let limit = Swift.max(0, limit)
+        return LibraryPage(items: Array(prefix(limit)), total: offset + count, hasMore: count > limit)
     }
 
     func serverPage(offset: Int, limit: Int) -> LibraryPage<Element> {
@@ -844,5 +1231,11 @@ private extension String {
 
     func localizedAscending(_ other: String) -> Bool {
         localizedComparison(other) == .orderedAscending
+    }
+}
+
+private extension StarTarget {
+    var coreValue: AonsokuCoreGenerated.StarTarget {
+        .init(albumIds: albumIds, artistIds: artistIds, songIds: songIds)
     }
 }

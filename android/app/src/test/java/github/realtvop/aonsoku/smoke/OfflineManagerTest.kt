@@ -8,6 +8,12 @@ import github.realtvop.aonsoku.data.offline.CachedItemType
 import github.realtvop.aonsoku.data.offline.PoolStats
 import github.realtvop.aonsoku.plugins.audio.AudioCacheSource
 import github.realtvop.aonsoku.settings.SmartDownloadRules
+import github.realtvop.aonsoku.session.LoginResult
+import github.realtvop.aonsoku.sdk.generated.DownloadPriority
+import github.realtvop.aonsoku.sdk.generated.OfflineEnqueueRequest
+import github.realtvop.aonsoku.sdk.generated.OfflineGetCachedSongPayload
+import okhttp3.mockwebserver.MockResponse
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -32,7 +38,6 @@ class OfflineManagerTest {
 
     private val offline get() = world.graph.offline
     private val cached get() = offline.cached.value
-    private val audioCache get() = world.graph.services.audioCache
     private val library get() = world.graph.services.library
 
     @Before
@@ -46,7 +51,7 @@ class OfflineManagerTest {
         val oldSong = song("al-2", "Harbor")
         offline.download(listOf(oldSong))
         world.waitUntil("the old server download") { oldSong.id in cached }
-        val oldFile = audioCache.file(oldSong.id)!!
+        val oldFile = coreFile(oldSong.id)!!
         val other = FakeSubsonicServer()
         other.start()
         try {
@@ -56,7 +61,8 @@ class OfflineManagerTest {
             assertFalse(oldFile.exists())
             assertTrue(cached.isEmpty())
             world.graph.onServerChanged()
-            world.waitUntil("the new library sync") { world.await { library.getSong(oldSong.id) } != null }
+            world.waitUntil("the new library sync") { world.await { world.graph.library.localSong(oldSong.id) } != null }
+            assertNull(world.await { library.getSong(oldSong.id) })
         } finally {
             other.shutdown()
         }
@@ -86,7 +92,7 @@ class OfflineManagerTest {
         offline.download(listOf(lowTide))
 
         world.waitUntil("the download") { cached[lowTide.id]?.source == AudioCacheSource.Explicit }
-        val file = audioCache.file(lowTide.id)
+        val file = coreFile(lowTide.id)
         assertNotNull(file)
         assertTrue(offline.downloads.value.isEmpty())
         world.waitUntil("the pool to count it") {
@@ -118,7 +124,7 @@ class OfflineManagerTest {
         world.await { offline.remove(song) }
         assertEquals(songIds - song.id, cached.keys)
         assertFalse(world.await { offline.items() }.any { it.type == CachedItemType.Album })
-        assertNull(audioCache.file(song.id))
+        assertNull(coreFile(song.id))
     }
 
     @Test
@@ -185,6 +191,50 @@ class OfflineManagerTest {
     }
 
     @Test
+    fun incompleteAlbumAndArtistMembershipCannotPruneSmartDownloads() {
+        world.server.starredArtists += "ar-2"
+        val graph = world.graph
+        assertEquals(LoginResult.Success, world.await {
+            graph.session.login(world.server.url, SmokeWorld.USERNAME, SmokeWorld.PASSWORD)
+        })
+        assertTrue(world.await { graph.network.checkNow() })
+        // Retain the previous sync timestamp while only some tracks are available locally.
+        graph.settings.update { it.copy(cache = it.cache.copy(lastSyncedAt = 1L)) }
+
+        val protected = "so-al-3-3"
+        val unrelated = "so-al-5-3"
+        world.await {
+            assertTrue(graph.library.refreshFavorites())
+            graph.library.song("so-al-3-1")
+            val client = graph.accountClient().offline
+            for (id in listOf(protected, unrelated)) {
+                client.enqueue(OfflineEnqueueRequest(null, null, null, DownloadPriority.Smart, id))
+            }
+        }
+
+        world.server.responseOverrides["getAlbum"] = {
+            if (it.requestUrl?.queryParameter("id") == "al-3") MockResponse().setResponseCode(404) else null
+        }
+        world.await {
+            val album = graph.library.albumSongs("al-3", resolveComplete = true)
+            val artist = graph.library.artistSongs("ar-2", resolveComplete = true)
+            assertTrue(album.songs.isNotEmpty() && album.songs.none { it.id == protected })
+            assertTrue(artist.songs.isNotEmpty() && artist.songs.none { it.id == protected })
+            assertFalse(album.complete)
+            assertFalse(artist.complete)
+        }
+        smartRules(SmartDownloadRules(enabled = true, favoriteAlbums = true, favoriteArtists = true))
+        offline.start()
+        world.waitUntil("existing smart downloads and a new favorite to be kept") {
+            cached.keys.containsAll(listOf(protected, unrelated, "so-al-1-1"))
+        }
+
+        world.server.responseOverrides.remove("getAlbum")
+        graph.library.notifyChanged(LibraryChange.Favorites)
+        world.waitUntil("only the unrelated download to be pruned") { protected in cached && unrelated !in cached }
+    }
+
+    @Test
     fun onAMeteredConnectionOnlyWhatTheUserAsksForIsDownloaded() {
         world.metered(true)
         signIn()
@@ -213,7 +263,7 @@ class OfflineManagerTest {
 
         world.graph.settings.update { it.copy(cache = it.cache.copy(lruQuota = 1)) }
         world.waitUntil("the quota to be enforced") { cached.isEmpty() }
-        assertNull(audioCache.file(harbor.id))
+        assertNull(coreFile(harbor.id))
     }
 
     @Test
@@ -265,7 +315,7 @@ class OfflineManagerTest {
         val harbor = song("al-2", "Harbor")
         offline.download(listOf(harbor))
         world.waitUntil("the download") { harbor.id in cached }
-        val file = audioCache.file(harbor.id)!!
+        val file = coreFile(harbor.id)!!
         world.await { world.graph.services.preferences.addToPlayHistory("{\"id\":\"old-user-song\"}", 100) }
         world.graph.player.remember(listOf(harbor))
         val choices = java.io.File(world.graph.application.filesDir, "lyrics").apply { mkdirs() }
@@ -319,10 +369,14 @@ class OfflineManagerTest {
     }
 
     private fun song(albumId: String, title: String): Song =
-        world.await { world.graph.library.albumSongs(albumId) }.first { it.title == title }
+        world.await { world.graph.library.albumSongs(albumId).songs }.first { it.title == title }
 
     private fun smartRules(rules: SmartDownloadRules) =
         world.graph.settings.update { it.copy(cache = it.cache.copy(smartRules = rules)) }
+
+    private fun coreFile(id: String): File? = world.await {
+        world.graph.coreBridge().client.offline.getCachedSong(OfflineGetCachedSongPayload(id))?.let { File(it.localPath) }
+    }
 
     private fun coverRequests() = world.server.requests.count { it == "getCoverArt" }
 }

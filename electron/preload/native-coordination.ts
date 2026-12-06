@@ -3,7 +3,7 @@ import { ipcRenderer } from "electron";
 
 const CHANNEL = "aonsoku-native-coordination";
 const EVENT_CHANNEL = "aonsoku-native-coordination-event";
-type Listener = (payload: never) => void;
+type Listener = (payload: unknown) => void;
 const listeners = new Map<string, Set<Listener>>();
 ipcRenderer.on(EVENT_CHANNEL, (_event, name, payload) => {
   for (const listener of listeners.get(name) ?? []) listener(payload);

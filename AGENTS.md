@@ -40,6 +40,62 @@ pnpm run lint:format      # Format files
 pnpm run test:unit        # Vitest unit tests
 pnpm run test             # Cypress component tests
 
+# Unified core protocol
+pnpm --filter @aonsoku/core-protocol exec tsc --noEmit
+pnpm --filter @aonsoku/rpc-codegen exec tsc --noEmit
+pnpm exec vitest run packages/rpc-codegen/src/codegen.test.ts
+node --experimental-transform-types packages/rpc-codegen/src/cli.ts --contract <ts-file> --swift-out <dir> \
+  --kotlin-out <dir> --vectors-out <file> # Node 22.18+
+pnpm exec vitest run packages/core-protocol/src/duplex-protocol.test.ts
+pnpm exec vitest run packages/core/src/host/phase3-host-ports.test.ts
+pnpm exec vitest run packages/core/src/lyrics/lyrics-service.test.ts
+pnpm exec vitest run packages/core/src/offline/offline-service.test.ts
+pnpm exec vitest run packages/core/src/playback/playback-orchestrator.test.ts
+pnpm exec node packages/core-protocol/scripts/build-bundle.mjs [entry.ts] [output.js]
+pnpm --filter @aonsoku/core exec tsc --noEmit
+pnpm --filter @aonsoku/core build:phase0 # Writes the Phase 0 ESM bundle and source map to packages/core/dist
+pnpm --filter @aonsoku/core build:core # Builds the production QuickJS bundle and syncs the native resources
+node --experimental-transform-types packages/rpc-codegen/src/cli.ts --contract packages/core/src/contract.ts \
+  --group-by-prefix --kotlin-package github.realtvop.aonsoku.sdk.generated \
+  --swift-out native/sdk-swift/Sources/AonsokuCoreGenerated \
+  --kotlin-out native/sdk-kotlin/src/main/java/github/realtvop/aonsoku/sdk/generated \
+  --vectors-out native/sdk-swift/Tests/EffectRpcSDKTests/Fixtures/core-contract-vectors.json
+cp native/sdk-swift/Tests/EffectRpcSDKTests/Fixtures/core-contract-vectors.json native/sdk-kotlin/src/test/resources/
+(cd native/sdk-swift && swift test) # Builds the fixtures with Node and benchmarks Phase 0 on macOS
+(cd android && ./gradlew :sdk-kotlin:testDebugUnitTest :sdk-kotlin:compileDebugKotlin) # Kotlin host JVM and SDK compile
+# Queue and unified production contract integration checks
+pnpm exec vitest run electron/main/native/audio/queue-engine.test.ts
+pnpm exec tsc -p tsconfig.node.json --noEmit
+pnpm exec vitest run packages/core/src packages/rpc-codegen/src/codegen.test.ts
+(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|PlatformBoundaryTests') # macOS host with real QuickJS and loopback downloads
+(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|LyricsStoreTests|PlatformBoundaryTests') # Apple lyrics cutover on macOS
+(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|CoordinationStoreTests|DownloadsStoreTests|PlayerStoreTests|PlatformBoundaryTests')
+(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|SessionStoreTests|HomeStoreTests|LibraryRepositoryTests|LibrarySyncStoreTests|AppModelTests|PlatformBoundaryTests')
+# Physical iOS unified core tests. The separate test host signs the XCTest bundles.
+bash scripts/prepare-ios-device-tests.sh
+xcodebuild test -project ios/AonsokuCoreDeviceTests.xcodeproj -scheme AonsokuCoreDeviceTests \
+  -destination "platform=iOS,id=${IOS_DEVICE_UDID:?Set IOS_DEVICE_UDID to the physical device UDID}" \
+  -derivedDataPath "$PWD/.build/ios-device-tests/DerivedData" \
+  -clonedSourcePackagesDirPath "$PWD/.build/ios-device-tests/SourcePackages" \
+  -allowProvisioningUpdates -skipMacroValidation -parallel-testing-enabled NO \
+  -only-testing:EffectRpcSDKTests/Phase0HarnessTests -only-testing:EffectRpcSDKTests/Phase1CoreTests \
+  -only-testing:AonsokuKitTests/CoreBridgeTests -only-testing:AonsokuKitTests/PlatformBoundaryTests \
+  DEVELOPMENT_TEAM=ZW372988NV
+(cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
+  ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest --tests '*CoreBridgeTest*')
+# Host QuickJS JNI (macOS/Linux, system C compiler and Gradle's JDK headers).
+# The three modules' unit tests build this automatically and use its library path.
+(cd android && ./gradlew :sdk-kotlin:buildHostQuickJSJni)
+(cd android && ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest)
+(cd android && ./gradlew :app:testDebugUnitTest --tests '*Lyrics*' --tests '*AppSmokeTest*')
+(cd android && ./gradlew :app:testDebugUnitTest --tests '*CoreLibraryCutoverTest' --tests '*HomeCacheTest')
+(cd android && ./gradlew :app:testDebugUnitTest --tests '*CoreMediaCutoverTest' --tests '*CoordinationManagerTest' \
+  --tests '*OfflineManagerTest' --tests '*SleepTimerTest') # Packaged QuickJS and native Android ports under Robolectric
+# Physical Android QuickJS and native host verification. Run pnpm install first for the Phase 0 test bundle.
+(cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
+  ANDROID_SERIAL="${ANDROID_SERIAL:?Set ANDROID_SERIAL to the physical device serial}" \
+  ./gradlew :sdk-kotlin:connectedDebugAndroidTest :core:connectedDebugAndroidTest)
+
 # Coordination server
 cd coordination-server && cargo fmt --all
 cd coordination-server && cargo clippy --all-targets -- -D warnings
@@ -132,6 +188,301 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
 
 ## Architecture
 
+### Unified Core Protocol
+
+`packages/core-protocol` provides the Effect RPC transport for the unified
+core. One framed connection carries frontend calls to the core (channel 0)
+and core calls to host services (channel 1). The QuickJS runtime shim is a
+separate export that maps standard globals to the native host primitives.
+The core RPC server reports handler defects in the affected request’s Exit.
+The generated contract uses finite JSON numbers for Swift and Kotlin doubles.
+The SPM package in `native/sdk-swift` builds the same vendored QuickJS-ng
+sources in `native/quickjs-ng`. `QuickJSHost` owns the engine, timers
+and microtask pump on a serial queue. The pure Swift `EffectRpcSDK` calls
+the core and serves native handlers through `RpcFrameTransport`.
+Android's `:sdk-kotlin` module builds the same QuickJS-ng sources into
+`libaonsoku_qjs.so` with CMake and the NDK. Its `QuickJSHost` pins JNI calls
+to a dedicated worker. The Kotlin `EffectRpcSdk` uses only
+`RpcFrameTransport` for coroutine calls, streams, and native handlers.
+`packages/core` owns the Effect contracts and QuickJS bundle entry points.
+`packages/rpc-codegen` generates the typed clients, host dispatchers, and
+contract vectors from the contracts. Phase 0 bindings live in the
+`native/sdk-swift` and `native/sdk-kotlin` test targets.
+`ios/AonsokuCoreDeviceTests.xcodeproj` runs the Swift SDK and AonsokuKit tests
+in a signed, isolated iOS app. `scripts/prepare-ios-device-tests.sh` builds the
+Phase 0 JS fixtures and copies the source inputs for `PlatformBoundaryTests`
+into the test resources. On macOS, the tests generate the JS fixtures and
+scan the source tree directly.
+
+The production QuickJS entry in `packages/core` serves Queue, Lyrics, Session,
+Subsonic, Library, Sync, Coordination, Offline, and Playback over the same
+frame transport as Phase 0. Lyrics shares the Phase 2 HTTP port and retains its
+storage RPCs.
+The unified library schema migrates on first SQL use. Legacy playlist JSON
+is decoded one entry at a time from bounded slices and written to SQLite in
+bounded batches. A playlist is published after its array validates. The
+migration marker is committed only after all playlists are processed.
+The build leaves its source map in `packages/core/dist` and copies the bundle into the Swift package's
+`AonsokuCoreGenerated` resource directory and Android SDK assets.
+The SwiftPM `AonsokuCoreGenerated` library exposes that resource as
+`AonsokuCoreBundle.url` and provides the typed clients and host dispatcher.
+Android's generated bindings live in `github.realtvop.aonsoku.sdk.generated`
+and use the domain-agnostic SDK at `github.realtvop.aonsoku.sdk.rpc`. Its
+`src/main/assets/aonsoku-core.bundle.js` ships as a library asset in `:sdk-kotlin`.
+Both resource copies contain the same bytes. The native vector tests cover both
+channels, including all nine core groups, the eight platform host ports and
+lyrics storage.
+
+AonsokuKit and Android `:core` expose `CoreRuntimeBridge` factories through
+`AppServices`. Apple creates one process-scoped bridge lazily through
+`AppServices.shared` for session, library, Home, metadata sync, and lyrics.
+Custom services opt in with a factory. `shutdownCoreBridge()` drains and
+releases the runtime.
+The production Apple host provides NetworkService HTTP,
+URLSession downloads and WebSockets, Keychain, and GRDB. Android provides
+OkHttp, Android Keystore and SupportSQLite, and can attach to a caller-owned
+frame transport. Both hosts open a core-owned `unified-core.sqlite` and acquire
+an exclusive runtime lease. Android `AppServices` opens one lazy bridge in the
+app process, where credential preferences stay current. It drains the bridge
+before allowing it to reopen. The caller supplies account-scoped lyrics storage.
+Robolectric uses the host JNI library and the JVM filesystem adapter. The native
+ports cap buffered HTTP bodies and SQL replies and
+terminate pending RPCs on frame delivery failure. Android Core HTTP follows
+up to five redirects for explicitly idempotent GET and HEAD requests,
+including downloads, and forwards only known read headers across origins.
+Terminal Subsonic connectivity errors from the admitted Android Core account
+invalidate authenticated reachability so foregrounding can probe again.
+A host that opens an existing Room or GRDB library must establish its owner
+before admitting a session.
+
+The Phase 1 queue slice in `packages/core/src/queue` owns context and manual
+queues, shuffle and repeat, replacement confirmation, and handoff snapshots.
+`QueueRpcs` exposes queue state and returns playback actions and events for
+callers to execute. In the production core, `SessionScope` owns a queue per
+admitted account and a separate signed-out queue. Watchers follow the active
+queue through a capacity-one sliding subscription. The departing account's
+queue is cleared during scope closure, even if Playback never started.
+Apple sign-out clears the saved playback state before closing the account
+scope and retries unfinished sign-out work before admitting another login.
+Electron's `DesktopQueueEngine`
+delegates transitions to `@aonsoku/core/queue` in process and adapts effects to
+its existing delegate. Its desktop behavior preserves native event delivery,
+queue order, and renderer song snapshots in memory alongside their queue
+entries. Apple and Android song playback use the Queue and Playback RPCs. Android
+projects the queue into the Compose player and imports a saved native queue
+and position on first core restore.
+
+The Phase 1 lyrics slice in `packages/core/src/lyrics` resolves structured
+OpenSubsonic lyrics and text sources, applies file-level LRC offsets, and parses
+translations and romanization. Its in-memory five-minute miss cache scopes
+lookups to the caller's Subsonic account and server. `LyricsRpcs` serves channel 0.
+`layerLyricsHostBridge` uses channel 1 for HTTP and account-scoped lyrics
+storage. The caller supplies Subsonic session parameters. The Apple lyrics
+store uses the packaged RPC client and passes its native signed-in Subsonic
+parameters. `LibraryLyricsHostAdapter` reuses the existing GRDB lyrics rows
+and `lyrics.selections.v1` preferences, retaining the newest 50 song choices.
+The core checks structured Subsonic lyrics before automatic text sources.
+Android uses the same RPCs with its native session parameters.
+`CoreLyricsHostAdapter` reuses Room lyrics and the existing choice preferences
+and files. Android requests the raw tracks and text alongside the parsed result
+for its existing repository API. The load RPC also accepts a cache-only flag
+and an optional LRCLIB endpoint for loopback tests.
+
+The Phase 2 host contract lives in `packages/core/src/host`. Its channel 1
+bridge provides HTTP requests and streamed downloads, WebSocket streams and
+connection commands, secure storage, and parameterized SQL with atomic
+transactions. The Phase 1 lyrics bridge shares the HTTP request and response
+schemas and retains its native `LyricsError` wire contract.
+
+The opt-in native bridges mount `HostFileSystem`, `HostAudioPlayer`,
+`HostSystemMedia`, and `HostLifecycle` on channel 1. Filesystem and download
+destinations stay inside canonical core-owned roots. Both hosts validate
+canonical Int64 strings for file sizes, timestamps, free space, and playback
+clock anchors. Apple uses an AVPlayer executor, SystemMedia, and application,
+power, network and audio-session observations. Apple opens each canonical
+filesystem root directly and verifies the descriptor path. It publishes
+validated downloads relative to open directory descriptors. GRDB pool readers
+refresh SQLite's schema cache before preparing core SQL queries so they can
+see committed migrations.
+Its AVPlayer uses the shared Tailscale resource loader for routed streams.
+A paused load acknowledges only after the current item is ready and any
+initial seek completes, so coordination can wait before committing a handoff.
+The core and legacy player share one Now Playing command coordinator.
+Android uses ExoPlayer, MediaSession, and application, connectivity, audio route
+and focus callbacks. Its API 24+ file ports traverse core-owned roots
+using open directory descriptors, including for download publication. Pure JVM
+tests use the NIO filesystem adapter. Permanent audio focus loss clears the
+core's resume intent and the next Play can request focus again.
+Callers await bridge shutdown to finish account finalizers, drain native RPC
+handlers and dispose of owned runtimes.
+Callers can inject a player backend. RPC cancellation releases the event and
+command subscriptions. The Apple stores subscribe after account admission. The AudioService-backed
+executor shares the native session, item factory, Tailscale routing and
+Now Playing artwork pipeline. Core and native radio publish through one
+system media command coordinator. Apple switches out of native radio before
+starting core songs, including remote commands and handoffs. During remote
+control the controlled device owns Now Playing and its transport commands.
+Apple CarPlay uses the same song queue.
+On Android, the core ExoPlayer and system media adapters execute song playback
+through the process bridge. PlaybackService supplies the foreground notification
+and owns one Media3 session for Core songs, remote playback, and radio. Its Core
+player projection sends transport commands through the notification dispatcher.
+The ExoPlayer adapter holds foreground status during preparation and rebuffering
+using local play intent. PlaybackService plays radio with its native executor.
+Entering radio stops the core song
+executor, and starting a core song stops radio first. A paused load waits for
+ExoPlayer readiness before the target can acknowledge a handoff. While remote
+control is active, the core media session sends its transport commands to the
+controlled device through Coordination. The playback contract carries a load generation on player requests and item
+events. A preload request with a null source clears the prepared item. Player
+error events carry a typed kind. The host event subscriptions replay current
+player and lifecycle state when opened. Playback reconnects after terminal
+host stream failures.
+
+The Phase 3 offline domain in `packages/core/src/offline` persists cache metadata,
+the download queue, and policy by primary server and username. The first Offline
+call opens a four-slot scheduler in the signed-in session. It waits for the
+host's first network observation. Playing, explicit, smart, and LRU downloads
+run in that priority order. The host acknowledges cancellation before a
+preempted slot is reused. Both native hosts validate the MIME and media prefix
+before publishing downloads. Completed transfers carry the verified MIME type. SQLite tracks staging and quarantine
+paths for recovery on startup and erasure. The stream-cache quota counts
+unpinned bytes. Pinned downloads use filesystem capacity. An approved
+same-user server switch transfers the offline rows, including recovery
+paths, to the new owner in one SQLite transaction. Quota changes quarantine
+unpinned, unleased files in access order, commit replacement metadata and victim
+deletions together, then remove the quarantine. Playback leases local files
+through load and preload. Sign-out closes the scheduler and its state streams.
+An account switch with erase also deletes the previous owner's offline files
+and rows. The Apple DownloadsStore uses Offline state, including cache
+summaries and byte-derived progress. Native cover art, collection markers
+and imported desktop audio remain available through the Apple cache.
+Apple smart downloads resolve starred playlist membership through the core
+library and defer eviction when membership is incomplete. Android OfflineManager
+uses Offline RPCs for explicit and smart downloads, LRU policy, and eviction.
+It projects core files and progress into the Compose cache models and keeps
+legacy files and collection markers available through AudioCacheService.
+Android requires a recorded account owner for legacy audio. It drains legacy
+downloads and quarantines or deletes the old playback roots before admitting
+another owner.
+The ExoPlayer adapter retries the signed stream after a damaged legacy file.
+Android smart rules can keep starred songs and members of starred playlists,
+albums, and artists. Smart downloads are pruned only when every enabled
+rule resolves complete membership. Primary-address changes erase the previous
+owner by default. An explicit same-account keep decision transfers core offline rows
+to the new owner.
+
+The Phase 3 playback domain in `packages/core/src/playback` shares QueueService
+with the Queue RPCs. Playback resolves cached audio through OfflineService and
+otherwise supplies a signed stream URL to the host player. It also supplies the
+deterministic next source for preload. A remote source that starts playing
+queues a metered-policy-aware LRU fill in the same account. The Apple executor
+can use an existing native file and retries the signed stream if that file
+fails. The account scope owns the audio event,
+system media, and lifecycle subscriptions, plus sleep timers and scrobble
+submission. Playback applies ReplayGain and volume to host gain, publishes
+native clock anchors, and checkpoints position periodically and on
+backgrounding, sleep, stop, and teardown. Handoff preparation keeps the target
+paused. The committed application adopts the transferred session ID and
+generation and uses the target's autoplay intent. The source holds its episode
+during relinquish and gives up ownership on commit. Playback records and
+scrobble delivery outcomes live in account-scoped SQLite tables and are erased
+with the owner's data. The outbox backs off individual transient failures and
+retains uncertain submissions. Restoring a record resolves its source again
+and loads it paused. Apple imports a saved native queue and position on the
+first core restore. Playback records omit signed URLs and platform-private
+song data. `@aonsoku/core/playback-shared` supplies pure ReplayGain math to the
+Web renderer and shared gain, scrobble tracking and threshold rules, and
+playback time sanitization to Electron's native audio service. Electron
+restores its existing persisted queue and renderer song snapshots.
+
+The Phase 2 session contract serves Session and Subsonic RPCs on channel 0.
+Session restoration is retried on account operations when secure storage is
+unavailable. Queue and Lyrics can serve requests independently.
+The Phase 2 HTTP port carries an optional idempotency flag. Subsonic sets it
+explicitly on reads and mutations. Pre-dispatch Tailscale route failures can
+try a configured alternate URL. The RPC reports Tailscale login and device
+approval as distinct errors. SQL integers and insert row IDs travel as
+canonical signed 64-bit decimal strings. Library queries only convert integers
+that fit JavaScript's safe number range.
+`SessionScope` owns one closeable scope per admitted account. Closing it
+interrupts the account's calls through channel 1. `Session.shutdown` awaits
+account cleanup while reverse host calls can still complete and preserves the
+secure-storage sign-in record for the next launch. The secure-storage session
+record retains the library owner across sign-out and restores a pending
+switch before opening another account's services. The library adapter supplies
+the previous owner's data erase operation. Subsonic negotiates authentication
+on sign-in and uses the configured alternate address when the active one
+fails. Fallback-only edits validate and update routing inside the active
+scope so existing observers stay attached. Only a confirmed pre-dispatch
+connection failure can retry a write at the alternate address. The standalone
+Phase 2 contract remains available to tests.
+Keeping data across a primary address change requires authenticated requests
+directly to both primary URLs and matching stable metadata across the song catalog.
+Android probes the proposed address before enabling Keep and rechecks it at save.
+
+The Phase 2 library domain in `packages/core/src/library` uses bound SQL on
+channel 1. Its migration preserves native Room/GRDB tables and imports their
+rows once into the unified tables. It reads legacy playlist JSON in bounded
+chunks and marks completion after all ordered entries are imported. Hosts
+opening a preexisting database must restore its account owner into Session
+before admission. The Phase 2 contract exposes Library and Sync on channel 0
+alongside Session and Subsonic. SessionScope interrupts pending calls before
+account erasure, which clears the unified library and the owner's Home snapshot
+before invoking the host's existing erase adapter. Apple restores the native
+library owner and its Keychain signing secret into the core before the first
+account admission. When upgrading from native library storage, the Apple host
+stages GRDB metadata and the Home snapshot in the core database. The core's
+migration imports them and the same transaction drops the staged tables.
+`AppModel` mirrors admitted credentials and pending switches for native services
+and erases native account data before confirming a core erase. Sign-out closes
+the core scope and drains the bridge. Metadata sync stages persist tier
+checkpoints and report progress through a cancellable stream. Home scopes
+`home.snapshot.v1` to the primary address and username. Only a local carousel
+selection or a server fallback for an empty local library starts its 24-hour
+timer. Section refreshes preserve that timer. The Apple repository and Home
+store use Library and Subsonic RPCs. Home also restores its account-scoped
+native snapshot synchronously.
+Android's SessionManager, HomeCache, LibraryRepository and
+LibrarySyncCoordinator use the same packaged client as Lyrics. Before the
+first core session restore, Android imports the encrypted native signing
+secret and stages the known owner's Room metadata in the core database.
+The migration marker and removal of staged tables commit together. Room
+continues to own native cache metadata and lyrics. Android closes account
+admission and drains the outgoing bridge before resolving a pending switch on
+a new bridge. Fallback-only edits keep the existing account scope and watcher.
+Cloud backup and device transfer exclude app state. A permanently unreadable Core
+Keystore session triggers a durable reset of native account data, Core storage,
+and encrypted records before Android can sign in again.
+Explicit Android sign-out records its intent before erasing the core
+and native account data, so a later launch or login can retry cleanup.
+
+The Phase 2 coordination domain in `packages/core/src/coordination` adds
+Coordination RPCs on channel 0. It keeps device credentials in secure storage
+by coordination server and Subsonic account, and owns fresh-ticket WebSocket
+connections inside the account scope. The service coalesces playback snapshots,
+routes remote commands and acknowledgements, and handles handoff deadlines.
+Receivers check the playback generation and remember completed command
+acknowledgements across socket reconnects. The Rust and Worker servers give
+relinquish its own deadline, persist the terminal commit with the ownership
+change, and notify both participants. A runtime awaiting the outcome can
+retrieve it by transaction ID after a timeout or reconnect.
+Apple CoordinationStore uses the core for device operations, snapshot
+publication, remote commands and handoffs. Connection settings are scoped to
+the admitted account. A saved native registration is imported for the same
+recorded account during startup. It acknowledges commands after
+playback executes and prepares or relinquishes playback before confirming a
+handoff. Platform playback adapters restore the previous snapshot on failure.
+Device management and WebSocket ticket requests serialize token rotation and
+retry once after an HTTP 401. Android CoordinationManager uses the same RPCs
+for registration, device operations, snapshots, and handoffs. It validates
+both coordination addresses before saving them and handles invalid saved
+configuration during startup. It imports a legacy registration once for its
+recorded Subsonic owner and retires the legacy credentials after migration or
+explicit forget. Android acknowledges commands
+after the Android playback adapter executes them. Before sign-out, Android stops
+account observers and calls Playback.clear while the core account is still open.
+
 ### Multi-Target Build
 
 - **Web**: Vite (`vite.config.ts`) builds `src/` as a standard SPA.
@@ -146,13 +497,15 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   the player store. Portrait continues to use the router's player tab.
 - **Android (native)**: `android/` is a standalone Gradle project (Kotlin DSL,
   version catalog in `android/gradle/libs.versions.toml`, AGP 9 with built-in
-  Kotlin) with two modules. It does not use Capacitor, a WebView, or the web
+  Kotlin) with three modules. It does not use Capacitor, a WebView, or the web
   bundle. See "Android Native App" below.
   - `android/core` (`:core`, namespace `github.realtvop.aonsoku.plugins`) holds
     the long-lived native services: authentication, preferences, library/Room,
     playback, downloads, scrobbling, and the coordination socket runtime.
   - `android/app` (`:app`, namespace `github.realtvop.aonsoku`) is the Jetpack
     Compose / Material 3 Expressive UI.
+  - `native/sdk-kotlin` (`:sdk-kotlin`) builds QuickJS-ng and packages the
+    generated RPC bindings and core bundle.
 - **Native iOS**: `ios/Aonsoku.xcodeproj` builds the iOS 16+ SwiftUI app and
   links the local `ios/AonsokuKit` Swift package. The app does not load the
   shared `src/` SPA or Capacitor. SwiftUI owns presentation; `AonsokuKit` owns
@@ -948,23 +1301,19 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   lyrics drive the scroll view itself, as `AppScrollView` (`UIScrollView` or
   `NSScrollView`) found by `LegacyScrollObserver`, on the frames of
   `ViewUpdateLink`.
-- Android Home restores its account/server-scoped `home.snapshot.v1` from
-  `HomeCache` (native preferences), seeds missing results from Room, then
-  refreshes each section independently online. Missing sections use individual
-  placeholders; failed refreshes keep prior content. Sign-out clears the
-  snapshot; offline launches keep the saved carousel and section order.
-  Only the carousel retains its selection for 24 hours. It samples up to ten
-  albums from Room with a random query, using the server only when local
-  metadata is unavailable. Pull-to-refresh rerolls locally, including offline.
-  Every other section, including Explore and pinned metadata, publishes each
-  successful server refresh immediately. Carousel reads do not extend its
-  timestamp; untimed snapshots and initial Room selections are persisted.
+- Android Home displays an account/server-scoped native mirror of
+  `home.snapshot.v1` on its first frame, then reads and refreshes the core
+  snapshot through Library RPCs. The core imports an older mirror once,
+  fills missing sections from local metadata and applies the 24-hour
+  carousel policy. Pull-to-refresh rerolls up to ten albums from local
+  metadata, including offline. Each online section refreshes independently.
+  Successful section updates preserve carousel age, and sign-out clears both
+  snapshots.
 - Android `LibraryService`
-  (`github.realtvop.aonsoku.plugins.data.LibraryService`) is application
-  scoped and owns Room queries, metadata sync, lyrics, and the image cache. It
-  exposes typed Kotlin paging/filter/search and `StateFlow`/`SharedFlow` sync
-  notifications. UI code calls `LibraryService.getInstance(context)` (or
-  `AppServices.library`) directly.
+  (`github.realtvop.aonsoku.plugins.data.LibraryService`) remains the native
+  Room adapter for lyrics, image and download metadata, and legacy library
+  migration. Compose library queries and sync use the core client in
+  `AppGraph`.
 - `PlaybackService` implements the typed Android `AudioService` contract in
   `audio/AudioService.kt`. Its `StateFlow` playback/queue snapshots and
   independent `SharedFlow` event stream are available from
@@ -988,8 +1337,8 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   (`getFullStateOnMain`), and such a change republishes it.
 - Android queue resolution by song/album/playlist ID, queue edits, handoff
   preparation/rollback, and sleep timers are `AudioService` commands executed
-  by `PlaybackService`. Queue commands resolve local songs through
-  `LibraryService`, preserve the existing context/user/shuffle/history order,
+  by `PlaybackService`. Queue commands resolve local songs from the admitted
+  unified library, preserve the existing context/user/shuffle/history order,
   and return `AudioCommandResult` errors for missing local data or failed
   handoffs. Playback persistence and scrobble buffering are also owned by
   `PlaybackService`.
@@ -1022,19 +1371,13 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   `preferences/PreferencesService`, which wraps `NativePreferencesStore` and
   preserves the `pref.` keys, queue-state key, play-history codec, and existing
   serialization. It exposes a shared change flow.
-- Android `AppServices` is the application-scoped service graph for
-  authentication, preferences, library, the audio cache, and the audio and
-  coordination ports.
-  `PlaybackService` registers its `AudioService` when created and unregisters
-  only itself on destruction; `coordination/CoordinationRuntime` (application
-  scoped, `CoordinationRuntime.getInstance(context)`) registers the
-  `CoordinationService` port and owns the WebSocket lifecycle. Remote
-  commands, native snapshots, projection, handoff preparation, fencing, and
-  rollback use these ports. The runtime publishes socket state as a
-  `StateFlow` and forwards unconsumed envelopes, tracked command acks, and
-  reconnect requests as `CoordinationRuntimeEvent`s; `session_superseded` is
-  forwarded too, after the runtime has paused local playback. The native app
-  drives it from `data/coordination/CoordinationManager`.
+- Android `AppServices` owns the process bridge, authentication, preferences,
+  library assets, and legacy audio cache. `PlaybackService` registers its
+  `AudioService` for radio and foreground media surfaces. The app's
+  `CoordinationManager` watches its account's core socket and dispatches
+  remote commands and handoffs through the playback RPCs. The old
+  `CoordinationRuntime` remains available to legacy consumers and provides
+  the saved registration for migration.
 - Service boundaries and binding/lifecycle rules are documented in
   `docs/android-native-services.md`.
   Android sign-out awaits playback clearing, invalidates scrobble submissions,
@@ -1637,14 +1980,14 @@ Metadata/library sync is runtime-specific:
   `AonsokuNativeData` implementation. Electron implements the bridge in
   `electron/main/native/data/`; it does not fall back to the browser
   Worker/IndexedDB sync path.
-- **Android (native)**: the Compose app drives `LibraryService` (Room +
-  `SyncEngine`) directly; no TypeScript is involved.
-- **Native iOS**: `AonsokuKit.LibraryService` owns GRDB-backed queries and
-  `SyncEngine`/`SyncScheduler`; `LibrarySyncStore` exposes sync state to
-  SwiftUI and is the sole foreground scheduling owner, so `AppModel` disables
-  `SyncScheduler`'s raw foreground timer while preserving its system
-  background-refresh handling. It does not use the TypeScript adapter or
-  IndexedDB.
+- **Android (native)**: `LibrarySyncCoordinator` schedules `Sync.run` on the
+  packaged QuickJS bridge. It projects stream progress onto the Compose
+  sync state and drains the run before account cleanup.
+- **Native iOS and macOS**: `LibrarySyncStore` schedules foreground metadata
+  sync and consumes the unified core's `Sync.run` stream over QuickJS.
+  Apple cover art downloads use the existing native cache and concurrency
+  settings. `AppModel` disables the legacy scheduler's foreground timer.
+  The native scheduler continues to handle iOS system background refresh.
 
 ### Data Flow
 
@@ -1727,7 +2070,17 @@ suggestions, including the idle Now Playing controls.
 
 ### Native iOS CarPlay
 
-CarPlaySceneDelegate registers the system CarPlay scene. AonsokuKit/CarPlay owns native GRDB browsing and templates; AudioService remains the single playback owner. Queue rows carry occurrence indices and revisions, selections have a 15-second deadline, and cancellation releases row completion immediately. Remote projection disables transport. Default signing uses CarPlay.entitlements; builds without the capability can set `AONSOKU_ENTITLEMENTS=Aonsoku/Resources/App.entitlements`. Run `bash scripts/test-ios-native.sh` for library, playback and template tests.
+CarPlaySceneDelegate registers the system CarPlay scene. AonsokuKit/CarPlay
+uses the admitted account's Library and Offline queries for browsing and
+selection, with legacy GRDB reads for existing native downloads and unmigrated
+library data. AudioService and PlayerStore route selections to the shared
+playback queue. Queue rows carry occurrence indices and revisions. Selections
+have a 15-second deadline, and cancellation releases row completion
+immediately. Remote projection disables transport. Default signing uses
+CarPlay.entitlements. Builds without the capability can set
+`AONSOKU_ENTITLEMENTS=Aonsoku/Resources/App.entitlements`. The macOS
+`CarPlayLibraryTests` cover library queries, and `scripts/test-ios-native.sh`
+also runs the native playback and template tests.
 
 The default `UIApplicationSceneManifest` enables multiple scenes for the
 iPhone UI and CarPlay. The iPad-specific `UIApplicationSceneManifest~ipad`
@@ -2007,33 +2360,23 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   `AonsokuTheme` applies `MaterialExpressiveTheme` with the expressive motion
   scheme, Poppins typography, light/dark/system mode, per-mode theme choice,
   and Material You dynamic color on Android 12+.
-- `session/SessionManager` owns sign-in state on top of
-  `AuthenticationService`: login with protocol-version check, primary/fallback
-  server selection, and logout.
-- `data/`: `api/SubsonicApi` is the typed OkHttp client for the UI layer; it
-  signs requests with the credentials owned by `AuthenticationService`, so the
-  UI, playback, and sync share one identity. `LibraryRepository` is the single
-  read/write entry point for screens: lists read the Room library through the
-  typed, parameterized `LibraryService.queryAlbums/querySongs/queryArtists`
-  (`LibraryQueries.kt`; the legacy DAO `getFiltered` sort expressions never
-  sorted) and fall back to the server while the library is empty; detail
-  pages emit the local copy first and then the server copy (`Loadable`), and
-  everything read online is written through to Room. Server-ordered album
-  lists (recently/most played) prefer the server when online. Search reads
-  Room once the first sync has finished and asks the server before that (or
-  when nothing local matches), and the search page searches again after a
-  sync. Favorite filters use the same Room queries with their own starred
-  constraint. `LibraryRepository` reconciles `getStarred2` into Room and
-  derives the virtual Favorite Songs playlist from the starred songs in
-  descending star time. `FAVORITES_PLAYLIST_ID` is
-  `__aonsoku_favorites__` across clients. Playlist playback and downloads read
-  the current local entries, Home pins resolve the same virtual playlist, and
-  the real playlist mutation APIs reject the reserved ID. Playback keeps the
-  localized source name and leaves the source ID null, so remote playback
-  uses `play_at_index` and Handoff carries the actual context queue.
-  `NetworkMonitor` defines "online" as an authenticated ping to a configured
-  URL succeeding (plus metered detection); `LibrarySyncCoordinator` runs the
-  startup sync and the throttled foreground incremental sync.
+- `session/SessionManager` serializes Session RPCs for login, restore,
+  primary/fallback edits and sign-out. A probe supplies the protocol version
+  before login. The encrypted native signing credentials mirror the admitted
+  core session for playback, downloads and coordination. The session watcher
+  propagates route promotion without replacing the account scope.
+- `data/`: `LibraryRepository` uses Library RPCs for local queries, Home,
+  favorites and playlist writes. Signed Subsonic RPCs handle server browsing,
+  search, ratings and radio. Details show a local copy first where available,
+  then refresh online. Server-ordered album lists prefer the server online.
+  Search uses the server until the first sync completes or when local search
+  is empty. `FAVORITES_PLAYLIST_ID` is `__aonsoku_favorites__` across clients.
+  Playback keeps the localized source name and leaves the source ID null, so
+  remote playback uses `play_at_index` and Handoff carries the context queue.
+  `api/SubsonicApi` provides supplemental detail endpoints, scans and artwork
+  URLs for native consumers. `NetworkMonitor` uses the core's authenticated
+  ping, and `LibrarySyncCoordinator` applies metered policy and the throttled
+  foreground incremental sync.
 - `data/image/`: artwork is loaded by Coil through `CoverArtFetcher`, which
   resolves `CoverArt`/`AvatarArt` models to files in the native image cache
   (`ArtworkStore` → `LibraryService.resolveCoverImage`/`downloadCoverImage`,
@@ -2041,54 +2384,34 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   configured in one place, `artworkImageLoader`, used by `AonsokuApplication`
   and by the smoke tests. Screens use `CoverImage`; never build authenticated
   image URLs in UI code.
-- `data/lyrics/`: `LyricsRepository` (`AppGraph.lyrics`) finds the lyrics of a
-  song the way the web player does. OpenSubsonic structured lyrics
+- `data/lyrics/`: `LyricsRepository` (`AppGraph.lyrics`) resolves lyrics through
+  the packaged core. OpenSubsonic structured lyrics
   (`getLyricsBySongId`) come from the Room `lyrics` table or the server and
   are written back to Room, so a song keeps them offline once they were
   shown. Lyrics as text come from the sources in the order of
   `LyricsSettings.sourcePriority`: the music server (`getLyrics`), LRCLIB
-  (`LyricsSources`, off when `lrcLibEnabled` is false, single artist for
+  (off when `lrcLibEnabled` is false, single artist for
   LMS), and a custom lyrics server (JSON entries or plain text, optional
-  `Authorization` value). Answers are cached per song and settings by
-  `LyricsStore` under the cache directory; lookups that found nothing are not
-  repeated for five minutes. `LyricsParser` is the pure part: LRC (several
-  timestamps per line, inline translations as a second line with the same
-  timestamp, a romanization track matched by timestamp), structured tracks
-  (the second track is the translation), and the order of preference when
-  resolving what to show (`resolve`: synced structured, unsynced structured,
-  LRC text, plain text). Per-song choices live in
+  `Authorization` value). `CoreLyricsHostAdapter` keeps cacheable answers in
+  `LyricsStore` under the cache directory. The core remembers misses for five
+  minutes. The player renders the core's parsed result, including LRC offsets,
+  translations, and romanization. Older text cache entries remain readable
+  offline when LRCLIB is enabled because they omit source attribution.
+  Per-song choices live in
   `LyricsSettings.selected`, keyed by `LyricsSong.key` (path, artist, title,
   album, the key the web app used): the chosen custom-server entry, whose
   lyrics `LyricsStore` keeps under the files directory, a timing offset, or
   lyrics turned off. Only the newest `MAX_CHOICES` are kept. As on the web, a
-  chosen entry is served by the custom source in its turn, so it does not
-  override a source placed before it. `revision` changes whenever a choice
-  may have changed what `load` returns.
-- `player/`: `PlayerController` is the only UI-facing owner of playback. It
-  binds `PlaybackService`, mirrors its `StateFlow` snapshots into
-  `PlayerState`/`PlaybackProgress`, and turns user intent into
-  `AudioCommand`s. The queue rules of the web player live here and in the
-  pure `QueuePlanner`: the context queue always starts at the current song
-  (earlier songs are dropped, or rotated to the end with repeat-all),
-  shuffle/repeat changes rebuild it from the remembered source list, and
-  starting something new asks first (`pendingReplacement` →
-  `QueueReplacementDialog`) when it would discard manually queued songs while
-  playing. It also records play history (songs played ≥ 10s, stored through
-  `PreferencesService` play history), owns like toggling for the current song
-  (server + Room, mirrored to the notification via
-  `AudioService.setLikeActive`), pushes ReplayGain settings to the service,
-  and handles the `RemoteCommand`s the service cannot complete itself
-  (`like`, `shuffle`). It mirrors the service's sleep timer as
-  `sleepTimer` (`startSleepTimer`, end of track, cancel), and `playNow`
-  starts one song (a history entry) without discarding what is queued.
-  While another device is controlled (`showRemote`, see
-  `data/coordination/`), `state`, `progress`, and `volume` show that device
-  (`PlayerState.remoteDevice`) and intents become remote commands; `local`
-  is always this device's own playback. Screens call `PlayerController`;
-  they never talk to `PlaybackService` directly. `PlayerState.isPlaying`
-  follows the intent: it stays true while this device waits for audio it
-  means to play (`isLoading`), so the full and mini players keep Pause, with
-  no spinner, and play history counts only the time with audio.
+  chosen entry is served by the custom source in its turn. `revision` changes
+  when a choice or account reset may have changed what `load` returns.
+- `player/`: `PlayerController` is the UI boundary for core song playback
+  and native radio. It projects Queue and Playback streams into
+  `PlayerState` and `PlaybackProgress`. The core owns queue tiers, shuffle,
+  repeat, ReplayGain, sleep timers, scrobbling, and playback checkpoints.
+  The controller keeps replacement confirmation, the localized radio state,
+  likes, and the Android listening-history display. It also projects the
+  remote device into those same flows while preserving this device's state
+  in `local`.
 - `ui/`: `AonsokuApp` is the root composable (theme, strings, session gate,
   toasts). Toasts (`Toaster` / `ToastHost`) show at the top of the screen like
   the web app's, a newer one replaces the one on screen, and a tap dismisses
@@ -2193,15 +2516,15 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   `OfflineManager.pools`, asks before it clears one, and opens
   `CacheManagerPage` (`SettingsRoute("storage-items")`), which lists every
   entry of the cache index by name. Library caching cannot be switched off
-  natively: the Room library is what every list reads.
+  natively because offline lists use the unified library.
 - `data/offline/OfflineManager` (`AppGraph.offline`) decides what is kept on
   the device and is the app's only caller of `AudioCacheService`: the user's
   downloads of songs, albums, playlists, and artists (the songs are written to
-  Room first so they can be listed offline, and a downloaded song brings its
-  lyrics and cover along); smart downloads (`SmartDownloads.wanted` in
-  `OfflineRules.kt`: favorite songs and favorite playlists, evaluated again
-  when the rules, the favorites, the playlists, the synced library, or the
-  connection change, and never on a metered connection); the playback-cache
+  the unified library first so they can be listed offline, and a downloaded song brings its
+  lyrics and cover along); smart downloads for favorite songs, playlists,
+  albums, and artists. The rules run when settings, favorites, the library,
+  or connectivity changes. Enabled rules defer downloads on metered
+  connections. The manager also applies the playback-cache
   and image quotas of `AppSettings.cache`; marking cached songs the synced
   library no longer lists (`missingFromLibrary`); and the cover-art sync that
   follows a library sync when the setting asks for it. Signing out clears the
@@ -2213,32 +2536,15 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   page is incremental). Downloads run in the app process without a foreground
   service: they stop with the process, and the user's own resume at the next
   start.
-- `data/coordination/CoordinationManager` (`AppGraph.coordination`) is the
-  app's side of cross-device playback; `CoordinationRuntime` keeps the socket,
-  snapshot publication, the remote commands this device executes, both sides
-  of a handoff, and the notification projection. The manager registers this
-  device with the music server's credentials (`CoordinationApi`: challenge,
-  register as platform `android`, token refresh, registering again when the
-  server no longer knows the refresh token, device list, rename, revoke,
-  account deletion), fetches a WebSocket ticket for every connection and
-  reconnects with a backoff capped at 30 s, and keeps the devices and the
-  snapshots the server projects (`CoordinationState`). A revoked device is
-  forgotten; signing out disconnects but keeps the registration, as on the
-  web. `enterRemoteControl` begins a control session and hands the device to
-  `PlayerController`; a queue replacement there asks against that device's
-  queue and is dropped when the target changes, and queue rows cannot be
-  removed or reordered (web parity). Control ends when the device goes
-  offline or stops playing. `requestHandoff` asks first when something plays
-  here (`HandoffState.pendingDeviceId`), then asks the server for the
-  device's queue, which the runtime prepares paused; the manager reports
-  `Prepare`, `Committed`, or the error (`DevicePlayback.handoffError`) and
-  gives up after 15 s. `DevicePlayback.group` sorts the devices into this
-  device, live, offline (snapshots up to 8 h old), and hidden, like the
-  web's device panel. History sync is not implemented; the web app never
-  calls it. The UI is in `ui/devices/`: `DevicesSheet` (`Overlay.Devices`,
-  opened from the home page's `OtherDevicesSection`, the player's devices
-  button, and its "Controlling …" chip) with `HandoffConfirmationDialog`; the
-  settings page is `ui/settings/CrossDeviceSettings.kt`.
+- `data/coordination/CoordinationManager` (`AppGraph.coordination`) projects
+  core registration, device, and socket state to Compose. It routes device
+  management and outbound commands through Coordination RPCs. It executes
+  inbound commands before acknowledging them, and prepares a paused core
+  player before sending target readiness. On a failed handoff, it restores
+  the local checkpoint or the radio that was displaced. Connection settings
+  are stored by Subsonic primary address and username. Sign-out keeps the
+  registration for that account. `DevicePlayback.group` groups current,
+  live, offline (up to 8 h old), and hidden devices for `ui/devices`.
 - `actions/LibraryActions` (`AppGraph.actions`) holds the library operations
   shared by menus, cards, and pages: resolving the songs of an
   album/artist/playlist for play / play next / add to queue, starring,
@@ -2290,7 +2596,9 @@ colored square per id, so artwork tinting shows up too, and it stands in for
 LRCLIB and a custom lyrics server (`SmokeWorld` passes its address to
 `AppGraph(lrcLibUrl = …)`; nothing a test does may reach the internet).
 `smoke/LyricsRepositoryTest` and `smoke/OfflineManagerTest` use the same
-world without a UI. For downloads the fake server has `throttleStreams`
+world without a UI. The Robolectric test configuration shares the JNI classes across
+sandboxes, and cleanup shuts down the core before resetting singletons.
+For downloads the fake server has `throttleStreams`
 (switch it off, or a download takes as long as playing the song),
 `failStreams`, and `starredPlaylists`; `holdSongSync` keeps the first sync
 from finishing. `SmokeWorld.metered(...)` sets
@@ -2342,7 +2650,7 @@ interface) supporting multiple playback stacks:
 | Stack | Runtime | Implementation |
 |---|---|---|
 | Web Audio (HTMLAudioElement) | web, electron | `src/player/playback/web-backend.ts` |
-| Android native app (no TS) | android | `android/core` `PlaybackService` / `AudioService` |
+| Android native app | android | Compose, unified Queue/Playback, and the native radio `PlaybackService` |
 | Native SwiftUI audio | iOS 16+ | `ios/AonsokuKit/Sources/AonsokuKit/Audio/AudioService.swift` |
 | Desktop native audio bridge | electron | `electron/preload/native-audio.ts` + `electron/main/native/audio/` |
 

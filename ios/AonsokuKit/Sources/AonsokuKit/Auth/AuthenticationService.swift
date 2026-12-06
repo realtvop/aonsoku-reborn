@@ -1,3 +1,4 @@
+import AonsokuCoreGenerated
 import Foundation
 
 public final class AuthenticationService: @unchecked Sendable {
@@ -284,6 +285,19 @@ public final class AuthenticationService: @unchecked Sendable {
             path: path,
             credentials: credentials,
             extraQuery: query
+        )
+    }
+
+    func lyricsParameters(activeURL: String?) -> SubsonicLyricsParams? {
+        guard let credentials = credentialsProvider() else { return nil }
+        return SubsonicLyricsParams(
+            baseUrl: activeURL ?? credentials.serverUrl,
+            query: SubsonicAuthBuilder.buildQueryParams(
+                username: credentials.username,
+                password: credentials.password,
+                authType: credentials.authType,
+                protocolVersion: credentials.protocolVersion
+            )
         )
     }
 

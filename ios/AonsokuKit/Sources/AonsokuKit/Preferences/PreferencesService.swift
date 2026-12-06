@@ -80,6 +80,15 @@ public final class PreferencesService: @unchecked Sendable {
         notifyChange(key: key)
     }
 
+    func updateJSON<T: Codable>(_ key: String, as type: T.Type, _ update: (T?) throws -> T?) throws {
+        let changed = try prefs.updateValue(key) { raw in
+            let previous = raw.flatMap { try? JSONDecoder().decode(type, from: Data($0.utf8)) }
+            guard let value = try update(previous) else { return nil }
+            return String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
+        }
+        if changed { notifyChange(key: key) }
+    }
+
     // MARK: - Batch Operations
 
     /// Get all preference key-value pairs.

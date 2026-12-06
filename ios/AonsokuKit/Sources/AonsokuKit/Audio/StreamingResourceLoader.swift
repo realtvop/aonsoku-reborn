@@ -8,6 +8,28 @@ protocol StreamingResourceLoaderDelegate: AnyObject {
 
 final class StreamingResourceLoader: NSObject, AVAssetResourceLoaderDelegate {
     static let scheme = "aonsoku-loader"
+    nonisolated(unsafe) private static var lifetimeKey: UInt8 = 0
+
+    private final class ItemLifetime {
+        let loader: StreamingResourceLoader
+        init(_ loader: StreamingResourceLoader) { self.loader = loader }
+        deinit {
+            loader.cancel()
+            loader.cleanupTempFile()
+        }
+    }
+
+    static func makePlayerItem(for url: URL) -> AVPlayerItem? {
+        guard let loaderURL = loaderURL(for: url) else { return nil }
+        let songID = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first(where: { $0.name == "id" })?.value ?? "tailscale-stream"
+        let loader = StreamingResourceLoader(songId: songID, originalURL: url, cacheAudio: false)
+        let asset = AVURLAsset(url: loaderURL)
+        asset.resourceLoader.setDelegate(loader, queue: .global(qos: .userInitiated))
+        let item = AVPlayerItem(asset: asset)
+        objc_setAssociatedObject(item, &lifetimeKey, ItemLifetime(loader), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        return item
+    }
 
     let songId: String
     let originalURL: URL

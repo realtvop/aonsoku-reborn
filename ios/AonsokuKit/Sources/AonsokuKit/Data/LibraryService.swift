@@ -5,6 +5,7 @@ public final class LibraryService: @unchecked Sendable {
     public typealias EventHandler = @Sendable (LibraryEvent) -> Void
 
     private let dbManager: DatabaseManager
+    var databasePath: String { dbManager.dbPool.path }
     private let syncEngine: SyncEngine
     private let syncScheduler: SyncScheduler
     private let imageCache: ImageCacheManager
@@ -270,6 +271,23 @@ public final class LibraryService: @unchecked Sendable {
         ))
     }
 
+    func updateLyrics(
+        songId: String, _ update: @escaping (LibraryLyrics?) throws -> (content: String, synced: Bool)?
+    ) throws {
+        try dbManager.dbPool.write { db in
+            let previous = try LyricsRecord.fetchOne(db, key: songId)
+            guard let updated = try update(previous?.libraryValue) else {
+                _ = try previous?.delete(db)
+                return
+            }
+            let now = Int(Date().timeIntervalSince1970 * 1000)
+            try LyricsRecord(
+                songId: songId, content: updated.content, synced: updated.synced,
+                cachedAt: now, lastAccessedAt: now
+            ).save(db, onConflict: .replace)
+        }
+    }
+
     func storeImportedLyrics(
         songId: String,
         content: String,
@@ -533,7 +551,7 @@ private extension AlbumRecord {
     }
 }
 
-private extension SongRecord {
+extension SongRecord {
     var libraryValue: LibrarySong {
         LibrarySong(
             id: id,

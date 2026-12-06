@@ -53,6 +53,43 @@ class HomeCacheTest {
     }
 
     @Test
+    fun realCoreKeepsFreshSeedAcrossSectionRefreshAndRerollsLocally() {
+        world.signIn()
+        world.waitUntil("the library to sync") { world.graph.settings.current.cache.lastSyncedAt != null }
+        val graph = world.graph
+        val owner = graph.homeAccountKey()!!
+        val freshDate = System.currentTimeMillis() - 60_000
+        world.await {
+            graph.homeCache.write(HomeSnapshot(owner, listOf(Album("legacy-choice")), carouselUpdatedAt = freshDate))
+            val before = graph.homeCache.refresh(owner, manual = false, offline = true)
+            assertEquals(listOf("legacy-choice"), before.carousel!!.map { it.id })
+            graph.library.homeAlbums(HomeSection.Explore)
+            val after = graph.homeCache.refresh(owner, manual = false, offline = true)
+            assertEquals(freshDate, after.carouselUpdatedAt)
+            assertEquals(world.server.albums.size, after.sections.getValue("explore").size)
+            val randomRequests = world.server.calls.count { it.queryParameter("type") == "random" }
+            val rerolled = graph.homeCache.refresh(owner, manual = true, offline = true)
+            assertEquals(world.server.albums.map { it.id }.toSet(), rerolled.carousel!!.map { it.id }.toSet())
+            assertEquals(randomRequests, world.server.calls.count { it.queryParameter("type") == "random" })
+        }
+    }
+
+    @Test
+    fun realCoreReplacesExpiredCarouselDuringOfflineRestore() {
+        world.signIn()
+        world.waitUntil("the library to sync") { world.graph.settings.current.cache.lastSyncedAt != null }
+        val graph = world.graph
+        val owner = graph.homeAccountKey()!!
+        world.await {
+            val age = System.currentTimeMillis() - 86_400_001L
+            graph.homeCache.write(HomeSnapshot(owner, listOf(Album("expired-choice")), carouselUpdatedAt = age))
+            val refreshed = graph.homeCache.refresh(owner, manual = false, offline = true)
+            assertEquals(world.server.albums.map { it.id }.toSet(), refreshed.carousel!!.map { it.id }.toSet())
+            org.junit.Assert.assertTrue(refreshed.carouselUpdatedAt!! > age)
+        }
+    }
+
+    @Test
     fun legacyUntimedSnapshotsRemainReadableWithoutLosingTheirSelection() {
         world.await {
             world.graph.services.preferences.setPreference(

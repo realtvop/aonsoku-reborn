@@ -77,6 +77,8 @@ data class SmartDownloadRules(
     val enabled: Boolean = false,
     val favoriteSongs: Boolean = true,
     val favoritePlaylists: Boolean = true,
+    val favoriteAlbums: Boolean = false,
+    val favoriteArtists: Boolean = false,
 )
 
 @Serializable

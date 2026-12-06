@@ -68,6 +68,11 @@ class NetworkMonitor(
         scheduleCheck(0)
     }
 
+    fun clearReachability() {
+        checkJob?.cancel()
+        _isOnline.value = false
+    }
+
     /** Re-probe when the app returns to the foreground while offline. */
     fun onForeground() {
         if (!_isOnline.value) scheduleCheck(0)

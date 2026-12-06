@@ -1,4 +1,5 @@
 import type { NativeFullState } from "@aonsoku/audio-contract";
+import { sanitizePlaybackSeconds } from "@aonsoku/core/playback-shared";
 import type { DesktopPlaybackStateStorage } from "./playback-state-store";
 
 const FULL_STATE_DEBOUNCE_MS = 500;
@@ -27,8 +28,8 @@ export class DesktopPlaybackStatePersistence {
 
   restored(state: NativeFullState): void {
     this.#cleared = false;
-    this.#lastSavedProgress = state.currentTime;
-    this.#pendingProgress = state.currentTime;
+    this.#lastSavedProgress = sanitizePlaybackSeconds(state.currentTime);
+    this.#pendingProgress = this.#lastSavedProgress;
     this.#lastProgressSaveAt = Date.now();
   }
 
@@ -46,9 +47,9 @@ export class DesktopPlaybackStatePersistence {
 
   updateProgress(currentTime: number): void {
     if (this.#cleared) return;
-    this.#pendingProgress = currentTime;
+    this.#pendingProgress = sanitizePlaybackSeconds(currentTime);
     if (
-      Math.abs(currentTime - this.#lastSavedProgress) <=
+      Math.abs(this.#pendingProgress - this.#lastSavedProgress) <=
       MEANINGFUL_PROGRESS_SECONDS
     ) {
       return;
@@ -94,7 +95,12 @@ export class DesktopPlaybackStatePersistence {
 
   #saveLatest(): Promise<void> {
     try {
-      const state = this.#stateProvider();
+      const latest = this.#stateProvider();
+      const state = {
+        ...latest,
+        currentTime: sanitizePlaybackSeconds(latest.currentTime),
+        duration: sanitizePlaybackSeconds(latest.duration),
+      };
       this.#fullStateDirty = false;
       this.#lastSavedProgress = state.currentTime;
       this.#pendingProgress = state.currentTime;

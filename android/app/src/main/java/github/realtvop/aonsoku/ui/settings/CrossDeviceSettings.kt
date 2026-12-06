@@ -195,6 +195,12 @@ fun CrossDeviceSettings() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    if (state.rejectedSavedConfig) {
+                        ErrorNotice(connectFailed)
+                        OutlinedButton(onClick = { confirmDisconnect = true }, enabled = !connecting) {
+                            Text(t("settings.crossDevice.disconnectShort"))
+                        }
+                    }
                     Button(onClick = ::connect, enabled = !connecting) {
                         if (connecting) {
                             LoadingIndicator(modifier = Modifier.size(20.dp), color = LocalContentColor.current)

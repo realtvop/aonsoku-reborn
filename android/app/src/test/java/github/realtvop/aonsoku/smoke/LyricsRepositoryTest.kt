@@ -1,9 +1,12 @@
 package github.realtvop.aonsoku.smoke
 
 import android.app.Application
+import github.realtvop.aonsoku.data.lyrics.Lyrics
 import github.realtvop.aonsoku.data.lyrics.LyricsCandidate
 import github.realtvop.aonsoku.data.lyrics.LyricsRepository
 import github.realtvop.aonsoku.data.lyrics.LyricsSong
+import github.realtvop.aonsoku.data.lyrics.LyricsStore
+import github.realtvop.aonsoku.data.lyrics.LyricsText
 import github.realtvop.aonsoku.settings.LyricsSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,6 +19,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 
 /**
  * The lyric lookups and per-song choices on the real services, against the
@@ -84,6 +88,47 @@ class LyricsRepositoryTest {
         world.await { lyrics.load(slackWater) }
         assertEquals(2, requests("getLyrics"))
         assertEquals(1, requests("lrclib"))
+    }
+
+    @Test
+    fun reopeningThePackagedCoreUsesTheNativeLyricsCache() {
+        val original = world.await { lyrics.load(slackWater) }
+        assertTrue(original.text?.value.orEmpty().startsWith("Still water"))
+        assertEquals(1, requests("lrclib"))
+        world.await {
+            world.graph.services.shutdownCoreBridge()
+            world.graph.session.restore()
+        }
+
+        assertEquals(original, world.await { lyrics.load(slackWater) })
+        assertEquals(1, requests("lrclib"))
+    }
+
+    @Test
+    fun authenticatedCustomLyricsKeepTheRawTextWithoutReusingItFromDisk() {
+        useCustomServer()
+        world.graph.settings.update { it.copy(lyrics = it.lyrics.copy(customServerPassword = "test-token")) }
+
+        val first = world.await { lyrics.load(undertow) }
+        assertEquals("[00:00.20]First entry of Undertow\n[00:02.00]Its second line", first.text?.value)
+        assertEquals("test-token", world.server.customLyricsAuthorization)
+        assertEquals(first, world.await { lyrics.load(undertow) })
+        assertEquals(2, requests("custom-lyrics"))
+    }
+
+    @Test
+    fun olderCachedTextStillWorksOfflineWithoutMakingRequests() {
+        val application = world.graph.application
+        val store = LyricsStore(File(application.filesDir, "lyrics"), File(application.cacheDir, "lyrics"))
+        val cached = LyricsText("An answer saved before the cutover")
+        val loaded = world.await {
+            store.cache(slackWater, "194::plain:Navidrome,LrcLib:off:auto", cached)
+            world.graph.network.markServerUnreachable()
+            lyrics.load(slackWater)
+        }
+        assertEquals(cached, loaded.text)
+        assertEquals(0, requests("getLyricsBySongId"))
+        assertEquals(0, requests("lrclib"))
     }
 
     @Test
@@ -156,6 +201,19 @@ class LyricsRepositoryTest {
     }
 
     @Test
+    fun coreDisplayAppliesTheSelectedLrcFileOffset() {
+        useCustomServer()
+        val chosen = LyricsCandidate(id = "timed", lyrics = "[offset:400]\n[00:01.00]chosen")
+        val display = world.await {
+            lyrics.choose(undertow, chosen, index = 0)
+            lyrics.loadForDisplay(undertow)
+        } as Lyrics.Synced
+
+        assertEquals("chosen", display.lines.single().text)
+        assertEquals(1_400L, display.lines.single().startMs)
+    }
+
+    @Test
     fun offsetsAreRoundedLimitedAndForgottenAtZero() {
         world.await { lyrics.setOffset(lowTide, 0.34) }
         assertEquals(0.3, choices().getValue(lowTide.key).offset, 1e-9)
@@ -200,5 +258,28 @@ class LyricsRepositoryTest {
         val before = lyrics.revision.value
         world.await { lyrics.setDisabled(lowTide, true) }
         assertEquals(before + 1, lyrics.revision.value)
+    }
+
+    @Test
+    fun clearingTheAccountDropsChoicesStructuredTextAndMisses() {
+        world.await {
+            lyrics.load(lowTide)
+            lyrics.load(slackWater)
+            lyrics.load(harbor)
+            lyrics.choose(undertow, LyricsCandidate(id = "personal", lyrics = "My lyrics"), index = 0)
+        }
+        assertEquals(2, requests("lrclib"))
+        val before = lyrics.revision.value
+
+        world.await { lyrics.clearAccount() }
+        assertEquals(before + 1, lyrics.revision.value)
+        assertTrue(choices().isEmpty())
+        assertNull(world.await { world.graph.services.library.getLyrics(lowTide.id) })
+
+        world.await {
+            lyrics.load(slackWater)
+            lyrics.load(harbor)
+        }
+        assertEquals(4, requests("lrclib"))
     }
 }

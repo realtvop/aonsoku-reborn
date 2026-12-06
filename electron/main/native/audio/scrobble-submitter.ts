@@ -1,7 +1,5 @@
+import { meetsScrobbleThreshold } from "@aonsoku/core/playback-shared";
 import type { DesktopScrobbleBuffer } from "./scrobble-buffer";
-
-const SCROBBLE_THRESHOLD_PERCENT = 0.5;
-const SCROBBLE_THRESHOLD_MAX_SECONDS = 240;
 
 export type DesktopScrobbleRequest = (options: {
   path: string;
@@ -59,11 +57,11 @@ export class DesktopScrobbleSubmitter {
 
     for (const entry of this.#buffer.getEntries()) {
       if (generation !== this.#generation) return;
-      const threshold = Math.min(
-        entry.songDurationSeconds * SCROBBLE_THRESHOLD_PERCENT,
-        SCROBBLE_THRESHOLD_MAX_SECONDS,
-      );
-      if (threshold <= 0 || entry.playedDurationMs / 1000 < threshold) {
+      if (!meetsScrobbleThreshold(
+        entry.playedDurationMs / 1_000,
+        entry.songDurationSeconds,
+        { allowUnknownDuration: false },
+      )) {
         this.#buffer.removeEntry(entry.entryId);
         continue;
       }

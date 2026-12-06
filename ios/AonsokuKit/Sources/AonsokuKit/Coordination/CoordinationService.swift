@@ -74,6 +74,11 @@ public final class CoordinationService: @unchecked Sendable {
         setupRealtimeCallbacks()
     }
 
+    func legacyRegistration() -> (config: CoordinationConfig, tokens: CoordinationTokens)? {
+        guard let config = tokenStore.loadConfig(), let tokens = tokenStore.loadTokens() else { return nil }
+        return (config, tokens)
+    }
+
     // MARK: - State
 
     public var state: CoordinationState {

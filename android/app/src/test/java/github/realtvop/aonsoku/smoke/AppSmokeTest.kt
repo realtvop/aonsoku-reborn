@@ -163,6 +163,7 @@ class AppSmokeTest {
         compose.onNodeWithText("Albums").performClick()
         waitForText("Tidal Hours")
         compose.onNodeWithText("Tidal Hours").performClick()
+        waitForDescription("More options for Undertow")
         compose.onNodeWithContentDescription("More options for Undertow").performClick()
         compose.onNodeWithText("Add to playlist").performClick()
         waitForText("Morning Mix")
@@ -291,7 +292,7 @@ class AppSmokeTest {
         }
         // The album continues after the tapped song.
         val state = world.graph.player.state.value
-        assertEquals(listOf("Undertow", "Slack Water"), state.contextSongs.map { it.title })
+        assertEquals(listOf("Undertow", "Slack Water"), state.contextSongs.drop(state.contextIndex).map { it.title })
 
         waitUntil("the stream request") { world.server.requested("stream") }
         snapshot("mini-player")

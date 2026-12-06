@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.media3.session.MediaSessionService
 import androidx.room.RoomDatabase
 import androidx.test.core.app.ApplicationProvider
 import coil3.SingletonImageLoader
@@ -15,8 +16,11 @@ import coil3.imageDecoderEnabled
 import coil3.request.crossfade
 import github.realtvop.aonsoku.AppGraph
 import github.realtvop.aonsoku.data.image.artworkImageLoader
+import github.realtvop.aonsoku.plugins.AppServices
 import github.realtvop.aonsoku.plugins.audio.PlaybackService
 import github.realtvop.aonsoku.session.LoginResult
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import org.junit.rules.TestWatcher
@@ -36,7 +40,7 @@ import java.time.Duration
  * keeps static state, so the process-wide service singletons are reset around
  * each test.
  */
-class SmokeWorld : TestWatcher() {
+class SmokeWorld(private val initializeOnStart: Boolean = true) : TestWatcher() {
     val server = FakeSubsonicServer()
 
     /** The coordination server of the cross-device features; nothing connects to it unasked. */
@@ -50,8 +54,8 @@ class SmokeWorld : TestWatcher() {
     @OptIn(DelicateCoilApi::class)
     override fun starting(description: Description) {
         System.setProperty("java.awt.headless", "true")
-        FakeAndroidKeyStore.install()
         resetSingletons()
+        FakeAndroidKeyStore.install()
         server.start()
         coordination.start()
 
@@ -62,7 +66,8 @@ class SmokeWorld : TestWatcher() {
         )
         metered(false)
         // Nothing a test does may reach the internet, LRCLIB included.
-        graph = AppGraph(application, lrcLibUrl = server.lrcLibUrl).also { it.initialize() }
+        graph = AppGraph(application, lrcLibUrl = server.lrcLibUrl)
+        if (initializeOnStart) initializeGraph()
         startPlaybackService(application)
         SingletonImageLoader.setUnsafe { context ->
             // Robolectric decodes files with BitmapFactory but not with ImageDecoder.
@@ -74,6 +79,11 @@ class SmokeWorld : TestWatcher() {
         }
     }
 
+    fun initializeGraph() {
+        graph.initialize()
+        waitUntil("the app graph to initialize") { graph.initialized.value }
+    }
+
     /**
      * Runs the real playback service in this process and hands its binder to
      * whoever binds it, as the system would.
@@ -81,22 +91,37 @@ class SmokeWorld : TestWatcher() {
     private fun startPlaybackService(application: Application) {
         val controller = Robolectric.buildService(PlaybackService::class.java).create()
         playback = controller
+        val component = ComponentName(application, PlaybackService::class.java)
         shadowOf(application).setComponentNameAndServiceForBindService(
-            ComponentName(application, PlaybackService::class.java),
+            component,
             controller.get().onBind(Intent(application, PlaybackService::class.java)),
+        )
+        val media = Intent(MediaSessionService.SERVICE_INTERFACE).setComponent(component)
+        shadowOf(application).setComponentNameAndServiceForBindServiceForIntent(
+            media, component, controller.get().onBind(media),
         )
     }
 
     @OptIn(DelicateCoilApi::class)
     override fun finished(description: Description) {
-        runCatching { await { graph.player.shutdown() } }
+        runCatching { await {
+            graph.coordination.end()
+            graph.offline.stop()
+            graph.player.shutdown()
+        } }
         runCatching { playback?.destroy() }
-        runCatching { graph.coordination.end() }
-        runCatching { graph.scope.cancel() }
-        server.shutdown()
-        coordination.shutdown()
-        SingletonImageLoader.reset()
-        resetSingletons()
+        try {
+            if (::graph.isInitialized) {
+                await { graph.services.shutdownCoreBridge() }
+                graph.scope.cancel()
+            }
+            resetSingletons()
+        } finally {
+            if (::graph.isInitialized) graph.scope.cancel()
+            server.shutdown()
+            coordination.shutdown()
+            SingletonImageLoader.reset()
+        }
     }
 
     /**
@@ -117,8 +142,8 @@ class SmokeWorld : TestWatcher() {
     }
 
     /** Signs in to the fake server and starts the session like the login screen does. */
-    fun signIn() {
-        val result = await { graph.session.login(server.url, USERNAME, PASSWORD) }
+    fun signIn(username: String = USERNAME) {
+        val result = await { graph.session.login(server.url, username, PASSWORD) }
         check(result == LoginResult.Success) { "Sign-in failed: $result" }
         graph.startSession()
     }
@@ -152,6 +177,16 @@ class SmokeWorld : TestWatcher() {
     }
 
     private fun resetSingletons() {
+        AppServices.current()?.let { services ->
+            val scope = CoroutineScope(Dispatchers.Main.immediate)
+            try {
+                val shutdown = scope.async { services.shutdownCoreBridge() }
+                waitUntil("the core bridge to shut down") { shutdown.isCompleted }
+                shutdown.getCompleted()
+            } finally {
+                scope.cancel()
+            }
+        }
         SINGLETONS.forEach { (className, fieldName) ->
             val field = Class.forName(className).getDeclaredField(fieldName).apply {
                 isAccessible = true

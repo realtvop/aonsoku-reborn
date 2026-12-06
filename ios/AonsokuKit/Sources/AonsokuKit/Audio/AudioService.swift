@@ -1,13 +1,8 @@
+import AonsokuCoreGenerated
 import AVFoundation
 import Foundation
 
 public final class AudioService: NSObject, @unchecked Sendable {
-    private static var resourceLoaderKey: UInt8 = 0
-    private final class ResourceLoaderLifetime {
-        let loader: StreamingResourceLoader
-        init(_ loader: StreamingResourceLoader) { self.loader = loader }
-        deinit { loader.cancel(); loader.cleanupTempFile() }
-    }
     public typealias EventHandler = @Sendable (AudioServiceEvent) -> Void
     typealias PlayerFactory = (AVPlayerItem) -> AVPlayer
     typealias PlayerItemFactory = (URL) -> AVPlayerItem
@@ -33,8 +28,12 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     private let audioSession: PlaybackAudioSession
+    let usesCorePlayback: Bool
+    @MainActor weak var corePlayerStore: PlayerStore?
+    private var coreNowPlaying: HostNowPlayingInfo?
+    private weak var coreMediaSession: (any SystemMediaSession)?
     private let volumeControl: OutputVolumeControlling
-    private let carPlayLibrary: CarPlayLibraryProvider
+    let carPlayLibrary: CarPlayLibraryProvider
     private let carPlaySelectionLock = NSLock()
     private var carPlayGeneration = 0
     private var carPlaySelectionGeneration: Int {
@@ -158,6 +157,10 @@ public final class AudioService: NSObject, @unchecked Sendable {
         self.init(databaseManager: .shared)
     }
 
+    convenience init(usesCorePlayback: Bool) {
+        self.init(databaseManager: .shared, usesCorePlayback: usesCorePlayback)
+    }
+
     init(
         databaseManager: DatabaseManager,
         storage: StorageLayout = .current,
@@ -173,14 +176,17 @@ public final class AudioService: NSObject, @unchecked Sendable {
         audioSession: PlaybackAudioSession = PlatformAudio.makeSession(),
         volumeControl: OutputVolumeControlling = PlatformAudio.makeVolumeControl(),
         systemMedia: SystemMediaSession = PlatformSystemMedia.makeSession(),
-        carPlayLibrary: CarPlayLibraryProvider? = nil
+        carPlayLibrary: CarPlayLibraryProvider? = nil,
+        usesCorePlayback: Bool = false
     ) {
         let sourceResolver = sourceResolver ?? NativeSourceResolver(storage: storage)
         self.audioSession = audioSession
+        self.usesCorePlayback = usesCorePlayback
         self.volumeControl = volumeControl
         self.systemMedia = systemMedia
         self.carPlayLibrary = carPlayLibrary ?? CarPlayLibraryProvider(db: databaseManager.dbPool,
-            credentials: { KeychainManager.retrieve() }, cacheDirectories: sourceResolver.cacheDirectories)
+            credentials: { KeychainManager.retrieve() }, cacheDirectories: sourceResolver.cacheDirectories,
+            requiresCore: usesCorePlayback)
         self.databaseManager = databaseManager
         self.storage = storage
         self.queueEngine = queueEngine
@@ -241,8 +247,10 @@ public final class AudioService: NSObject, @unchecked Sendable {
                     message: error.localizedDescription
                 )
             }
-            self.restorePlaybackState()
-            self.setupPersistence()
+            if !self.usesCorePlayback {
+                self.restorePlaybackState()
+                self.setupPersistence()
+            }
             self.registerAudioSessionObservers()
             self.registerRemoteCommands()
             self.observeSystemVolume()
@@ -618,6 +626,20 @@ public final class AudioService: NSObject, @unchecked Sendable {
             self.emitPlaybackState(.stopped, force: true)
             self.audioSession.deactivate()
         }
+    }
+
+    @MainActor
+    func stopRadioForCorePlayback() {
+        guard currentSourceKind == "radio" else { return }
+        clearPlayer(deactivateSession: true)
+        cancelSleepTimer()
+        currentSource = nil
+        currentSourceURL = nil
+        currentSourceKind = nil
+        metadata = AudioMetadata()
+        loadedDuration = nil
+        systemMedia.publish(nil, state: .stopped)
+        emitPlaybackState(.stopped, force: true)
     }
 
     public func seek(to seconds: Double, completion: (() -> Void)? = nil) {
@@ -1812,16 +1834,39 @@ public final class AudioService: NSObject, @unchecked Sendable {
         return isSeamlessTransition
     }
 
+    @MainActor
+    func corePlayerBackend() -> PlatformCoreAudioPlayer {
+        PlatformCoreAudioPlayer(audio: self, session: audioSession)
+    }
+
+    @MainActor
+    func corePlayerItem(_ source: HostAudioSource) throws -> AVPlayerItem {
+        guard source.headers.isEmpty else { throw CoreHostFailure(.other) }
+        if source.urlOrPath.hasPrefix("/") {
+            return makePlayerItem(url: URL(fileURLWithPath: source.urlOrPath), kind: "native-file")
+        }
+        let request = try CoreHostFailure.request(url: source.urlOrPath, schemes: ["http", "https"], headers: [:])
+        guard let url = request.url else { throw CoreHostFailure(.other) }
+        return makePlayerItem(url: url, kind: "stream")
+    }
+
+    @MainActor
+    func legacyCorePlayerItem(_ source: HostAudioSource) -> (url: URL, item: AVPlayerItem)? {
+        guard !source.urlOrPath.hasPrefix("/"),
+              let url = sourceResolver.cachedFile(songId: source.songId) else { return nil }
+        return (url, makePlayerItem(url: url, kind: "native-file"))
+    }
+
+    @MainActor
+    func rejectLegacyCoreFile(_ url: URL) {
+        sourceResolver.rejectCachedFile(at: url)
+    }
+
     private func makePlayerItem(url: URL, kind: String?) -> AVPlayerItem {
         let item: AVPlayerItem
-        if TailscaleRouting.shared.requiresTailscale(url), let loaderURL = StreamingResourceLoader.loaderURL(for: url) {
-            let songID = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-                .queryItems?.first(where: { $0.name == "id" })?.value ?? "tailscale-stream"
-            let loader = StreamingResourceLoader(songId: songID, originalURL: url, cacheAudio: false)
-            let asset = AVURLAsset(url: loaderURL)
-            asset.resourceLoader.setDelegate(loader, queue: .global(qos: .userInitiated))
-            item = AVPlayerItem(asset: asset)
-            objc_setAssociatedObject(item, &AudioService.resourceLoaderKey, ResourceLoaderLifetime(loader), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        if TailscaleRouting.shared.requiresTailscale(url),
+           let routed = StreamingResourceLoader.makePlayerItem(for: url) {
+            item = routed
         } else {
             item = playerItemFactory(url)
         }
@@ -2556,8 +2601,20 @@ public final class AudioService: NSObject, @unchecked Sendable {
             )
             return false
         }
-        restorePlaybackState(state)
+        if !usesCorePlayback { restorePlaybackState(state) }
         return true
+    }
+
+    func legacyPlaybackForCore() -> PlaybackPersistState? {
+        guard usesCorePlayback else { return nil }
+        return persistence.repository.load() ?? migrateFromLegacyQueueState()
+    }
+
+    func clearImportedPlaybackState() throws {
+        try databaseManager.dbPool.write { db in
+            try db.execute(sql: "DELETE FROM playbackState WHERE key = 'current'")
+            try db.execute(sql: "DELETE FROM queueState WHERE key = 'current'")
+        }
     }
 
     private func migrateFromLegacyQueueState() -> PlaybackPersistState? {
@@ -2875,6 +2932,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
         switch command {
         case .play:
             routeRemoteOrLocal(command: ["type": "play"], local: .play)
+        case .stop:
+            .failed
         case .pause:
             routeRemoteOrLocal(command: ["type": "pause"], local: .pause)
         case .togglePlayPause:
@@ -2931,6 +2990,36 @@ public final class AudioService: NSObject, @unchecked Sendable {
     /// Publishes the song, or the controlled device's while another device is
     /// controlled. Called whenever what the song is may have changed; the
     /// artwork follows once it is at hand.
+    @MainActor
+    func publishCoreNowPlaying(_ payload: HostNowPlayingInfo, on session: any SystemMediaSession) {
+        let previous = coreNowPlaying
+        coreNowPlaying = payload
+        coreMediaSession = session
+        if previous?.songId != payload.songId || previous?.artworkUrl != payload.artworkUrl ||
+            previous?.title != payload.title || previous?.artist != payload.artist || previous?.album != payload.album {
+            updateNowPlayingInfo()
+        } else {
+            updateNowPlayingPlaybackInfo()
+        }
+    }
+
+    @MainActor
+    func clearCoreNowPlaying() {
+        guard coreNowPlaying != nil else { return }
+        clearNowPlayingInfo()
+        coreNowPlaying = nil
+        coreMediaSession = nil
+    }
+
+    private var displayedMetadata: AudioMetadata {
+        if let remoteProjection { return remoteProjection.metadata }
+        if let coreNowPlaying {
+            return AudioMetadata(title: coreNowPlaying.title, artist: coreNowPlaying.artist,
+                album: coreNowPlaying.album, duration: coreNowPlaying.durationSec, artworkUrl: coreNowPlaying.artworkUrl)
+        }
+        return metadata
+    }
+
     private func updateNowPlayingInfo() {
         nowPlayingRevision += 1
         let revision = nowPlayingRevision
@@ -2947,7 +3036,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
             publishNowPlaying(nil)
             return
         }
-        let displayedMetadata = remoteProjection?.metadata ?? metadata
         // The same cover stays up while it is prepared again.
         let keepsArtwork = publishedArtworkSource == displayedMetadata.artworkUrl
         var info = SystemNowPlayingInfo(
@@ -2976,7 +3064,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
     /// queue is paused on (it has its metadata but no player yet), or the one
     /// the controlled device plays.
     private func hasNowPlayingContent() -> Bool {
-        let displayed = remoteProjection?.metadata ?? metadata
+        let displayed = displayedMetadata
         let hasText = [displayed.title, displayed.artist, displayed.album]
             .contains { !($0 ?? "").isEmpty }
         return hasText || (remoteProjection == nil && player != nil)
@@ -2998,7 +3086,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
             ImageCacheNotification.coverArtIdKey
         ] as? String,
               cachedCoverArtId == currentNowPlayingCoverArtId(),
-              (remoteProjection?.metadata ?? metadata).artworkUrl != nil,
+              displayedMetadata.artworkUrl != nil,
               nowPlaying != nil else {
             return
         }
@@ -3006,7 +3094,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     private func currentNowPlayingCoverArtId() -> String? {
-        let displayedMetadata = remoteProjection?.metadata ?? metadata
         if let coverArtId = displayedMetadata.coverArtId, !coverArtId.isEmpty {
             return coverArtId
         }
@@ -3298,7 +3385,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         // Nothing was published, so there is nothing to withdraw.
         if info == nil, nowPlaying == nil { return }
         nowPlaying = info
-        systemMedia.publish(
+        (coreMediaSession ?? systemMedia).publish(
             info,
             state: info == nil ? .stopped : systemPlaybackState()
         )
@@ -3311,6 +3398,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         if let projection = remoteProjection {
             return projection.isPlaying ? .playing : .paused
         }
+        if let coreNowPlaying { return coreNowPlaying.isPlaying ? .playing : .paused }
         return wantsPlayback ? .playing : .paused
     }
 
@@ -3324,6 +3412,12 @@ public final class AudioService: NSObject, @unchecked Sendable {
             return
         }
 
+        if let coreNowPlaying {
+            info.duration = coreNowPlaying.durationSec > 0 ? coreNowPlaying.durationSec : nil
+            info.elapsed = coreNowPlaying.positionSec
+            info.rate = coreNowPlaying.isPlaying ? coreNowPlaying.playbackRate : 0
+            return
+        }
         info.duration = duration > 0 ? duration : nil
         info.elapsed = currentTime
         info.rate = player?.timeControlStatus == .playing && !isWaitingForAudio ? 1 : 0
@@ -4316,6 +4410,17 @@ extension AudioService {
         _ completion: @escaping (CarPlayPlaybackSnapshot) -> Void
     ) {
         precondition(Thread.isMainThread)
+        if usesCorePlayback {
+            MainActor.assumeIsolated {
+                if let corePlayerStore, !corePlayerStore.isRadio {
+                    completion(corePlayerStore.coreCarPlaySnapshot(offset: queueOffset, limit: queueLimit))
+                    return
+                }
+                completion(CarPlayPlaybackSnapshot(title: metadata.title, isPlaying: wantsPlayback, currentTime: currentTime,
+                    isRemote: false, shuffle: false, repeatMode: "off", queueOffset: 0, queueTotal: 0, queue: []))
+            }
+            return
+        }
         let isPlaying = player?.timeControlStatus == .playing
         let isRemote = remoteProjection != nil
         let currentTime = self.currentTime
@@ -4352,6 +4457,13 @@ extension AudioService {
     public func performCarPlay(_ command: CarPlayPlaybackCommand,
                                completion: @escaping (Result<Void, Error>) -> Void) {
         precondition(Thread.isMainThread)
+        if usesCorePlayback {
+            MainActor.assumeIsolated {
+                guard let corePlayerStore else { completion(.failure(CarPlayError.unavailable)); return }
+                corePlayerStore.performCoreCarPlay(command, completion: completion)
+            }
+            return
+        }
         guard remoteProjection == nil else { completion(.failure(CarPlayError.remotePlayback)); return }
         cancelCarPlaySelection()
         stateQueue.async {
@@ -4414,6 +4526,13 @@ extension AudioService {
                 case .album(let id): queueIndex = index; sourceId = AudioQueueSource(type: "album", id: id)
                 case .playlist(let id): queueIndex = index; sourceId = AudioQueueSource(type: "playlist", id: id)
                 default: queueIndex = index - pageOffset; sourceId = nil
+                }
+                if self.usesCorePlayback {
+                    guard let store = self.corePlayerStore else { throw CarPlayError.unavailable }
+                    try await store.playCoreCarPlayLibrary(songs, index: queueIndex, source: sourceId, name: sourceName)
+                    guard self.carPlaySelectionGeneration == generation else { return }
+                    self.finishCarPlaySelection(.success(()))
+                    return
                 }
                 self.stateQueue.async {
                     guard self.carPlaySelectionGeneration == generation, self.remoteProjection == nil else { return }
