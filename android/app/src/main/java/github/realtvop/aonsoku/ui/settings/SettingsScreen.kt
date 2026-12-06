@@ -132,6 +132,8 @@ private fun ServerSettings() {
     }
     var fallback by rememberSaveable(server.fallbackUrl) { mutableStateOf(server.fallbackUrl) }
     var saving by remember { mutableStateOf(false) }
+    var keepLocalData by rememberSaveable(server.primaryUrl) { mutableStateOf(false) }
+    val primaryChanged = SessionManager.normalizeServerUrl(primary) != server.primaryUrl.ifEmpty { activeUrl }
 
     val invalidPrimary = t("settings.server.validation.primaryUrl")
     val invalidFallback = t("settings.server.validation.fallbackUrl")
@@ -148,7 +150,7 @@ private fun ServerSettings() {
             else -> {
                 saving = true
                 scope.launch {
-                    if (graph.session.saveServerUrls(primaryUrl, fallbackUrl)) {
+                    if (graph.session.saveServerUrls(primaryUrl, fallbackUrl, keepLocalData && primaryChanged)) {
                         // Another address may be another view of the library.
                         graph.onServerChanged()
                         graph.toaster.success(saved)
@@ -185,6 +187,14 @@ private fun ServerSettings() {
                     onValueChange = { fallback = it },
                     placeholder = t("settings.server.fallbackUrl.placeholder"),
                     enabled = !saving,
+                )
+            }
+            if (primaryChanged) item {
+                SwitchSetting(
+                    title = t("settings.server.keepLocalData"),
+                    checked = keepLocalData,
+                    enabled = !saving,
+                    onCheckedChange = { keepLocalData = it },
                 )
             }
             item {

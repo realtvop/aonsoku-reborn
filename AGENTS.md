@@ -89,6 +89,8 @@ xcodebuild test -project ios/AonsokuCoreDeviceTests.xcodeproj -scheme AonsokuCor
 (cd android && ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest)
 (cd android && ./gradlew :app:testDebugUnitTest --tests '*Lyrics*' --tests '*AppSmokeTest*')
 (cd android && ./gradlew :app:testDebugUnitTest --tests '*CoreLibraryCutoverTest' --tests '*HomeCacheTest')
+(cd android && ./gradlew :app:testDebugUnitTest --tests '*CoreMediaCutoverTest' --tests '*CoordinationManagerTest' \
+  --tests '*OfflineManagerTest' --tests '*SleepTimerTest') # Packaged QuickJS and native Android ports under Robolectric
 # Physical Android QuickJS and native host verification. Run pnpm install first for the Phase 0 test bundle.
 (cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
   ANDROID_SERIAL="${ANDROID_SERIAL:?Set ANDROID_SERIAL to the physical device serial}" \
@@ -258,8 +260,9 @@ Electron's `DesktopQueueEngine`
 delegates transitions to `@aonsoku/core/queue` in process and adapts effects to
 its existing delegate. Its desktop behavior preserves native event delivery,
 queue order, and renderer song snapshots in memory alongside their queue
-entries. Apple song playback uses the Queue and Playback RPCs. Android
-playback continues to use its native queue engine.
+entries. Apple and Android song playback use the Queue and Playback RPCs. Android
+projects the queue into the Compose player and imports a saved native queue
+and position on first core restore.
 
 The Phase 1 lyrics slice in `packages/core/src/lyrics` resolves structured
 OpenSubsonic lyrics and text sources, applies file-level LRC offsets, and parses
@@ -312,8 +315,13 @@ system media command coordinator. Apple switches out of native radio before
 starting core songs, including remote commands and handoffs. During remote
 control the controlled device owns Now Playing and its transport commands.
 Apple CarPlay uses the same song queue.
-Compose continues to use native playback and downloads.
-The playback contract carries a load generation on player requests and item
+On Android, the core ExoPlayer and system media adapters execute song playback
+through the process bridge. PlaybackService supplies the foreground notification
+and plays radio with its native executor. Entering radio stops the core song
+executor, and starting a core song stops radio first. A paused load waits for
+ExoPlayer readiness before the target can acknowledge a handoff. While remote
+control is active, the core media session sends its transport commands to the
+controlled device through Coordination. The playback contract carries a load generation on player requests and item
 events. A preload request with a null source clears the prepared item. Player
 error events carry a typed kind. The host event subscriptions replay current
 player and lifecycle state when opened. Playback reconnects after terminal
@@ -338,7 +346,15 @@ and rows. The Apple DownloadsStore uses Offline state, including cache
 summaries and byte-derived progress. Native cover art, collection markers
 and imported desktop audio remain available through the Apple cache.
 Apple smart downloads resolve starred playlist membership through the core
-library and defer eviction when membership is incomplete.
+library and defer eviction when membership is incomplete. Android OfflineManager
+uses Offline RPCs for explicit and smart downloads, LRU policy, and eviction.
+It projects core files and progress into the Compose cache models and keeps
+legacy files and collection markers available through AudioCacheService.
+The ExoPlayer adapter retries the signed stream after a damaged legacy file.
+Android smart rules can keep starred songs and members of starred playlists,
+albums, and artists. Primary-address changes erase the previous owner by
+default. An explicit same-account keep decision transfers core offline rows
+to the new owner.
 
 The Phase 3 playback domain in `packages/core/src/playback` shares QueueService
 with the Queue RPCs. Playback resolves cached audio through OfflineService and
@@ -436,7 +452,11 @@ recorded account during startup. It acknowledges commands after
 playback executes and prepares or relinquishes playback before confirming a
 handoff. Platform playback adapters restore the previous snapshot on failure.
 Device management and WebSocket ticket requests serialize token rotation and
-retry once after an HTTP 401.
+retry once after an HTTP 401. Android CoordinationManager uses the same RPCs
+for registration, device operations, snapshots, and handoffs. It imports a
+legacy registration for its recorded Subsonic owner and acknowledges commands
+after the Android playback adapter executes them. Before sign-out, Android stops
+account observers and calls Playback.clear while the core account is still open.
 
 ### Multi-Target Build
 
@@ -1310,19 +1330,13 @@ retry once after an HTTP 401.
   `preferences/PreferencesService`, which wraps `NativePreferencesStore` and
   preserves the `pref.` keys, queue-state key, play-history codec, and existing
   serialization. It exposes a shared change flow.
-- Android `AppServices` is the application-scoped service graph for
-  authentication, preferences, library, the audio cache, and the audio and
-  coordination ports.
-  `PlaybackService` registers its `AudioService` when created and unregisters
-  only itself on destruction; `coordination/CoordinationRuntime` (application
-  scoped, `CoordinationRuntime.getInstance(context)`) registers the
-  `CoordinationService` port and owns the WebSocket lifecycle. Remote
-  commands, native snapshots, projection, handoff preparation, fencing, and
-  rollback use these ports. The runtime publishes socket state as a
-  `StateFlow` and forwards unconsumed envelopes, tracked command acks, and
-  reconnect requests as `CoordinationRuntimeEvent`s; `session_superseded` is
-  forwarded too, after the runtime has paused local playback. The native app
-  drives it from `data/coordination/CoordinationManager`.
+- Android `AppServices` owns the process bridge, authentication, preferences,
+  library assets, and legacy audio cache. `PlaybackService` registers its
+  `AudioService` for radio and foreground media surfaces. The app's
+  `CoordinationManager` watches its account's core socket and dispatches
+  remote commands and handoffs through the playback RPCs. The old
+  `CoordinationRuntime` remains available to legacy consumers and provides
+  the saved registration for migration.
 - Service boundaries and binding/lifecycle rules are documented in
   `docs/android-native-services.md`.
   Android sign-out awaits playback clearing, invalidates scrobble submissions,
@@ -2349,31 +2363,14 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   lyrics turned off. Only the newest `MAX_CHOICES` are kept. As on the web, a
   chosen entry is served by the custom source in its turn. `revision` changes
   when a choice or account reset may have changed what `load` returns.
-- `player/`: `PlayerController` is the only UI-facing owner of playback. It
-  binds `PlaybackService`, mirrors its `StateFlow` snapshots into
-  `PlayerState`/`PlaybackProgress`, and turns user intent into
-  `AudioCommand`s. The queue rules of the web player live here and in the
-  pure `QueuePlanner`: the context queue always starts at the current song
-  (earlier songs are dropped, or rotated to the end with repeat-all),
-  shuffle/repeat changes rebuild it from the remembered source list, and
-  starting something new asks first (`pendingReplacement` →
-  `QueueReplacementDialog`) when it would discard manually queued songs while
-  playing. It also records play history (songs played ≥ 10s, stored through
-  `PreferencesService` play history), owns like toggling for the current song
-  (server + Room, mirrored to the notification via
-  `AudioService.setLikeActive`), pushes ReplayGain settings to the service,
-  and handles the `RemoteCommand`s the service cannot complete itself
-  (`like`, `shuffle`). It mirrors the service's sleep timer as
-  `sleepTimer` (`startSleepTimer`, end of track, cancel), and `playNow`
-  starts one song (a history entry) without discarding what is queued.
-  While another device is controlled (`showRemote`, see
-  `data/coordination/`), `state`, `progress`, and `volume` show that device
-  (`PlayerState.remoteDevice`) and intents become remote commands; `local`
-  is always this device's own playback. Screens call `PlayerController`;
-  they never talk to `PlaybackService` directly. `PlayerState.isPlaying`
-  follows the intent: it stays true while this device waits for audio it
-  means to play (`isLoading`), so the full and mini players keep Pause, with
-  no spinner, and play history counts only the time with audio.
+- `player/`: `PlayerController` is the UI boundary for core song playback
+  and native radio. It projects Queue and Playback streams into
+  `PlayerState` and `PlaybackProgress`. The core owns queue tiers, shuffle,
+  repeat, ReplayGain, sleep timers, scrobbling, and playback checkpoints.
+  The controller keeps replacement confirmation, the localized radio state,
+  likes, and the Android listening-history display. It also projects the
+  remote device into those same flows while preserving this device's state
+  in `local`.
 - `ui/`: `AonsokuApp` is the root composable (theme, strings, session gate,
   toasts). Toasts (`Toaster` / `ToastHost`) show at the top of the screen like
   the web app's, a newer one replaces the one on screen, and a tap dismisses
@@ -2483,10 +2480,10 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   the device and is the app's only caller of `AudioCacheService`: the user's
   downloads of songs, albums, playlists, and artists (the songs are written to
   the unified library first so they can be listed offline, and a downloaded song brings its
-  lyrics and cover along); smart downloads (`SmartDownloads.wanted` in
-  `OfflineRules.kt`: favorite songs and favorite playlists, evaluated again
-  when the rules, the favorites, the playlists, the synced library, or the
-  connection change, and never on a metered connection); the playback-cache
+  lyrics and cover along); smart downloads for favorite songs, playlists,
+  albums, and artists. The rules run when settings, favorites, the library,
+  or connectivity changes. Enabled rules defer downloads on metered
+  connections. The manager also applies the playback-cache
   and image quotas of `AppSettings.cache`; marking cached songs the synced
   library no longer lists (`missingFromLibrary`); and the cover-art sync that
   follows a library sync when the setting asks for it. Signing out clears the
@@ -2498,32 +2495,15 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   page is incremental). Downloads run in the app process without a foreground
   service: they stop with the process, and the user's own resume at the next
   start.
-- `data/coordination/CoordinationManager` (`AppGraph.coordination`) is the
-  app's side of cross-device playback; `CoordinationRuntime` keeps the socket,
-  snapshot publication, the remote commands this device executes, both sides
-  of a handoff, and the notification projection. The manager registers this
-  device with the music server's credentials (`CoordinationApi`: challenge,
-  register as platform `android`, token refresh, registering again when the
-  server no longer knows the refresh token, device list, rename, revoke,
-  account deletion), fetches a WebSocket ticket for every connection and
-  reconnects with a backoff capped at 30 s, and keeps the devices and the
-  snapshots the server projects (`CoordinationState`). A revoked device is
-  forgotten; signing out disconnects but keeps the registration, as on the
-  web. `enterRemoteControl` begins a control session and hands the device to
-  `PlayerController`; a queue replacement there asks against that device's
-  queue and is dropped when the target changes, and queue rows cannot be
-  removed or reordered (web parity). Control ends when the device goes
-  offline or stops playing. `requestHandoff` asks first when something plays
-  here (`HandoffState.pendingDeviceId`), then asks the server for the
-  device's queue, which the runtime prepares paused; the manager reports
-  `Prepare`, `Committed`, or the error (`DevicePlayback.handoffError`) and
-  gives up after 15 s. `DevicePlayback.group` sorts the devices into this
-  device, live, offline (snapshots up to 8 h old), and hidden, like the
-  web's device panel. History sync is not implemented; the web app never
-  calls it. The UI is in `ui/devices/`: `DevicesSheet` (`Overlay.Devices`,
-  opened from the home page's `OtherDevicesSection`, the player's devices
-  button, and its "Controlling …" chip) with `HandoffConfirmationDialog`; the
-  settings page is `ui/settings/CrossDeviceSettings.kt`.
+- `data/coordination/CoordinationManager` (`AppGraph.coordination`) projects
+  core registration, device, and socket state to Compose. It routes device
+  management and outbound commands through Coordination RPCs. It executes
+  inbound commands before acknowledging them, and prepares a paused core
+  player before sending target readiness. On a failed handoff, it restores
+  the local checkpoint or the radio that was displaced. Connection settings
+  are stored by Subsonic primary address and username. Sign-out keeps the
+  registration for that account. `DevicePlayback.group` groups current,
+  live, offline (up to 8 h old), and hidden devices for `ui/devices`.
 - `actions/LibraryActions` (`AppGraph.actions`) holds the library operations
   shared by menus, cards, and pages: resolving the songs of an
   album/artist/playlist for play / play next / add to queue, starring,
@@ -2629,7 +2609,7 @@ interface) supporting multiple playback stacks:
 | Stack | Runtime | Implementation |
 |---|---|---|
 | Web Audio (HTMLAudioElement) | web, electron | `src/player/playback/web-backend.ts` |
-| Android native app (no TS) | android | `android/core` `PlaybackService` / `AudioService` |
+| Android native app | android | Compose, unified Queue/Playback, and the native radio `PlaybackService` |
 | Native SwiftUI audio | iOS 16+ | `ios/AonsokuKit/Sources/AonsokuKit/Audio/AudioService.swift` |
 | Desktop native audio bridge | electron | `electron/preload/native-audio.ts` + `electron/main/native/audio/` |
 

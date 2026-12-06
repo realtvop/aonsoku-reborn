@@ -61,6 +61,28 @@ class CoreRuntimeBridge private constructor(
         host.secureSet(HostSecureSetPayload(sessionKey, record))
     }
 
+    /** Seeds a legacy device registration before its first core connection. */
+    suspend fun seedCoordinationRegistration(accountParts: String, record: String) {
+        val key = "coordination.registration.v1:$accountParts"
+        if (host.secureGet(HostSecureGetPayload(key)) == null) {
+            host.secureSet(HostSecureSetPayload(key, record))
+        }
+    }
+
+    private val mediaSession: AndroidCoreMediaSession?
+        get() = (host as? NativeCoreHost)?.systemMedia?.backend as? AndroidCoreMediaSession
+
+    suspend fun projectRemoteMedia(
+        info: github.realtvop.aonsoku.sdk.generated.HostNowPlayingInfo?,
+        route: (github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand) -> Unit,
+    ) {
+        mediaSession?.projectRemote(info, route)
+    }
+
+    internal fun refreshSystemMedia() = mediaSession?.render()
+    internal fun dispatchSystemMedia(command: github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand) =
+        mediaSession?.dispatch(command)
+
     internal suspend fun stageLegacyLibrary(path: String) =
         checkNotNull(host as? NativeCoreHost).stageLegacyLibrary(path)
 

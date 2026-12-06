@@ -3,6 +3,7 @@ package github.realtvop.aonsoku.plugins.core
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import github.realtvop.aonsoku.plugins.audio.AudioCacheService
 import androidx.media3.common.util.UnstableApi
 import github.realtvop.aonsoku.sdk.generated.HostCancelDownloadError
 import github.realtvop.aonsoku.sdk.generated.HostCancelDownloadErrorException
@@ -160,7 +161,7 @@ internal class NativeCoreHost(
                 HostSecureStorageAdapter(CoreKeystoreStorage(app)), HostSqlAdapter.production(app),
                 File(app.noBackupFilesDir, "unified-core.runtime-lock"),
                 fileSystem = HostFileSystemAdapter.production(app),
-                audioPlayer = HostAudioPlayerAdapter(audioBackend ?: ExoCoreAudioPlayer(app, focus)),
+                audioPlayer = HostAudioPlayerAdapter(audioBackend ?: ExoCoreAudioPlayer(app, focus, AudioCacheService.getInstance(app))),
                 lifecycle = HostLifecycleAdapter.production(app as Application, focus),
                 systemMedia = HostSystemMediaAdapter(AndroidCoreMediaSession(app)),
             )

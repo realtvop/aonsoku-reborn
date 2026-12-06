@@ -17,6 +17,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
@@ -50,8 +51,14 @@ import github.realtvop.aonsoku.sdk.generated.HostLifecycleEvent
 import github.realtvop.aonsoku.sdk.generated.HostPlaybackClockAnchor
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
+import github.realtvop.aonsoku.plugins.AppServices
+import github.realtvop.aonsoku.plugins.audio.AudioCacheService
+import github.realtvop.aonsoku.plugins.audio.PlaybackService
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -132,10 +139,13 @@ internal fun onCoreMainThread(action: () -> Unit) {
 internal class ExoCoreAudioPlayer(
     private val context: Context,
     private val focus: CoreAudioFocus,
+    private val legacyCache: AudioCacheService,
 ) : CoreAudioPlayerBackend {
     private val closed = AtomicBoolean()
     private val player = lazy {
-        ExoPlayer.Builder(context).build().apply {
+        val renderers = DefaultRenderersFactory(context)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+        ExoPlayer.Builder(context, renderers).setWakeMode(C.WAKE_MODE_NETWORK).build().apply {
             setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, false)
         }
     }
@@ -143,24 +153,82 @@ internal class ExoCoreAudioPlayer(
     private var gain = 1f
     private val observers = mutableSetOf<() -> Unit>()
 
-    override suspend fun load(request: HostAudioLoadRequest) = control {
-        val item = mediaItem(request.source, request.loadGeneration)
-        val ready = preload?.takeIf {
-            it.first.source == request.source && it.first.loadGeneration == currentMediaItem.generation
+    private var legacyRequest: HostAudioLoadRequest? = null
+    private var waitingForReady = false
+
+    override suspend fun load(request: HostAudioLoadRequest) = withContext(Dispatchers.Main.immediate) {
+        check(!closed.get())
+        val executor = player.value
+        legacyRequest = null
+        val source = request.source
+        val legacy = legacyCache.file(source.songId)?.takeIf { !source.urlOrPath.startsWith('/') }
+        if (legacy != null) {
+            try {
+                if (legacy.length() == 0L) throw IOException("Empty legacy audio file")
+                val local = source.copy(urlOrPath = legacy.absolutePath, mimeType = null, headers = emptyMap())
+                executor.install(request.copy(autoplay = false), local)
+                executor.awaitReady()
+                legacyRequest = request
+                if (request.autoplay) {
+                    acquireFocus()
+                    executor.play()
+                }
+                return@withContext
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: IOException) {
+                legacyCache.remove(listOf(source.songId))
+            } catch (_: PlaybackException) {
+                legacyCache.remove(listOf(source.songId))
+            }
+        }
+        executor.install(request, source)
+        if (!request.autoplay) executor.awaitReady()
+    }
+
+    private fun ExoPlayer.install(request: HostAudioLoadRequest, source: HostAudioSource) {
+        val item = mediaItem(source, request.loadGeneration)
+        val prepared = preload?.takeIf {
+            it.first.source == source && it.first.loadGeneration == currentMediaItem.generation
         }?.second
-        val media = if (ready != null && ready.canUpdateMediaItem(item)) {
-            ready.updateMediaItem(item)
-            ready
+        val media = if (prepared != null && prepared.canUpdateMediaItem(item)) {
+            prepared.updateMediaItem(item)
+            prepared
         } else {
-            mediaSource(request.source, item)
+            mediaSource(source, item)
         }
         preload = null
         pause()
         setMediaSource(media, (request.startTimeSec.coerceAtLeast(0.0) * 1_000).toLong())
         volume = gain
-        if (request.autoplay) focus.acquire()
+        if (request.autoplay) acquireFocus()
         playWhenReady = request.autoplay
         prepare()
+    }
+
+    private suspend fun ExoPlayer.awaitReady() {
+        val ready = CompletableDeferred<Unit>()
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY) ready.complete(Unit)
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                ready.completeExceptionally(error)
+            }
+        }
+        waitingForReady = true
+        addListener(listener)
+        try {
+            playerError?.let { throw it }
+            if (playbackState == Player.STATE_READY) return
+            if (withTimeoutOrNull(15_000) { ready.await(); true } != true) {
+                throw IOException("Audio did not become ready")
+            }
+        } finally {
+            removeListener(listener)
+            waitingForReady = false
+        }
     }
 
     override suspend fun preloadNext(request: HostAudioPreloadRequest) = control {
@@ -170,8 +238,13 @@ internal class ExoCoreAudioPlayer(
 
     override suspend fun play() = control {
         check(currentMediaItem != null)
-        focus.acquire()
+        acquireFocus()
         this.play()
+    }
+
+    private fun acquireFocus() {
+        (AppServices.current()?.audioService() as? PlaybackService)?.prepareCoreForeground()
+        focus.acquire()
     }
 
     override suspend fun pause() = control { pause() }
@@ -184,6 +257,7 @@ internal class ExoCoreAudioPlayer(
         stop()
         clearMediaItems()
         preload = null
+        legacyRequest = null
         focus.release()
     }
 
@@ -233,6 +307,20 @@ internal class ExoCoreAudioPlayer(
 
             override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: PlaybackException) {
                 val generation = eventTime.generation ?: return
+                if (waitingForReady && generation == executor.currentMediaItem.generation) return
+                val legacy = legacyRequest?.takeIf { it.loadGeneration == generation && generation == executor.currentMediaItem.generation }
+                if (legacy != null) {
+                    legacyRequest = null
+                    val position = executor.currentPosition.coerceAtLeast(0) / 1000.0
+                    val autoplay = executor.playWhenReady
+                    launch {
+                        runCatching { legacyCache.remove(listOf(legacy.source.songId)) }
+                        if (!closed.get() && executor.currentMediaItem.generation == generation) {
+                            executor.install(legacy.copy(startTimeSec = position, autoplay = autoplay), legacy.source)
+                        }
+                    }
+                    return
+                }
                 trySend(HostAudioPlayerEvent.Error(hostNetworkError(error), generation))
             }
         }

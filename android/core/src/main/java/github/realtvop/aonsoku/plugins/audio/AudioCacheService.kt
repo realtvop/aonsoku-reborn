@@ -160,6 +160,19 @@ class AudioCacheService internal constructor(
      */
     suspend fun initialize() = locked { }
 
+    /** Exposes older files without restarting transfers now owned by the core scheduler. */
+    suspend fun initializeLegacy(): List<String> = withContext(io) {
+        mutex.withLock {
+            if (!loaded) {
+                load(restorePending = false)
+                loaded = true
+            }
+            loadPending().filterNot { it in _cached.value }
+        }
+    }
+
+    suspend fun finishLegacyPending() = locked { savePending() }
+
     /** Asks for [songId] to be kept; see [request]. */
     fun download(songId: String, source: AudioCacheSource, triggers: List<String> = emptyList()) {
         scope.launch {
@@ -562,7 +575,7 @@ class AudioCacheService internal constructor(
         evict(lruEvictionPlan(_cached.value.values, lruQuota))
     }
 
-    private suspend fun load() {
+    private suspend fun load(restorePending: Boolean = true) {
         val folders = directories()
         val files = LinkedHashMap<String, File>()
         for (directory in folders) {
@@ -605,6 +618,7 @@ class AudioCacheService internal constructor(
             }
         }
 
+        if (!restorePending) return
         for (songId in loadPending()) {
             if (songId in entries || songId in tasks) continue
             val task = Task(songId, AudioCacheSource.Explicit, emptyList(), nextOrder++)

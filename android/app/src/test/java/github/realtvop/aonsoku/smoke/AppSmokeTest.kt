@@ -292,7 +292,7 @@ class AppSmokeTest {
         }
         // The album continues after the tapped song.
         val state = world.graph.player.state.value
-        assertEquals(listOf("Undertow", "Slack Water"), state.contextSongs.map { it.title })
+        assertEquals(listOf("Undertow", "Slack Water"), state.contextSongs.drop(state.contextIndex).map { it.title })
 
         waitUntil("the stream request") { world.server.requested("stream") }
         snapshot("mini-player")

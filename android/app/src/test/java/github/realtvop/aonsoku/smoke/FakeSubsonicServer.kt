@@ -72,6 +72,9 @@ class FakeSubsonicServer {
     @Volatile
     var throttleStreams = true
 
+    @Volatile
+    var streamBytesPerSecond = STREAM_BYTES_PER_SECOND
+
     /** While set, audio is answered with "service unavailable", as a server does that restarts. */
     @Volatile
     var failStreams = false
@@ -375,7 +378,7 @@ class FakeSubsonicServer {
             "stream", "download" -> if (failStreams) MockResponse().setResponseCode(503) else MockResponse()
                 .setHeader("Content-Type", "audio/wav")
                 .setBody(Buffer().write(audio))
-                .apply { if (throttleStreams) throttleBody(STREAM_BYTES_PER_SECOND, 1, TimeUnit.SECONDS) }
+                .apply { if (throttleStreams) throttleBody(streamBytesPerSecond, 1, TimeUnit.SECONDS) }
             else -> failed(0, "Not implemented: $endpoint")
         }
     }
