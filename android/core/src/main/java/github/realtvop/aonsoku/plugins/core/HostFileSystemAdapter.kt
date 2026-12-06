@@ -1,6 +1,7 @@
 package github.realtvop.aonsoku.plugins.core
 
 import android.content.Context
+import android.os.Build
 import github.realtvop.aonsoku.sdk.generated.HostErrorKind
 import github.realtvop.aonsoku.sdk.generated.HostFileDeleteRequest
 import github.realtvop.aonsoku.sdk.generated.HostFilePath
@@ -187,7 +188,8 @@ internal class HostFileSystemAdapter(
             val cache = File(context.cacheDir, "unified-core")
             return HostFileSystemAdapter(
                 File(cache, "audio"), File(media, "downloads"), File(cache, "staging"),
-                File(media, "database"), AndroidCoreFiles,
+                File(media, "database"),
+                if (Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) JvmCoreFiles else AndroidCoreFiles,
             )
         }
     }

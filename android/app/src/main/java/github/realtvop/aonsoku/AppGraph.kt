@@ -11,6 +11,7 @@ import github.realtvop.aonsoku.data.NetworkMonitor
 import github.realtvop.aonsoku.data.api.SubsonicApi
 import github.realtvop.aonsoku.data.coordination.CoordinationManager
 import github.realtvop.aonsoku.data.image.ArtworkStore
+import github.realtvop.aonsoku.data.lyrics.CoreLyricsHostAdapter
 import github.realtvop.aonsoku.data.lyrics.LyricsRepository
 import github.realtvop.aonsoku.data.lyrics.LyricsSources
 import github.realtvop.aonsoku.data.lyrics.LyricsStore
@@ -67,22 +68,22 @@ class AppGraph(
         strings().t("favorites.playlistTitle")
     }
     val homeCache = HomeCache(services.preferences)
-    val lyrics = LyricsRepository(
-        api = api,
+    private val lyricsHost = CoreLyricsHostAdapter(
         library = services.library,
-        songs = library,
         settings = settings,
-        network = network,
         store = LyricsStore(
             choices = File(application.filesDir, "lyrics"),
             cache = File(application.cacheDir, "lyrics"),
         ),
-        sources = LyricsSources(
-            client = httpClient,
-            clientName = "Aonsoku v${BuildConfig.APP_VERSION} (${BuildConfig.REPOSITORY_URL})",
-            lrcLibUrl = lrcLibUrl,
-        ),
-        serverType = { session.credentials?.serverType },
+    )
+    val lyrics = LyricsRepository(
+        services = services,
+        songs = library,
+        settings = settings,
+        network = network,
+        host = lyricsHost,
+        credentials = { session.credentials },
+        lrcLibUrl = lrcLibUrl,
     )
     val offline = OfflineManager(
         cache = services.audioCache,

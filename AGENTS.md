@@ -48,6 +48,7 @@ node --experimental-transform-types packages/rpc-codegen/src/cli.ts --contract <
   --kotlin-out <dir> --vectors-out <file> # Node 22.18+
 pnpm exec vitest run packages/core-protocol/src/duplex-protocol.test.ts
 pnpm exec vitest run packages/core/src/host/phase3-host-ports.test.ts
+pnpm exec vitest run packages/core/src/lyrics/lyrics-service.test.ts
 pnpm exec vitest run packages/core/src/offline/offline-service.test.ts
 pnpm exec vitest run packages/core/src/playback/playback-orchestrator.test.ts
 pnpm exec node packages/core-protocol/scripts/build-bundle.mjs [entry.ts] [output.js]
@@ -82,6 +83,11 @@ xcodebuild test -project ios/AonsokuCoreDeviceTests.xcodeproj -scheme AonsokuCor
   DEVELOPMENT_TEAM=ZW372988NV
 (cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
   ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest --tests '*CoreBridgeTest*')
+# Host QuickJS JNI (macOS/Linux, system C compiler and Gradle's JDK headers).
+# The three modules' unit tests build this automatically and use its library path.
+(cd android && ./gradlew :sdk-kotlin:buildHostQuickJSJni)
+(cd android && ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest)
+(cd android && ./gradlew :app:testDebugUnitTest --tests '*Lyrics*' --tests '*AppSmokeTest*')
 # Physical Android QuickJS and native host verification. Run pnpm install first for the Phase 0 test bundle.
 (cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
   ANDROID_SERIAL="${ANDROID_SERIAL:?Set ANDROID_SERIAL to the physical device serial}" \
@@ -230,9 +236,11 @@ The production Apple host provides NetworkService HTTP,
 URLSession downloads and WebSockets, Keychain, and GRDB. Android provides
 OkHttp, Android Keystore and SupportSQLite, and can attach to a caller-owned
 frame transport. Both hosts open a core-owned `unified-core.sqlite` and acquire
-an exclusive runtime lease. Android opens its bridge in the app process,
-where credential preferences stay current. The caller supplies account-scoped
-lyrics storage. The native ports cap buffered HTTP bodies and SQL replies and
+an exclusive runtime lease. Android `AppServices` opens one lazy bridge in the
+app process, where credential preferences stay current. It drains the bridge
+before allowing it to reopen. The caller supplies account-scoped lyrics storage.
+Robolectric uses the host JNI library and the JVM filesystem adapter. The native
+ports cap buffered HTTP bodies and SQL replies and
 terminate pending RPCs on frame delivery failure. A host that opens an existing
 Room or GRDB library must establish its owner before admitting a session.
 
@@ -262,7 +270,11 @@ store uses the packaged RPC client and passes its native signed-in Subsonic
 parameters. `LibraryLyricsHostAdapter` reuses the existing GRDB lyrics rows
 and `lyrics.selections.v1` preferences, retaining the newest 50 song choices.
 The core checks structured Subsonic lyrics before automatic text sources.
-Android continues to use its existing lyrics adapter.
+Android uses the same RPCs with its native session parameters.
+`CoreLyricsHostAdapter` reuses Room lyrics and the existing choice preferences
+and files. Android requests the raw tracks and text alongside the parsed result
+for its existing repository API. The load RPC also accepts a cache-only flag
+and an optional LRCLIB endpoint for loopback tests.
 
 The Phase 2 host contract lives in `packages/core/src/host`. Its channel 1
 bridge provides HTTP requests and streamed downloads, WebSocket streams and
@@ -2320,29 +2332,26 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   configured in one place, `artworkImageLoader`, used by `AonsokuApplication`
   and by the smoke tests. Screens use `CoverImage`; never build authenticated
   image URLs in UI code.
-- `data/lyrics/`: `LyricsRepository` (`AppGraph.lyrics`) finds the lyrics of a
-  song the way the web player does. OpenSubsonic structured lyrics
+- `data/lyrics/`: `LyricsRepository` (`AppGraph.lyrics`) resolves lyrics through
+  the packaged core. OpenSubsonic structured lyrics
   (`getLyricsBySongId`) come from the Room `lyrics` table or the server and
   are written back to Room, so a song keeps them offline once they were
   shown. Lyrics as text come from the sources in the order of
   `LyricsSettings.sourcePriority`: the music server (`getLyrics`), LRCLIB
-  (`LyricsSources`, off when `lrcLibEnabled` is false, single artist for
+  (off when `lrcLibEnabled` is false, single artist for
   LMS), and a custom lyrics server (JSON entries or plain text, optional
-  `Authorization` value). Answers are cached per song and settings by
-  `LyricsStore` under the cache directory; lookups that found nothing are not
-  repeated for five minutes. `LyricsParser` is the pure part: LRC (several
-  timestamps per line, inline translations as a second line with the same
-  timestamp, a romanization track matched by timestamp), structured tracks
-  (the second track is the translation), and the order of preference when
-  resolving what to show (`resolve`: synced structured, unsynced structured,
-  LRC text, plain text). Per-song choices live in
+  `Authorization` value). `CoreLyricsHostAdapter` keeps cacheable answers in
+  `LyricsStore` under the cache directory. The core remembers misses for five
+  minutes. The player renders the core's parsed result, including LRC offsets,
+  translations, and romanization. Older text cache entries remain readable
+  offline when LRCLIB is enabled because they omit source attribution.
+  Per-song choices live in
   `LyricsSettings.selected`, keyed by `LyricsSong.key` (path, artist, title,
   album, the key the web app used): the chosen custom-server entry, whose
   lyrics `LyricsStore` keeps under the files directory, a timing offset, or
   lyrics turned off. Only the newest `MAX_CHOICES` are kept. As on the web, a
-  chosen entry is served by the custom source in its turn, so it does not
-  override a source placed before it. `revision` changes whenever a choice
-  may have changed what `load` returns.
+  chosen entry is served by the custom source in its turn. `revision` changes
+  when a choice or account reset may have changed what `load` returns.
 - `player/`: `PlayerController` is the only UI-facing owner of playback. It
   binds `PlaybackService`, mirrors its `StateFlow` snapshots into
   `PlayerState`/`PlaybackProgress`, and turns user intent into
@@ -2569,7 +2578,9 @@ colored square per id, so artwork tinting shows up too, and it stands in for
 LRCLIB and a custom lyrics server (`SmokeWorld` passes its address to
 `AppGraph(lrcLibUrl = …)`; nothing a test does may reach the internet).
 `smoke/LyricsRepositoryTest` and `smoke/OfflineManagerTest` use the same
-world without a UI. For downloads the fake server has `throttleStreams`
+world without a UI. The Robolectric test configuration shares the JNI classes across
+sandboxes, and cleanup shuts down the core before resetting singletons.
+For downloads the fake server has `throttleStreams`
 (switch it off, or a download takes as long as playing the song),
 `failStreams`, and `starredPlaylists`; `holdSongSync` keeps the first sync
 from finishing. `SmokeWorld.metered(...)` sets

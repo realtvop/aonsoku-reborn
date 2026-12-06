@@ -64,7 +64,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 
-internal interface CoreAudioPlayerBackend : Closeable {
+interface CoreAudioPlayerBackend : Closeable {
     suspend fun load(request: HostAudioLoadRequest)
     suspend fun preloadNext(request: HostAudioPreloadRequest)
     suspend fun play()

@@ -2357,6 +2357,12 @@ sealed interface LibraryUpdatePlaylistError {
 
 @Serializable
 data class LyricsLoadPayload(
+    @SerialName("cacheOnly")
+    val cacheOnly: kotlin.Boolean? = null,
+    @SerialName("includeData")
+    val includeData: kotlin.Boolean? = null,
+    @SerialName("lrcLibUrl")
+    val lrcLibUrl: kotlin.String? = null,
     @SerialName("settings")
     val settings: github.realtvop.aonsoku.sdk.generated.LyricsSettingsInput,
     @SerialName("song")
@@ -2367,6 +2373,8 @@ data class LyricsLoadPayload(
 
 @Serializable
 data class LyricsLoadSuccess(
+    @SerialName("data")
+    val rpcData: github.realtvop.aonsoku.sdk.generated.LyricsData? = null,
     @SerialName("offsetMs")
     val offsetMs: kotlin.Long,
     @SerialName("result")

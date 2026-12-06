@@ -145,11 +145,13 @@ internal class NativeCoreHost(
         @androidx.annotation.OptIn(UnstableApi::class)
         fun production(context: Context, audioBackend: CoreAudioPlayerBackend? = null): NativeCoreHost {
             val app = context.applicationContext
-            val process = if (Build.VERSION.SDK_INT >= 28) Application.getProcessName()
-            else File("/proc/self/cmdline").readText().substringBefore('\u0000')
             // SharedPreferences caches credentials within a process. Keep
             // production ownership in the app process so reopen sees the last write.
-            check(process == app.applicationInfo.processName) { "Core runtime belongs to the app process" }
+            if (!Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
+                val process = if (Build.VERSION.SDK_INT >= 28) Application.getProcessName()
+                else File("/proc/self/cmdline").readText().substringBefore('\u0000')
+                check(process == app.applicationInfo.processName) { "Core runtime belongs to the app process" }
+            }
             val focus = CoreAudioFocus(app)
             return NativeCoreHost(
                 HostHttpAdapter(network), HostWebSocketAdapter(network),

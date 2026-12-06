@@ -13,8 +13,11 @@ plugins {
 
 // A failing unit test prints its message and stack trace, so the reason can be
 // read from a CI log.
+val hostJniDirectory = project(":sdk-kotlin").layout.buildDirectory.dir("host-jni")
 subprojects {
     tasks.withType<Test>().configureEach {
+        dependsOn(":sdk-kotlin:buildHostQuickJSJni")
+        systemProperty("java.library.path", hostJniDirectory.get().asFile.absolutePath)
         testLogging {
             events(TestLogEvent.FAILED)
             exceptionFormat = TestExceptionFormat.FULL

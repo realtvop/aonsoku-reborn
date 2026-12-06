@@ -13,6 +13,10 @@ import github.realtvop.aonsoku.plugins.preferences.PreferencesService
 import github.realtvop.aonsoku.sdk.generated.HostLyricsService
 import github.realtvop.aonsoku.sdk.generated.HostService
 import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Application-scoped graph for native services shared by UI, plugins, and
@@ -24,16 +28,38 @@ class AppServices internal constructor(
     val preferences: PreferencesService,
     val library: LibraryService,
     val audioCache: AudioCacheService,
+    private val context: Context? = null,
 ) {
     private constructor(context: Context) : this(
         authentication = AuthenticationService.getInstance(context.applicationContext),
         preferences = PreferencesService.getInstance(context.applicationContext),
         library = LibraryService.getInstance(context.applicationContext),
         audioCache = AudioCacheService.getInstance(context.applicationContext),
+        context = context.applicationContext,
     )
 
     private val audio = AtomicReference<AudioService?>(null)
     private val coordination = AtomicReference<CoordinationService?>(null)
+    private val coreBridgeLock = Mutex()
+    private var bridge: CoreRuntimeBridge? = null
+
+    /** Opens the process runtime off the UI thread and waits for any preceding shutdown. */
+    suspend fun coreBridge(
+        hostLyrics: HostLyricsService,
+        audioBackend: CoreAudioPlayerBackend? = null,
+    ): CoreRuntimeBridge = withContext(Dispatchers.IO) {
+        coreBridgeLock.withLock {
+            bridge ?: makeCoreBridge(checkNotNull(context), hostLyrics, audioBackend).also { bridge = it }
+        }
+    }
+
+    suspend fun shutdownCoreBridge() = coreBridgeLock.withLock {
+        try {
+            bridge?.shutdown()
+        } finally {
+            bridge = null
+        }
+    }
 
     fun audioService(): AudioService? = audio.get()
 
