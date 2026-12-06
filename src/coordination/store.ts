@@ -93,12 +93,18 @@ export const useCoordinationStore = create<CoordinationState>()(
           set((s) => {
             s.connectionState = state;
             s.isConnected = state === "connected";
+            if (state !== "connected") s.deviceSnapshots = {};
           });
         },
         onDevicesChanged: (devices) => {
           set((s) => {
             s.devices = devices;
             s.lastSyncAt = Date.now();
+          });
+        },
+        onSnapshotWithdrawn: (deviceId) => {
+          set((s) => {
+            delete s.deviceSnapshots[deviceId];
           });
         },
         onDeviceSnapshot: (

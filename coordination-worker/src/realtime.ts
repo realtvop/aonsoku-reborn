@@ -291,6 +291,19 @@ export class Realtime {
       this.replay(ws);
       return;
     }
+    if (env.type === "withdraw_snapshot") {
+      this.store.transaction(() => {
+        for (const session of this.store.list<Session>("session:"))
+          if (session.deviceId === a.deviceId && !session.transferredTo)
+            this.store.delete(`session:${session.id}`);
+      });
+      for (const peer of this.sockets()) {
+        const observer = this.attachment(peer);
+        if (peer === ws || (observer.joined && (observer.capabilities & 2)))
+          this.send(peer, { type: "snapshot_withdrawn", deviceId: a.deviceId }, { messageId: env.messageId });
+      }
+      return;
+    }
     if (env.type === "snapshot") {
       const s = snapshot(env.snapshot);
       uuid(env.sessionId);

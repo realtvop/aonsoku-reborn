@@ -120,6 +120,11 @@ const Message = Schema.Union([
   }),
   Schema.Struct({
     ...routing,
+    type: Schema.Literal("snapshot_withdrawn"),
+    deviceId: Schema.String,
+  }),
+  Schema.Struct({
+    ...routing,
     type: Schema.Literal("command"),
     expectedGeneration: Schema.Int,
     command: Schema.Unknown,
@@ -277,6 +282,9 @@ function makeAccountCoordination(
     let ready = false;
     let lastSeq = 0;
     let snapshotDirty = false;
+    let snapshotWithdrawn = false;
+    let withdrawalId: string | undefined;
+    let withdrawalSent = false;
     let lastPublishedAt = -Infinity;
     let handoff: PendingHandoff | undefined;
     const pendingCommands = new Set<string>();
@@ -501,7 +509,12 @@ function makeAccountCoordination(
 
     const flushSnapshot = Effect.gen(function* () {
       const { localSnapshot, generation, snapshotRevision } = current();
-      if (!ready || !snapshotDirty || !localSnapshot || handoff) return;
+      if (!ready) return;
+      if (withdrawalId && !withdrawalSent) {
+        yield* send("withdraw_snapshot", {}, withdrawalId);
+        withdrawalSent = true;
+      }
+      if (!snapshotDirty || !localSnapshot || handoff) return;
       const now = yield* Clock.currentTimeMillis;
       if (now - lastPublishedAt < snapshotInterval) return;
       const revision = snapshotRevision + 1;
@@ -512,6 +525,7 @@ function makeAccountCoordination(
         snapshot: localSnapshot,
       });
       snapshotDirty = false;
+      withdrawalId = undefined;
       lastPublishedAt = now;
       yield* update({ snapshotRevision: revision });
     });
@@ -533,7 +547,7 @@ function makeAccountCoordination(
         yield* finishHandoff(transaction);
         yield* update({
           handoffPhase: "failed",
-          localSnapshot: transaction.rollbackSnapshot,
+          localSnapshot: snapshotWithdrawn ? null : transaction.rollbackSnapshot,
           lastError: code,
         });
         yield* emit({
@@ -675,6 +689,10 @@ function makeAccountCoordination(
           )
             return yield* failure(message.code);
           const requestId = message.requestId ?? message.messageId;
+          if (withdrawalId && requestId === withdrawalId) {
+            if (message.code === "internal") withdrawalSent = false;
+            return;
+          }
           if (handoff?.requestId === requestId) {
             if (handoff.awaitingOutcome) yield* requestOutcome(handoff);
             else yield* rollback(message.code);
@@ -692,7 +710,7 @@ function makeAccountCoordination(
             return yield* failure("authentication_failed");
           ready = true;
           yield* Deferred.succeed(welcomed, undefined);
-          yield* update({ connectionState: "connected", lastError: null });
+          yield* update({ connectionState: "connected", lastError: null, deviceSnapshots: {} });
           yield* send("request_snapshots");
           if (handoff?.awaitingOutcome) yield* requestOutcome(handoff);
           yield* flushSnapshot;
@@ -711,6 +729,16 @@ function makeAccountCoordination(
               return yield* failure("device_revoked");
             yield* update({ devices: message.devices });
             return;
+          case "snapshot_withdrawn": {
+            if (message.deviceId === deviceId) {
+              if (withdrawalId === message.messageId) withdrawalId = undefined;
+            } else {
+              const deviceSnapshots = { ...current().deviceSnapshots };
+              delete deviceSnapshots[message.deviceId];
+              yield* update({ deviceSnapshots });
+            }
+            return;
+          }
           case "snapshot_projection": {
             const {
               deviceId,
@@ -1030,6 +1058,7 @@ function makeAccountCoordination(
               ready = false;
               connection = undefined;
               snapshotDirty = current().localSnapshot !== null;
+              withdrawalSent = false;
               for (const reply of commandReplies.values())
                 yield* Deferred.fail(reply, failure("not_connected"));
               commandReplies.clear();
@@ -1112,6 +1141,8 @@ function makeAccountCoordination(
       if (worker) yield* Fiber.interrupt(worker);
       worker = undefined;
       if (activeConfig) yield* storageResult(secure.delete(registrationKey(activeConfig)));
+      activeConfig = undefined;
+      endpoint = undefined;
       yield* SubscriptionRef.set(state, initialState);
     });
     function devicePath(id: string) {
@@ -1155,6 +1186,8 @@ function makeAccountCoordination(
                   commandResults.clear();
                   superseded.clear();
                   snapshotDirty = false;
+                  snapshotWithdrawn = false;
+                  withdrawalId = undefined;
                   lastPublishedAt = -Infinity;
                   lastSeq = 0;
                   yield* SubscriptionRef.set(state, initialState);
@@ -1179,6 +1212,18 @@ function makeAccountCoordination(
           yield* update({ connectionState: "disconnected" });
         }),
       ),
+      withdrawSnapshot: mutations.withPermit(
+        Effect.gen(function* () {
+          const { localSnapshot } = current();
+          if (snapshotWithdrawn && !localSnapshot) return;
+          snapshotWithdrawn = true;
+          snapshotDirty = false;
+          withdrawalId = messageId();
+          withdrawalSent = false;
+          if (localSnapshot) yield* update({ localSnapshot: null });
+          yield* flushSnapshot;
+        }),
+      ),
       publishSnapshot: (snapshot: PlaybackSnapshot) =>
         mutations.withPermit(
           Effect.gen(function* () {
@@ -1194,6 +1239,7 @@ function makeAccountCoordination(
                 handoffPhase: null,
               });
             }
+            snapshotWithdrawn = false;
             snapshotDirty = true;
             yield* update({ localSnapshot: snapshot });
             yield* flushSnapshot;
@@ -1421,6 +1467,7 @@ const makeCoordinationService = (setEpisodeOwnership: SetEpisodeOwnership) => Ef
     connect: (input: CoordinationConnectInput) =>
       withRuntime((runtime) => runtime.connect(input)),
     disconnect: withRuntime((runtime) => runtime.disconnect),
+    withdrawSnapshot: withRuntime((runtime) => runtime.withdrawSnapshot),
     publishSnapshot: (snapshot: PlaybackSnapshot) =>
       withRuntime((runtime) => runtime.publishSnapshot(snapshot)),
     acknowledgeCommand: (messageId: string, succeeded: boolean) =>

@@ -161,7 +161,7 @@ public enum HostErrorKind: String, Codable, Sendable, Equatable {
 }
 
 public enum HostAudioPlayerEvent: Codable, Sendable, Equatable {
-    case stateChanged(durationSec: Double?, loadGeneration: Int64, status: HostAudioPlaybackStatus)
+    case stateChanged(durationSec: Double?, loadGeneration: Int64, sourceIsLocal: Bool? = nil, status: HostAudioPlaybackStatus)
     case clockAnchor(anchor: HostPlaybackClockAnchor, loadGeneration: Int64)
     case buffering(bufferedSec: Double?, isBuffering: Bool, loadGeneration: Int64)
     case ended(loadGeneration: Int64)
@@ -171,11 +171,12 @@ public enum HostAudioPlayerEvent: Codable, Sendable, Equatable {
         case tag = "_tag"
         case field0 = "durationSec"
         case field1 = "loadGeneration"
-        case field2 = "status"
-        case field3 = "anchor"
-        case field4 = "bufferedSec"
-        case field5 = "isBuffering"
-        case field6 = "kind"
+        case field2 = "sourceIsLocal"
+        case field3 = "status"
+        case field4 = "anchor"
+        case field5 = "bufferedSec"
+        case field6 = "isBuffering"
+        case field7 = "kind"
     }
 
     public init(from decoder: Decoder) throws {
@@ -186,17 +187,18 @@ public enum HostAudioPlayerEvent: Codable, Sendable, Equatable {
             self = .stateChanged(
                 durationSec: try container.decode(Double?.self, forKey: .field0),
                 loadGeneration: try container.decode(Int64.self, forKey: .field1),
-                status: try container.decode(HostAudioPlaybackStatus.self, forKey: .field2)
+                sourceIsLocal: try container.decodeIfPresent(Bool.self, forKey: .field2),
+                status: try container.decode(HostAudioPlaybackStatus.self, forKey: .field3)
             )
         case "clockAnchor":
             self = .clockAnchor(
-                anchor: try container.decode(HostPlaybackClockAnchor.self, forKey: .field3),
+                anchor: try container.decode(HostPlaybackClockAnchor.self, forKey: .field4),
                 loadGeneration: try container.decode(Int64.self, forKey: .field1)
             )
         case "buffering":
             self = .buffering(
-                bufferedSec: try container.decode(Double?.self, forKey: .field4),
-                isBuffering: try container.decode(Bool.self, forKey: .field5),
+                bufferedSec: try container.decode(Double?.self, forKey: .field5),
+                isBuffering: try container.decode(Bool.self, forKey: .field6),
                 loadGeneration: try container.decode(Int64.self, forKey: .field1)
             )
         case "ended":
@@ -205,7 +207,7 @@ public enum HostAudioPlayerEvent: Codable, Sendable, Equatable {
             )
         case "error":
             self = .error(
-                kind: try container.decode(HostErrorKind.self, forKey: .field6),
+                kind: try container.decode(HostErrorKind.self, forKey: .field7),
                 loadGeneration: try container.decode(Int64.self, forKey: .field1)
             )
         default:
@@ -218,26 +220,27 @@ public enum HostAudioPlayerEvent: Codable, Sendable, Equatable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         switch self {
-        case let .stateChanged(value0, value1, value2):
+        case let .stateChanged(value0, value1, value2, value3):
             try container.encode("stateChanged", forKey: .tag)
             try container.encode(value0, forKey: .field0)
             try container.encode(value1, forKey: .field1)
-            try container.encode(value2, forKey: .field2)
+            try container.encodeIfPresent(value2, forKey: .field2)
+            try container.encode(value3, forKey: .field3)
         case let .clockAnchor(value0, value1):
             try container.encode("clockAnchor", forKey: .tag)
-            try container.encode(value0, forKey: .field3)
+            try container.encode(value0, forKey: .field4)
             try container.encode(value1, forKey: .field1)
         case let .buffering(value0, value1, value2):
             try container.encode("buffering", forKey: .tag)
-            try container.encode(value0, forKey: .field4)
-            try container.encode(value1, forKey: .field5)
+            try container.encode(value0, forKey: .field5)
+            try container.encode(value1, forKey: .field6)
             try container.encode(value2, forKey: .field1)
         case let .ended(value0):
             try container.encode("ended", forKey: .tag)
             try container.encode(value0, forKey: .field1)
         case let .error(value0, value1):
             try container.encode("error", forKey: .tag)
-            try container.encode(value0, forKey: .field6)
+            try container.encode(value0, forKey: .field7)
             try container.encode(value1, forKey: .field1)
         }
     }

@@ -18,10 +18,12 @@ internal class CoreSessionPlayer(
 ) : SimpleBasePlayer(Looper.getMainLooper()) {
     private var info: HostNowPlayingInfo? = null
     private var localPlayIntent = false
+    private var artworkData: ByteArray? = null
 
-    fun update(info: HostNowPlayingInfo?, localPlayIntent: Boolean) {
+    fun update(info: HostNowPlayingInfo?, localPlayIntent: Boolean, artworkData: ByteArray? = null) {
         this.info = info
         this.localPlayIntent = localPlayIntent
+        this.artworkData = artworkData
         invalidateState()
     }
 
@@ -39,7 +41,8 @@ internal class CoreSessionPlayer(
             .build()
         val item = MediaItem.Builder().setMediaId(current.songId)
             .setMediaMetadata(MediaMetadata.Builder()
-                .setTitle(current.title).setArtist(current.artist).setAlbumTitle(current.album).build())
+                .setTitle(current.title).setArtist(current.artist).setAlbumTitle(current.album)
+                .setArtworkData(artworkData, MediaMetadata.PICTURE_TYPE_FRONT_COVER).build())
             .build()
         val playlist = listOf(MediaItemData.Builder(current.songId)
             .setMediaItem(item)

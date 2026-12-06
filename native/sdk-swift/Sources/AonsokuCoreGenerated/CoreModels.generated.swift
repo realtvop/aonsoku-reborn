@@ -4769,6 +4769,39 @@ public enum CoordinationWatchStateError: Error, Codable, Sendable, Equatable {
     }
 }
 
+public enum CoordinationWithdrawSnapshotError: Error, Codable, Sendable, Equatable {
+    case coordinationError(code: CoordinationEventHandoffFailedCode)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "code"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "CoordinationError":
+            self = .coordinationError(
+                code: try container.decode(CoordinationEventHandoffFailedCode.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .coordinationError(value0):
+            try container.encode("CoordinationError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
 public enum LibraryCountAlbumsErrorLibraryErrorKind: String, Codable, Sendable, Equatable {
     case readOnlyPlaylist = "readOnlyPlaylist"
     case storage = "storage"

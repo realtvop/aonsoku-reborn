@@ -422,6 +422,7 @@ export class CoordinationWsClient implements CoordinationClient {
         this.callbacks.onDevicesChanged(env.devices);
         break;
       case "snapshot_projection":
+      case "snapshot_withdrawn":
         this.callbacks.onSnapshotProjection(env);
         break;
       case "command":

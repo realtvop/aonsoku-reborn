@@ -18,6 +18,8 @@ import github.realtvop.aonsoku.AppGraph
 import github.realtvop.aonsoku.data.image.artworkImageLoader
 import github.realtvop.aonsoku.plugins.AppServices
 import github.realtvop.aonsoku.plugins.audio.PlaybackService
+import github.realtvop.aonsoku.plugins.core.CoreHostPlatform
+import github.realtvop.aonsoku.plugins.core.JvmCoreFiles
 import github.realtvop.aonsoku.session.LoginResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +68,10 @@ class SmokeWorld(private val initializeOnStart: Boolean = true) : TestWatcher() 
         )
         metered(false)
         // Nothing a test does may reach the internet, LRCLIB included.
-        graph = AppGraph(application, lrcLibUrl = server.lrcLibUrl)
+        graph = AppGraph(
+            application, lrcLibUrl = server.lrcLibUrl,
+            corePlatform = CoreHostPlatform(JvmCoreFiles) { application.applicationInfo.processName },
+        )
         if (initializeOnStart) initializeGraph()
         startPlaybackService(application)
         SingletonImageLoader.setUnsafe { context ->

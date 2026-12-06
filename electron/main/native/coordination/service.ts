@@ -319,6 +319,10 @@ export class DesktopNativeCoordinationService {
       if (typeof envelope.snapshotRevision === "number")
         this.revisionByDevice.set(envelope.deviceId, envelope.snapshotRevision);
     }
+    if (envelope.type === "snapshot_withdrawn" && typeof envelope.deviceId === "string") {
+      this.generationByDevice.delete(envelope.deviceId);
+      this.revisionByDevice.delete(envelope.deviceId);
+    }
     if (envelope.type === "command_ack") {
       this.emit("coordinationAck", {
         messageId: envelope.messageId,

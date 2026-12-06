@@ -12,7 +12,7 @@ import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.BasicFileAttributes
 
 /** Host-test fallback for JDKs without an Android descriptor API. */
-internal object JvmCoreFiles : CoreFiles {
+object JvmCoreFiles : CoreFiles {
     override fun attributes(file: File): CoreFileAttributes? = try {
         val info = Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
         CoreFileAttributes(

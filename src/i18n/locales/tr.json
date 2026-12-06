@@ -779,6 +779,7 @@
       },
       "group": "Sunucu",
       "locked": "Sunucu URL ayarları bu dağıtım tarafından kilitlenmiştir.",
+      "keepLocalData": "Aynı sunucunun adresi değiştirildiğinde yerel arşivi ve indirilenleri koru",
       "primaryUrl": {
         "info": "Aonsoku'nun uygulama başladığında ilk denediği sunucu URL'si.",
         "label": "Birincil URL",
@@ -895,6 +896,8 @@
         "enabled": "Akıllı indirmeleri etkinleştir",
         "group": "Akıllı İndirmeler",
         "rule": {
+          "favoriteAlbums": "Favori albümlerdeki şarkılar",
+          "favoriteArtists": "Favori sanatçıların şarkıları",
           "favoritePlaylists": "Favori çalma listeleri",
           "favoriteSongs": "Favori şarkılar"
         }

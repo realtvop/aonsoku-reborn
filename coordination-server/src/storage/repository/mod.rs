@@ -100,6 +100,8 @@ pub trait SessionRepository: Send + Sync + 'static {
         &self,
         cutoff: DateTime<Utc>,
     ) -> Result<u64, CoordinationError>;
+    /// Delete the device's playback snapshots while retaining transfer fences.
+    async fn withdraw_snapshots(&self, device_id: Uuid) -> Result<(), CoordinationError>;
     /// Hard-delete every `Offline`-status playback_sessions row owned by
     /// `device_id` except the one with the given `keep_session_id` (when
     /// `Some`). Returns the number of rows removed. Called when a device

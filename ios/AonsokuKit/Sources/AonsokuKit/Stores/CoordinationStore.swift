@@ -100,6 +100,7 @@ public final class CoordinationStore: RemotePlaybackSource {
     @PerceptionIgnored private var coreConfigKey: String?
     @PerceptionIgnored private var coreControlTask: Task<Void, Never>?
     @PerceptionIgnored private var coreSnapshotTask: Task<Void, Never>?
+    @PerceptionIgnored private var coreSnapshotRevision = 0
     @PerceptionIgnored private var coreClient: CoordinationClient?
     @PerceptionIgnored weak var player: PlayerStore?
     @PerceptionIgnored var preferences: PreferencesService?
@@ -590,11 +591,9 @@ extension CoordinationStore {
                     let playback = try await playback()
                     for try await value in playback.watchState() {
                         guard !Task.isCancelled, let self else { break }
-                        guard value.currentSong != nil, state.isConnected, transactionId == nil,
-                              let snapshot = try await playback.exportHandoffSnapshot() else { continue }
-                        try Task.checkCancellation()
-                        // During handoff and reconnect the server may reject a simultaneous update.
-                        try? await coordination.publishSnapshot(snapshot)
+                        await updateCoreSnapshot(
+                            coordination: coordination, playback: playback, hasSong: value.currentSong != nil
+                        )
                     }
                 } catch {
                     if !Task.isCancelled { self?.toasts?.show(error: error) }
@@ -628,11 +627,35 @@ extension CoordinationStore {
         if connected, !previous.isConnected, let corePlayback, let coreCoordination {
             coreSnapshotTask?.cancel()
             coreSnapshotTask = Task { [weak self] in
-                guard let playback = try? await corePlayback(),
-                      let snapshot = try? await playback.exportHandoffSnapshot(),
-                      !Task.isCancelled, self?.state.isConnected == true else { return }
-                try? await coreCoordination().publishSnapshot(snapshot)
+                guard let self, let playback = try? await corePlayback(),
+                      let coordination = try? await coreCoordination() else { return }
+                await updateCoreSnapshot(coordination: coordination, playback: playback)
             }
+        }
+    }
+
+    private func updateCoreSnapshot(
+        coordination: CoordinationClient, playback: PlaybackClient, hasSong: Bool? = nil
+    ) async {
+        guard !Task.isCancelled else { return }
+        coreSnapshotRevision += 1
+        let revision = coreSnapshotRevision
+        if hasSong == false || player?.radio != nil {
+            try? await coordination.withdrawSnapshot()
+            return
+        }
+        guard state.isConnected, transactionId == nil else { return }
+        do {
+            let snapshot = try await playback.exportHandoffSnapshot()
+            // The connection and playback observers can overlap while exporting.
+            guard revision == coreSnapshotRevision, !Task.isCancelled, transactionId == nil else { return }
+            if let snapshot, player?.radio == nil {
+                try await coordination.publishSnapshot(snapshot)
+            } else if hasSong == nil || player?.radio != nil {
+                try await coordination.withdrawSnapshot()
+            }
+        } catch {
+            // A handoff or reconnect can reject a concurrent publication.
         }
     }
 

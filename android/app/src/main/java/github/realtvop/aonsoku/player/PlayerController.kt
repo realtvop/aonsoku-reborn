@@ -227,11 +227,13 @@ class PlayerController(
     private fun attach(bound: PlaybackService) {
         serviceJob?.cancel()
         service = bound
+        setLocalVolume(bound.getSystemVolume())
         serviceJob = scope.launch {
             launch { bound.playbackState.collect { if (radioCommand != null) onPlayback(it) } }
             launch {
                 bound.events.collect { event ->
-                    if (radioCommand != null || event is AudioEvent.RemoteCommand) onEvent(event)
+                    if (radioCommand != null || event is AudioEvent.RemoteCommand ||
+                        event is AudioEvent.SystemVolumeChanged) onEvent(event)
                 }
             }
         }
@@ -309,7 +311,6 @@ class PlayerController(
                 buffered = snapshot.bufferedTimeSeconds,
             ),
         )
-        setLocalVolume(snapshot.volume)
         val isLoading = snapshot.isBuffering || snapshot.state == "loading"
         updateLocal { state ->
             state.copy(
@@ -477,8 +478,7 @@ class PlayerController(
             }
             return
         }
-        setLocalVolume(clamped)
-        run(AudioCommand.SetVolume(clamped))
+        service?.let { setLocalVolume(it.setSystemVolume(clamped)) }
     }
 
     // endregion
@@ -1208,7 +1208,7 @@ class PlayerController(
                     startRadio(command)
                 }
                 radioCommand != null && (command == AudioCommand.Play || command == AudioCommand.Pause ||
-                    command == AudioCommand.TogglePlayPause || command is AudioCommand.SetVolume ||
+                    command == AudioCommand.TogglePlayPause ||
                     command is AudioCommand.SetSleepTimer || command == AudioCommand.CancelSleepTimer) ->
                     core.withClient {
                         val result = checkNotNull(service).execute(command)

@@ -2054,6 +2054,17 @@ sealed interface CoordinationWatchStateError {
 }
 
 @Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationWithdrawSnapshotError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationWithdrawSnapshotError
+}
+
+@Serializable
 enum class LibraryCountAlbumsErrorLibraryErrorKind {
     @SerialName("readOnlyPlaylist")
     ReadOnlyPlaylist,
@@ -4264,6 +4275,18 @@ class CoordinationWatchStateErrorException(val error: CoordinationWatchStateErro
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CoordinationWatchStateErrorException =
             CoordinationWatchStateErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationWithdrawSnapshotErrorException.Serializer::class)
+class CoordinationWithdrawSnapshotErrorException(val error: CoordinationWithdrawSnapshotError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationWithdrawSnapshotErrorException> {
+        private val delegate = CoordinationWithdrawSnapshotError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationWithdrawSnapshotErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationWithdrawSnapshotErrorException =
+            CoordinationWithdrawSnapshotErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 

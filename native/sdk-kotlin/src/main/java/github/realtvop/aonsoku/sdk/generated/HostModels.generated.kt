@@ -103,6 +103,8 @@ sealed interface HostAudioPlayerEvent {
         val durationSec: kotlin.Double?,
         @SerialName("loadGeneration")
         val loadGeneration: kotlin.Long,
+        @SerialName("sourceIsLocal")
+        val sourceIsLocal: kotlin.Boolean? = null,
         @SerialName("status")
         val status: github.realtvop.aonsoku.sdk.generated.HostAudioPlaybackStatus,
     ) : HostAudioPlayerEvent

@@ -33,6 +33,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
+/** Filesystem and process primitives supplied by the host environment. */
+class CoreHostPlatform(val files: CoreFiles, val processName: () -> String) {
+    companion object {
+        internal val android = CoreHostPlatform(AndroidCoreFiles) {
+            if (Build.VERSION.SDK_INT >= 28) Application.getProcessName()
+            else File("/proc/self/cmdline").readText().substringBefore('\u0000')
+        }
+    }
+}
+
 internal class NativeCoreHost(
     private val http: HostHttpAdapter,
     private val sockets: HostWebSocketAdapter,
@@ -147,22 +157,18 @@ internal class NativeCoreHost(
         private val network = OkHttpClient()
 
         @androidx.annotation.OptIn(UnstableApi::class)
-        fun production(context: Context, audioBackend: CoreAudioPlayerBackend? = null): NativeCoreHost {
+        fun create(context: Context, audioBackend: CoreAudioPlayerBackend?, platform: CoreHostPlatform): NativeCoreHost {
             val app = context.applicationContext
             // SharedPreferences caches credentials within a process. Keep
-            // production ownership in the app process so reopen sees the last write.
-            if (!Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
-                val process = if (Build.VERSION.SDK_INT >= 28) Application.getProcessName()
-                else File("/proc/self/cmdline").readText().substringBefore('\u0000')
-                check(process == app.applicationInfo.processName) { "Core runtime belongs to the app process" }
-            }
+            // runtime ownership in the app process so reopen sees the last write.
+            check(platform.processName() == app.applicationInfo.processName) { "Core runtime belongs to the app process" }
             val focus = CoreAudioFocus(app)
             val media = AndroidCoreSystemMedia()
             return NativeCoreHost(
                 HostHttpAdapter(network), HostWebSocketAdapter(network),
                 HostSecureStorageAdapter(CoreKeystoreStorage(app)), HostSqlAdapter.production(app),
                 File(app.noBackupFilesDir, "unified-core.runtime-lock"),
-                fileSystem = HostFileSystemAdapter.production(app),
+                fileSystem = HostFileSystemAdapter.forContext(app, platform.files),
                 audioPlayer = HostAudioPlayerAdapter(audioBackend ?: ExoCoreAudioPlayer(
                     app, focus, AudioCacheService.getInstance(app), media::setLocalPlayIntent,
                 )),

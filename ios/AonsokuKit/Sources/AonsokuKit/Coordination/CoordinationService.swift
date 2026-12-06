@@ -797,6 +797,11 @@ public final class CoordinationService: @unchecked Sendable {
                 }
             }
 
+        case "snapshot_withdrawn":
+            if let deviceId = dict["deviceId"] as? String {
+                update { _ = $0.deviceSnapshots.removeValue(forKey: deviceId) }
+            }
+
         case "snapshot_projection":
             if let deviceId = dict["deviceId"] as? String,
                !deviceId.isEmpty {

@@ -191,8 +191,9 @@ class CoreRuntimeBridge private constructor(
 
         fun fromContext(
             context: Context, hostLyrics: HostLyricsService, audioBackend: CoreAudioPlayerBackend? = null,
+            platform: CoreHostPlatform = CoreHostPlatform.android,
         ): CoreRuntimeBridge {
-            val host = NativeCoreHost.production(context, audioBackend)
+            val host = NativeCoreHost.create(context, audioBackend, platform)
             return try {
                 fromAssets(context.assets, host, hostLyrics, ownedHost = host)
             } catch (failure: Throwable) {

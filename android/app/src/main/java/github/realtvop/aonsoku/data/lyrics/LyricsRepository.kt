@@ -25,6 +25,10 @@ import github.realtvop.aonsoku.sdk.generated.SubsonicLyricsParams
 import github.realtvop.aonsoku.settings.AppSettings
 import github.realtvop.aonsoku.settings.LyricsSource
 import github.realtvop.aonsoku.settings.SettingsRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +41,7 @@ import kotlin.math.roundToLong
 /** Resolves lyrics in the shared core and keeps Android's native choice and cache formats. */
 class LyricsRepository(
     private val admittedClient: () -> LyricsClient?,
+    private val owner: () -> Long?,
     private val songs: LibraryRepository,
     private val settings: SettingsRepository,
     private val network: NetworkMonitor,
@@ -45,12 +50,38 @@ class LyricsRepository(
     private val lrcLibUrl: String,
 ) {
     private val operations = Mutex()
+    private val active = mutableSetOf<Job>()
     private val _revision = MutableStateFlow(0)
 
     /** Changes when lyrics that were loaded before may be different now. */
     val revision: StateFlow<Int> = _revision.asStateFlow()
 
     private fun client(): LyricsClient = admittedClient() ?: throw ApiException.NotSignedIn()
+
+    // Cancel the operation's child scope without canceling the UI or offline worker that called it.
+    private suspend fun <T> withAccount(operation: suspend () -> T): T = coroutineScope {
+        val job = coroutineContext.job
+        val revision = synchronized(active) {
+            val revision = owner() ?: throw ApiException.NotSignedIn()
+            active.add(job)
+            revision
+        }
+        try {
+            operations.withLock {
+                if (owner() != revision) throw ApiException.NotSignedIn()
+                operation()
+            }
+        } finally {
+            synchronized(active) { active.remove(job) }
+        }
+    }
+
+    internal suspend fun stopAccount() {
+        val jobs = synchronized(active) { active.toList() }
+        jobs.forEach { it.cancel() }
+        jobs.joinAll()
+        host.drain()
+    }
 
     /** Queue entries may lack the file path used in the song's choice key. */
     suspend fun identify(song: Song): LyricsSong {
@@ -77,17 +108,16 @@ class LyricsRepository(
         else -> null
     }
 
-    private suspend fun loadFromCore(song: LyricsSong): LyricsLoadSuccess? = operations.withLock {
-        runSuspendCatching { loadWithCore(song) }.getOrNull()
-    }
+    private suspend fun loadFromCore(song: LyricsSong): LyricsLoadSuccess? =
+        runSuspendCatching { withAccount { loadWithCore(song) } }.getOrNull()
 
     /** The structured lyrics the library keeps for offline playback. */
-    suspend fun structured(songId: String): List<StructuredLyrics> = operations.withLock {
-        runSuspendCatching {
+    suspend fun structured(songId: String): List<StructuredLyrics> = runSuspendCatching {
+        withAccount {
             val current = settings.current
             client().load(payload(LyricsSong(songId, "", ""), current, emptyList())).rpcData.toNative().structured
-        }.getOrDefault(emptyList())
-    }
+        }
+    }.getOrDefault(emptyList())
 
     private suspend fun loadWithCore(song: LyricsSong): LyricsLoadSuccess? {
         val current = settings.current
@@ -133,15 +163,15 @@ class LyricsRepository(
         return plain
     }
 
-    suspend fun candidates(title: String, artist: String): List<LyricsCandidate> = operations.withLock {
-        val input = coreSettings(settings.current, emptyList(), null)
-        if (input.customServerUrl.isEmpty()) return@withLock emptyList()
-        runSuspendCatching {
+    suspend fun candidates(title: String, artist: String): List<LyricsCandidate> = runSuspendCatching {
+        withAccount {
+            val input = coreSettings(settings.current, emptyList(), null)
+            if (input.customServerUrl.isEmpty()) return@withAccount emptyList()
             client().searchCustom(LyricsSearchCustomPayload(artist, input, title)).map { candidate ->
                 LyricsCandidate(candidate.id, candidate.title, candidate.artist, candidate.lyrics, candidate.romaji)
             }
-        }.getOrDefault(emptyList())
-    }
+        }
+    }.getOrDefault(emptyList())
 
     suspend fun choose(
         song: LyricsSong,
@@ -149,9 +179,9 @@ class LyricsRepository(
         index: Int,
         title: String = "",
         artist: String = "",
-    ) = operations.withLock {
+    ) = withAccount {
         val lyrics = candidate.lyrics?.trim().orEmpty()
-        if (lyrics.isEmpty()) return@withLock
+        if (lyrics.isEmpty()) return@withAccount
         val offset = settings.current.lyrics.selected[song.key]?.offset ?: 0.0
         val body = LyricsDataText(candidate.romaji?.trim()?.takeIf { it.isNotEmpty() }, lyrics)
         val key = candidate.key(index)
@@ -173,15 +203,15 @@ class LyricsRepository(
         _revision.update { it + 1 }
     }
 
-    suspend fun setDisabled(song: LyricsSong, disabled: Boolean) = operations.withLock {
+    suspend fun setDisabled(song: LyricsSong, disabled: Boolean) = withAccount {
         val choice = if (disabled) LyricsSetChoicePayloadChoice(null, null, true, 0) else null
         client().setChoice(LyricsSetChoicePayload(choice, song.toCoreQuery()))
         _revision.update { it + 1 }
     }
 
     /** Shifts the lyrics by [seconds]; positive shows them later. */
-    suspend fun setOffset(song: LyricsSong, seconds: Double) = operations.withLock {
-        if (!seconds.isFinite()) return@withLock
+    suspend fun setOffset(song: LyricsSong, seconds: Double) = withAccount {
+        if (!seconds.isFinite()) return@withAccount
         val offsetMs = (seconds.coerceIn(OFFSET_MIN, OFFSET_MAX) * 10).roundToInt() * 100L
         val existing = host.getChoice(HostLyricsGetChoicePayload(song.key))
         val choice = if (offsetMs == 0L && existing?.customKey == null && existing?.disabled != true) null
@@ -195,29 +225,27 @@ class LyricsRepository(
     }
 
     /** Forgets cached text and misses while keeping the library's structured lyrics. */
-    suspend fun clearCache() = operations.withLock {
+    suspend fun clearCache() = withAccount {
         host.clearCache()
         client().clearNegativeCache()
     }
 
-    suspend fun clearAccount() = operations.withLock {
+    internal suspend fun clearAccount() = operations.withLock {
         host.clearAccount()
         admittedClient()?.clearNegativeCache()
         _revision.update { it + 1 }
     }
 
     private fun payload(song: LyricsSong, current: AppSettings, sources: List<CoreSource>): LyricsLoadPayload {
-        val session = credentials()
-        val subsonic = session?.let {
-            SubsonicLyricsParams(it.serverUrl, SubsonicAuthBuilder.buildQueryParams(
-                it.username, it.password, it.authType, it.protocolVersion,
-            ))
-        }
+        val session = credentials() ?: throw ApiException.NotSignedIn()
+        val subsonic = SubsonicLyricsParams(session.serverUrl, SubsonicAuthBuilder.buildQueryParams(
+            session.username, session.password, session.authType, session.protocolVersion,
+        ))
         return LyricsLoadPayload(
             cacheOnly = !network.online,
             includeData = true,
             lrcLibUrl = lrcLibUrl,
-            settings = coreSettings(current, sources, session?.serverType),
+            settings = coreSettings(current, sources, session.serverType),
             song = song.toCoreQuery(),
             subsonic = subsonic,
         )

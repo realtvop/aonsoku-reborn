@@ -288,6 +288,17 @@ impl SessionRepository for SqliteSessionRepository {
         Ok(res.rows_affected())
     }
 
+    async fn withdraw_snapshots(&self, device_id: Uuid) -> Result<(), CoordinationError> {
+        sqlx::query(
+            "DELETE FROM playback_sessions WHERE device_id = ? AND status != 'transferred'",
+        )
+        .bind(device_id.to_string())
+        .execute(&self.pool)
+        .await
+        .map_err(|e| CoordinationError::internal(e.to_string()))?;
+        Ok(())
+    }
+
     async fn delete_offline_for_device(
         &self,
         device_id: Uuid,

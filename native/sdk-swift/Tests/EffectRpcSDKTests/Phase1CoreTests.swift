@@ -251,6 +251,7 @@ final class Phase1CoreTests: XCTestCase {
         try golden.rpc("Coordination.disconnect", RpcVoid.self, RpcVoid.self, error: CoordinationDisconnectError.self)
         try golden.rpc("Coordination.forgetDevice", RpcVoid.self, RpcVoid.self, error: CoordinationForgetDeviceError.self)
         try golden.rpc("Coordination.getState", RpcVoid.self, CoordinationState.self, error: CoordinationGetStateError.self)
+        try golden.rpc("Coordination.withdrawSnapshot", RpcVoid.self, RpcVoid.self, error: CoordinationWithdrawSnapshotError.self)
         try golden.rpc("Coordination.publishSnapshot", PlaybackSnapshot.self, RpcVoid.self, error: CoordinationPublishSnapshotError.self)
         try golden.rpc("Coordination.refreshDevices", RpcVoid.self, RpcVoid.self, error: CoordinationRefreshDevicesError.self)
         try golden.rpc("Coordination.relinquish", CoordinationRelinquishPayload.self, RpcVoid.self, error: CoordinationRelinquishError.self)

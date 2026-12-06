@@ -74,6 +74,7 @@ const tsTokenStore: CoordinationTokenStore = {
 export interface CoordinationManagerCallbacks {
   onConnectionStateChange: (state: ConnectionState) => void;
   onDevicesChanged: (devices: DeviceDto[]) => void;
+  onSnapshotWithdrawn?: (deviceId: string) => void;
   onDeviceSnapshot: (
     deviceId: DeviceId,
     snapshot: PlaybackSnapshot,
@@ -322,7 +323,11 @@ export class CoordinationManager {
         this.callbacks.onDevicesChanged(devices);
       },
       onSnapshotProjection: (env) => {
-        if (env.type === "snapshot_projection") {
+        if (env.type === "snapshot_withdrawn") {
+          this.deviceGenerations.delete(env.deviceId);
+          this.deviceSnapshotRevisions.delete(env.deviceId);
+          this.callbacks.onSnapshotWithdrawn?.(env.deviceId);
+        } else if (env.type === "snapshot_projection") {
           // Feed the generation cache so the stale-epoch retry path can
           // refresh without a server round-trip.
           this.deviceGenerations.set(env.deviceId, env.generation);

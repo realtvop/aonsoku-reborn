@@ -20,6 +20,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import kotlinx.coroutines.async
+import github.realtvop.aonsoku.data.api.ApiException
+import github.realtvop.aonsoku.sdk.generated.LyricsDataText
+import github.realtvop.aonsoku.sdk.generated.LyricsSetChoicePayload
+import github.realtvop.aonsoku.sdk.generated.LyricsSetChoicePayloadChoice
+import github.realtvop.aonsoku.sdk.generated.LyricsSongQuery
 
 /**
  * The lyric lookups and per-song choices on the real services, against the
@@ -62,6 +68,36 @@ class LyricsRepositoryTest {
     }
 
     private fun choices() = world.graph.settings.current.lyrics.selected
+
+    @Test
+    fun signOutDrainsLyricsAndRejectsStaleStorageWrites() {
+        world.server.lyricsBodyDelayMillis = 5_000
+        val loading = world.graph.scope.async { lyrics.load(lowTide) }
+        world.waitUntil("an in-flight lyrics request") { requests("getLyricsBySongId") == 1 }
+        world.await { world.graph.signOut() }
+        assertTrue(loading.isCancelled)
+        assertTrue(choices().isEmpty())
+        assertNull(world.await { world.graph.services.library.getLyrics(lowTide.id) })
+
+        val stale = LyricsCandidate("stale", null, null, "old account lyrics", null)
+        val error = world.await { runCatching { lyrics.choose(lowTide, stale, 0) }.exceptionOrNull() }
+        assertTrue(error is ApiException.NotSignedIn)
+        assertNull(world.await { lyrics.load(slackWater) }.text)
+        assertEquals(1, requests("getLyricsBySongId"))
+
+        // Even an RPC issued on a bridge with no admitted account cannot write host data.
+        val rejected = world.await {
+            val client = world.graph.coreBridge().client.lyrics
+            runCatching {
+                client.setChoice(LyricsSetChoicePayload(
+                    LyricsSetChoicePayloadChoice(LyricsDataText(null, "old account lyrics"), "stale", false, 0),
+                    LyricsSongQuery("", "", 1.0, lowTide.id, "", "Old song"),
+                ))
+            }.isFailure
+        }
+        assertTrue(rejected)
+        assertTrue(choices().isEmpty())
+    }
 
     @Test
     fun structuredLyricsAreKeptInTheLibrary() {

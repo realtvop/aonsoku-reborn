@@ -83,6 +83,39 @@ class CoordinationManagerTest {
     }
 
     @Test
+    fun stopClearAndRadioWithdrawThePublishedSong() {
+        connect()
+        val graph = world.graph
+        val rpc = world.await { graph.accountClient() }
+        val songs = world.await { graph.library.albumSongs("al-2").songs }
+        val radio = github.realtvop.aonsoku.data.model.Radio(
+            "radio", "Radio", "${world.server.url}/rest/stream.view?id=radio",
+        )
+        val exits: List<() -> Unit> = listOf(
+            { world.await { rpc.playback.stop() } },
+            { graph.player.clear() },
+            { graph.player.playRadio(listOf(radio), 0) },
+        )
+        for (exit in exits) {
+            val published = server.receivedOfType("snapshot").size
+            graph.player.playSongs(songs, 0, bypassConfirmation = true)
+            world.waitUntil("the song to be published") { server.receivedOfType("snapshot").size > published }
+            val withdrawals = server.receivedOfType("withdraw_snapshot").size
+            exit()
+            world.waitUntil("the snapshot to be withdrawn") {
+                server.receivedOfType("withdraw_snapshot").size > withdrawals &&
+                    world.await { rpc.coordination.getState() }.localSnapshot == null
+            }
+        }
+        val published = server.receivedOfType("snapshot").size
+        val opened = server.socketsOpened.get()
+        server.dropSocket()
+        world.waitUntil("coordination to reconnect") { server.socketsOpened.get() > opened && state.isConnected }
+        assertNull(world.await { rpc.coordination.getState() }.localSnapshot)
+        assertEquals(published, server.receivedOfType("snapshot").size)
+    }
+
+    @Test
     fun invalidAddressesPreserveTheAcceptedConfigAndAnInvalidSavedAddressCanBeReplaced() {
         connect()
         val app = world.graph.application
@@ -224,7 +257,7 @@ class CoordinationManagerTest {
         assertTrue(shown.isPlaying)
         assertEquals("so-al-2-1", player.local.value.current?.id)
         world.waitUntil("this device to pause") { !player.local.value.isPlaying }
-        assertTrue(toasts.any { it.message == "Remote controlling: Desk" })
+        world.waitUntil("the remote-control confirmation") { toasts.any { it.message == "Remote controlling: Desk" } }
 
         player.next()
         player.seek(30.0)

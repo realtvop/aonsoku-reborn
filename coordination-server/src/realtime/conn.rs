@@ -258,6 +258,9 @@ async fn handle_inbound(
     let _ownership = if matches!(
         env.payload,
         Payload::Snapshot { .. }
+            | Payload::WithdrawSnapshot
+            | Payload::RequestSnapshots
+            | Payload::Hello { .. }
             | Payload::TargetReady { .. }
             | Payload::RelinquishAck { .. }
             | Payload::HandoffStatusRequest { .. }
@@ -357,6 +360,38 @@ async fn handle_inbound(
             let _ = registry.send(device_id, ack);
             // Heartbeat does not write to SQLite — online status lives in the
             // in-memory registry. Presence is persisted only on disconnect.
+        }
+        Payload::WithdrawSnapshot => {
+            if let Err(error) = state.session_cache.withdraw_snapshots(device_id).await {
+                tracing::error!(?error, "failed to withdraw playback snapshots");
+                let _ = registry.send(
+                    device_id,
+                    error_envelope(
+                        env.message_id,
+                        ErrorCode::Internal,
+                        "snapshot withdrawal failed",
+                        server_time,
+                    ),
+                );
+                return;
+            }
+            for other in registry.online_devices_for_account(account_id) {
+                let _ = registry.send(
+                    other,
+                    Envelope {
+                        version: PROTOCOL_VERSION,
+                        message_id: env.message_id,
+                        connection_id: None,
+                        source_device_id: Some(device_id),
+                        target_device_id: Some(other),
+                        session_id: None,
+                        expected_generation: None,
+                        seq: None,
+                        server_time: Some(server_time),
+                        payload: Payload::SnapshotWithdrawn { device_id },
+                    },
+                );
+            }
         }
         Payload::Snapshot {
             session_id,
@@ -1579,6 +1614,92 @@ mod tests {
             last_seq: 0,
         });
         rx
+    }
+
+    #[tokio::test]
+    async fn withdrawal_removes_cached_and_persisted_snapshots() {
+        let (_dir, state) = setup_state().await;
+        let registry = &state.realtime;
+        let account = state
+            .repos
+            .accounts
+            .upsert_by_lookup_key("withdraw", 100)
+            .await
+            .unwrap();
+        let source = state
+            .repos
+            .devices
+            .create(account.id, "A", "web", None, 0, "ha", Uuid::new_v4())
+            .await
+            .unwrap();
+        let peer = state
+            .repos
+            .devices
+            .create(account.id, "B", "web", None, 0, "hb", Uuid::new_v4())
+            .await
+            .unwrap();
+        let mut source_rx = register_fake_device(registry, source.id, account.id);
+        let mut peer_rx = register_fake_device(registry, peer.id, account.id);
+        let connection = registry.connection_id_for(source.id).unwrap();
+
+        let envelope = |payload| Envelope {
+            version: PROTOCOL_VERSION,
+            message_id: Uuid::new_v4(),
+            connection_id: Some(connection),
+            source_device_id: None,
+            target_device_id: None,
+            session_id: None,
+            expected_generation: None,
+            seq: None,
+            server_time: None,
+            payload,
+        };
+        let snapshot = sample_snapshot();
+        let session_id = snapshot.session_id;
+        handle_inbound(
+            &state,
+            registry,
+            source.id,
+            account.id,
+            connection,
+            1,
+            envelope(Payload::Snapshot {
+                session_id: Some(session_id),
+                generation: 1,
+                snapshot_revision: 1,
+                snapshot,
+            }),
+        )
+        .await;
+        assert!(matches!(
+            peer_rx.try_recv().unwrap().payload,
+            Payload::SnapshotProjection { .. }
+        ));
+        state.session_cache.flush_dirty().await.unwrap();
+
+        let withdraw = envelope(Payload::WithdrawSnapshot);
+        let request_id = withdraw.message_id;
+        handle_inbound(
+            &state, registry, source.id, account.id, connection, 2, withdraw,
+        )
+        .await;
+        assert_eq!(source_rx.try_recv().unwrap().message_id, request_id);
+        assert!(matches!(peer_rx.try_recv().unwrap().payload,
+            Payload::SnapshotWithdrawn { device_id } if device_id == source.id));
+        assert!(state
+            .session_cache
+            .find_active_for_device(source.id)
+            .await
+            .unwrap()
+            .is_none());
+        assert!(state
+            .repos
+            .sessions
+            .find_by_id(session_id)
+            .await
+            .unwrap()
+            .is_none());
+        assert_eq!(state.session_cache.flush_dirty().await.unwrap(), 0);
     }
 
     #[tokio::test]

@@ -84,7 +84,8 @@ xcodebuild test -project ios/AonsokuCoreDeviceTests.xcodeproj -scheme AonsokuCor
 (cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
   ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest --tests '*CoreBridgeTest*')
 # Host QuickJS JNI (macOS/Linux, system C compiler and Gradle's JDK headers).
-# The three modules' unit tests build this automatically and use its library path.
+# The app, core, and SDK unit tests build this automatically on macOS/Linux.
+# Other hosts exclude the QuickJS-dependent suites and run the remaining JVM tests.
 (cd android && ./gradlew :sdk-kotlin:buildHostQuickJSJni)
 (cd android && ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest)
 (cd android && ./gradlew :app:testDebugUnitTest --tests '*Lyrics*' --tests '*AppSmokeTest*')
@@ -245,7 +246,9 @@ frame transport. Both hosts open a core-owned `unified-core.sqlite` and acquire
 an exclusive runtime lease. Android `AppServices` opens one lazy bridge in the
 app process, where credential preferences stay current. It drains the bridge
 before allowing it to reopen. The caller supplies account-scoped lyrics storage.
-Robolectric uses the host JNI library and the JVM filesystem adapter. The native
+Robolectric fixtures inject their process and filesystem primitives and use the
+host JNI library. The Android host always checks app-process ownership and its
+default filesystem uses directory descriptors. The native
 ports cap buffered HTTP bodies and SQL replies and
 terminate pending RPCs on frame delivery failure. Android Core HTTP follows
 up to five redirects for explicitly idempotent GET and HEAD requests,
@@ -284,7 +287,9 @@ and `lyrics.selections.v1` preferences, retaining the newest 50 song choices.
 The core checks structured Subsonic lyrics before automatic text sources.
 Android uses the same RPCs with its native session parameters.
 `CoreLyricsHostAdapter` reuses Room lyrics and the existing choice preferences
-and files. Android requests the raw tracks and text alongside the parsed result
+and files. Android admits lyrics operations and host storage against the
+current account revision and drains them before account erasure. It requests
+the raw tracks and text alongside the parsed result
 for its existing repository API. The load RPC also accepts a cache-only flag
 and an optional LRCLIB endpoint for loopback tests.
 
@@ -328,7 +333,9 @@ through the process bridge. PlaybackService supplies the foreground notification
 and owns one Media3 session for Core songs, remote playback, and radio. Its Core
 player projection sends transport commands through the notification dispatcher.
 The ExoPlayer adapter holds foreground status during preparation and rebuffering
-using local play intent. PlaybackService plays radio with its native executor.
+using local play intent. The Android slider and hardware keys both project
+system media volume. Core gain remains available for ReplayGain and remote
+commands. Core media artwork resolves through the native cover cache. PlaybackService plays radio with its native executor.
 Entering radio stops the core song
 executor, and starting a core song stops radio first. A paused load waits for
 ExoPlayer readiness before the target can acknowledge a handoff. While remote
@@ -365,7 +372,9 @@ legacy files and collection markers available through AudioCacheService.
 Android requires a recorded account owner for legacy audio. It drains legacy
 downloads and quarantines or deletes the old playback roots before admitting
 another owner.
-The ExoPlayer adapter retries the signed stream after a damaged legacy file.
+The ExoPlayer adapter reports whether its current media item is local before
+Core schedules a stream-cache fill. It retries the signed stream after a
+damaged legacy file. Legacy index changes update the Core LRU allowance.
 Android smart rules can keep starred songs and members of starred playlists,
 albums, and artists. Smart downloads are pruned only when every enabled
 rule resolves complete membership. Primary-address changes erase the previous
@@ -462,6 +471,10 @@ Coordination RPCs on channel 0. It keeps device credentials in secure storage
 by coordination server and Subsonic account, and owns fresh-ticket WebSocket
 connections inside the account scope. The service coalesces playback snapshots,
 routes remote commands and acknowledgements, and handles handoff deadlines.
+Apple and Android withdraw the local snapshot on stop or entry into radio.
+Both coordination servers discard the device's replayable snapshots and tell
+observers to remove the projection. A pending withdrawal is retried after
+reconnect.
 Receivers check the playback generation and remember completed command
 acknowledgements across socket reconnects. The Rust and Worker servers give
 relinquish its own deadline, persist the terminal commit with the ownership

@@ -38,7 +38,7 @@ internal class CorePlayback(
             AudioCommand.Next -> { leaveRadio(); playback.next() }
             AudioCommand.Previous -> { leaveRadio(); playback.previous() }
             is AudioCommand.Seek -> playback.seek(PlaybackSeekPayload(command.positionSeconds))
-            is AudioCommand.SetVolume -> playback.setVolume(PlaybackSetVolumePayload(command.value))
+            is AudioCommand.SetVolume -> error("Local volume is handled by the audio service")
             is AudioCommand.SetShuffle -> queue.setShuffle(QueueSetShufflePayload(command.enabled))
             is AudioCommand.SetRepeat -> queue.setLoopState(QueueSetLoopStatePayload(loopMode(command.mode)))
             is AudioCommand.SetSleepTimer -> playback.setSleepTimer(PlaybackSetSleepTimerPayload(

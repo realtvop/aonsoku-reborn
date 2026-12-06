@@ -199,6 +199,16 @@ class CoordinationClient(private val client: EffectRpcClient) {
             errorSerializer = CoordinationWatchStateErrorException.Serializer,
         )
 
+    suspend fun withdrawSnapshot(): Unit {
+        client.callUnary(
+            tag = "Coordination.withdrawSnapshot",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationWithdrawSnapshotErrorException.Serializer,
+        )
+    }
+
 }
 
 class LibraryClient(private val client: EffectRpcClient) {

@@ -1,7 +1,6 @@
 package github.realtvop.aonsoku.plugins.core
 
 import android.content.Context
-import android.os.Build
 import github.realtvop.aonsoku.sdk.generated.HostErrorKind
 import github.realtvop.aonsoku.sdk.generated.HostFileDeleteRequest
 import github.realtvop.aonsoku.sdk.generated.HostFilePath
@@ -38,7 +37,7 @@ internal class HostFileSystemAdapter(
     downloadsDir: File,
     tempDir: File,
     databaseDir: File,
-    private val files: CoreFiles = JvmCoreFiles,
+    private val files: CoreFiles,
 ) : HostFileSystemService, Closeable {
     private val lock = Any()
     private val roots = mutableMapOf<File, CoreDirectory>()
@@ -187,18 +186,17 @@ internal class HostFileSystemAdapter(
             File(context.noBackupFilesDir, "unified-core"), File(context.cacheDir, "unified-core"),
         )
 
-        fun production(context: Context): HostFileSystemAdapter {
+        fun forContext(context: Context, files: CoreFiles): HostFileSystemAdapter {
             val (media, cache) = roots(context)
             return HostFileSystemAdapter(
                 File(cache, "audio"), File(media, "downloads"), File(cache, "staging"),
-                File(media, "database"),
-                if (Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) JvmCoreFiles else AndroidCoreFiles,
+                File(media, "database"), files,
             )
         }
     }
 }
 
-internal data class CoreFileAttributes(
+data class CoreFileAttributes(
     val directory: Boolean,
     val regular: Boolean,
     val symlink: Boolean,
@@ -207,12 +205,12 @@ internal data class CoreFileAttributes(
     val identity: Any,
 )
 
-internal interface CoreDirectory : Closeable {
+interface CoreDirectory : Closeable {
     val path: File
     val identity: Any
 }
 
-internal interface CoreFiles {
+interface CoreFiles {
     fun attributes(file: File): CoreFileAttributes?
     fun openRoot(file: File): CoreDirectory
     fun openDirectory(file: File): CoreDirectory

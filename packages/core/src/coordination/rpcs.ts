@@ -37,6 +37,7 @@ export const CoordinationRpcs = RpcGroup.make(
     error,
     stream: true,
   }),
+  Rpc.make("Coordination.withdrawSnapshot", { error }),
   Rpc.make("Coordination.publishSnapshot", {
     payload: PlaybackSnapshot,
     error,
@@ -91,6 +92,7 @@ export const CoordinationRpcHandlers = CoordinationRpcs.toLayer(
       "Coordination.watchState": () => coordination.watchState,
       "Coordination.watchEvents": () => coordination.watchEvents,
       "Coordination.publishSnapshot": coordination.publishSnapshot,
+      "Coordination.withdrawSnapshot": () => coordination.withdrawSnapshot,
       "Coordination.sendCommand": ({
         targetDeviceId,
         expectedGeneration,

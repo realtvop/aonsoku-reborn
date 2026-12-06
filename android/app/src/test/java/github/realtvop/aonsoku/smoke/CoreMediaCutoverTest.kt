@@ -3,12 +3,16 @@ package github.realtvop.aonsoku.smoke
 import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
+import android.content.Context
+import android.media.AudioManager
+import github.realtvop.aonsoku.sdk.generated.PlaybackSetVolumePayload
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import github.realtvop.aonsoku.data.coordination.CoordinationJson
 import github.realtvop.aonsoku.data.model.Radio
 import github.realtvop.aonsoku.player.QueueSource
+import github.realtvop.aonsoku.plugins.audio.AudioCacheSource
 import github.realtvop.aonsoku.plugins.audio.AudioCacheUtils
 import github.realtvop.aonsoku.plugins.audio.PlaybackService
 import github.realtvop.aonsoku.sdk.generated.DownloadPriority
@@ -16,6 +20,7 @@ import github.realtvop.aonsoku.sdk.generated.OfflineGetCachedSongPayload
 import github.realtvop.aonsoku.sdk.generated.PlaybackApplyHandoffSnapshotPayload
 import github.realtvop.aonsoku.sdk.generated.PlaybackSnapshot
 import github.realtvop.aonsoku.sdk.generated.PlaybackStateStatus
+import github.realtvop.aonsoku.sdk.generated.PlaybackSourceMode
 import github.realtvop.aonsoku.sdk.generated.RemoteCommand
 import github.realtvop.aonsoku.settings.ReplayGainSettings
 import java.io.File
@@ -85,6 +90,9 @@ class CoreMediaCutoverTest {
             world.waitUntil("Core metadata and commands in Media3") {
                 controller.currentMediaItem?.mediaId == songs.first().id &&
                     controller.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT)
+            }
+            world.waitUntil("native artwork in Media3") {
+                controller.mediaMetadata.artworkData?.isNotEmpty() == true
             }
             controller.seekToNext()
             world.waitUntil("Media3 Next") { world.await { playback.getState() }.currentSong?.id == songs[1].id }
@@ -174,6 +182,41 @@ class CoreMediaCutoverTest {
     }
 
     @Test
+    fun playingLegacyAudioSkipsTheCoreLruCopyAndTracksLegacyBudgetChanges() {
+        world.server.throttleStreams = false
+        world.signIn()
+        val quota = 1_000_000L
+        graph.settings.update { it.copy(cache = it.cache.copy(lruQuota = quota)) }
+        val cache = graph.services.audioCache
+        val songs = world.await { graph.library.albumSongs("al-2").songs }
+        val song = songs.first()
+        val client = world.await { graph.accountClient() }
+        world.waitUntil("the initial Core LRU budget") {
+            world.await { client.offline.getState() }.policy.maxCacheBytes == quota.toString()
+        }
+        world.await { cache.request(song.id, AudioCacheSource.Lru) }
+        world.waitUntil("the legacy LRU file") { cache.cached.value[song.id]?.source == AudioCacheSource.Lru }
+        val bytes = cache.cached.value.getValue(song.id).sizeBytes
+        world.waitUntil("the reduced Core LRU budget") {
+            world.await { client.offline.getState() }.policy.maxCacheBytes == (quota - bytes).toString()
+        }
+        graph.player.playSongs(listOf(song), 0)
+        world.waitUntil("the legacy source reported to Core") {
+            val state = world.await { client.playback.getState() }
+            state.currentSong?.id == song.id && state.status == PlaybackStateStatus.Playing &&
+                state.sourceMode == PlaybackSourceMode.LocalFile
+        }
+        assertTrue(world.await { client.offline.getState() }.downloads.none { it.songId == song.id })
+        world.await {
+            client.playback.stop()
+            cache.remove(listOf(song.id))
+        }
+        world.waitUntil("the restored Core LRU budget") {
+            world.await { client.offline.getState() }.policy.maxCacheBytes == quota.toString()
+        }
+    }
+
+    @Test
     fun radioStopsCoreAndSelectingASongStopsRadioAndRetriesADamagedLegacyFile() {
         world.server.streamBytesPerSecond = 12_000
         val legacySong = "so-al-2-1"
@@ -231,6 +274,29 @@ class CoreMediaCutoverTest {
     }
 
     @Test
+    fun systemVolumeChangesAndSliderStayInSyncDuringCorePlayback() {
+        world.signIn()
+        world.waitUntil("player observation") { graph.player.state.value.connected }
+        val songs = world.await { graph.library.albumSongs("al-2").songs }
+        graph.player.playSongs(songs, 0)
+        world.waitUntil("core song") { graph.player.state.value.current?.id == songs.first().id }
+        val audio = graph.application.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val stream = AudioManager.STREAM_MUSIC
+        val max = audio.getStreamMaxVolume(stream)
+        graph.player.setVolume(1.0)
+        assertEquals(max, audio.getStreamVolume(stream))
+        audio.setStreamVolume(stream, max / 2, 0)
+        graph.application.sendBroadcast(Intent("android.media.VOLUME_CHANGED_ACTION")
+            .putExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", stream))
+        val expected = (max / 2).toDouble() / max
+        world.waitUntil("hardware volume projected to slider") { graph.player.volume.value == expected }
+        graph.player.setVolume(0.0)
+        assertEquals(0, audio.getStreamVolume(stream))
+        assertEquals(0.0, graph.player.volume.value, 0.0)
+        assertEquals(1.0, world.await { graph.accountClient().playback.getState() }.volume, 0.0)
+    }
+
+    @Test
     fun coreOwnsPlaybackQueueGainAndResumeAcrossRuntimeShutdown() {
         world.server.streamBytesPerSecond = 12_000
         world.signIn()
@@ -246,14 +312,17 @@ class CoreMediaCutoverTest {
         graph.player.pause()
         world.waitUntil("paused playback") { world.await { client.playback.getState() }.status == PlaybackStateStatus.Paused }
         graph.player.addToQueueNext(listOf(songs.last()))
-        graph.player.setVolume(0.5)
+        world.await { client.playback.setVolume(PlaybackSetVolumePayload(0.5)) }
         world.waitUntil("core gain and user queue") {
             val playback = world.await { client.playback.getState() }
             val queue = world.await { client.queue.getState() }
             playback.volume == 0.5 && playback.effectiveGain < 0.5 && queue.userQueue.singleOrNull()?.id == songs.last().id
         }
         graph.player.seek(1.0)
-        world.waitUntil("saved seek") { world.await { client.playback.getState() }.positionSec >= 1.0 }
+        world.waitUntil("the player clock to confirm the seek") {
+            val state = world.await { client.playback.getState() }
+            (state.clockAnchor?.baseTimeSec ?: 0.0) >= 0.99
+        }
 
         world.await {
             graph.coordination.end()

@@ -63,6 +63,7 @@ import github.realtvop.aonsoku.plugins.data.LibraryService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -469,6 +470,7 @@ class PlaybackService : MediaSessionService(), AudioService {
 
     /** Ends account-owned playback before credentials can change. */
     suspend fun clearAccountPlayback() {
+        showCoreMedia(null, false)
         execute(AudioCommand.ClearPlayback)
         scrobbleSubmitter.invalidate()
         scrobbleBuffer.clear()
@@ -2065,6 +2067,11 @@ class PlaybackService : MediaSessionService(), AudioService {
     private var isForegroundStarted = false
     private var coreLocalPlayIntent = false
     private var coreMediaVisible = false
+    private var coreArtworkKey: Pair<String, String>? = null
+    private var coreArtworkJob: Job? = null
+    private var coreArtwork: Bitmap? = null
+    private var coreArtworkData: ByteArray? = null
+    private var coreNowPlaying: HostNowPlayingInfo? = null
     private val coreSessionPlayer by lazy { CoreSessionPlayer(::dispatchCoreMedia) }
 
     private fun dispatchCoreMedia(command: HostSystemMediaCommand) {
@@ -2072,6 +2079,15 @@ class PlaybackService : MediaSessionService(), AudioService {
     }
 
     internal fun showCoreMedia(info: HostNowPlayingInfo?, localPlayIntent: Boolean) {
+        coreNowPlaying = info
+        val key = info?.artworkUrl?.let { info.songId to it }
+        if (key != coreArtworkKey) {
+            coreArtworkKey = key
+            coreArtworkJob?.cancel()
+            coreArtwork = null
+            coreArtworkData = null
+            coreArtworkJob = key?.let { loadCoreArtwork(it) }
+        }
         val notifications = getSystemService(NotificationManager::class.java)
         if (info == null && !localPlayIntent) {
             if (!coreMediaVisible) return
@@ -2086,7 +2102,7 @@ class PlaybackService : MediaSessionService(), AudioService {
         }
         coreMediaVisible = true
         coreLocalPlayIntent = localPlayIntent
-        coreSessionPlayer.update(info, localPlayIntent)
+        coreSessionPlayer.update(info, localPlayIntent, coreArtworkData)
         mediaSession?.let { if (it.player !== coreSessionPlayer) it.setPlayer(coreSessionPlayer) }
         val showsPause = localPlayIntent || info?.isPlaying == true
         fun action(action: String, code: Int) = PendingIntent.getService(
@@ -2098,6 +2114,7 @@ class PlaybackService : MediaSessionService(), AudioService {
             .setContentTitle(info?.title ?: "Aonsoku")
             .setContentText(info?.artist)
             .setSubText(info?.album)
+            .setLargeIcon(coreArtwork)
             .setContentIntent(openPlayerIntent())
             .setDeleteIntent(action(ACTION_STOP, REQUEST_CODE_STOP))
             .setOngoing(localPlayIntent)
@@ -2130,6 +2147,37 @@ class PlaybackService : MediaSessionService(), AudioService {
             isForegroundStarted = false
         }
         notifications.notify(NOTIFICATION_ID, notification)
+    }
+
+    private fun loadCoreArtwork(key: Pair<String, String>) = serviceScope.launch(Dispatchers.IO) {
+        val uri = Uri.parse(key.second)
+        if (uri.scheme != "aonsoku-media" || uri.authority != "getCoverArt") return@launch
+        val coverId = extractCoverArtId(key.second)?.takeIf { it.isNotBlank() } ?: return@launch
+        try {
+            val file = libraryService.resolveCoverImage(coverId)
+                ?: libraryService.downloadCoverImage(coverId, "800")
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.file.path, bounds)
+            val options = BitmapFactory.Options().apply { inSampleSize = 1 }
+            while (maxOf(bounds.outWidth, bounds.outHeight) / options.inSampleSize > 512) {
+                options.inSampleSize *= 2
+            }
+            val bitmap = BitmapFactory.decodeFile(file.file.path, options) ?: return@launch
+            val data = java.io.ByteArrayOutputStream().use { output ->
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 85, output)) return@launch
+                output.toByteArray()
+            }
+            withContext(Dispatchers.Main.immediate) {
+                if (key != coreArtworkKey || coreNowPlaying?.songId != key.first || !coreMediaVisible) return@withContext
+                coreArtwork = bitmap
+                coreArtworkData = data
+                showCoreMedia(coreNowPlaying, coreLocalPlayIntent)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Text metadata is already visible while artwork is unavailable.
+        }
     }
 
     private fun showNotification() {

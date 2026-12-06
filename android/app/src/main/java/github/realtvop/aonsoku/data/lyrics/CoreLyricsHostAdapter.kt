@@ -19,6 +19,8 @@ import github.realtvop.aonsoku.sdk.generated.HostLyricsService
 import github.realtvop.aonsoku.settings.SelectedCustomLyrics
 import github.realtvop.aonsoku.settings.SettingsRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.math.roundToLong
 
 /** Retains Android's Room lyrics rows, choice preferences, and on-disk lyrics bodies. */
@@ -26,8 +28,21 @@ class CoreLyricsHostAdapter(
     private val library: LibraryService,
     private val store: LyricsStore,
     private val settings: SettingsRepository,
+    private val owner: () -> Long?,
 ) : HostLyricsService {
-    override suspend fun getStructured(payload: HostLyricsGetStructuredPayload): List<HostLyricsGetStructuredSuccessItem> =
+    private val storage = Mutex()
+
+    private suspend fun <T> withOwner(operation: suspend () -> T): T {
+        val revision = checkNotNull(owner()) { "No admitted lyrics account" }
+        return storage.withLock {
+            check(owner() == revision) { "Lyrics account changed" }
+            operation()
+        }
+    }
+
+    internal suspend fun drain() = storage.withLock {}
+
+    override suspend fun getStructured(payload: HostLyricsGetStructuredPayload): List<HostLyricsGetStructuredSuccessItem> = withOwner {
         library.getLyrics(payload.songId)?.let { row ->
             SubsonicApi.decodeList<StructuredLyrics>(row.content).map { track ->
                 HostLyricsGetStructuredSuccessItem(track.lang, track.line.map { line ->
@@ -39,35 +54,37 @@ class CoreLyricsHostAdapter(
                 }, track.synced)
             }
         }.orEmpty()
+    }
 
-    override suspend fun saveStructured(payload: HostLyricsSaveStructuredPayload) {
+    override suspend fun saveStructured(payload: HostLyricsSaveStructuredPayload) = withOwner {
         val content = SubsonicApi.encodeList(payload.tracks)
         library.storeLyrics(payload.songId, content, payload.tracks.firstOrNull()?.synced == true)
     }
 
-    override suspend fun getCachedText(payload: HostLyricsGetCachedTextPayload): HostLyricsGetCachedTextSuccess? =
+    override suspend fun getCachedText(payload: HostLyricsGetCachedTextPayload): HostLyricsGetCachedTextSuccess? = withOwner {
         store.cachedText(payload.songKey, payload.cacheKey)?.let { HostLyricsGetCachedTextSuccess(it.romaji, it.value) }
+    }
 
-    override suspend fun saveCachedText(payload: HostLyricsSaveCachedTextPayload) {
+    override suspend fun saveCachedText(payload: HostLyricsSaveCachedTextPayload) = withOwner {
         store.saveCachedText(payload.songKey, payload.cacheKey, LyricsText(payload.text.value, payload.text.romaji))
     }
 
-    override suspend fun clearSongData(payload: HostLyricsClearSongDataPayload) {
+    override suspend fun clearSongData(payload: HostLyricsClearSongDataPayload) = withOwner {
         library.deleteLyrics(payload.songId)
         store.clearCachedText(payload.songKey)
     }
 
-    override suspend fun getChoice(payload: HostLyricsGetChoicePayload): HostLyricsGetChoiceSuccess? {
-        val selected = settings.current.lyrics.selected[payload.songKey] ?: return null
+    override suspend fun getChoice(payload: HostLyricsGetChoicePayload): HostLyricsGetChoiceSuccess? = withOwner {
+        val selected = settings.current.lyrics.selected[payload.songKey] ?: return@withOwner null
         val key = selected.key.takeIf { it.isNotEmpty() }
         val body = key?.let { store.choice(payload.songKey) }
-        return HostLyricsGetChoiceSuccess(
+        HostLyricsGetChoiceSuccess(
             body?.let { HostLyricsGetCachedTextSuccess(it.romaji, it.value) },
             key, selected.disabled, (selected.offset * 1_000).roundToLong(), 0,
         )
     }
 
-    override suspend fun saveChoice(payload: HostLyricsSaveChoicePayload) {
+    override suspend fun saveChoice(payload: HostLyricsSaveChoicePayload) = withOwner {
         try {
             val before = settings.current.lyrics.selected
             val next = LinkedHashMap(before)
@@ -98,11 +115,11 @@ class CoreLyricsHostAdapter(
         }
     }
 
-    internal suspend fun clearCache() = store.clearCache()
+    internal suspend fun clearCache() = withOwner { store.clearCache() }
 
-    internal suspend fun legacyCachedText(song: LyricsSong, variant: String) = store.cached(song, variant)
+    internal suspend fun legacyCachedText(song: LyricsSong, variant: String) = withOwner { store.cached(song, variant) }
 
-    internal suspend fun clearAccount() {
+    internal suspend fun clearAccount() = storage.withLock {
         library.clearLyrics()
         store.clearAccount()
         settings.update { it.copy(lyrics = it.lyrics.copy(selected = emptyMap())) }

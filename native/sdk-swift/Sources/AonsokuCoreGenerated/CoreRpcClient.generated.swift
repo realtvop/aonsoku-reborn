@@ -102,6 +102,10 @@ public struct CoordinationClient: Sendable {
     public func watchState() -> AsyncThrowingStream<CoordinationState, Error> {
         return client.callStream(tag: "Coordination.watchState", payload: RpcVoid(), errorType: CoordinationWatchStateError.self)
     }
+
+    public func withdrawSnapshot() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.withdrawSnapshot", payload: RpcVoid(), errorType: CoordinationWithdrawSnapshotError.self)
+    }
 }
 
 public struct LibraryClient: Sendable {

@@ -31,6 +31,7 @@ import github.realtvop.aonsoku.sdk.generated.AccountScope
 import github.realtvop.aonsoku.sdk.generated.CoordinationConnectInput
 import github.realtvop.aonsoku.sdk.generated.HostNowPlayingInfo
 import github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand
+import github.realtvop.aonsoku.plugins.core.CoreHostPlatform
 import github.realtvop.aonsoku.plugins.core.CoreRuntimeBridge
 import org.json.JSONObject
 import github.realtvop.aonsoku.session.SessionManager
@@ -55,6 +56,7 @@ class AppGraph(
     val application: Application,
     /** Where LRCLIB is asked for lyrics; tests point it at a server of their own. */
     lrcLibUrl: String = LyricsSources.LRCLIB_URL,
+    private val corePlatform: CoreHostPlatform? = null,
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val services: AppServices = AppServices.getInstance(application)
@@ -63,13 +65,16 @@ class AppGraph(
     private val lyricsHost = CoreLyricsHostAdapter(
         library = services.library,
         settings = settings,
+        owner = ::lyricsOwner,
         store = LyricsStore(
             choices = File(application.filesDir, "lyrics"),
             cache = File(application.cacheDir, "lyrics"),
         ),
     )
 
-    internal suspend fun coreBridge(): CoreRuntimeBridge = services.coreBridge(lyricsHost).also { bridge ->
+    internal suspend fun coreBridge(): CoreRuntimeBridge = (
+        corePlatform?.let { services.coreBridge(lyricsHost, platform = it) } ?: services.coreBridge(lyricsHost)
+    ).also { bridge ->
         bridge.observeSubsonicTransportFailures {
             scope.launch {
                 if (session.admittedBridge === bridge) network.markServerUnreachable()
@@ -100,6 +105,8 @@ class AppGraph(
         clearAccountData = ::clearAccountData,
         stopAccountServices = ::stopSessionServices,
     )
+    private fun lyricsOwner() = session.accountRevision()
+
     val toaster = Toaster()
 
     val httpClient: OkHttpClient = OkHttpClient.Builder()
@@ -124,6 +131,7 @@ class AppGraph(
     val homeCache = HomeCache(services.preferences) { accountClient().library }
     val lyrics = LyricsRepository(
         admittedClient = { session.admittedBridge?.client?.lyrics },
+        owner = ::lyricsOwner,
         songs = library,
         settings = settings,
         network = network,
@@ -256,7 +264,10 @@ class AppGraph(
             val snapshot = it.snapshot
             val song = player.state.value.current
             HostNowPlayingInfo(
-                album = song?.album.orEmpty(), artist = song?.artist.orEmpty(), artworkUrl = null,
+                album = song?.album.orEmpty(), artist = song?.artist.orEmpty(),
+                artworkUrl = song?.coverArtId?.takeIf { it.isNotBlank() }?.let {
+                    "aonsoku-media://getCoverArt?id=${android.net.Uri.encode(it)}&size=800"
+                },
                 canNext = true, canPause = true, canPlay = true, canPrevious = true, canSeek = true,
                 durationSec = snapshot.durationSeconds, isPlaying = snapshot.isPlaying, playbackRate = 1.0,
                 positionSec = it.progressAt(SystemClock.elapsedRealtime()), songId = snapshot.songId,
@@ -306,6 +317,7 @@ class AppGraph(
 
     private suspend fun stopSessionServices() {
         needsServerRestart = true
+        lyrics.stopAccount()
         sync.onSessionEnded()
         coordination.end()
         offline.stop()

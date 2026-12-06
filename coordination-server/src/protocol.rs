@@ -431,6 +431,11 @@ pub enum Payload {
     HeartbeatAck { server_time: i64 },
     /// Complete device projection, pushed after membership or presence changes.
     DevicesChanged { devices: Vec<DeviceSummary> },
+    /// Remove the authenticated device's current playback projection.
+    WithdrawSnapshot,
+    SnapshotWithdrawn {
+        device_id: DeviceId,
+    },
     /// Full snapshot published by a device.
     Snapshot {
         #[serde(default)]

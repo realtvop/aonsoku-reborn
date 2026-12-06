@@ -325,7 +325,7 @@ final class CoreBridgeTests: XCTestCase {
         for (generation, position) in [(Int64(1), 0.0), (2, 1.0)] {
             try await player.load(.init(autoplay: false, loadGeneration: generation, source: source, startTimeSec: position))
             var events = player.events().makeAsyncIterator()
-            guard case let .stateChanged(_, readyGeneration, .paused) = try await events.next(),
+            guard case let .stateChanged(_, readyGeneration, _, .paused) = try await events.next(),
                   case let .clockAnchor(anchor, observedGeneration) = try await events.next() else {
                 return XCTFail("Expected a ready, paused item with a clock anchor")
             }

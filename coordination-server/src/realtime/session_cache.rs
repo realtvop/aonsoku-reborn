@@ -41,6 +41,7 @@ struct CachedSession {
 pub struct SessionCache {
     inner: Arc<RwLock<HashMap<Uuid, CachedSession>>>,
     backing: Arc<dyn SessionRepository>,
+    persistence: tokio::sync::Mutex<()>,
 }
 
 impl SessionCache {
@@ -48,6 +49,7 @@ impl SessionCache {
         Self {
             inner: Arc::new(RwLock::new(HashMap::new())),
             backing,
+            persistence: tokio::sync::Mutex::new(()),
         }
     }
 
@@ -56,6 +58,7 @@ impl SessionCache {
     /// cache-served. Sessions already present in the cache are left in place
     /// (they may be dirty and more recent than the DB row).
     pub async fn prime_account(&self, account_id: Uuid) -> Result<(), CoordinationError> {
+        let _persistence = self.persistence.lock().await;
         let sessions = self.backing.list_for_account(account_id).await?;
         let mut map = self.inner.write();
         for session in sessions {
@@ -107,6 +110,7 @@ impl SessionCache {
                 return Ok(Some(entry.session.clone()));
             }
         }
+        let _persistence = self.persistence.lock().await;
         let session = self.backing.find_by_id(id).await?;
         if let Some(ref s) = session {
             let mut map = self.inner.write();
@@ -151,6 +155,7 @@ impl SessionCache {
         }
         // Cold-start: nothing for this device in the cache — fall back to the
         // backing store and prime.
+        let _persistence = self.persistence.lock().await;
         let session = self.backing.find_active_for_device(device_id).await?;
         if let Some(ref s) = session {
             let mut map = self.inner.write();
@@ -186,6 +191,7 @@ impl SessionCache {
             return Ok(sessions);
         }
         // Not primed — load and prime.
+        let _persistence = self.persistence.lock().await;
         let sessions = self.backing.list_for_account(account_id).await?;
         {
             let mut map = self.inner.write();
@@ -323,6 +329,7 @@ impl SessionCache {
     /// Flush all dirty sessions to the backing store. Called by the background
     /// ticker. Returns the number of sessions flushed.
     pub async fn flush_dirty(&self) -> Result<usize, CoordinationError> {
+        let _persistence = self.persistence.lock().await;
         // Snapshot the dirty entries under a short-lived write lock, then drop
         // the lock while we do the (async) DB writes.
         let dirty: Vec<PlaybackSession> = {
@@ -459,6 +466,15 @@ impl SessionRepository for SessionCache {
         cutoff: DateTime<Utc>,
     ) -> Result<u64, CoordinationError> {
         SessionCache::delete_transferred_before(self, cutoff).await
+    }
+    async fn withdraw_snapshots(&self, device_id: Uuid) -> Result<(), CoordinationError> {
+        let _persistence = self.persistence.lock().await;
+        self.backing.withdraw_snapshots(device_id).await?;
+        self.inner.write().retain(|_, entry| {
+            entry.session.device_id != device_id
+                || entry.session.status == SessionStatus::Transferred
+        });
+        Ok(())
     }
     async fn delete_offline_for_device(
         &self,

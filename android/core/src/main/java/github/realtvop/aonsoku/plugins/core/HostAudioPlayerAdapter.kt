@@ -304,7 +304,8 @@ internal class ExoCoreAudioPlayer(
                 else -> HostAudioPlaybackStatus.Idle
             }
             val duration = executor.duration.takeIf { it != C.TIME_UNSET }?.div(1_000.0)
-            trySend(HostAudioPlayerEvent.StateChanged(duration, generation, status))
+            val sourceIsLocal = executor.currentMediaItem?.localConfiguration?.uri?.scheme == "file"
+            trySend(HostAudioPlayerEvent.StateChanged(duration, generation, sourceIsLocal, status))
             publishClock(generation)
         }
 

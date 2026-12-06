@@ -779,6 +779,7 @@
       },
       "group": "Server",
       "locked": "Server-URL-inställningarna är låsta av denna distribution.",
+      "keepLocalData": "Behåll det lokala biblioteket och nedladdningarna när adressen till samma server ändras",
       "primaryUrl": {
         "info": "Server-URL:en Aonsoku försöker först när appen startar.",
         "label": "Primär URL",
@@ -895,6 +896,8 @@
         "enabled": "Aktivera smarta nedladdningar",
         "group": "Smarta nedladdningar",
         "rule": {
+          "favoriteAlbums": "Låtar från favoritalbum",
+          "favoriteArtists": "Låtar av favoritartister",
           "favoritePlaylists": "Favoritspellistor",
           "favoriteSongs": "Favoritlåtar"
         }

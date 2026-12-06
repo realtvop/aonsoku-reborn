@@ -563,7 +563,7 @@ class CoreBridgeTest {
     }
 
     private fun fileSystem(root: File) = HostFileSystemAdapter(
-        root.resolve("cache"), root.resolve("downloads"), root.resolve("staging"), root.resolve("database"),
+        root.resolve("cache"), root.resolve("downloads"), root.resolve("staging"), root.resolve("database"), JvmCoreFiles,
     )
 
     private suspend fun withDownloadFixture(
@@ -594,7 +594,7 @@ class CoreBridgeTest {
             val root = Files.createTempDirectory("aonsoku-core-files").toFile()
             try {
                 val fs = HostFileSystemAdapter(
-                    root.resolve("cache"), root.resolve("downloads"), root.resolve("temp"), root.resolve("db"),
+                    root.resolve("cache"), root.resolve("downloads"), root.resolve("temp"), root.resolve("db"), JvmCoreFiles,
                 )
                 JdbcCoreTestDatabase().use { database ->
                     val network = OkHttpClient()

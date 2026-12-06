@@ -27,7 +27,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -121,11 +124,20 @@ class CoordinationManager(
             launch(start = CoroutineStart.UNDISPATCHED) {
                 coordination.watchEvents().collect { handleEvent(it, coordination) }
             }
-            launch { coordination.watchState().collect { apply(it, rpc.playback) } }
+            launch { coordination.watchState().collect { apply(it) } }
             launch {
-                rpc.playback.watchState().collect {
-                    if (it.currentSong != null && state.value.isConnected && pending == null && !player.local.value.isRadio) {
-                        publishSnapshot(rpc.playback, coordination)
+                combine(
+                    rpc.playback.watchState(),
+                    player.local.map { it.isRadio }.distinctUntilChanged(),
+                    state.map { it.isConnected }.distinctUntilChanged(),
+                    ::Triple,
+                ).collect { (playback, radio, connected) ->
+                    runSuspendCatching {
+                        if (playback.currentSong == null || radio) {
+                            coordination.withdrawSnapshot()
+                        } else if (connected && pending == null) {
+                            rpc.playback.exportHandoffSnapshot()?.let { coordination.publishSnapshot(it) }
+                        }
                     }
                 }
             }
@@ -244,14 +256,14 @@ class CoordinationManager(
     suspend fun renameDevice(id: String, name: String) = operations.withLock {
         val coordination = requireClient()
         coordination.renameDevice(CoordinationRenameDevicePayload(id, name.trim()))
-        apply(coordination.getState(), bridge().client.playback)
+        apply(coordination.getState())
     }
 
     suspend fun revokeDevice(id: String) = operations.withLock {
         val coordination = requireClient()
         coordination.revokeDevice(CoordinationRevokeDevicePayload(id))
         if (id == state.value.deviceId) forgetConfig()
-        else apply(coordination.getState(), bridge().client.playback)
+        else apply(coordination.getState())
     }
 
     suspend fun forgetRegistration() {
@@ -301,7 +313,7 @@ class CoordinationManager(
         return name?.takeIf { it.isNotBlank() } ?: Build.MODEL?.takeIf { it.isNotBlank() } ?: PLATFORM
     }
 
-    private suspend fun apply(value: CoreState, playback: PlaybackClient) {
+    private suspend fun apply(value: CoreState) {
         val previous = state.value
         val devices = value.devices.map {
             DeviceDto(it.id, it.rpcName, it.platform, it.clientVersion, it.capabilities.toInt(),
@@ -348,16 +360,9 @@ class CoordinationManager(
         if (connection == CoordinationConnection.Connected && !previous.isConnected) {
             snapshotJob?.cancel()
             snapshotJob = scope.launch(session ?: return) {
-                client?.let {
-                    runSuspendCatching { it.refreshDevices() }
-                    publishSnapshot(playback, it)
-                }
+                runSuspendCatching { client?.refreshDevices() }
             }
         }
-    }
-
-    private suspend fun publishSnapshot(playback: PlaybackClient, coordination: CoordinationClient) {
-        runSuspendCatching { playback.exportHandoffSnapshot()?.let { coordination.publishSnapshot(it) } }
     }
 
     fun enterRemoteControl(deviceId: String) {

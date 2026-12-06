@@ -76,6 +76,9 @@ class FakeSubsonicServer {
     var throttleStreams = true
 
     @Volatile
+    var lyricsBodyDelayMillis = 0L
+
+    @Volatile
     var streamBytesPerSecond = STREAM_BYTES_PER_SECOND
 
     /** While set, audio is answered with "service unavailable", as a server does that restarts. */
@@ -323,7 +326,7 @@ class FakeSubsonicServer {
                     "structuredLyrics",
                     if (param("id") == songs[LOW_TIDE].id) structuredLyrics() else JSONArray(),
                 ),
-            )
+            ).setBodyDelay(lyricsBodyDelayMillis, TimeUnit.MILLISECONDS)
             "getLyrics" -> ok(
                 "lyrics",
                 if (param("title") == songs[UNDERTOW].title) {

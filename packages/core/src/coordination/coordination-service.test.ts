@@ -619,6 +619,39 @@ it("coalesces snapshots, routes and deduplicates snake_case commands, and fences
     }),
   ));
 
+it("withdraws snapshots, removes peer projections and retries withdrawal across reconnect", () =>
+  setup((mock, service) =>
+    Effect.gen(function* () {
+      yield* service.connect(config);
+      yield* waitFor(() => mock.frames("request_snapshots").length === 1);
+      yield* service.publishSnapshot(snapshot("local"));
+      yield* mock.message("snapshot_projection", {
+        deviceId: peer, sessionId: "peer", generation: 1, snapshotRevision: 1,
+        snapshot: snapshot("peer"), isOnline: true, lastConfirmedAt: 123,
+      });
+      yield* service.watchState.pipe(Stream.filter((state) => peer in state.deviceSnapshots), Stream.runHead);
+      yield* mock.message("snapshot_withdrawn", { deviceId: peer });
+      yield* service.watchState.pipe(Stream.filter((state) => !(peer in state.deviceSnapshots)), Stream.runHead);
+
+      yield* service.disconnect;
+      yield* service.withdrawSnapshot;
+      expect((yield* service.getState).localSnapshot).toBeNull();
+      expect(mock.frames("withdraw_snapshot")).toHaveLength(0);
+      yield* service.connect(config);
+      yield* waitFor(() => mock.frames("withdraw_snapshot").length === 1);
+      yield* service.disconnect;
+      yield* service.connect(config);
+      yield* waitFor(() => mock.frames("withdraw_snapshot").length === 2);
+      expect(mock.frames("snapshot")).toHaveLength(1);
+      expect(mock.frames("withdraw_snapshot")[0].messageId).toBe(mock.frames("withdraw_snapshot")[1].messageId);
+      const id = mock.frames("withdraw_snapshot")[0].messageId;
+      yield* mock.message("snapshot_withdrawn", { deviceId: (yield* service.getState).deviceId }, id);
+      yield* Effect.yieldNow;
+      yield* service.publishSnapshot(snapshot("replacement"));
+      expect(mock.frames("snapshot").at(-1)).toMatchObject({ sessionId: "replacement" });
+    }),
+  ));
+
 it("reconciles handoff ownership after the authoritative relinquish deadline", () =>
   setup((mock, service) =>
     Effect.gen(function* () {

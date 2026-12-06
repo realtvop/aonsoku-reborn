@@ -51,6 +51,7 @@ export const HostAudioPlayerEvent = Schema.Union([
     loadGeneration: Schema.Int,
     status: HostAudioPlaybackStatus,
     durationSec: Schema.NullOr(Schema.Finite),
+    sourceIsLocal: Schema.optional(Schema.Boolean),
   }),
   Schema.TaggedStruct("clockAnchor", {
     loadGeneration: Schema.Int,

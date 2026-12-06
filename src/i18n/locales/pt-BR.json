@@ -790,6 +790,7 @@
       },
       "group": "Servidor",
       "locked": "As configurações de URL do servidor estão bloqueadas por esta implantação.",
+      "keepLocalData": "Manter a biblioteca local e os downloads ao alterar o endereço do mesmo servidor",
       "primaryUrl": {
         "info": "O URL do servidor que o Aonsoku tenta primeiro quando o aplicativo inicia.",
         "label": "URL Principal",
@@ -906,6 +907,8 @@
         "enabled": "Ativar downloads inteligentes",
         "group": "Downloads Inteligentes",
         "rule": {
+          "favoriteAlbums": "Músicas de álbuns favoritos",
+          "favoriteArtists": "Músicas de artistas favoritos",
           "favoritePlaylists": "Playlists favoritas",
           "favoriteSongs": "Músicas favoritas"
         }

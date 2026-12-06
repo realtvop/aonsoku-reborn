@@ -543,6 +543,9 @@ const makePlayback = Effect.gen(function* () {
               }
               yield* change({
                 status,
+                ...(event.sourceIsLocal !== undefined && {
+                  sourceMode: event.sourceIsLocal ? "localFile" : "remoteStream",
+                }),
                 durationSec: Math.max(0, event.durationSec ?? current.durationSec),
                 positionSec: yield* position,
                 ...(status !== "playing" && { clockAnchor: null }),

@@ -245,6 +245,8 @@ class FakeCoordinationServer {
                                 .put("connectionId", "connection-${counter.incrementAndGet()}")
                                 .put("deviceId", envelope.optString("deviceId")),
                         )
+                        "withdraw_snapshot" -> send("snapshot_withdrawn", JSONObject()
+                            .put("deviceId", SELF_ID).put("messageId", envelope.getString("messageId")))
                         "command" -> send("command_ack", JSONObject()
                             .put("messageId", envelope.getString("messageId"))
                             .put("result", JSONObject().put("status", "ok")))

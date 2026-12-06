@@ -8,6 +8,7 @@ import github.realtvop.aonsoku.plugins.bridge.AuthenticationService
 import github.realtvop.aonsoku.plugins.coordination.CoordinationService
 import github.realtvop.aonsoku.plugins.core.CoreAudioPlayerBackend
 import github.realtvop.aonsoku.plugins.core.CoreRuntimeBridge
+import github.realtvop.aonsoku.plugins.core.CoreHostPlatform
 import github.realtvop.aonsoku.plugins.core.CoreKeystoreStorage
 import github.realtvop.aonsoku.plugins.core.HostFileSystemAdapter
 import github.realtvop.aonsoku.plugins.core.HostSqlAdapter
@@ -52,9 +53,11 @@ class AppServices internal constructor(
     suspend fun coreBridge(
         hostLyrics: HostLyricsService,
         audioBackend: CoreAudioPlayerBackend? = null,
+        platform: CoreHostPlatform = CoreHostPlatform.android,
     ): CoreRuntimeBridge = withContext(Dispatchers.IO) {
         coreBridgeLock.withLock {
-            bridge ?: makeCoreBridge(checkNotNull(context), hostLyrics, audioBackend).also { bridge = it }
+            bridge ?: CoreRuntimeBridge.fromContext(checkNotNull(context), hostLyrics, audioBackend, platform)
+                .also { bridge = it }
         }
     }
 
@@ -124,10 +127,6 @@ class AppServices internal constructor(
         }
 
         fun current(): AppServices? = instance
-
-        internal fun makeCoreBridge(
-            context: Context, hostLyrics: HostLyricsService, audioBackend: CoreAudioPlayerBackend? = null,
-        ): CoreRuntimeBridge = CoreRuntimeBridge.fromContext(context, hostLyrics, audioBackend)
 
         internal fun makeCoreBridge(
             assets: AssetManager,

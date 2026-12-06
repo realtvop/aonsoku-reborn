@@ -229,6 +229,7 @@ class Phase1CoreContractTests {
         golden.rpc("Coordination.disconnect", RpcVoid.serializer(), RpcVoid.serializer(), CoordinationDisconnectErrorException.Serializer)
         golden.rpc("Coordination.forgetDevice", RpcVoid.serializer(), RpcVoid.serializer(), CoordinationForgetDeviceErrorException.Serializer)
         golden.rpc("Coordination.getState", RpcVoid.serializer(), CoordinationState.serializer(), CoordinationGetStateErrorException.Serializer)
+        golden.rpc("Coordination.withdrawSnapshot", RpcVoid.serializer(), RpcVoid.serializer(), CoordinationWithdrawSnapshotErrorException.Serializer)
         golden.rpc("Coordination.publishSnapshot", PlaybackSnapshot.serializer(), RpcVoid.serializer(), CoordinationPublishSnapshotErrorException.Serializer)
         golden.rpc("Coordination.refreshDevices", RpcVoid.serializer(), RpcVoid.serializer(), CoordinationRefreshDevicesErrorException.Serializer)
         golden.rpc("Coordination.relinquish", CoordinationRelinquishPayload.serializer(), RpcVoid.serializer(), CoordinationRelinquishErrorException.Serializer)

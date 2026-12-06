@@ -125,6 +125,7 @@ const makeHost = (db: DatabaseSync) => Effect.gen(function* () {
   const disconnectedMedia = yield* PubSub.unbounded<void>();
   const disconnectedLifecycle = yield* PubSub.unbounded<void>();
   let replayAudio: HostAudioPlayerEvent | undefined;
+  let sourceIsLocal: boolean | undefined;
   let blockNowPlaying: Deferred.Deferred<void> | undefined;
   const failStream = (disconnect: PubSub.PubSub<void>) =>
     Stream.fromPubSub(disconnect).pipe(
@@ -137,7 +138,8 @@ const makeHost = (db: DatabaseSync) => Effect.gen(function* () {
     return stream.pipe(Stream.ensuring(Effect.sync(() => { activeSubscriptions--; })));
   });
   const status = (status: "playing" | "paused") => Effect.suspend(() => PubSub.publish(audio, {
-    _tag: "stateChanged", status, durationSec: null, loadGeneration: loads.at(-1)?.loadGeneration ?? 0,
+    _tag: "stateChanged", status, durationSec: null, sourceIsLocal,
+    loadGeneration: loads.at(-1)?.loadGeneration ?? 0,
   })).pipe(Effect.asVoid);
   const player: HostAudioPlayer["Service"] = {
     load: (request) => Effect.sync(() => { loads.push(request); }).pipe(
@@ -222,6 +224,7 @@ const makeHost = (db: DatabaseSync) => Effect.gen(function* () {
     files,
     disconnect: (port: "audio" | "media" | "lifecycle") =>
       PubSub.publish({ audio: disconnectedAudio, media: disconnectedMedia, lifecycle: disconnectedLifecycle }[port], undefined),
+    useLegacyFile: () => { sourceIsLocal = true; },
     setReplayAudio: (event: HostAudioPlayerEvent) => { replayAudio = event; },
     blockNowPlaying: (block: Deferred.Deferred<void>) => { blockNowPlaying = block; },
     blockSubmission: (block: Deferred.Deferred<void>) => { blockSubmission = block; },
@@ -364,6 +367,27 @@ it("queues one LRU fill for a playing remote song and defers transfer on metered
     });
     yield* host.audio({ _tag: "stateChanged", status: "playing", durationSec: 240 });
     expect((yield* offline.getState).downloads).toHaveLength(1);
+  }),
+));
+
+it("skips LRU for host-selected legacy audio and queues a fill after a stream fallback", () => run((host) =>
+  Effect.gen(function* () {
+    const queue = yield* (yield* SessionScope).withQueue(Effect.succeed);
+    const playback = yield* PlaybackOrchestrator;
+    const offline = yield* OfflineService;
+    yield* host.network(true, true);
+    host.useLegacyFile();
+    yield* queue.setContextQueue({ songs: [song("migrated")], currentIndex: 0 });
+    yield* playback.play();
+    yield* playback.watchState.pipe(
+      Stream.filter((state) => state.status === "playing" && state.sourceMode === "localFile"),
+      Stream.runHead,
+    );
+    expect(host.loads[0].source.urlOrPath).toMatch(/^https:\/\//);
+    expect((yield* offline.getState).downloads).toEqual([]);
+    yield* host.audio({ _tag: "stateChanged", status: "playing", durationSec: 240, sourceIsLocal: false });
+    yield* offline.watchState.pipe(Stream.filter((state) => state.downloads.length === 1), Stream.runHead);
+    expect((yield* offline.getState).downloads).toMatchObject([{ songId: "migrated", priority: "lru" }]);
   }),
 ));
 
