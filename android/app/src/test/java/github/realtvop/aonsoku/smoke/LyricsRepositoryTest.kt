@@ -95,7 +95,10 @@ class LyricsRepositoryTest {
         val original = world.await { lyrics.load(slackWater) }
         assertTrue(original.text?.value.orEmpty().startsWith("Still water"))
         assertEquals(1, requests("lrclib"))
-        world.await { world.graph.services.shutdownCoreBridge() }
+        world.await {
+            world.graph.services.shutdownCoreBridge()
+            world.graph.session.restore()
+        }
 
         assertEquals(original, world.await { lyrics.load(slackWater) })
         assertEquals(1, requests("lrclib"))

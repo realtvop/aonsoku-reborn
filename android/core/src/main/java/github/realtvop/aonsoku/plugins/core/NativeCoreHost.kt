@@ -99,6 +99,7 @@ internal class NativeCoreHost(
     override suspend fun wsClose(payload: HostWsClosePayload) = sockets.wsClose(payload)
 
     override suspend fun secureGet(payload: HostSecureGetPayload) = secure.secureGet(payload)
+    suspend fun readSessionRecord() = secure.readSessionRecord(CoreRuntimeBridge.SESSION_KEY)
     override suspend fun secureSet(payload: HostSecureSetPayload) = secure.secureSet(payload)
     override suspend fun secureDelete(payload: HostSecureDeletePayload) = secure.secureDelete(payload)
 
@@ -156,14 +157,17 @@ internal class NativeCoreHost(
                 check(process == app.applicationInfo.processName) { "Core runtime belongs to the app process" }
             }
             val focus = CoreAudioFocus(app)
+            val media = AndroidCoreSystemMedia()
             return NativeCoreHost(
                 HostHttpAdapter(network), HostWebSocketAdapter(network),
                 HostSecureStorageAdapter(CoreKeystoreStorage(app)), HostSqlAdapter.production(app),
                 File(app.noBackupFilesDir, "unified-core.runtime-lock"),
                 fileSystem = HostFileSystemAdapter.production(app),
-                audioPlayer = HostAudioPlayerAdapter(audioBackend ?: ExoCoreAudioPlayer(app, focus, AudioCacheService.getInstance(app))),
+                audioPlayer = HostAudioPlayerAdapter(audioBackend ?: ExoCoreAudioPlayer(
+                    app, focus, AudioCacheService.getInstance(app), media::setLocalPlayIntent,
+                )),
                 lifecycle = HostLifecycleAdapter.production(app as Application, focus),
-                systemMedia = HostSystemMediaAdapter(AndroidCoreMediaSession(app)),
+                systemMedia = HostSystemMediaAdapter(media),
             )
         }
     }

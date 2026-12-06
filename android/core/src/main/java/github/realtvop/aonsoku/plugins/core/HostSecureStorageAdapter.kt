@@ -2,6 +2,7 @@ package github.realtvop.aonsoku.plugins.core
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import github.realtvop.aonsoku.sdk.generated.HostErrorKind
 import github.realtvop.aonsoku.sdk.generated.HostSecureDeleteError
@@ -14,6 +15,8 @@ import github.realtvop.aonsoku.sdk.generated.HostSecureSetError
 import github.realtvop.aonsoku.sdk.generated.HostSecureSetErrorException
 import github.realtvop.aonsoku.sdk.generated.HostSecureSetPayload
 import java.security.KeyStore
+import java.security.UnrecoverableKeyException
+import javax.crypto.BadPaddingException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -32,10 +35,16 @@ internal interface CoreSecureStorage {
     fun delete(key: String)
 }
 
+class UnreadableCoreSessionException : Exception()
+
 internal class HostSecureStorageAdapter(private val backend: CoreSecureStorage) {
     private val lock = Any()
 
     fun drain() = synchronized(lock) { Unit }
+
+    suspend fun readSessionRecord(key: String): String? = withContext(Dispatchers.IO) {
+        synchronized(lock) { backend.get(key) }
+    }
 
     suspend fun secureGet(payload: HostSecureGetPayload): String? = storageOperation(
         { backend.get(payload.key) },
@@ -72,16 +81,37 @@ internal class CoreKeystoreStorage(context: Context) : CoreSecureStorage {
     private val preferences = context.applicationContext.getSharedPreferences("aonsoku_unified_core", Context.MODE_PRIVATE)
 
     override fun get(key: String): String? = synchronized(lock) {
-        val stored = preferences.getString(key, null) ?: return@synchronized null
+        val stored = preferences.all[key] ?: return@synchronized null
+        try {
+            decrypt(key, stored as? String ?: throw UnreadableCiphertext())
+        } catch (_: UnreadableCiphertext) {
+            if (key == CoreRuntimeBridge.SESSION_KEY) throw UnreadableCoreSessionException()
+            delete(key)
+            null
+        }
+    }
+
+    private fun decrypt(key: String, stored: String): String {
         val parts = stored.split('.', limit = 2)
-        check(parts.size == 2)
-        val iv = checkNotNull(parts[0].decodeBase64()).toByteArray()
-        val ciphertext = checkNotNull(parts[1].decodeBase64()).toByteArray()
-        val crypt = Cipher.getInstance(transformation)
-        val secret = checkNotNull(keyStore().getKey(keyAlias, null) as? SecretKey)
-        crypt.init(Cipher.DECRYPT_MODE, secret, GCMParameterSpec(128, iv))
-        crypt.updateAAD(key.toByteArray(Charsets.UTF_8))
-        crypt.doFinal(ciphertext).toString(Charsets.UTF_8)
+        if (parts.size != 2) throw UnreadableCiphertext()
+        val iv = parts[0].decodeBase64()?.toByteArray() ?: throw UnreadableCiphertext()
+        val ciphertext = parts[1].decodeBase64()?.toByteArray() ?: throw UnreadableCiphertext()
+        if (iv.size != 12 || ciphertext.size < 16) throw UnreadableCiphertext()
+        return try {
+            val secret = keyStore().getKey(keyAlias, null) as? SecretKey ?: throw UnreadableCiphertext()
+            val crypt = Cipher.getInstance(transformation)
+            crypt.init(Cipher.DECRYPT_MODE, secret, GCMParameterSpec(128, iv))
+            crypt.updateAAD(key.toByteArray(Charsets.UTF_8))
+            crypt.doFinal(ciphertext).toString(Charsets.UTF_8)
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            throw UnreadableCiphertext()
+        } catch (error: UnrecoverableKeyException) {
+            // A locked or temporarily unavailable keystore can also fail getKey.
+            if (error.cause !is KeyPermanentlyInvalidatedException && keyStore().containsAlias(keyAlias)) throw error
+            throw UnreadableCiphertext()
+        } catch (_: BadPaddingException) {
+            throw UnreadableCiphertext()
+        }
     }
 
     override fun set(key: String, value: String): Unit = synchronized(lock) {
@@ -95,6 +125,11 @@ internal class CoreKeystoreStorage(context: Context) : CoreSecureStorage {
 
     override fun delete(key: String): Unit = synchronized(lock) {
         check(preferences.edit().remove(key).commit())
+    }
+
+    fun reset() = synchronized(lock) {
+        keyStore().deleteEntry(keyAlias)
+        check(preferences.edit().clear().commit())
     }
 
     private fun keyStore() = KeyStore.getInstance(provider).apply { load(null) }
@@ -118,4 +153,6 @@ internal class CoreKeystoreStorage(context: Context) : CoreSecureStorage {
         const val keyAlias = "aonsoku_unified_core"
         const val transformation = "AES/GCM/NoPadding"
     }
+
+    private class UnreadableCiphertext : Exception()
 }

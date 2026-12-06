@@ -317,7 +317,11 @@ control the controlled device owns Now Playing and its transport commands.
 Apple CarPlay uses the same song queue.
 On Android, the core ExoPlayer and system media adapters execute song playback
 through the process bridge. PlaybackService supplies the foreground notification
-and plays radio with its native executor. Entering radio stops the core song
+and owns one Media3 session for Core songs, remote playback, and radio. Its Core
+player projection sends transport commands through the notification dispatcher.
+The ExoPlayer adapter holds foreground status during preparation and rebuffering
+using local play intent. PlaybackService plays radio with its native executor.
+Entering radio stops the core song
 executor, and starting a core song stops radio first. A paused load waits for
 ExoPlayer readiness before the target can acknowledge a handoff. While remote
 control is active, the core media session sends its transport commands to the
@@ -350,6 +354,9 @@ library and defer eviction when membership is incomplete. Android OfflineManager
 uses Offline RPCs for explicit and smart downloads, LRU policy, and eviction.
 It projects core files and progress into the Compose cache models and keeps
 legacy files and collection markers available through AudioCacheService.
+Android requires a recorded account owner for legacy audio. It drains legacy
+downloads and quarantines or deletes the old playback roots before admitting
+another owner.
 The ExoPlayer adapter retries the signed stream after a damaged legacy file.
 Android smart rules can keep starred songs and members of starred playlists,
 albums, and artists. Primary-address changes erase the previous owner by
@@ -401,6 +408,9 @@ fails. Fallback-only edits validate and update routing inside the active
 scope so existing observers stay attached. Only a confirmed pre-dispatch
 connection failure can retry a write at the alternate address. The standalone
 Phase 2 contract remains available to tests.
+Keeping data across a primary address change requires authenticated requests
+directly to both primary URLs and matching stable metadata across the song catalog.
+Android probes the proposed address before enabling Keep and rechecks it at save.
 
 The Phase 2 library domain in `packages/core/src/library` uses bound SQL on
 channel 1. Its migration preserves native Room/GRDB tables and imports their
@@ -429,10 +439,13 @@ LibrarySyncCoordinator use the same packaged client as Lyrics. Before the
 first core session restore, Android imports the encrypted native signing
 secret and stages the known owner's Room metadata in the core database.
 The migration marker and removal of staged tables commit together. Room
-continues to own native cache metadata and lyrics. Android resolves primary
-server or account changes with erase and renews the bridge before admitting
-the next account. Fallback-only edits keep the existing account scope and
-watcher. Explicit Android sign-out records its intent before erasing the core
+continues to own native cache metadata and lyrics. Android closes account
+admission and drains the outgoing bridge before resolving a pending switch on
+a new bridge. Fallback-only edits keep the existing account scope and watcher.
+Cloud backup and device transfer exclude app state. A permanently unreadable Core
+Keystore session triggers a durable reset of native account data, Core storage,
+and encrypted records before Android can sign in again.
+Explicit Android sign-out records its intent before erasing the core
 and native account data, so a later launch or login can retry cleanup.
 
 The Phase 2 coordination domain in `packages/core/src/coordination` adds
@@ -453,8 +466,11 @@ playback executes and prepares or relinquishes playback before confirming a
 handoff. Platform playback adapters restore the previous snapshot on failure.
 Device management and WebSocket ticket requests serialize token rotation and
 retry once after an HTTP 401. Android CoordinationManager uses the same RPCs
-for registration, device operations, snapshots, and handoffs. It imports a
-legacy registration for its recorded Subsonic owner and acknowledges commands
+for registration, device operations, snapshots, and handoffs. It validates
+both coordination addresses before saving them and handles invalid saved
+configuration during startup. It imports a legacy registration once for its
+recorded Subsonic owner and retires the legacy credentials after migration or
+explicit forget. Android acknowledges commands
 after the Android playback adapter executes them. Before sign-out, Android stops
 account observers and calls Playback.clear while the core account is still open.
 

@@ -226,7 +226,7 @@ internal class HostSqlAdapter(
 
         fun production(context: Context): HostSqlAdapter {
             val config = SupportSQLiteOpenHelper.Configuration.builder(context.applicationContext)
-                .name("unified-core.sqlite")
+                .name(DATABASE_NAME)
                 .callback(object : SupportSQLiteOpenHelper.Callback(1) {
                     override fun onConfigure(db: SupportSQLiteDatabase) {
                         db.setForeignKeyConstraintsEnabled(true)
@@ -237,5 +237,7 @@ internal class HostSqlAdapter(
             val helper = FrameworkSQLiteOpenHelperFactory().create(config)
             return HostSqlAdapter({ helper.writableDatabase }, helper)
         }
+
+        const val DATABASE_NAME = "unified-core.sqlite"
     }
 }

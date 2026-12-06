@@ -89,6 +89,8 @@ class FakeSubsonicServer {
     @Volatile var holdArtwork = false
 
     @Volatile var failPing = false
+    @Volatile var pingGate: java.util.concurrent.CountDownLatch? = null
+    @Volatile var streamBodyDelayMillis = 0L
     @Volatile var protocolVersion = "1.16.1"
 
     val url: String get() = server.url("/").toString().trimEnd('/')
@@ -128,7 +130,10 @@ class FakeSubsonicServer {
         fun int(name: String, default: Int): Int = param(name)?.toIntOrNull() ?: default
 
         return when (endpoint) {
-            "ping" -> if (failPing) MockResponse().setResponseCode(503) else ok()
+            "ping" -> {
+                pingGate?.await(10, TimeUnit.SECONDS)
+                if (failPing) MockResponse().setResponseCode(503) else ok()
+            }
             "scrobble", "startScan", "setRating" -> ok()
             "getArtists" -> ok("artists", artistIndex())
             "getArtist" -> artists.find { it.id == param("id") }
@@ -378,6 +383,7 @@ class FakeSubsonicServer {
             "stream", "download" -> if (failStreams) MockResponse().setResponseCode(503) else MockResponse()
                 .setHeader("Content-Type", "audio/wav")
                 .setBody(Buffer().write(audio))
+                .setBodyDelay(streamBodyDelayMillis, TimeUnit.MILLISECONDS)
                 .apply { if (throttleStreams) throttleBody(streamBytesPerSecond, 1, TimeUnit.SECONDS) }
             else -> failed(0, "Not implemented: $endpoint")
         }

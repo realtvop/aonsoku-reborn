@@ -9,6 +9,8 @@ import github.realtvop.aonsoku.data.coordination.HandoffPhase
 import github.realtvop.aonsoku.player.QueueSource
 import github.realtvop.aonsoku.plugins.bridge.SubsonicAuthBuilder
 import github.realtvop.aonsoku.plugins.coordination.CoordinationRuntime
+import github.realtvop.aonsoku.plugins.coordination.CoordinationTokenBundle
+import github.realtvop.aonsoku.data.coordination.CoordinationConnection
 import github.realtvop.aonsoku.ui.components.Toast
 import github.realtvop.aonsoku.ui.components.ToastKind
 import kotlinx.coroutines.launch
@@ -78,6 +80,75 @@ class CoordinationManagerTest {
         val core = world.await { world.graph.coreBridge().client.coordination.getState() }
         assertEquals(FakeCoordinationServer.SELF_ID, core.deviceId)
         assertEquals(listOf("Test Phone"), core.devices.map { it.rpcName })
+    }
+
+    @Test
+    fun invalidAddressesPreserveTheAcceptedConfigAndAnInvalidSavedAddressCanBeReplaced() {
+        connect()
+        val app = world.graph.application
+        val prefs = app.getSharedPreferences("core_coordination", 0)
+        val key = CoordinationManager.accountParts(world.server.url, SmokeWorld.USERNAME)
+        val previous = checkNotNull(prefs.getString(key, null))
+        assertTrue(world.await {
+            runCatching { coordination.connect("${server.url}?invalid", world.server.url, "Phone") }.isFailure
+        })
+        assertTrue(world.await {
+            runCatching { coordination.connect(server.url, "${world.server.url}#invalid", "Phone") }.isFailure
+        })
+        assertEquals(previous, prefs.getString(key, null))
+        assertTrue(state.isConnected)
+
+        val invalid = JSONObject(previous).put("serverUrl", "${server.url}?invalid").toString()
+        assertTrue(prefs.edit().putString(key, invalid).commit())
+        world.await {
+            coordination.end()
+            world.graph.services.shutdownCoreBridge()
+            world.graph.session.restore()
+        }
+        coordination.start()
+        world.waitUntil("the rejected saved configuration") { state.connection == CoordinationConnection.Error }
+        world.await { coordination.connect(server.url, world.server.url, "Phone") }
+        world.waitUntil("connection after replacing the saved URL") { state.isConnected }
+        assertEquals(server.url, JSONObject(prefs.getString(key, null)!!).getString("serverUrl"))
+    }
+
+    @Test
+    fun forgottenLegacyRegistrationDoesNotComeBackWhenRevocationFails() {
+        val app = world.graph.application
+        val legacy = CoordinationRuntime.getInstance(app)
+        val owner = app.getSharedPreferences("coordination_account_owner", 0)
+        val ownerKey = "${world.server.url}\u001f${SmokeWorld.USERNAME}"
+        val tokens = CoordinationTokenBundle(
+            server.accessToken, server.refreshToken, System.currentTimeMillis() + 3_600_000,
+            FakeCoordinationServer.SELF_ID, FakeCoordinationServer.ACCOUNT_ID, 500,
+        )
+        fun leaveLegacyRegistration() {
+            legacy.storeConfig(server.url, world.server.url)
+            legacy.storeTokens(tokens)
+            assertTrue(owner.edit().putString("owner", ownerKey).commit())
+        }
+        leaveLegacyRegistration()
+        world.signIn()
+        world.waitUntil("the imported registration to connect") { state.isConnected && !owner.contains("owner") }
+        assertNull(legacy.loadTokens())
+        assertFalse("POST /v1/auth/register" in server.requests)
+        server.rejectRevocation = true
+        world.await { coordination.disconnectThisDevice() }
+        assertTrue(server.requests.any { it == "DELETE /v1/devices/${FakeCoordinationServer.SELF_ID}" })
+
+        // Restoring stale legacy prefs simulates cleanup interrupted across stores.
+        leaveLegacyRegistration()
+        val sockets = server.socketsOpened.get()
+        world.await {
+            coordination.end()
+            world.graph.services.shutdownCoreBridge()
+            world.graph.session.restore()
+        }
+        coordination.start()
+        world.waitUntil("the restored migration marker to retire stale preferences") { !owner.contains("owner") }
+        assertFalse(state.isRegistered)
+        assertNull(legacy.loadTokens())
+        assertEquals(sockets, server.socketsOpened.get())
     }
 
     @Test

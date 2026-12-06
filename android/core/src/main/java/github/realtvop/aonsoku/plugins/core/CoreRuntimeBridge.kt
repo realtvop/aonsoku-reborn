@@ -53,12 +53,16 @@ class CoreRuntimeBridge private constructor(
         )
     }
 
-    suspend fun readSessionRecord(): String? = host.secureGet(HostSecureGetPayload(sessionKey))
+    suspend fun readSessionRecord(): String? = if (host is NativeCoreHost) {
+        host.readSessionRecord()
+    } else {
+        host.secureGet(HostSecureGetPayload(SESSION_KEY))
+    }
 
     /** Only used before SessionScope first restores its encrypted record. */
     suspend fun seedSessionRecord(record: String) {
         check(readSessionRecord() == null)
-        host.secureSet(HostSecureSetPayload(sessionKey, record))
+        host.secureSet(HostSecureSetPayload(SESSION_KEY, record))
     }
 
     /** Seeds a legacy device registration before its first core connection. */
@@ -69,19 +73,19 @@ class CoreRuntimeBridge private constructor(
         }
     }
 
-    private val mediaSession: AndroidCoreMediaSession?
-        get() = (host as? NativeCoreHost)?.systemMedia?.backend as? AndroidCoreMediaSession
+    private val systemMedia: AndroidCoreSystemMedia?
+        get() = (host as? NativeCoreHost)?.systemMedia?.backend as? AndroidCoreSystemMedia
 
     suspend fun projectRemoteMedia(
         info: github.realtvop.aonsoku.sdk.generated.HostNowPlayingInfo?,
         route: (github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand) -> Unit,
     ) {
-        mediaSession?.projectRemote(info, route)
+        systemMedia?.projectRemote(info, route)
     }
 
-    internal fun refreshSystemMedia() = mediaSession?.render()
+    internal fun refreshSystemMedia() = systemMedia?.render()
     internal fun dispatchSystemMedia(command: github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand) =
-        mediaSession?.dispatch(command)
+        systemMedia?.dispatch(command)
 
     internal suspend fun stageLegacyLibrary(path: String) =
         checkNotNull(host as? NativeCoreHost).stageLegacyLibrary(path)
@@ -160,7 +164,7 @@ class CoreRuntimeBridge private constructor(
     }
 
     companion object {
-        private const val sessionKey = "session.state.v1"
+        internal const val SESSION_KEY = "session.state.v1"
         private const val CORE_BUNDLE = "aonsoku-core.bundle.js"
 
         fun fromContext(

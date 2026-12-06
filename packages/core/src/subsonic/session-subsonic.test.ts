@@ -70,6 +70,15 @@ function ok(payload: Readonly<Record<string, unknown>> = {}) {
   return Effect.succeed(json({ status: "ok", ...server, ...payload }));
 }
 
+function libraryReply(req: HostHttpRequest, title = "Track") {
+  if (req.url.includes("/search3.view?")) {
+    const offset = Number(new URL(req.url).searchParams.get("songOffset"));
+    const songs = [{ id: "first", title: "Shared track" }, { id: "track", title, duration: 100, size: 4000 }];
+    return ok({ searchResult3: { song: songs.slice(offset, offset + 1) } });
+  }
+  return ok();
+}
+
 function failed(code: number) {
   return json({
     ...server,
@@ -181,7 +190,7 @@ describe("SessionScope", () => {
   });
 
   it("preserves scheme and username case, notifies watchers, and restores pending ownership", async () => {
-    const host = mockHost();
+    const host = mockHost(libraryReply);
     const nextServer = {
       ...login,
       primaryServerUrl: "http://primary.test:80/music///",
@@ -283,6 +292,46 @@ describe("SessionScope", () => {
         expect(host.values.has(PENDING_ACCOUNT_SWITCH_KEY)).toBe(false);
       }),
     );
+  });
+
+  it("keeps the old account admitted when only fallback answers or the primary library differs", async () => {
+    const replacement = "https://replacement.test/music";
+    let unavailable = true;
+    let title = "Different track using the same ID";
+    const host = mockHost((req) => {
+      if (req.url.startsWith(`${replacement}/other/rest/`)) return libraryReply(req, "Other library");
+      if (!req.url.startsWith(replacement)) return libraryReply(req);
+      return unavailable ? Effect.fail(new HostError({ kind: "connection" })) : libraryReply(req, title);
+    });
+    await runSession(host, Effect.gen(function* () {
+      const session = yield* SessionScope;
+      yield* session.signIn(login);
+      const verify = session.canKeepServerData(replacement);
+      const keep = session.changeServer(replacement, backup, true);
+      host.requests.length = 0;
+      expect(yield* verify).toBe(false);
+      expect(yield* Effect.flip(keep)).toMatchObject({ kind: "libraryBelongsToAnotherAccount" });
+      expect(host.requests.some(({ url }) => url.startsWith(backup))).toBe(false);
+      expect(yield* session.getState).toMatchObject({ session: { account: { primaryServerUrl: primary } } });
+      yield* session.changeServer(replacement, backup);
+      expect(yield* Effect.flip(session.resolveAccountSwitch("keep"))).toMatchObject({
+        kind: "libraryBelongsToAnotherAccount",
+      });
+      yield* session.resolveAccountSwitch("cancel");
+      yield* session.signIn(login);
+      unavailable = false;
+      expect(yield* verify).toBe(false);
+      expect(yield* Effect.flip(keep)).toMatchObject({ kind: "libraryBelongsToAnotherAccount" });
+      title = "Track";
+      expect(yield* verify).toBe(true);
+      expect(yield* Effect.flip(session.changeServer(`${replacement}/other`, backup, true))).toMatchObject({
+        kind: "libraryBelongsToAnotherAccount",
+      });
+      yield* keep;
+      expect(yield* session.resolveAccountSwitch("keep")).toMatchObject({
+        session: { account: { primaryServerUrl: replacement }, activeUrl: replacement },
+      });
+    }));
   });
 });
 
@@ -559,7 +608,7 @@ describe("Subsonic authentication and contract", () => {
       true,
     );
     expect(validated.core.groups.map(({ rpcs }) => rpcs.length)).toEqual([
-      9, 18,
+      10, 18,
     ]);
     expect(validated.host.groups.flatMap(({ rpcs }) => rpcs)).toHaveLength(12);
   });

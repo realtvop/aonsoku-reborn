@@ -439,6 +439,10 @@ public struct SessionClient: Sendable {
 
     public init(client: EffectRpcClient) { self.client = client }
 
+    public func canKeepServerData(_ payload: SessionCanKeepServerDataPayload) async throws -> Bool {
+        return try await client.callUnary(tag: "Session.canKeepServerData", payload: payload, errorType: SessionCanKeepServerDataError.self)
+    }
+
     public func changeServer(_ payload: SessionChangeServerPayload) async throws -> SessionState {
         return try await client.callUnary(tag: "Session.changeServer", payload: payload, errorType: SessionChangeServerError.self)
     }

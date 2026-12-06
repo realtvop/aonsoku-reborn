@@ -121,7 +121,7 @@ class NativeSourceResolverTest {
     }
 
     @Test
-    fun testResolveFromCacheDirectories() {
+    fun testDoesNotResolveUnownedAudioEvenWithAnExplicitLegacyPath() {
         val context = Mockito.mock(Context::class.java)
         val filesDir = tempFolder.newFolder("files")
         val cacheDir = tempFolder.newFolder("cache")
@@ -135,16 +135,15 @@ class NativeSourceResolverTest {
 
         val song = createSong(
             id = "song-abc",
-            streamUrl = "http://stream/abc"
+            streamUrl = "http://stream/abc",
+            cachedFileUri = cachedFile.absolutePath,
         )
 
         val credentialStore = Mockito.mock(AndroidCredentialStore::class.java)
         val resolver = NativeSourceResolver(context, credentialStore)
         val result = resolver.resolveSource(song)
 
-        assertNotNull(result)
-        assertEquals("native-file", result?.second)
-        assertTrue(result?.first?.contains("$cacheId.mp3") ?: false)
+        assertEquals("http://stream/abc" to "stream", result)
     }
 
     @Test

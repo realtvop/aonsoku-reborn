@@ -1,13 +1,20 @@
 package github.realtvop.aonsoku.smoke
 
 import android.app.Application
+import android.content.ComponentName
 import android.content.Intent
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import github.realtvop.aonsoku.data.coordination.CoordinationJson
 import github.realtvop.aonsoku.data.model.Radio
 import github.realtvop.aonsoku.player.QueueSource
 import github.realtvop.aonsoku.plugins.audio.AudioCacheUtils
 import github.realtvop.aonsoku.plugins.audio.PlaybackService
 import github.realtvop.aonsoku.sdk.generated.DownloadPriority
 import github.realtvop.aonsoku.sdk.generated.OfflineGetCachedSongPayload
+import github.realtvop.aonsoku.sdk.generated.PlaybackApplyHandoffSnapshotPayload
+import github.realtvop.aonsoku.sdk.generated.PlaybackSnapshot
 import github.realtvop.aonsoku.sdk.generated.PlaybackStateStatus
 import github.realtvop.aonsoku.settings.ReplayGainSettings
 import java.io.File
@@ -21,6 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Uses the packaged QuickJS runtime with the Android host ports and loopback servers. */
@@ -31,6 +39,70 @@ class CoreMediaCutoverTest {
     val world = SmokeWorld()
 
     private val graph get() = world.graph
+
+    @Test
+    fun media3ControllerRoutesNextPreviousPlayPauseAndSeekThroughCore() {
+        world.server.throttleStreams = false
+        world.signIn()
+        world.waitUntil("player observation") { graph.player.state.value.connected }
+        val songs = world.await { graph.library.albumSongs("al-2") }
+        val playback = world.await { graph.accountClient().playback }
+        val ids = songs.map { it.id }
+        val snapshot = CoordinationJson.decodeFromString(
+            PlaybackSnapshot.serializer(),
+            FakeCoordinationServer.snapshot(ids.first(), ids, progress = 0.0, playing = false).toString(),
+        )
+        world.await {
+            playback.applyHandoffSnapshot(PlaybackApplyHandoffSnapshotPayload(null, snapshot, graph.player.handoffSongs(snapshot)))
+        }
+
+        val token = SessionToken(graph.application, ComponentName(graph.application, PlaybackService::class.java))
+        val future = MediaController.Builder(graph.application, token).buildAsync()
+        try {
+            world.waitUntil("Media3 connection") { future.isDone }
+            val controller = future.get()
+            world.waitUntil("Core metadata and commands in Media3") {
+                controller.currentMediaItem?.mediaId == songs.first().id &&
+                    controller.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT)
+            }
+            controller.seekToNext()
+            world.waitUntil("Media3 Next") { world.await { playback.getState() }.currentSong?.id == songs[1].id }
+            world.waitUntil("second song in Media3") { controller.currentMediaItem?.mediaId == songs[1].id }
+            controller.seekToPrevious()
+            world.waitUntil("Media3 Previous") { world.await { playback.getState() }.currentSong?.id == songs[0].id }
+            world.waitUntil("first song ready in Media3") {
+                controller.currentMediaItem?.mediaId == ids.first() &&
+                    controller.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+            }
+            controller.seekTo(1_000)
+            world.waitUntil("Media3 Seek") { world.await { playback.getState() }.positionSec >= 0.99 }
+            controller.play()
+            world.waitUntil("Media3 Play") { world.await { playback.getState() }.status == PlaybackStateStatus.Playing }
+            controller.pause()
+            world.waitUntil("Media3 Pause") { world.await { playback.getState() }.status == PlaybackStateStatus.Paused }
+        } finally {
+            MediaController.releaseFuture(future)
+        }
+    }
+
+    @Test
+    fun bufferingRetainsForegroundAndTaskRemovalDoesNotStopPreparation() {
+        world.server.streamBodyDelayMillis = 5_000
+        world.signIn()
+        world.waitUntil("player observation") { graph.player.state.value.connected }
+        val songs = world.await { graph.library.albumSongs("al-2") }
+        val client = world.await { graph.accountClient().playback }
+        graph.player.playSongs(songs, 0, source = QueueSource.album("al-2"))
+        world.waitUntil("Core buffering") { world.await { client.getState() }.status == PlaybackStateStatus.Buffering }
+        val service = graph.services.audioService() as PlaybackService
+        val shadow = shadowOf(service)
+        assertTrue(shadow.isLastForegroundNotificationAttached)
+        assertFalse(shadow.isForegroundStopped)
+        service.onTaskRemoved(null)
+        assertFalse(shadow.isStoppedBySelf)
+        world.await { client.pause() }
+        world.waitUntil("foreground release on pause") { shadow.isForegroundStopped }
+    }
 
     @Test
     fun notificationCommandsReachTheControlledDeviceThroughCoreCoordination() {
@@ -84,9 +156,9 @@ class CoreMediaCutoverTest {
     fun radioStopsCoreAndSelectingASongStopsRadioAndRetriesADamagedLegacyFile() {
         world.server.streamBytesPerSecond = 12_000
         val legacySong = "so-al-2-1"
+        world.signIn()
         val directory = AudioCacheUtils.getCacheDirectory(graph.application, createIfNeeded = true)
         val damaged = File(directory, "${AudioCacheUtils.cacheId(legacySong)}.wav").apply { writeText("damaged") }
-        world.signIn()
         world.waitUntil("player observation") { graph.player.state.value.connected }
         val client = world.await { graph.coreBridge().client }
         val songs = world.await { graph.library.albumSongs("al-2") }

@@ -96,7 +96,18 @@ final class CoreBridgeTests: XCTestCase {
         let network = NetworkService(transport: { request, _ in
             let url = try XCTUnwrap(request.url)
             requests.update { $0.append(url.path) }
-            return try coreSubsonicResponse(url, fields: #""type":"navidrome","openSubsonic":true"#)
+            let fields: String
+            switch url.lastPathComponent {
+            case "search3.view":
+                let offset = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                    .queryItems?.first(where: { $0.name == "songOffset" })?.value
+                fields = offset == "0"
+                    ? #""searchResult3":{"song":[{"id":"song","title":"Track"}]}"#
+                    : #""searchResult3":{}"#
+            default:
+                fields = #""type":"navidrome","openSubsonic":true"#
+            }
+            return try coreSubsonicResponse(url, fields: fields)
         })
         let fixture = try AppModelFixture(libraryData: true, isolateStorage: true, makeBridge: {
             try CoreRuntimeBridge(host: NativeCoreHost(

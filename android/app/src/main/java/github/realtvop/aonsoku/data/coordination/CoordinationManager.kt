@@ -12,6 +12,7 @@ import github.realtvop.aonsoku.i18n.Translations
 import github.realtvop.aonsoku.player.PlayerController
 import github.realtvop.aonsoku.player.RemotePlayback
 import github.realtvop.aonsoku.plugins.core.CoreRuntimeBridge
+import github.realtvop.aonsoku.session.SessionManager
 import github.realtvop.aonsoku.ui.components.Toaster
 import github.realtvop.aonsoku.sdk.generated.*
 import github.realtvop.aonsoku.sdk.generated.CoordinationState as CoreState
@@ -47,6 +48,7 @@ data class CoordinationState(
     /** When the device list last arrived. */
     val lastSyncAt: Long? = null,
     val error: String? = null,
+    val rejectedSavedConfig: Boolean = false,
     /** The latest snapshot of each device that published one. */
     val snapshots: Map<String, DeviceSnapshot> = emptyMap(),
     val controlledDeviceId: String? = null,
@@ -76,6 +78,7 @@ class CoordinationManager(
     private val strings: () -> Translations,
     private val scope: CoroutineScope,
     private val importLegacy: suspend (CoreRuntimeBridge, AccountScope) -> CoordinationConnectInput?,
+    private val retireLegacy: (AccountScope) -> Unit,
     private val showSystemMedia: suspend (DeviceSnapshot?, (HostSystemMediaCommand) -> Unit) -> Unit,
 ) {
     private val _state = MutableStateFlow(CoordinationState())
@@ -90,7 +93,8 @@ class CoordinationManager(
     private var ready = CompletableDeferred<Unit>()
     private var session: Job? = null
     private var client: CoordinationClient? = null
-    private var configKey: String? = null
+    private var owner: AccountScope? = null
+    private val configKey get() = owner?.let { accountParts(it.primaryServerUrl, it.username) }
     private var input: CoordinationConnectInput? = null
     private var pending: PendingHandoff? = null
     private var handoffClear: Job? = null
@@ -126,15 +130,29 @@ class CoordinationManager(
                 }
             }
             operations.withLock {
-                val key = accountParts(account.primaryServerUrl, account.username)
-                configKey = key
-                val saved = preferences.getString(key, null)?.let {
-                    CoordinationJson.decodeFromString(CoordinationConnectInput.serializer(), it)
-                }
-                val config = saved ?: importLegacy(runtime, account)
-                if (config != null) {
-                    saveConfig(config)
-                    coordination.connect(config)
+                owner = account
+                runSuspendCatching {
+                    val key = checkNotNull(configKey)
+                    val migrated = preferences.getBoolean(migrationKey(key), false)
+                    if (migrated) retireLegacy(account)
+                    val saved = preferences.getString(key, null)?.let {
+                        CoordinationJson.decodeFromString(CoordinationConnectInput.serializer(), it)
+                    }
+                    val config = saved ?: if (migrated) null else importLegacy(runtime, account)
+                    if (config != null) {
+                        _state.update { it.copy(serverUrl = config.serverUrl, identityUrl = config.identityUrl.orEmpty()) }
+                        val validated = validate(config)
+                        coordination.connect(validated)
+                        saveConfig(validated)
+                        retireLegacy(account)
+                    }
+                }.onFailure {
+                    Log.w(TAG, "Could not restore coordination configuration", it)
+                    _state.update { state -> state.copy(
+                        connection = CoordinationConnection.Error,
+                        error = "invalid_identity",
+                        rejectedSavedConfig = configKey?.let(preferences::contains) == true,
+                    ) }
                 }
             }
             starting.complete(Unit)
@@ -155,7 +173,7 @@ class CoordinationManager(
         player.hideRemote()
         showSystemMedia(null) {}
         client = null
-        configKey = null
+        owner = null
         input = null
         pending = null
         _state.value = CoordinationState()
@@ -184,16 +202,23 @@ class CoordinationManager(
     suspend fun connect(serverUrl: String, identityUrl: String, deviceName: String) {
         check(session?.isActive == true) { "Coordination session unavailable" }
         ready.await()
-        val config = CoordinationConnectInput(
+        val config = validate(CoordinationConnectInput(
             capabilities = COORDINATION_CAPABILITIES.toLong(), clientVersion = BuildConfig.APP_VERSION,
             deviceName = deviceName.trim(), identityUrl = identityUrl.trim().trimEnd('/'),
             platform = PLATFORM, serverUrl = serverUrl.trim().trimEnd('/'),
-        )
+        ))
         operations.withLock {
             val coordination = requireClient()
-            saveConfig(config)
+            val previous = state.value
             _state.update { it.copy(connection = CoordinationConnection.Connecting, error = null) }
-            coordination.connect(config)
+            try {
+                coordination.connect(config)
+            } catch (error: Exception) {
+                _state.value = previous
+                throw error
+            }
+            saveConfig(config)
+            owner?.let(retireLegacy)
         }
         val result = withTimeout(30_000) {
             state.first { it.isConnected || it.connection == CoordinationConnection.Error }
@@ -203,6 +228,7 @@ class CoordinationManager(
 
     suspend fun disconnectThisDevice() = operations.withLock {
         val coordination = requireClient()
+        removeSavedConfig()
         val id = state.value.deviceId
         if (id != null) runSuspendCatching { coordination.revokeDevice(CoordinationRevokeDevicePayload(id)) }
             .onFailure { Log.w(TAG, "Could not revoke this device", it) }
@@ -230,6 +256,7 @@ class CoordinationManager(
 
     suspend fun forgetRegistration() {
         operations.withLock {
+            removeSavedConfig()
             client?.forgetDevice()
             forgetConfig()
         }
@@ -240,14 +267,23 @@ class CoordinationManager(
 
     private fun saveConfig(config: CoordinationConnectInput) {
         val key = checkNotNull(configKey)
-        check(preferences.edit().putString(key, CoordinationJson.encodeToString(CoordinationConnectInput.serializer(), config)).commit())
+        check(preferences.edit()
+            .putString(key, CoordinationJson.encodeToString(CoordinationConnectInput.serializer(), config))
+            .putBoolean(migrationKey(key), true).commit())
         input = config
-        _state.update { it.copy(serverUrl = config.serverUrl, identityUrl = config.identityUrl.orEmpty()) }
+        _state.update { it.copy(
+            serverUrl = config.serverUrl, identityUrl = config.identityUrl.orEmpty(), rejectedSavedConfig = false,
+        ) }
+    }
+
+    private fun removeSavedConfig() {
+        configKey?.let { check(preferences.edit().remove(it).putBoolean(migrationKey(it), true).commit()) }
+        input = null
+        owner?.let(retireLegacy)
     }
 
     private suspend fun forgetConfig() {
-        configKey?.let { check(preferences.edit().remove(it).commit()) }
-        input = null
+        removeSavedConfig()
         player.hideRemote()
         showSystemMedia(null) {}
         _state.update { CoordinationState(serverUrl = it.serverUrl, identityUrl = it.identityUrl, error = it.error) }
@@ -289,6 +325,7 @@ class CoordinationManager(
             CoordinationStateConnectionState.Authenticating -> CoordinationConnection.Connecting
             else -> CoordinationConnection.fromValue(value.connectionState.name.lowercase())
         }
+        if (previous.rejectedSavedConfig && connection == CoordinationConnection.Disconnected) return
         val target = previous.controlledDeviceId
         _state.value = previous.copy(
             deviceId = value.deviceId, connection = connection, devices = devices, snapshots = snapshots,
@@ -566,6 +603,18 @@ class CoordinationManager(
 
         internal fun accountParts(vararg parts: String): String =
             JsonArray(parts.map(::JsonPrimitive)).toString()
+
+        private fun migrationKey(accountKey: String) = "legacy-migrated.v1:$accountKey"
+
+        internal fun canonicalAddress(raw: String): String? =
+            if ('?' in raw || '#' in raw) null else SessionManager.canonicalUrl(raw)
+
+        private fun validate(config: CoordinationConnectInput) = config.copy(
+            serverUrl = requireNotNull(canonicalAddress(config.serverUrl)) { "Invalid coordination server URL" },
+            identityUrl = config.identityUrl?.let {
+                requireNotNull(canonicalAddress(it)) { "Invalid library identity URL" }
+            },
+        )
     }
 }
 

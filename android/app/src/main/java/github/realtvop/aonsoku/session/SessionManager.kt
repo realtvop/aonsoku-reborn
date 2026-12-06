@@ -4,15 +4,19 @@ import github.realtvop.aonsoku.plugins.bridge.AuthenticationService
 import github.realtvop.aonsoku.plugins.bridge.ServerCredentials
 import github.realtvop.aonsoku.plugins.bridge.SubsonicAuthBuilder
 import github.realtvop.aonsoku.plugins.core.CoreRuntimeBridge
+import github.realtvop.aonsoku.plugins.core.UnreadableCoreSessionException
+import github.realtvop.aonsoku.plugins.audio.AudioCacheService
 import github.realtvop.aonsoku.plugins.preferences.PreferencesService
 import github.realtvop.aonsoku.sdk.generated.AccountScope
 import github.realtvop.aonsoku.sdk.generated.SessionAccount
 import github.realtvop.aonsoku.sdk.generated.SessionAccountAuthType
+import github.realtvop.aonsoku.sdk.generated.SessionCanKeepServerDataPayload
 import github.realtvop.aonsoku.sdk.generated.SessionChangeServerPayload
 import github.realtvop.aonsoku.sdk.generated.SessionResolveAccountSwitchPayload
 import github.realtvop.aonsoku.sdk.generated.SessionResolveAccountSwitchPayloadDecision
 import github.realtvop.aonsoku.sdk.generated.SessionUpdateFallbackUrlPayload
 import github.realtvop.aonsoku.sdk.generated.SignInInput
+import github.realtvop.aonsoku.sdk.generated.PendingAccountSwitch
 import github.realtvop.aonsoku.sdk.generated.SubsonicProbeServerPayload
 import github.realtvop.aonsoku.sdk.generated.SubsonicServerInfo
 import github.realtvop.aonsoku.sdk.generated.SessionState as CoreSessionState
@@ -66,19 +70,22 @@ class SessionManager(
     private val stageLegacyLibrary: suspend (CoreRuntimeBridge) -> Unit,
     private val hasLegacyLibrary: suspend () -> Boolean,
     private val shutdownBridge: suspend () -> Unit,
-    private val clearAccountData: suspend (switching: Boolean) -> Unit,
+    private val resetUnreadableCoreData: suspend () -> Unit,
+    private val audioCache: AudioCacheService,
+    private val clearAccountData: suspend () -> Unit,
     private val stopAccountServices: suspend () -> Unit,
 ) {
     private val _state = MutableStateFlow<SessionState>(SessionState.SignedOut)
     private val transitions = Mutex()
     private var watcher: Job? = null
     @Volatile private var admission = 0L
-    @Volatile private var switchingAccount = false
+    @Volatile internal var admittedBridge: CoreRuntimeBridge? = null
+        private set
 
     val state: StateFlow<SessionState> = _state.asStateFlow()
 
     val credentials: ServerCredentials?
-        get() = if (switchingAccount) null else (_state.value as? SessionState.SignedIn)?.credentials
+        get() = if (admittedBridge == null) null else (_state.value as? SessionState.SignedIn)?.credentials
 
     internal fun accountRevision(): Long? = admission.takeIf { credentials != null }
 
@@ -108,11 +115,15 @@ class SessionManager(
                     }
                 }
                 val before = credentials
-                stopObserving()
+                closeAdmission()
                 _state.value = SessionState.SignedOut
                 withContext(NonCancellable) {
+                    if (before != null) stopAccountServices()
+                    // signIn can immediately admit an account. Its transport
+                    // must never be one handed out to a previous account.
+                    shutdownBridge()
+                    runtime = bridge()
                     try {
-                        if (before != null) stopAccountServices()
                         val next = runtime.client.session.signIn(
                             SignInInput(password = password, primaryServerUrl = primary, username = username),
                         )
@@ -134,7 +145,7 @@ class SessionManager(
     /** Selects the primary when reachable, otherwise the configured fallback. */
     suspend fun selectConfiguredServer(): Boolean = transitions.withLock {
         val current = credentials ?: return false
-        val runtime = bridge()
+        val runtime = checkNotNull(admittedBridge)
         val fallback = current.fallbackUrl
         attempt(false) {
             val result = runtime.client.session.updateFallbackUrl(SessionUpdateFallbackUrlPayload(fallback))
@@ -146,10 +157,19 @@ class SessionManager(
     }
 
     suspend fun isServerReachable(): Boolean {
-        if (credentials == null) return true
+        val runtime = admittedBridge ?: return true
         return attempt(false) {
-            bridge().client.subsonic.ping()
+            runtime.client.subsonic.ping()
             true
+        }
+    }
+
+    suspend fun canKeepServerData(primaryUrl: String): Boolean {
+        val primary = canonicalUrl(primaryUrl) ?: return false
+        val runtime = admittedBridge ?: return false
+        return attempt(false) {
+            runtime.client.session.canKeepServerData(SessionCanKeepServerDataPayload(primary)) &&
+                admittedBridge === runtime
         }
     }
 
@@ -158,7 +178,7 @@ class SessionManager(
         val fallback = if (fallbackUrl.isBlank()) null else canonicalUrl(fallbackUrl) ?: return false
         return transitions.withLock {
             val current = credentials ?: return false
-            val runtime = bridge()
+            val runtime = checkNotNull(admittedBridge)
             withContext(NonCancellable) {
                 attempt(false) {
                     val existing = canonicalUrl(settings.current.server.primaryUrl.ifEmpty { current.serverUrl })
@@ -167,7 +187,15 @@ class SessionManager(
                         // Keep the watcher and every account-scoped RPC on the existing runtime.
                         mirror(runtime, (next as CoreSessionState.SignedIn).session)
                     } else {
-                        val next = runtime.client.session.changeServer(SessionChangeServerPayload(fallback, primary))
+                        closeAdmission()
+                        val next = try {
+                            runtime.client.session.changeServer(SessionChangeServerPayload(fallback, primary, keepLocalData))
+                        } catch (error: Exception) {
+                            // A failed probe leaves the old account and its services in place.
+                            val existing = runtime.client.session.getState()
+                            if (existing is CoreSessionState.SignedIn) applyTransition(runtime, existing)
+                            throw error
+                        }
                         applyTransition(runtime, next, keepLocalData)
                     }
                     true
@@ -187,8 +215,14 @@ class SessionManager(
     }
 
     private suspend fun preparedBridge(): CoreRuntimeBridge {
+        if (preferences.getAllPreferences()[unreadableSessionKey] != null) return recoverUnreadableSession()
         val runtime = bridge()
-        if (runtime.readSessionRecord() != null) return runtime
+        try {
+            if (runtime.readSessionRecord() != null) return runtime
+        } catch (_: UnreadableCoreSessionException) {
+            preferences.setPreference(unreadableSessionKey, "1")
+            return recoverUnreadableSession()
+        }
 
         val stored = withContext(Dispatchers.IO) { authentication.getCredentials() }
         val active = stored?.serverUrl?.let(::canonicalUrl)
@@ -216,9 +250,21 @@ class SessionManager(
         return runtime
     }
 
+    private suspend fun recoverUnreadableSession() = withContext(NonCancellable) {
+        closeAdmission()
+        _state.value = SessionState.SignedOut
+        stopAccountServices()
+        shutdownBridge()
+        clearAccountData()
+        clearNativeSession()
+        resetUnreadableCoreData()
+        preferences.deletePreference(unreadableSessionKey)
+        bridge()
+    }
+
     private suspend fun finishPendingSignOut(runtime: CoreRuntimeBridge): CoreSessionState? {
         if (preferences.getAllPreferences()[signOutKey] == null) return null
-        stopObserving()
+        closeAdmission()
         _state.value = SessionState.SignedOut
         try {
             stopAccountServices()
@@ -226,7 +272,8 @@ class SessionManager(
                 runtime.client.playback.clear()
             }
             runtime.client.session.eraseAccount()
-            clearAccountData(false)
+            shutdownBridge()
+            clearAccountData()
             clearNativeSession()
             preferences.deletePreference(signOutKey)
         } finally {
@@ -240,38 +287,36 @@ class SessionManager(
         state: CoreSessionState,
         keepLocalData: Boolean = false,
     ) {
-        stopObserving()
+        closeAdmission()
         if (state is CoreSessionState.SignedOut) {
             clearNativeSession()
             return
         }
-        var admitted = state
         var activeRuntime = runtime
         if (state is CoreSessionState.PendingSwitch) {
-            switchingAccount = true
             try {
                 withContext(NonCancellable) {
+                    stopAccountServices()
+                    // Drain the old transport while the persisted state still
+                    // has no admitted account. Resolve only on its replacement.
+                    shutdownBridge()
                     val decision = if (keepLocalData) {
-                        stopAccountServices()
                         SessionResolveAccountSwitchPayloadDecision.Keep
                     } else {
-                        clearAccountData(true)
+                        clearAccountData()
                         SessionResolveAccountSwitchPayloadDecision.Erase
                     }
-                    admitted = runtime.client.session.resolveAccountSwitch(SessionResolveAccountSwitchPayload(decision))
-                    // Callers holding an earlier client cannot address the new account.
-                    shutdownBridge()
                     activeRuntime = bridge()
-                    mirror(activeRuntime, (admitted as CoreSessionState.SignedIn).session)
+                    val resolved = activeRuntime.client.session.resolveAccountSwitch(SessionResolveAccountSwitchPayload(decision))
+                    val account = (resolved as CoreSessionState.SignedIn).session
+                    mirror(activeRuntime, account, state.pendingAccountSwitch.takeIf { keepLocalData })
                 }
             } catch (error: Exception) {
                 clearNativeSession()
                 throw error
-            } finally {
-                switchingAccount = false
             }
         } else {
-            mirror(activeRuntime, (admitted as CoreSessionState.SignedIn).session)
+            mirror(activeRuntime, (state as CoreSessionState.SignedIn).session)
         }
         val revision = admission
         watcher = scope.launch {
@@ -290,16 +335,19 @@ class SessionManager(
         }
     }
 
-    private fun stopObserving() {
+    private fun closeAdmission() {
+        admittedBridge = null
+        audioCache.closeLegacyAdmission()
         admission++
         watcher?.cancel()
         watcher = null
     }
 
-    private suspend fun mirror(runtime: CoreRuntimeBridge, account: SessionAccount) {
+    private suspend fun mirror(runtime: CoreRuntimeBridge, account: SessionAccount, kept: PendingAccountSwitch? = null) {
         val record = runtime.readSessionRecord()?.let { json.decodeFromString(StoredSession.serializer(), it) }
         val stored = checkNotNull(record?.credentials)
         check(stored.account == account.account)
+        audioCache.admitLegacyOwner(ownerKey(stored.account), previousOwner = kept?.previousOwner?.let(::ownerKey))
         val next = ServerCredentials(
             stored.activeUrl, stored.account.username, stored.secret,
             if (stored.authType == SessionAccountAuthType.Token) "token" else "password",
@@ -314,8 +362,12 @@ class SessionManager(
             if (stored.activeUrl == stored.account.primaryServerUrl) "primary" else "fallback",
         )
         if (server != settings.current.server) settings.update { it.copy(server = server) }
+        admittedBridge = runtime
         _state.value = SessionState.SignedIn(next)
     }
+
+    private fun ownerKey(account: AccountScope) =
+        "${account.primaryServerUrl.length}:${account.primaryServerUrl}${account.username}"
 
     private suspend fun clearNativeSession() {
         withContext(Dispatchers.IO) { authentication.clearCredentials() }
@@ -352,6 +404,7 @@ class SessionManager(
 
     companion object {
         private const val signOutKey = "session.core-sign-out.v1"
+        private const val unreadableSessionKey = "session.core-unreadable.v1"
         private val json = Json { ignoreUnknownKeys = true }
 
         internal fun canonicalUrl(url: String): String? {

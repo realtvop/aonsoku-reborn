@@ -2,6 +2,7 @@ package github.realtvop.aonsoku.plugins.audio
 
 import android.content.Context
 import android.net.Uri
+import github.realtvop.aonsoku.plugins.AppServices
 import github.realtvop.aonsoku.plugins.bridge.AndroidCredentialStore
 import github.realtvop.aonsoku.plugins.bridge.AuthenticationService
 import github.realtvop.aonsoku.plugins.bridge.SubsonicAuthBuilder
@@ -29,10 +30,7 @@ class NativeSourceResolver(
         { credentialStore.retrieve() },
     )
 
-    private val cacheDirectories = listOf(
-        AudioCacheUtils.getCacheDirectory(context),
-        AudioCacheUtils.getSecondaryCacheDirectory(context)
-    )
+    private val cache get() = AppServices.current()?.audioCache
 
     fun resolveSource(song: QueueSong): Pair<String, String>? {
         // 1. If song.cachedFileUri is provided, check if it exists on disk
@@ -43,24 +41,24 @@ class NativeSourceResolver(
                 song.cachedFileUri
             }
             val file = File(path)
-            if (file.exists()) {
+            val legacyRoots = listOf(
+                AudioCacheUtils.getCacheDirectory(context),
+                AudioCacheUtils.getSecondaryCacheDirectory(context),
+            )
+            val parent = file.absoluteFile.parentFile
+            val inLegacyStorage = legacyRoots.any { root ->
+                root == parent || (root.parentFile == parent?.parentFile &&
+                    parent.name.startsWith("${root.name}.quarantine-"))
+            }
+            if (file.isFile && (!inLegacyStorage || cache?.legacyPlaybackFile(song.id) == file.absoluteFile)) {
                 return Pair("file://${file.absolutePath}", "native-file")
             }
             NativeLogger.warn("cachedFileUri does not exist on disk: $path", "source-resolver")
         }
 
         // 2. Check if the file is in local cache directories
-        val cacheId = AudioCacheUtils.cacheId(song.id)
-        val extensions = listOf("mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "audio")
-        for (directory in cacheDirectories) {
-            if (directory.exists() && directory.isDirectory) {
-                for (ext in extensions) {
-                    val file = File(directory, "$cacheId.$ext")
-                    if (file.exists()) {
-                        return Pair("file://${file.absolutePath}", "native-file")
-                    }
-                }
-            }
+        cache?.legacyPlaybackFile(song.id)?.let { file ->
+            return Pair("file://${file.absolutePath}", "native-file")
         }
 
         // 3. Direct HTTP/HTTPS URL → pass through unchanged (radio, direct stream)

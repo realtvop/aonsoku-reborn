@@ -260,6 +260,7 @@ class Phase1CoreContractTests {
         golden.rpc("Library.refreshHomeSection", LibraryRefreshHomeSectionPayload.serializer(), ListSerializer(LibraryAlbum.serializer()), LibraryRefreshHomeSectionErrorException.Serializer)
         golden.rpc("Library.search", LibrarySearch.serializer(), LibrarySearchResult.serializer(), LibrarySearchErrorException.Serializer)
         golden.rpc("Library.updatePlaylist", PlaylistUpdate.serializer(), RpcVoid.serializer(), LibraryUpdatePlaylistErrorException.Serializer)
+        golden.rpc("Session.canKeepServerData", SessionCanKeepServerDataPayload.serializer(), Boolean.serializer(), SessionCanKeepServerDataErrorException.Serializer)
         golden.rpc("Session.changeServer", SessionChangeServerPayload.serializer(), SessionState.serializer(), SessionChangeServerErrorException.Serializer)
         golden.rpc("Session.eraseAccount", RpcVoid.serializer(), RpcVoid.serializer(), SessionEraseAccountErrorException.Serializer)
         golden.rpc("Session.getState", RpcVoid.serializer(), SessionState.serializer(), SessionGetStateErrorException.Serializer)

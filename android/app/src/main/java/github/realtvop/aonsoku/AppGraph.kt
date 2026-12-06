@@ -71,12 +71,9 @@ class AppGraph(
 
     internal suspend fun coreBridge() = services.coreBridge(lyricsHost)
 
-    private suspend fun accountClient(): CoreRpcClient {
-        val admitted = session.accountRevision() ?: throw ApiException.NotSignedIn()
-        val client = coreBridge().client
-        if (session.accountRevision() != admitted) throw ApiException.NotSignedIn()
-        return client
-    }
+    private fun accountBridge() = session.admittedBridge ?: throw ApiException.NotSignedIn()
+
+    internal suspend fun accountClient(): CoreRpcClient = accountBridge().client
 
     val session = SessionManager(
         authentication = services.authentication,
@@ -92,6 +89,8 @@ class AppGraph(
                 services.library.hasLegacyAccountData()
         },
         shutdownBridge = { services.shutdownCoreBridge() },
+        resetUnreadableCoreData = services::resetUnreadableCoreData,
+        audioCache = services.audioCache,
         clearAccountData = ::clearAccountData,
         stopAccountServices = ::stopSessionServices,
     )
@@ -118,7 +117,7 @@ class AppGraph(
     )
     val homeCache = HomeCache(services.preferences) { accountClient().library }
     val lyrics = LyricsRepository(
-        services = services,
+        admittedClient = { session.admittedBridge?.client?.lyrics },
         songs = library,
         settings = settings,
         network = network,
@@ -169,8 +168,9 @@ class AppGraph(
     )
     val coordination = CoordinationManager(
         context = application,
-        bridge = ::coreBridge,
+        bridge = ::accountBridge,
         importLegacy = ::importLegacyCoordination,
+        retireLegacy = ::retireLegacyCoordination,
         showSystemMedia = ::projectRemoteMedia,
         player = player,
         network = network,
@@ -267,9 +267,8 @@ class AppGraph(
         val legacy = CoordinationRuntime.getInstance(application)
         val config = legacy.loadConfig() ?: return null
         val tokens = legacy.loadTokens() ?: return null
-        val server = config.first.trim().trimEnd('/')
-        val identity = config.second.trim().trimEnd('/')
-        if (server.isBlank() || identity.isBlank()) return null
+        val server = CoordinationManager.canonicalAddress(config.first) ?: return null
+        val identity = CoordinationManager.canonicalAddress(config.second) ?: return null
         val parts = mutableListOf(server, account.primaryServerUrl, account.username)
         if (identity != account.primaryServerUrl) parts += identity
         runtime.seedCoordinationRegistration(
@@ -285,6 +284,20 @@ class AppGraph(
         )
     }
 
+    private fun retireLegacyCoordination(account: AccountScope) {
+        val prefs = application.getSharedPreferences("coordination_account_owner", 0)
+        val owner = "${account.primaryServerUrl.trimEnd('/')}\u001f${account.username}"
+        if (prefs.getString("owner", null) == owner) clearLegacyCoordination()
+    }
+
+    private fun clearLegacyCoordination() {
+        val prefs = application.getSharedPreferences("coordination_account_owner", 0)
+        val legacy = CoordinationRuntime.getInstance(application)
+        legacy.clearTokens()
+        legacy.clearConfig()
+        check(prefs.edit().remove("owner").commit())
+    }
+
     private suspend fun stopSessionServices() {
         needsServerRestart = true
         sync.onSessionEnded()
@@ -293,15 +306,10 @@ class AppGraph(
         player.shutdown()
     }
 
-    private suspend fun clearAccountData(switching: Boolean) {
+    private suspend fun clearAccountData() {
         needsServerRestart = true
         network.clearReachability()
-        if (switching) {
-            stopSessionServices()
-            val legacy = CoordinationRuntime.getInstance(application)
-            legacy.clearTokens()
-            application.getSharedPreferences("coordination_account_owner", 0).edit().clear().apply()
-        }
+        clearLegacyCoordination()
         player.clearPlayHistory()
         library.resetAccount()
         artwork.reset()

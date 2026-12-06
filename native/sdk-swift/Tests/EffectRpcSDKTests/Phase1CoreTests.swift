@@ -282,6 +282,7 @@ final class Phase1CoreTests: XCTestCase {
         try golden.rpc("Library.refreshHomeSection", LibraryRefreshHomeSectionPayload.self, [LibraryAlbum].self, error: LibraryRefreshHomeSectionError.self)
         try golden.rpc("Library.search", LibrarySearch.self, LibrarySearchResult.self, error: LibrarySearchError.self)
         try golden.rpc("Library.updatePlaylist", PlaylistUpdate.self, RpcVoid.self, error: LibraryUpdatePlaylistError.self)
+        try golden.rpc("Session.canKeepServerData", SessionCanKeepServerDataPayload.self, Bool.self, error: SessionCanKeepServerDataError.self)
         try golden.rpc("Session.changeServer", SessionChangeServerPayload.self, SessionState.self, error: SessionChangeServerError.self)
         try golden.rpc("Session.eraseAccount", RpcVoid.self, RpcVoid.self, error: SessionEraseAccountError.self)
         try golden.rpc("Session.getState", RpcVoid.self, SessionState.self, error: SessionGetStateError.self)

@@ -31,10 +31,16 @@ export const SessionRpcs = RpcGroup.make(
     success: SessionState,
     error: SessionError,
   }),
+  Rpc.make("Session.canKeepServerData", {
+    payload: { primaryServerUrl: Schema.String },
+    success: Schema.Boolean,
+    error: SessionError,
+  }),
   Rpc.make("Session.changeServer", {
     payload: {
       primaryServerUrl: Schema.String,
       fallbackUrl: Schema.NullOr(Schema.String),
+      requireVerifiedKeep: Schema.optional(Schema.Boolean),
     },
     success: SessionState,
     error: Schema.Union([SessionError, SubsonicError]),
@@ -55,8 +61,10 @@ export const SessionRpcHandlers = SessionRpcs.toLayer(
         session.resolveAccountSwitch(decision),
       "Session.updateFallbackUrl": ({ fallbackUrl }) =>
         session.updateFallbackUrl(fallbackUrl),
-      "Session.changeServer": ({ primaryServerUrl, fallbackUrl }) =>
-        session.changeServer(primaryServerUrl, fallbackUrl),
+      "Session.canKeepServerData": ({ primaryServerUrl }) =>
+        session.canKeepServerData(primaryServerUrl),
+      "Session.changeServer": ({ primaryServerUrl, fallbackUrl, requireVerifiedKeep }) =>
+        session.changeServer(primaryServerUrl, fallbackUrl, requireVerifiedKeep),
       "Session.eraseAccount": () => session.eraseAccount,
       "Session.signOut": () => session.signOut(),
       "Session.shutdown": () => session.shutdown,

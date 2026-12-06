@@ -183,11 +183,15 @@ function makeHost(db: DatabaseSync) {
       copyFile: () => Effect.fail(hostError),
     };
     const http: HostHttp["Service"] = {
-      httpRequest: () => Effect.succeed({
+      httpRequest: ({ url }) => Effect.succeed({
         status: 200,
         headers: {},
         body: JSON.stringify({ "subsonic-response": {
           status: "ok", version: "1.16.1", type: "navidrome",
+          ...(url.includes("/search3.view?") && {
+            searchResult3: { song: new URL(url).searchParams.get("songOffset") === "0"
+              ? [{ id: "old-account", title: "Library track" }] : [] },
+          }),
         } }),
       }),
       downloadToFile: ({ request, destPath }) => Stream.unwrap(Effect.gen(function* () {

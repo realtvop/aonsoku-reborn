@@ -55,6 +55,7 @@ class FakeCoordinationServer {
      */
     @Volatile
     var refreshFailure: String? = null
+    @Volatile var rejectRevocation = false
 
     /** Tickets handed out, and the ones a socket was opened with. */
     val tickets = CopyOnWriteArrayList<String>()
@@ -158,6 +159,7 @@ class FakeCoordinationServer {
                 json(device)
             }
             request.method == "DELETE" && path.startsWith("/v1/devices/") -> {
+                if (rejectRevocation) return error(503, "internal", "revocation unavailable")
                 val id = path.removePrefix("/v1/devices/")
                 devices.removeAll { it.getString("id") == id }
                 MockResponse().setResponseCode(204)

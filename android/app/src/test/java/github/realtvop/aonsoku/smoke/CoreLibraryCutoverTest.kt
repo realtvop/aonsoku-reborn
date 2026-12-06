@@ -5,8 +5,10 @@ import github.realtvop.aonsoku.data.AlbumListRequest
 import github.realtvop.aonsoku.data.SongListRequest
 import github.realtvop.aonsoku.plugins.bridge.ServerCredentials
 import github.realtvop.aonsoku.plugins.bridge.SubsonicAuthBuilder
+import github.realtvop.aonsoku.plugins.audio.AudioCacheUtils
 import github.realtvop.aonsoku.plugins.data.db.entity.SongEntity
 import github.realtvop.aonsoku.sdk.generated.SongQuery
+import github.realtvop.aonsoku.sdk.generated.StarTarget
 import github.realtvop.aonsoku.sdk.generated.SessionState as CoreSessionState
 import github.realtvop.aonsoku.session.LoginResult
 import github.realtvop.aonsoku.session.SessionState
@@ -24,12 +26,123 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
+import java.security.KeyStore
+import java.util.concurrent.CountDownLatch
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
 class CoreLibraryCutoverTest {
     @get:Rule
     val world = SmokeWorld(initializeOnStart = false)
+
+    @Test
+    fun closesAdmissionDuringAProbeAndNeverReusesTheOldClientForTheReplacement() {
+        world.initializeGraph()
+        world.signIn()
+        val graph = world.graph
+        val outgoing = world.await { graph.accountClient() }
+        val gate = CountDownLatch(1)
+        val replacement = FakeSubsonicServer().apply { pingGate = gate; start() }
+        try {
+            val change = graph.scope.async { graph.session.saveServerUrls(replacement.url, "") }
+            world.waitUntil("the replacement's probe to begin") { replacement.requested("ping") }
+            assertNull(graph.session.credentials)
+            assertTrue(world.await { runCatching { graph.accountClient() }.isFailure })
+            gate.countDown()
+            assertTrue(world.await { change.await() })
+            assertEquals(replacement.url, graph.session.credentials?.serverUrl)
+            val star = StarTarget(songIds = listOf("so-al-1-1"))
+            assertTrue(world.await { runCatching { outgoing.subsonic.star(star) }.isFailure })
+            assertFalse(replacement.requested("star"))
+            world.await { graph.accountClient().subsonic.star(star) }
+            assertTrue(replacement.requested("star"))
+        } finally {
+            gate.countDown()
+            replacement.shutdown()
+        }
+    }
+
+    @Test
+    fun fencesUnownedAudioAndErasesOwnedAudioBeforeAdmittingAnotherAccount() {
+        world.initializeGraph()
+        val graph = world.graph
+        val id = "so-al-1-1"
+        fun legacyFile() = File(
+            AudioCacheUtils.getCacheDirectory(graph.application, createIfNeeded = true),
+            "${AudioCacheUtils.cacheId(id)}.wav",
+        ).apply { writeText("old account audio") }
+        val unowned = legacyFile()
+        assertNull(graph.services.audioCache.file(id))
+        world.signIn()
+        assertFalse(unowned.exists())
+
+        val owned = legacyFile()
+        assertEquals(owned, graph.services.audioCache.file(id))
+        world.signIn(username = "another-user")
+        assertFalse(owned.exists())
+        assertNull(graph.services.audioCache.file(id))
+        assertEquals("another-user", graph.session.credentials?.username)
+    }
+
+    @Test
+    fun failedLegacyEraseKeepsTheSwitchPendingAndTheOldFilesInaccessible() {
+        world.initializeGraph()
+        world.signIn()
+        val graph = world.graph
+        val id = "so-al-1-1"
+        val directory = AudioCacheUtils.getCacheDirectory(graph.application, createIfNeeded = true)
+        val old = File(directory, "${AudioCacheUtils.cacheId(id)}.wav").apply { writeText("old account audio") }
+        val parent = checkNotNull(directory.parentFile)
+        assertTrue(parent.setWritable(false))
+        try {
+            assertTrue(directory.setWritable(false))
+            assertEquals(LoginResult.Failed, world.await {
+                graph.session.login(world.server.url, "another-user", SmokeWorld.PASSWORD)
+            })
+            assertTrue(old.exists())
+            assertNull(graph.services.audioCache.file(id))
+            assertNull(graph.session.credentials)
+            val persisted = graph.application.getSharedPreferences("aonsoku_unified_core", 0)
+            assertTrue(persisted.contains("session.state.v1"))
+            assertTrue(world.await { graph.coreBridge().client.session.getState() } is CoreSessionState.PendingSwitch)
+        } finally {
+            directory.setWritable(true)
+            parent.setWritable(true)
+        }
+        world.await { graph.session.restore() }
+        assertFalse(old.exists())
+        assertEquals("another-user", graph.session.credentials?.username)
+    }
+
+    @Test
+    fun recoversFromARestoredSessionWhoseKeystoreKeyIsMissing() {
+        world.initializeGraph()
+        world.signIn()
+        val graph = world.graph
+        val oldClient = world.await { graph.accountClient() }
+        val id = "old-account"
+        world.await { graph.services.library.upsertSong(SongEntity(id = id, title = id, artistId = id)) }
+        val coreAudio = File(graph.application.noBackupFilesDir, "unified-core/downloads/restored.wav")
+            .apply { parentFile?.mkdirs(); writeText("restored account audio") }
+        val prefs = graph.application.getSharedPreferences("aonsoku_unified_core", 0)
+        assertTrue(prefs.contains("session.state.v1"))
+        KeyStore.getInstance("AndroidKeyStore").apply {
+            load(null)
+            deleteEntry("aonsoku_unified_core")
+        }
+
+        world.await { graph.session.restore() }
+        assertEquals(SessionState.SignedOut, graph.session.state.value)
+        assertNull(graph.services.authentication.getCredentials())
+        assertNull(world.await { graph.services.library.getSong(id) })
+        assertFalse(coreAudio.exists())
+        assertFalse(prefs.contains("session.state.v1"))
+        assertTrue(world.await { runCatching { oldClient.subsonic.ping() }.isFailure })
+        world.signIn(username = "another-user")
+        assertTrue(prefs.contains("session.state.v1"))
+        assertEquals("another-user", graph.session.credentials?.username)
+    }
 
     @Test
     fun restoresLegacySigningSecretAndStagesRoomBeforeAnySync() {
@@ -42,6 +155,7 @@ class CoreLibraryCutoverTest {
         world.await { graph.services.library.upsertSong(song) }
         // Prevent any metadata sync from replacing the seeded Room rows.
         world.server.failPing = true
+        graph.network.clearReachability()
         world.initializeGraph()
         assertTrue(
             org.robolectric.shadows.ShadowLog.getLogsForTag("AppGraph")
