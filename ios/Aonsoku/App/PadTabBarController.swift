@@ -817,23 +817,39 @@ struct PadTabBarController: UIViewControllerRepresentable {
         /// Whether a gesture drives the pop, as the swipe back or the zoom back
         /// into the artwork does, rather than the Back button, a key or
         /// VoiceOver. Moving the stack would cancel the gesture's touches.
+        /// The views around the page follow the touch that taps the Back
+        /// button too (the button's glass, SwiftUI's host and the window), so
+        /// only a gesture that moves something counts there, and the bar not
+        /// at all: the top bar goes back as soon as the button is tapped.
         private func gestureMovesPage(in nav: UINavigationController) -> Bool {
             func isActive(_ recognizer: UIGestureRecognizer) -> Bool {
-                !(recognizer is UIHoverGestureRecognizer)
-                    && (recognizer.state == .began || recognizer.state == .changed)
+                recognizer.state == .began || recognizer.state == .changed
+            }
+            /// A gesture in the pages themselves, wherever it comes from.
+            func movesPage(_ recognizer: UIGestureRecognizer) -> Bool {
+                !(recognizer is UIHoverGestureRecognizer) && isActive(recognizer)
+            }
+            /// A gesture around the pages, which sees every touch.
+            func carriesPage(_ recognizer: UIGestureRecognizer) -> Bool {
+                (recognizer is UIPanGestureRecognizer || recognizer is UIPinchGestureRecognizer
+                    || recognizer is UIRotationGestureRecognizer) && isActive(recognizer)
             }
             func hasActive(_ view: UIView) -> Bool {
-                view.gestureRecognizers?.contains(where: isActive) == true || view.subviews.contains(where: hasActive)
+                // The bar holds the Back button, not the page.
+                guard !(view is UINavigationBar) else { return false }
+                return view.gestureRecognizers?.contains(where: movesPage) == true
+                    || view.subviews.contains(where: hasActive)
             }
             let popGestures = [nav.interactivePopGestureRecognizer, nav.interactiveContentPopGestureRecognizer]
             if popGestures.contains(where: { $0.map(isActive) == true }) { return true }
             guard let view = nav.viewIfLoaded else { return false }
-            var ancestor = view.superview
-            while let current = ancestor {
-                if current.gestureRecognizers?.contains(where: isActive) == true { return true }
-                ancestor = current.superview
+            // The stack's own view holds both the bar and the pages.
+            var around: UIView? = view
+            while let current = around {
+                if current.gestureRecognizers?.contains(where: carriesPage) == true { return true }
+                around = current.superview
             }
-            return hasActive(view)
+            return view.subviews.contains(where: hasActive)
         }
 
         private func publishSidebarStateAfterUpdate(in controller: UITabBarController) {

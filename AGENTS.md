@@ -262,9 +262,12 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   the Back button, its menu and keys, which SwiftUI reports to the router
   only once their pop is done: a `UINavigationController` pop hook
   (`NavigationPops`) moves the stack just before it pops, unless a gesture
-  drives the pop. A swipe back retitles the tab once the finger lets the page
-  go and moves the stack to its root's tab once it is done, since moving it
-  earlier would cancel the gesture.
+  drives the pop. Only an active gesture in the pages, or a pan or pinch on
+  the stack's view or around it, counts: the Back button's own touch, which
+  its glass, SwiftUI's host and the window follow too, never keeps the bar
+  from going back as the page starts to move. A swipe back retitles the tab
+  once the finger lets the page go and moves the stack to its root's tab once
+  it is done, since moving it earlier would cancel the gesture.
   The open sidebar starts with Search and Home, followed by Library categories
   and Playlists, including Create Playlist, playlist context menus and swipe
   actions for owned playlists. It hides the Library overview row. The sidebar's
