@@ -71,6 +71,13 @@ class AppServices internal constructor(
         }
     }
 
+    suspend fun projectCoreRemoteMedia(
+        info: github.realtvop.aonsoku.sdk.generated.HostNowPlayingInfo?,
+        route: (github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand) -> Unit,
+    ) {
+        bridge?.projectRemoteMedia(info, route)
+    }
+
     fun audioService(): AudioService? = audio.get()
 
     fun coordinationService(): CoordinationService? = coordination.get()

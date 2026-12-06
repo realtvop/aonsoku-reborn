@@ -95,7 +95,7 @@ class FakeCoordinationServer {
     fun send(type: String, payload: JSONObject = JSONObject()) {
         val envelope = JSONObject(payload.toString())
             .put("version", 1)
-            .put("messageId", UUID.randomUUID().toString())
+            .put("messageId", payload.optString("messageId").ifEmpty { UUID.randomUUID().toString() })
             .put("type", type)
             .put("serverTime", System.currentTimeMillis() / 1000)
         checkNotNull(socket) { "No socket is open" }.send(envelope.toString())
@@ -112,7 +112,7 @@ class FakeCoordinationServer {
         "snapshot_projection",
         JSONObject()
             .put("deviceId", deviceId)
-            .put("sessionId", "session-$deviceId")
+            .put("sessionId", snapshot.getString("sessionId"))
             .put("generation", generation)
             .put("snapshotRevision", revision)
             .put("snapshot", snapshot)
@@ -207,6 +207,10 @@ class FakeCoordinationServer {
         )
     }
 
+    fun invalidateAccessToken() {
+        accessToken = "invalidated-${counter.incrementAndGet()}"
+    }
+
     private fun issueTokens() {
         val generation = counter.incrementAndGet()
         accessToken = "access-$generation"
@@ -230,8 +234,8 @@ class FakeCoordinationServer {
                 override fun onMessage(webSocket: WebSocket, text: String) {
                     val envelope = JSONObject(text)
                     received += envelope
-                    if (envelope.optString("type") == "hello") {
-                        send(
+                    when (envelope.optString("type")) {
+                        "hello" -> send(
                             "welcome",
                             JSONObject()
                                 .put("serverProtocolVersion", 1)
@@ -239,6 +243,9 @@ class FakeCoordinationServer {
                                 .put("connectionId", "connection-${counter.incrementAndGet()}")
                                 .put("deviceId", envelope.optString("deviceId")),
                         )
+                        "command" -> send("command_ack", JSONObject()
+                            .put("messageId", envelope.getString("messageId"))
+                            .put("result", JSONObject().put("status", "ok")))
                     }
                 }
 
@@ -262,6 +269,7 @@ class FakeCoordinationServer {
         .put("id", id)
         .put("name", name)
         .put("platform", platform)
+        .put("clientVersion", JSONObject.NULL)
         .put("capabilities", 15)
         .put("createdAt", "2026-01-01T00:00:00Z")
         .put("lastOnlineAt", "2026-10-01T00:00:00Z")

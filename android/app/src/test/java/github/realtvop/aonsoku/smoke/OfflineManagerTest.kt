@@ -8,6 +8,8 @@ import github.realtvop.aonsoku.data.offline.CachedItemType
 import github.realtvop.aonsoku.data.offline.PoolStats
 import github.realtvop.aonsoku.plugins.audio.AudioCacheSource
 import github.realtvop.aonsoku.settings.SmartDownloadRules
+import github.realtvop.aonsoku.sdk.generated.OfflineGetCachedSongPayload
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -32,7 +34,6 @@ class OfflineManagerTest {
 
     private val offline get() = world.graph.offline
     private val cached get() = offline.cached.value
-    private val audioCache get() = world.graph.services.audioCache
     private val library get() = world.graph.services.library
 
     @Before
@@ -46,7 +47,7 @@ class OfflineManagerTest {
         val oldSong = song("al-2", "Harbor")
         offline.download(listOf(oldSong))
         world.waitUntil("the old server download") { oldSong.id in cached }
-        val oldFile = audioCache.file(oldSong.id)!!
+        val oldFile = coreFile(oldSong.id)!!
         val other = FakeSubsonicServer()
         other.start()
         try {
@@ -87,7 +88,7 @@ class OfflineManagerTest {
         offline.download(listOf(lowTide))
 
         world.waitUntil("the download") { cached[lowTide.id]?.source == AudioCacheSource.Explicit }
-        val file = audioCache.file(lowTide.id)
+        val file = coreFile(lowTide.id)
         assertNotNull(file)
         assertTrue(offline.downloads.value.isEmpty())
         world.waitUntil("the pool to count it") {
@@ -119,7 +120,7 @@ class OfflineManagerTest {
         world.await { offline.remove(song) }
         assertEquals(songIds - song.id, cached.keys)
         assertFalse(world.await { offline.items() }.any { it.type == CachedItemType.Album })
-        assertNull(audioCache.file(song.id))
+        assertNull(coreFile(song.id))
     }
 
     @Test
@@ -214,7 +215,7 @@ class OfflineManagerTest {
 
         world.graph.settings.update { it.copy(cache = it.cache.copy(lruQuota = 1)) }
         world.waitUntil("the quota to be enforced") { cached.isEmpty() }
-        assertNull(audioCache.file(harbor.id))
+        assertNull(coreFile(harbor.id))
     }
 
     @Test
@@ -266,7 +267,7 @@ class OfflineManagerTest {
         val harbor = song("al-2", "Harbor")
         offline.download(listOf(harbor))
         world.waitUntil("the download") { harbor.id in cached }
-        val file = audioCache.file(harbor.id)!!
+        val file = coreFile(harbor.id)!!
         world.await { world.graph.services.preferences.addToPlayHistory("{\"id\":\"old-user-song\"}", 100) }
         world.graph.player.remember(listOf(harbor))
         val choices = java.io.File(world.graph.application.filesDir, "lyrics").apply { mkdirs() }
@@ -324,6 +325,10 @@ class OfflineManagerTest {
 
     private fun smartRules(rules: SmartDownloadRules) =
         world.graph.settings.update { it.copy(cache = it.cache.copy(smartRules = rules)) }
+
+    private fun coreFile(id: String): File? = world.await {
+        world.graph.coreBridge().client.offline.getCachedSong(OfflineGetCachedSongPayload(id))?.let { File(it.localPath) }
+    }
 
     private fun coverRequests() = world.server.requests.count { it == "getCoverArt" }
 }

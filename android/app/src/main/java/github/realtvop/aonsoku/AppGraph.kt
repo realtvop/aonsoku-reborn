@@ -1,6 +1,7 @@
 package github.realtvop.aonsoku
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.compose.runtime.staticCompositionLocalOf
 import github.realtvop.aonsoku.actions.LibraryActions
 import github.realtvop.aonsoku.data.HomeCache
@@ -12,6 +13,8 @@ import github.realtvop.aonsoku.data.api.ApiException
 import github.realtvop.aonsoku.data.api.SubsonicApi
 import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.data.coordination.CoordinationManager
+import github.realtvop.aonsoku.data.coordination.DeviceSnapshot
+import github.realtvop.aonsoku.data.coordination.COORDINATION_CAPABILITIES
 import github.realtvop.aonsoku.data.image.ArtworkStore
 import github.realtvop.aonsoku.data.lyrics.CoreLyricsHostAdapter
 import github.realtvop.aonsoku.data.lyrics.LyricsRepository
@@ -24,6 +27,12 @@ import github.realtvop.aonsoku.player.PlayerController
 import github.realtvop.aonsoku.plugins.AppServices
 import github.realtvop.aonsoku.plugins.coordination.CoordinationRuntime
 import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
+import github.realtvop.aonsoku.sdk.generated.AccountScope
+import github.realtvop.aonsoku.sdk.generated.CoordinationConnectInput
+import github.realtvop.aonsoku.sdk.generated.HostNowPlayingInfo
+import github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand
+import github.realtvop.aonsoku.plugins.core.CoreRuntimeBridge
+import org.json.JSONObject
 import github.realtvop.aonsoku.session.SessionManager
 import github.realtvop.aonsoku.session.SessionState
 import github.realtvop.aonsoku.settings.SettingsRepository
@@ -84,6 +93,7 @@ class AppGraph(
         },
         shutdownBridge = { services.shutdownCoreBridge() },
         clearAccountData = ::clearAccountData,
+        stopAccountServices = ::stopSessionServices,
     )
     val toaster = Toaster()
 
@@ -127,6 +137,7 @@ class AppGraph(
         toaster = toaster,
         strings = ::strings,
         scope = scope,
+        offline = { accountClient().offline },
     )
     val sync = LibrarySyncCoordinator(
         core = { accountClient().sync },
@@ -146,6 +157,7 @@ class AppGraph(
         preferences = services.preferences,
         toaster = toaster,
         strings = ::strings,
+        client = ::accountClient,
     )
     val actions = LibraryActions(
         scope = scope,
@@ -157,14 +169,9 @@ class AppGraph(
     )
     val coordination = CoordinationManager(
         context = application,
-        runtime = CoordinationRuntime.getInstance(application),
-        client = httpClient,
-        credentials = { session.credentials },
-        accountKey = {
-            session.credentials?.let {
-                "${settings.current.server.primaryUrl.ifEmpty { it.serverUrl }.trimEnd('/')}\u001f${it.username}"
-            }
-        },
+        bridge = ::coreBridge,
+        importLegacy = ::importLegacyCoordination,
+        showSystemMedia = ::projectRemoteMedia,
         player = player,
         network = network,
         toaster = toaster,
@@ -235,13 +242,68 @@ class AppGraph(
     /** Ends the session and drops everything tied to the signed-in account. */
     suspend fun signOut() = session.logout()
 
+    private suspend fun projectRemoteMedia(
+        entry: DeviceSnapshot?,
+        route: (HostSystemMediaCommand) -> Unit,
+    ) {
+        val media = entry?.let {
+            val snapshot = it.snapshot
+            val song = player.state.value.current
+            HostNowPlayingInfo(
+                album = song?.album.orEmpty(), artist = song?.artist.orEmpty(), artworkUrl = null,
+                canNext = true, canPause = true, canPlay = true, canPrevious = true, canSeek = true,
+                durationSec = snapshot.durationSeconds, isPlaying = snapshot.isPlaying, playbackRate = 1.0,
+                positionSec = it.progressAt(SystemClock.elapsedRealtime()), songId = snapshot.songId,
+                title = song?.title.orEmpty(),
+            )
+        }
+        services.projectCoreRemoteMedia(media, route)
+    }
+
+    private suspend fun importLegacyCoordination(runtime: CoreRuntimeBridge, account: AccountScope): CoordinationConnectInput? {
+        val prefs = application.getSharedPreferences("coordination_account_owner", 0)
+        val owner = "${account.primaryServerUrl.trimEnd('/')}\u001f${account.username}"
+        if (prefs.getString("owner", null) != owner) return null
+        val legacy = CoordinationRuntime.getInstance(application)
+        val config = legacy.loadConfig() ?: return null
+        val tokens = legacy.loadTokens() ?: return null
+        val server = config.first.trim().trimEnd('/')
+        val identity = config.second.trim().trimEnd('/')
+        if (server.isBlank() || identity.isBlank()) return null
+        val parts = mutableListOf(server, account.primaryServerUrl, account.username)
+        if (identity != account.primaryServerUrl) parts += identity
+        runtime.seedCoordinationRegistration(
+            CoordinationManager.accountParts(*parts.toTypedArray()),
+            JSONObject().put("deviceId", tokens.deviceId).put("accountId", tokens.accountId)
+                .put("accessToken", tokens.accessToken).put("refreshToken", tokens.refreshToken)
+                .put("expiresAt", tokens.accessTokenExpiresAt).toString(),
+        )
+        return CoordinationConnectInput(
+            capabilities = COORDINATION_CAPABILITIES.toLong(), clientVersion = BuildConfig.APP_VERSION,
+            deviceName = coordination.defaultDeviceName(), identityUrl = identity, platform = CoordinationManager.PLATFORM,
+            serverUrl = server,
+        )
+    }
+
+    private suspend fun stopSessionServices() {
+        needsServerRestart = true
+        sync.onSessionEnded()
+        coordination.end()
+        offline.stop()
+        player.shutdown()
+    }
+
     private suspend fun clearAccountData(switching: Boolean) {
         needsServerRestart = true
         network.clearReachability()
-        if (switching) coordination.forgetRegistration() else coordination.end()
-        sync.onSessionEnded()
+        if (switching) {
+            stopSessionServices()
+            val legacy = CoordinationRuntime.getInstance(application)
+            legacy.clearTokens()
+            application.getSharedPreferences("coordination_account_owner", 0).edit().clear().apply()
+        }
+        player.clearPlayHistory()
         library.resetAccount()
-        player.shutdown()
         artwork.reset()
         offline.end()
         homeCache.clear()

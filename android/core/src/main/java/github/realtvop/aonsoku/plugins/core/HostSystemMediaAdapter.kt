@@ -1,6 +1,8 @@
 package github.realtvop.aonsoku.plugins.core
 
 import android.content.Context
+import github.realtvop.aonsoku.plugins.AppServices
+import github.realtvop.aonsoku.plugins.audio.PlaybackService
 import android.os.Handler
 import android.os.Looper
 import android.support.v4.media.MediaMetadataCompat
@@ -32,7 +34,7 @@ internal interface CoreSystemMediaBackend : Closeable {
     override fun close() {}
 }
 
-internal class HostSystemMediaAdapter(private val backend: CoreSystemMediaBackend) :
+internal class HostSystemMediaAdapter(internal val backend: CoreSystemMediaBackend) :
     HostSystemMediaService, Closeable by backend {
     override suspend fun publishNowPlaying(payload: HostNowPlayingInfo) = hostPortCall(
         { HostSystemMediaPublishNowPlayingErrorException(HostSystemMediaPublishNowPlayingError.HostError(it)) },
@@ -47,12 +49,45 @@ internal class HostSystemMediaAdapter(private val backend: CoreSystemMediaBacken
     ) { backend.commands().collect { emit(listOf(it)) } }
 }
 
-internal class AndroidCoreMediaSession(context: Context) : CoreSystemMediaBackend {
+internal class AndroidCoreMediaSession(private val context: Context) : CoreSystemMediaBackend {
     private val closed = AtomicBoolean()
     private val session = lazy { MediaSessionCompat(context, "AonsokuUnifiedCore") }
     private var finishCommands: (() -> Unit)? = null
 
+    private var local: HostNowPlayingInfo? = null
+    private var remote: HostNowPlayingInfo? = null
+    private var forward: ((HostSystemMediaCommand) -> Unit)? = null
+    private var emit: ((HostSystemMediaCommand) -> Unit)? = null
+
     override suspend fun publishNowPlaying(info: HostNowPlayingInfo) = onSession {
+        local = info
+        render()
+    }
+
+    suspend fun projectRemote(info: HostNowPlayingInfo?, route: (HostSystemMediaCommand) -> Unit) = onSession {
+        remote = info
+        forward = route.takeIf { info != null }
+        render()
+    }
+
+    fun dispatch(command: HostSystemMediaCommand) {
+        (forward ?: emit)?.invoke(command)
+    }
+
+    fun render() {
+        if (closed.get()) return
+        val info = remote ?: local
+        val service = AppServices.current()?.audioService() as? PlaybackService
+        if (info == null) {
+            if (session.isInitialized()) session.value.run {
+                isActive = false
+                setPlaybackState(null)
+                setMetadata(null)
+            }
+            service?.showCoreMedia(null, null, false)
+            return
+        }
+        val media = session.value
         val metadata = MediaMetadataCompat.Builder()
             .putString(MediaMetadataCompat.METADATA_KEY_MEDIA_ID, info.songId)
             .putString(MediaMetadataCompat.METADATA_KEY_TITLE, info.title)
@@ -67,41 +102,43 @@ internal class AndroidCoreMediaSession(context: Context) : CoreSystemMediaBacken
         if (info.canNext) actions = actions or PlaybackStateCompat.ACTION_SKIP_TO_NEXT
         if (info.canPrevious) actions = actions or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
         if (info.canSeek) actions = actions or PlaybackStateCompat.ACTION_SEEK_TO
-        setMetadata(metadata)
-        setPlaybackState(PlaybackStateCompat.Builder().setActions(actions).setState(
+        media.setMetadata(metadata)
+        media.setPlaybackState(PlaybackStateCompat.Builder().setActions(actions).setState(
             if (info.isPlaying) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
             millis(info.positionSec),
             if (info.isPlaying) info.playbackRate.toFloat() else 0f,
         ).build())
-        isActive = true
+        media.isActive = true
+        service?.showCoreMedia(info, media.sessionToken, remote == null && info.isPlaying)
     }
 
     override suspend fun clear() = onSession {
-        isActive = false
-        setPlaybackState(null)
-        setMetadata(null)
+        local = null
+        render()
     }
 
     override fun commands(): Flow<HostSystemMediaCommand> = callbackFlow {
         check(!closed.get())
         val media = session.value
         val callback = object : MediaSessionCompat.Callback() {
-            override fun onPlay() { trySend(HostSystemMediaCommand.Play) }
-            override fun onPause() { trySend(HostSystemMediaCommand.Pause) }
-            override fun onStop() { trySend(HostSystemMediaCommand.Stop) }
-            override fun onSkipToNext() { trySend(HostSystemMediaCommand.Next) }
-            override fun onSkipToPrevious() { trySend(HostSystemMediaCommand.Previous) }
-            override fun onSeekTo(pos: Long) { trySend(HostSystemMediaCommand.Seek(pos.coerceAtLeast(0) / 1_000.0)) }
+            override fun onPlay() { dispatch(HostSystemMediaCommand.Play) }
+            override fun onPause() { dispatch(HostSystemMediaCommand.Pause) }
+            override fun onStop() { dispatch(HostSystemMediaCommand.Stop) }
+            override fun onSkipToNext() { dispatch(HostSystemMediaCommand.Next) }
+            override fun onSkipToPrevious() { dispatch(HostSystemMediaCommand.Previous) }
+            override fun onSeekTo(pos: Long) { dispatch(HostSystemMediaCommand.Seek(pos.coerceAtLeast(0) / 1_000.0)) }
         }
         val finish: () -> Unit = { close(); Unit }
         finishCommands?.invoke()
         finishCommands = finish
+        emit = { trySend(it) }
         media.setCallback(callback, Handler(Looper.getMainLooper()))
         try {
             awaitClose()
         } finally {
             if (finishCommands === finish) {
                 finishCommands = null
+                emit = null
                 if (!closed.get()) {
                     media.setCallback(null)
                     media.isActive = false
@@ -116,6 +153,7 @@ internal class AndroidCoreMediaSession(context: Context) : CoreSystemMediaBacken
             finishCommands?.invoke()
             finishCommands = null
             if (session.isInitialized()) session.value.release()
+            (AppServices.current()?.audioService() as? PlaybackService)?.showCoreMedia(null, null, false)
         }
     }
 

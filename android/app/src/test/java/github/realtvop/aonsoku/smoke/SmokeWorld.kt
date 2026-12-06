@@ -98,9 +98,12 @@ class SmokeWorld(private val initializeOnStart: Boolean = true) : TestWatcher() 
 
     @OptIn(DelicateCoilApi::class)
     override fun finished(description: Description) {
-        runCatching { await { graph.player.shutdown() } }
+        runCatching { await {
+            graph.coordination.end()
+            graph.offline.stop()
+            graph.player.shutdown()
+        } }
         runCatching { playback?.destroy() }
-        runCatching { graph.coordination.end() }
         try {
             if (::graph.isInitialized) {
                 await { graph.services.shutdownCoreBridge() }
@@ -133,8 +136,8 @@ class SmokeWorld(private val initializeOnStart: Boolean = true) : TestWatcher() 
     }
 
     /** Signs in to the fake server and starts the session like the login screen does. */
-    fun signIn() {
-        val result = await { graph.session.login(server.url, USERNAME, PASSWORD) }
+    fun signIn(username: String = USERNAME) {
+        val result = await { graph.session.login(server.url, username, PASSWORD) }
         check(result == LoginResult.Success) { "Sign-in failed: $result" }
         graph.startSession()
     }

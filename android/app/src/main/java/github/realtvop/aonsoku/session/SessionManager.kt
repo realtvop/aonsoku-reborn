@@ -67,6 +67,7 @@ class SessionManager(
     private val hasLegacyLibrary: suspend () -> Boolean,
     private val shutdownBridge: suspend () -> Unit,
     private val clearAccountData: suspend (switching: Boolean) -> Unit,
+    private val stopAccountServices: suspend () -> Unit,
 ) {
     private val _state = MutableStateFlow<SessionState>(SessionState.SignedOut)
     private val transitions = Mutex()
@@ -111,6 +112,7 @@ class SessionManager(
                 _state.value = SessionState.SignedOut
                 withContext(NonCancellable) {
                     try {
+                        if (before != null) stopAccountServices()
                         val next = runtime.client.session.signIn(
                             SignInInput(password = password, primaryServerUrl = primary, username = username),
                         )
@@ -151,7 +153,7 @@ class SessionManager(
         }
     }
 
-    suspend fun saveServerUrls(primaryUrl: String, fallbackUrl: String): Boolean {
+    suspend fun saveServerUrls(primaryUrl: String, fallbackUrl: String, keepLocalData: Boolean = false): Boolean {
         val primary = canonicalUrl(primaryUrl) ?: return false
         val fallback = if (fallbackUrl.isBlank()) null else canonicalUrl(fallbackUrl) ?: return false
         return transitions.withLock {
@@ -165,7 +167,8 @@ class SessionManager(
                         // Keep the watcher and every account-scoped RPC on the existing runtime.
                         mirror(runtime, (next as CoreSessionState.SignedIn).session)
                     } else {
-                        applyTransition(runtime, runtime.client.session.changeServer(SessionChangeServerPayload(fallback, primary)))
+                        val next = runtime.client.session.changeServer(SessionChangeServerPayload(fallback, primary))
+                        applyTransition(runtime, next, keepLocalData)
                     }
                     true
                 }
@@ -218,6 +221,10 @@ class SessionManager(
         stopObserving()
         _state.value = SessionState.SignedOut
         try {
+            stopAccountServices()
+            if (runtime.client.session.getState() is CoreSessionState.SignedIn) {
+                runtime.client.playback.clear()
+            }
             runtime.client.session.eraseAccount()
             clearAccountData(false)
             clearNativeSession()
@@ -228,7 +235,11 @@ class SessionManager(
         return CoreSessionState.SignedOut
     }
 
-    private suspend fun applyTransition(runtime: CoreRuntimeBridge, state: CoreSessionState) {
+    private suspend fun applyTransition(
+        runtime: CoreRuntimeBridge,
+        state: CoreSessionState,
+        keepLocalData: Boolean = false,
+    ) {
         stopObserving()
         if (state is CoreSessionState.SignedOut) {
             clearNativeSession()
@@ -240,10 +251,14 @@ class SessionManager(
             switchingAccount = true
             try {
                 withContext(NonCancellable) {
-                    clearAccountData(true)
-                    admitted = runtime.client.session.resolveAccountSwitch(
-                        SessionResolveAccountSwitchPayload(SessionResolveAccountSwitchPayloadDecision.Erase),
-                    )
+                    val decision = if (keepLocalData) {
+                        stopAccountServices()
+                        SessionResolveAccountSwitchPayloadDecision.Keep
+                    } else {
+                        clearAccountData(true)
+                        SessionResolveAccountSwitchPayloadDecision.Erase
+                    }
+                    admitted = runtime.client.session.resolveAccountSwitch(SessionResolveAccountSwitchPayload(decision))
                     // Callers holding an earlier client cannot address the new account.
                     shutdownBridge()
                     activeRuntime = bridge()

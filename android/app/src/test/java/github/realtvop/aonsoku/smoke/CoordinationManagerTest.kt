@@ -75,10 +75,9 @@ class CoordinationManagerTest {
         assertTrue(state.lastSyncAt != null)
         // Asked for what the others play right away.
         world.waitUntil("a request for snapshots") { server.receivedOfType("request_snapshots").isNotEmpty() }
-        // Kept for the next start.
-        val runtime = CoordinationRuntime.getInstance(world.graph.application)
-        assertEquals(FakeCoordinationServer.SELF_ID, runtime.loadTokens()?.deviceId)
-        assertEquals(server.url to world.server.url, runtime.loadConfig())
+        val core = world.await { world.graph.coreBridge().client.coordination.getState() }
+        assertEquals(FakeCoordinationServer.SELF_ID, core.deviceId)
+        assertEquals(listOf("Test Phone"), core.devices.map { it.rpcName })
     }
 
     @Test
@@ -96,9 +95,9 @@ class CoordinationManagerTest {
     fun theAccessTokenIsRefreshedAndAnUnknownRefreshTokenRecovered() {
         server.expiresIn = 30
         connect()
-        // The token expires within a minute, so it was refreshed before the ticket.
-        val beforeTicket = server.requests.takeWhile { it != "POST /v1/auth/ws-ticket" }
-        assertTrue(server.requests.toString(), "POST /v1/auth/token" in beforeTicket)
+        // After registration, the first device refresh uses a new token because the original expires within a minute.
+        val beforeDevices = server.requests.takeWhile { it != "GET /v1/devices" }
+        assertTrue(server.requests.toString(), "POST /v1/auth/token" in beforeDevices)
 
         // The server no longer knows the refresh token: the account is proven again.
         server.refreshFailure = "authentication_failed"
@@ -107,7 +106,7 @@ class CoordinationManagerTest {
         world.waitUntil("the socket to open again") { server.socketsOpened.get() == 2 && state.isConnected }
         val recovery = server.requests.takeWhile { it != "POST /v1/auth/ws-ticket" }
         assertEquals(
-            listOf("POST /v1/auth/token", "POST /v1/auth/challenge", "POST /v1/auth/token"),
+            listOf("POST /v1/auth/token", "POST /v1/auth/challenge", "POST /v1/auth/register"),
             recovery.takeLast(3),
         )
         assertTrue(state.isRegistered)
@@ -171,8 +170,8 @@ class CoordinationManagerTest {
                 JSONObject().put("type", "set_volume").put("volume", 0.8),
                 JSONObject().put("type", "set_repeat").put("mode", "all"),
                 JSONObject().put("type", "set_shuffle").put("enabled", true),
-            ).map { it.toString() },
-            commands().map { it.toString() },
+            ).map { it.fields() },
+            commands().map { it.fields() },
         )
         val command = server.receivedOfType("command").first()
         assertEquals("device-desk", command.getString("targetDeviceId"))
@@ -185,8 +184,8 @@ class CoordinationManagerTest {
         world.waitUntil("the album command") { commands().size == 7 }
         assertEquals(
             JSONObject().put("type", "play_album").put("album_id", "al-3").put("index", 1)
-                .put("shuffle", false).toString(),
-            commands().last().toString(),
+                .put("shuffle", false).fields(),
+            commands().last().fields(),
         )
         assertEquals("so-al-2-1", player.local.value.current?.id)
 
@@ -214,8 +213,8 @@ class CoordinationManagerTest {
         assertEquals(
             JSONObject().put("type", "add_to_queue_next")
                 .put("song_ids", org.json.JSONArray(listOf("so-al-2-1", "so-al-2-2", "so-al-2-3")))
-                .toString(),
-            commands().single().toString(),
+                .fields(),
+            commands().single().fields(),
         )
 
         // A question asked about the desk goes when control ends.
@@ -256,15 +255,17 @@ class CoordinationManagerTest {
         assertTrue(toasts.any { it.message == "Preparing handoff..." })
 
         // The server hands over the desk's queue; it is prepared here, paused.
-        val handed = snapshot("so-al-1-2", progress = 42.0, playing = false)
+        world.server.throttleStreams = false
+        val handed = snapshot("so-al-1-2", progress = 1.5, playing = false)
         server.send(
             "handoff_candidate",
             JSONObject()
                 .put("transactionId", "tx-1")
                 .put("sourceDeviceId", "device-desk")
-                .put("sessionId", "session-desk")
+                .put("sessionId", handed.getString("sessionId"))
                 .put("generation", 1)
                 .put("snapshotRevision", 1)
+                .put("deadline", System.currentTimeMillis() / 1000 + 15)
                 .put("snapshot", handed),
         )
         world.waitUntil("this device to be ready") { server.receivedOfType("target_ready").isNotEmpty() }
@@ -309,14 +310,15 @@ class CoordinationManagerTest {
         coordination.requestHandoff("device-desk")
         world.waitUntil("the handoff request") { server.receivedOfType("handoff_candidate_request").isNotEmpty() }
 
-        server.send("error", JSONObject().put("code", "handoff_conflict").put("reason", "taken"))
+        server.send("error", JSONObject().put("code", "handoff_conflict")
+            .put("requestId", server.receivedOfType("handoff_candidate_request").single().getString("messageId")))
 
         world.waitUntil("the handoff to fail") { coordination.handoff.value.error != null }
         assertEquals("Another handoff already took this session.", coordination.handoff.value.error)
         assertTrue(toasts.any { it.kind == ToastKind.Error && it.message == "Another handoff already took this session." })
         // Errors outside a handoff are kept for the settings page.
         server.send("error", JSONObject().put("code", "rate_limited").put("reason", "slow down"))
-        world.waitUntil("the error") { state.error == "rate_limited: slow down" }
+        world.waitUntil("the error") { state.error == "rate_limited" }
     }
 
     @Test
@@ -380,9 +382,7 @@ class CoordinationManagerTest {
     fun anotherMusicAccountCannotReuseThePreviousRegistration() {
         connect()
         world.await { world.graph.signOut() }
-        world.graph.application.getSharedPreferences("coordination_account_owner", 0)
-            .edit().putString("owner", "another-server\u001fanother-user").commit()
-        world.signIn()
+        world.signIn(username = "another-user")
         world.waitUntil("the session to start") { world.graph.session.credentials != null }
         assertFalse(state.isRegistered)
         assertEquals(null, github.realtvop.aonsoku.plugins.coordination.CoordinationRuntime.getInstance(world.graph.application).loadTokens())
@@ -441,6 +441,11 @@ class CoordinationManagerTest {
 
     private fun commands(): List<JSONObject> =
         server.receivedOfType("command").map { it.getJSONObject("command") }
+
+    private fun JSONObject.fields(): Map<String, Any> = keys().asSequence().associateWith {
+        val value = get(it)
+        if (value is Number) value.toDouble() else value.toString()
+    }
 
     private fun md5(text: String): String = MessageDigest.getInstance("MD5")
         .digest(text.toByteArray())
