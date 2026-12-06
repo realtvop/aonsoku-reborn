@@ -218,8 +218,11 @@ The production QuickJS entry in `packages/core` serves Queue, Lyrics, Session,
 Subsonic, Library, Sync, Coordination, Offline, and Playback over the same
 frame transport as Phase 0. Lyrics shares the Phase 2 HTTP port and retains its
 storage RPCs.
-The unified library schema migrates on first SQL use. The build leaves its
-source map in `packages/core/dist` and copies the bundle into the Swift package's
+The unified library schema migrates on first SQL use. Legacy playlist JSON
+is decoded one entry at a time from bounded slices and written to SQLite in
+bounded batches. A playlist is published after its array validates. The
+migration marker is committed only after all playlists are processed.
+The build leaves its source map in `packages/core/dist` and copies the bundle into the Swift package's
 `AonsokuCoreGenerated` resource directory and Android SDK assets.
 The SwiftPM `AonsokuCoreGenerated` library exposes that resource as
 `AonsokuCoreBundle.url` and provides the typed clients and host dispatcher.
@@ -244,8 +247,13 @@ app process, where credential preferences stay current. It drains the bridge
 before allowing it to reopen. The caller supplies account-scoped lyrics storage.
 Robolectric uses the host JNI library and the JVM filesystem adapter. The native
 ports cap buffered HTTP bodies and SQL replies and
-terminate pending RPCs on frame delivery failure. A host that opens an existing
-Room or GRDB library must establish its owner before admitting a session.
+terminate pending RPCs on frame delivery failure. Android Core HTTP follows
+up to five redirects for explicitly idempotent GET and HEAD requests,
+including downloads, and forwards only known read headers across origins.
+Terminal Subsonic connectivity errors from the admitted Android Core account
+invalidate authenticated reachability so foregrounding can probe again.
+A host that opens an existing Room or GRDB library must establish its owner
+before admitting a session.
 
 The Phase 1 queue slice in `packages/core/src/queue` owns context and manual
 queues, shuffle and repeat, replacement confirmation, and handoff snapshots.
@@ -359,8 +367,9 @@ downloads and quarantines or deletes the old playback roots before admitting
 another owner.
 The ExoPlayer adapter retries the signed stream after a damaged legacy file.
 Android smart rules can keep starred songs and members of starred playlists,
-albums, and artists. Primary-address changes erase the previous owner by
-default. An explicit same-account keep decision transfers core offline rows
+albums, and artists. Smart downloads are pruned only when every enabled
+rule resolves complete membership. Primary-address changes erase the previous
+owner by default. An explicit same-account keep decision transfers core offline rows
 to the new owner.
 
 The Phase 3 playback domain in `packages/core/src/playback` shares QueueService

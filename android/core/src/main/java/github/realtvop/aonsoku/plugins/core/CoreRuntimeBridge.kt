@@ -17,6 +17,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 /** Owns both directions of a core connection for the lifetime of the bridge. */
 class CoreRuntimeBridge private constructor(
@@ -51,6 +54,25 @@ class CoreRuntimeBridge private constructor(
             sdk.host, host, native?.audioPlayer ?: ports.audioPlayer, native?.fileSystem ?: ports.fileSystem,
             native?.lifecycle ?: ports.lifecycle, hostLyrics, native?.systemMedia ?: ports.systemMedia,
         )
+    }
+
+    /** Reports terminal Subsonic connectivity failures from Core account requests. */
+    fun observeSubsonicTransportFailures(onUnreachable: () -> Unit) {
+        sdk.client.onDomainFailure = observe@{ tag, failure ->
+            // The probe updates reachability itself. Session negotiation can run
+            // for unadmitted servers and must not affect the current account.
+            if (tag == "Subsonic.ping" || tag == "Subsonic.probeServer" || tag.startsWith("Session.")) {
+                return@observe
+            }
+            val error = failure as? JsonObject ?: return@observe
+            if ((error["_tag"] as? JsonPrimitive)?.content != "SubsonicError") return@observe
+            val unreachable = when ((error["kind"] as? JsonPrimitive)?.content) {
+                "connection", "network", "timeout", "transport" -> true
+                "http" -> (error["code"] as? JsonPrimitive)?.longOrNull in listOf(502L, 503L, 504L)
+                else -> false
+            }
+            if (unreachable) onUnreachable()
+        }
     }
 
     suspend fun readSessionRecord(): String? = if (host is NativeCoreHost) {

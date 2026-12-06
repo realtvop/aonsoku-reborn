@@ -153,6 +153,9 @@ data class SongListRequest(
 
 data class SongPage(val songs: List<Song>, val total: Int, val hasMore: Boolean)
 
+/** Complete membership can be used to remove tracks from a smart download. */
+data class SongMembership(val songs: List<Song>, val complete: Boolean)
+
 sealed interface PinnedEntry {
     val playedAt: Long
 
@@ -402,7 +405,7 @@ class LibraryRepository(
 
     private suspend fun remoteSongs(request: SongListRequest, offset: Int, limit: Int): SongPage {
         request.artistId?.let { artistId ->
-            val songs = sortSongs(remoteArtistSongs(artistId), request.order, request.ascending)
+            val songs = sortSongs(remoteArtistSongs(artistId).songs, request.order, request.ascending)
             return SongPage(if (offset == 0) songs else emptyList(), songs.size, false)
         }
         val songs = remoteSearch(
@@ -431,34 +434,42 @@ class LibraryRepository(
 
     suspend fun totalSongCount(): Int = library().countSongs(SongQuery()).toInt()
 
-    /** All songs of an artist, for "play artist" and the artist song list. */
-    suspend fun artistSongs(artistId: String): List<Song> {
+    /** Prefer local songs for playback, and resolve the full discography when requested. */
+    suspend fun artistSongs(artistId: String, resolveComplete: Boolean = false): SongMembership {
         val client = library()
-        val local = pages { client.querySongs(SongQuery(sort = SongQuerySort.LastAdded, artistId = artistId, limit = PAGE_SIZE, offset = it)) }
-        if (local.isNotEmpty()) return local.map { it.toModel() }
-        if (!online) return emptyList()
-        return remote { remoteArtistSongs(artistId) }.orEmpty()
-            .sortedByDescending { parseIsoTimestamp(it.created) ?: 0 }
+        val local = pages {
+            client.querySongs(SongQuery(sort = SongQuerySort.LastAdded, artistId = artistId, limit = PAGE_SIZE, offset = it))
+        }.map { it.toModel() }
+        if (online && (resolveComplete || local.isEmpty())) {
+            remote { remoteArtistSongs(artistId) }?.let {
+                return it.copy(songs = it.songs.sortedByDescending { song -> parseIsoTimestamp(song.created) ?: 0 })
+            }
+        }
+        return SongMembership(local, complete = false)
     }
 
-    private suspend fun remoteArtistSongs(artistId: String): List<Song> = coroutineScope {
-        val client = core()
-        val albums = client.subsonic.getArtist(SubsonicGetArtistPayload(artistId)).albums
-        albums.map { album ->
+    private suspend fun remoteArtistSongs(artistId: String): SongMembership = coroutineScope {
+        val detail = core().subsonic.getArtist(SubsonicGetArtistPayload(artistId))
+        val albums = detail.albums.distinctBy { it.id }
+        val members = albums.map { album ->
             async {
-                requestLimit.withPermit {
-                    client.library.refreshAlbum(LibraryRefreshAlbumPayload(album.id)).songs.map { it.toModel() }
-                }
+                requestLimit.withPermit { fetchAlbum(album.id).membership() }
             }
-        }.awaitAll().flatten()
+        }.awaitAll()
+        SongMembership(
+            members.flatMap { it.songs },
+            complete = albums.size.toLong() >= detail.artist.albumCount && members.all { it.complete },
+        )
     }
 
     private suspend fun localFavoritePlaylist(): Playlist =
         Playlist.favorites(favoritePlaylistTitle(), localPlaylistSongs(FAVORITES_PLAYLIST_ID))
 
-    suspend fun refreshFavorites() {
-        if (online) favoritesMutex.withLock { remote { library().refreshFavorites() } }
-    }
+    suspend fun refreshFavorites(): Boolean =
+        online && favoritesMutex.withLock { remote { library().refreshFavorites() } != null }
+
+    internal suspend fun refreshSmartPlaylists(): Boolean =
+        online && remote { fetchPlaylists() } != null
 
     internal suspend fun localPlaylists(): List<Playlist> {
         val client = library()
@@ -554,15 +565,21 @@ class LibraryRepository(
             album.album.toModel().copy(song = album.songs.map { it.toModel() })
         }
 
-    /** Tracks of an album for playback, preferring the local copy. */
-    suspend fun albumSongs(id: String): List<Song> {
-        val local = localAlbum(id)
-        val localSongs = local?.song.orEmpty()
-        if (localSongs.isNotEmpty() && (!online || localSongs.size >= local!!.songCount)) {
-            return localSongs
+    private fun Album.membership(): SongMembership {
+        val songs = song.orEmpty()
+        return SongMembership(songs, complete = songs.distinctBy { it.id }.size == songCount)
+    }
+
+    /** Prefer local tracks for playback, and refresh before reconciling smart downloads. */
+    suspend fun albumSongs(id: String, resolveComplete: Boolean = false): SongMembership {
+        val local = localAlbum(id)?.membership() ?: SongMembership(emptyList(), complete = false)
+        if (online && (resolveComplete || local.songs.isEmpty() || !local.complete)) {
+            remote { fetchAlbum(id).membership() }?.let {
+                if (resolveComplete || it.songs.isNotEmpty()) return it
+            }
+            return local.copy(complete = false)
         }
-        if (!online) return localSongs
-        return remote { fetchAlbum(id).song }.orEmpty().ifEmpty { localSongs }
+        return if (resolveComplete) local.copy(complete = false) else local
     }
 
     /** Full album (tracks, record labels) from the server when online, else the local copy. */
@@ -630,6 +647,14 @@ class LibraryRepository(
 
     private suspend fun localPlaylistSongs(id: String, client: LibraryClient): List<Song> =
         pages { client.queryPlaylistSongs(PlaylistSongsQuery(id, PAGE_SIZE, it)) }.map { it.toModel() }
+
+    internal suspend fun playlistMembership(id: String): SongMembership {
+        if (online) remote { fetchPlaylist(id) }?.let { playlist ->
+            val songs = playlist.entry.orEmpty()
+            return SongMembership(songs, complete = songs.size == playlist.songCount)
+        }
+        return SongMembership(localPlaylistSongs(id), complete = false)
+    }
 
     suspend fun playlistSongs(id: String): List<Song> {
         if (id != FAVORITES_PLAYLIST_ID && online) {

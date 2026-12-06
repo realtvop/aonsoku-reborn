@@ -32,6 +32,8 @@ class FakeSubsonicServer {
     /** The requests themselves, to look at their parameters. */
     val calls = CopyOnWriteArrayList<HttpUrl>()
 
+    val responseOverrides = java.util.concurrent.ConcurrentHashMap<String, (RecordedRequest) -> MockResponse?>()
+
     val artists = listOf(
         FakeArtist("ar-1", "Aurora Lane"),
         FakeArtist("ar-2", "Blue Meridian"),
@@ -61,6 +63,7 @@ class FakeSubsonicServer {
 
     private val starredSongs = mutableSetOf(songs[0].id, songs[8].id)
     private val starredAlbums = mutableSetOf(albums[2].id)
+    val starredArtists: MutableSet<String> = CopyOnWriteArraySet()
 
     /** Ids of the playlists the server reports as starred; none unless a test adds one. */
     val starredPlaylists: MutableSet<String> = CopyOnWriteArraySet()
@@ -126,6 +129,7 @@ class FakeSubsonicServer {
         val endpoint = url.pathSegments.last().removeSuffix(".view")
         requests += endpoint
         calls += url
+        responseOverrides[endpoint]?.invoke(request)?.let { return it }
         fun param(name: String): String? = url.queryParameter(name)
         fun int(name: String, default: Int): Int = param(name)?.toIntOrNull() ?: default
 
@@ -189,7 +193,7 @@ class FakeSubsonicServer {
             "getStarred2" -> ok(
                 "starred2",
                 JSONObject()
-                    .put("artist", JSONArray())
+                    .put("artist", JSONArray(artists.filter { it.id in starredArtists }.map(::artistJson)))
                     .put("album", albumArray(albums.filter { it.id in starredAlbums }))
                     .put("song", songArray(songs.filter { it.id in starredSongs })),
             )

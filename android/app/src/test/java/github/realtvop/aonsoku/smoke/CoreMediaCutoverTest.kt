@@ -16,6 +16,7 @@ import github.realtvop.aonsoku.sdk.generated.OfflineGetCachedSongPayload
 import github.realtvop.aonsoku.sdk.generated.PlaybackApplyHandoffSnapshotPayload
 import github.realtvop.aonsoku.sdk.generated.PlaybackSnapshot
 import github.realtvop.aonsoku.sdk.generated.PlaybackStateStatus
+import github.realtvop.aonsoku.sdk.generated.RemoteCommand
 import github.realtvop.aonsoku.settings.ReplayGainSettings
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -41,11 +42,31 @@ class CoreMediaCutoverTest {
     private val graph get() = world.graph
 
     @Test
+    fun remotePlayAtIndexKeepsDuplicateContextEntries() {
+        world.signIn()
+        val (first, second) = world.await { graph.library.albumSongs("al-2").songs }
+        val requested = listOf(first.id, first.id, second.id)
+
+        world.await { graph.player.executeCoreRemote(RemoteCommand.PlayAtIndex(index = 1, songIds = requested)) }
+
+        val context = world.await { graph.accountClient().queue.getState() }.contextQueue
+        assertEquals(requested, context.songs.map { it.id })
+        assertEquals(1L, context.currentIndex)
+        assertEquals(first.id, world.await { graph.accountClient().playback.getState() }.currentSong?.id)
+
+        val snapshot = CoordinationJson.decodeFromString(
+            PlaybackSnapshot.serializer(),
+            FakeCoordinationServer.snapshot(first.id, requested, progress = 0.0, playing = false).toString(),
+        )
+        assertEquals(listOf(first.id, second.id), world.await { graph.player.handoffSongs(snapshot) }.map { it.id })
+    }
+
+    @Test
     fun media3ControllerRoutesNextPreviousPlayPauseAndSeekThroughCore() {
         world.server.throttleStreams = false
         world.signIn()
         world.waitUntil("player observation") { graph.player.state.value.connected }
-        val songs = world.await { graph.library.albumSongs("al-2") }
+        val songs = world.await { graph.library.albumSongs("al-2").songs }
         val playback = world.await { graph.accountClient().playback }
         val ids = songs.map { it.id }
         val snapshot = CoordinationJson.decodeFromString(
@@ -90,7 +111,7 @@ class CoreMediaCutoverTest {
         world.server.streamBodyDelayMillis = 5_000
         world.signIn()
         world.waitUntil("player observation") { graph.player.state.value.connected }
-        val songs = world.await { graph.library.albumSongs("al-2") }
+        val songs = world.await { graph.library.albumSongs("al-2").songs }
         val client = world.await { graph.accountClient().playback }
         graph.player.playSongs(songs, 0, source = QueueSource.album("al-2"))
         world.waitUntil("Core buffering") { world.await { client.getState() }.status == PlaybackStateStatus.Buffering }
@@ -161,7 +182,7 @@ class CoreMediaCutoverTest {
         val damaged = File(directory, "${AudioCacheUtils.cacheId(legacySong)}.wav").apply { writeText("damaged") }
         world.waitUntil("player observation") { graph.player.state.value.connected }
         val client = world.await { graph.coreBridge().client }
-        val songs = world.await { graph.library.albumSongs("al-2") }
+        val songs = world.await { graph.library.albumSongs("al-2").songs }
         graph.player.playSongs(songs, 1)
         world.waitUntil("core song before radio") { graph.player.state.value.current?.id == songs[1].id }
         graph.player.playRadio(listOf(Radio("radio", "Radio", "${world.server.url}/rest/stream.view?id=radio")), 0)
@@ -182,7 +203,7 @@ class CoreMediaCutoverTest {
     fun approvedSameUserServerChangeTransfersPinnedCoreAudioAndKeepsItOutsideTheLruQuota() {
         world.server.throttleStreams = false
         world.signIn()
-        val song = world.await { graph.library.albumSongs("al-2").first() }
+        val song = world.await { graph.library.albumSongs("al-2").songs.first() }
         graph.offline.download(listOf(song))
         world.waitUntil("pinned download") { song.id in graph.offline.cached.value }
         val file = world.await { graph.coreBridge().client.offline.getCachedSong(OfflineGetCachedSongPayload(song.id)) }!!
@@ -214,7 +235,7 @@ class CoreMediaCutoverTest {
         world.server.streamBytesPerSecond = 12_000
         world.signIn()
         world.waitUntil("player observation") { graph.player.state.value.connected }
-        val songs = world.await { graph.library.albumSongs("al-2") }
+        val songs = world.await { graph.library.albumSongs("al-2").songs }
         val client = world.await { graph.coreBridge().client }
         graph.settings.update { it.copy(replayGain = ReplayGainSettings(enabled = true, defaultGain = -6)) }
         graph.player.playSongs(songs, 0, source = QueueSource.album("al-2"))

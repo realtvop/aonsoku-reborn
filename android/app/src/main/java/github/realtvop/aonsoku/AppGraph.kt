@@ -69,7 +69,13 @@ class AppGraph(
         ),
     )
 
-    internal suspend fun coreBridge() = services.coreBridge(lyricsHost)
+    internal suspend fun coreBridge(): CoreRuntimeBridge = services.coreBridge(lyricsHost).also { bridge ->
+        bridge.observeSubsonicTransportFailures {
+            scope.launch {
+                if (session.admittedBridge === bridge) network.markServerUnreachable()
+            }
+        }
+    }
 
     private fun accountBridge() = session.admittedBridge ?: throw ApiException.NotSignedIn()
 

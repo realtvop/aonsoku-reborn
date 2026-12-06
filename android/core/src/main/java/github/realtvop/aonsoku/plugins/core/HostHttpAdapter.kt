@@ -34,6 +34,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.CookieJar
+import okhttp3.Interceptor
 import okhttp3.Authenticator
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -72,6 +74,8 @@ internal class HostHttpAdapter(client: OkHttpClient) {
     private val client = client.newBuilder().retryOnConnectionFailure(false)
         .followRedirects(false).followSslRedirects(false)
         .authenticator(Authenticator.NONE).proxyAuthenticator(Authenticator.NONE)
+        .cookieJar(CookieJar.NO_COOKIES)
+        .addInterceptor(::followReadRedirects)
         .addNetworkInterceptor { chain ->
             val state = checkNotNull(chain.request().tag(Dispatch::class.java))
             state.started.set(true)
@@ -81,6 +85,30 @@ internal class HostHttpAdapter(client: OkHttpClient) {
                 response.newBuilder().code(599).build()
             } else response
         }.build()
+
+    private fun followReadRedirects(chain: Interceptor.Chain): Response {
+        var request = chain.request()
+        if (request.tag(Dispatch::class.java)?.idempotent != true) return chain.proceed(request)
+        repeat(maxRedirects) {
+            val response = chain.proceed(request)
+            if (response.code !in redirectStatuses) return response
+            val target = response.header("Location")?.let(request.url::resolve) ?: return response
+            if (target.username.isNotEmpty() || target.password.isNotEmpty()) return response
+            val source = request.url
+            val sameOrigin = source.scheme == target.scheme && source.host == target.host && source.port == target.port
+            val redirected = request.newBuilder().url(target)
+            if (!sameOrigin) {
+                // Custom auth headers are also possible. Forward only known read
+                // headers and never reconstruct credentials from the previous URL.
+                for (name in request.headers.names()) {
+                    if (name.lowercase(Locale.ROOT) !in crossOriginHeaders) redirected.removeHeader(name)
+                }
+            }
+            response.close()
+            request = redirected.build()
+        }
+        return chain.proceed(request)
+    }
 
     suspend fun httpRequest(payload: HostHttpRequest): HostHttpResponse {
         val dispatch = dispatch(payload)
@@ -314,6 +342,9 @@ internal class HostHttpAdapter(client: OkHttpClient) {
             return null
         }
 
+        private const val maxRedirects = 5
+        private val redirectStatuses = setOf(300, 301, 302, 303, 307, 308)
+        private val crossOriginHeaders = setOf("accept", "accept-encoding", "accept-language", "range")
         private val followUpStatuses = setOf(408, 421, 503)
         private const val maxBodyBytes = 1024L * 1024
         private const val maxHeaderCharacters = 64 * 1024

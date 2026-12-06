@@ -116,16 +116,18 @@ internal class CorePlayback(
     }
 
     suspend fun songs(snapshot: PlaybackSnapshot): List<QueueSong> =
-        songs(listOf(snapshot.songId) + snapshot.contextQueue + snapshot.userQueue + snapshot.restorePrevious)
+        songs((listOf(snapshot.songId) + snapshot.contextQueue + snapshot.userQueue + snapshot.restorePrevious).distinct())
 
     private suspend fun songs(ids: List<String>): List<QueueSong> {
-        val local = library.localSongsByIds(ids.filter { rememberedSong(it) == null }.toSet())
-        return ids.distinct().map { id ->
+        val uniqueIds = ids.distinct()
+        val local = library.localSongsByIds(uniqueIds.filter { rememberedSong(it) == null })
+        val metadataById = uniqueIds.associateWith { id ->
             val metadata = rememberedSong(id) ?: local[id] ?: library.knownSong(id) ?: error("Song unavailable: $id")
             metadata.toQueueSong(useAlbumCover()).toCore(metadata.replayGain?.let {
                 QueueSongReplayGain(it.albumGain, it.albumPeak, it.trackGain, it.trackPeak)
             })
         }
+        return ids.map(metadataById::getValue)
     }
 
     private suspend fun nativeSongs(songs: List<NativeSong>): List<QueueSong> {
@@ -168,7 +170,7 @@ internal class CorePlayback(
                 library.setSongStarred(song, !song.isStarred)
             }
             is RemoteCommand.PlaySong -> select(songs(listOf(command.songId)), 0)
-            is RemoteCommand.PlayAlbum -> select(nativeSongs(library.albumSongs(command.albumId).map { it.toQueueSong(useAlbumCover()) }),
+            is RemoteCommand.PlayAlbum -> select(nativeSongs(library.albumSongs(command.albumId).songs.map { it.toQueueSong(useAlbumCover()) }),
                 command.index ?: 0, command.shuffle == true, QueueSourceId.Album(command.albumId))
             is RemoteCommand.PlayPlaylist -> select(nativeSongs(library.playlistSongs(command.playlistId).map { it.toQueueSong(useAlbumCover()) }),
                 command.index ?: 0, command.shuffle == true, QueueSourceId.Playlist(command.playlistId))
