@@ -34,6 +34,10 @@ class EffectRpcSdk(transport: RpcFrameTransport, hostDispatcher: CoroutineDispat
 
 /** Calls the Effect core over channel 0. */
 class EffectRpcClient(private val transport: RpcFrameTransport) : Closeable {
+    /** Receives decoded domain failures at the call boundary, after the remote handler finishes. */
+    @Volatile
+    var onDomainFailure: ((tag: String, failure: JsonElement) -> Unit)? = null
+
     private open class Pending {
         val exit = CompletableDeferred<RpcExit>()
 
@@ -111,7 +115,7 @@ class EffectRpcClient(private val transport: RpcFrameTransport) : Closeable {
         val response = Pending()
         try {
             start(request, response)
-            return response.exit.await().value(decodeFailure).decode(successSerializer, "unary response")
+            return response.exit.await().observedValue(tag, decodeFailure).decode(successSerializer, "unary response")
         } finally {
             withContext(NonCancellable) { interrupt(request.id) }
         }
@@ -140,11 +144,14 @@ class EffectRpcClient(private val transport: RpcFrameTransport) : Closeable {
                     }
                 }
             }
-            response.exit.await().value(decodeFailure).decode(RpcVoid.serializer(), "stream exit")
+            response.exit.await().observedValue(tag, decodeFailure).decode(RpcVoid.serializer(), "stream exit")
         } finally {
             withContext(NonCancellable) { interrupt(request.id) }
         }
     }
+
+    private fun RpcExit.observedValue(tag: String, decode: DecodeFailure): JsonElement =
+        value { failure -> decode(failure).also { onDomainFailure?.invoke(tag, failure) } }
 
     private fun <P> request(tag: String, payload: P, serializer: SerializationStrategy<P>) =
         RpcMessage.Request(JsonPrimitive(UUID.randomUUID().toString()), tag, payload.encode(serializer, "payload for $tag"), emptyList())

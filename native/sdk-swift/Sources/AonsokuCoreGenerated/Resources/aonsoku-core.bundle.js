@@ -51081,58 +51081,167 @@ var legacyDetail = Schema_exports.Struct({
   chunk: Schema_exports.String,
   chars: Schema_exports.Int
 });
-function playlistEntries(id2, entriesJson) {
-  let entries3;
-  try {
-    entries3 = JSON.parse(entriesJson);
-  } catch {
-    return [];
+var chunkChars = 32768;
+var maxEntryChars = 1048576;
+var maxBatchChars = 262144;
+var maxBatchEntries = 128;
+var stagingTable = "legacy_playlist_entries";
+var InvalidPlaylistJson = class extends Error {
+};
+var LegacyPlaylistDecoder = class {
+  state = "start";
+  parts = [];
+  chars = 0;
+  depth = 0;
+  quoted = false;
+  escaped = false;
+  position = 0;
+  *read(chunk) {
+    let start = 0;
+    for (let index2 = 0; index2 < chunk.length; index2++) {
+      const char = chunk[index2];
+      if (this.quoted) {
+        if (this.escaped) this.escaped = false;
+        else if (char === "\\") this.escaped = true;
+        else if (char === '"') this.quoted = false;
+        continue;
+      }
+      const whitespace = char === " " || char === "\r" || char === "\n" || char === "	";
+      if (this.state === "start" || this.state === "end" || this.state === "first") {
+        if (whitespace) continue;
+        if (this.state === "start") {
+          if (char !== "[") throw new InvalidPlaylistJson();
+          this.state = "first";
+          continue;
+        }
+        if (this.state === "end") throw new InvalidPlaylistJson();
+        if (char === "]") {
+          this.state = "end";
+          continue;
+        }
+        start = index2;
+        this.state = "entry";
+      }
+      if (this.depth === 0 && (char === "," || char === "]")) {
+        this.append(chunk.slice(start, index2));
+        const entry = this.takeEntry();
+        if (entry) yield { position: this.position, ...entry };
+        this.position++;
+        start = index2 + 1;
+        if (char === "]") this.state = "end";
+      } else if (char === '"') this.quoted = true;
+      else if (char === "{" || char === "[") this.depth++;
+      else if (char === "}" || char === "]") this.depth--;
+    }
+    if (this.state === "entry") this.append(chunk.slice(start));
   }
-  if (!Array.isArray(entries3)) return [];
-  return entries3.flatMap((entry, position) => {
-    const songId = entry && typeof entry === "object" && "id" in entry ? entry.id : null;
-    if (typeof songId !== "string" && typeof songId !== "number") return [];
-    return [
+  append(part) {
+    this.chars += part.length;
+    if (this.chars > maxEntryChars) throw new InvalidPlaylistJson();
+    if (part) this.parts.push(part);
+  }
+  takeEntry() {
+    let entry;
+    try {
+      entry = JSON.parse(this.parts.join(""));
+    } catch {
+      throw new InvalidPlaylistJson();
+    }
+    this.parts = [];
+    this.chars = 0;
+    const id2 = entry && typeof entry === "object" && "id" in entry ? entry.id : null;
+    if (typeof id2 !== "string" && typeof id2 !== "number") return null;
+    return { songId: String(id2), songJson: JSON.stringify(entry) };
+  }
+  finish() {
+    if (this.state !== "end") throw new InvalidPlaylistJson();
+  }
+};
+function migrateLegacyPlaylist(sql, detail) {
+  return Effect_exports.gen(function* () {
+    const decoder4 = new LegacyPlaylistDecoder();
+    let batch = [];
+    let batchChars = 0;
+    const flush2 = () => {
+      const pending = batch;
+      batch = [];
+      batchChars = 0;
+      return sql.transaction(pending);
+    };
+    try {
+      let chunk = detail.chunk;
+      for (let offset = 1; ; ) {
+        for (const { position, songId, songJson } of decoder4.read(chunk)) {
+          const chars = songJson.length + songId.length;
+          if (batch.length && (batch.length >= maxBatchEntries || batchChars + chars > maxBatchChars)) {
+            yield* flush2();
+          }
+          batch.push(
+            statement(
+              `INSERT INTO ${stagingTable} (position, songId, songJson) VALUES (?, ?, ?)`,
+              position,
+              songId,
+              songJson
+            )
+          );
+          batchChars += chars;
+        }
+        offset += chunkChars;
+        if (offset > detail.chars) break;
+        const [next2] = yield* sql.query(
+          statement(
+            "SELECT substr(entriesJson, ?, ?) AS chunk FROM playlistDetail WHERE rowid = CAST(? AS INTEGER)",
+            offset,
+            chunkChars,
+            detail.rowId
+          ),
+          Schema_exports.Struct({ chunk: Schema_exports.String })
+        );
+        if (!next2 || !next2.chunk)
+          return yield* new HostError({ kind: "other" });
+        chunk = next2.chunk;
+      }
+      decoder4.finish();
+    } catch (error6) {
+      if (!(error6 instanceof InvalidPlaylistJson)) throw error6;
+      yield* sql.execute(statement(`DELETE FROM ${stagingTable}`));
+      return;
+    }
+    if (batch.length) yield* flush2();
+    yield* sql.transaction([
       statement(
         `INSERT OR IGNORE INTO playlist_songs (playlistId, position, songId, songJson)
-         SELECT ?, ?, ?, ? WHERE ${notMigrated}`,
-        id2,
-        position,
-        String(songId),
-        JSON.stringify(entry),
+         SELECT ?, position, songId, songJson FROM ${stagingTable} WHERE ${notMigrated}`,
+        detail.id,
         legacyMarker
-      )
-    ];
+      ),
+      statement(`DELETE FROM ${stagingTable}`)
+    ]);
   });
 }
 function migrateLegacyPlaylists(sql) {
   return Effect_exports.gen(function* () {
-    const chunkChars = 32768;
+    yield* sql.transaction([
+      statement(`CREATE TABLE IF NOT EXISTS ${stagingTable} (
+        position INTEGER PRIMARY KEY, songId TEXT NOT NULL, songJson TEXT NOT NULL
+      )`),
+      statement(`DELETE FROM ${stagingTable}`)
+    ]);
     let cursor;
     while (true) {
-      const [detail] = yield* sql.query(statement(
-        `SELECT CAST(rowid AS TEXT) AS rowId, id, substr(entriesJson, 1, ?) AS chunk,
+      const [detail] = yield* sql.query(
+        statement(
+          `SELECT CAST(rowid AS TEXT) AS rowId, id, substr(entriesJson, 1, ?) AS chunk,
           length(entriesJson) AS chars FROM playlistDetail
           ${cursor === void 0 ? "" : "WHERE rowid > CAST(? AS INTEGER)"}
           ORDER BY rowid LIMIT 1`,
-        chunkChars,
-        ...cursor === void 0 ? [] : [cursor]
-      ), legacyDetail);
-      if (!detail) return;
-      const chunks2 = [detail.chunk];
-      for (let start = chunkChars + 1; start <= detail.chars; start += chunkChars) {
-        const [row] = yield* sql.query(statement(
-          "SELECT substr(entriesJson, ?, ?) AS chunk FROM playlistDetail WHERE rowid = CAST(? AS INTEGER)",
-          start,
           chunkChars,
-          detail.rowId
-        ), Schema_exports.Struct({ chunk: Schema_exports.String }));
-        chunks2.push(row.chunk);
-      }
-      const entries3 = playlistEntries(detail.id, chunks2.join(""));
-      for (let start = 0; start < entries3.length; start += 128) {
-        yield* sql.transaction(entries3.slice(start, start + 128));
-      }
+          ...cursor === void 0 ? [] : [cursor]
+        ),
+        legacyDetail
+      );
+      if (!detail) break;
+      yield* migrateLegacyPlaylist(sql, detail);
       cursor = detail.rowId;
     }
   });
@@ -51171,13 +51280,10 @@ var migrateLibrarySchema = Effect_exports.gen(function* () {
       legacyMarker
     )
   ] : [];
-  yield* sql.transaction([
-    ...libraryDdl,
-    ...copies,
-    ...home
-  ]);
+  yield* sql.transaction([...libraryDdl, ...copies, ...home]);
   if (names.has("playlistDetail")) yield* migrateLegacyPlaylists(sql);
   yield* sql.transaction([
+    ...names.has("playlistDetail") ? [statement(`DROP TABLE ${stagingTable}`)] : [],
     statement(
       `INSERT OR IGNORE INTO kv_snapshots (key, primaryServerUrl, username, value, updatedAt)
        VALUES (?, '', '', '', 0)`,

@@ -2,6 +2,7 @@ package github.realtvop.aonsoku.data.offline
 
 import github.realtvop.aonsoku.data.LibraryChange
 import github.realtvop.aonsoku.data.AlbumListRequest
+import github.realtvop.aonsoku.data.SongMembership
 import github.realtvop.aonsoku.data.LibraryRepository
 import github.realtvop.aonsoku.data.NetworkMonitor
 import github.realtvop.aonsoku.data.image.ArtworkStore
@@ -199,7 +200,7 @@ class OfflineManager(
     fun download(songs: List<Song>) = request(collection = null) { songs }
 
     fun downloadAlbum(album: Album) = request(AudioCacheService.TYPE_ALBUM to album.id) {
-        album.song?.takeIf { it.isNotEmpty() } ?: repository.albumSongs(album.id)
+        album.song?.takeIf { it.isNotEmpty() } ?: repository.albumSongs(album.id).songs
     }
 
     fun downloadPlaylist(playlist: Playlist) = request(AudioCacheService.TYPE_PLAYLIST to playlist.id) {
@@ -207,7 +208,7 @@ class OfflineManager(
         else playlist.entry?.takeIf { it.isNotEmpty() } ?: repository.playlistSongs(playlist.id)
     }
 
-    fun downloadArtist(artist: Artist) = request(collection = null) { repository.artistSongs(artist.id) }
+    fun downloadArtist(artist: Artist) = request(collection = null) { repository.artistSongs(artist.id).songs }
 
     /** Deletes the cached audio of [songIds] and stops their downloads. */
     fun removeDownloads(songIds: Collection<String>) {
@@ -314,30 +315,38 @@ class OfflineManager(
                 if (trigger !in triggers) triggers.add(trigger)
             }
         }
-        suspend fun collection(trigger: String, load: suspend () -> List<Song>) {
-            val songs = runSuspendCatching { load() }.getOrNull()
-            if (songs.isNullOrEmpty()) {
-                complete = false
-                return
+        suspend fun collection(trigger: String, load: suspend () -> SongMembership) {
+            val membership = runSuspendCatching { load() }.getOrNull()
+            complete = complete && membership?.complete == true
+            if (membership != null) {
+                repository.remember(membership.songs)
+                add(membership.songs.map { it.id }, trigger)
             }
-            repository.remember(songs)
-            add(songs.map { it.id }, trigger)
         }
         if (rules.enabled) {
+            if (rules.favoriteSongs || rules.favoriteAlbums || rules.favoriteArtists) {
+                if (!repository.refreshFavorites()) complete = false
+            }
             if (rules.favoriteSongs) add(repository.localPlaylistSongs(FAVORITES_PLAYLIST_ID).map { it.id }, SmartDownloads.FAVORITE)
-            if (rules.favoritePlaylists) for (id in repository.starredPlaylistIds()) {
-                collection(SmartDownloads.PLAYLIST) { repository.playlistSongs(id) }
+            if (rules.favoritePlaylists) {
+                if (!repository.refreshSmartPlaylists()) complete = false
+                for (id in repository.starredPlaylistIds()) {
+                    collection(SmartDownloads.PLAYLIST) { repository.playlistMembership(id) }
+                }
             }
             if (rules.favoriteAlbums) {
                 var offset = 0
                 do {
                     val page = repository.albums(AlbumListRequest(favoritesOnly = true), offset, 100)
-                    for (album in page.albums) collection("album") { repository.albumSongs(album.id) }
+                    for (album in page.albums) collection("album") {
+                        repository.albumSongs(album.id, resolveComplete = true)
+                    }
                     offset += page.albums.size
+                    if (page.albums.isEmpty() && offset < page.total) complete = false
                 } while (page.albums.isNotEmpty() && offset < page.total)
             }
             if (rules.favoriteArtists) for (artist in repository.artists(favoritesOnly = true)) {
-                collection("artist") { repository.artistSongs(artist.id) }
+                collection("artist") { repository.artistSongs(artist.id, resolveComplete = true) }
             }
         }
         mutations.withLock {

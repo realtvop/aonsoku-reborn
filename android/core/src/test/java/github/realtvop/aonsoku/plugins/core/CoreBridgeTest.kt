@@ -80,6 +80,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -254,12 +255,83 @@ class CoreBridgeTest {
                     assertEquals("busy", response.body)
                     assertEquals(1, origin.requestCount)
 
+                    for (write in listOf(payload, payload.copy(method = "POST", body = "mutation", idempotent = true))) {
+                        origin.enqueue(MockResponse().setResponseCode(307).addHeader("Location", redirected.url("/write")))
+                        assertEquals(307L, adapter.httpRequest(write).status)
+                    }
+                    assertEquals(3, origin.requestCount)
+
                     origin.enqueue(MockResponse().setResponseCode(302).addHeader("Location", redirected.url("/socket")))
                     val result = HostWebSocketAdapter(network).events(
                         HostWebSocketRequest(emptyMap(), origin.url("/realtime?ticket=test").toString()),
                     ).first()
                     assertTrue(result is HostWebSocketEvent.Error)
                     assertEquals(0, redirected.requestCount)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun idempotentReadsFollowBoundedRedirectsAndStripCrossOriginCredentials(): Unit = runBlocking {
+        withTimeout(5_000) {
+            MockWebServer().use { origin ->
+                MockWebServer().use { redirected ->
+                    val adapter = HostHttpAdapter(OkHttpClient())
+                    val headers = mapOf(
+                        "Authorization" to "Bearer test", "Cookie" to "session=test",
+                        "Proxy-Authorization" to "test", "X-Api-Key" to "test", "Accept" to "application/json",
+                    )
+                    val payload = HostHttpRequest(
+                        body = null, headers = headers, idempotent = true, method = "GET",
+                        timeoutMs = 2_000, url = origin.url("/initial?token=test").toString(),
+                    )
+                    origin.enqueue(MockResponse().setResponseCode(301).addHeader("Location", "/same-origin"))
+                    origin.enqueue(MockResponse().setResponseCode(302).addHeader("Location", redirected.url("/metadata")))
+                    redirected.enqueue(MockResponse().setBody("metadata"))
+                    assertEquals("metadata", adapter.httpRequest(payload).body)
+                    val initial = checkNotNull(origin.takeRequest(1, TimeUnit.SECONDS))
+                    val sameOrigin = checkNotNull(origin.takeRequest(1, TimeUnit.SECONDS))
+                    for ((name, value) in headers) {
+                        assertEquals(value, initial.getHeader(name))
+                        assertEquals(value, sameOrigin.getHeader(name))
+                    }
+                    val target = checkNotNull(redirected.takeRequest(1, TimeUnit.SECONDS))
+                    assertEquals("/metadata", target.path)
+                    for (name in headers.keys - "Accept") assertNull(target.getHeader(name))
+                    assertEquals("application/json", target.getHeader("Accept"))
+
+                    repeat(6) { origin.enqueue(MockResponse().setResponseCode(303).addHeader("Location", "/loop")) }
+                    assertEquals(303L, adapter.httpRequest(payload.copy(method = "HEAD")).status)
+                    repeat(6) {
+                        assertEquals("HEAD", checkNotNull(origin.takeRequest(1, TimeUnit.SECONDS)).method)
+                    }
+                    assertEquals(8, origin.requestCount)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun idempotentDownloadFollowsCdnRedirectAndPublishesVerifiedAudio(): Unit = runBlocking {
+        withTimeout(5_000) {
+            withDownloadFixture { origin, fs, directory, http ->
+                MockWebServer().use { cdn ->
+                    val bytes = "fLaC".toByteArray() + byteArrayOf(0, 1, -1)
+                    origin.enqueue(MockResponse().setResponseCode(307).addHeader("Location", cdn.url("/audio.flac")))
+                    cdn.enqueue(MockResponse().setHeader("Content-Type", "application/octet-stream").setBody(Buffer().write(bytes)))
+                    val destination = directory.resolve("redirected.partial")
+                    val download = downloadRequest(origin, destination)
+                    val events = mutableListOf<HostDownloadEvent>()
+                    http.downloadToFile(
+                        download.copy(request = download.request.copy(idempotent = true, headers = mapOf("Cookie" to "session=test"))),
+                        fs,
+                    ) { events.addAll(it) }
+
+                    assertEquals(HostDownloadEvent.Completed("audio/flac", destination.path), events.last())
+                    assertArrayEquals(bytes, destination.readBytes())
+                    assertEquals("session=test", checkNotNull(origin.takeRequest(1, TimeUnit.SECONDS)).getHeader("Cookie"))
+                    assertNull(checkNotNull(cdn.takeRequest(1, TimeUnit.SECONDS)).getHeader("Cookie"))
                 }
             }
         }

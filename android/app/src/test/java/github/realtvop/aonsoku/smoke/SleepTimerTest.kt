@@ -24,7 +24,7 @@ class SleepTimerTest {
         world.signIn()
         world.waitUntil("the library to sync") { world.graph.sync.state.value.phase == "done" }
         world.waitUntil("the player to connect") { player.state.value.connected }
-        val songs = world.await { world.graph.library.albumSongs("al-2") }
+        val songs = world.await { world.graph.library.albumSongs("al-2").songs }
         // The song ends as soon as it has arrived.
         world.server.throttleStreams = false
 

@@ -15,6 +15,8 @@ import github.realtvop.aonsoku.session.SessionState
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -35,6 +37,52 @@ import java.util.concurrent.CountDownLatch
 class CoreLibraryCutoverTest {
     @get:Rule
     val world = SmokeWorld(initializeOnStart = false)
+
+    @Test
+    fun terminalCoreReadFailureMarksServerUnreachableAndForegroundProbesAgain() {
+        world.initializeGraph()
+        world.signIn()
+        val graph = world.graph
+        val fallback = FakeSubsonicServer().apply { start() }
+        try {
+            assertTrue(world.await { graph.session.saveServerUrls(world.server.url, fallback.url) })
+            assertTrue(world.await { graph.network.checkNow() })
+
+            world.server.responseOverrides["getAlbum"] = { MockResponse().setResponseCode(401) }
+            world.await { graph.library.albumDetails("al-2") }
+            assertTrue(graph.network.online)
+            assertFalse(fallback.requested("getAlbum"))
+
+            world.server.responseOverrides.remove("getAlbum")
+            world.await { graph.library.albumDetails("missing-album") }
+            assertTrue(graph.network.online)
+            assertFalse(fallback.requested("getAlbum"))
+
+            world.server.responseOverrides["getAlbum"] = {
+                MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+            }
+            assertNotNull(world.await { graph.library.albumDetails("al-2") })
+            assertTrue(graph.network.online)
+            assertTrue(fallback.requested("getAlbum"))
+
+            fallback.responseOverrides["getAlbum"] = {
+                MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+            }
+            val primaryAttempts = world.server.requests.count { it == "getAlbum" }
+            val fallbackAttempts = fallback.requests.count { it == "getAlbum" }
+            world.await { graph.library.albumDetails("al-2") }
+            assertTrue(world.server.requests.count { it == "getAlbum" } > primaryAttempts)
+            assertTrue(fallback.requests.count { it == "getAlbum" } > fallbackAttempts)
+            assertFalse(graph.network.online)
+
+            val pings = world.server.requests.count { it == "ping" } + fallback.requests.count { it == "ping" }
+            graph.onForeground()
+            world.waitUntil("authenticated reachability to recover") { graph.network.online }
+            assertTrue(world.server.requests.count { it == "ping" } + fallback.requests.count { it == "ping" } > pings)
+        } finally {
+            fallback.shutdown()
+        }
+    }
 
     @Test
     fun closesAdmissionDuringAProbeAndNeverReusesTheOldClientForTheReplacement() {

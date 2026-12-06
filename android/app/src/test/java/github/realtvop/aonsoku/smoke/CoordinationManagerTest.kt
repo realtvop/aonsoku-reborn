@@ -204,7 +204,7 @@ class CoordinationManagerTest {
         connect()
         // This device plays something of its own, which pauses.
         world.waitUntil("the library") { world.await { world.graph.library.localSong("so-al-2-1") } != null }
-        val paperBoats = world.await { world.graph.library.albumSongs("al-2") }
+        val paperBoats = world.await { world.graph.library.albumSongs("al-2").songs }
         player.playSongs(paperBoats, 0, source = QueueSource.album("al-2"))
         world.waitUntil("local playback") { player.local.value.current?.id == "so-al-2-1" }
         val desk = addDesk(snapshot("so-al-1-2"))
@@ -250,7 +250,7 @@ class CoordinationManagerTest {
         assertTrue(player.state.value.isCurrentStarred)
 
         // An album starts on the desk; the queue of this device is not touched.
-        val tidal = world.await { world.graph.library.albumSongs("al-3") }
+        val tidal = world.await { world.graph.library.albumSongs("al-3").songs }
         player.playSongs(tidal, 1, source = QueueSource.album("al-3"))
         world.waitUntil("the album command") { commands().size == 7 }
         assertEquals(
@@ -274,7 +274,7 @@ class CoordinationManagerTest {
         coordination.enterRemoteControl("device-desk")
         world.waitUntil("the desk's queue") { player.state.value.userQueue.size == 1 }
 
-        val songs = world.await { world.graph.library.albumSongs("al-2") }
+        val songs = world.await { world.graph.library.albumSongs("al-2").songs }
         player.playSongs(songs, 0)
         val request = player.pendingReplacement.value!!
         assertEquals("device-desk", request.targetDeviceId)

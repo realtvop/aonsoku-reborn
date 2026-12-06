@@ -16,10 +16,10 @@ import { describe, expect, it } from "vitest";
 import { validateContract } from "../../../rpc-codegen/src/index.ts";
 import {
   HostCoreRpcs,
-  HostPhase2Rpcs,
   HostError,
   HostHttp,
   type HostHttpResponse,
+  HostPhase2Rpcs,
   HostSecureStorage,
   HostSql,
   type SqlStatement,
@@ -425,40 +425,104 @@ describe("Library schema and queries", () => {
   it("imports large legacy playlists in bounded replies and resumes before marking completion", async () => {
     using db = new DatabaseSync(":memory:");
     installNativeTables(db);
-    const insert = db.prepare(`INSERT INTO playlistDetail (id, name, songCount, duration, isPublic, entriesJson)
+    const insert =
+      db.prepare(`INSERT INTO playlistDetail (id, name, songCount, duration, isPublic, entriesJson)
       VALUES (?, ?, ?, 0, 0, ?)`);
     const songs = Array.from({ length: 270 }, (_, index) => ({
-      id: String(index), title: "🎵".repeat(1_500),
+      id: String(index),
+      title: '🎵[,] "quote" \\'.repeat(450),
+      extra: { array: [index, null, { text: "]" }] },
     }));
-    const json = JSON.stringify(songs);
+    const entries = [songs[0], null, ...songs.slice(1), songs[0]];
+    const json = JSON.stringify(entries);
     expect(Buffer.byteLength(json) * 6).toBeGreaterThan(8 * 1024 * 1024);
-    for (const id of ["large-one", "large-two", "large-three"]) insert.run(id, id, songs.length, json);
+    for (const id of ["large-one", "large-two"])
+      insert.run(id, id, entries.length, json);
+    insert.run("broken", "broken", entries.length, json.slice(0, -1));
 
     const host = sqliteHost(db);
+    const count = (id: string) =>
+      db
+        .prepare(
+          "SELECT COUNT(*) AS count FROM playlist_songs WHERE playlistId = ?",
+        )
+        .get(id)?.count;
     let replies = 0;
     let failOnce = true;
-    const migrate = migrateLibrarySchema.pipe(Effect.provide(CoreSqlClient.layer), Effect.provideService(HostSql, {
-      ...host,
-      query: (request) => host.query(request).pipe(Effect.flatMap((reply) => {
-        const bytes = reply.rows.flat().reduce((sum, cell) =>
-          sum + 66 + (cell._tag === "text" ? 6 * Buffer.byteLength(cell.value) : 0), 0);
-        if (bytes > 8 * 1024 * 1024) return Effect.fail(new HostError({ kind: "other" }));
-        if (request.sql.includes("FROM playlistDetail") && ++replies === 20 && failOnce) {
-          failOnce = false;
-          return Effect.fail(new HostError({ kind: "other" }));
-        }
-        return Effect.succeed(reply);
-      })),
-    }));
-    expect((await Effect.runPromise(Effect.result(migrate)))._tag).toBe("Failure");
-    expect(db.prepare("SELECT key FROM kv_snapshots WHERE key != 'home.snapshot.v1.legacy'").all()).toEqual([]);
+    let sawStreamingWrite = false;
+    const migrate = migrateLibrarySchema.pipe(
+      Effect.provide(CoreSqlClient.layer),
+      Effect.provideService(HostSql, {
+        ...host,
+        query: (request) =>
+          host.query(request).pipe(
+            Effect.flatMap((reply) => {
+              const bytes = reply.rows
+                .flat()
+                .reduce(
+                  (sum, cell) =>
+                    sum +
+                    66 +
+                    (cell._tag === "text"
+                      ? 6 * Buffer.byteLength(cell.value)
+                      : 0),
+                  0,
+                );
+              expect(bytes).toBeLessThan(1_024 * 1_024);
+              if (request.sql.startsWith("SELECT substr(entriesJson")) {
+                replies++;
+                if (failOnce && replies === 10) {
+                  failOnce = false;
+                  expect(count("large-one")).toBe(0);
+                  return Effect.fail(new HostError({ kind: "other" }));
+                }
+              }
+              return Effect.succeed(reply);
+            }),
+          ),
+        withTransaction: (requests) => {
+          const entries = requests.filter(({ sql }) =>
+            sql.startsWith("INSERT INTO legacy_playlist_entries"),
+          );
+          if (entries.length) {
+            if (replies < 10) sawStreamingWrite = true;
+            expect(entries.length).toBeLessThanOrEqual(128);
+            expect(Buffer.byteLength(JSON.stringify(requests))).toBeLessThan(
+              1_024 * 1_024,
+            );
+          }
+          return host.withTransaction(requests);
+        },
+      }),
+    );
+    expect((await Effect.runPromise(Effect.result(migrate)))._tag).toBe(
+      "Failure",
+    );
+    expect(sawStreamingWrite).toBe(true);
+    expect(
+      db.prepare("SELECT COUNT(*) AS count FROM legacy_playlist_entries").get()
+        ?.count,
+    ).toBeGreaterThan(0);
+    const marker = db.prepare(
+      "SELECT key FROM kv_snapshots WHERE key = 'migration.native-library.v1'",
+    );
+    expect(marker.get()).toBeUndefined();
+
     await Effect.runPromise(migrate);
-    expect(db.prepare(`SELECT playlistId, COUNT(*) AS count FROM playlist_songs
-      WHERE playlistId LIKE 'large-%' GROUP BY playlistId ORDER BY playlistId`).all()).toEqual(
-        ["large-one", "large-three", "large-two"].map((playlistId) => ({ playlistId, count: songs.length })),
-      );
-    const last = db.prepare("SELECT songJson FROM playlist_songs WHERE playlistId = 'large-three' ORDER BY position DESC LIMIT 1").get();
-    expect(last?.songJson).toBe(JSON.stringify(songs.at(-1)));
+    expect(marker.get()?.key).toBe("migration.native-library.v1");
+    expect(count("large-one")).toBe(entries.length - 1);
+    expect(count("large-two")).toBe(entries.length - 1);
+    expect(count("broken")).toBe(0);
+    const stored = db
+      .prepare(
+        "SELECT position, songJson FROM playlist_songs WHERE playlistId = 'large-two' ORDER BY position",
+      )
+      .all();
+    expect(stored).toEqual(
+      entries.flatMap((song, position) =>
+        song === null ? [] : [{ position, songJson: JSON.stringify(song) }],
+      ),
+    );
   });
 
   it("imports native rows once while preserving both native and unified data", async () => {
