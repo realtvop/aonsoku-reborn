@@ -33,7 +33,7 @@ dependencies {
     api(libs.androidx.media3.session)
     api(libs.androidx.room.runtime)
 
-    implementation(project(":sdk-kotlin"))
+    api(project(":sdk-kotlin"))
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.jellyfin.media3.ffmpeg)
     implementation(libs.androidx.media)

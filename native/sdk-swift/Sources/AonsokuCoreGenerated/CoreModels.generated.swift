@@ -5372,61 +5372,81 @@ public enum LibraryUpdatePlaylistError: Error, Codable, Sendable, Equatable {
 }
 
 public struct LyricsLoadPayload: Codable, Sendable, Equatable {
+    public let cacheOnly: Bool?
+    public let includeData: Bool?
+    public let lrcLibUrl: String?
     public let settings: LyricsSettingsInput
     public let song: LyricsSongQuery
     public let subsonic: SubsonicLyricsParams?
 
-    public init(settings: LyricsSettingsInput, song: LyricsSongQuery, subsonic: SubsonicLyricsParams? = nil) {
+    public init(cacheOnly: Bool? = nil, includeData: Bool? = nil, lrcLibUrl: String? = nil, settings: LyricsSettingsInput, song: LyricsSongQuery, subsonic: SubsonicLyricsParams? = nil) {
+        self.cacheOnly = cacheOnly
+        self.includeData = includeData
+        self.lrcLibUrl = lrcLibUrl
         self.settings = settings
         self.song = song
         self.subsonic = subsonic
     }
 
     private enum CodingKeys: String, CodingKey {
-        case field0 = "settings"
-        case field1 = "song"
-        case field2 = "subsonic"
+        case field0 = "cacheOnly"
+        case field1 = "includeData"
+        case field2 = "lrcLibUrl"
+        case field3 = "settings"
+        case field4 = "song"
+        case field5 = "subsonic"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.settings = try container.decode(LyricsSettingsInput.self, forKey: .field0)
-        self.song = try container.decode(LyricsSongQuery.self, forKey: .field1)
-        self.subsonic = try container.decodeIfPresent(SubsonicLyricsParams.self, forKey: .field2)
+        self.cacheOnly = try container.decodeIfPresent(Bool.self, forKey: .field0)
+        self.includeData = try container.decodeIfPresent(Bool.self, forKey: .field1)
+        self.lrcLibUrl = try container.decodeIfPresent(String.self, forKey: .field2)
+        self.settings = try container.decode(LyricsSettingsInput.self, forKey: .field3)
+        self.song = try container.decode(LyricsSongQuery.self, forKey: .field4)
+        self.subsonic = try container.decodeIfPresent(SubsonicLyricsParams.self, forKey: .field5)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(self.settings, forKey: .field0)
-        try container.encode(self.song, forKey: .field1)
-        try container.encodeIfPresent(self.subsonic, forKey: .field2)
+        try container.encodeIfPresent(self.cacheOnly, forKey: .field0)
+        try container.encodeIfPresent(self.includeData, forKey: .field1)
+        try container.encodeIfPresent(self.lrcLibUrl, forKey: .field2)
+        try container.encode(self.settings, forKey: .field3)
+        try container.encode(self.song, forKey: .field4)
+        try container.encodeIfPresent(self.subsonic, forKey: .field5)
     }
 }
 
 public struct LyricsLoadSuccess: Codable, Sendable, Equatable {
+    public let rpcData: LyricsData?
     public let offsetMs: Int64
     public let result: LyricsResult
 
-    public init(offsetMs: Int64, result: LyricsResult) {
+    public init(rpcData: LyricsData? = nil, offsetMs: Int64, result: LyricsResult) {
+        self.rpcData = rpcData
         self.offsetMs = offsetMs
         self.result = result
     }
 
     private enum CodingKeys: String, CodingKey {
-        case field0 = "offsetMs"
-        case field1 = "result"
+        case field0 = "data"
+        case field1 = "offsetMs"
+        case field2 = "result"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.offsetMs = try container.decode(Int64.self, forKey: .field0)
-        self.result = try container.decode(LyricsResult.self, forKey: .field1)
+        self.rpcData = try container.decodeIfPresent(LyricsData.self, forKey: .field0)
+        self.offsetMs = try container.decode(Int64.self, forKey: .field1)
+        self.result = try container.decode(LyricsResult.self, forKey: .field2)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(self.offsetMs, forKey: .field0)
-        try container.encode(self.result, forKey: .field1)
+        try container.encodeIfPresent(self.rpcData, forKey: .field0)
+        try container.encode(self.offsetMs, forKey: .field1)
+        try container.encode(self.result, forKey: .field2)
     }
 }
 

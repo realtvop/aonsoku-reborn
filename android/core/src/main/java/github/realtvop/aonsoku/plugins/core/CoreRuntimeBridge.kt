@@ -17,7 +17,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /** Owns both directions of a core connection for the lifetime of the bridge. */
-internal class CoreRuntimeBridge private constructor(
+class CoreRuntimeBridge private constructor(
     transport: RpcFrameTransport,
     host: HostService,
     hostLyrics: HostLyricsService,

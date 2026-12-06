@@ -574,6 +574,10 @@ class LibraryService private constructor(context: Context) {
         database.lyricsDao().upsert(LyricsEntity(songId, content, synced, now, now))
     }
 
+    suspend fun deleteLyrics(songId: String) = withContext(Dispatchers.IO) {
+        database.lyricsDao().deleteBySongId(songId)
+    }
+
     suspend fun getCacheStats(): LibraryCacheStats = withContext(Dispatchers.IO) {
         LibraryCacheStats(
             totalItems = database.cacheMetaDao().totalItems(),

@@ -47,6 +47,38 @@ dependencies {
     androidTestImplementation(libs.kotlinx.coroutines.test)
 }
 
+val quickJsSources = layout.projectDirectory.dir("../quickjs-ng")
+val jniSource = layout.projectDirectory.file("src/main/cpp/aonsoku_qjs_jni.c")
+val jdkIncludes = file("${System.getProperty("java.home")}/include")
+val hostOs = System.getProperty("os.name")
+val macHost = hostOs == "Mac OS X"
+val jniPlatform = if (macHost) "darwin" else "linux"
+val hostLibrary = layout.buildDirectory.file("host-jni/${System.mapLibraryName("aonsoku_qjs")}")
+
+tasks.register<Exec>("buildHostQuickJSJni") {
+    val quickJsFiles = listOf("dtoa.c", "libregexp.c", "libunicode.c", "quickjs.c")
+        .map { quickJsSources.file(it).asFile }
+    val output = hostLibrary.get().asFile
+    inputs.files(jniSource, fileTree(quickJsSources) { include("*.c", "*.h") }, jdkIncludes)
+    inputs.property("hostOs", hostOs)
+    inputs.property("hostArch", System.getProperty("os.arch"))
+    outputs.file(output)
+    commandLine(
+        listOf(
+            "cc", "-std=gnu11", "-O2", "-fPIC", "-fvisibility=hidden", "-funsigned-char",
+            "-DQUICKJS_NG_BUILD", "-D_GNU_SOURCE", if (macHost) "-dynamiclib" else "-shared",
+            "-pthread", "-I", jdkIncludes.absolutePath, "-I", jdkIncludes.resolve(jniPlatform).absolutePath,
+            "-I", quickJsSources.asFile.absolutePath,
+        ) + quickJsFiles.map { it.absolutePath } + listOf(
+            jniSource.asFile.absolutePath, "-o", output.absolutePath, "-lm",
+        ) + if (macHost) emptyList() else listOf("-ldl"),
+    )
+    doFirst {
+        check(macHost || hostOs == "Linux") { "Host QuickJS JNI requires macOS or Linux" }
+        output.parentFile.mkdirs()
+    }
+}
+
 abstract class BuildPhase0Asset @Inject constructor(private val execOperations: ExecOperations) : DefaultTask() {
     @get:Internal
     abstract val repository: DirectoryProperty

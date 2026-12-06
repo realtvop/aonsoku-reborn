@@ -33722,6 +33722,101 @@
                 },
                 "settings": {
                   "sourcePriority": [],
+                  "lrcLibEnabled": true,
+                  "customServerUrl": "Aonsoku",
+                  "customServerAuth": "Aonsoku",
+                  "showTranslation": true,
+                  "serverType": null
+                },
+                "cacheOnly": true
+              },
+              {
+                "song": {
+                  "id": "Aonsoku",
+                  "artist": "Aonsoku",
+                  "title": "Aonsoku",
+                  "album": "Aonsoku",
+                  "durationSeconds": 1.25,
+                  "path": "Aonsoku"
+                },
+                "settings": {
+                  "sourcePriority": [],
+                  "lrcLibEnabled": true,
+                  "customServerUrl": "Aonsoku",
+                  "customServerAuth": "Aonsoku",
+                  "showTranslation": true,
+                  "serverType": null
+                },
+                "cacheOnly": false
+              },
+              {
+                "song": {
+                  "id": "Aonsoku",
+                  "artist": "Aonsoku",
+                  "title": "Aonsoku",
+                  "album": "Aonsoku",
+                  "durationSeconds": 1.25,
+                  "path": "Aonsoku"
+                },
+                "settings": {
+                  "sourcePriority": [],
+                  "lrcLibEnabled": true,
+                  "customServerUrl": "Aonsoku",
+                  "customServerAuth": "Aonsoku",
+                  "showTranslation": true,
+                  "serverType": null
+                },
+                "includeData": true
+              },
+              {
+                "song": {
+                  "id": "Aonsoku",
+                  "artist": "Aonsoku",
+                  "title": "Aonsoku",
+                  "album": "Aonsoku",
+                  "durationSeconds": 1.25,
+                  "path": "Aonsoku"
+                },
+                "settings": {
+                  "sourcePriority": [],
+                  "lrcLibEnabled": true,
+                  "customServerUrl": "Aonsoku",
+                  "customServerAuth": "Aonsoku",
+                  "showTranslation": true,
+                  "serverType": null
+                },
+                "includeData": false
+              },
+              {
+                "song": {
+                  "id": "Aonsoku",
+                  "artist": "Aonsoku",
+                  "title": "Aonsoku",
+                  "album": "Aonsoku",
+                  "durationSeconds": 1.25,
+                  "path": "Aonsoku"
+                },
+                "settings": {
+                  "sourcePriority": [],
+                  "lrcLibEnabled": true,
+                  "customServerUrl": "Aonsoku",
+                  "customServerAuth": "Aonsoku",
+                  "showTranslation": true,
+                  "serverType": null
+                },
+                "lrcLibUrl": "Aonsoku"
+              },
+              {
+                "song": {
+                  "id": "Aonsoku",
+                  "artist": "Aonsoku",
+                  "title": "Aonsoku",
+                  "album": "Aonsoku",
+                  "durationSeconds": 1.25,
+                  "path": "Aonsoku"
+                },
+                "settings": {
+                  "sourcePriority": [],
                   "lrcLibEnabled": false,
                   "customServerUrl": "Aonsoku",
                   "customServerAuth": "Aonsoku",
@@ -33880,6 +33975,130 @@
                   "hasRoman": true
                 },
                 "offsetMs": 4294967297
+              },
+              {
+                "result": {
+                  "_tag": "synced",
+                  "lines": [],
+                  "hasRoman": true
+                },
+                "offsetMs": 4294967297,
+                "data": {
+                  "structured": [],
+                  "text": null
+                }
+              },
+              {
+                "result": {
+                  "_tag": "synced",
+                  "lines": [],
+                  "hasRoman": true
+                },
+                "offsetMs": 4294967297,
+                "data": {
+                  "structured": [
+                    {
+                      "lang": "Aonsoku",
+                      "synced": true,
+                      "line": []
+                    }
+                  ],
+                  "text": null
+                }
+              },
+              {
+                "result": {
+                  "_tag": "synced",
+                  "lines": [],
+                  "hasRoman": true
+                },
+                "offsetMs": 4294967297,
+                "data": {
+                  "structured": [
+                    {
+                      "lang": "Aonsoku",
+                      "synced": true,
+                      "line": [
+                        {
+                          "start": null,
+                          "value": "Aonsoku"
+                        }
+                      ]
+                    }
+                  ],
+                  "text": null
+                }
+              },
+              {
+                "result": {
+                  "_tag": "synced",
+                  "lines": [],
+                  "hasRoman": true
+                },
+                "offsetMs": 4294967297,
+                "data": {
+                  "structured": [
+                    {
+                      "lang": "Aonsoku",
+                      "synced": true,
+                      "line": [
+                        {
+                          "start": 4294967297,
+                          "value": "Aonsoku"
+                        }
+                      ]
+                    }
+                  ],
+                  "text": null
+                }
+              },
+              {
+                "result": {
+                  "_tag": "synced",
+                  "lines": [],
+                  "hasRoman": true
+                },
+                "offsetMs": 4294967297,
+                "data": {
+                  "structured": [
+                    {
+                      "lang": "Aonsoku",
+                      "synced": false,
+                      "line": []
+                    }
+                  ],
+                  "text": null
+                }
+              },
+              {
+                "result": {
+                  "_tag": "synced",
+                  "lines": [],
+                  "hasRoman": true
+                },
+                "offsetMs": 4294967297,
+                "data": {
+                  "structured": [],
+                  "text": {
+                    "value": "Aonsoku",
+                    "romaji": null
+                  }
+                }
+              },
+              {
+                "result": {
+                  "_tag": "synced",
+                  "lines": [],
+                  "hasRoman": true
+                },
+                "offsetMs": 4294967297,
+                "data": {
+                  "structured": [],
+                  "text": {
+                    "value": "Aonsoku",
+                    "romaji": "Aonsoku"
+                  }
+                }
               },
               {
                 "result": {

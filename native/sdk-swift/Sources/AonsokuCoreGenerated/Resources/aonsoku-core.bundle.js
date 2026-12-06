@@ -47304,7 +47304,7 @@ var MAX_CHOICES = 50;
 var negativeTtlMs = 3e5;
 var negativeCapacity = 128;
 var timeoutMs = 1e4;
-var lrcLibUrl = "https://lrclib.net/api/get";
+var defaultLrcLibUrl = "https://lrclib.net/api/get";
 var SubsonicLyricsParams = Schema_exports.Struct({
   baseUrl: Schema_exports.String,
   // Authentication and signing belong to the caller's Subsonic session.
@@ -47503,7 +47503,7 @@ function makeLyricsService() {
         ] : [];
       });
     }
-    function fetchText(source, song3, settings, subsonic, artist2, selectedKey) {
+    function fetchText(source, song3, settings, subsonic, artist2, selectedKey, lrcLibUrl) {
       switch (source) {
         case "subsonic":
           return fetchSubsonic(subsonic, "getLyrics", {
@@ -47541,11 +47541,12 @@ function makeLyricsService() {
           );
       }
     }
-    function lookup3(key5, cached3, request4, save, found, empty17) {
+    function lookup3(key5, cached3, request4, save, found, empty17, cacheOnly) {
       return Effect_exports.gen(function* () {
         const currentMisses = misses;
         const local = yield* cached3.pipe(Effect_exports.orElseSucceed(() => empty17));
         if (found(local)) return local;
+        if (cacheOnly) return empty17;
         const now2 = yield* Clock_exports.currentTimeMillis;
         const expiresAt = currentMisses.get(key5);
         if (expiresAt !== void 0 && now2 < expiresAt) return empty17;
@@ -47565,20 +47566,32 @@ function makeLyricsService() {
         return empty17;
       });
     }
-    function load({ song: song3, settings, subsonic }) {
+    function load({
+      song: song3,
+      settings,
+      subsonic,
+      includeData = false,
+      cacheOnly = false,
+      lrcLibUrl = defaultLrcLibUrl
+    }) {
       return Effect_exports.gen(function* () {
         const key5 = songKey(song3);
         const choice = yield* storage3.getChoice({ songKey: key5 });
         const offsetMs = choice?.offsetMs ?? 0;
-        const none3 = { _tag: "none" };
-        if (choice?.disabled) return { result: none3, offsetMs };
-        const songId = { songId: song3.id };
-        const accountScope = subsonic ? [subsonicServerKey(subsonic.baseUrl), subsonic.query.u ?? null] : null;
-        const resolve4 = (structured2, text4) => LyricsParser.resolve(
-          { structured: structured2, text: text4 },
+        const resolve4 = (data) => LyricsParser.resolve(
+          data,
           settings.showTranslation,
           durationMillis(song3)
         );
+        const response = (data) => ({
+          result: resolve4(data),
+          offsetMs,
+          ...includeData && { data }
+        });
+        const empty17 = { structured: [], text: null };
+        if (choice?.disabled) return response(empty17);
+        const songId = { songId: song3.id };
+        const accountScope = subsonic ? [subsonicServerKey(subsonic.baseUrl), subsonic.query.u ?? null] : null;
         const structured = yield* lookup3(
           JSON.stringify(["structured", accountScope, song3.id]),
           storage3.getStructured(songId),
@@ -47588,27 +47601,30 @@ function makeLyricsService() {
             )
           ),
           (tracks) => storage3.saveStructured({ ...songId, tracks }),
-          (tracks) => resolve4(tracks, null)._tag !== "none",
-          []
+          (tracks) => resolve4({ structured: tracks, text: null })._tag !== "none",
+          [],
+          cacheOnly
         );
-        if (structured.length)
-          return { result: resolve4(structured, null), offsetMs };
+        if (structured.length) return response({ structured, text: null });
         for (const source of new Set(settings.sourcePriority)) {
           if (source === "lrclib" && !settings.lrcLibEnabled) continue;
           const selectedKey = source === "custom" ? choice?.customKey : null;
           if (selectedKey && choice?.customBody) {
-            const result5 = resolve4([], choice.customBody);
-            if (result5._tag !== "none") return { result: result5, offsetMs };
+            const loaded2 = response({
+              structured: [],
+              text: choice.customBody
+            });
+            if (loaded2.result._tag !== "none") return loaded2;
           }
           const artist2 = source === "lrclib" && settings.serverType?.toLowerCase() === "lms" ? song3.artist.split(",", 1)[0].trim() : song3.artist;
-          const customUrl = source === "custom" ? settings.customServerUrl.trim() : "";
-          if (source === "custom" && !customUrl) continue;
+          const sourceUrl = source === "custom" ? settings.customServerUrl.trim() : source === "lrclib" && lrcLibUrl !== defaultLrcLibUrl ? lrcLibUrl : "";
+          if (source === "custom" && !sourceUrl) continue;
           const cacheKey = JSON.stringify([
             source,
             song3.id,
             artist2,
             formatDuration(song3),
-            customUrl
+            sourceUrl
           ]);
           const cacheEntry = { songKey: key5, cacheKey };
           const persist = source !== "custom" || !selectedKey && !settings.customServerAuth;
@@ -47622,15 +47638,24 @@ function makeLyricsService() {
           const text4 = yield* lookup3(
             missKey,
             persist ? storage3.getCachedText(cacheEntry) : Effect_exports.succeed(null),
-            fetchText(source, song3, settings, subsonic, artist2, selectedKey),
+            fetchText(
+              source,
+              song3,
+              settings,
+              subsonic,
+              artist2,
+              selectedKey,
+              lrcLibUrl
+            ),
             (text5) => persist && text5 ? storage3.saveCachedText({ ...cacheEntry, text: text5 }) : Effect_exports.void,
-            (text5) => resolve4([], text5)._tag !== "none",
-            null
+            (text5) => resolve4({ structured: [], text: text5 })._tag !== "none",
+            null,
+            cacheOnly
           );
-          const result4 = resolve4([], text4);
-          if (result4._tag !== "none") return { result: result4, offsetMs };
+          const loaded = response({ structured: [], text: text4 });
+          if (loaded.result._tag !== "none") return loaded;
         }
-        return { result: none3, offsetMs };
+        return response(empty17);
       });
     }
     return {
@@ -47673,11 +47698,15 @@ var LyricsRpcs = RpcGroup_exports.make(
     payload: {
       song: LyricsSongQuery,
       settings: LyricsSettingsInput,
-      subsonic: Schema_exports.optional(Schema_exports.NullOr(SubsonicLyricsParams))
+      subsonic: Schema_exports.optional(Schema_exports.NullOr(SubsonicLyricsParams)),
+      includeData: Schema_exports.optional(Schema_exports.Boolean),
+      cacheOnly: Schema_exports.optional(Schema_exports.Boolean),
+      lrcLibUrl: Schema_exports.optional(Schema_exports.String)
     },
     success: Schema_exports.Struct({
       result: LyricsResult,
-      offsetMs: Schema_exports.Int
+      offsetMs: Schema_exports.Int,
+      data: Schema_exports.optional(LyricsData)
     }),
     error: LyricsError
   }),

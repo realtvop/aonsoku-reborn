@@ -37,16 +37,30 @@ class LyricsStore(private val choices: File, private val cache: File) {
     }
 
     /** An earlier answer for [song]; [variant] names the settings it was found with. */
-    suspend fun cached(song: LyricsSong, variant: String): LyricsText? = withContext(Dispatchers.IO) {
+    suspend fun cached(song: LyricsSong, variant: String): LyricsText? = readCache(cacheFile(song, variant))
+
+    suspend fun cache(song: LyricsSong, variant: String, text: LyricsText) =
+        writeCache(cacheFile(song, variant), text)
+
+    internal suspend fun cachedText(songKey: String, cacheKey: String): LyricsText? =
+        readCache(coreCacheFile(songKey, cacheKey))
+
+    internal suspend fun saveCachedText(songKey: String, cacheKey: String, text: LyricsText) =
+        writeCache(coreCacheFile(songKey, cacheKey), text)
+
+    internal suspend fun clearCachedText(songKey: String) {
+        withContext(Dispatchers.IO) { coreCacheDirectory(songKey).deleteRecursively() }
+    }
+
+    private suspend fun readCache(file: File): LyricsText? = withContext(Dispatchers.IO) {
         runCatching {
-            SubsonicApi.json.decodeFromString(LyricsText.serializer(), cacheFile(song, variant).readText())
+            SubsonicApi.json.decodeFromString(LyricsText.serializer(), file.readText())
         }.getOrNull()?.takeIf { it.value.isNotBlank() }
     }
 
-    suspend fun cache(song: LyricsSong, variant: String, text: LyricsText) {
+    private suspend fun writeCache(file: File, text: LyricsText) {
         withContext(Dispatchers.IO) {
             runCatching {
-                val file = cacheFile(song, variant)
                 file.parentFile?.mkdirs()
                 file.writeText(SubsonicApi.json.encodeToString(LyricsText.serializer(), text))
             }
@@ -74,6 +88,11 @@ class LyricsStore(private val choices: File, private val cache: File) {
 
     private fun cacheFile(song: LyricsSong, variant: String): File =
         File(cacheDirectory(song), "${digest(variant)}.json")
+
+    private fun coreCacheDirectory(songKey: String) = File(cache, digest(songKey))
+
+    private fun coreCacheFile(songKey: String, cacheKey: String) =
+        File(coreCacheDirectory(songKey), "${digest(cacheKey)}.json")
 
     /** Keys hold paths and titles, so files are named by a digest of them. */
     private fun digest(value: String): String = MessageDigest.getInstance("SHA-256")

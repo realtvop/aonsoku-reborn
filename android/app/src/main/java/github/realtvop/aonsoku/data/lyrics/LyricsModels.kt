@@ -28,6 +28,7 @@ data class StructuredLyrics(
     val lang: String = "",
     val synced: Boolean = false,
     val line: List<StructuredLine> = emptyList(),
+    val offset: Long = 0,
 )
 
 @Serializable

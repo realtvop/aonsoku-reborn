@@ -3,6 +3,7 @@ import { HostHttp, type HostHttpResponse, HostLyricsStorage } from "./host.ts";
 import {
   type CustomLyricsCandidate,
   type LyricsChoice,
+  type LyricsData,
   LyricsError,
   type LyricsSettingsInput,
   type LyricsSongQuery,
@@ -17,7 +18,7 @@ export const MAX_CHOICES = 50;
 const negativeTtlMs = 300_000;
 const negativeCapacity = 128;
 const timeoutMs = 10_000;
-const lrcLibUrl = "https://lrclib.net/api/get";
+const defaultLrcLibUrl = "https://lrclib.net/api/get";
 
 export const SubsonicLyricsParams = Schema.Struct({
   baseUrl: Schema.String,
@@ -30,6 +31,9 @@ type LoadOptions = {
   readonly song: LyricsSongQuery;
   readonly settings: LyricsSettingsInput;
   readonly subsonic?: SubsonicLyricsParams | null;
+  readonly includeData?: boolean;
+  readonly cacheOnly?: boolean;
+  readonly lrcLibUrl?: string;
 };
 
 type CustomSearch = {
@@ -299,6 +303,7 @@ function makeLyricsService() {
       subsonic: LoadOptions["subsonic"],
       artist: string,
       selectedKey: string | null | undefined,
+      lrcLibUrl: string,
     ) {
       switch (source) {
         case "subsonic":
@@ -352,11 +357,13 @@ function makeLyricsService() {
       save: (value: A) => Effect.Effect<void, LyricsError>,
       found: (value: A) => boolean,
       empty: A,
+      cacheOnly: boolean,
     ) {
       return Effect.gen(function* () {
         const currentMisses = misses;
         const local = yield* cached.pipe(Effect.orElseSucceed(() => empty));
         if (found(local)) return local;
+        if (cacheOnly) return empty;
 
         const now = yield* Clock.currentTimeMillis;
         const expiresAt = currentMisses.get(key);
@@ -379,27 +386,36 @@ function makeLyricsService() {
       });
     }
 
-    function load({ song, settings, subsonic }: LoadOptions) {
+    function load({
+      song,
+      settings,
+      subsonic,
+      includeData = false,
+      cacheOnly = false,
+      lrcLibUrl = defaultLrcLibUrl,
+    }: LoadOptions) {
       return Effect.gen(function* () {
         const key = songKey(song);
         const choice = yield* storage.getChoice({ songKey: key });
         const offsetMs = choice?.offsetMs ?? 0;
-        const none = { _tag: "none" } as const;
-        if (choice?.disabled) return { result: none, offsetMs };
+        const resolve = (data: LyricsData) =>
+          LyricsParser.resolve(
+            data,
+            settings.showTranslation,
+            durationMillis(song),
+          );
+        const response = (data: LyricsData) => ({
+          result: resolve(data),
+          offsetMs,
+          ...(includeData && { data }),
+        });
+        const empty = { structured: [], text: null };
+        if (choice?.disabled) return response(empty);
 
         const songId = { songId: song.id };
         const accountScope = subsonic
           ? [subsonicServerKey(subsonic.baseUrl), subsonic.query.u ?? null]
           : null;
-        const resolve = (
-          structured: readonly StructuredLyricsTrack[],
-          text: LyricsText | null,
-        ) =>
-          LyricsParser.resolve(
-            { structured, text },
-            settings.showTranslation,
-            durationMillis(song),
-          );
         const structured = yield* lookup(
           JSON.stringify(["structured", accountScope, song.id]),
           storage.getStructured(songId),
@@ -409,33 +425,41 @@ function makeLyricsService() {
             ),
           ),
           (tracks) => storage.saveStructured({ ...songId, tracks }),
-          (tracks) => resolve(tracks, null)._tag !== "none",
+          (tracks) =>
+            resolve({ structured: tracks, text: null })._tag !== "none",
           [],
+          cacheOnly,
         );
-        if (structured.length)
-          return { result: resolve(structured, null), offsetMs };
+        if (structured.length) return response({ structured, text: null });
 
         for (const source of new Set(settings.sourcePriority)) {
           if (source === "lrclib" && !settings.lrcLibEnabled) continue;
           const selectedKey = source === "custom" ? choice?.customKey : null;
           if (selectedKey && choice?.customBody) {
-            const result = resolve([], choice.customBody);
-            if (result._tag !== "none") return { result, offsetMs };
+            const loaded = response({
+              structured: [],
+              text: choice.customBody,
+            });
+            if (loaded.result._tag !== "none") return loaded;
           }
           const artist =
             source === "lrclib" && settings.serverType?.toLowerCase() === "lms"
               ? song.artist.split(",", 1)[0].trim()
               : song.artist;
-          const customUrl =
-            source === "custom" ? settings.customServerUrl.trim() : "";
-          if (source === "custom" && !customUrl) continue;
+          const sourceUrl =
+            source === "custom"
+              ? settings.customServerUrl.trim()
+              : source === "lrclib" && lrcLibUrl !== defaultLrcLibUrl
+                ? lrcLibUrl
+                : "";
+          if (source === "custom" && !sourceUrl) continue;
 
           const cacheKey = JSON.stringify([
             source,
             song.id,
             artist,
             formatDuration(song),
-            customUrl,
+            sourceUrl,
           ]);
           const cacheEntry = { songKey: key, cacheKey };
           // Selected lyrics live in the choice itself. Authenticated responses
@@ -452,18 +476,27 @@ function makeLyricsService() {
           const text = yield* lookup(
             missKey,
             persist ? storage.getCachedText(cacheEntry) : Effect.succeed(null),
-            fetchText(source, song, settings, subsonic, artist, selectedKey),
+            fetchText(
+              source,
+              song,
+              settings,
+              subsonic,
+              artist,
+              selectedKey,
+              lrcLibUrl,
+            ),
             (text) =>
               persist && text
                 ? storage.saveCachedText({ ...cacheEntry, text })
                 : Effect.void,
-            (text) => resolve([], text)._tag !== "none",
+            (text) => resolve({ structured: [], text })._tag !== "none",
             null,
+            cacheOnly,
           );
-          const result = resolve([], text);
-          if (result._tag !== "none") return { result, offsetMs };
+          const loaded = response({ structured: [], text });
+          if (loaded.result._tag !== "none") return loaded;
         }
-        return { result: none, offsetMs };
+        return response(empty);
       });
     }
 

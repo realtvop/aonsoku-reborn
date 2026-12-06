@@ -15,8 +15,11 @@ import coil3.imageDecoderEnabled
 import coil3.request.crossfade
 import github.realtvop.aonsoku.AppGraph
 import github.realtvop.aonsoku.data.image.artworkImageLoader
+import github.realtvop.aonsoku.plugins.AppServices
 import github.realtvop.aonsoku.plugins.audio.PlaybackService
 import github.realtvop.aonsoku.session.LoginResult
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import org.junit.rules.TestWatcher
@@ -50,8 +53,8 @@ class SmokeWorld : TestWatcher() {
     @OptIn(DelicateCoilApi::class)
     override fun starting(description: Description) {
         System.setProperty("java.awt.headless", "true")
-        FakeAndroidKeyStore.install()
         resetSingletons()
+        FakeAndroidKeyStore.install()
         server.start()
         coordination.start()
 
@@ -93,10 +96,13 @@ class SmokeWorld : TestWatcher() {
         runCatching { playback?.destroy() }
         runCatching { graph.coordination.end() }
         runCatching { graph.scope.cancel() }
-        server.shutdown()
-        coordination.shutdown()
-        SingletonImageLoader.reset()
-        resetSingletons()
+        try {
+            resetSingletons()
+        } finally {
+            server.shutdown()
+            coordination.shutdown()
+            SingletonImageLoader.reset()
+        }
     }
 
     /**
@@ -152,6 +158,16 @@ class SmokeWorld : TestWatcher() {
     }
 
     private fun resetSingletons() {
+        AppServices.current()?.let { services ->
+            val scope = CoroutineScope(Dispatchers.Main.immediate)
+            try {
+                val shutdown = scope.async { services.shutdownCoreBridge() }
+                waitUntil("the core bridge to shut down") { shutdown.isCompleted }
+                shutdown.getCompleted()
+            } finally {
+                scope.cancel()
+            }
+        }
         SINGLETONS.forEach { (className, fieldName) ->
             val field = Class.forName(className).getDeclaredField(fieldName).apply {
                 isAccessible = true
