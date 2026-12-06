@@ -18,6 +18,7 @@
 		4FDADDE5756817DD9942AA00 /* CoreDeviceTestHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A998E236C53FBF6B6B3D42F /* CoreDeviceTestHost.swift */; };
 		644F8EFFECAAF3F3FD23B7B4 /* DeviceFixtures in Resources */ = {isa = PBXBuildFile; fileRef = B634C5AF345F2E75D9527F3C /* DeviceFixtures */; };
 		6B2E97C6A8F10BD19E8DCB38 /* core-contract-vectors.json in Resources */ = {isa = PBXBuildFile; fileRef = D2BAAFEC47D7AC67BD8D22B6 /* core-contract-vectors.json */; };
+		7B6F2C3D4E5F60718293A4B5 /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5E1B2C3D4E5F60718293A4 /* TestSupport.swift */; };
 		798B273AE567000A52BA3D8E /* DuplexTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1230167462633A56883583C /* DuplexTests.swift */; };
 		9672DFD5BF335ACBAA479CC0 /* EffectRpcSDK in Frameworks */ = {isa = PBXBuildFile; productRef = 9D5AADDF6A9039A3D04A6EEA /* EffectRpcSDK */; };
 		A0C928C36898F93E78B12B7A /* CoreModels.generated.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC37DBA5FE5ADD012074034C /* CoreModels.generated.swift */; };
@@ -52,6 +53,7 @@
 		3A9CAE545DC923430AEE1429 /* CoreBridgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreBridgeTests.swift; sourceTree = "<group>"; };
 		59D051BCE2077AC953D852A3 /* EffectRpcSDKTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = EffectRpcSDKTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		6A998E236C53FBF6B6B3D42F /* CoreDeviceTestHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDeviceTestHost.swift; sourceTree = "<group>"; };
+		7A5E1B2C3D4E5F60718293A4 /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestSupport.swift; sourceTree = "<group>"; };
 		76D78081DF7C05558EEE1868 /* DeviceFixtures */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DeviceFixtures; path = "../.build/ios-device-tests/sdk/DeviceFixtures"; sourceTree = SOURCE_ROOT; };
 		8A886FE6C76951451C862FC6 /* Phase1CoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase1CoreTests.swift; sourceTree = "<group>"; };
 		93B6558BCF22D53468F6E926 /* sdk-swift */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "sdk-swift"; path = "../native/sdk-swift"; sourceTree = SOURCE_ROOT; };
@@ -198,6 +200,7 @@
 			isa = PBXGroup;
 			children = (
 				3A9CAE545DC923430AEE1429 /* CoreBridgeTests.swift */,
+				7A5E1B2C3D4E5F60718293A4 /* TestSupport.swift */,
 				B634C5AF345F2E75D9527F3C /* DeviceFixtures */,
 				987FDA1D8CA1FEF99247AB2E /* PlatformBoundaryTests.swift */,
 			);
@@ -382,6 +385,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				48FFA256C0FF91CE30B0B997 /* CoreBridgeTests.swift in Sources */,
+				7B6F2C3D4E5F60718293A4B5 /* TestSupport.swift in Sources */,
 				2EAA98A758FA0418C833ABDC /* PlatformBoundaryTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
