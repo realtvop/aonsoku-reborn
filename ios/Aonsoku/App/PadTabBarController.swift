@@ -94,6 +94,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
         private var pendingCurrentPageRestoreTask: Task<Void, Never>?
         private var isForcingCurrentPageRestore = false
         private var isSynchronizing = false
+        /// What SwiftUI last gave while a switch was under way, applied once
+        /// the switch is done.
+        private var deferredConfiguration: PadTabBarController?
         /// A pop the stack made itself, as with its Back button, which the
         /// router learns of only once it is done: where the stack went back to.
         private var stackPop: StackPop?
@@ -127,6 +130,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
             let tab: AppTab
             /// The pages left above the stack's root.
             let depth: Int
+            /// The stack's pages until UIKit applies the pop, which it can
+            /// leave until its current transaction commits.
+            var pendingCount: Int? = nil
         }
 
         private var t: Localizer { configuration.app.localizer }
@@ -160,6 +166,13 @@ struct PadTabBarController: UIViewControllerRepresentable {
 
         func update(_ controller: UITabBarController, from configuration: PadTabBarController) {
             self.controller = controller
+            guard !isSynchronizing else {
+                // UIKit laid SwiftUI out in the middle of a switch, as the pop
+                // the Back button starts can: update once the switch is done.
+                deferUpdate(controller, from: configuration)
+                return
+            }
+            deferredConfiguration = nil
             let languageChanged = self.configuration.language != configuration.language
             let previousPlaylists = self.configuration.playlists
             if configuration.libraryLayout != self.configuration.libraryLayout {
@@ -215,6 +228,19 @@ struct PadTabBarController: UIViewControllerRepresentable {
             Task { @MainActor [weak self, weak controller] in
                 guard let self, let controller else { return }
                 self.updateLibraryToolbar(in: controller)
+            }
+        }
+
+        /// Keeps the newest configuration for after the switch under way, which
+        /// a nested update would undo halfway, as it did the Back button's.
+        private func deferUpdate(_ controller: UITabBarController, from configuration: PadTabBarController) {
+            let isScheduled = deferredConfiguration != nil
+            deferredConfiguration = configuration
+            guard !isScheduled else { return }
+            Task { @MainActor [weak self, weak controller] in
+                guard let self, let controller, let configuration = self.deferredConfiguration else { return }
+                self.deferredConfiguration = nil
+                self.update(controller, from: configuration)
             }
         }
 
@@ -616,7 +642,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
             let path = router.path(for: pop.tab)
             guard pop.tab == selection, pop.depth < path.count, let nav = pop.navigation,
                   nav === navigationController(in: hosts[pop.tab]?.content),
-                  nav.viewControllers.count == pop.depth + 1
+                  // Popped, or about to: UIKit lays SwiftUI out as it applies the pop.
+                  nav.viewControllers.count == pop.depth + 1 || nav.viewControllers.count == pop.pendingCount
             else {
                 stackPop = nil
                 return configuration.currentPageTitle
@@ -756,7 +783,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             else { return }
             let path = router.path(for: tab)
             let depth = min(max(index, 0), path.count)
-            stackPop = StackPop(navigation: nav, tab: tab, depth: depth)
+            stackPop = StackPop(navigation: nav, tab: tab, depth: depth, pendingCount: nav.viewControllers.count)
             isSynchronizing = true
             isForcingCurrentPageRestore = true
             defer {
@@ -769,17 +796,22 @@ struct PadTabBarController: UIViewControllerRepresentable {
         func navigationControllerDidStartPop(_ nav: UINavigationController) {
             guard let controller else { return }
             if let pop = stackPop, pop.navigation === nav {
-                if nav.viewControllers.count != pop.depth + 1 {
-                    // The stack stayed where it was after all.
+                if nav.viewControllers.count == pop.depth + 1 {
+                    stackPop?.pendingCount = nil
+                    if let coordinator = nav.transitionCoordinator {
+                        // A pop that is cancelled shows where the stack stays.
+                        coordinator.animate(alongsideTransition: nil) { [weak self, weak nav, weak controller] context in
+                            guard context.isCancelled, let self, let controller else { return }
+                            if stackPop?.navigation === nav { stackPop = nil }
+                            scheduleSynchronize(in: controller)
+                        }
+                    }
+                } else if nav.viewControllers.count == pop.pendingCount {
+                    confirmPendingPop(in: nav, controller: controller)
+                } else {
+                    // The stack went elsewhere after all.
                     stackPop = nil
                     scheduleSynchronize(in: controller)
-                } else if let coordinator = nav.transitionCoordinator {
-                    // A pop that is cancelled shows where the stack stays.
-                    coordinator.animate(alongsideTransition: nil) { [weak self, weak nav, weak controller] context in
-                        guard context.isCancelled, let self, let controller else { return }
-                        if stackPop?.navigation === nav { stackPop = nil }
-                        scheduleSynchronize(in: controller)
-                    }
                 }
             }
             // The Library toolbar moves along with the pop, following a swipe back.
@@ -795,6 +827,30 @@ struct PadTabBarController: UIViewControllerRepresentable {
             coordinator.notifyWhenInteractionChanges { [weak self, weak nav, weak controller] context in
                 guard !context.isCancelled, let self, let nav, let controller else { return }
                 swipeBackWillFinish(in: nav, at: depth, controller: controller)
+            }
+        }
+
+        /// UIKit can apply a pop only once its current transaction commits. The
+        /// title tab keeps the page the stack goes back to meanwhile, and shows
+        /// the stack's page again if it never pops.
+        private func confirmPendingPop(in nav: UINavigationController, controller: UITabBarController) {
+            Task { @MainActor [weak self, weak nav, weak controller] in
+                for _ in 0..<20 {
+                    try? await Task.sleep(for: .milliseconds(16))
+                    guard let self, let nav, let pop = self.stackPop, pop.navigation === nav,
+                          let pendingCount = pop.pendingCount
+                    else { return }
+                    if nav.viewControllers.count == pop.depth + 1 {
+                        self.stackPop?.pendingCount = nil
+                        return
+                    }
+                    if nav.viewControllers.count != pendingCount { break }
+                }
+                guard let self, let controller, let pop = self.stackPop, pop.navigation === nav,
+                      pop.pendingCount != nil
+                else { return }
+                self.stackPop = nil
+                self.scheduleSynchronize(in: controller)
             }
         }
 
@@ -817,39 +873,45 @@ struct PadTabBarController: UIViewControllerRepresentable {
         /// Whether a gesture drives the pop, as the swipe back or the zoom back
         /// into the artwork does, rather than the Back button, a key or
         /// VoiceOver. Moving the stack would cancel the gesture's touches.
-        /// The views around the page follow the touch that taps the Back
-        /// button too (the button's glass, SwiftUI's host and the window), so
-        /// only a gesture that moves something counts there, and the bar not
-        /// at all: the top bar goes back as soon as the button is tapped.
+        /// Any gesture in the page that goes counts. Elsewhere only a gesture
+        /// that moves something, a pan or a pinch as the zoom back has, does:
+        /// the views around the page follow the touch that taps the Back button
+        /// too (the button's glass, its menu, SwiftUI's host and the window),
+        /// and the bar never counts. The top bar goes back as soon as the
+        /// button is tapped.
         private func gestureMovesPage(in nav: UINavigationController) -> Bool {
             func isActive(_ recognizer: UIGestureRecognizer) -> Bool {
                 recognizer.state == .began || recognizer.state == .changed
             }
-            /// A gesture in the pages themselves, wherever it comes from.
+            /// A gesture in the page itself, which the Back button's touch never reaches.
             func movesPage(_ recognizer: UIGestureRecognizer) -> Bool {
                 !(recognizer is UIHoverGestureRecognizer) && isActive(recognizer)
             }
-            /// A gesture around the pages, which sees every touch.
+            /// A gesture around the page, which can see the Back button's touch.
             func carriesPage(_ recognizer: UIGestureRecognizer) -> Bool {
                 (recognizer is UIPanGestureRecognizer || recognizer is UIPinchGestureRecognizer
                     || recognizer is UIRotationGestureRecognizer) && isActive(recognizer)
             }
-            func hasActive(_ view: UIView) -> Bool {
-                // The bar holds the Back button, not the page.
-                guard !(view is UINavigationBar) else { return false }
-                return view.gestureRecognizers?.contains(where: movesPage) == true
-                    || view.subviews.contains(where: hasActive)
-            }
             let popGestures = [nav.interactivePopGestureRecognizer, nav.interactiveContentPopGestureRecognizer]
             if popGestures.contains(where: { $0.map(isActive) == true }) { return true }
             guard let view = nav.viewIfLoaded else { return false }
-            // The stack's own view holds both the bar and the pages.
+            // Before the pop, the page on top is the one that goes.
+            let page = nav.topViewController?.viewIfLoaded
+            func inPage(_ view: UIView) -> Bool {
+                view.gestureRecognizers?.contains(where: movesPage) == true || view.subviews.contains(where: inPage)
+            }
+            if let page, inPage(page) { return true }
+            func besidePage(_ view: UIView) -> Bool {
+                guard view !== page, !(view is UINavigationBar) else { return false }
+                return view.gestureRecognizers?.contains(where: carriesPage) == true
+                    || view.subviews.contains(where: besidePage)
+            }
             var around: UIView? = view
             while let current = around {
                 if current.gestureRecognizers?.contains(where: carriesPage) == true { return true }
                 around = current.superview
             }
-            return view.subviews.contains(where: hasActive)
+            return view.subviews.contains(where: besidePage)
         }
 
         private func publishSidebarStateAfterUpdate(in controller: UITabBarController) {
