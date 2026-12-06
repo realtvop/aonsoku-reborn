@@ -295,7 +295,10 @@ Callers can inject a player backend. RPC cancellation releases the event and
 command subscriptions. The Apple stores subscribe after account admission. The AudioService-backed
 executor shares the native session, item factory, Tailscale routing and
 Now Playing artwork pipeline. Core and native radio publish through one
-system media command coordinator. Apple CarPlay uses the same song queue.
+system media command coordinator. Apple switches out of native radio before
+starting core songs, including remote commands and handoffs. During remote
+control the controlled device owns Now Playing and its transport commands.
+Apple CarPlay uses the same song queue.
 Compose continues to use native playback and downloads.
 The playback contract carries a load generation on player requests and item
 events. A preload request with a null source clears the prepared item. Player
@@ -321,11 +324,16 @@ An account switch with erase also deletes the previous owner's offline files
 and rows. The Apple DownloadsStore uses Offline state, including cache
 summaries and byte-derived progress. Native cover art, collection markers
 and imported desktop audio remain available through the Apple cache.
+Apple smart downloads resolve starred playlist membership through the core
+library and defer eviction when membership is incomplete.
 
 The Phase 3 playback domain in `packages/core/src/playback` shares QueueService
 with the Queue RPCs. Playback resolves cached audio through OfflineService and
 otherwise supplies a signed stream URL to the host player. It also supplies the
-deterministic next source for preload. The account scope owns the audio event,
+deterministic next source for preload. A remote source that starts playing
+queues a metered-policy-aware LRU fill in the same account. The Apple executor
+can use an existing native file and retries the signed stream if that file
+fails. The account scope owns the audio event,
 system media, and lifecycle subscriptions, plus sleep timers and scrobble
 submission. Playback applies ReplayGain and volume to host gain, publishes
 native clock anchors, and checkpoints position periodically and on
@@ -405,6 +413,8 @@ the admitted account. A saved native registration is imported for the same
 recorded account during startup. It acknowledges commands after
 playback executes and prepares or relinquishes playback before confirming a
 handoff. Platform playback adapters restore the previous snapshot on failure.
+Device management and WebSocket ticket requests serialize token rotation and
+retry once after an HTTP 401.
 
 ### Multi-Target Build
 
@@ -1986,7 +1996,17 @@ suggestions, including the idle Now Playing controls.
 
 ### Native iOS CarPlay
 
-CarPlaySceneDelegate registers the system CarPlay scene. AonsokuKit/CarPlay owns native GRDB browsing and templates; AudioService remains the single playback owner. Queue rows carry occurrence indices and revisions, selections have a 15-second deadline, and cancellation releases row completion immediately. Remote projection disables transport. Default signing uses CarPlay.entitlements; builds without the capability can set `AONSOKU_ENTITLEMENTS=Aonsoku/Resources/App.entitlements`. Run `bash scripts/test-ios-native.sh` for library, playback and template tests.
+CarPlaySceneDelegate registers the system CarPlay scene. AonsokuKit/CarPlay
+uses the admitted account's Library and Offline queries for browsing and
+selection, with legacy GRDB reads for existing native downloads and unmigrated
+library data. AudioService and PlayerStore route selections to the shared
+playback queue. Queue rows carry occurrence indices and revisions. Selections
+have a 15-second deadline, and cancellation releases row completion
+immediately. Remote projection disables transport. Default signing uses
+CarPlay.entitlements. Builds without the capability can set
+`AONSOKU_ENTITLEMENTS=Aonsoku/Resources/App.entitlements`. The macOS
+`CarPlayLibraryTests` cover library queries, and `scripts/test-ios-native.sh`
+also runs the native playback and template tests.
 
 The default `UIApplicationSceneManifest` enables multiple scenes for the
 iPhone UI and CarPlay. The iPad-specific `UIApplicationSceneManifest~ipad`

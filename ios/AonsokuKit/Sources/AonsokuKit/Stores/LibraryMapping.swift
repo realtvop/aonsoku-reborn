@@ -207,6 +207,7 @@ extension AonsokuCoreGenerated.LibraryAlbum {
 
 extension SubsonicAlbum {
     var mediaValue: Album {
+        // TODO: Carry OpenSubsonic artist credits, multiple genres, disc titles and explicit status through the album contract.
         Album(
             id: id,
             name: rpcName,

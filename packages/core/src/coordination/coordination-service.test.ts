@@ -95,6 +95,7 @@ function waitFor(check: () => boolean) {
 function mockHost() {
   const stored = new Map<string, string>();
   const requests: string[] = [];
+  const managementTokens: string[] = [];
   const sent: WireMessage[] = [];
   const closed: string[] = [];
   const released: string[] = [];
@@ -102,10 +103,12 @@ function mockHost() {
   const options = {
     rejectTicket: false,
     rejectRefresh: false,
+    rejectManagement: 0,
     closeBeforeWelcome: false,
   };
   let registration = 0;
   let ticket = 0;
+  let rotations = 0;
   let deviceId = "";
   let queue: Queue.Queue<HostWebSocketEvent> | undefined;
 
@@ -170,16 +173,18 @@ function mockHost() {
               expiresIn: 3600,
               historyLimit: 100,
             });
-          case "/v1/auth/token":
+          case "/v1/auth/token": {
             expect(payload.deviceId).toBe(deviceId);
             expect(Boolean(payload.refreshToken)).toBe(true);
+            const suffix = ++rotations === 1 ? "" : `-${rotations}`;
             return options.rejectRefresh
               ? response({ code: "authentication_failed" }, 401)
               : response({
-                  accessToken: "rotated-access",
-                  refreshToken: "rotated-refresh",
+                  accessToken: "rotated-access" + suffix,
+                  refreshToken: "rotated-refresh" + suffix,
                   expiresIn: 3600,
                 });
+          }
           case "/v1/auth/ws-ticket":
             expect(Boolean(request.headers.Authorization)).toBe(true);
             if (options.rejectTicket) {
@@ -187,6 +192,13 @@ function mockHost() {
               return response({}, 401);
             }
             return response({ ticket: `ticket-${++ticket}+=`, expiresIn: 60 });
+          case "/v1/devices":
+            managementTokens.push(request.headers.Authorization ?? "");
+            if (options.rejectManagement > 0) {
+              options.rejectManagement -= 1;
+              return response({}, 401);
+            }
+            return response([]);
           default:
             throw new Error("Unexpected mock HTTP route");
         }
@@ -265,6 +277,7 @@ function mockHost() {
     options,
     stored,
     requests,
+    managementTokens,
     attempts,
     sent,
     closed,
@@ -376,6 +389,30 @@ it("registers with a challenge, rotates tokens, re-registers after 401, and forg
       expect(mock.closed).toEqual(["socket-1", "socket-2", "socket-3"]);
       yield* TestClock.adjust("1 minute");
       expect(mock.attempts).toHaveLength(3);
+    }),
+  ));
+
+it("refreshes management tokens proactively and retries one 401 while the socket stays open", () =>
+  setup((mock, service) =>
+    Effect.gen(function* () {
+      yield* service.connect(config);
+      yield* waitFor(() => mock.frames("request_snapshots").length === 1);
+      yield* TestClock.adjust("1 hour");
+      yield* service.refreshDevices;
+      expect(mock.requests.slice(-2)).toEqual(["/v1/auth/token", "/v1/devices"]);
+
+      mock.options.rejectManagement = 1;
+      yield* service.refreshDevices;
+      expect(mock.requests.slice(-3)).toEqual(["/v1/devices", "/v1/auth/token", "/v1/devices"]);
+      expect(mock.managementTokens).toEqual([
+        "Bearer rotated-access", "Bearer rotated-access", "Bearer rotated-access-2",
+      ]);
+
+      mock.options.rejectManagement = 2;
+      expect(yield* Effect.flip(service.refreshDevices)).toMatchObject({ code: "authentication_failed" });
+      expect(mock.requests.slice(-3)).toEqual(["/v1/devices", "/v1/auth/token", "/v1/devices"]);
+      expect(mock.attempts).toHaveLength(1);
+      expect((yield* service.getState).connectionState).toBe("connected");
     }),
   ));
 

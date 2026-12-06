@@ -460,7 +460,11 @@ public final class DownloadsStore {
             let ids = favorites?.songIds ?? (try? library.starredIds().songIds) ?? []
             for id in ids { targets[id, default: []].insert("favorite") }
         }
-        if rules.enabled, rules.favoritePlaylists {
+        if rules.enabled, rules.favoritePlaylists, repository.coreLibrary != nil {
+            // Incomplete membership is insufficient to decide which files can be evicted.
+            guard let ids = try? await repository.coreStarredPlaylistSongIDs() else { return }
+            for id in ids { targets[id, default: []].insert("playlist") }
+        } else if rules.enabled, rules.favoritePlaylists {
             let playlists = (try? library.playlists(limit: Int.max).items) ?? []
             var resolutionFailed = false
             for playlist in playlists where playlist.starred != nil {
@@ -501,6 +505,7 @@ public final class DownloadsStore {
         }
         guard !Task.isCancelled, generation == lifecycleGeneration else { return }
         for entry in coreEntries where entry.priority == .smart && targets[entry.songId] == nil {
+            guard !Task.isCancelled, generation == lifecycleGeneration else { return }
             await withOffline { try await $0.evict(.init(songId: entry.songId)) }
         }
 
@@ -1069,7 +1074,7 @@ extension DownloadsStore {
     }
 
     private func applyCoreOffline(_ state: OfflineStateSnapshot) {
-        let active = state.downloads.filter { Self.isActive($0.status) }
+        let active = state.downloads.filter { $0.priority != .lru && Self.isActive($0.status) }
         let running = active.filter { $0.status == .downloading }
         let fractions = state.progress ?? [:]
         progressOrder = active.map(\.songId)
@@ -1081,13 +1086,14 @@ extension DownloadsStore {
         })
         updateActiveDownloads()
         if !running.isEmpty { didToastBatchFailure = false }
-        let previouslyActive = Set(coreEntries.filter { Self.isActive($0.status) }.map(\.songId))
+        let previouslyActive = Set(coreEntries.filter { $0.priority != .lru && Self.isActive($0.status) }.map(\.songId))
         if !didToastBatchFailure, let failed = state.downloads.first(where: {
             $0.status == .failed && previouslyActive.contains($0.songId)
         }) {
             didToastBatchFailure = true
             toasts?.show(error: OfflineEnqueueError.offlineError(kind: failed.errorKind ?? .network))
         }
+        let previousCachedKeys = Set(coreRows.keys)
         coreEntries = state.downloads
         coreRows = Dictionary(uniqueKeysWithValues: (state.cachedSongs ?? []).map { song in
             let key = Self.audioKey(song.songId)
@@ -1099,6 +1105,9 @@ extension DownloadsStore {
                 lastAccessedAt: timestamp, removedFromServer: rows[key]?.removedFromServer
             ))
         })
+        if previousCachedKeys != Set(coreRows.keys) {
+            NotificationCenter.default.post(name: .aonsokuNativeLibraryChanged, object: nil)
+        }
         updateUsage()
         if state.cachedSongs == nil {
             usage.lru.count += Int(state.cachedCount)

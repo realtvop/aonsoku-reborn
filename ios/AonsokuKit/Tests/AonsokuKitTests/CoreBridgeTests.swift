@@ -208,7 +208,7 @@ final class CoreBridgeTests: XCTestCase {
                     ? #""albumList2":{"album":[\#(album)]}"#
                     : #""albumList2":{"album":[{"id":"remote-\#(type ?? "missing")","name":"Server section"}]}"#
             case "search3.view": fields = #""searchResult3":{"song":[\#(song)]}"#
-            case "getAlbum.view": fields = #""album":{"id":"a1","name":"Orbit (server)","song":[\#(song)]}"#
+            case "getAlbum.view": fields = #""album":{"id":"a1","name":"Orbit (server)","artistId":"ar1","song":[\#(song)]}"#
             case "unstar.view", "star.view": fields = ""
             default: return try XCTUnwrap(nil, "Unexpected core endpoint: \(url.path)")
             }
@@ -235,6 +235,21 @@ final class CoreBridgeTests: XCTestCase {
         XCTAssertEqual(favorite.playlist.duration, 42)
         let detail = try await app.repository.album(id: "a1")
         XCTAssertEqual(detail.album.name, "Orbit (server)")
+        XCTAssertEqual(detail.album.artistId, "ar1")
+        let carPlayDatabase = try TemporaryDatabase()
+        let carPlay = CarPlayLibraryProvider(
+            db: carPlayDatabase.manager.dbPool,
+            credentials: {
+                ServerCredentials(serverUrl: "https://new.test", username: "bob", password: "fixture",
+                                  authType: "token", protocolVersion: "1.16.1", serverType: "navidrome", fallbackUrl: nil)
+            },
+            cacheDirectories: [], requiresCore: true
+        )
+        carPlay.useCore(repository: app.repository, offline: app.downloads.coreOffline, syncDate: fixture.services.coreLibrarySyncDate)
+        let carPlayFavorites = try await carPlay.page(.favorites)
+        XCTAssertEqual(carPlayFavorites.items.map(\.id), ["s1"])
+        let carPlayAlbum = try await carPlay.selection(.album("a1"), pageOffset: 0, index: 0, expectedId: "s1")
+        XCTAssertEqual(carPlayAlbum.map(\.id), ["s1"])
         try await app.repository.unstar(.song("s1"))
         let unstarred = try await app.repository.playlistSongs(id: Playlist.favoritesID)
         XCTAssertTrue(unstarred.isEmpty)
@@ -258,6 +273,35 @@ final class CoreBridgeTests: XCTestCase {
         XCTAssertEqual(app.sync.phase, .idle)
     }
     #endif
+
+    @MainActor
+    func testDamagedLegacyCoreDownloadFallsBackToSignedSourceAndStaysRejected() async throws {
+        let database = try TemporaryDatabase()
+        let root = database.directory
+        let songId = "legacy"
+        let badFile = root.appendingPathComponent("\(AudioCacheUtils.cacheId(for: songId)).mp3")
+        let goodFile = root.appendingPathComponent("stream.wav")
+        try Data("invalid audio".utf8).write(to: badFile)
+        try makeSilentWAVData(duration: 2).write(to: goodFile)
+        let resolver = NativeSourceResolver(cacheDirectories: [root])
+        let urls = LockedTestBox<[URL]>([])
+        let audio = AudioService(
+            databaseManager: database.manager, storage: .macOS(root: root), sourceResolver: resolver,
+            scrobbleBuffer: makeIsolatedScrobbleBuffer(), scrobbleSubmitter: makeIsolatedScrobbleSubmitter(),
+            playerItemFactory: { url in
+                urls.update { $0.append(url) }
+                return AVPlayerItem(url: url.isFileURL ? url : goodFile)
+            }
+        )
+        let player = audio.corePlayerBackend()
+        defer { player.shutdown() }
+        let signedURL = try XCTUnwrap(URL(string: "https://fixture.invalid/rest/stream.view?id=legacy&t=fixture"))
+        let source = HostAudioSource(headers: [:], mimeType: nil, songId: songId, urlOrPath: signedURL.absoluteString)
+        try await player.load(.init(autoplay: false, loadGeneration: 1, source: source, startTimeSec: 1))
+        try await player.load(.init(autoplay: false, loadGeneration: 2, source: source, startTimeSec: 0))
+        XCTAssertEqual(urls.read { $0 }, [badFile, signedURL, signedURL])
+        XCTAssertNil(resolver.cachedFile(songId: songId))
+    }
 
     @MainActor
     func testPausedAppleLoadWaitsForReadyItemAndInitialSeek() async throws {

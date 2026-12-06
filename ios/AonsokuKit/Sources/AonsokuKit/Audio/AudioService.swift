@@ -33,7 +33,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
     private var coreNowPlaying: HostNowPlayingInfo?
     private weak var coreMediaSession: (any SystemMediaSession)?
     private let volumeControl: OutputVolumeControlling
-    private let carPlayLibrary: CarPlayLibraryProvider
+    let carPlayLibrary: CarPlayLibraryProvider
     private let carPlaySelectionLock = NSLock()
     private var carPlayGeneration = 0
     private var carPlaySelectionGeneration: Int {
@@ -185,7 +185,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
         self.volumeControl = volumeControl
         self.systemMedia = systemMedia
         self.carPlayLibrary = carPlayLibrary ?? CarPlayLibraryProvider(db: databaseManager.dbPool,
-            credentials: { KeychainManager.retrieve() }, cacheDirectories: sourceResolver.cacheDirectories)
+            credentials: { KeychainManager.retrieve() }, cacheDirectories: sourceResolver.cacheDirectories,
+            requiresCore: usesCorePlayback)
         self.databaseManager = databaseManager
         self.storage = storage
         self.queueEngine = queueEngine
@@ -625,6 +626,20 @@ public final class AudioService: NSObject, @unchecked Sendable {
             self.emitPlaybackState(.stopped, force: true)
             self.audioSession.deactivate()
         }
+    }
+
+    @MainActor
+    func stopRadioForCorePlayback() {
+        guard currentSourceKind == "radio" else { return }
+        clearPlayer(deactivateSession: true)
+        cancelSleepTimer()
+        currentSource = nil
+        currentSourceURL = nil
+        currentSourceKind = nil
+        metadata = AudioMetadata()
+        loadedDuration = nil
+        systemMedia.publish(nil, state: .stopped)
+        emitPlaybackState(.stopped, force: true)
     }
 
     public func seek(to seconds: Double, completion: (() -> Void)? = nil) {
@@ -1832,10 +1847,19 @@ public final class AudioService: NSObject, @unchecked Sendable {
         }
         let request = try CoreHostFailure.request(url: source.urlOrPath, schemes: ["http", "https"], headers: [:])
         guard let url = request.url else { throw CoreHostFailure(.other) }
-        if let cached = sourceResolver.cachedFile(songId: source.songId) {
-            return makePlayerItem(url: cached, kind: "native-file")
-        }
         return makePlayerItem(url: url, kind: "stream")
+    }
+
+    @MainActor
+    func legacyCorePlayerItem(_ source: HostAudioSource) -> (url: URL, item: AVPlayerItem)? {
+        guard !source.urlOrPath.hasPrefix("/"),
+              let url = sourceResolver.cachedFile(songId: source.songId) else { return nil }
+        return (url, makePlayerItem(url: url, kind: "native-file"))
+    }
+
+    @MainActor
+    func rejectLegacyCoreFile(_ url: URL) {
+        sourceResolver.rejectCachedFile(at: url)
     }
 
     private func makePlayerItem(url: URL, kind: String?) -> AVPlayerItem {

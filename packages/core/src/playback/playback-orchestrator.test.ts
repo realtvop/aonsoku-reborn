@@ -216,7 +216,7 @@ const makeHost = (db: DatabaseSync) => Effect.gen(function* () {
     }),
     command: (command: HostSystemMediaCommand) => PubSub.publish(commands, command),
     lifecycleEvent: (event: HostLifecycleEvent) => PubSub.publish(system, event),
-    network: (online: boolean) => SubscriptionRef.set(network, { _tag: "networkChanged", online, metered: false }),
+    network: (online: boolean, metered = false) => SubscriptionRef.set(network, { _tag: "networkChanged", online, metered }),
     failScrobbles: (kind: typeof submissionFailure) => { submissionFailure = kind; },
     submissionOverrides,
     files,
@@ -340,6 +340,30 @@ it("resolves cached files first, refreshes the preload on queue edits and applie
     yield* host.audio({ _tag: "ended" });
     yield* until(() => host.loads.at(-1)?.source.songId === "second");
     expect(yield* playback.getState).toMatchObject({ sourceMode: "remoteStream" });
+  }),
+));
+
+it("queues one LRU fill for a playing remote song and defers transfer on metered networks", () => run((host) =>
+  Effect.gen(function* () {
+    const queue = yield* (yield* SessionScope).withQueue(Effect.succeed);
+    const playback = yield* PlaybackOrchestrator;
+    const offline = yield* OfflineService;
+    yield* host.network(true, true);
+    yield* queue.setContextQueue({ songs: [song("streaming"), song("preloaded")], currentIndex: 0 });
+    yield* playback.importLegacyQueue(yield* queue.exportHandoffState, 0);
+    yield* until(() => host.preloads.length > 0);
+    expect((yield* offline.getState).downloads).toEqual([]);
+
+    yield* playback.play();
+    const filled = yield* offline.watchState.pipe(
+      Stream.filter((state) => state.downloads.some(({ status }) => status === "pausedMetered")),
+      Stream.runHead,
+    );
+    expect(filled).toMatchObject({
+      _tag: "Some", value: { downloads: [{ songId: "streaming", priority: "lru", status: "pausedMetered" }] },
+    });
+    yield* host.audio({ _tag: "stateChanged", status: "playing", durationSec: 240 });
+    expect((yield* offline.getState).downloads).toHaveLength(1);
   }),
 ));
 

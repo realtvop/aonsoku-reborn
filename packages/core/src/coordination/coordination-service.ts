@@ -257,6 +257,7 @@ function makeAccountCoordination(
     const closed = yield* Deferred.make<void>();
     const lifecycle = yield* Semaphore.make(1);
     const mutations = yield* Semaphore.make(1);
+    const tokens = yield* Semaphore.make(1);
     const current = () => SubscriptionRef.getUnsafe(state);
     const update = (patch: Partial<CoordinationState>) =>
       SubscriptionRef.update(state, (previous) => ({ ...previous, ...patch }));
@@ -310,6 +311,7 @@ function makeAccountCoordination(
       schema: S,
       accessToken?: string,
       method = "POST",
+      onUnauthorized?: () => void,
     ) {
       return Effect.gen(function* () {
         const result = yield* transportResult(
@@ -329,6 +331,7 @@ function makeAccountCoordination(
         );
         if (result.status < 200 || result.status >= 300) {
           const code = decode(ErrorResponse, result.body)?.code;
+          if (result.status === 401 && code !== "device_revoked") onUnauthorized?.();
           return yield* failure(
             code === "device_revoked"
               ? code
@@ -426,48 +429,46 @@ function makeAccountCoordination(
       });
     }
 
-    function getTicket(config: CoordinationConnectInput, key: string) {
-      return Effect.gen(function* () {
-        const setIdentity = (registration: Registration) =>
-          update({
-            deviceId: registration.deviceId,
-            accountId: registration.accountId,
-          });
+    function currentRegistration(
+      config: CoordinationConnectInput, key: string, allowRegister: boolean, rejectedToken?: string,
+    ) {
+      return tokens.withPermit(Effect.uninterruptible(Effect.gen(function* () {
         const stored = yield* storageResult(secure.get(key));
-        const saved =
-          stored === null ? undefined : decode(Registration, stored);
+        const saved = stored === null ? undefined : decode(Registration, stored);
+        if (!saved && !allowRegister) return yield* failure("not_connected");
         const now = yield* Clock.currentTimeMillis;
-        let registration =
-          saved === undefined
-            ? yield* register(config, key)
-            : saved.expiresAt - now <= 60_000
-              ? yield* refresh(config, key, saved)
-              : saved;
-        yield* setIdentity(registration);
+        const needsRefresh = rejectedToken === undefined
+          ? saved !== undefined && saved.expiresAt - now <= 60_000
+          : saved?.accessToken === rejectedToken;
+        const registration = !saved ? yield* register(config, key)
+          : needsRefresh ? yield* refresh(config, key, saved)
+          : saved;
+        yield* update({ deviceId: registration.deviceId, accountId: registration.accountId });
+        return registration;
+      })));
+    }
 
-        function ticket(accessToken: string) {
-          return post(
-            config.serverUrl,
-            "/v1/auth/ws-ticket",
-            {},
-            Ticket,
-            accessToken,
-          );
-        }
-
-        const response = yield* ticket(registration.accessToken).pipe(
-          Effect.catch((error) => {
-            if (error.code !== "authentication_failed")
-              return Effect.fail(error);
-            return Effect.gen(function* () {
-              registration = yield* refresh(config, key, registration);
-              yield* setIdentity(registration);
-              return yield* ticket(registration.accessToken);
-            });
-          }),
-        );
-        return { ticket: response.ticket, deviceId: registration.deviceId };
+    function authenticated<S extends Schema.ConstraintDecoder<unknown>>(
+      config: CoordinationConnectInput, key: string, allowRegister: boolean,
+      path: string, method: string, body: object | null, schema: S,
+    ) {
+      return Effect.gen(function* () {
+        let registration = yield* currentRegistration(config, key, allowRegister);
+        let unauthorized = false;
+        const attempt = yield* Effect.result(post(config.serverUrl, path, body, schema,
+          registration.accessToken, method, () => { unauthorized = true; }));
+        if (attempt._tag === "Success") return { response: attempt.success, deviceId: registration.deviceId };
+        if (!unauthorized) return yield* attempt.failure;
+        registration = yield* currentRegistration(config, key, allowRegister, registration.accessToken);
+        const response = yield* post(config.serverUrl, path, body, schema, registration.accessToken, method);
+        return { response, deviceId: registration.deviceId };
       });
+    }
+
+    function getTicket(config: CoordinationConnectInput, key: string) {
+      return authenticated(config, key, true, "/v1/auth/ws-ticket", "POST", {}, Ticket).pipe(
+        Effect.map(({ response, deviceId }) => ({ ticket: response.ticket, deviceId })),
+      );
     }
 
     function sendRaw(type: string, fields: object = {}, id = messageId()) {
@@ -1058,7 +1059,7 @@ function makeAccountCoordination(
           if (code === "device_revoked") {
             const deviceId = current().deviceId;
             const deleted = yield* Effect.result(
-              storageResult(secure.delete(key)).pipe(Effect.uninterruptible),
+              tokens.withPermit(storageResult(secure.delete(key)).pipe(Effect.uninterruptible)),
             );
             pendingCommands.clear();
             commandResults.clear();
@@ -1098,11 +1099,8 @@ function makeAccountCoordination(
       return Effect.gen(function* () {
         const config = activeConfig;
         if (!config || !current().deviceId) return yield* failure("not_connected");
-        const key = registrationKey(config);
-        const stored = yield* storageResult(secure.get(key));
-        const registration = stored === null ? undefined : decode(Registration, stored);
-        if (!registration) return yield* failure("not_connected");
-        return yield* post(config.serverUrl, path, body, schema, registration.accessToken, method);
+        const { response } = yield* authenticated(config, registrationKey(config), false, path, method, body, schema);
+        return response;
       });
     }
 

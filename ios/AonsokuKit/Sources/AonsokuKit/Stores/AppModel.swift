@@ -175,7 +175,11 @@ public final class AppModel {
         player.corePlayback = session.afterCoreStartup(services.corePlayback)
         player.coreQueue = session.afterCoreStartup(services.coreQueue)
         if services.usesCore, services.audio.usesCorePlayback { services.audio.corePlayerStore = player }
-        downloads.coreOffline = session.afterCoreStartup(services.coreOffline)
+        let coreOffline = session.afterCoreStartup(services.coreOffline)
+        downloads.coreOffline = coreOffline
+        if services.usesCore {
+            services.audio.carPlayLibrary.useCore(repository: repository, offline: coreOffline, syncDate: services.coreLibrarySyncDate)
+        }
         coordination.coreCoordination = session.afterCoreStartup(services.coreCoordination)
         coordination.corePlayback = session.afterCoreStartup(services.corePlayback)
         coordination.coreSession = session.afterCoreStartup(services.coreSession)
@@ -842,6 +846,9 @@ public final class AppModel {
     private func librarySyncCompleted() {
         downloads.reloadAfterLibrarySync()
         scheduleSmartDownloads(refreshFavorites: true)
+        if services.usesCore {
+            NotificationCenter.default.post(name: .aonsokuNativeLibraryChanged, object: nil)
+        }
     }
 
     private func applySmartDownloadsIfReady() {

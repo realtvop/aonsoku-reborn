@@ -551,7 +551,7 @@ private extension AlbumRecord {
     }
 }
 
-private extension SongRecord {
+extension SongRecord {
     var libraryValue: LibrarySong {
         LibrarySong(
             id: id,

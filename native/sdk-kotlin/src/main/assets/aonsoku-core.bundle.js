@@ -40746,6 +40746,7 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure, se
     const closed = yield* Deferred_exports.make();
     const lifecycle = yield* Semaphore_exports.make(1);
     const mutations = yield* Semaphore_exports.make(1);
+    const tokens = yield* Semaphore_exports.make(1);
     const current = () => SubscriptionRef_exports.getUnsafe(state);
     const update3 = (patch) => SubscriptionRef_exports.update(state, (previous) => ({ ...previous, ...patch }));
     const emit = (event) => PubSub_exports.publish(events, event);
@@ -40780,7 +40781,7 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure, se
       accountScope,
       Deferred_exports.succeed(closed, void 0)
     );
-    function post(server, path, body, schema2, accessToken, method = "POST") {
+    function post(server, path, body, schema2, accessToken, method = "POST", onUnauthorized) {
       return Effect_exports.gen(function* () {
         const result4 = yield* transportResult(
           http.httpRequest({
@@ -40797,6 +40798,7 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure, se
         );
         if (result4.status < 200 || result4.status >= 300) {
           const code = decode5(ErrorResponse, result4.body)?.code;
+          if (result4.status === 401 && code !== "device_revoked") onUnauthorized?.();
           return yield* failure(
             code === "device_revoked" ? code : result4.status === 401 ? "authentication_failed" : code ?? "internal"
           );
@@ -40805,15 +40807,15 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure, se
         return decoded === void 0 ? yield* failure("bad_message") : decoded;
       });
     }
-    function withExpiry(identity2, tokens) {
+    function withExpiry(identity2, tokens2) {
       return Effect_exports.map(
         Clock_exports.currentTimeMillis,
         (now2) => ({
           deviceId: identity2.deviceId,
           accountId: identity2.accountId,
-          accessToken: tokens.accessToken,
-          refreshToken: tokens.refreshToken,
-          expiresAt: now2 + tokens.expiresIn * 1e3
+          accessToken: tokens2.accessToken,
+          refreshToken: tokens2.refreshToken,
+          expiresAt: now2 + tokens2.expiresIn * 1e3
         })
       );
     }
@@ -40875,39 +40877,44 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure, se
         return rotated;
       });
     }
-    function getTicket(config, key5) {
-      return Effect_exports.gen(function* () {
-        const setIdentity = (registration2) => update3({
-          deviceId: registration2.deviceId,
-          accountId: registration2.accountId
-        });
+    function currentRegistration(config, key5, allowRegister, rejectedToken) {
+      return tokens.withPermit(Effect_exports.uninterruptible(Effect_exports.gen(function* () {
         const stored = yield* storageResult(secure.get(key5));
         const saved = stored === null ? void 0 : decode5(Registration, stored);
+        if (!saved && !allowRegister) return yield* failure("not_connected");
         const now2 = yield* Clock_exports.currentTimeMillis;
-        let registration = saved === void 0 ? yield* register(config, key5) : saved.expiresAt - now2 <= 6e4 ? yield* refresh(config, key5, saved) : saved;
-        yield* setIdentity(registration);
-        function ticket(accessToken) {
-          return post(
-            config.serverUrl,
-            "/v1/auth/ws-ticket",
-            {},
-            Ticket,
-            accessToken
-          );
-        }
-        const response = yield* ticket(registration.accessToken).pipe(
-          Effect_exports.catch((error6) => {
-            if (error6.code !== "authentication_failed")
-              return Effect_exports.fail(error6);
-            return Effect_exports.gen(function* () {
-              registration = yield* refresh(config, key5, registration);
-              yield* setIdentity(registration);
-              return yield* ticket(registration.accessToken);
-            });
-          })
-        );
-        return { ticket: response.ticket, deviceId: registration.deviceId };
+        const needsRefresh = rejectedToken === void 0 ? saved !== void 0 && saved.expiresAt - now2 <= 6e4 : saved?.accessToken === rejectedToken;
+        const registration = !saved ? yield* register(config, key5) : needsRefresh ? yield* refresh(config, key5, saved) : saved;
+        yield* update3({ deviceId: registration.deviceId, accountId: registration.accountId });
+        return registration;
+      })));
+    }
+    function authenticated(config, key5, allowRegister, path, method, body, schema2) {
+      return Effect_exports.gen(function* () {
+        let registration = yield* currentRegistration(config, key5, allowRegister);
+        let unauthorized = false;
+        const attempt2 = yield* Effect_exports.result(post(
+          config.serverUrl,
+          path,
+          body,
+          schema2,
+          registration.accessToken,
+          method,
+          () => {
+            unauthorized = true;
+          }
+        ));
+        if (attempt2._tag === "Success") return { response: attempt2.success, deviceId: registration.deviceId };
+        if (!unauthorized) return yield* attempt2.failure;
+        registration = yield* currentRegistration(config, key5, allowRegister, registration.accessToken);
+        const response = yield* post(config.serverUrl, path, body, schema2, registration.accessToken, method);
+        return { response, deviceId: registration.deviceId };
       });
+    }
+    function getTicket(config, key5) {
+      return authenticated(config, key5, true, "/v1/auth/ws-ticket", "POST", {}, Ticket).pipe(
+        Effect_exports.map(({ response, deviceId }) => ({ ticket: response.ticket, deviceId }))
+      );
     }
     function sendRaw(type, fields = {}, id2 = messageId()) {
       return Effect_exports.suspend(
@@ -41394,7 +41401,7 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure, se
           if (code === "device_revoked") {
             const deviceId = current().deviceId;
             const deleted = yield* Effect_exports.result(
-              storageResult(secure.delete(key5)).pipe(Effect_exports.uninterruptible)
+              tokens.withPermit(storageResult(secure.delete(key5)).pipe(Effect_exports.uninterruptible))
             );
             pendingCommands.clear();
             commandResults.clear();
@@ -41425,11 +41432,8 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure, se
       return Effect_exports.gen(function* () {
         const config = activeConfig;
         if (!config || !current().deviceId) return yield* failure("not_connected");
-        const key5 = registrationKey(config);
-        const stored = yield* storageResult(secure.get(key5));
-        const registration = stored === null ? void 0 : decode5(Registration, stored);
-        if (!registration) return yield* failure("not_connected");
-        return yield* post(config.serverUrl, path, body, schema2, registration.accessToken, method);
+        const { response } = yield* authenticated(config, registrationKey(config), false, path, method, body, schema2);
+        return response;
       });
     }
     const refreshDevices = manage("/v1/devices", "GET", null, Schema_exports.Array(CoordinationDevice)).pipe(
@@ -48443,9 +48447,8 @@ function makeAccountOffline(scope3, owner, subsonic, sql, fs, http, lifecycle) {
       ),
       scope3
     );
-    return {
-      start,
-      enqueue: (request4) => locked(Effect_exports.gen(function* () {
+    function enqueue(request4) {
+      return Effect_exports.gen(function* () {
         if (!validRequest(request4)) return yield* new OfflineError({ kind: "invalidInput" });
         const previous = downloads.get(request4.songId);
         const file2 = yield* lookup3(request4.songId, isPinned(request4.priority));
@@ -48461,6 +48464,15 @@ function makeAccountOffline(scope3, owner, subsonic, sql, fs, http, lifecycle) {
         const entry = downloads.get(request4.songId);
         if (!entry) return yield* new OfflineError({ kind: "notFound" });
         return entry;
+      });
+    }
+    return {
+      start,
+      enqueue: (request4) => locked(enqueue(request4)),
+      fillStreamCache: (songId) => locked(Effect_exports.gen(function* () {
+        const previous = downloads.get(songId);
+        if (policy.maxCacheBytes === "0" || previous && rank(previous) < downloadPrecedence.lru) return;
+        yield* enqueue({ songId, priority: "lru", mimeType: null, format: null, maxBitRate: null });
       })),
       cancel: (songId) => locked(Effect_exports.gen(function* () {
         if (songId !== void 0 && !validSongId(songId))
@@ -49141,9 +49153,11 @@ var makePlayback = Effect_exports.gen(function* () {
       const preloads = yield* Queue_exports.sliding(1);
       const flushes = yield* Queue_exports.sliding(1);
       const nowPlaying = yield* Queue_exports.sliding(1);
+      const cacheFills = yield* Queue_exports.sliding(32);
       let sessionId = playbackId();
       let generation;
       let loadGeneration = null;
+      let cacheFillGeneration = null;
       let current = idle;
       let replayGain = defaultReplayGain;
       let episode = null;
@@ -49568,7 +49582,8 @@ var makePlayback = Effect_exports.gen(function* () {
       });
       function handleAudio(event) {
         return Effect_exports.gen(function* () {
-          if (event.loadGeneration !== loadGeneration || !current.currentSong || current.status === "ended") return;
+          const song3 = current.currentSong;
+          if (event.loadGeneration !== loadGeneration || !song3 || current.status === "ended") return;
           switch (event._tag) {
             case "clockAnchor":
               if (!isPlaybackTimestamp(event.anchor.anchorMonotonicMs) || event.anchor.isPlaying && !canPlay()) return;
@@ -49591,6 +49606,10 @@ var makePlayback = Effect_exports.gen(function* () {
                 ...status !== "playing" && { clockAnchor: null },
                 ...status === "playing" && { errorMessage: null }
               });
+              if (status === "playing" && current.sourceMode === "remoteStream" && cacheFillGeneration !== event.loadGeneration) {
+                cacheFillGeneration = event.loadGeneration;
+                yield* Queue_exports.offer(cacheFills, song3.id);
+              }
               break;
             }
             case "buffering": {
@@ -49752,6 +49771,9 @@ var makePlayback = Effect_exports.gen(function* () {
       }));
       yield* startLoop(Stream_exports.fromQueue(saves), () => persistWhenQuiet);
       yield* startLoop(Stream_exports.fromQueue(preloads), () => locked(preload));
+      yield* startLoop(Stream_exports.fromQueue(cacheFills), (songId) => offline.forAccount(accountScope, owner, subsonic).pipe(
+        Effect_exports.flatMap((account) => account.fillStreamCache(songId))
+      ));
       yield* startLoop(Stream_exports.fromQueue(flushes), () => scrobble.flush(() => online));
       yield* startLoop(Stream_exports.fromQueue(nowPlaying), (playing) => Effect_exports.suspend(
         () => playing === episode && current.status === "playing" ? scrobble.sendNowPlaying(playing).pipe(

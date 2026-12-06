@@ -79,7 +79,16 @@ public final class CoordinationStore: RemotePlaybackSource {
     public private(set) var state = CoordinationState()
     public private(set) var groups = DeviceGroups()
     public private(set) var handoffStatus = HandoffStatus.idle
-    public private(set) var remoteNowPlaying: RemoteNowPlaying?
+    public private(set) var remoteNowPlaying: RemoteNowPlaying? {
+        didSet {
+            guard coreCoordination != nil, oldValue != remoteNowPlaying else { return }
+            remoteSystemMedia.update(remoteNowPlaying) { [weak self] id, command in
+                guard let self, remoteNowPlaying?.deviceId == id else { return }
+                do { try await send(command) }
+                catch { if !Task.isCancelled { toasts?.show(error: error) } }
+            }
+        }
+    }
 
     @PerceptionIgnored public let service: CoordinationService
     @PerceptionIgnored public let repository: LibraryRepository
@@ -100,6 +109,8 @@ public final class CoordinationStore: RemotePlaybackSource {
     @PerceptionIgnored private var transactionId: String?
     @PerceptionIgnored private var rollbackSnapshot: PlaybackSnapshot?
     @PerceptionIgnored private var preparedSongs: [AonsokuCoreGenerated.QueueSong]?
+    @PerceptionIgnored private var restoreRadio: (@MainActor () -> Void)?
+    @PerceptionIgnored private lazy var remoteSystemMedia = RemoteSystemMediaProjection()
 
 
     @PerceptionIgnored private var observation: CoordinationObservation?
@@ -159,9 +170,7 @@ public final class CoordinationStore: RemotePlaybackSource {
         }
         coreClient = nil
         coreConfigKey = nil
-        transactionId = nil
-        rollbackSnapshot = nil
-        preparedSongs = nil
+        clearCoreHandoff()
         coreInput = nil
         observation?.cancel()
         observation = nil
@@ -313,6 +322,7 @@ public final class CoordinationStore: RemotePlaybackSource {
             }
             await coreControlTask?.value
             try Task.checkCancellation()
+            guard controlledDeviceId == id else { throw CancellationError() }
             try await coreCoordination().sendCommand(.init(command: command.coreCommand,
                 expectedGeneration: Int64(snapshot.generation), targetDeviceId: id))
             return
@@ -650,6 +660,8 @@ extension CoordinationStore {
                 } else {
                     guard let player else { throw CoreHostFailure(.other) }
                     let songs = try await player.coreSongs(ids: snapshot.songIds)
+                    try Task.checkCancellation()
+                    restoreRadio = player.beginCoreSongPlayback()
                     preparedSongs = songs
                     try await playback.applyHandoffSnapshot(.init(prepare: true, snapshot: snapshot, songs: songs))
                     try Task.checkCancellation()
@@ -657,36 +669,45 @@ extension CoordinationStore {
                     try await coordination.targetReady(.init(autoplay: snapshot.isPlaying, transactionId: id))
                 }
             } catch {
-                if !Task.isCancelled { try? await coordination.cancelHandoff(.init(transactionId: id)) }
+                if !Task.isCancelled {
+                    if preparedSongs != nil { await rollbackCoreHandoff(id: id, playback: playback) }
+                    try? await coordination.cancelHandoff(.init(transactionId: id))
+                }
             }
         case .handoffCommitted(let autoplay, let generation, let snapshot, let id):
             do {
                 guard let player else { throw CoreHostFailure(.other) }
+                if transactionId == nil {
+                    transactionId = id
+                    rollbackSnapshot = try await playback.exportHandoffSnapshot()
+                }
+                guard transactionId == id else { return }
                 let songs: [AonsokuCoreGenerated.QueueSong]
                 if let preparedSongs, Set(snapshot.songIds).isSubset(of: Set(preparedSongs.map(\.id))) {
                     songs = preparedSongs
                 } else {
                     songs = try await player.coreSongs(ids: snapshot.songIds)
                 }
+                try Task.checkCancellation()
+                let previousRadio = player.beginCoreSongPlayback()
+                if let previousRadio { restoreRadio = previousRadio }
+                preparedSongs = songs
                 try await playback.applyCommittedHandoffSnapshot(.init(autoplay: autoplay, generation: generation,
                     snapshot: snapshot, songs: songs))
                 stopControlling(showToast: false)
                 handle(.handoffCommitted(transactionId: id, snapshot: .init(core: snapshot), newGeneration: Int(generation)))
             } catch {
-                if !Task.isCancelled { handle(.handoffFailed(transactionId: id, code: error.localizedDescription)) }
+                if !Task.isCancelled {
+                    await rollbackCoreHandoff(id: id, playback: playback)
+                    handle(.handoffFailed(transactionId: id, code: error.localizedDescription))
+                }
             }
             clearCoreHandoff()
         case .handoffFailed(let code, let snapshot, let id):
-            if transactionId != nil {
-                if let snapshot = rollbackSnapshot ?? snapshot, let player,
-                   let songs = try? await player.coreSongs(ids: snapshot.songIds) {
-                    try? await playback.applyHandoffSnapshot(.init(snapshot: snapshot, songs: songs))
-                } else if preparedSongs != nil {
-                    try? await playback.stop()
-                }
+            if let activeId = id ?? transactionId {
+                await rollbackCoreHandoff(id: activeId, playback: playback, fallback: snapshot)
             }
             guard !Task.isCancelled else { return }
-            clearCoreHandoff()
             handle(.handoffFailed(transactionId: id, code: code.rawValue))
         case .sessionSuperseded(let generation, let device):
             clearCoreHandoff()
@@ -696,6 +717,25 @@ extension CoordinationStore {
             forgetCoreConfig()
             stopControlling(showToast: false)
         }
+    }
+
+    private func rollbackCoreHandoff(id: String, playback: PlaybackClient, fallback: PlaybackSnapshot? = nil) async {
+        guard transactionId == id, !Task.isCancelled else { return }
+        let snapshot = rollbackSnapshot ?? (preparedSongs == nil ? fallback : nil)
+        let restoreRadio = self.restoreRadio
+        let reset = preparedSongs != nil
+        clearCoreHandoff()
+        do {
+            if let snapshot, restoreRadio == nil, let player {
+                let songs = try await player.coreSongs(ids: snapshot.songIds)
+                try await playback.applyHandoffSnapshot(.init(snapshot: snapshot, songs: songs))
+            } else if reset {
+                try await playback.clear()
+            }
+        } catch {
+            guard reset, (try? await playback.clear()) != nil else { return }
+        }
+        if !Task.isCancelled { restoreRadio?() }
     }
 
     private func coreAccount() async throws -> AccountScope? {
@@ -761,6 +801,7 @@ extension CoordinationStore {
         transactionId = nil
         rollbackSnapshot = nil
         preparedSongs = nil
+        restoreRadio = nil
     }
 }
 
