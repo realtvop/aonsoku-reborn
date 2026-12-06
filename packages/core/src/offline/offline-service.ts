@@ -527,9 +527,8 @@ function makeAccountOffline(
       scope,
     );
 
-    return {
-      start,
-      enqueue: (request: OfflineEnqueueRequest) => locked(Effect.gen(function* () {
+    function enqueue(request: OfflineEnqueueRequest) {
+      return Effect.gen(function* () {
         if (!validRequest(request)) return yield* new OfflineError({ kind: "invalidInput" });
         const previous = downloads.get(request.songId);
         const file = yield* lookup(request.songId, isPinned(request.priority));
@@ -546,6 +545,16 @@ function makeAccountOffline(
         const entry = downloads.get(request.songId);
         if (!entry) return yield* new OfflineError({ kind: "notFound" });
         return entry;
+      });
+    }
+
+    return {
+      start,
+      enqueue: (request: OfflineEnqueueRequest) => locked(enqueue(request)),
+      fillStreamCache: (songId: string) => locked(Effect.gen(function* () {
+        const previous = downloads.get(songId);
+        if (policy.maxCacheBytes === "0" || (previous && rank(previous) < downloadPrecedence.lru)) return;
+        yield* enqueue({ songId, priority: "lru", mimeType: null, format: null, maxBitRate: null });
       })),
       cancel: (songId?: string) =>
         locked(Effect.gen(function* () {

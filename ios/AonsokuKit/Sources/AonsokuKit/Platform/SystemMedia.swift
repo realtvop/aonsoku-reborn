@@ -118,15 +118,16 @@ enum PlatformSystemMedia {
     ///   Simulator has a media center of its own, which tests may use.
     static func makeSession(
         isTestProcess: Bool = PlatformStorage.isRunningUnderXCTest,
-        isCore: Bool = false
+        isCore: Bool = false,
+        overridesPlayback: Bool = false
     ) -> SystemMediaSession {
         #if os(macOS)
         if isTestProcess { return DetachedSystemMedia() }
         // A Mac has no audio session to tell the system what plays, so the
         // state is reported explicitly, `.stopped` included.
-        return MediaPlayerSystemMedia(reportsStoppedState: true, isCore: isCore)
+        return MediaPlayerSystemMedia(reportsStoppedState: true, isCore: isCore, overridesPlayback: overridesPlayback)
         #else
-        return MediaPlayerSystemMedia(reportsStoppedState: false, isCore: isCore)
+        return MediaPlayerSystemMedia(reportsStoppedState: false, isCore: isCore, overridesPlayback: overridesPlayback)
         #endif
     }
 
@@ -160,6 +161,7 @@ final class MediaPlayerSystemMedia: SystemMediaSession, @unchecked Sendable {
     private let id = UUID()
     private let reportsStoppedState: Bool
     private let isCore: Bool
+    private let overridesPlayback: Bool
     /// The system object for the artwork last published, so republishing the
     /// entry (every seek and pause does) does not hand it a new image.
     private var publishedArtwork: (image: PlatformImage, item: MPMediaItemArtwork)?
@@ -169,9 +171,10 @@ final class MediaPlayerSystemMedia: SystemMediaSession, @unchecked Sendable {
     ///   sets `playbackState` to `.stopped`. A Mac needs it, since the state
     ///   is what makes the system stop sending media keys to the app. iOS
     ///   follows its audio session, and keeps the state it always published.
-    init(reportsStoppedState: Bool, isCore: Bool = false) {
+    init(reportsStoppedState: Bool, isCore: Bool = false, overridesPlayback: Bool = false) {
         self.reportsStoppedState = reportsStoppedState
         self.isCore = isCore
+        self.overridesPlayback = overridesPlayback
     }
 
     deinit { RemoteMediaCoordinator.shared.remove(id, reportsStoppedState: reportsStoppedState) }
@@ -185,7 +188,7 @@ final class MediaPlayerSystemMedia: SystemMediaSession, @unchecked Sendable {
         }
         var entry = Self.dictionary(for: info, artwork: artwork(for: info.artwork))
         addAnimatedArtwork(info.animatedArtwork, to: &entry)
-        RemoteMediaCoordinator.shared.publish(id, info: entry, state: state)
+        RemoteMediaCoordinator.shared.publish(id, info: entry, state: state, overridesPlayback: overridesPlayback)
     }
 
     func setLikeActive(_ active: Bool) {
@@ -337,6 +340,7 @@ private final class RemoteMediaCoordinator: @unchecked Sendable {
     private struct Publication {
         let info: [String: Any]
         let state: SystemPlaybackState
+        let overridesPlayback: Bool
     }
 
     static let shared = RemoteMediaCoordinator()
@@ -364,12 +368,12 @@ private final class RemoteMediaCoordinator: @unchecked Sendable {
         }
     }
 
-    func publish(_ id: UUID, info: [String: Any], state: SystemPlaybackState) {
+    func publish(_ id: UUID, info: [String: Any], state: SystemPlaybackState, overridesPlayback: Bool) {
         lock.withLock {
             let beganPlaying = state == .playing && publications[id]?.state != .playing
-            publications[id] = Publication(info: info, state: state)
-            if owner == nil || beganPlaying { owner = id }
-            guard owner == id else { return }
+            publications[id] = Publication(info: info, state: state, overridesPlayback: overridesPlayback)
+            if !overridesPlayback, owner == nil || beganPlaying { owner = id }
+            guard presentationOwner == id else { return }
             updateNowPlaying(reportsStoppedState: false)
             updateCommands()
         }
@@ -404,16 +408,20 @@ private final class RemoteMediaCoordinator: @unchecked Sendable {
     }
 
     private func clearPublication(_ id: UUID, reportsStoppedState: Bool) {
+        let wasPresented = presentationOwner == id
         publications[id] = nil
-        guard owner == id else { return }
-        owner = publications.first(where: { $0.value.state == .playing })?.key ?? publications.keys.first
+        if owner == id {
+            let local = publications.filter { !$0.value.overridesPlayback }
+            owner = local.first(where: { $0.value.state == .playing })?.key ?? local.keys.first
+        }
+        guard wasPresented else { return }
         updateNowPlaying(reportsStoppedState: reportsStoppedState)
         updateCommands()
     }
 
     private func updateNowPlaying(reportsStoppedState: Bool) {
         let center = MPNowPlayingInfoCenter.default()
-        if let owner, let publication = publications[owner] {
+        if let presentationOwner, let publication = publications[presentationOwner] {
             center.nowPlayingInfo = publication.info
             center.playbackState = MediaPlayerSystemMedia.playbackState(for: publication.state)
         } else {
@@ -422,8 +430,12 @@ private final class RemoteMediaCoordinator: @unchecked Sendable {
         }
     }
 
+    private var presentationOwner: UUID? {
+        publications.first(where: { $0.value.overridesPlayback })?.key ?? owner
+    }
+
     private var commandOwner: UUID? {
-        if let owner { return registrations[owner] == nil ? nil : owner }
+        if let presentationOwner { return registrations[presentationOwner] == nil ? nil : presentationOwner }
         return registrations.first(where: { !$0.value.isCore })?.key
     }
 
@@ -442,6 +454,7 @@ private final class RemoteMediaCoordinator: @unchecked Sendable {
         center.previousTrackCommand.isEnabled = enabled?.previous == true
         center.changePlaybackPositionCommand.isEnabled = enabled?.seek == true
         center.stopCommand.isEnabled = registration?.isCore == true
+            && activeID.flatMap { publications[$0]?.overridesPlayback } != true
         center.likeCommand.isEnabled = registration?.isCore == false
         center.likeCommand.isActive = activeID.flatMap { likes[$0] } == true
     }

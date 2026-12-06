@@ -80,10 +80,14 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     private var playerObserver: NSKeyValueObservation?
     private var itemObserver: NSKeyValueObservation?
     private var endObserver: ObservationToken?
+    private var failureObserver: ObservationToken?
     private var clockObserver: Any?
     private var loadGeneration: Int64?
     private var preload: (request: HostAudioPreloadRequest, item: AVPlayerItem)?
     private var preloadTask: Task<Void, Never>?
+    private var legacyFile: (url: URL, request: HostAudioLoadRequest)?
+    private var recoveringLegacyFile = false
+    private var wantsPlayback = false
     private var sessionActive = false
     private var streams: [UUID: AsyncThrowingStream<HostAudioPlayerEvent, Error>.Continuation] = [:]
 
@@ -99,26 +103,53 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     }
 
     func load(_ request: HostAudioLoadRequest) async throws {
-        let item = if let preload, preload.request.loadGeneration == loadGeneration, preload.request.source == request.source {
-            preload.item
-        } else {
-            try makeItem(request.source)
+        try await load(request, allowLegacy: true)
+    }
+
+    private func load(_ request: HostAudioLoadRequest, allowLegacy: Bool) async throws {
+        let prepared = preload.flatMap {
+            $0.request.loadGeneration == loadGeneration && $0.request.source == request.source ? $0.item : nil
         }
         clearPreload()
-        clearObservers()
-        loadGeneration = request.loadGeneration
-        player.pause()
-        player.replaceCurrentItem(with: item)
-        observe(item, generation: request.loadGeneration)
-        // Prepared handoffs load paused. The load acknowledgement is what
-        // allows the target to tell coordination it is ready.
+        legacyFile = nil
+        recoveringLegacyFile = false
+        wantsPlayback = request.autoplay
+        let generation = request.loadGeneration
+        if allowLegacy, let cached = audio?.legacyCorePlayerItem(request.source) {
+            install(cached.item, generation: generation)
+            do {
+                try await finishLoading(cached.item, request: request)
+                legacyFile = (cached.url, request)
+                observe(cached.item, generation: generation)
+                if wantsPlayback { try play() }
+                publish()
+                return
+            } catch {
+                try Task.checkCancellation()
+                guard isCurrent(cached.item, generation: generation) else { throw CancellationError() }
+                // A ready file may have failed for a reason unrelated to the file, such as audio focus.
+                guard legacyFile == nil else { throw error }
+                audio?.rejectLegacyCoreFile(cached.url)
+            }
+        }
+        let item = try prepared ?? makeItem(request.source)
+        install(item, generation: generation)
+        observe(item, generation: generation)
+        // A paused load must be ready before handoff can commit.
         if !request.autoplay || request.startTimeSec > 0 {
             try await finishLoading(item, request: request)
         }
         try Task.checkCancellation()
-        guard player.currentItem === item, loadGeneration == request.loadGeneration else { throw CancellationError() }
-        if request.autoplay { try play() }
+        guard isCurrent(item, generation: generation) else { throw CancellationError() }
+        if wantsPlayback { try play() }
         publish()
+    }
+
+    private func install(_ item: AVPlayerItem, generation: Int64) {
+        clearObservers()
+        loadGeneration = generation
+        player.pause()
+        player.replaceCurrentItem(with: item)
     }
 
     private func finishLoading(_ item: AVPlayerItem, request: HostAudioLoadRequest) async throws {
@@ -171,11 +202,13 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
             try session.activate()
             sessionActive = true
         }
+        wantsPlayback = true
         player.play()
         publish()
     }
 
     func pause() {
+        wantsPlayback = false
         player.pause()
         publish()
     }
@@ -189,6 +222,9 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     }
 
     func stop() {
+        wantsPlayback = false
+        legacyFile = nil
+        recoveringLegacyFile = false
         player.pause()
         clearObservers()
         player.replaceCurrentItem(with: nil)
@@ -198,6 +234,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
             sessionActive = false
         }
         publish()
+        loadGeneration = nil
     }
 
     func shutdown() {
@@ -244,6 +281,18 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
             }
         }
         endObserver = ObservationToken { NotificationCenter.default.removeObserver(observer) }
+        let failure = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main
+        ) { [weak self, weak item] notification in
+            let error = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+            Task { @MainActor in
+                guard let self, let item, self.isCurrent(item, generation: generation) else { return }
+                if !self.recoverLegacyFile(item, generation: generation) {
+                    self.emit(.error(kind: CoreHostFailure.kind(for: error ?? CoreHostFailure(.other)), loadGeneration: generation))
+                }
+            }
+        }
+        failureObserver = ObservationToken { NotificationCenter.default.removeObserver(failure) }
         clockObserver = player.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 1, preferredTimescale: 1_000), queue: .main
         ) { [weak self, weak item] time in
@@ -265,6 +314,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         playerObserver = nil
         itemObserver = nil
         endObserver = nil
+        failureObserver = nil
         if let clockObserver {
             player.removeTimeObserver(clockObserver)
             self.clockObserver = nil
@@ -279,6 +329,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
             return
         }
         if item.status == .failed {
+            if recoverLegacyFile(item, generation: generation) { return }
             emit(.error(kind: CoreHostFailure.kind(for: item.error ?? CoreHostFailure(.other)), loadGeneration: generation))
             return
         }
@@ -293,6 +344,27 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         if let event = clockEvent(position: player.currentTime().seconds, playing: status == .playing, generation: generation) {
             emit(event)
         }
+    }
+
+    private func recoverLegacyFile(_ item: AVPlayerItem, generation: Int64) -> Bool {
+        guard let legacyFile else { return false }
+        if recoveringLegacyFile { return true }
+        recoveringLegacyFile = true
+        audio?.rejectLegacyCoreFile(legacyFile.url)
+        Task { [weak self, weak item] in
+            guard let self, let item, isCurrent(item, generation: generation) else { return }
+            let position = player.currentTime().seconds
+            let request = HostAudioLoadRequest(
+                autoplay: wantsPlayback, loadGeneration: generation, source: legacyFile.request.source,
+                startTimeSec: position.isFinite ? max(0, position) : legacyFile.request.startTimeSec
+            )
+            do { try await load(request, allowLegacy: false) }
+            catch {
+                guard loadGeneration == generation else { return }
+                emit(.error(kind: CoreHostFailure.kind(for: error), loadGeneration: generation))
+            }
+        }
+        return true
     }
 
     private func clockEvent(position: Double, playing: Bool, generation: Int64) -> HostAudioPlayerEvent? {

@@ -500,6 +500,35 @@ public final class LibraryRepository: @unchecked Sendable {
         return try await playlist(id: id).songs
     }
 
+    func coreStarredPlaylistSongIDs() async throws -> Set<String> {
+        guard let coreLibrary else { return [] }
+        let client = try await coreLibrary()
+        let playlists = try await corePages { offset, limit in
+            try await client.queryPlaylists(.init(favoritesOnly: true, limit: limit, offset: offset))
+        }
+        var ids: Set<String> = []
+        for playlist in playlists where playlist.id != Playlist.favoritesID {
+            try Task.checkCancellation()
+            let songs = try await corePlaylistSongs(id: playlist.id, client: client)
+            // Sync may have saved the playlist summary before its entries.
+            guard songs.count >= playlist.songCount else { throw CoreHostFailure(.other) }
+            ids.formUnion(songs.map(\.id))
+        }
+        return ids
+    }
+
+    func coreCarPlayRecentSongs() async throws -> [Song] {
+        guard let coreLibrary else { return [] }
+        let client = try await coreLibrary()
+        return try await corePages { offset, limit in
+            try await client.querySongs(.init(limit: limit, offset: offset))
+        }.map(\.mediaValue).filter { $0.played != nil }.sorted {
+            let left = $0.played ?? .distantPast
+            let right = $1.played ?? .distantPast
+            return left == right ? $0.id < $1.id : left > right
+        }
+    }
+
     public func createPlaylist(name: String, songIds: [String]) async throws -> Playlist? {
         if let coreLibrary {
             let id = try await coreRequest {

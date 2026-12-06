@@ -452,7 +452,8 @@ public final class PlayerStore {
     private func loadRadio(
         _ stations: [RadioStation],
         index: Int,
-        countStart: Bool
+        countStart: Bool,
+        autoplay: Bool = true
     ) {
         guard !stations.isEmpty else { return }
         let wrappedIndex = ((index % stations.count) + stations.count) % stations.count
@@ -460,7 +461,7 @@ public final class PlayerStore {
         let request = AudioLoadRequest(
             source: .radio(url: station.streamUrl, radioId: station.id),
             metadata: AudioMetadata(title: station.name),
-            autoplay: true,
+            autoplay: autoplay,
             requestId: "radio:\(station.id)"
         )
         radio = RadioPlayback(stations: stations, index: wrappedIndex)
@@ -470,8 +471,9 @@ public final class PlayerStore {
         localRepeatMode = .off
         errorMessage = nil
         if countStart { playbackStarts += 1 }
+        let generation = selectionGeneration
         if runCore({ playback, _ in try await playback.stop() }, after: { [weak self] in
-            guard let self, let radio = self.radio, radio.stations[radio.index].id == station.id else { return }
+            guard let self, generation == selectionGeneration, radio?.current?.id == station.id else { return }
             self.loadNativeRadio(request)
         }) { return }
         loadNativeRadio(request)
@@ -1142,11 +1144,6 @@ public final class PlayerStore {
         }
 
         if corePlayback != nil {
-            if radio != nil {
-                audio.stop()
-                audio.cancelSleepTimer()
-            }
-            radio = nil
             errorMessage = nil
             let nativeSource = source.map { AudioQueueSource(type: $0.kind.rawValue, id: $0.id) }
             startCorePlayback(songs: original, index: convertedIndex, shuffle: shuffle, source: nativeSource, name: sourceName)
@@ -1450,10 +1447,25 @@ extension PlayerStore {
 
     private func startCorePlayback(songs: [QueueSong], index: Int, shuffle: Bool, source: AudioQueueSource?, name: String?) {
         runCore { playback, queue in
+            self.beginCoreSongPlayback()
             try await Self.playCoreQueue(
                 songs.map(\.coreSong), index: Int64(index), shuffle: shuffle,
                 source: source?.coreSource, name: name, playback: playback, queue: queue
             )
+        }
+    }
+
+    @discardableResult
+    func beginCoreSongPlayback() -> (@MainActor () -> Void)? {
+        guard let previous = radio else { return nil }
+        let wasPlaying = localIsPlaying
+        let generation = selectionGeneration
+        radio = nil
+        audio.stopRadioForCorePlayback()
+        projectCorePlayback()
+        return { [weak self] in
+            guard let self, selectionGeneration == generation, radio == nil else { return }
+            loadRadio(previous.stations, index: previous.index, countStart: false, autoplay: wasPlaying)
         }
     }
 
@@ -1523,11 +1535,19 @@ extension PlayerStore {
         let queue = try await coreQueue()
         try Task.checkCancellation()
         switch command {
-        case .play: try await playback.play(.init(songId: nil))
+        case .play:
+            beginCoreSongPlayback()
+            try await playback.play(.init(songId: nil))
         case .pause: try await playback.pause()
-        case .togglePlayPause: try await playback.togglePlayPause()
-        case .next: try await playback.next()
-        case .previous: try await playback.previous()
+        case .togglePlayPause:
+            beginCoreSongPlayback()
+            try await playback.togglePlayPause()
+        case .next:
+            beginCoreSongPlayback()
+            try await playback.next()
+        case .previous:
+            beginCoreSongPlayback()
+            try await playback.previous()
         case .seek(let seconds): try await playback.seek(.init(positionSec: seconds))
         case .setVolume(let volume): try await playback.setVolume(.init(volume: volume))
         case .setShuffle(let enabled): _ = try await queue.setShuffle(.init(active: enabled))
@@ -1538,17 +1558,24 @@ extension PlayerStore {
             try await playCoreSelection(ids: [id], index: 0, playback: playback, queue: queue)
         case .playAlbum(let id, let index, let shuffle):
             let album = try await repository.album(id: id)
+            try Task.checkCancellation()
+            beginCoreSongPlayback()
             try await Self.playCoreQueue(queueSongs(from: album.songs).map(\.coreSong),
                 index: index ?? 0, shuffle: shuffle ?? false, source: .album(id: id), playback: playback, queue: queue)
         case .playPlaylist(let index, let id, let shuffle):
             let playlist = try await repository.playlist(id: id)
+            try Task.checkCancellation()
+            beginCoreSongPlayback()
             try await Self.playCoreQueue(queueSongs(from: playlist.songs).map(\.coreSong),
                 index: index ?? 0, shuffle: shuffle ?? false, source: .playlist(id: id), playback: playback, queue: queue)
         case .playAtIndex(let index, let ids):
             let state = try await queue.getState()
+            try Task.checkCancellation()
             if ids == state.contextQueue.songs.map(\.id) {
+                beginCoreSongPlayback()
                 try await playback.playAtIndex(.init(index: index, tier: .context))
             } else if ids == state.userQueue.dropFirst(state.isInUserQueue ? 1 : 0).map(\.id) {
+                beginCoreSongPlayback()
                 try await playback.playAtIndex(.init(index: index + (state.isInUserQueue ? 1 : 0), tier: .user))
             } else {
                 try await playCoreSelection(ids: ids, index: index, playback: playback, queue: queue)
@@ -1579,7 +1606,9 @@ extension PlayerStore {
     }
 
     private func playCoreSelection(ids: [String], index: Int64, playback: PlaybackClient, queue: QueueClient) async throws {
-        try await Self.playCoreQueue(coreSongs(ids: ids), index: index, shuffle: false, source: nil,
+        let songs = try await coreSongs(ids: ids)
+        beginCoreSongPlayback()
+        try await Self.playCoreQueue(songs, index: index, shuffle: false, source: nil,
                                     playback: playback, queue: queue)
     }
 
@@ -1699,11 +1728,7 @@ extension PlayerStore {
         let playback = try await corePlayback()
         let queue = try await coreQueue()
         try Task.checkCancellation()
-        if radio != nil {
-            radio = nil
-            audio.stop()
-            audio.cancelSleepTimer()
-        }
+        beginCoreSongPlayback()
         try await Self.playCoreQueue(songs.map(\.coreSong), index: Int64(index), shuffle: false,
                                     source: source?.coreSource, name: name, playback: playback, queue: queue)
     }

@@ -71,9 +71,11 @@ const makePlayback = Effect.gen(function* () {
       const preloads = yield* Queue.sliding<void>(1);
       const flushes = yield* Queue.sliding<void>(1);
       const nowPlaying = yield* Queue.sliding<PlaybackEpisode>(1);
+      const cacheFills = yield* Queue.sliding<string>(32);
       let sessionId = playbackId();
       let generation: number | undefined;
       let loadGeneration: number | null = null;
+      let cacheFillGeneration: number | null = null;
       let current = idle;
       let replayGain = defaultReplayGain;
       let episode: PlaybackEpisode | null = null;
@@ -520,7 +522,8 @@ const makePlayback = Effect.gen(function* () {
 
       function handleAudio(event: HostAudioPlayerEvent) {
         return Effect.gen(function* () {
-          if (event.loadGeneration !== loadGeneration || !current.currentSong || current.status === "ended") return;
+          const song = current.currentSong;
+          if (event.loadGeneration !== loadGeneration || !song || current.status === "ended") return;
           switch (event._tag) {
             case "clockAnchor":
               if (!isPlaybackTimestamp(event.anchor.anchorMonotonicMs) ||
@@ -545,6 +548,11 @@ const makePlayback = Effect.gen(function* () {
                 ...(status !== "playing" && { clockAnchor: null }),
                 ...(status === "playing" && { errorMessage: null }),
               });
+              if (status === "playing" && current.sourceMode === "remoteStream" &&
+                  cacheFillGeneration !== event.loadGeneration) {
+                cacheFillGeneration = event.loadGeneration;
+                yield* Queue.offer(cacheFills, song.id);
+              }
               break;
             }
             case "buffering": {
@@ -708,6 +716,9 @@ const makePlayback = Effect.gen(function* () {
       }));
       yield* startLoop(Stream.fromQueue(saves), () => persistWhenQuiet);
       yield* startLoop(Stream.fromQueue(preloads), () => locked(preload));
+      yield* startLoop(Stream.fromQueue(cacheFills), (songId) => offline.forAccount(accountScope, owner, subsonic).pipe(
+        Effect.flatMap((account) => account.fillStreamCache(songId)),
+      ));
       yield* startLoop(Stream.fromQueue(flushes), () => scrobble.flush(() => online));
       yield* startLoop(Stream.fromQueue(nowPlaying), (playing) => Effect.suspend(() =>
         playing === episode && current.status === "playing" ? scrobble.sendNowPlaying(playing).pipe(

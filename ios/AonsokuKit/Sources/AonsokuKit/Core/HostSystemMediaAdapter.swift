@@ -81,3 +81,55 @@ public final class HostSystemMediaAdapter: HostSystemMediaService {
         }
     }
 }
+
+/// Projects a controlled device on the same MediaPlayer command coordinator as local audio.
+@MainActor
+final class RemoteSystemMediaProjection {
+    private var observation: ObservationToken?
+    private let session: any SystemMediaSession
+    private var deviceId: String?
+
+    init(session: any SystemMediaSession = PlatformSystemMedia.makeSession(isCore: true, overridesPlayback: true)) {
+        self.session = session
+    }
+
+    func update(
+        _ remote: RemoteNowPlaying?,
+        send: @escaping @MainActor @Sendable (String, CoordinationRemoteCommand) async -> Void
+    ) {
+        guard let remote else {
+            guard deviceId != nil else { return }
+            deviceId = nil
+            session.publish(nil, state: .stopped)
+            observation?.cancel()
+            observation = nil
+            return
+        }
+        if deviceId != remote.deviceId {
+            let id = remote.deviceId
+            deviceId = id
+            observation = session.startReceivingCoreCommands { command in
+                let remoteCommand: CoordinationRemoteCommand
+                switch command {
+                case .play: remoteCommand = .play
+                case .pause: remoteCommand = .pause
+                case .togglePlayPause: remoteCommand = .togglePlayPause
+                case .nextTrack: remoteCommand = .next
+                case .previousTrack: remoteCommand = .previous
+                case .changePlaybackPosition(let seconds) where seconds.isFinite: remoteCommand = .seek(seconds: seconds)
+                case .changePlaybackPosition, .stop, .toggleLike: return .failed
+                }
+                Task { @MainActor in await send(id, remoteCommand) }
+                return .success
+            }
+        }
+        let song = remote.song ?? remote.queue.current?.song
+        session.setTransportAvailability(play: true, pause: true, next: true, previous: true, seek: remote.clock.duration > 0)
+        session.publish(
+            .init(title: song?.title ?? remote.deviceName, artist: song?.artist, album: song?.album,
+                  duration: remote.clock.duration, elapsed: remote.clock.position(),
+                  rate: remote.isPlaying ? remote.clock.rate : 0, artwork: nil),
+            state: remote.isPlaying ? .playing : .paused
+        )
+    }
+}
