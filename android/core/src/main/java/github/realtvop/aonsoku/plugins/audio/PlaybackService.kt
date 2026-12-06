@@ -28,6 +28,8 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.ForwardingPlayer
+import github.realtvop.aonsoku.sdk.generated.HostNowPlayingInfo
+import github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -1702,6 +1704,9 @@ class PlaybackService : MediaSessionService(), AudioService {
                 controller: MediaSession.ControllerInfo,
                 playerCommand: Int
             ): Int {
+                if (session.player === coreSessionPlayer) {
+                    return super.onPlayerCommandRequest(session, controller, playerCommand)
+                }
                 when (playerCommand) {
                     Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> {
                         if (isRemotePlaybackProjectionActive) {
@@ -2058,66 +2063,52 @@ class PlaybackService : MediaSessionService(), AudioService {
     }
 
     private var isForegroundStarted = false
-    private var coreMediaPlaying = false
+    private var coreLocalPlayIntent = false
     private var coreMediaVisible = false
+    private val coreSessionPlayer by lazy { CoreSessionPlayer(::dispatchCoreMedia) }
 
-    /** Audio focus on recent Android versions requires a foreground app or service. */
-    internal fun prepareCoreForeground() {
-        if (isForegroundStarted) return
-        val notification = getSystemService(NotificationManager::class.java).activeNotifications
-            .firstOrNull { it.id == NOTIFICATION_ID }?.notification
-            ?: NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(R.drawable.icon_transparent)
-                .setContentTitle("Aonsoku")
-                .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
-                .build()
-        try {
-            startForeground(NOTIFICATION_ID, notification)
-            isForegroundStarted = true
-            coreMediaPlaying = true
-            coreMediaVisible = true
-        } catch (error: IllegalStateException) {
-            NativeLogger.warn("Core media foreground start failed: ${error.message}", "playback-service")
-        }
+    private fun dispatchCoreMedia(command: HostSystemMediaCommand) {
+        AppServices.current()?.currentCoreBridge()?.dispatchSystemMedia(command)
     }
 
-    internal fun showCoreMedia(
-        info: github.realtvop.aonsoku.sdk.generated.HostNowPlayingInfo?,
-        token: android.support.v4.media.session.MediaSessionCompat.Token?,
-        playingLocally: Boolean,
-    ) {
+    internal fun showCoreMedia(info: HostNowPlayingInfo?, localPlayIntent: Boolean) {
         val notifications = getSystemService(NotificationManager::class.java)
-        if (info == null) {
+        if (info == null && !localPlayIntent) {
             if (!coreMediaVisible) return
             coreMediaVisible = false
-            coreMediaPlaying = false
+            coreLocalPlayIntent = false
+            player?.let { mediaSession?.setPlayer(it) }
+            coreSessionPlayer.update(null, false)
             stopForeground(STOP_FOREGROUND_REMOVE)
             notifications.cancel(NOTIFICATION_ID)
             isForegroundStarted = false
             return
         }
         coreMediaVisible = true
-        coreMediaPlaying = playingLocally
+        coreLocalPlayIntent = localPlayIntent
+        coreSessionPlayer.update(info, localPlayIntent)
+        mediaSession?.let { if (it.player !== coreSessionPlayer) it.setPlayer(coreSessionPlayer) }
+        val showsPause = localPlayIntent || info?.isPlaying == true
         fun action(action: String, code: Int) = PendingIntent.getService(
             this, code, Intent(this, PlaybackService::class.java).setAction(action),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.icon_transparent)
-            .setContentTitle(info.title)
-            .setContentText(info.artist)
-            .setSubText(info.album)
+            .setContentTitle(info?.title ?: "Aonsoku")
+            .setContentText(info?.artist)
+            .setSubText(info?.album)
             .setContentIntent(openPlayerIntent())
             .setDeleteIntent(action(ACTION_STOP, REQUEST_CODE_STOP))
-            .setOngoing(playingLocally)
+            .setOngoing(localPlayIntent)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
-            .setStyle(MediaStyle().setMediaSession(token).setShowActionsInCompactView(1, 2, 3))
+            .setStyle(MediaStyle().setMediaSession(mediaSession?.sessionCompatToken).setShowActionsInCompactView(1, 2, 3))
             .addAction(R.drawable.ic_shuffle, "Shuffle", action(ACTION_TOGGLE_SHUFFLE, REQUEST_CODE_TOGGLE_SHUFFLE))
             .addAction(android.R.drawable.ic_media_previous, "Previous", action(ACTION_SKIP_PREV, REQUEST_CODE_SKIP_PREV))
             .addAction(
-                if (info.isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
-                if (info.isPlaying) "Pause" else "Play",
+                if (showsPause) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+                if (showsPause) "Pause" else "Play",
                 action(ACTION_PLAY_PAUSE, REQUEST_CODE_PLAY_PAUSE),
             )
             .addAction(android.R.drawable.ic_media_next, "Next", action(ACTION_SKIP_NEXT, REQUEST_CODE_SKIP_NEXT))
@@ -2126,7 +2117,7 @@ class PlaybackService : MediaSessionService(), AudioService {
                 action(ACTION_TOGGLE_LIKE, REQUEST_CODE_TOGGLE_LIKE),
             )
             .build()
-        if (playingLocally && !isForegroundStarted) {
+        if (localPlayIntent && !isForegroundStarted) {
             try {
                 startForeground(NOTIFICATION_ID, notification)
                 isForegroundStarted = true
@@ -2134,7 +2125,7 @@ class PlaybackService : MediaSessionService(), AudioService {
             } catch (error: IllegalStateException) {
                 NativeLogger.warn("Core media foreground start failed: ${error.message}", "playback-service")
             }
-        } else if (!playingLocally && isForegroundStarted) {
+        } else if (!localPlayIntent && isForegroundStarted) {
             stopForeground(STOP_FOREGROUND_DETACH)
             isForegroundStarted = false
         }
@@ -2234,7 +2225,7 @@ class PlaybackService : MediaSessionService(), AudioService {
         if (intent?.action != SERVICE_INTERFACE && intent?.action != "android.media.browse.MediaBrowserService") {
             isBoundToActivity = false
             val currentPlayer = player
-            if (!coreMediaPlaying && currentPlayer?.isPlaying != true) {
+            if (!coreLocalPlayIntent && currentPlayer?.isPlaying != true) {
                 persistence.stopProgressTracking()
                 persistence.flushNow()
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -2247,7 +2238,7 @@ class PlaybackService : MediaSessionService(), AudioService {
     override fun onTaskRemoved(rootIntent: Intent?) {
         NativeLogger.info("PlaybackService onTaskRemoved", "playback-service")
         val currentPlayer = player
-        if (!coreMediaPlaying && currentPlayer?.isPlaying != true) {
+        if (!coreLocalPlayIntent && currentPlayer?.isPlaying != true) {
             // §2.1.8: the service is being stopped, so detach the coordination
             // socket from the foreground service. The plugin keeps the socket
             // in plugin-owned mode; it degrades gracefully and resumes on the
@@ -2275,14 +2266,14 @@ class PlaybackService : MediaSessionService(), AudioService {
                 return START_NOT_STICKY
             }
             val command = when (intent?.action) {
-                ACTION_PLAY_PAUSE -> github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand.TogglePlayPause
-                ACTION_SKIP_NEXT -> github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand.Next
-                ACTION_SKIP_PREV -> github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand.Previous
-                ACTION_STOP -> github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand.Stop
+                ACTION_PLAY_PAUSE -> HostSystemMediaCommand.TogglePlayPause
+                ACTION_SKIP_NEXT -> HostSystemMediaCommand.Next
+                ACTION_SKIP_PREV -> HostSystemMediaCommand.Previous
+                ACTION_STOP -> HostSystemMediaCommand.Stop
                 else -> null
             }
             if (command != null) {
-                AppServices.current()?.currentCoreBridge()?.dispatchSystemMedia(command)
+                dispatchCoreMedia(command)
                 return START_NOT_STICKY
             }
         }
@@ -2368,11 +2359,10 @@ class PlaybackService : MediaSessionService(), AudioService {
         persistence.stopProgressTracking()
         listeners.clear()
         currentSongMetadata = null
-        mediaSession?.run {
-            player?.release()
-            release()
-            mediaSession = null
-        }
+        mediaSession?.release()
+        mediaSession = null
+        player?.release()
+        if (coreMediaVisible) coreSessionPlayer.release()
         player = null
         basePlayer = null
         super.onDestroy()

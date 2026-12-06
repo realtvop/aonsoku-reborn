@@ -40158,7 +40158,8 @@ var StoredSession = Schema_exports.Union([
   Schema_exports.TaggedStruct("pendingSwitch", {
     owner: AccountScope,
     credentials: SubsonicCredentials,
-    keepApproved: Schema_exports.optional(Schema_exports.Boolean)
+    keepApproved: Schema_exports.optional(Schema_exports.Boolean),
+    keepVerifiedFor: Schema_exports.optional(Schema_exports.String)
   })
 ]);
 var decodeStored = Schema_exports.decodeUnknownSync(StoredSession);
@@ -40193,6 +40194,71 @@ function parseFallback(value3, primary) {
   if (!value3?.trim()) return Effect_exports.succeed(null);
   const url = normalizeServerUrl(value3);
   return url === null ? Effect_exports.fail(new SessionError({ kind: "invalidServerUrl" })) : Effect_exports.succeed(url === primary ? null : url);
+}
+function verifyLibrary(http, credentials, previous, next2) {
+  const signed = authParams(
+    credentials.account.username,
+    credentials.secret,
+    credentials.authType,
+    credentials.server.protocolVersion
+  );
+  const pageSize = 200;
+  const catalogPage = (url, query, songOffset) => request3(http, url, "search3", signed, queryParams({
+    query,
+    songOffset,
+    songCount: pageSize,
+    artistCount: 0,
+    albumCount: 0
+  }), 5e3).pipe(
+    Effect_exports.flatMap((body) => Effect_exports.try({
+      try: () => {
+        const result4 = object(body.searchResult3);
+        if (result4 !== body.searchResult3) throw new Error();
+        return collection(result4.song, song);
+      },
+      catch: () => new SessionError({ kind: "invalidServerUrl" })
+    }))
+  );
+  const mediaKey = (track2) => JSON.stringify([
+    track2.id,
+    track2.title,
+    track2.albumId,
+    track2.album,
+    track2.artistId,
+    track2.artist,
+    track2.duration,
+    track2.size,
+    track2.path,
+    track2.track,
+    track2.discNumber,
+    track2.musicBrainzId
+  ]);
+  return Effect_exports.gen(function* () {
+    const [oldPing, newPing] = yield* Effect_exports.all(
+      [request3(http, previous, "ping", signed, [], 5e3), request3(http, next2, "ping", signed, [], 5e3)],
+      { concurrency: 2 }
+    );
+    const type = serverInfo(oldPing).serverType;
+    if (type !== serverInfo(newPing).serverType) return null;
+    const query = type === "navidrome" ? '""' : "";
+    const seen2 = /* @__PURE__ */ new Set();
+    for (; ; ) {
+      const [oldPage, nextPage] = yield* Effect_exports.all(
+        [catalogPage(previous, query, seen2.size), catalogPage(next2, query, seen2.size)],
+        { concurrency: 2 }
+      );
+      if (oldPage.length !== nextPage.length || oldPage.length > pageSize) return null;
+      if (oldPage.length === 0) return seen2.size > 0 ? newPing : null;
+      if (JSON.stringify(oldPage.map(mediaKey).sort()) !== JSON.stringify(nextPage.map(mediaKey).sort())) return null;
+      for (const track2 of oldPage) {
+        if (!track2.title || seen2.has(track2.id)) return null;
+        seen2.add(track2.id);
+      }
+    }
+  }).pipe(
+    Effect_exports.timeoutOrElse({ duration: "30 seconds", orElse: () => Effect_exports.succeed(null) }),
+    Effect_exports.catch(() => Effect_exports.succeed(null))
+  );
 }
 function runInScope(scope3, effect2) {
   return Effect_exports.uninterruptibleMask(
@@ -40339,7 +40405,7 @@ function makeSessionScope(options) {
         else yield* publish2(next2);
         restored = true;
       }
-      if (record3._tag === "pendingSwitch" && record3.keepApproved) {
+      if (record3._tag === "pendingSwitch" && record3.keepApproved && record3.keepVerifiedFor === record3.credentials.account.primaryServerUrl) {
         yield* completeKeep(record3);
       }
     });
@@ -40439,7 +40505,17 @@ function makeSessionScope(options) {
           }
           yield* closeSessions();
           if (decision === "keep") {
-            const approved = { ...record3, keepApproved: true };
+            const url = record3.credentials.account.primaryServerUrl;
+            const direct = record3.keepVerifiedFor === url ? null : yield* verifyLibrary(http, record3.credentials, record3.owner.primaryServerUrl, url);
+            if (record3.keepVerifiedFor !== url && !direct) {
+              return yield* new SessionError({ kind: "libraryBelongsToAnotherAccount" });
+            }
+            const approved = {
+              ...record3,
+              keepApproved: true,
+              keepVerifiedFor: url,
+              credentials: { ...record3.credentials, activeUrl: url, ...direct && { server: serverInfo(direct) } }
+            };
             yield* persist(approved);
             record3 = approved;
             return yield* completeKeep(approved);
@@ -40480,7 +40556,19 @@ function makeSessionScope(options) {
           });
         }));
       }),
-      changeServer: (primary, fallback) => Effect_exports.gen(function* () {
+      canKeepServerData: (primary) => Effect_exports.gen(function* () {
+        const url = normalizeServerUrl(primary);
+        const current = yield* locked(Effect_exports.andThen(ready, Effect_exports.sync(() => active)));
+        if (!url || !current || url === current.credentials.account.primaryServerUrl) return false;
+        const direct = yield* runInScope(current.scope, verifyLibrary(
+          http,
+          current.credentials,
+          current.credentials.account.primaryServerUrl,
+          url
+        ));
+        return active === current && direct !== null;
+      }),
+      changeServer: (primary, fallback, requireVerifiedKeep = false) => Effect_exports.gen(function* () {
         const primaryServerUrl = normalizeServerUrl(primary);
         if (!primaryServerUrl)
           return yield* new SessionError({ kind: "invalidServerUrl" });
@@ -40503,7 +40591,15 @@ function makeSessionScope(options) {
           authType,
           server.protocolVersion
         );
-        const route = yield* runInScope(
+        const direct = requireVerifiedKeep ? yield* runInScope(current.scope, verifyLibrary(
+          http,
+          previous,
+          account.primaryServerUrl,
+          primaryServerUrl
+        )) : null;
+        if (requireVerifiedKeep && !direct)
+          return yield* new SessionError({ kind: "libraryBelongsToAnotherAccount" });
+        const route = direct ? { activeUrl: primaryServerUrl, value: direct } : yield* runInScope(
           current.scope,
           serverURLFallback(
             { ...nextAccount, fallbackUrl, activeUrl: primaryServerUrl },
@@ -40518,6 +40614,7 @@ function makeSessionScope(options) {
             const next2 = {
               _tag: "pendingSwitch",
               owner: account,
+              ...direct && { keepVerifiedFor: primaryServerUrl },
               credentials: {
                 ...previous,
                 account: nextAccount,
@@ -41708,7 +41805,7 @@ function makeAccountCoordination(credentials, accountScope, http, ws, secure, se
         Effect_exports.gen(function* () {
           const serverUrl = normalizeServerUrl(input.serverUrl);
           const identityUrl = input.identityUrl === void 0 ? void 0 : normalizeServerUrl(input.identityUrl);
-          if (!serverUrl || /[?#]/.test(input.serverUrl) || input.identityUrl !== void 0 && !identityUrl)
+          if (!serverUrl || /[?#]/.test(input.serverUrl) || input.identityUrl !== void 0 && (!identityUrl || /[?#]/.test(input.identityUrl)))
             return yield* failure("invalid_identity");
           if (worker) yield* Fiber_exports.interrupt(worker);
           yield* mutations.withPermit(
@@ -50607,10 +50704,16 @@ var SessionRpcs = RpcGroup_exports.make(
     success: SessionState,
     error: SessionError
   }),
+  Rpc_exports.make("Session.canKeepServerData", {
+    payload: { primaryServerUrl: Schema_exports.String },
+    success: Schema_exports.Boolean,
+    error: SessionError
+  }),
   Rpc_exports.make("Session.changeServer", {
     payload: {
       primaryServerUrl: Schema_exports.String,
-      fallbackUrl: Schema_exports.NullOr(Schema_exports.String)
+      fallbackUrl: Schema_exports.NullOr(Schema_exports.String),
+      requireVerifiedKeep: Schema_exports.optional(Schema_exports.Boolean)
     },
     success: SessionState,
     error: Schema_exports.Union([SessionError, SubsonicError])
@@ -50628,7 +50731,8 @@ var SessionRpcHandlers = SessionRpcs.toLayer(
       "Session.signIn": (input) => session.signIn(input),
       "Session.resolveAccountSwitch": ({ decision }) => session.resolveAccountSwitch(decision),
       "Session.updateFallbackUrl": ({ fallbackUrl }) => session.updateFallbackUrl(fallbackUrl),
-      "Session.changeServer": ({ primaryServerUrl, fallbackUrl }) => session.changeServer(primaryServerUrl, fallbackUrl),
+      "Session.canKeepServerData": ({ primaryServerUrl }) => session.canKeepServerData(primaryServerUrl),
+      "Session.changeServer": ({ primaryServerUrl, fallbackUrl, requireVerifiedKeep }) => session.changeServer(primaryServerUrl, fallbackUrl, requireVerifiedKeep),
       "Session.eraseAccount": () => session.eraseAccount,
       "Session.signOut": () => session.signOut(),
       "Session.shutdown": () => session.shutdown

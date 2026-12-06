@@ -8,6 +8,9 @@ import github.realtvop.aonsoku.plugins.bridge.AuthenticationService
 import github.realtvop.aonsoku.plugins.coordination.CoordinationService
 import github.realtvop.aonsoku.plugins.core.CoreAudioPlayerBackend
 import github.realtvop.aonsoku.plugins.core.CoreRuntimeBridge
+import github.realtvop.aonsoku.plugins.core.CoreKeystoreStorage
+import github.realtvop.aonsoku.plugins.core.HostFileSystemAdapter
+import github.realtvop.aonsoku.plugins.core.HostSqlAdapter
 import github.realtvop.aonsoku.plugins.data.LibraryService
 import github.realtvop.aonsoku.plugins.preferences.PreferencesService
 import github.realtvop.aonsoku.sdk.generated.HostLyricsService
@@ -68,6 +71,20 @@ class AppServices internal constructor(
             bridge?.shutdown()
         } finally {
             bridge = null
+        }
+    }
+
+    suspend fun resetUnreadableCoreData() = withContext(Dispatchers.IO) {
+        coreBridgeLock.withLock {
+            check(bridge == null)
+            val app = checkNotNull(context)
+            val name = HostSqlAdapter.DATABASE_NAME
+            app.deleteDatabase(name)
+            val db = app.getDatabasePath(name)
+            check(listOf("", "-wal", "-shm", "-journal").none { java.io.File(db.path + it).exists() })
+            val (media, cache) = HostFileSystemAdapter.roots(app)
+            check(media.deleteRecursively() && cache.deleteRecursively())
+            CoreKeystoreStorage(app).reset()
         }
     }
 

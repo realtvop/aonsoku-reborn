@@ -1143,7 +1143,8 @@ function makeAccountCoordination(
           Effect.gen(function* () {
             const serverUrl = normalizeServerUrl(input.serverUrl);
             const identityUrl = input.identityUrl === undefined ? undefined : normalizeServerUrl(input.identityUrl);
-            if (!serverUrl || /[?#]/.test(input.serverUrl) || (input.identityUrl !== undefined && !identityUrl))
+            if (!serverUrl || /[?#]/.test(input.serverUrl) ||
+                (input.identityUrl !== undefined && (!identityUrl || /[?#]/.test(input.identityUrl))))
               return yield* failure("invalid_identity");
             if (worker) yield* Fiber.interrupt(worker);
             yield* mutations.withPermit(

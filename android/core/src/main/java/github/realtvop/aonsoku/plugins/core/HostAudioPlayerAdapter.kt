@@ -52,9 +52,7 @@ import github.realtvop.aonsoku.sdk.generated.HostPlaybackClockAnchor
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
-import github.realtvop.aonsoku.plugins.AppServices
 import github.realtvop.aonsoku.plugins.audio.AudioCacheService
-import github.realtvop.aonsoku.plugins.audio.PlaybackService
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -140,6 +138,7 @@ internal class ExoCoreAudioPlayer(
     private val context: Context,
     private val focus: CoreAudioFocus,
     private val legacyCache: AudioCacheService,
+    private val setPlayIntent: (Boolean) -> Unit,
 ) : CoreAudioPlayerBackend {
     private val closed = AtomicBoolean()
     private val player = lazy {
@@ -158,10 +157,20 @@ internal class ExoCoreAudioPlayer(
 
     override suspend fun load(request: HostAudioLoadRequest) = withContext(Dispatchers.Main.immediate) {
         check(!closed.get())
+        setPlayIntent(request.autoplay)
+        try {
+            loadOnMain(request)
+        } catch (error: Exception) {
+            setPlayIntent(false)
+            throw error
+        }
+    }
+
+    private suspend fun loadOnMain(request: HostAudioLoadRequest) {
         val executor = player.value
         legacyRequest = null
         val source = request.source
-        val legacy = legacyCache.file(source.songId)?.takeIf { !source.urlOrPath.startsWith('/') }
+        val legacy = legacyCache.legacyPlaybackFile(source.songId)?.takeIf { !source.urlOrPath.startsWith('/') }
         if (legacy != null) {
             try {
                 if (legacy.length() == 0L) throw IOException("Empty legacy audio file")
@@ -170,10 +179,10 @@ internal class ExoCoreAudioPlayer(
                 executor.awaitReady()
                 legacyRequest = request
                 if (request.autoplay) {
-                    acquireFocus()
+                    focus.acquire()
                     executor.play()
                 }
-                return@withContext
+                return
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: IOException) {
@@ -201,7 +210,7 @@ internal class ExoCoreAudioPlayer(
         pause()
         setMediaSource(media, (request.startTimeSec.coerceAtLeast(0.0) * 1_000).toLong())
         volume = gain
-        if (request.autoplay) acquireFocus()
+        if (request.autoplay) focus.acquire()
         playWhenReady = request.autoplay
         prepare()
     }
@@ -238,16 +247,20 @@ internal class ExoCoreAudioPlayer(
 
     override suspend fun play() = control {
         check(currentMediaItem != null)
-        acquireFocus()
-        this.play()
+        setPlayIntent(true)
+        try {
+            focus.acquire()
+            this.play()
+        } catch (error: Exception) {
+            setPlayIntent(false)
+            throw error
+        }
     }
 
-    private fun acquireFocus() {
-        (AppServices.current()?.audioService() as? PlaybackService)?.prepareCoreForeground()
-        focus.acquire()
+    override suspend fun pause() = control {
+        pause()
+        setPlayIntent(false)
     }
-
-    override suspend fun pause() = control { pause() }
 
     override suspend fun seek(request: HostAudioSeekRequest) = control {
         seekTo((request.positionSec.coerceAtLeast(0.0) * 1_000).toLong())
@@ -259,6 +272,7 @@ internal class ExoCoreAudioPlayer(
         preload = null
         legacyRequest = null
         focus.release()
+        setPlayIntent(false)
     }
 
     override suspend fun setGain(request: HostAudioGainRequest) = control {
@@ -302,6 +316,7 @@ internal class ExoCoreAudioPlayer(
             override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
                 if (state != Player.STATE_ENDED) return
                 val generation = eventTime.generation ?: return
+                if (generation == executor.currentMediaItem.generation) setPlayIntent(false)
                 trySend(HostAudioPlayerEvent.Ended(generation))
             }
 
@@ -312,15 +327,20 @@ internal class ExoCoreAudioPlayer(
                 if (legacy != null) {
                     legacyRequest = null
                     val position = executor.currentPosition.coerceAtLeast(0) / 1000.0
-                    val autoplay = executor.playWhenReady
                     launch {
                         runCatching { legacyCache.remove(listOf(legacy.source.songId)) }
                         if (!closed.get() && executor.currentMediaItem.generation == generation) {
-                            executor.install(legacy.copy(startTimeSec = position, autoplay = autoplay), legacy.source)
+                            try {
+                                executor.install(legacy.copy(startTimeSec = position, autoplay = executor.playWhenReady), legacy.source)
+                            } catch (error: Exception) {
+                                setPlayIntent(false)
+                                trySend(HostAudioPlayerEvent.Error(hostNetworkError(error), generation))
+                            }
                         }
                     }
                     return
                 }
+                if (generation == executor.currentMediaItem.generation) setPlayIntent(false)
                 trySend(HostAudioPlayerEvent.Error(hostNetworkError(error), generation))
             }
         }
@@ -369,6 +389,7 @@ internal class ExoCoreAudioPlayer(
             if (player.isInitialized()) player.value.release()
             preload = null
             focus.release()
+            setPlayIntent(false)
         }
     }
 

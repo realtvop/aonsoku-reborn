@@ -183,9 +183,12 @@ internal class HostFileSystemAdapter(
     private fun contains(root: File, file: File) = root == file || file.path.startsWith(root.path + "/")
 
     companion object {
+        fun roots(context: Context) = Pair(
+            File(context.noBackupFilesDir, "unified-core"), File(context.cacheDir, "unified-core"),
+        )
+
         fun production(context: Context): HostFileSystemAdapter {
-            val media = File(context.noBackupFilesDir, "unified-core")
-            val cache = File(context.cacheDir, "unified-core")
+            val (media, cache) = roots(context)
             return HostFileSystemAdapter(
                 File(cache, "audio"), File(media, "downloads"), File(cache, "staging"),
                 File(media, "database"),

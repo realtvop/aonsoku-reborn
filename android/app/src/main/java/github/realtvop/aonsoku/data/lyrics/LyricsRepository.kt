@@ -2,9 +2,9 @@ package github.realtvop.aonsoku.data.lyrics
 
 import github.realtvop.aonsoku.data.LibraryRepository
 import github.realtvop.aonsoku.data.NetworkMonitor
+import github.realtvop.aonsoku.data.api.ApiException
 import github.realtvop.aonsoku.data.model.Song
 import github.realtvop.aonsoku.data.runSuspendCatching
-import github.realtvop.aonsoku.plugins.AppServices
 import github.realtvop.aonsoku.plugins.bridge.ServerCredentials
 import github.realtvop.aonsoku.plugins.bridge.SubsonicAuthBuilder
 import github.realtvop.aonsoku.sdk.generated.HostLyricsGetChoicePayload
@@ -36,7 +36,7 @@ import kotlin.math.roundToLong
 
 /** Resolves lyrics in the shared core and keeps Android's native choice and cache formats. */
 class LyricsRepository(
-    private val services: AppServices,
+    private val admittedClient: () -> LyricsClient?,
     private val songs: LibraryRepository,
     private val settings: SettingsRepository,
     private val network: NetworkMonitor,
@@ -50,7 +50,7 @@ class LyricsRepository(
     /** Changes when lyrics that were loaded before may be different now. */
     val revision: StateFlow<Int> = _revision.asStateFlow()
 
-    private suspend fun client(): LyricsClient = services.coreBridge(host).client.lyrics
+    private fun client(): LyricsClient = admittedClient() ?: throw ApiException.NotSignedIn()
 
     /** Queue entries may lack the file path used in the song's choice key. */
     suspend fun identify(song: Song): LyricsSong {
@@ -202,7 +202,7 @@ class LyricsRepository(
 
     suspend fun clearAccount() = operations.withLock {
         host.clearAccount()
-        client().clearNegativeCache()
+        admittedClient()?.clearNegativeCache()
         _revision.update { it + 1 }
     }
 

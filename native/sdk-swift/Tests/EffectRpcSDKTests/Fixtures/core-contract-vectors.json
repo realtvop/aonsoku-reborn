@@ -108204,6 +108204,49 @@
         "name": "session",
         "rpcs": [
           {
+            "tag": "Session.canKeepServerData",
+            "stream": false,
+            "payload": [
+              {
+                "primaryServerUrl": "Aonsoku"
+              }
+            ],
+            "success": [
+              true,
+              false
+            ],
+            "error": [
+              {
+                "_tag": "SessionError",
+                "kind": "accountDataEraseFailed"
+              },
+              {
+                "_tag": "SessionError",
+                "kind": "decisionPending"
+              },
+              {
+                "_tag": "SessionError",
+                "kind": "invalidAccount"
+              },
+              {
+                "_tag": "SessionError",
+                "kind": "invalidServerUrl"
+              },
+              {
+                "_tag": "SessionError",
+                "kind": "libraryBelongsToAnotherAccount"
+              },
+              {
+                "_tag": "SessionError",
+                "kind": "notSignedIn"
+              },
+              {
+                "_tag": "SessionError",
+                "kind": "storage"
+              }
+            ]
+          },
+          {
             "tag": "Session.changeServer",
             "stream": false,
             "payload": [
@@ -108214,6 +108257,16 @@
               {
                 "primaryServerUrl": "Aonsoku",
                 "fallbackUrl": "Aonsoku"
+              },
+              {
+                "primaryServerUrl": "Aonsoku",
+                "fallbackUrl": null,
+                "requireVerifiedKeep": true
+              },
+              {
+                "primaryServerUrl": "Aonsoku",
+                "fallbackUrl": null,
+                "requireVerifiedKeep": false
               }
             ],
             "success": [

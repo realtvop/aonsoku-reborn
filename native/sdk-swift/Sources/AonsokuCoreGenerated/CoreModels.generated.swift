@@ -8575,34 +8575,29 @@ public enum QueueUpdateContextQueueError: Error, Codable, Sendable, Equatable {
     }
 }
 
-public struct SessionChangeServerPayload: Codable, Sendable, Equatable {
-    public let fallbackUrl: String?
+public struct SessionCanKeepServerDataPayload: Codable, Sendable, Equatable {
     public let primaryServerUrl: String
 
-    public init(fallbackUrl: String?, primaryServerUrl: String) {
-        self.fallbackUrl = fallbackUrl
+    public init(primaryServerUrl: String) {
         self.primaryServerUrl = primaryServerUrl
     }
 
     private enum CodingKeys: String, CodingKey {
-        case field0 = "fallbackUrl"
-        case field1 = "primaryServerUrl"
+        case field0 = "primaryServerUrl"
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.fallbackUrl = try container.decode(String?.self, forKey: .field0)
-        self.primaryServerUrl = try container.decode(String.self, forKey: .field1)
+        self.primaryServerUrl = try container.decode(String.self, forKey: .field0)
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(self.fallbackUrl, forKey: .field0)
-        try container.encode(self.primaryServerUrl, forKey: .field1)
+        try container.encode(self.primaryServerUrl, forKey: .field0)
     }
 }
 
-public enum SessionChangeServerErrorSessionErrorKind: String, Codable, Sendable, Equatable {
+public enum SessionCanKeepServerDataErrorSessionErrorKind: String, Codable, Sendable, Equatable {
     case accountDataEraseFailed = "accountDataEraseFailed"
     case decisionPending = "decisionPending"
     case invalidAccount = "invalidAccount"
@@ -8612,8 +8607,73 @@ public enum SessionChangeServerErrorSessionErrorKind: String, Codable, Sendable,
     case storage = "storage"
 }
 
+public enum SessionCanKeepServerDataError: Error, Codable, Sendable, Equatable {
+    case sessionError(kind: SessionCanKeepServerDataErrorSessionErrorKind)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "kind"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "SessionError":
+            self = .sessionError(
+                kind: try container.decode(SessionCanKeepServerDataErrorSessionErrorKind.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .sessionError(value0):
+            try container.encode("SessionError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public struct SessionChangeServerPayload: Codable, Sendable, Equatable {
+    public let fallbackUrl: String?
+    public let primaryServerUrl: String
+    public let requireVerifiedKeep: Bool?
+
+    public init(fallbackUrl: String?, primaryServerUrl: String, requireVerifiedKeep: Bool? = nil) {
+        self.fallbackUrl = fallbackUrl
+        self.primaryServerUrl = primaryServerUrl
+        self.requireVerifiedKeep = requireVerifiedKeep
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "fallbackUrl"
+        case field1 = "primaryServerUrl"
+        case field2 = "requireVerifiedKeep"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.fallbackUrl = try container.decode(String?.self, forKey: .field0)
+        self.primaryServerUrl = try container.decode(String.self, forKey: .field1)
+        self.requireVerifiedKeep = try container.decodeIfPresent(Bool.self, forKey: .field2)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.fallbackUrl, forKey: .field0)
+        try container.encode(self.primaryServerUrl, forKey: .field1)
+        try container.encodeIfPresent(self.requireVerifiedKeep, forKey: .field2)
+    }
+}
+
 public enum SessionChangeServerError: Error, Codable, Sendable, Equatable {
-    case sessionError(kind: SessionChangeServerErrorSessionErrorKind)
+    case sessionError(kind: SessionCanKeepServerDataErrorSessionErrorKind)
     case subsonicError(code: Int64? = nil, kind: LibraryCountAlbumsErrorSubsonicErrorKind, protocolVersion: String? = nil)
 
     private enum CodingKeys: String, CodingKey {
@@ -8629,7 +8689,7 @@ public enum SessionChangeServerError: Error, Codable, Sendable, Equatable {
         switch tag {
         case "SessionError":
             self = .sessionError(
-                kind: try container.decode(SessionChangeServerErrorSessionErrorKind.self, forKey: .field0)
+                kind: try container.decode(SessionCanKeepServerDataErrorSessionErrorKind.self, forKey: .field0)
             )
         case "SubsonicError":
             self = .subsonicError(
@@ -8660,7 +8720,7 @@ public enum SessionChangeServerError: Error, Codable, Sendable, Equatable {
 }
 
 public enum SessionEraseAccountError: Error, Codable, Sendable, Equatable {
-    case sessionError(kind: SessionChangeServerErrorSessionErrorKind)
+    case sessionError(kind: SessionCanKeepServerDataErrorSessionErrorKind)
 
     private enum CodingKeys: String, CodingKey {
         case tag = "_tag"
@@ -8673,7 +8733,7 @@ public enum SessionEraseAccountError: Error, Codable, Sendable, Equatable {
         switch tag {
         case "SessionError":
             self = .sessionError(
-                kind: try container.decode(SessionChangeServerErrorSessionErrorKind.self, forKey: .field0)
+                kind: try container.decode(SessionCanKeepServerDataErrorSessionErrorKind.self, forKey: .field0)
             )
         default:
             throw DecodingError.dataCorruptedError(
@@ -8693,7 +8753,7 @@ public enum SessionEraseAccountError: Error, Codable, Sendable, Equatable {
 }
 
 public enum SessionGetStateError: Error, Codable, Sendable, Equatable {
-    case sessionError(kind: SessionChangeServerErrorSessionErrorKind)
+    case sessionError(kind: SessionCanKeepServerDataErrorSessionErrorKind)
 
     private enum CodingKeys: String, CodingKey {
         case tag = "_tag"
@@ -8706,7 +8766,7 @@ public enum SessionGetStateError: Error, Codable, Sendable, Equatable {
         switch tag {
         case "SessionError":
             self = .sessionError(
-                kind: try container.decode(SessionChangeServerErrorSessionErrorKind.self, forKey: .field0)
+                kind: try container.decode(SessionCanKeepServerDataErrorSessionErrorKind.self, forKey: .field0)
             )
         default:
             throw DecodingError.dataCorruptedError(
@@ -8754,7 +8814,7 @@ public struct SessionResolveAccountSwitchPayload: Codable, Sendable, Equatable {
 }
 
 public enum SessionResolveAccountSwitchError: Error, Codable, Sendable, Equatable {
-    case sessionError(kind: SessionChangeServerErrorSessionErrorKind)
+    case sessionError(kind: SessionCanKeepServerDataErrorSessionErrorKind)
 
     private enum CodingKeys: String, CodingKey {
         case tag = "_tag"
@@ -8767,7 +8827,7 @@ public enum SessionResolveAccountSwitchError: Error, Codable, Sendable, Equatabl
         switch tag {
         case "SessionError":
             self = .sessionError(
-                kind: try container.decode(SessionChangeServerErrorSessionErrorKind.self, forKey: .field0)
+                kind: try container.decode(SessionCanKeepServerDataErrorSessionErrorKind.self, forKey: .field0)
             )
         default:
             throw DecodingError.dataCorruptedError(
@@ -8787,7 +8847,7 @@ public enum SessionResolveAccountSwitchError: Error, Codable, Sendable, Equatabl
 }
 
 public enum SessionSignInError: Error, Codable, Sendable, Equatable {
-    case sessionError(kind: SessionChangeServerErrorSessionErrorKind)
+    case sessionError(kind: SessionCanKeepServerDataErrorSessionErrorKind)
     case subsonicError(code: Int64? = nil, kind: LibraryCountAlbumsErrorSubsonicErrorKind, protocolVersion: String? = nil)
 
     private enum CodingKeys: String, CodingKey {
@@ -8803,7 +8863,7 @@ public enum SessionSignInError: Error, Codable, Sendable, Equatable {
         switch tag {
         case "SessionError":
             self = .sessionError(
-                kind: try container.decode(SessionChangeServerErrorSessionErrorKind.self, forKey: .field0)
+                kind: try container.decode(SessionCanKeepServerDataErrorSessionErrorKind.self, forKey: .field0)
             )
         case "SubsonicError":
             self = .subsonicError(
@@ -8834,7 +8894,7 @@ public enum SessionSignInError: Error, Codable, Sendable, Equatable {
 }
 
 public enum SessionSignOutError: Error, Codable, Sendable, Equatable {
-    case sessionError(kind: SessionChangeServerErrorSessionErrorKind)
+    case sessionError(kind: SessionCanKeepServerDataErrorSessionErrorKind)
 
     private enum CodingKeys: String, CodingKey {
         case tag = "_tag"
@@ -8847,7 +8907,7 @@ public enum SessionSignOutError: Error, Codable, Sendable, Equatable {
         switch tag {
         case "SessionError":
             self = .sessionError(
-                kind: try container.decode(SessionChangeServerErrorSessionErrorKind.self, forKey: .field0)
+                kind: try container.decode(SessionCanKeepServerDataErrorSessionErrorKind.self, forKey: .field0)
             )
         default:
             throw DecodingError.dataCorruptedError(
@@ -8889,7 +8949,7 @@ public struct SessionUpdateFallbackUrlPayload: Codable, Sendable, Equatable {
 }
 
 public enum SessionUpdateFallbackUrlError: Error, Codable, Sendable, Equatable {
-    case sessionError(kind: SessionChangeServerErrorSessionErrorKind)
+    case sessionError(kind: SessionCanKeepServerDataErrorSessionErrorKind)
 
     private enum CodingKeys: String, CodingKey {
         case tag = "_tag"
@@ -8902,7 +8962,7 @@ public enum SessionUpdateFallbackUrlError: Error, Codable, Sendable, Equatable {
         switch tag {
         case "SessionError":
             self = .sessionError(
-                kind: try container.decode(SessionChangeServerErrorSessionErrorKind.self, forKey: .field0)
+                kind: try container.decode(SessionCanKeepServerDataErrorSessionErrorKind.self, forKey: .field0)
             )
         default:
             throw DecodingError.dataCorruptedError(
@@ -8922,7 +8982,7 @@ public enum SessionUpdateFallbackUrlError: Error, Codable, Sendable, Equatable {
 }
 
 public enum SessionWatchStateError: Error, Codable, Sendable, Equatable {
-    case sessionError(kind: SessionChangeServerErrorSessionErrorKind)
+    case sessionError(kind: SessionCanKeepServerDataErrorSessionErrorKind)
 
     private enum CodingKeys: String, CodingKey {
         case tag = "_tag"
@@ -8935,7 +8995,7 @@ public enum SessionWatchStateError: Error, Codable, Sendable, Equatable {
         switch tag {
         case "SessionError":
             self = .sessionError(
-                kind: try container.decode(SessionChangeServerErrorSessionErrorKind.self, forKey: .field0)
+                kind: try container.decode(SessionCanKeepServerDataErrorSessionErrorKind.self, forKey: .field0)
             )
         default:
             throw DecodingError.dataCorruptedError(

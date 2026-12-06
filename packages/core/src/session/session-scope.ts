@@ -13,9 +13,9 @@ import {
 import { HostHttp, HostSecureStorage } from "../host/index.ts";
 import { makeQueueService, type QueueService } from "../queue/queue-service.ts";
 import { authParams, SubsonicCredentials } from "../subsonic/auth.ts";
-import { authenticate, request } from "../subsonic/client.ts";
+import { authenticate, queryParams, request } from "../subsonic/client.ts";
 import { SubsonicError } from "../subsonic/models.ts";
-import { serverInfo } from "../subsonic/response.ts";
+import { collection, object, serverInfo, song } from "../subsonic/response.ts";
 import { serverURLFallback } from "../subsonic/server-url-fallback.ts";
 import { SubsonicService } from "../subsonic/subsonic-service.ts";
 import { AccountScope, normalizeServerUrl, sameAccount } from "./account.ts";
@@ -39,6 +39,7 @@ const StoredSession = Schema.Union([
     owner: AccountScope,
     credentials: SubsonicCredentials,
     keepApproved: Schema.optional(Schema.Boolean),
+    keepVerifiedFor: Schema.optional(Schema.String),
   }),
 ]);
 type StoredSession = typeof StoredSession.Type;
@@ -103,6 +104,59 @@ function parseFallback(value: string | null | undefined, primary: string) {
   return url === null
     ? Effect.fail(new SessionError({ kind: "invalidServerUrl" }))
     : Effect.succeed(url === primary ? null : url);
+}
+
+// Subsonic has no instance identifier. Compare the complete song catalog
+// in pages, using stable IDs and media metadata from both primary addresses.
+function verifyLibrary(http: HostHttp["Service"], credentials: SubsonicCredentials, previous: string, next: string) {
+  const signed = authParams(
+    credentials.account.username, credentials.secret, credentials.authType, credentials.server.protocolVersion,
+  );
+  const pageSize = 200;
+  const catalogPage = (url: string, query: string, songOffset: number) =>
+    request(http, url, "search3", signed, queryParams({
+      query, songOffset, songCount: pageSize, artistCount: 0, albumCount: 0,
+    }), 5_000).pipe(
+      Effect.flatMap((body) => Effect.try({
+        try: () => {
+          const result = object(body.searchResult3);
+          if (result !== body.searchResult3) throw new Error();
+          return collection(result.song, song);
+        },
+        catch: () => new SessionError({ kind: "invalidServerUrl" }),
+      })),
+    );
+  const mediaKey = (track: NonNullable<ReturnType<typeof song>>) => JSON.stringify([
+    track.id, track.title, track.albumId, track.album, track.artistId, track.artist,
+    track.duration, track.size, track.path, track.track, track.discNumber, track.musicBrainzId,
+  ]);
+
+  return Effect.gen(function* () {
+    const [oldPing, newPing] = yield* Effect.all(
+      [request(http, previous, "ping", signed, [], 5_000), request(http, next, "ping", signed, [], 5_000)],
+      { concurrency: 2 },
+    );
+    const type = serverInfo(oldPing).serverType;
+    if (type !== serverInfo(newPing).serverType) return null;
+    const query = type === "navidrome" ? '""' : "";
+    const seen = new Set<string>();
+    for (;;) {
+      const [oldPage, nextPage] = yield* Effect.all(
+        [catalogPage(previous, query, seen.size), catalogPage(next, query, seen.size)],
+        { concurrency: 2 },
+      );
+      if (oldPage.length !== nextPage.length || oldPage.length > pageSize) return null;
+      if (oldPage.length === 0) return seen.size > 0 ? newPing : null;
+      if (JSON.stringify(oldPage.map(mediaKey).sort()) !== JSON.stringify(nextPage.map(mediaKey).sort())) return null;
+      for (const track of oldPage) {
+        if (!track.title || seen.has(track.id)) return null;
+        seen.add(track.id);
+      }
+    }
+  }).pipe(
+    Effect.timeoutOrElse({ duration: "30 seconds", orElse: () => Effect.succeed(null) }),
+    Effect.catch(() => Effect.succeed(null)),
+  );
 }
 
 // Joiners own caller cancellation, while the session owns teardown of all
@@ -286,7 +340,8 @@ function makeSessionScope(options: SessionScopeOptions) {
         else yield* publish(next);
         restored = true;
       }
-      if (record._tag === "pendingSwitch" && record.keepApproved) {
+      if (record._tag === "pendingSwitch" && record.keepApproved &&
+          record.keepVerifiedFor === record.credentials.account.primaryServerUrl) {
         yield* completeKeep(record);
       }
     });
@@ -398,9 +453,18 @@ function makeSessionScope(options: SessionScopeOptions) {
             }
             yield* closeSessions();
             if (decision === "keep") {
+              const url = record.credentials.account.primaryServerUrl;
+              const direct = record.keepVerifiedFor === url ? null
+                : yield* verifyLibrary(http, record.credentials, record.owner.primaryServerUrl, url);
+              if (record.keepVerifiedFor !== url && !direct) {
+                return yield* new SessionError({ kind: "libraryBelongsToAnotherAccount" });
+              }
               // Secure storage and SQLite commit separately. Record the approved
               // decision first so a later launch can repeat an interrupted move.
-              const approved = { ...record, keepApproved: true };
+              const approved = {
+                ...record, keepApproved: true, keepVerifiedFor: url,
+                credentials: { ...record.credentials, activeUrl: url, ...(direct && { server: serverInfo(direct) }) },
+              };
               yield* persist(approved);
               record = approved;
               return yield* completeKeep(approved);
@@ -439,7 +503,17 @@ function makeSessionScope(options: SessionScopeOptions) {
             });
           }));
         }),
-      changeServer: (primary: string, fallback: string | null) =>
+      canKeepServerData: (primary: string) =>
+        Effect.gen(function* () {
+          const url = normalizeServerUrl(primary);
+          const current = yield* locked(Effect.andThen(ready, Effect.sync(() => active)));
+          if (!url || !current || url === current.credentials.account.primaryServerUrl) return false;
+          const direct = yield* runInScope(current.scope, verifyLibrary(
+            http, current.credentials, current.credentials.account.primaryServerUrl, url,
+          ));
+          return active === current && direct !== null;
+        }),
+      changeServer: (primary: string, fallback: string | null, requireVerifiedKeep = false) =>
         Effect.gen(function* () {
           const primaryServerUrl = normalizeServerUrl(primary);
           if (!primaryServerUrl)
@@ -463,7 +537,12 @@ function makeSessionScope(options: SessionScopeOptions) {
             authType,
             server.protocolVersion,
           );
-          const route = yield* runInScope(
+          const direct = requireVerifiedKeep ? yield* runInScope(current.scope, verifyLibrary(
+            http, previous, account.primaryServerUrl, primaryServerUrl,
+          )) : null;
+          if (requireVerifiedKeep && !direct)
+            return yield* new SessionError({ kind: "libraryBelongsToAnotherAccount" });
+          const route = direct ? { activeUrl: primaryServerUrl, value: direct } : yield* runInScope(
             current.scope,
             serverURLFallback(
               { ...nextAccount, fallbackUrl, activeUrl: primaryServerUrl },
@@ -482,6 +561,7 @@ function makeSessionScope(options: SessionScopeOptions) {
               const next = {
                 _tag: "pendingSwitch",
                 owner: account,
+                ...(direct && { keepVerifiedFor: primaryServerUrl }),
                 credentials: {
                   ...previous,
                   account: nextAccount,

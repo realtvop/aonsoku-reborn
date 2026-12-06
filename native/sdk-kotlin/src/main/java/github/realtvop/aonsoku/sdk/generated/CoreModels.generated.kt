@@ -3487,15 +3487,13 @@ sealed interface QueueUpdateContextQueueError {
 }
 
 @Serializable
-data class SessionChangeServerPayload(
-    @SerialName("fallbackUrl")
-    val fallbackUrl: kotlin.String?,
+data class SessionCanKeepServerDataPayload(
     @SerialName("primaryServerUrl")
     val primaryServerUrl: kotlin.String,
 )
 
 @Serializable
-enum class SessionChangeServerErrorSessionErrorKind {
+enum class SessionCanKeepServerDataErrorSessionErrorKind {
     @SerialName("accountDataEraseFailed")
     AccountDataEraseFailed,
     @SerialName("decisionPending")
@@ -3514,12 +3512,33 @@ enum class SessionChangeServerErrorSessionErrorKind {
 
 @Serializable
 @JsonClassDiscriminator("_tag")
+sealed interface SessionCanKeepServerDataError {
+    @Serializable
+    @SerialName("SessionError")
+    data class SessionError(
+        @SerialName("kind")
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionCanKeepServerDataErrorSessionErrorKind,
+    ) : SessionCanKeepServerDataError
+}
+
+@Serializable
+data class SessionChangeServerPayload(
+    @SerialName("fallbackUrl")
+    val fallbackUrl: kotlin.String?,
+    @SerialName("primaryServerUrl")
+    val primaryServerUrl: kotlin.String,
+    @SerialName("requireVerifiedKeep")
+    val requireVerifiedKeep: kotlin.Boolean? = null,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
 sealed interface SessionChangeServerError {
     @Serializable
     @SerialName("SessionError")
     data class SessionError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.SessionChangeServerErrorSessionErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionCanKeepServerDataErrorSessionErrorKind,
     ) : SessionChangeServerError
     @Serializable
     @SerialName("SubsonicError")
@@ -3540,7 +3559,7 @@ sealed interface SessionEraseAccountError {
     @SerialName("SessionError")
     data class SessionError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.SessionChangeServerErrorSessionErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionCanKeepServerDataErrorSessionErrorKind,
     ) : SessionEraseAccountError
 }
 
@@ -3551,7 +3570,7 @@ sealed interface SessionGetStateError {
     @SerialName("SessionError")
     data class SessionError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.SessionChangeServerErrorSessionErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionCanKeepServerDataErrorSessionErrorKind,
     ) : SessionGetStateError
 }
 
@@ -3578,7 +3597,7 @@ sealed interface SessionResolveAccountSwitchError {
     @SerialName("SessionError")
     data class SessionError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.SessionChangeServerErrorSessionErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionCanKeepServerDataErrorSessionErrorKind,
     ) : SessionResolveAccountSwitchError
 }
 
@@ -3589,7 +3608,7 @@ sealed interface SessionSignInError {
     @SerialName("SessionError")
     data class SessionError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.SessionChangeServerErrorSessionErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionCanKeepServerDataErrorSessionErrorKind,
     ) : SessionSignInError
     @Serializable
     @SerialName("SubsonicError")
@@ -3610,7 +3629,7 @@ sealed interface SessionSignOutError {
     @SerialName("SessionError")
     data class SessionError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.SessionChangeServerErrorSessionErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionCanKeepServerDataErrorSessionErrorKind,
     ) : SessionSignOutError
 }
 
@@ -3627,7 +3646,7 @@ sealed interface SessionUpdateFallbackUrlError {
     @SerialName("SessionError")
     data class SessionError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.SessionChangeServerErrorSessionErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionCanKeepServerDataErrorSessionErrorKind,
     ) : SessionUpdateFallbackUrlError
 }
 
@@ -3638,7 +3657,7 @@ sealed interface SessionWatchStateError {
     @SerialName("SessionError")
     data class SessionError(
         @SerialName("kind")
-        val kind: github.realtvop.aonsoku.sdk.generated.SessionChangeServerErrorSessionErrorKind,
+        val kind: github.realtvop.aonsoku.sdk.generated.SessionCanKeepServerDataErrorSessionErrorKind,
     ) : SessionWatchStateError
 }
 
@@ -5061,6 +5080,18 @@ class QueueUpdateContextQueueErrorException(val error: QueueUpdateContextQueueEr
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): QueueUpdateContextQueueErrorException =
             QueueUpdateContextQueueErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = SessionCanKeepServerDataErrorException.Serializer::class)
+class SessionCanKeepServerDataErrorException(val error: SessionCanKeepServerDataError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<SessionCanKeepServerDataErrorException> {
+        private val delegate = SessionCanKeepServerDataError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: SessionCanKeepServerDataErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): SessionCanKeepServerDataErrorException =
+            SessionCanKeepServerDataErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 

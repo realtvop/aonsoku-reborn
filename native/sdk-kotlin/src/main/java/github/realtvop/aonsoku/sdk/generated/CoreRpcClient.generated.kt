@@ -913,6 +913,15 @@ class QueueClient(private val client: EffectRpcClient) {
 }
 
 class SessionClient(private val client: EffectRpcClient) {
+    suspend fun canKeepServerData(payload: SessionCanKeepServerDataPayload): Boolean =
+        client.callUnary(
+            tag = "Session.canKeepServerData",
+            payload = payload,
+            payloadSerializer = SessionCanKeepServerDataPayload.serializer(),
+            successSerializer = Boolean.serializer(),
+            errorSerializer = SessionCanKeepServerDataErrorException.Serializer,
+        )
+
     suspend fun changeServer(payload: SessionChangeServerPayload): SessionState =
         client.callUnary(
             tag = "Session.changeServer",

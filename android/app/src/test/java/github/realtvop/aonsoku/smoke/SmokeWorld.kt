@@ -7,6 +7,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.media3.session.MediaSessionService
 import androidx.room.RoomDatabase
 import androidx.test.core.app.ApplicationProvider
 import coil3.SingletonImageLoader
@@ -90,9 +91,14 @@ class SmokeWorld(private val initializeOnStart: Boolean = true) : TestWatcher() 
     private fun startPlaybackService(application: Application) {
         val controller = Robolectric.buildService(PlaybackService::class.java).create()
         playback = controller
+        val component = ComponentName(application, PlaybackService::class.java)
         shadowOf(application).setComponentNameAndServiceForBindService(
-            ComponentName(application, PlaybackService::class.java),
+            component,
             controller.get().onBind(Intent(application, PlaybackService::class.java)),
+        )
+        val media = Intent(MediaSessionService.SERVICE_INTERFACE).setComponent(component)
+        shadowOf(application).setComponentNameAndServiceForBindServiceForIntent(
+            media, component, controller.get().onBind(media),
         )
     }
 
