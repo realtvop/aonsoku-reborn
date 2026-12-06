@@ -1039,9 +1039,9 @@ struct DownloadCommands {
 
 extension DownloadsStore {
     private var corePolicy: OfflinePolicy {
-        let quota = settings.settings.cache.lruQuota
+        let streamCacheQuota = settings.settings.cache.lruQuota
         return .init(allowMeteredExplicitDownloads: true, allowMeteredSmartDownloads: false,
-                     maxCacheBytes: String(quota == 0 ? Int64.max : quota))
+                     maxCacheBytes: String(streamCacheQuota == 0 ? Int64.max : streamCacheQuota))
     }
 
     private func withOffline(_ action: (OfflineClient) async throws -> Void) async {

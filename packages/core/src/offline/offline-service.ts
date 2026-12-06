@@ -194,11 +194,13 @@ function makeAccountOffline(
     }
 
     function quotaVictims(maxCacheBytes: string, incoming = 0n) {
-      let excess = totalCachedBytes() + incoming - BigInt(maxCacheBytes);
+      const evictable = [...cached.values()].filter((file) => !file.pinned);
+      let excess = evictable.reduce((total, file) => total + BigInt(file.sizeBytes), incoming)
+        - BigInt(maxCacheBytes);
       if (excess <= 0n) return Effect.succeed([]);
       const victims: CachedSongFile[] = [];
-      const oldestFirst = [...cached.values()]
-        .filter((file) => !file.pinned && !leases.has(file.localPath))
+      const oldestFirst = evictable
+        .filter((file) => !leases.has(file.localPath))
         .sort((left, right) => {
           const a = BigInt(left.lastAccessedAtMs);
           const b = BigInt(right.lastAccessedAtMs);
@@ -281,13 +283,13 @@ function makeAccountOffline(
       mimeType: string,
     ) {
       return Effect.gen(function* () {
-        const directory = isPinned(entry.priority) ? paths.downloadsDir : paths.cacheDir;
+        const pinned = isPinned(entry.priority);
+        const directory = pinned ? paths.downloadsDir : paths.cacheDir;
         const localPath = joinPath(directory, `${baseName}.${fileExtension(mimeType)}`);
-        yield* freeBytes(directory);
-        const victims = yield* quotaVictims(policy.maxCacheBytes, BigInt(sizeBytes));
+        const victims = pinned ? [] : yield* quotaVictims(policy.maxCacheBytes, BigInt(sizeBytes));
         const lastAccessedAtMs = String(yield* Clock.currentTimeMillis);
         const file = { songId: entry.songId, localPath, sizeBytes, mimeType,
-          lastAccessedAtMs, pinned: isPinned(entry.priority) };
+          lastAccessedAtMs, pinned };
         const completed = { ...entry, status: "completed", errorKind: null } as const;
         yield* commitFiles(victims, [
           ...store.saveFile(file),
@@ -302,6 +304,8 @@ function makeAccountOffline(
       return Effect.gen(function* () {
         const available = yield* freeBytes(paths.tempDir);
         if (available === "0") return yield* insufficientSpace;
+        if (isPinned(entry.priority) && (yield* freeBytes(paths.downloadsDir)) === "0")
+          return yield* insufficientSpace;
         const url = yield* subsonic.buildStreamUrl(entry.songId, entry).pipe(
           Effect.mapError(() => new OfflineError({ kind: "invalidInput" })),
         );

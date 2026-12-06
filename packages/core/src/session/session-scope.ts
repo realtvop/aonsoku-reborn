@@ -12,9 +12,11 @@ import {
 } from "effect";
 import { HostHttp, HostSecureStorage } from "../host/index.ts";
 import { makeQueueService, type QueueService } from "../queue/queue-service.ts";
-import { SubsonicCredentials } from "../subsonic/auth.ts";
-import { authenticate } from "../subsonic/client.ts";
+import { authParams, SubsonicCredentials } from "../subsonic/auth.ts";
+import { authenticate, request } from "../subsonic/client.ts";
 import { SubsonicError } from "../subsonic/models.ts";
+import { serverInfo } from "../subsonic/response.ts";
+import { serverURLFallback } from "../subsonic/server-url-fallback.ts";
 import { SubsonicService } from "../subsonic/subsonic-service.ts";
 import { AccountScope, normalizeServerUrl, sameAccount } from "./account.ts";
 import {
@@ -36,6 +38,7 @@ const StoredSession = Schema.Union([
   Schema.TaggedStruct("pendingSwitch", {
     owner: AccountScope,
     credentials: SubsonicCredentials,
+    keepApproved: Schema.optional(Schema.Boolean),
   }),
 ]);
 type StoredSession = typeof StoredSession.Type;
@@ -46,6 +49,10 @@ export interface SessionScopeOptions {
   /** Erase the owner's persisted account data. The adapter must support retries. */
   readonly eraseAccountData: (
     owner: AccountScope,
+  ) => Effect.Effect<void, SessionError>;
+  readonly keepAccountData?: (
+    owner: AccountScope,
+    next: AccountScope,
   ) => Effect.Effect<void, SessionError>;
 }
 
@@ -254,20 +261,34 @@ function makeSessionScope(options: SessionScopeOptions) {
       });
     }
 
+    function completeKeep(pending: StoredPending) {
+      return Effect.gen(function* () {
+        if (options.keepAccountData) {
+          yield* options.keepAccountData(pending.owner, pending.credentials.account);
+        }
+        yield* storage(secureStorage.delete(PENDING_ACCOUNT_SWITCH_KEY));
+        return yield* startSession(pending.credentials);
+      });
+    }
+
     const restore = Effect.gen(function* () {
       if (shuttingDown) return yield* new SessionError({ kind: "notSignedIn" });
-      if (restored) return;
-      const saved = yield* storage(secureStorage.get(SESSION_STORAGE_KEY));
-      const next =
-        saved === null
-          ? { ...signedOut, owner: null }
-          : yield* Effect.try({
-              try: () => decodeStored(JSON.parse(saved)),
-              catch: () => new SessionError({ kind: "storage" }),
-            });
-      if (next._tag === "signedIn") yield* startSession(next.credentials, true);
-      else yield* publish(next);
-      restored = true;
+      if (!restored) {
+        const saved = yield* storage(secureStorage.get(SESSION_STORAGE_KEY));
+        const next =
+          saved === null
+            ? { ...signedOut, owner: null }
+            : yield* Effect.try({
+                try: () => decodeStored(JSON.parse(saved)),
+                catch: () => new SessionError({ kind: "storage" }),
+              });
+        if (next._tag === "signedIn") yield* startSession(next.credentials, true);
+        else yield* publish(next);
+        restored = true;
+      }
+      if (record._tag === "pendingSwitch" && record.keepApproved) {
+        yield* completeKeep(record);
+      }
     });
     const ready = Effect.andThen(
       restore,
@@ -376,34 +397,48 @@ function makeSessionScope(options: SessionScopeOptions) {
               });
             }
             yield* closeSessions();
-            if (decision === "erase")
-              yield* options.eraseAccountData(record.owner);
+            if (decision === "keep") {
+              // Secure storage and SQLite commit separately. Record the approved
+              // decision first so a later launch can repeat an interrupted move.
+              const approved = { ...record, keepApproved: true };
+              yield* persist(approved);
+              record = approved;
+              return yield* completeKeep(approved);
+            }
+            yield* options.eraseAccountData(record.owner);
             yield* storage(secureStorage.delete(PENDING_ACCOUNT_SWITCH_KEY));
             return yield* startSession(record.credentials);
           }),
         ),
       updateFallbackUrl: (value: string | null) =>
-        locked(
-          Effect.gen(function* () {
+        Effect.gen(function* () {
+          const current = yield* locked(Effect.gen(function* () {
             yield* ready;
             if (record._tag === "pendingSwitch") {
               return yield* new SessionError({ kind: "decisionPending" });
             }
             if (!active)
               return yield* new SessionError({ kind: "notSignedIn" });
-            const previous = active.credentials;
-            const primary = previous.account.primaryServerUrl;
-            const fallbackUrl = yield* parseFallback(value, primary);
-            if (previous.fallbackUrl === fallbackUrl)
-              return yield* SubscriptionRef.get(state);
-            return yield* setActiveCredentials(active, {
-              ...previous,
-              fallbackUrl,
-              activeUrl:
-                previous.activeUrl === fallbackUrl ? fallbackUrl : primary,
+            return active;
+          }));
+          const previous = current.credentials;
+          const { account, secret, authType, server } = previous;
+          const fallbackUrl = yield* parseFallback(value, account.primaryServerUrl);
+          const signed = authParams(account.username, secret, authType, server.protocolVersion);
+          const route = yield* runInScope(current.scope, serverURLFallback(
+            { ...account, fallbackUrl, activeUrl: account.primaryServerUrl },
+            true,
+            (url, timeoutMs) => request(http, url, "ping", signed, [], timeoutMs),
+          )).pipe(Effect.mapError(() => new SessionError({ kind: "invalidServerUrl" })));
+          return yield* locked(Effect.gen(function* () {
+            if (active !== current || current.credentials.fallbackUrl !== previous.fallbackUrl) {
+              return yield* Effect.interrupt;
+            }
+            return yield* setActiveCredentials(current, {
+              ...previous, fallbackUrl, activeUrl: route.activeUrl, server: serverInfo(route.value),
             });
-          }),
-        ),
+          }));
+        }),
       signOut: () =>
         Effect.asVoid(locked(Effect.andThen(restore, stopSession()))),
       shutdown,

@@ -259,6 +259,35 @@ final class CoreBridgeTests: XCTestCase {
     }
     #endif
 
+    @MainActor
+    func testPausedAppleLoadWaitsForReadyItemAndInitialSeek() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try makeSilentWAVData(duration: 2).write(to: file)
+        let player = PlatformCoreAudioPlayer()
+        defer { player.shutdown() }
+        let source = HostAudioSource(headers: [:], mimeType: nil, songId: "handoff", urlOrPath: file.path)
+        for (generation, position) in [(Int64(1), 0.0), (2, 1.0)] {
+            try await player.load(.init(autoplay: false, loadGeneration: generation, source: source, startTimeSec: position))
+            var events = player.events().makeAsyncIterator()
+            guard case let .stateChanged(_, readyGeneration, .paused) = try await events.next(),
+                  case let .clockAnchor(anchor, observedGeneration) = try await events.next() else {
+                return XCTFail("Expected a ready, paused item with a clock anchor")
+            }
+            XCTAssertEqual(readyGeneration, generation)
+            XCTAssertEqual(observedGeneration, generation)
+            XCTAssertEqual(anchor.baseTimeSec, position, accuracy: 0.02)
+        }
+
+        let missing = HostAudioSource(headers: [:], mimeType: nil, songId: "missing", urlOrPath: file.path + ".missing.wav")
+        do {
+            try await player.load(.init(autoplay: false, loadGeneration: 3, source: missing, startTimeSec: 0))
+            XCTFail("Acknowledged a paused load for an unreadable item")
+        } catch {
+            XCTAssertNotEqual(CoreHostFailure.kind(for: error), .timeout)
+        }
+    }
+
     func testPhase3FileSystemRejectsTraversalAndSymlinkEscapes() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -669,6 +698,13 @@ final class CoreBridgeTests: XCTestCase {
         }
         player.play(song: Song(id: "song-one", title: "First"))
         _ = try await pollCore { await socket.sent("snapshot") ? true : nil }
+        let bridge = try await fixture.fixture.services.coreBridge()
+        fixture.unreachableHosts.update { $0.insert("music.test") }
+        try await fixture.app.updateServerUrls(primaryUrl: "https://music.test", fallbackUrl: "https://fallback.test")
+        XCTAssertEqual(fixture.app.session.account?.activeUrl, "https://fallback.test")
+        let updatedBridge = try await fixture.fixture.services.coreBridge()
+        XCTAssertTrue(bridge === updatedBridge)
+        XCTAssertTrue(coordination.state.isConnected)
         try await socket.push("command", fields: [
             "expectedGeneration": 1, "sourceDeviceId": "peer", "command": ["type": "pause"],
         ])
@@ -719,6 +755,29 @@ final class CoreBridgeTests: XCTestCase {
         XCTAssertEqual(exported.logicalPlaybackSessionId, "remote-episode")
         coordination.stop()
         player.stopCoreObservation()
+        try await fixture.shutdown()
+    }
+
+    @MainActor
+    func testCoreSignOutClearsPlaybackAndSignInRetriesTransientFailure() async throws {
+        let fixture = try await AppleCoreStoreFixture()
+        let app = fixture.app
+        app.player.play(song: Song(id: "song-one", title: "First"))
+        _ = try await pollCore { app.player.localSong?.id == "song-one" ? true : nil }
+        try await fixture.client.playback.pause()
+
+        await fixture.storage.failNextSignOut()
+        app.signOut()
+        XCTAssertFalse(app.session.isSignedIn)
+        try await app.signIn(serverUrl: "https://music.test", fallbackUrl: nil, username: "fixture", password: "secret")
+        let failures = await fixture.storage.failedSignOuts
+        XCTAssertEqual(failures, 1)
+        XCTAssertTrue(app.isActive)
+        let bridge = try await fixture.fixture.services.coreBridge()
+        let restored = try await bridge.client.playback.restorePersistedState()
+        let queue = try await bridge.client.queue.getState()
+        XCTAssertNil(restored.currentSong)
+        XCTAssertTrue(queue.contextQueue.songs.isEmpty)
         try await fixture.shutdown()
     }
     #endif
@@ -938,10 +997,20 @@ private func coreSubsonicResponse(_ url: URL, fields: String) throws -> (Data, U
 
 actor TestCoreSecureStorage: CoreSecureStorage {
     private var values: [String: String] = [:]
+    private var shouldFailSignOut = false
+    private(set) var failedSignOuts = 0
 
     func get(_ key: String) -> String? { values[key] }
-    func set(_ value: String, for key: String) { values[key] = value }
+    func set(_ value: String, for key: String) throws {
+        if shouldFailSignOut, key == CoreSessionRecord.key, value.contains(#""_tag":"signedOut""#) {
+            shouldFailSignOut = false
+            failedSignOuts += 1
+            throw CoreHostFailure(.other)
+        }
+        values[key] = value
+    }
     func delete(_ key: String) { values.removeValue(forKey: key) }
+    func failNextSignOut() { shouldFailSignOut = true }
 }
 
 
@@ -1093,13 +1162,18 @@ private final class AppleCoreStoreFixture {
     let fixture: AppModelFixture
     let client: CoreRpcClient
     let backend = RecordingCorePlayer()
+    let storage = TestCoreSecureStorage()
+    let unreachableHosts = LockedTestBox<Set<String>>([])
     private let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     var app: AppModel { fixture.model }
 
     init(serverURL: String = "https://music.test", socket: ScriptedCoreSocket = ScriptedCoreSocket()) async throws {
         let fileSystem = try makeCoreFileSystem(root)
-        let network = NetworkService(transport: { request, _ in
+        let network = NetworkService(transport: { [unreachableHosts] request, _ in
             let url = try XCTUnwrap(request.url)
+            if unreachableHosts.read({ $0.contains(url.host ?? "") }) {
+                throw URLError(.cannotConnectToHost)
+            }
             let body: String
             switch url.path {
             case "/v1/auth/challenge": body = #"{"challengeId":"challenge"}"#
@@ -1111,7 +1185,7 @@ private final class AppleCoreStoreFixture {
             }
             return (Data(body.utf8), try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)))
         })
-        let host = NativeCoreHost(writer: try DatabaseQueue(), secureStorage: TestCoreSecureStorage(),
+        let host = NativeCoreHost(writer: try DatabaseQueue(), secureStorage: storage,
             lyrics: TestCoreHost(), network: network, fileSystem: fileSystem,
             audioPlayer: HostAudioPlayerAdapter(backend: backend),
             systemMedia: HostSystemMediaAdapter(session: RecordingCoreMedia()),

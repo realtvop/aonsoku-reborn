@@ -422,6 +422,45 @@ function installNativeTables(db: DatabaseSync) {
 }
 
 describe("Library schema and queries", () => {
+  it("imports large legacy playlists in bounded replies and resumes before marking completion", async () => {
+    using db = new DatabaseSync(":memory:");
+    installNativeTables(db);
+    const insert = db.prepare(`INSERT INTO playlistDetail (id, name, songCount, duration, isPublic, entriesJson)
+      VALUES (?, ?, ?, 0, 0, ?)`);
+    const songs = Array.from({ length: 270 }, (_, index) => ({
+      id: String(index), title: "🎵".repeat(1_500),
+    }));
+    const json = JSON.stringify(songs);
+    expect(Buffer.byteLength(json) * 6).toBeGreaterThan(8 * 1024 * 1024);
+    for (const id of ["large-one", "large-two", "large-three"]) insert.run(id, id, songs.length, json);
+
+    const host = sqliteHost(db);
+    let replies = 0;
+    let failOnce = true;
+    const migrate = migrateLibrarySchema.pipe(Effect.provide(CoreSqlClient.layer), Effect.provideService(HostSql, {
+      ...host,
+      query: (request) => host.query(request).pipe(Effect.flatMap((reply) => {
+        const bytes = reply.rows.flat().reduce((sum, cell) =>
+          sum + 66 + (cell._tag === "text" ? 6 * Buffer.byteLength(cell.value) : 0), 0);
+        if (bytes > 8 * 1024 * 1024) return Effect.fail(new HostError({ kind: "other" }));
+        if (request.sql.includes("FROM playlistDetail") && ++replies === 20 && failOnce) {
+          failOnce = false;
+          return Effect.fail(new HostError({ kind: "other" }));
+        }
+        return Effect.succeed(reply);
+      })),
+    }));
+    expect((await Effect.runPromise(Effect.result(migrate)))._tag).toBe("Failure");
+    expect(db.prepare("SELECT key FROM kv_snapshots WHERE key != 'home.snapshot.v1.legacy'").all()).toEqual([]);
+    await Effect.runPromise(migrate);
+    expect(db.prepare(`SELECT playlistId, COUNT(*) AS count FROM playlist_songs
+      WHERE playlistId LIKE 'large-%' GROUP BY playlistId ORDER BY playlistId`).all()).toEqual(
+        ["large-one", "large-three", "large-two"].map((playlistId) => ({ playlistId, count: songs.length })),
+      );
+    const last = db.prepare("SELECT songJson FROM playlist_songs WHERE playlistId = 'large-three' ORDER BY position DESC LIMIT 1").get();
+    expect(last?.songJson).toBe(JSON.stringify(songs.at(-1)));
+  });
+
   it("imports native rows once while preserving both native and unified data", async () => {
     using db = new DatabaseSync(":memory:");
     installNativeTables(db);

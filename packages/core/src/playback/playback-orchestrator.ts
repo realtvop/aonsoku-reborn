@@ -221,7 +221,9 @@ const makePlayback = Effect.gen(function* () {
       }
 
       const stopHost = Effect.gen(function* () {
-        yield* player.stop().pipe(Effect.mapError(() => playerError));
+        if (loadGeneration !== null || current.currentSong || retainedLeases.size > 0) {
+          yield* player.stop().pipe(Effect.mapError(() => playerError));
+        }
         loadGeneration = null;
         yield* releaseObsoleteLeases(null);
         activeLease = null;

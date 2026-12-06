@@ -176,3 +176,37 @@ export function eraseOfflineAccount(
     yield* storage(sql.transaction(store.erase));
   });
 }
+
+export function transferOfflineAccount(
+  sql: CoreSqlClient["Service"], owner: AccountScope, next: AccountScope,
+) {
+  return Effect.gen(function* () {
+    const store = offlineStore(sql, owner);
+    yield* store.migrate;
+    const from = [owner.primaryServerUrl, owner.username] as const;
+    const to = [next.primaryServerUrl, next.username] as const;
+    const tables = [
+      ["offline_cached_songs", "songId"],
+      ["offline_download_queue", "songId"],
+      ["offline_policy", "1"],
+      ["offline_staging_files", "path"],
+    ] as const;
+    yield* storage(sql.transaction([
+      // The kept library wins duplicates. Journal displaced files so they can
+      // still be cleaned up after a restart, without touching either owner's
+      // files before the database transaction commits.
+      statement(`INSERT OR IGNORE INTO offline_staging_files
+        (primaryServerUrl, username, path, originalPath, needsDrain)
+        SELECT target.primaryServerUrl, target.username, target.localPath, NULL, 0
+        FROM offline_cached_songs AS target JOIN offline_cached_songs AS source USING (songId)
+        WHERE target.primaryServerUrl = ? AND target.username = ?
+          AND source.primaryServerUrl = ? AND source.username = ?
+          AND target.localPath <> source.localPath`, ...to, ...from),
+      ...tables.flatMap(([table, key]) => [
+        statement(`DELETE FROM ${table} WHERE ${accountKey}
+          AND ${key} IN (SELECT ${key} FROM ${table} WHERE ${accountKey})`, ...to, ...from),
+        statement(`UPDATE ${table} SET primaryServerUrl = ?, username = ? WHERE ${accountKey}`, ...to, ...from),
+      ]),
+    ]));
+  });
+}
