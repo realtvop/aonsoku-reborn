@@ -652,6 +652,8 @@ extension CoordinationStore {
                     let songs = try await player.coreSongs(ids: snapshot.songIds)
                     preparedSongs = songs
                     try await playback.applyHandoffSnapshot(.init(prepare: true, snapshot: snapshot, songs: songs))
+                    try Task.checkCancellation()
+                    guard transactionId == id else { return }
                     try await coordination.targetReady(.init(autoplay: snapshot.isPlaying, transactionId: id))
                 }
             } catch {

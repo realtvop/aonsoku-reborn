@@ -6,7 +6,7 @@ import {
 } from "../coordination/rpcs.ts";
 import { HostError, HostFileSystem, HostHttp, layerCoreHostBridge } from "../host/index.ts";
 import { OfflineRpcHandlers, OfflineService } from "../offline/index.ts";
-import { eraseOfflineAccount } from "../offline/store.ts";
+import { eraseOfflineAccount, transferOfflineAccount } from "../offline/store.ts";
 import { PlaybackOrchestrator, PlaybackRpcHandlers } from "../playback/index.ts";
 import { erasePlaybackAccount } from "../playback/persistence.ts";
 import { SessionQueueRpcHandlers } from "../queue/rpcs.ts";
@@ -92,6 +92,7 @@ function layerLibrarySession(options: SessionScopeOptions) {
     Effect.gen(function* () {
       const sql = yield* CoreSqlClient;
       return SessionScope.layer({
+        keepAccountData: options.keepAccountData,
         eraseAccountData: (owner) =>
           eraseLibraryAccount(owner).pipe(
             Effect.provideService(CoreSqlClient, sql),
@@ -132,6 +133,10 @@ function layerPhase3Session(options: SessionScopeOptions) {
       const http = yield* HostHttp;
       const sql = yield* CoreSqlClient;
       return layerLibrarySession({
+        keepAccountData: (owner, next) =>
+          transferOfflineAccount(sql, owner, next).pipe(
+            Effect.mapError(() => new SessionError({ kind: "storage" })),
+          ),
         eraseAccountData: (owner) =>
           eraseOfflineAccount(owner, fs, http).pipe(
             Effect.andThen(erasePlaybackAccount(owner)),

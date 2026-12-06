@@ -115,11 +115,13 @@ const nativeCopies = [
 ] as const;
 
 const legacyDetail = Schema.Struct({
+  rowId: Schema.String,
   id: Schema.String,
-  entriesJson: Schema.String,
+  chunk: Schema.String,
+  chars: Schema.Int,
 });
 
-function playlistEntries({ id, entriesJson }: typeof legacyDetail.Type) {
+function playlistEntries(id: string, entriesJson: string) {
   let entries: unknown;
   try {
     entries = JSON.parse(entriesJson);
@@ -143,6 +145,38 @@ function playlistEntries({ id, entriesJson }: typeof legacyDetail.Type) {
         legacyMarker,
       ),
     ];
+  });
+}
+
+function migrateLegacyPlaylists(sql: CoreSqlClient["Service"]) {
+  return Effect.gen(function* () {
+    // Bound the encoded reply even when a single playlist exceeds the host cap.
+    const chunkChars = 32_768;
+    let cursor: string | undefined;
+    while (true) {
+      const [detail] = yield* sql.query(statement(
+        `SELECT CAST(rowid AS TEXT) AS rowId, id, substr(entriesJson, 1, ?) AS chunk,
+          length(entriesJson) AS chars FROM playlistDetail
+          ${cursor === undefined ? "" : "WHERE rowid > CAST(? AS INTEGER)"}
+          ORDER BY rowid LIMIT 1`,
+        chunkChars, ...(cursor === undefined ? [] : [cursor]),
+      ), legacyDetail);
+      if (!detail) return;
+
+      const chunks = [detail.chunk];
+      for (let start = chunkChars + 1; start <= detail.chars; start += chunkChars) {
+        const [row] = yield* sql.query(statement(
+          "SELECT substr(entriesJson, ?, ?) AS chunk FROM playlistDetail WHERE rowid = CAST(? AS INTEGER)",
+          start, chunkChars, detail.rowId,
+        ), Schema.Struct({ chunk: Schema.String }));
+        chunks.push(row.chunk);
+      }
+      const entries = playlistEntries(detail.id, chunks.join(""));
+      for (let start = 0; start < entries.length; start += 128) {
+        yield* sql.transaction(entries.slice(start, start + 128));
+      }
+      cursor = detail.rowId;
+    }
   });
 }
 
@@ -174,12 +208,6 @@ export const migrateLibrarySchema = Effect.gen(function* () {
         ]
       : [],
   );
-  const details = names.has("playlistDetail")
-    ? yield* sql.query(
-        statement("SELECT id, entriesJson FROM playlistDetail"),
-        legacyDetail,
-      )
-    : [];
   const home = names.has("preferences")
     ? [
         statement(
@@ -195,8 +223,10 @@ export const migrateLibrarySchema = Effect.gen(function* () {
   yield* sql.transaction([
     ...libraryDdl,
     ...copies,
-    ...details.flatMap(playlistEntries),
     ...home,
+  ]);
+  if (names.has("playlistDetail")) yield* migrateLegacyPlaylists(sql);
+  yield* sql.transaction([
     statement(
       `INSERT OR IGNORE INTO kv_snapshots (key, primaryServerUrl, username, value, updatedAt)
        VALUES (?, '', '', '', 0)`,

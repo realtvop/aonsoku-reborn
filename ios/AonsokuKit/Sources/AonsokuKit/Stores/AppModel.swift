@@ -389,7 +389,7 @@ public final class AppModel {
     /// owner stays as it was.
     public func cancelAccountSwitch() {
         guard isAwaitingAccountDecision else { return }
-        signOut(cancelPendingSwitch: true)
+        signOut()
     }
 
     /// A different primary server must pass the same library ownership gate
@@ -425,16 +425,13 @@ public final class AppModel {
     /// library and downloads stay on the device, as on the web. Also drops a
     /// pending account switch.
     public func signOut() {
-        signOut(cancelPendingSwitch: false)
-    }
-
-    private func signOut(cancelPendingSwitch: Bool) {
+        let clearPlayback = session.isSignedIn && !isAwaitingAccountDecision
         accountTransition?.cancel()
         accountTransition = nil
         session.coreStartup = nil
         clearPendingAccountSwitch()
         deactivateAccountStores()
-        session.signOut(cancelPendingSwitch: cancelPendingSwitch)
+        session.signOut(clearPlayback: clearPlayback)
     }
 
     public func waitForAccountTransition() async throws {

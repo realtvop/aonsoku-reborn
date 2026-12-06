@@ -110,13 +110,49 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         player.pause()
         player.replaceCurrentItem(with: item)
         observe(item, generation: request.loadGeneration)
-        if request.startTimeSec > 0 {
-            try await seek(.init(positionSec: request.startTimeSec))
+        // Prepared handoffs load paused. The load acknowledgement is what
+        // allows the target to tell coordination it is ready.
+        if !request.autoplay || request.startTimeSec > 0 {
+            try await finishLoading(item, request: request)
         }
         try Task.checkCancellation()
         guard player.currentItem === item, loadGeneration == request.loadGeneration else { throw CancellationError() }
         if request.autoplay { try play() }
         publish()
+    }
+
+    private func finishLoading(_ item: AVPlayerItem, request: HostAudioLoadRequest) async throws {
+        let deadline = ContinuousClock.now + .seconds(5)
+        func checkItem() throws {
+            try Task.checkCancellation()
+            guard isCurrent(item, generation: request.loadGeneration) else { throw CancellationError() }
+            if item.status == .failed { throw item.error ?? CoreHostFailure(.other) }
+            if ContinuousClock.now >= deadline { throw CoreHostFailure(.timeout) }
+        }
+
+        try checkItem()
+        while item.status != .readyToPlay {
+            try await Task.sleep(for: .milliseconds(25))
+            try checkItem()
+        }
+        guard request.startTimeSec > 0 else { return }
+        let time = CMTime(seconds: request.startTimeSec, preferredTimescale: 1_000)
+        var finished: Bool?
+        let seek = Task { finished = await player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) }
+        defer {
+            if finished == nil {
+                seek.cancel()
+                // The seek belongs to this item even if another load replaced it.
+                if player.currentItem !== item || isCurrent(item, generation: request.loadGeneration) {
+                    item.cancelPendingSeeks()
+                }
+            }
+        }
+        while finished == nil {
+            try await Task.sleep(for: .milliseconds(25))
+            try checkItem()
+        }
+        guard finished == true else { throw CoreHostFailure(.other) }
     }
 
     func preloadNext(_ request: HostAudioPreloadRequest) throws {

@@ -39984,7 +39984,8 @@ var StoredSession = Schema_exports.Union([
   Schema_exports.TaggedStruct("signedIn", { credentials: SubsonicCredentials }),
   Schema_exports.TaggedStruct("pendingSwitch", {
     owner: AccountScope,
-    credentials: SubsonicCredentials
+    credentials: SubsonicCredentials,
+    keepApproved: Schema_exports.optional(Schema_exports.Boolean)
   })
 ]);
 var decodeStored = Schema_exports.decodeUnknownSync(StoredSession);
@@ -40144,17 +40145,30 @@ function makeSessionScope(options) {
         );
       });
     }
+    function completeKeep(pending) {
+      return Effect_exports.gen(function* () {
+        if (options.keepAccountData) {
+          yield* options.keepAccountData(pending.owner, pending.credentials.account);
+        }
+        yield* storage3(secureStorage.delete(PENDING_ACCOUNT_SWITCH_KEY));
+        return yield* startSession(pending.credentials);
+      });
+    }
     const restore = Effect_exports.gen(function* () {
       if (shuttingDown) return yield* new SessionError({ kind: "notSignedIn" });
-      if (restored) return;
-      const saved = yield* storage3(secureStorage.get(SESSION_STORAGE_KEY));
-      const next2 = saved === null ? { ...signedOut, owner: null } : yield* Effect_exports.try({
-        try: () => decodeStored(JSON.parse(saved)),
-        catch: () => new SessionError({ kind: "storage" })
-      });
-      if (next2._tag === "signedIn") yield* startSession(next2.credentials, true);
-      else yield* publish2(next2);
-      restored = true;
+      if (!restored) {
+        const saved = yield* storage3(secureStorage.get(SESSION_STORAGE_KEY));
+        const next2 = saved === null ? { ...signedOut, owner: null } : yield* Effect_exports.try({
+          try: () => decodeStored(JSON.parse(saved)),
+          catch: () => new SessionError({ kind: "storage" })
+        });
+        if (next2._tag === "signedIn") yield* startSession(next2.credentials, true);
+        else yield* publish2(next2);
+        restored = true;
+      }
+      if (record3._tag === "pendingSwitch" && record3.keepApproved) {
+        yield* completeKeep(record3);
+      }
     });
     const ready = Effect_exports.andThen(
       restore,
@@ -40251,32 +40265,48 @@ function makeSessionScope(options) {
             });
           }
           yield* closeSessions();
-          if (decision === "erase")
-            yield* options.eraseAccountData(record3.owner);
+          if (decision === "keep") {
+            const approved = { ...record3, keepApproved: true };
+            yield* persist(approved);
+            record3 = approved;
+            return yield* completeKeep(approved);
+          }
+          yield* options.eraseAccountData(record3.owner);
           yield* storage3(secureStorage.delete(PENDING_ACCOUNT_SWITCH_KEY));
           return yield* startSession(record3.credentials);
         })
       ),
-      updateFallbackUrl: (value3) => locked(
-        Effect_exports.gen(function* () {
+      updateFallbackUrl: (value3) => Effect_exports.gen(function* () {
+        const current = yield* locked(Effect_exports.gen(function* () {
           yield* ready;
           if (record3._tag === "pendingSwitch") {
             return yield* new SessionError({ kind: "decisionPending" });
           }
           if (!active)
             return yield* new SessionError({ kind: "notSignedIn" });
-          const previous = active.credentials;
-          const primary = previous.account.primaryServerUrl;
-          const fallbackUrl = yield* parseFallback(value3, primary);
-          if (previous.fallbackUrl === fallbackUrl)
-            return yield* SubscriptionRef_exports.get(state);
-          return yield* setActiveCredentials(active, {
+          return active;
+        }));
+        const previous = current.credentials;
+        const { account, secret, authType, server } = previous;
+        const fallbackUrl = yield* parseFallback(value3, account.primaryServerUrl);
+        const signed = authParams(account.username, secret, authType, server.protocolVersion);
+        const route = yield* runInScope(current.scope, serverURLFallback(
+          { ...account, fallbackUrl, activeUrl: account.primaryServerUrl },
+          true,
+          (url, timeoutMs2) => request3(http, url, "ping", signed, [], timeoutMs2)
+        )).pipe(Effect_exports.mapError(() => new SessionError({ kind: "invalidServerUrl" })));
+        return yield* locked(Effect_exports.gen(function* () {
+          if (active !== current || current.credentials.fallbackUrl !== previous.fallbackUrl) {
+            return yield* Effect_exports.interrupt;
+          }
+          return yield* setActiveCredentials(current, {
             ...previous,
             fallbackUrl,
-            activeUrl: previous.activeUrl === fallbackUrl ? fallbackUrl : primary
+            activeUrl: route.activeUrl,
+            server: serverInfo(route.value)
           });
-        })
-      ),
+        }));
+      }),
       signOut: () => Effect_exports.asVoid(locked(Effect_exports.andThen(restore, stopSession()))),
       shutdown: shutdown4,
       withQueue: (use2) => locked(Effect_exports.andThen(restoreQueue, Effect_exports.suspend(
@@ -47958,6 +47988,37 @@ function eraseOfflineAccount(owner, fs, http) {
     yield* storage2(sql.transaction(store.erase));
   });
 }
+function transferOfflineAccount(sql, owner, next2) {
+  return Effect_exports.gen(function* () {
+    const store = offlineStore(sql, owner);
+    yield* store.migrate;
+    const from = [owner.primaryServerUrl, owner.username];
+    const to = [next2.primaryServerUrl, next2.username];
+    const tables = [
+      ["offline_cached_songs", "songId"],
+      ["offline_download_queue", "songId"],
+      ["offline_policy", "1"],
+      ["offline_staging_files", "path"]
+    ];
+    yield* storage2(sql.transaction([
+      // The kept library wins duplicates. Journal displaced files so they can
+      // still be cleaned up after a restart, without touching either owner's
+      // files before the database transaction commits.
+      statement(`INSERT OR IGNORE INTO offline_staging_files
+        (primaryServerUrl, username, path, originalPath, needsDrain)
+        SELECT target.primaryServerUrl, target.username, target.localPath, NULL, 0
+        FROM offline_cached_songs AS target JOIN offline_cached_songs AS source USING (songId)
+        WHERE target.primaryServerUrl = ? AND target.username = ?
+          AND source.primaryServerUrl = ? AND source.username = ?
+          AND target.localPath <> source.localPath`, ...to, ...from),
+      ...tables.flatMap(([table, key5]) => [
+        statement(`DELETE FROM ${table} WHERE ${accountKey}
+          AND ${key5} IN (SELECT ${key5} FROM ${table} WHERE ${accountKey})`, ...to, ...from),
+        statement(`UPDATE ${table} SET primaryServerUrl = ?, username = ? WHERE ${accountKey}`, ...to, ...from)
+      ])
+    ]));
+  });
+}
 
 // src/offline/offline-service.ts
 var MAX_CONCURRENT_DOWNLOADS = 4;
@@ -48080,10 +48141,11 @@ function makeAccountOffline(scope3, owner, subsonic, sql, fs, http, lifecycle) {
       ];
     }
     function quotaVictims(maxCacheBytes, incoming = 0n) {
-      let excess = totalCachedBytes() + incoming - BigInt(maxCacheBytes);
+      const evictable = [...cached3.values()].filter((file2) => !file2.pinned);
+      let excess = evictable.reduce((total, file2) => total + BigInt(file2.sizeBytes), incoming) - BigInt(maxCacheBytes);
       if (excess <= 0n) return Effect_exports.succeed([]);
       const victims = [];
-      const oldestFirst = [...cached3.values()].filter((file2) => !file2.pinned && !leases.has(file2.localPath)).sort((left, right) => {
+      const oldestFirst = evictable.filter((file2) => !leases.has(file2.localPath)).sort((left, right) => {
         const a = BigInt(left.lastAccessedAtMs);
         const b = BigInt(right.lastAccessedAtMs);
         return a < b ? -1 : a > b ? 1 : 0;
@@ -48145,10 +48207,10 @@ function makeAccountOffline(scope3, owner, subsonic, sql, fs, http, lifecycle) {
     }
     function commitFile(entry, staging, baseName, sizeBytes, mimeType) {
       return Effect_exports.gen(function* () {
-        const directory = isPinned(entry.priority) ? paths.downloadsDir : paths.cacheDir;
+        const pinned = isPinned(entry.priority);
+        const directory = pinned ? paths.downloadsDir : paths.cacheDir;
         const localPath = joinPath(directory, `${baseName}.${fileExtension(mimeType)}`);
-        yield* freeBytes(directory);
-        const victims = yield* quotaVictims(policy.maxCacheBytes, BigInt(sizeBytes));
+        const victims = pinned ? [] : yield* quotaVictims(policy.maxCacheBytes, BigInt(sizeBytes));
         const lastAccessedAtMs = String(yield* Clock_exports.currentTimeMillis);
         const file2 = {
           songId: entry.songId,
@@ -48156,7 +48218,7 @@ function makeAccountOffline(scope3, owner, subsonic, sql, fs, http, lifecycle) {
           sizeBytes,
           mimeType,
           lastAccessedAtMs,
-          pinned: isPinned(entry.priority)
+          pinned
         };
         const completed = { ...entry, status: "completed", errorKind: null };
         yield* commitFiles(victims, [
@@ -48171,6 +48233,8 @@ function makeAccountOffline(scope3, owner, subsonic, sql, fs, http, lifecycle) {
       return Effect_exports.gen(function* () {
         const available = yield* freeBytes(paths.tempDir);
         if (available === "0") return yield* insufficientSpace;
+        if (isPinned(entry.priority) && (yield* freeBytes(paths.downloadsDir)) === "0")
+          return yield* insufficientSpace;
         const url = yield* subsonic.buildStreamUrl(entry.songId, entry).pipe(
           Effect_exports.mapError(() => new OfflineError({ kind: "invalidInput" }))
         );
@@ -49222,7 +49286,9 @@ var makePlayback = Effect_exports.gen(function* () {
         });
       }
       const stopHost = Effect_exports.gen(function* () {
-        yield* player.stop().pipe(Effect_exports.mapError(() => playerError));
+        if (loadGeneration !== null || current.currentSong || retainedLeases.size > 0) {
+          yield* player.stop().pipe(Effect_exports.mapError(() => playerError));
+        }
         loadGeneration = null;
         yield* releaseObsoleteLeases(null);
         activeLease = null;
@@ -50414,10 +50480,12 @@ var nativeCopies = [
   ["syncState", "sync_state", "key, lastSyncedAt, phase, checkpointJson"]
 ];
 var legacyDetail = Schema_exports.Struct({
+  rowId: Schema_exports.String,
   id: Schema_exports.String,
-  entriesJson: Schema_exports.String
+  chunk: Schema_exports.String,
+  chars: Schema_exports.Int
 });
-function playlistEntries({ id: id2, entriesJson }) {
+function playlistEntries(id2, entriesJson) {
   let entries3;
   try {
     entries3 = JSON.parse(entriesJson);
@@ -50439,6 +50507,38 @@ function playlistEntries({ id: id2, entriesJson }) {
         legacyMarker
       )
     ];
+  });
+}
+function migrateLegacyPlaylists(sql) {
+  return Effect_exports.gen(function* () {
+    const chunkChars = 32768;
+    let cursor;
+    while (true) {
+      const [detail] = yield* sql.query(statement(
+        `SELECT CAST(rowid AS TEXT) AS rowId, id, substr(entriesJson, 1, ?) AS chunk,
+          length(entriesJson) AS chars FROM playlistDetail
+          ${cursor === void 0 ? "" : "WHERE rowid > CAST(? AS INTEGER)"}
+          ORDER BY rowid LIMIT 1`,
+        chunkChars,
+        ...cursor === void 0 ? [] : [cursor]
+      ), legacyDetail);
+      if (!detail) return;
+      const chunks2 = [detail.chunk];
+      for (let start = chunkChars + 1; start <= detail.chars; start += chunkChars) {
+        const [row] = yield* sql.query(statement(
+          "SELECT substr(entriesJson, ?, ?) AS chunk FROM playlistDetail WHERE rowid = CAST(? AS INTEGER)",
+          start,
+          chunkChars,
+          detail.rowId
+        ), Schema_exports.Struct({ chunk: Schema_exports.String }));
+        chunks2.push(row.chunk);
+      }
+      const entries3 = playlistEntries(detail.id, chunks2.join(""));
+      for (let start = 0; start < entries3.length; start += 128) {
+        yield* sql.transaction(entries3.slice(start, start + 128));
+      }
+      cursor = detail.rowId;
+    }
   });
 }
 var migrateLibrarySchema = Effect_exports.gen(function* () {
@@ -50466,10 +50566,6 @@ var migrateLibrarySchema = Effect_exports.gen(function* () {
       )
     ] : []
   );
-  const details = names.has("playlistDetail") ? yield* sql.query(
-    statement("SELECT id, entriesJson FROM playlistDetail"),
-    legacyDetail
-  ) : [];
   const home = names.has("preferences") ? [
     statement(
       `INSERT OR IGNORE INTO kv_snapshots (key, primaryServerUrl, username, value, updatedAt)
@@ -50482,8 +50578,10 @@ var migrateLibrarySchema = Effect_exports.gen(function* () {
   yield* sql.transaction([
     ...libraryDdl,
     ...copies,
-    ...details.flatMap(playlistEntries),
-    ...home,
+    ...home
+  ]);
+  if (names.has("playlistDetail")) yield* migrateLegacyPlaylists(sql);
+  yield* sql.transaction([
     statement(
       `INSERT OR IGNORE INTO kv_snapshots (key, primaryServerUrl, username, value, updatedAt)
        VALUES (?, '', '', '', 0)`,
@@ -50541,6 +50639,7 @@ function layerLibrarySession(options) {
     Effect_exports.gen(function* () {
       const sql = yield* CoreSqlClient;
       return SessionScope.layer({
+        keepAccountData: options.keepAccountData,
         eraseAccountData: (owner) => eraseLibraryAccount(owner).pipe(
           Effect_exports.provideService(CoreSqlClient, sql),
           Effect_exports.mapError(
@@ -50570,6 +50669,9 @@ function layerPhase3Session(options) {
       const http = yield* HostHttp;
       const sql = yield* CoreSqlClient;
       return layerLibrarySession({
+        keepAccountData: (owner, next2) => transferOfflineAccount(sql, owner, next2).pipe(
+          Effect_exports.mapError(() => new SessionError({ kind: "storage" }))
+        ),
         eraseAccountData: (owner) => eraseOfflineAccount(owner, fs, http).pipe(
           Effect_exports.andThen(erasePlaybackAccount(owner)),
           Effect_exports.provideService(CoreSqlClient, sql),

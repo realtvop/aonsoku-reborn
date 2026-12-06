@@ -83,6 +83,7 @@ public enum ServerCompatibility: Hashable, Sendable {
 public final class SessionStore {
     public nonisolated static let accountStorageKey = "session.account.v1"
     private static let coreSignOutKey = "session.core-sign-out.v1"
+    private static let clearPlaybackOnSignOut = "clearPlayback"
 
     public private(set) var state: SessionState = .restoring {
         didSet {
@@ -214,6 +215,7 @@ public final class SessionStore {
             state = .signedOut
             user = nil
             let bridge = try await coreServices.coreBridge()
+            try checkCoreTransition(revision)
             let result = try await coreRequest {
                 try await bridge.client.session.signIn(.init(
                     fallbackUrl: fallback, password: password, primaryServerUrl: primary, username: username
@@ -339,28 +341,28 @@ public final class SessionStore {
     /// one that answers becomes active. Throws when neither answers and
     /// keeps the previous addresses.
     public func updateServerUrls(primaryUrl: String, fallbackUrl: String?) async throws {
+        if let coreServices, let account {
+            let next = LibraryAccountIdentity(serverUrl: try normalizedServerURL(primaryUrl), username: account.username)
+            if LibraryAccountIdentity(account: account).isSameAccount(as: next) {
+                let fallback = try normalizedOptionalServerURL(fallbackUrl)
+                let revision = coreRevision
+                let bridge = try await coreServices.coreBridge()
+                try checkCoreTransition(revision)
+                let result = try await coreRequest {
+                    try await bridge.client.session.updateFallbackUrl(.init(fallbackUrl: fallback))
+                }
+                try checkCoreTransition(revision)
+                try await applyCoreState(result, bridge: bridge, revision: beginCoreTransition())
+                return
+            }
+        }
         let (updated, updatedCredentials) = try await validateServerUrls(primaryUrl: primaryUrl, fallbackUrl: fallbackUrl)
         if let coreServices {
             let revision = beginCoreTransition()
-            var bridge = try await coreServices.coreBridge()
-            let next = LibraryAccountIdentity(account: updated)
-            let previous = account.map(LibraryAccountIdentity.init(account:))
-            if previous?.isSameAccount(as: next) == true {
-                let result = try await coreRequest {
-                    try await bridge.client.session.updateFallbackUrl(.init(fallbackUrl: updated.fallbackUrl))
-                }
-                if case let .signedIn(session) = result,
-                   session.activeUrl == updatedCredentials.serverUrl,
-                   session.server.serverType == updated.serverType,
-                   session.server.protocolVersion == updated.protocolVersion {
-                    try await applyCoreState(result, bridge: bridge, revision: revision)
-                    return
-                }
-            }
             // The Keychain holds a signing secret, so a server edit must use
             // the authenticated probe above rather than rehash it as a password.
-            let owner = previous.flatMap { $0.isSameAccount(as: next) ? nil : $0.coreAccount }
-            bridge = try await replaceCoreRecord(
+            let owner = account.map { LibraryAccountIdentity(account: $0).coreAccount }
+            let bridge = try await replaceCoreRecord(
                 .init(owner: owner, credentials: .init(updatedCredentials, account: updated)),
                 services: coreServices, revision: revision
             )
@@ -468,36 +470,42 @@ public final class SessionStore {
 
     /// Removes credentials and the account record.
     public func signOut() {
-        signOut(cancelPendingSwitch: false)
+        signOut(clearPlayback: false)
     }
 
-    func signOut(cancelPendingSwitch: Bool) {
+    func signOut(clearPlayback: Bool) {
         _ = beginCoreTransition()
-        if coreServices != nil { preferences.setString("1", for: Self.coreSignOutKey) }
+        if coreServices != nil, coreSignOut == nil,
+           preferences.getString(Self.coreSignOutKey) == nil || clearPlayback {
+            preferences.setString(clearPlayback ? Self.clearPlaybackOnSignOut : "1", for: Self.coreSignOutKey)
+        }
         clearNativeSession()
-        guard let coreServices else { return }
-        let previous = coreSignOut
-        coreSignOut = Task { [preferences] in
-            _ = await previous?.result
+        startCoreSignOut()
+    }
+
+    private func startCoreSignOut() {
+        guard coreSignOut == nil, let coreServices,
+              let pending = preferences.getString(Self.coreSignOutKey) else { return }
+        coreSignOut = Task { [weak self, preferences] in
+            defer { self?.coreSignOut = nil }
             do {
-                try await Self.sendCoreSignOut(services: coreServices, cancelPendingSwitch: cancelPendingSwitch)
-                preferences.remove(Self.coreSignOutKey)
+                let bridge = try await coreServices.coreBridge()
+                let client = bridge.client.session
+                if pending == Self.clearPlaybackOnSignOut,
+                   case .signedIn = try await coreRequest({ try await client.getState() }) {
+                    try await bridge.client.playback.clear()
+                    if coreServices.audio.usesCorePlayback {
+                        try coreServices.audio.clearImportedPlaybackState()
+                    }
+                    preferences.setString("1", for: Self.coreSignOutKey)
+                }
+                try await coreRequest { try await client.signOut() }
             } catch {
                 _ = try? await coreServices.shutdownCoreBridge()
                 throw error
             }
+            preferences.remove(Self.coreSignOutKey)
             try await coreServices.shutdownCoreBridge()
-        }
-    }
-
-    private static func sendCoreSignOut(services: AppServices, cancelPendingSwitch: Bool = false) async throws {
-        let client = try await services.coreBridge().client.session
-        try await coreRequest {
-            if cancelPendingSwitch, case .pendingSwitch = try await client.getState() {
-                _ = try await client.resolveAccountSwitch(.init(decision: .cancel))
-            } else {
-                try await client.signOut()
-            }
         }
     }
 
@@ -522,7 +530,19 @@ public final class SessionStore {
     }
 
     func finishCoreSignOut() async throws {
-        try await coreSignOut?.value
+        if let current = coreSignOut {
+            do { try await current.value }
+            catch {
+                // A failed shutdown after a successful sign-out has no pending work.
+                guard preferences.getString(Self.coreSignOutKey) != nil else { throw error }
+            }
+        }
+        try Task.checkCancellation()
+        if preferences.getString(Self.coreSignOutKey) != nil {
+            clearNativeSession()
+            startCoreSignOut()
+            try await coreSignOut?.value
+        }
     }
 
     func restoreCore(owner: LibraryAccountIdentity?, pending: AccountSwitchRequest?) async throws -> AonsokuCoreGenerated.SessionState {
@@ -530,12 +550,6 @@ public final class SessionStore {
         try await finishCoreSignOut()
         let revision = beginCoreTransition()
         let bridge = try await coreServices.coreBridge()
-        if preferences.getString(Self.coreSignOutKey) != nil {
-            try await Self.sendCoreSignOut(services: coreServices)
-            try checkCoreTransition(revision)
-            clearNativeSession()
-            preferences.remove(Self.coreSignOutKey)
-        }
         if try await CoreSessionRecord.read(from: bridge.sessionStorage) == nil {
             if account != nil || owner != nil || coreServices.library.availability().available {
                 try await bridge.stageLegacyLibrary(at: coreServices.library.databasePath)
@@ -600,8 +614,10 @@ public final class SessionStore {
 
     func resolveCoreSwitch(_ decision: SessionResolveAccountSwitchPayloadDecision) async throws -> AonsokuCoreGenerated.SessionState {
         guard let coreServices else { return .signedOut }
+        try await finishCoreSignOut()
         let revision = beginCoreTransition()
         let bridge = try await coreServices.coreBridge()
+        try checkCoreTransition(revision)
         let result = try await coreRequest {
             try await bridge.client.session.resolveAccountSwitch(.init(decision: decision))
         }

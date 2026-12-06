@@ -386,13 +386,14 @@ it("uses exact byte counts for LRU eviction and protects explicit and playing fi
       });
     }
 
-    yield* add("protected", "explicit");
+    yield* add("protected", "explicit", "6");
     yield* add("playing", "playing");
     yield* add("touch", "lru");
     yield* add("old", "smart");
     yield* TestClock.adjust(1);
     expect(yield* offline.getCachedSong("touch")).not.toBeNull();
-    expect(yield* add("new", "lru")).toMatchObject({ cachedCount: 4, totalCachedBytes: "20" });
+    expect(yield* add("new", "lru")).toMatchObject({ cachedCount: 5, totalCachedBytes: "26" });
+    yield* offline.setPolicy({ ...defaultPolicy, maxCacheBytes: "10" });
     expect(yield* offline.getCachedSong("old")).toBeNull();
     expect(yield* offline.getCachedSong("touch")).not.toBeNull();
     expect(yield* offline.getCachedSong("protected")).toMatchObject({ pinned: true });
@@ -402,17 +403,18 @@ it("uses exact byte counts for LRU eviction and protects explicit and playing fi
     expect(failed.downloads).toContainEqual(expect.objectContaining({
       songId: "oversized", status: "failed", errorKind: "insufficientSpace",
     }));
-    expect(failed.totalCachedBytes).toBe("20");
-    expect(yield* Effect.result(offline.setPolicy({ ...defaultPolicy, maxCacheBytes: "9" })))
-      .toMatchObject({ _tag: "Failure", failure: { kind: "insufficientSpace" } });
+    expect(failed.totalCachedBytes).toBe("21");
+    expect(yield* add("another-explicit", "explicit", "15"))
+      .toMatchObject({ cachedCount: 5, totalCachedBytes: "36" });
+    expect(yield* offline.getCachedSong("another-explicit")).toMatchObject({ pinned: true });
 
     yield* offline.evict("playing");
     yield* offline.setPolicy({ ...defaultPolicy, maxCacheBytes: "5" });
-    expect(yield* offline.getState).toMatchObject({ cachedCount: 1, totalCachedBytes: "5" });
+    expect(yield* offline.getState).toMatchObject({ cachedCount: 3, totalCachedBytes: "26" });
     yield* offline.clearCache();
     expect(host.files.size).toBe(0);
     host.setFree("0");
-    yield* offline.enqueue(request("no-space"));
+    yield* offline.enqueue(request("no-space", "explicit"));
     const noSpace = yield* waitFor(offline.watchState, (state) => status(state, "no-space") === "failed");
     expect(noSpace.downloads).toContainEqual(expect.objectContaining({ songId: "no-space", errorKind: "insufficientSpace" }));
     expect(noSpace.freeDiskBytes).toBe("0");
@@ -678,6 +680,20 @@ it("validates the production contract and serves Offline RPCs over both duplex c
     mock.files.set(abandoned, "6");
     mock.db.prepare("INSERT INTO offline_staging_files VALUES (?, ?, ?, NULL, 1)")
       .run(login.primaryServerUrl, login.username, abandoned);
+    yield* mock.setNetwork(false);
+    yield* client["Offline.enqueue"](request("held", "explicit"));
+    const moved = { ...login, primaryServerUrl: "https://moved.test" };
+    expect(yield* client["Session.signIn"](moved)).toMatchObject({ _tag: "pendingSwitch" });
+    yield* client["Session.resolveAccountSwitch"]({ decision: "keep" });
+    for (const table of ["offline_cached_songs", "offline_download_queue", "offline_policy", "offline_staging_files"]) {
+      expect(mock.db.prepare(`SELECT DISTINCT primaryServerUrl FROM ${table}`).all())
+        .toEqual([{ primaryServerUrl: moved.primaryServerUrl }]);
+    }
+    expect(yield* client["Offline.getCachedSong"]({ songId: "old-account" })).not.toBeNull();
+    const kept = yield* client["Offline.getState"]();
+    expect(status(kept, "held")).toBe("queued");
+    expect(kept.policy).toEqual(defaultPolicy);
+    expect(mock.files.has(abandoned)).toBe(false);
     expect(yield* client["Session.signIn"]({ ...login, username: "second" }))
       .toMatchObject({ _tag: "pendingSwitch" });
     yield* client["Session.resolveAccountSwitch"]({ decision: "erase" });

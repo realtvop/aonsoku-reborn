@@ -243,6 +243,8 @@ callers to execute. In the production core, `SessionScope` owns a queue per
 admitted account and a separate signed-out queue. Watchers follow the active
 queue through a capacity-one sliding subscription. The departing account's
 queue is cleared during scope closure, even if Playback never started.
+Apple sign-out clears the saved playback state before closing the account
+scope and retries unfinished sign-out work before admitting another login.
 Electron's `DesktopQueueEngine`
 delegates transitions to `@aonsoku/core/queue` in process and adapts effects to
 its existing delegate. Its desktop behavior preserves native event delivery,
@@ -279,6 +281,8 @@ validated downloads relative to open directory descriptors. GRDB pool readers
 refresh SQLite's schema cache before preparing core SQL queries so they can
 see committed migrations.
 Its AVPlayer uses the shared Tailscale resource loader for routed streams.
+A paused load acknowledges only after the current item is ready and any
+initial seek completes, so coordination can wait before committing a handoff.
 The core and legacy player share one Now Playing command coordinator.
 Android uses ExoPlayer, MediaSession, and application, connectivity, audio route
 and focus callbacks. Its API 24+ file ports traverse core-owned roots
@@ -306,8 +310,11 @@ host's first network observation. Playing, explicit, smart, and LRU downloads
 run in that priority order. The host acknowledges cancellation before a
 preempted slot is reused. Both native hosts validate the MIME and media prefix
 before publishing downloads. Completed transfers carry the verified MIME type. SQLite tracks staging and quarantine
-paths for recovery on startup and erasure. Quota changes quarantine unpinned,
-unleased files in access order, commit replacement metadata and victim
+paths for recovery on startup and erasure. The stream-cache quota counts
+unpinned bytes. Pinned downloads use filesystem capacity. An approved
+same-user server switch transfers the offline rows, including recovery
+paths, to the new owner in one SQLite transaction. Quota changes quarantine
+unpinned, unleased files in access order, commit replacement metadata and victim
 deletions together, then remove the quarantine. Playback leases local files
 through load and preload. Sign-out closes the scheduler and its state streams.
 An account switch with erase also deletes the previous owner's offline files
@@ -353,12 +360,15 @@ record retains the library owner across sign-out and restores a pending
 switch before opening another account's services. The library adapter supplies
 the previous owner's data erase operation. Subsonic negotiates authentication
 on sign-in and uses the configured alternate address when the active one
-fails. Only a confirmed pre-dispatch connection failure can retry a write
-at the alternate address. The standalone Phase 2 contract remains available to tests.
+fails. Fallback-only edits validate and update routing inside the active
+scope so existing observers stay attached. Only a confirmed pre-dispatch
+connection failure can retry a write at the alternate address. The standalone
+Phase 2 contract remains available to tests.
 
 The Phase 2 library domain in `packages/core/src/library` uses bound SQL on
 channel 1. Its migration preserves native Room/GRDB tables and imports their
-rows once into the unified tables, including ordered playlist entries. Hosts
+rows once into the unified tables. It reads legacy playlist JSON in bounded
+chunks and marks completion after all ordered entries are imported. Hosts
 opening a preexisting database must restore its account owner into Session
 before admission. The Phase 2 contract exposes Library and Sync on channel 0
 alongside Session and Subsonic. SessionScope interrupts pending calls before
