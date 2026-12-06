@@ -32,6 +32,7 @@ export type AuthType = typeof AuthType.Type;
 export const SubsonicServerInfo = Schema.Struct({
   protocolVersion: Schema.String,
   serverType: Schema.String,
+  serverVersion: Schema.optional(Schema.String),
   openSubsonic: Schema.Boolean,
 });
 export type SubsonicServerInfo = typeof SubsonicServerInfo.Type;
@@ -56,6 +57,9 @@ export const SubsonicAlbum = Schema.Struct({
   playCount: Integer,
   created: Text,
   played: Text,
+  recordLabels: Schema.optional(
+    Schema.Array(Schema.Struct({ name: Schema.String })),
+  ),
 });
 export type SubsonicAlbum = typeof SubsonicAlbum.Type;
 
@@ -119,6 +123,19 @@ export const SubsonicPlaylist = Schema.Struct({
   changed: Text,
 });
 export type SubsonicPlaylist = typeof SubsonicPlaylist.Type;
+
+export const RadioStation = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  streamUrl: Schema.String,
+  homePageUrl: Text,
+});
+
+export const RadioStationInput = Schema.Struct({
+  name: Schema.String,
+  streamUrl: Schema.String,
+  homePageUrl: Text,
+});
 
 export const SubsonicGenre = Schema.Struct({
   name: Schema.String,

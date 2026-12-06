@@ -1,10 +1,17 @@
 import { Context, Effect, Layer } from "effect";
 import { HostHttp } from "../host/index.ts";
 import { authParams, type SubsonicCredentials } from "./auth.ts";
-import { buildRestUrl, type Query, queryParams, request } from "./client.ts";
+import {
+  buildRestUrl,
+  type Query,
+  queryParams,
+  requestWithHeaders,
+} from "./client.ts";
 import {
   type AlbumListOptions,
   type SearchOptions,
+  type RadioStation,
+  type RadioStationInput,
   type StarTarget,
   SubsonicError,
 } from "./models.ts";
@@ -17,6 +24,7 @@ import {
   type JsonObject,
   object,
   playlist,
+  radio,
   searchResult,
   serverInfo,
   song,
@@ -34,7 +42,12 @@ interface SessionRouting {
 function makeSubsonicService(routing: SessionRouting) {
   return Effect.gen(function* () {
     const http = yield* HostHttp;
-    function send(endpoint: string, query: Query = [], readOnly = true) {
+    function sendWithHeaders(
+      endpoint: string,
+      query: Query,
+      readOnly: boolean,
+      method?: string,
+    ) {
       return Effect.gen(function* () {
         const credentials = routing.credentials();
         const { account, activeUrl, fallbackUrl, authType, secret, server } =
@@ -49,7 +62,16 @@ function makeSubsonicService(routing: SessionRouting) {
           { ...account, fallbackUrl, activeUrl },
           readOnly,
           (url, timeoutMs) =>
-            request(http, url, endpoint, signed, query, timeoutMs, readOnly),
+            requestWithHeaders(
+              http,
+              url,
+              endpoint,
+              signed,
+              query,
+              timeoutMs,
+              readOnly,
+              method,
+            ),
           () => routing.credentials() === credentials,
         );
         if (result.activeUrl !== activeUrl) {
@@ -57,6 +79,52 @@ function makeSubsonicService(routing: SessionRouting) {
         }
         return result.value;
       });
+    }
+
+    function send(
+      endpoint: string,
+      query: Query = [],
+      readOnly = true,
+      method?: string,
+    ) {
+      return sendWithHeaders(endpoint, query, readOnly, method).pipe(
+        Effect.map(({ body }) => body),
+      );
+    }
+
+    function getAlbumPage({
+      type,
+      size = 10,
+      offset = 0,
+      fromYear,
+      toYear,
+      genre,
+    }: AlbumListOptions) {
+      return Effect.flatMap(
+        sendWithHeaders(
+          "getAlbumList2",
+          queryParams({
+            type,
+            size,
+            offset,
+            fromYear: type === "byYear" ? fromYear : undefined,
+            toYear: type === "byYear" ? toYear : undefined,
+            genre: type === "byGenre" ? genre : undefined,
+          }),
+          true,
+        ),
+        ({ body, headers }) => {
+          const total = Number(
+            Object.entries(headers).find(
+              ([name]) => name.toLowerCase() === "x-total-count",
+            )?.[1],
+          );
+          return readContainer(body, "albumList2", (list) => ({
+            albums: collection(list.album, album),
+            total: Number.isSafeInteger(total) && total > 0 ? total : 0,
+          }));
+        },
+      );
     }
 
     function annotate(endpoint: "star" | "unstar", target: StarTarget) {
@@ -100,14 +168,23 @@ function makeSubsonicService(routing: SessionRouting) {
       getServerInfo: () => routing.credentials().server,
       buildStreamUrl: (
         songId: string,
-        options: { readonly format: string | null; readonly maxBitRate: number | null },
+        options: {
+          readonly format: string | null;
+          readonly maxBitRate: number | null;
+        },
       ) =>
         Effect.suspend(() => {
-          const { account, activeUrl, authType, secret, server } = routing.credentials();
+          const { account, activeUrl, authType, secret, server } =
+            routing.credentials();
           return buildRestUrl(
             activeUrl,
             "stream",
-            authParams(account.username, secret, authType, server.protocolVersion),
+            authParams(
+              account.username,
+              secret,
+              authType,
+              server.protocolVersion,
+            ),
             queryParams({
               id: songId,
               estimateContentLength: true,
@@ -117,35 +194,67 @@ function makeSubsonicService(routing: SessionRouting) {
           );
         }),
       ping: () => Effect.map(send("ping"), serverInfo),
+      getSong: (id: string) =>
+        Effect.flatMap(send("getSong", [["id", id]]), (response) =>
+          readContainer(response, "song", (value) => {
+            const result = song(value);
+            if (result?.id !== id)
+              throw new SubsonicError({ kind: "invalidResponse" });
+            return result;
+          }),
+        ),
+      getRadios: () =>
+        Effect.flatMap(send("getInternetRadioStations"), (response) =>
+          readContainer(response, "internetRadioStations", (stations) =>
+            items(stations.internetRadioStation, radio),
+          ),
+        ),
+      createRadio: ({
+        name,
+        streamUrl,
+        homePageUrl,
+      }: typeof RadioStationInput.Type) =>
+        Effect.asVoid(
+          send(
+            "createInternetRadioStation",
+            queryParams({ name, streamUrl, homepageUrl: homePageUrl ?? "" }),
+            false,
+            "POST",
+          ),
+        ),
+      updateRadio: ({
+        id,
+        name,
+        streamUrl,
+        homePageUrl,
+      }: typeof RadioStation.Type) =>
+        Effect.asVoid(
+          send(
+            "updateInternetRadioStation",
+            queryParams({
+              id,
+              name,
+              streamUrl,
+              homepageUrl: homePageUrl ?? "",
+            }),
+            false,
+          ),
+        ),
+      deleteRadio: (id: string) =>
+        Effect.asVoid(send("deleteInternetRadioStation", [["id", id]], false)),
+      setRating: (id: string, rating: number) =>
+        rating < 0 || rating > 5
+          ? Effect.fail(new SubsonicError({ kind: "invalidRequest" }))
+          : Effect.asVoid(
+              send("setRating", queryParams({ id, rating }), false),
+            ),
       getStarred2: () =>
         Effect.flatMap(send("getStarred2"), (response) =>
           readContainer(response, "starred2", searchResult),
         ),
-      getAlbums: ({
-        type,
-        size = 10,
-        offset = 0,
-        fromYear,
-        toYear,
-        genre,
-      }: AlbumListOptions) =>
-        Effect.flatMap(
-          send(
-            "getAlbumList2",
-            queryParams({
-              type,
-              size,
-              offset,
-              fromYear: type === "byYear" ? fromYear : undefined,
-              toYear: type === "byYear" ? toYear : undefined,
-              genre: type === "byGenre" ? genre : undefined,
-            }),
-          ),
-          (response) =>
-            readContainer(response, "albumList2", (list) =>
-              collection(list.album, album),
-            ),
-        ),
+      getAlbumPage,
+      getAlbums: (options: AlbumListOptions) =>
+        Effect.map(getAlbumPage(options), ({ albums }) => albums),
       getAlbum: (id: string) =>
         Effect.flatMap(send("getAlbum", [["id", id]]), (response) => {
           const payload = object(response.album);
@@ -238,12 +347,27 @@ function makeSubsonicService(routing: SessionRouting) {
           ),
         ),
       search3: (options: SearchOptions) =>
-        Effect.flatMap(send("search3", queryParams(options)), (response) =>
-          readContainer(response, "searchResult3", searchResult),
+        Effect.flatMap(
+          send(
+            "search3",
+            queryParams({
+              ...options,
+              query:
+                options.query ||
+                (routing.credentials().server.serverType === "navidrome"
+                  ? '""'
+                  : ""),
+            }),
+          ),
+          (response) => readContainer(response, "searchResult3", searchResult),
         ),
       star: (target: StarTarget) => annotate("star", target),
       unstar: (target: StarTarget) => annotate("unstar", target),
-      scrobble: ({ songId, timeMs, submission }: {
+      scrobble: ({
+        songId,
+        timeMs,
+        submission,
+      }: {
         readonly songId: string;
         readonly timeMs: number | null;
         readonly submission: boolean;

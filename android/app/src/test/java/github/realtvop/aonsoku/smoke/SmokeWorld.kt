@@ -39,7 +39,7 @@ import java.time.Duration
  * keeps static state, so the process-wide service singletons are reset around
  * each test.
  */
-class SmokeWorld : TestWatcher() {
+class SmokeWorld(private val initializeOnStart: Boolean = true) : TestWatcher() {
     val server = FakeSubsonicServer()
 
     /** The coordination server of the cross-device features; nothing connects to it unasked. */
@@ -65,7 +65,8 @@ class SmokeWorld : TestWatcher() {
         )
         metered(false)
         // Nothing a test does may reach the internet, LRCLIB included.
-        graph = AppGraph(application, lrcLibUrl = server.lrcLibUrl).also { it.initialize() }
+        graph = AppGraph(application, lrcLibUrl = server.lrcLibUrl)
+        if (initializeOnStart) initializeGraph()
         startPlaybackService(application)
         SingletonImageLoader.setUnsafe { context ->
             // Robolectric decodes files with BitmapFactory but not with ImageDecoder.
@@ -75,6 +76,11 @@ class SmokeWorld : TestWatcher() {
                 .crossfade(false)
                 .build()
         }
+    }
+
+    fun initializeGraph() {
+        graph.initialize()
+        waitUntil("the app graph to initialize") { graph.initialized.value }
     }
 
     /**
@@ -95,10 +101,14 @@ class SmokeWorld : TestWatcher() {
         runCatching { await { graph.player.shutdown() } }
         runCatching { playback?.destroy() }
         runCatching { graph.coordination.end() }
-        runCatching { graph.scope.cancel() }
         try {
+            if (::graph.isInitialized) {
+                await { graph.services.shutdownCoreBridge() }
+                graph.scope.cancel()
+            }
             resetSingletons()
         } finally {
+            if (::graph.isInitialized) graph.scope.cancel()
             server.shutdown()
             coordination.shutdown()
             SingletonImageLoader.reset()

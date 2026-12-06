@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import type { HostHttp } from "../host/index.ts";
-import type { AccountScope } from "../session/account.ts";
+import { normalizeServerUrl, type AccountScope } from "../session/account.ts";
 import {
   authParams,
   DEFAULT_PROTOCOL_VERSION,
@@ -15,7 +15,9 @@ import { serverURLFallback } from "./server-url-fallback.ts";
 export type Query = ReadonlyArray<readonly [name: string, value: string]>;
 
 export function queryParams(
-  values: Readonly<Record<string, string | number | boolean | null | undefined>>,
+  values: Readonly<
+    Record<string, string | number | boolean | null | undefined>
+  >,
 ): Query {
   return Object.entries(values).flatMap(([key, value]) =>
     value == null ? [] : [[key, String(value)]],
@@ -51,11 +53,32 @@ export function request(
   timeoutMs: number,
   idempotent = true,
 ) {
+  return requestWithHeaders(
+    http,
+    baseUrl,
+    endpoint,
+    signed,
+    query,
+    timeoutMs,
+    idempotent,
+  ).pipe(Effect.map(({ body }) => body));
+}
+
+export function requestWithHeaders(
+  http: HostHttp["Service"],
+  baseUrl: string,
+  endpoint: string,
+  signed: Readonly<Record<string, string>>,
+  query: Query,
+  timeoutMs: number,
+  idempotent: boolean,
+  method = "GET",
+) {
   return buildRestUrl(baseUrl, endpoint, signed, query).pipe(
     Effect.flatMap((url) =>
       Effect.suspend(() =>
         http.httpRequest({
-          method: "GET",
+          method,
           url,
           headers: { Accept: "application/json" },
           body: null,
@@ -71,7 +94,48 @@ export function request(
         }),
       ),
     ),
-    Effect.flatMap(decodeResponse),
+    Effect.flatMap((response) =>
+      decodeResponse(response).pipe(
+        Effect.map((body) => ({ body, headers: response.headers })),
+      ),
+    ),
+  );
+}
+
+export function probeServer(http: HostHttp["Service"], url: string) {
+  const base = normalizeServerUrl(url);
+  if (!base) return Effect.fail(new SubsonicError({ kind: "invalidRequest" }));
+  return buildRestUrl(
+    base,
+    "ping",
+    authParams("probe", signingSecret("probe", "token"), "token"),
+    [],
+  ).pipe(
+    Effect.flatMap((url) =>
+      http.httpRequest({
+        method: "GET",
+        url,
+        headers: { Accept: "application/json" },
+        body: null,
+        timeoutMs: 5_000,
+        idempotent: true,
+      }),
+    ),
+    Effect.flatMap(({ body }) =>
+      Effect.try({
+        try: () => {
+          const response = JSON.parse(body)["subsonic-response"];
+          if (!response || typeof response !== "object") throw new Error();
+          return serverInfo(response);
+        },
+        catch: () => new SubsonicError({ kind: "invalidResponse" }),
+      }),
+    ),
+    Effect.mapError((error) =>
+      error instanceof SubsonicError
+        ? error
+        : new SubsonicError({ kind: "transport" }),
+    ),
   );
 }
 

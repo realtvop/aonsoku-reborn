@@ -109,6 +109,14 @@ public struct LibraryClient: Sendable {
 
     public init(client: EffectRpcClient) { self.client = client }
 
+    public func countAlbums(_ payload: AlbumQuery) async throws -> Int64 {
+        return try await client.callUnary(tag: "Library.countAlbums", payload: payload, errorType: LibraryCountAlbumsError.self)
+    }
+
+    public func countSongs(_ payload: SongQuery) async throws -> Int64 {
+        return try await client.callUnary(tag: "Library.countSongs", payload: payload, errorType: LibraryCountSongsError.self)
+    }
+
     public func createPlaylist(_ payload: PlaylistCreate) async throws -> String? {
         return try await client.callUnary(tag: "Library.createPlaylist", payload: payload, errorType: LibraryCreatePlaylistError.self)
     }
@@ -145,12 +153,40 @@ public struct LibraryClient: Sendable {
         return try await client.callUnary(tag: "Library.querySongs", payload: payload, errorType: LibraryQuerySongsError.self)
     }
 
+    public func refreshAlbum(_ payload: LibraryRefreshAlbumPayload) async throws -> SubsonicAlbumDetail {
+        return try await client.callUnary(tag: "Library.refreshAlbum", payload: payload, errorType: LibraryRefreshAlbumError.self)
+    }
+
+    public func refreshArtist(_ payload: LibraryRefreshArtistPayload) async throws -> SubsonicArtistDetail {
+        return try await client.callUnary(tag: "Library.refreshArtist", payload: payload, errorType: LibraryRefreshArtistError.self)
+    }
+
+    public func refreshFavorites() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Library.refreshFavorites", payload: RpcVoid(), errorType: LibraryRefreshFavoritesError.self)
+    }
+
     public func refreshHomeSection(_ payload: LibraryRefreshHomeSectionPayload) async throws -> [LibraryAlbum] {
         return try await client.callUnary(tag: "Library.refreshHomeSection", payload: payload, errorType: LibraryRefreshHomeSectionError.self)
     }
 
+    public func refreshPlaylist(_ payload: LibraryRefreshPlaylistPayload) async throws -> SubsonicPlaylistDetail {
+        return try await client.callUnary(tag: "Library.refreshPlaylist", payload: payload, errorType: LibraryRefreshPlaylistError.self)
+    }
+
+    public func refreshPlaylists() async throws -> [SubsonicPlaylist] {
+        return try await client.callUnary(tag: "Library.refreshPlaylists", payload: RpcVoid(), errorType: LibraryRefreshPlaylistsError.self)
+    }
+
+    public func rememberSongs(_ payload: LibraryRememberSongsPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Library.rememberSongs", payload: payload, errorType: LibraryRememberSongsError.self)
+    }
+
     public func search(_ payload: LibrarySearch) async throws -> LibrarySearchResult {
         return try await client.callUnary(tag: "Library.search", payload: payload, errorType: LibrarySearchError.self)
+    }
+
+    public func seedHome(_ payload: HomeSnapshot) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Library.seedHome", payload: payload, errorType: LibrarySeedHomeError.self)
     }
 
     public func updatePlaylist(_ payload: PlaylistUpdate) async throws -> Void {
@@ -403,6 +439,14 @@ public struct SessionClient: Sendable {
 
     public init(client: EffectRpcClient) { self.client = client }
 
+    public func changeServer(_ payload: SessionChangeServerPayload) async throws -> SessionState {
+        return try await client.callUnary(tag: "Session.changeServer", payload: payload, errorType: SessionChangeServerError.self)
+    }
+
+    public func eraseAccount() async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Session.eraseAccount", payload: RpcVoid(), errorType: SessionEraseAccountError.self)
+    }
+
     public func getState() async throws -> SessionState {
         return try await client.callUnary(tag: "Session.getState", payload: RpcVoid(), errorType: SessionGetStateError.self)
     }
@@ -437,6 +481,14 @@ public struct SubsonicClient: Sendable {
 
     public init(client: EffectRpcClient) { self.client = client }
 
+    public func createRadio(_ payload: SubsonicCreateRadioPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Subsonic.createRadio", payload: payload, errorType: SubsonicCreateRadioError.self)
+    }
+
+    public func deleteRadio(_ payload: SubsonicDeleteRadioPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Subsonic.deleteRadio", payload: payload, errorType: SubsonicDeleteRadioError.self)
+    }
+
     public func getAlbum(_ payload: SubsonicGetAlbumPayload) async throws -> SubsonicAlbumDetail {
         return try await client.callUnary(tag: "Subsonic.getAlbum", payload: payload, errorType: SubsonicGetAlbumError.self)
     }
@@ -445,20 +497,48 @@ public struct SubsonicClient: Sendable {
         return try await client.callUnary(tag: "Subsonic.getAlbumList", payload: payload, errorType: SubsonicGetAlbumListError.self)
     }
 
+    public func getAlbumPage(_ payload: AlbumListOptions) async throws -> SubsonicGetAlbumPageSuccess {
+        return try await client.callUnary(tag: "Subsonic.getAlbumPage", payload: payload, errorType: SubsonicGetAlbumPageError.self)
+    }
+
     public func getArtist(_ payload: SubsonicGetArtistPayload) async throws -> SubsonicArtistDetail {
         return try await client.callUnary(tag: "Subsonic.getArtist", payload: payload, errorType: SubsonicGetArtistError.self)
+    }
+
+    public func getArtists() async throws -> [SubsonicArtist] {
+        return try await client.callUnary(tag: "Subsonic.getArtists", payload: RpcVoid(), errorType: SubsonicGetArtistsError.self)
+    }
+
+    public func getGenres() async throws -> [SubsonicGetGenresSuccessItem] {
+        return try await client.callUnary(tag: "Subsonic.getGenres", payload: RpcVoid(), errorType: SubsonicGetGenresError.self)
     }
 
     public func getPlaylist(_ payload: SubsonicGetPlaylistPayload) async throws -> SubsonicPlaylistDetail {
         return try await client.callUnary(tag: "Subsonic.getPlaylist", payload: payload, errorType: SubsonicGetPlaylistError.self)
     }
 
+    public func getRadios() async throws -> [SubsonicGetRadiosSuccessItem] {
+        return try await client.callUnary(tag: "Subsonic.getRadios", payload: RpcVoid(), errorType: SubsonicGetRadiosError.self)
+    }
+
+    public func getSong(_ payload: SubsonicGetSongPayload) async throws -> SubsonicSong {
+        return try await client.callUnary(tag: "Subsonic.getSong", payload: payload, errorType: SubsonicGetSongError.self)
+    }
+
     public func ping() async throws -> SubsonicServerInfo {
         return try await client.callUnary(tag: "Subsonic.ping", payload: RpcVoid(), errorType: SubsonicPingError.self)
     }
 
+    public func probeServer(_ payload: SubsonicProbeServerPayload) async throws -> SubsonicServerInfo {
+        return try await client.callUnary(tag: "Subsonic.probeServer", payload: payload, errorType: SubsonicProbeServerError.self)
+    }
+
     public func search3(_ payload: SearchOptions) async throws -> SubsonicSearchResult {
         return try await client.callUnary(tag: "Subsonic.search3", payload: payload, errorType: SubsonicSearch3Error.self)
+    }
+
+    public func setRating(_ payload: SubsonicSetRatingPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Subsonic.setRating", payload: payload, errorType: SubsonicSetRatingError.self)
     }
 
     public func star(_ payload: StarTarget) async throws -> Void {
@@ -467,6 +547,10 @@ public struct SubsonicClient: Sendable {
 
     public func unstar(_ payload: StarTarget) async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Subsonic.unstar", payload: payload, errorType: SubsonicUnstarError.self)
+    }
+
+    public func updateRadio(_ payload: SubsonicGetRadiosSuccessItem) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Subsonic.updateRadio", payload: payload, errorType: SubsonicUpdateRadioError.self)
     }
 }
 

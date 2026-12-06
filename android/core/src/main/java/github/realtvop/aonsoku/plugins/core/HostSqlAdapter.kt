@@ -89,10 +89,47 @@ internal class HostSqlAdapter(
     suspend fun sqlTransaction(payload: HostSqlTransactionPayload): List<SqlExecuteResult> = operation(
         {
             payload.statements.forEach { validate(it.sql) }
-            transaction { db -> payload.statements.map { execute(db, it) } }
+            transaction { db ->
+                val results = payload.statements.map { execute(db, it) }
+                if (payload.statements.any {
+                        it.sql.startsWith("INSERT OR IGNORE INTO kv_snapshots") &&
+                            it.params.firstOrNull() == SqlValue.Text(migrationMarker)
+                    } && db.hasTable("main", stagedImport)
+                ) {
+                    legacyTables.forEach { db.execSQL("DROP TABLE IF EXISTS main.$it") }
+                    db.execSQL("DROP TABLE main.$stagedImport")
+                }
+                results
+            }
         },
         { HostSqlTransactionErrorException(HostSqlTransactionError.HostError(HostErrorKind.Other)) },
     )
+
+    /** Copies a known owner's Room metadata before the core's first SQL request. */
+    suspend fun stageLegacyLibrary(path: String) = withContext(Dispatchers.IO) {
+        synchronized(lock) {
+            check(!closed)
+            val db = database()
+            if (db.hasTable("main", "kv_snapshots") || db.hasTable("main", stagedImport)) return@synchronized
+            db.execSQL("ATTACH DATABASE ? AS legacy_library", arrayOf(path))
+            try {
+                db.transaction {
+                    for (table in legacyTables) {
+                        if (db.hasTable("legacy_library", table)) {
+                            db.execSQL("CREATE TABLE main.$table AS SELECT * FROM legacy_library.$table")
+                        }
+                    }
+                    db.execSQL("CREATE TABLE main.$stagedImport (ready INTEGER)")
+                }
+            } finally {
+                db.execSQL("DETACH DATABASE legacy_library")
+            }
+        }
+    }
+
+    private fun SupportSQLiteDatabase.hasTable(schema: String, name: String): Boolean =
+        query(SimpleSQLiteQuery("SELECT 1 FROM $schema.sqlite_master WHERE type = 'table' AND name = ?", arrayOf(name)))
+            .use { it.moveToFirst() }
 
     private suspend fun <T> operation(
         operation: SupportSQLiteDatabase.() -> T,
@@ -173,6 +210,9 @@ internal class HostSqlAdapter(
     }
 
     companion object {
+        private val legacyTables = listOf("album", "artist", "song", "playlist", "playlistDetail", "genre", "syncState")
+        private const val stagedImport = "android_core_legacy_import"
+        private const val migrationMarker = "migration.native-library.v1"
         private const val replyBudget = 8L * 1024 * 1024
         private val sqlVerb = Regex("""^(?:[\s;\uFEFF]+|--[^\n]*|/\*.*?\*/)*([A-Za-z]+)""", RegexOption.DOT_MATCHES_ALL)
         private val transactionControl = setOf("BEGIN", "COMMIT", "END", "ROLLBACK", "SAVEPOINT", "RELEASE")

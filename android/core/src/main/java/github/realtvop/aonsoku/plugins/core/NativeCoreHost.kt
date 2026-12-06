@@ -101,6 +101,8 @@ internal class NativeCoreHost(
     override suspend fun secureSet(payload: HostSecureSetPayload) = secure.secureSet(payload)
     override suspend fun secureDelete(payload: HostSecureDeletePayload) = secure.secureDelete(payload)
 
+    suspend fun stageLegacyLibrary(path: String) = sql.stageLegacyLibrary(path)
+
     override suspend fun sqlExecute(payload: SqlStatement) = sql.sqlExecute(payload)
     override suspend fun sqlQuery(payload: SqlStatement) = sql.sqlQuery(payload)
     override suspend fun sqlTransaction(payload: HostSqlTransactionPayload) = sql.sqlTransaction(payload)

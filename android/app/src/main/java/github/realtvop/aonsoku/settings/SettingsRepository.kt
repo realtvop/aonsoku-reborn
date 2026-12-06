@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 
 /**
@@ -27,6 +29,7 @@ class SettingsRepository(
     }
     private val _state = MutableStateFlow(AppSettings())
     private var persistJob: Job? = null
+    private val persistLock = Mutex()
 
     val state: StateFlow<AppSettings> = _state.asStateFlow()
 
@@ -62,27 +65,38 @@ class SettingsRepository(
         schedulePersist()
     }
 
+    /** Persists account cleanup before the core can admit the next account. */
+    suspend fun updateAndPersist(transform: (AppSettings) -> AppSettings) {
+        _state.update(transform)
+        persist()
+    }
+
     /** Write pending changes now, for example when the app goes to background. */
     fun flush() {
         persistJob?.cancel()
-        persistJob = scope.launch { persist() }
+        persistJob = scope.launch { persistInBackground() }
     }
 
     private fun schedulePersist() {
         persistJob?.cancel()
         persistJob = scope.launch {
             delay(WRITE_DEBOUNCE_MS)
-            persist()
+            persistInBackground()
         }
     }
 
-    private suspend fun persist() {
-        runCatching {
-            preferences.setPreference(
-                KEY,
-                json.encodeToString(AppSettings.serializer(), _state.value),
-            )
+    private suspend fun persistInBackground() {
+        try {
+            persist()
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // The next change or background transition can retry.
         }
+    }
+
+    private suspend fun persist() = persistLock.withLock {
+        preferences.setPreference(KEY, json.encodeToString(AppSettings.serializer(), _state.value))
     }
 
     private fun decode(raw: String): AppSettings? =

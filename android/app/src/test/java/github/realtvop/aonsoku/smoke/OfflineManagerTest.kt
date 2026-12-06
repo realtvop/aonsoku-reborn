@@ -56,7 +56,8 @@ class OfflineManagerTest {
             assertFalse(oldFile.exists())
             assertTrue(cached.isEmpty())
             world.graph.onServerChanged()
-            world.waitUntil("the new library sync") { world.await { library.getSong(oldSong.id) } != null }
+            world.waitUntil("the new library sync") { world.await { world.graph.library.localSong(oldSong.id) } != null }
+            assertNull(world.await { library.getSong(oldSong.id) })
         } finally {
             other.shutdown()
         }

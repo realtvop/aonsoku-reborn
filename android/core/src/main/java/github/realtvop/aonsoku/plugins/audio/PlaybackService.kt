@@ -47,6 +47,10 @@ import com.google.common.util.concurrent.ListenableFuture
 import github.realtvop.aonsoku.plugins.debug.NativeLogger
 import github.realtvop.aonsoku.plugins.error.AonsokuNativeError
 import github.realtvop.aonsoku.plugins.AppServices
+import github.realtvop.aonsoku.sdk.generated.LibrarySong
+import github.realtvop.aonsoku.sdk.generated.PlaylistSongsQuery
+import github.realtvop.aonsoku.sdk.generated.SongQuery
+import github.realtvop.aonsoku.sdk.generated.SongQuerySort
 import github.realtvop.aonsoku.plugins.R
 import github.realtvop.aonsoku.plugins.preferences.PreferencesService
 import github.realtvop.aonsoku.plugins.bridge.AuthenticationService
@@ -77,6 +81,7 @@ import java.util.concurrent.TimeUnit
 
 class PlaybackService : MediaSessionService(), AudioService {
     companion object {
+        private const val PLAYBACK_LIBRARY_PAGE = 200L
         private const val NOTIFICATION_ID = 1001
         private const val CHANNEL_ID = "aonsoku_playback"
 
@@ -667,7 +672,7 @@ class PlaybackService : MediaSessionService(), AudioService {
     }
 
     private suspend fun loadRemotePlaybackSong(songId: String): SongEntity? =
-        libraryService.getSong(songId) ?: fetchRemotePlaybackSong(songId)
+        localPlaybackSongs(listOf(songId)).firstOrNull() ?: fetchRemotePlaybackSong(songId)
 
     private suspend fun fetchRemotePlaybackSong(songId: String): SongEntity? {
         val credentials = authenticationService.getCredentials() ?: return null
@@ -802,8 +807,12 @@ class PlaybackService : MediaSessionService(), AudioService {
         }
         basePlayer?.volume = ReplayGainCalculator.volume(null, config)
         replayGainJob = serviceScope.launch {
-            val metadata = withContext(Dispatchers.IO) {
-                libraryService.getSong(songId)?.replayGainJson
+            val metadata = try {
+                withContext(Dispatchers.IO) { localPlaybackSongs(listOf(songId)).firstOrNull()?.replayGainJson }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
             }
             if (queueEngine.currentSong?.id == songId && currentRadioId == null) {
                 basePlayer?.volume = ReplayGainCalculator.volume(metadata, config)
@@ -1042,7 +1051,7 @@ class PlaybackService : MediaSessionService(), AudioService {
     }
 
     private suspend fun playSongById(songId: String): AudioCommandResult {
-        val song = libraryService.getSongsByIds(listOf(songId)).firstOrNull()
+        val song = localPlaybackSongs(listOf(songId)).firstOrNull()
             ?: return AudioCommandResult.Failure("not_found", "Song not found: $songId")
         return playQueueSongsAtIndex(listOf(song.toQueueSong()), 0, false, null, null)
     }
@@ -1052,9 +1061,14 @@ class PlaybackService : MediaSessionService(), AudioService {
         index: Int,
         shuffle: Boolean,
     ): AudioCommandResult {
-        val songs = libraryService.getSongsByIds(
-            libraryService.getAlbum(albumId)?.second?.map { it.id }.orEmpty(),
-        ).map { it.toQueueSong() }
+        val core = AppServices.current()?.currentCoreBridge()?.client?.library
+        val songs = if (core != null) {
+            corePlaybackPages { offset ->
+                core.querySongs(SongQuery(albumId = albumId, sort = SongQuerySort.AlbumOrder, limit = PLAYBACK_LIBRARY_PAGE, offset = offset))
+            }
+        } else {
+            libraryService.getAlbum(albumId)?.second.orEmpty()
+        }.map { it.toQueueSong() }
         if (songs.isEmpty()) {
             return AudioCommandResult.Failure("not_found", "Album has no local songs: $albumId")
         }
@@ -1072,15 +1086,21 @@ class PlaybackService : MediaSessionService(), AudioService {
         index: Int,
         shuffle: Boolean,
     ): AudioCommandResult {
-        if (playlistId == FAVORITES_PLAYLIST_ID) {
-            val songs = libraryService.favoriteSongs().map { it.toQueueSong() }
-            if (songs.isEmpty()) return AudioCommandResult.Failure("not_found", "No favorite songs")
+        val core = AppServices.current()?.currentCoreBridge()?.client?.library
+        val songs = if (core != null) {
+            corePlaybackPages { offset ->
+                core.queryPlaylistSongs(PlaylistSongsQuery(id = playlistId, limit = PLAYBACK_LIBRARY_PAGE, offset = offset))
+            }.map { it.toQueueSong() }
+        } else if (playlistId == FAVORITES_PLAYLIST_ID) {
+            libraryService.favoriteSongs().map { it.toQueueSong() }
+        } else {
+            val detail = libraryService.getPlaylist(playlistId)
+                ?: return AudioCommandResult.Failure("not_found", "Playlist not found: $playlistId")
+            resolveQueueSongs(parsePlaylistEntrySongIds(detail.entriesJson))
+        }
+        if (playlistId == FAVORITES_PLAYLIST_ID && songs.isNotEmpty()) {
             return playQueueSongsAtIndex(songs, index, shuffle, null, null)
         }
-        val detail = libraryService.getPlaylist(playlistId)
-            ?: return AudioCommandResult.Failure("not_found", "Playlist not found: $playlistId")
-        val ids = parsePlaylistEntrySongIds(detail.entriesJson)
-        val songs = resolveQueueSongs(ids)
         if (songs.isEmpty()) {
             return AudioCommandResult.Failure(
                 "not_found",
@@ -1117,11 +1137,31 @@ class PlaybackService : MediaSessionService(), AudioService {
         return AudioCommandResult.Success
     }
 
+    private suspend fun localPlaybackSongs(ids: List<String>): List<SongEntity> {
+        val core = AppServices.current()?.currentCoreBridge()?.client?.library
+            ?: return libraryService.getSongsByIds(ids)
+        return ids.distinct().chunked(PLAYBACK_LIBRARY_PAGE.toInt()).flatMap { chunk ->
+            core.querySongs(SongQuery(ids = chunk)).map { it.toPlaybackMetadata() }
+        }
+    }
+
+    private suspend fun corePlaybackPages(load: suspend (Long) -> List<LibrarySong>): List<SongEntity> = buildList {
+        do {
+            val page = load(size.toLong())
+            addAll(page.map { it.toPlaybackMetadata() })
+        } while (page.size.toLong() == PLAYBACK_LIBRARY_PAGE)
+    }
+
+    private fun LibrarySong.toPlaybackMetadata() = SongEntity(
+        id = id, title = title, artist = artist, artistId = artistId, album = album,
+        albumId = albumId, duration = duration.toInt(), coverArt = coverArt, replayGainJson = replayGainJson,
+    )
+
     private suspend fun resolveQueueSongs(
         ids: List<String>,
         fetchMissing: Boolean = false,
     ): List<QueueSong> {
-        val byId = libraryService.getSongsByIds(ids).associateBy { it.id }.toMutableMap()
+        val byId = localPlaybackSongs(ids).associateBy { it.id }.toMutableMap()
         if (fetchMissing) {
             val missing = ids.distinct().filterNot(byId::containsKey)
             for (chunk in missing.chunked(8)) {

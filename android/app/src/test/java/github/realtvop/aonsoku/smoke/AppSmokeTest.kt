@@ -163,6 +163,7 @@ class AppSmokeTest {
         compose.onNodeWithText("Albums").performClick()
         waitForText("Tidal Hours")
         compose.onNodeWithText("Tidal Hours").performClick()
+        waitForDescription("More options for Undertow")
         compose.onNodeWithContentDescription("More options for Undertow").performClick()
         compose.onNodeWithText("Add to playlist").performClick()
         waitForText("Morning Mix")

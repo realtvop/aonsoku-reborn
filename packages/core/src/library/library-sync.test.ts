@@ -1067,7 +1067,7 @@ describe("Phase 2 library contract", () => {
       true,
     );
     expect(validated.core.groups.map(({ rpcs }) => rpcs.length)).toEqual([
-      12, 1,
+      21, 1,
     ]);
     expect(() => validateContract(contract, "Phase2", true)).not.toThrow();
   });

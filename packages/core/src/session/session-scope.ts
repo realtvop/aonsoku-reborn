@@ -439,6 +439,74 @@ function makeSessionScope(options: SessionScopeOptions) {
             });
           }));
         }),
+      changeServer: (primary: string, fallback: string | null) =>
+        Effect.gen(function* () {
+          const primaryServerUrl = normalizeServerUrl(primary);
+          if (!primaryServerUrl)
+            return yield* new SessionError({ kind: "invalidServerUrl" });
+          const fallbackUrl = yield* parseFallback(fallback, primaryServerUrl);
+          const current = yield* locked(
+            Effect.andThen(
+              ready,
+              Effect.sync(() => active),
+            ),
+          );
+          if (!current) return yield* new SessionError({ kind: "notSignedIn" });
+          const previous = current.credentials;
+          const { account, secret, authType, server } = previous;
+          const nextAccount = { ...account, primaryServerUrl };
+          if (sameAccount(account, nextAccount))
+            return yield* new SessionError({ kind: "invalidServerUrl" });
+          const signed = authParams(
+            account.username,
+            secret,
+            authType,
+            server.protocolVersion,
+          );
+          const route = yield* runInScope(
+            current.scope,
+            serverURLFallback(
+              { ...nextAccount, fallbackUrl, activeUrl: primaryServerUrl },
+              true,
+              (url, timeoutMs) =>
+                request(http, url, "ping", signed, [], timeoutMs),
+            ),
+          );
+          return yield* locked(
+            Effect.gen(function* () {
+              if (
+                active !== current ||
+                current.credentials.fallbackUrl !== previous.fallbackUrl
+              )
+                return yield* Effect.interrupt;
+              const next = {
+                _tag: "pendingSwitch",
+                owner: account,
+                credentials: {
+                  ...previous,
+                  account: nextAccount,
+                  fallbackUrl,
+                  activeUrl: route.activeUrl,
+                  server: serverInfo(route.value),
+                },
+              } as const;
+              yield* persist(next);
+              yield* closeSessions();
+              return yield* publish(next);
+            }),
+          );
+        }),
+      eraseAccount: locked(
+        Effect.gen(function* () {
+          yield* restore;
+          const owner = yield* stopSession();
+          if (!owner) return;
+          yield* options.eraseAccountData(owner);
+          const next = { ...signedOut, owner: null };
+          yield* persist(next);
+          yield* publish(next);
+        }),
+      ),
       signOut: () =>
         Effect.asVoid(locked(Effect.andThen(restore, stopSession()))),
       shutdown,

@@ -23,6 +23,7 @@ import {
 import { CoreSqlClient, statement } from "./sql-client.ts";
 import {
   removePlaylist,
+  replaceFavorites,
   saveAlbum,
   saveArtist,
   savePlaylistDetail,
@@ -236,49 +237,14 @@ const makeSyncService = Effect.gen(function* () {
 
           yield* emit(progress("favorites", "t1"));
           const favorites = yield* client.getStarred2();
-          const starred = [
-            {
-              read: "SELECT id FROM albums WHERE starredAt IS NOT NULL",
-              clear:
-                "UPDATE albums SET starred = NULL, starredAt = NULL WHERE id = ?",
-              items: favorites.albums.map((item) => ({
-                id: item.id,
-                op: saveAlbum(item, true),
-              })),
-            },
-            {
-              read: "SELECT id FROM artists WHERE starredAt IS NOT NULL",
-              clear:
-                "UPDATE artists SET starred = NULL, starredAt = NULL WHERE id = ?",
-              items: favorites.artists.map((item) => ({
-                id: item.id,
-                op: saveArtist(item, true),
-              })),
-            },
-            {
-              read: "SELECT id FROM songs WHERE starredAt IS NOT NULL",
-              clear:
-                "UPDATE songs SET starred = NULL, starredAt = NULL WHERE id = ?",
-              items: favorites.songs.map((item) => ({
-                id: item.id,
-                op: saveSong(item, true),
-              })),
-            },
-          ];
-          const favoriteOps: SqlStatement[] = [];
-          let total = 0;
-          for (const { read, clear, items } of starred) {
-            const removed = yield* stale(
-              read,
-              new Set(items.map(({ id }) => id)),
-            );
-            favoriteOps.push(
-              ...removed.map((id) => statement(clear, id)),
-              ...items.flatMap(({ op }) => op),
-            );
-            total += items.length;
-          }
-          yield* tx([...favoriteOps, ...(yield* checkpoint("t1"))]);
+          const total =
+            favorites.albums.length +
+            favorites.artists.length +
+            favorites.songs.length;
+          yield* tx([
+            ...replaceFavorites(favorites),
+            ...(yield* checkpoint("t1")),
+          ]);
           yield* emit(progress("favorites", "t1", total, total));
         }
 

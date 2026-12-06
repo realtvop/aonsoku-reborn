@@ -3,14 +3,40 @@ package github.realtvop.aonsoku.session
 import github.realtvop.aonsoku.plugins.bridge.AuthenticationService
 import github.realtvop.aonsoku.plugins.bridge.ServerCredentials
 import github.realtvop.aonsoku.plugins.bridge.SubsonicAuthBuilder
+import github.realtvop.aonsoku.plugins.core.CoreRuntimeBridge
+import github.realtvop.aonsoku.plugins.preferences.PreferencesService
+import github.realtvop.aonsoku.sdk.generated.AccountScope
+import github.realtvop.aonsoku.sdk.generated.SessionAccount
+import github.realtvop.aonsoku.sdk.generated.SessionAccountAuthType
+import github.realtvop.aonsoku.sdk.generated.SessionChangeServerPayload
+import github.realtvop.aonsoku.sdk.generated.SessionResolveAccountSwitchPayload
+import github.realtvop.aonsoku.sdk.generated.SessionResolveAccountSwitchPayloadDecision
+import github.realtvop.aonsoku.sdk.generated.SessionUpdateFallbackUrlPayload
+import github.realtvop.aonsoku.sdk.generated.SignInInput
+import github.realtvop.aonsoku.sdk.generated.SubsonicProbeServerPayload
+import github.realtvop.aonsoku.sdk.generated.SubsonicServerInfo
+import github.realtvop.aonsoku.sdk.generated.SessionState as CoreSessionState
 import github.realtvop.aonsoku.settings.ServerUrlSettings
 import github.realtvop.aonsoku.settings.SettingsRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.net.URI
+import java.util.Locale
 
 sealed interface SessionState {
     data object SignedOut : SessionState
@@ -28,42 +54,37 @@ sealed interface LoginResult {
 }
 
 /**
- * Owns the signed-in server session. Credentials stay in the encrypted native
- * store shared with playback and sync; the configured primary/fallback URLs
- * live in the app settings so the active server can be re-selected at startup.
+ * Serializes account transitions and mirrors admitted credentials for the
+ * native playback, downloads and coordination services.
  */
 class SessionManager(
     private val authentication: AuthenticationService,
+    private val preferences: PreferencesService,
     private val settings: SettingsRepository,
-    private val beforePrimaryServerChange: suspend () -> Unit = {},
+    private val scope: CoroutineScope,
+    private val bridge: suspend () -> CoreRuntimeBridge,
+    private val stageLegacyLibrary: suspend (CoreRuntimeBridge) -> Unit,
+    private val hasLegacyLibrary: suspend () -> Boolean,
+    private val shutdownBridge: suspend () -> Unit,
+    private val clearAccountData: suspend (switching: Boolean) -> Unit,
 ) {
     private val _state = MutableStateFlow<SessionState>(SessionState.SignedOut)
+    private val transitions = Mutex()
+    private var watcher: Job? = null
+    @Volatile private var admission = 0L
+    @Volatile private var switchingAccount = false
 
     val state: StateFlow<SessionState> = _state.asStateFlow()
 
     val credentials: ServerCredentials?
-        get() = (_state.value as? SessionState.SignedIn)?.credentials
+        get() = if (switchingAccount) null else (_state.value as? SessionState.SignedIn)?.credentials
 
-    /** Restores the stored session without touching the network. */
-    suspend fun restore() = withContext(Dispatchers.IO) {
-        val stored = authentication.getCredentials()
-        if (stored == null) {
-            _state.value = SessionState.SignedOut
-            return@withContext
-        }
-        val server = settings.current.server
-        if (server.primaryUrl.isEmpty()) {
-            settings.update {
-                it.copy(
-                    server = ServerUrlSettings(
-                        primaryUrl = stored.serverUrl,
-                        fallbackUrl = stored.fallbackUrl.orEmpty(),
-                        activeServerType = "primary",
-                    ),
-                )
-            }
-        }
-        _state.value = SessionState.SignedIn(stored)
+    internal fun accountRevision(): Long? = admission.takeIf { credentials != null }
+
+    suspend fun restore() = transitions.withLock {
+        val runtime = preparedBridge()
+        val restored = finishPendingSignOut(runtime) ?: runtime.client.session.getState()
+        applyTransition(runtime, restored)
     }
 
     suspend fun login(
@@ -72,122 +93,265 @@ class SessionManager(
         password: String,
         allowIncompatible: Boolean = false,
     ): LoginResult {
-        val serverUrl = normalizeServerUrl(url)
-        if (!isValidServerUrl(serverUrl)) return LoginResult.Failed
-
-        val info = authentication.queryServerInfo(serverUrl)
-        val version = SubsonicAuthBuilder.parseVersionNumber(info.protocolVersion)
-        if (version < MIN_PROTOCOL_VERSION && !allowIncompatible) {
-            return LoginResult.IncompatibleServer
-        }
-
-        val result = authentication.login(serverUrl, null, username, password)
-        if (!result.success) return LoginResult.Failed
-
-        val stored = withContext(Dispatchers.IO) { authentication.getCredentials() }
-            ?: return LoginResult.Failed
-        settings.update {
-            it.copy(
-                server = ServerUrlSettings(
-                    primaryUrl = serverUrl,
-                    fallbackUrl = "",
-                    activeServerType = "primary",
-                ),
-            )
-        }
-        _state.value = SessionState.SignedIn(stored)
-        return LoginResult.Success
-    }
-
-    /**
-     * Picks the server to use for this session: the primary URL when it
-     * answers, otherwise the fallback. Returns false when neither is reachable.
-     */
-    suspend fun selectConfiguredServer(): Boolean {
-        val current = credentials ?: return false
-        val server = settings.current.server
-        val primary = server.primaryUrl.ifEmpty { current.serverUrl }
-        val candidates = listOf("primary" to primary, "fallback" to server.fallbackUrl)
-            .filter { it.second.isNotEmpty() }
-
-        for ((type, url) in candidates) {
-            val ping = authentication.ping(url, current.username, current.password, current.authType)
-            if (!ping.reachable) continue
-            activate(current, url, server.fallbackUrl, type)
-            return true
-        }
-        settings.update { it.copy(server = it.server.copy(activeServerType = null)) }
-        return false
-    }
-
-    /** Whether any configured URL currently answers an authenticated ping. */
-    suspend fun isServerReachable(): Boolean {
-        val current = credentials ?: return true
-        val server = settings.current.server
-        return setOf(server.primaryUrl, server.fallbackUrl, current.serverUrl)
-            .filter { it.isNotEmpty() }
-            .any { url ->
-                authentication.ping(url, current.username, current.password, current.authType)
-                    .reachable
+        val primary = canonicalUrl(url) ?: return LoginResult.Failed
+        return transitions.withLock {
+            attempt(LoginResult.Failed) {
+                var runtime = preparedBridge()
+                if (finishPendingSignOut(runtime) != null) runtime = bridge()
+                if (!allowIncompatible) {
+                    val info = attempt<SubsonicServerInfo?>(null) {
+                        runtime.client.subsonic.probeServer(SubsonicProbeServerPayload(primary))
+                    }
+                    if (info != null && SubsonicAuthBuilder.parseVersionNumber(info.protocolVersion) < MIN_PROTOCOL_VERSION) {
+                        return@attempt LoginResult.IncompatibleServer
+                    }
+                }
+                val before = credentials
+                stopObserving()
+                _state.value = SessionState.SignedOut
+                withContext(NonCancellable) {
+                    try {
+                        val next = runtime.client.session.signIn(
+                            SignInInput(password = password, primaryServerUrl = primary, username = username),
+                        )
+                        applyTransition(runtime, next)
+                        LoginResult.Success
+                    } finally {
+                        // A failed authentication may already have closed the old scope.
+                        if (credentials == null && before != null &&
+                            runtime.client.session.getState() is CoreSessionState.SignedOut
+                        ) {
+                            clearNativeSession()
+                        }
+                    }
+                }
             }
+        }
+    }
+
+    /** Selects the primary when reachable, otherwise the configured fallback. */
+    suspend fun selectConfiguredServer(): Boolean = transitions.withLock {
+        val current = credentials ?: return false
+        val runtime = bridge()
+        val fallback = current.fallbackUrl
+        attempt(false) {
+            val result = runtime.client.session.updateFallbackUrl(SessionUpdateFallbackUrlPayload(fallback))
+            mirror(runtime, (result as CoreSessionState.SignedIn).session)
+            true
+        }.also { reachable ->
+            if (!reachable) settings.update { it.copy(server = it.server.copy(activeServerType = null)) }
+        }
+    }
+
+    suspend fun isServerReachable(): Boolean {
+        if (credentials == null) return true
+        return attempt(false) {
+            bridge().client.subsonic.ping()
+            true
+        }
     }
 
     suspend fun saveServerUrls(primaryUrl: String, fallbackUrl: String): Boolean {
-        val current = credentials ?: return false
-        val primary = normalizeServerUrl(primaryUrl)
-        val fallback = normalizeServerUrl(fallbackUrl)
-        if (!isValidServerUrl(primary)) return false
-        if (fallback.isNotEmpty() && !isValidServerUrl(fallback)) return false
-
-        for ((type, url) in listOf("primary" to primary, "fallback" to fallback)) {
-            if (url.isEmpty()) continue
-            val ping = authentication.ping(url, current.username, current.password, current.authType)
-            if (!ping.reachable) continue
-            val previousPrimary = settings.current.server.primaryUrl.ifEmpty { current.serverUrl }
-            if (primary != normalizeServerUrl(previousPrimary)) beforePrimaryServerChange()
-            settings.update {
-                it.copy(server = ServerUrlSettings(primary, fallback, type))
+        val primary = canonicalUrl(primaryUrl) ?: return false
+        val fallback = if (fallbackUrl.isBlank()) null else canonicalUrl(fallbackUrl) ?: return false
+        return transitions.withLock {
+            val current = credentials ?: return false
+            val runtime = bridge()
+            withContext(NonCancellable) {
+                attempt(false) {
+                    val existing = canonicalUrl(settings.current.server.primaryUrl.ifEmpty { current.serverUrl })
+                    if (primary == existing) {
+                        val next = runtime.client.session.updateFallbackUrl(SessionUpdateFallbackUrlPayload(fallback))
+                        // Keep the watcher and every account-scoped RPC on the existing runtime.
+                        mirror(runtime, (next as CoreSessionState.SignedIn).session)
+                    } else {
+                        applyTransition(runtime, runtime.client.session.changeServer(SessionChangeServerPayload(fallback, primary)))
+                    }
+                    true
+                }
             }
-            activate(current, url, fallback, type)
-            return true
         }
-        return false
     }
 
-    suspend fun logout() = withContext(Dispatchers.IO) {
-        authentication.clearCredentials()
-        settings.update { it.copy(server = ServerUrlSettings()) }
-        _state.value = SessionState.SignedOut
+    suspend fun logout() = transitions.withLock {
+        // Persist intent before closing either session. A process death or a
+        // failed erase retries on launch and before any subsequent login.
+        withContext(NonCancellable) {
+            preferences.setPreference(signOutKey, "1")
+            finishPendingSignOut(preparedBridge())
+        }
+        Unit
     }
 
-    private suspend fun activate(
-        current: ServerCredentials,
-        url: String,
-        fallbackUrl: String,
-        type: String,
-    ) {
-        val info = if (url != current.serverUrl) authentication.queryServerInfo(url) else null
-        val next = current.copy(
-            serverUrl = url,
-            fallbackUrl = fallbackUrl.takeIf { it.isNotEmpty() },
-            protocolVersion = info?.protocolVersion ?: current.protocolVersion,
-            serverType = info?.serverType ?: current.serverType,
-        )
-        if (next != current) {
-            withContext(Dispatchers.IO) { authentication.storeCredentials(next) }
-        }
-        settings.update {
-            it.copy(
-                server = it.server.copy(
-                    primaryUrl = it.server.primaryUrl.ifEmpty { url },
-                    activeServerType = type,
+    private suspend fun preparedBridge(): CoreRuntimeBridge {
+        val runtime = bridge()
+        if (runtime.readSessionRecord() != null) return runtime
+
+        val stored = withContext(Dispatchers.IO) { authentication.getCredentials() }
+        val active = stored?.serverUrl?.let(::canonicalUrl)
+        val server = settings.current.server
+        val record = if (stored != null && active != null) {
+            val primary = canonicalUrl(server.primaryUrl) ?: active
+            val fallback = canonicalUrl(server.fallbackUrl.ifBlank { stored.fallbackUrl.orEmpty() })
+                ?.takeUnless { it == primary }
+            // A fallback selected by the native runtime is part of this same account.
+            val account = AccountScope(primary, stored.username)
+            val auth = if (stored.authType == "token") SessionAccountAuthType.Token else SessionAccountAuthType.Password
+            stageLegacyLibrary(runtime)
+            StoredSession(
+                tag = "signedIn",
+                credentials = StoredCredentials(
+                    account, fallback, active.takeIf { it == primary || it == fallback } ?: primary,
+                    auth, stored.password, SubsonicServerInfo(false, stored.protocolVersion, stored.serverType),
                 ),
             )
+        } else {
+            val owner = if (hasLegacyLibrary()) AccountScope("", "") else null
+            StoredSession(tag = "signedOut", owner = owner)
         }
+        runtime.seedSessionRecord(json.encodeToString(StoredSession.serializer(), record))
+        return runtime
+    }
+
+    private suspend fun finishPendingSignOut(runtime: CoreRuntimeBridge): CoreSessionState? {
+        if (preferences.getAllPreferences()[signOutKey] == null) return null
+        stopObserving()
+        _state.value = SessionState.SignedOut
+        try {
+            runtime.client.session.eraseAccount()
+            clearAccountData(false)
+            clearNativeSession()
+            preferences.deletePreference(signOutKey)
+        } finally {
+            shutdownBridge()
+        }
+        return CoreSessionState.SignedOut
+    }
+
+    private suspend fun applyTransition(runtime: CoreRuntimeBridge, state: CoreSessionState) {
+        stopObserving()
+        if (state is CoreSessionState.SignedOut) {
+            clearNativeSession()
+            return
+        }
+        var admitted = state
+        var activeRuntime = runtime
+        if (state is CoreSessionState.PendingSwitch) {
+            switchingAccount = true
+            try {
+                withContext(NonCancellable) {
+                    clearAccountData(true)
+                    admitted = runtime.client.session.resolveAccountSwitch(
+                        SessionResolveAccountSwitchPayload(SessionResolveAccountSwitchPayloadDecision.Erase),
+                    )
+                    // Callers holding an earlier client cannot address the new account.
+                    shutdownBridge()
+                    activeRuntime = bridge()
+                    mirror(activeRuntime, (admitted as CoreSessionState.SignedIn).session)
+                }
+            } catch (error: Exception) {
+                clearNativeSession()
+                throw error
+            } finally {
+                switchingAccount = false
+            }
+        } else {
+            mirror(activeRuntime, (admitted as CoreSessionState.SignedIn).session)
+        }
+        val revision = admission
+        watcher = scope.launch {
+            attempt(Unit) {
+                activeRuntime.client.session.watchState().collect { update ->
+                    if (update is CoreSessionState.SignedIn) {
+                        transitions.withLock {
+                            if (admission == revision) {
+                                val stateNow = activeRuntime.client.session.getState()
+                                if (stateNow is CoreSessionState.SignedIn) mirror(activeRuntime, stateNow.session)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun stopObserving() {
+        admission++
+        watcher?.cancel()
+        watcher = null
+    }
+
+    private suspend fun mirror(runtime: CoreRuntimeBridge, account: SessionAccount) {
+        val record = runtime.readSessionRecord()?.let { json.decodeFromString(StoredSession.serializer(), it) }
+        val stored = checkNotNull(record?.credentials)
+        check(stored.account == account.account)
+        val next = ServerCredentials(
+            stored.activeUrl, stored.account.username, stored.secret,
+            if (stored.authType == SessionAccountAuthType.Token) "token" else "password",
+            stored.server.protocolVersion, stored.server.serverType, stored.fallbackUrl,
+        )
+        withContext(Dispatchers.IO) {
+            if (authentication.getCredentials() != next) authentication.storeCredentials(next)
+        }
+        val server = ServerUrlSettings(
+            stored.account.primaryServerUrl,
+            stored.fallbackUrl.orEmpty(),
+            if (stored.activeUrl == stored.account.primaryServerUrl) "primary" else "fallback",
+        )
+        if (server != settings.current.server) settings.update { it.copy(server = server) }
         _state.value = SessionState.SignedIn(next)
     }
 
+    private suspend fun clearNativeSession() {
+        withContext(Dispatchers.IO) { authentication.clearCredentials() }
+        settings.updateAndPersist { it.copy(server = ServerUrlSettings()) }
+        _state.value = SessionState.SignedOut
+    }
+
+    private suspend fun <T> attempt(fallback: T, block: suspend () -> T): T = try {
+        block()
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        android.util.Log.w("SessionManager", "Core session operation failed (${error.javaClass.simpleName})")
+        fallback
+    }
+
+    @OptIn(ExperimentalSerializationApi::class)
+    @Serializable
+    private data class StoredSession(
+        @SerialName("_tag") val tag: String,
+        @EncodeDefault val owner: AccountScope? = null,
+        val credentials: StoredCredentials? = null,
+    )
+
+    @Serializable
+    private data class StoredCredentials(
+        val account: AccountScope,
+        val fallbackUrl: String?,
+        val activeUrl: String,
+        val authType: SessionAccountAuthType,
+        val secret: String,
+        val server: SubsonicServerInfo,
+    )
+
     companion object {
+        private const val signOutKey = "session.core-sign-out.v1"
+        private val json = Json { ignoreUnknownKeys = true }
+
+        internal fun canonicalUrl(url: String): String? {
+            val address = normalizeServerUrl(url).substringBefore('#').substringBefore('?')
+            val uri = runCatching { URI(address) }.getOrNull() ?: return null
+            val scheme = uri.scheme?.lowercase(Locale.ROOT)
+            val host = uri.host?.lowercase(Locale.ROOT) ?: return null
+            if (scheme != "http" && scheme != "https" || uri.rawUserInfo != null) return null
+            val port = uri.port
+            if (port == 0 || port > 65535) return null
+            val defaultPort = if (scheme == "http") 80 else 443
+            val suffix = if (port < 0 || port == defaultPort) "" else ":$port"
+            return "$scheme://$host$suffix${uri.rawPath.orEmpty().trimEnd('/')}"
+        }
+
         /** Subsonic 1.15.0, encoded like [SubsonicAuthBuilder.parseVersionNumber]. */
         private const val MIN_PROTOCOL_VERSION = 11500
 

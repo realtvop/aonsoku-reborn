@@ -17,7 +17,6 @@ import github.realtvop.aonsoku.plugins.audio.AudioCacheSource
 import github.realtvop.aonsoku.plugins.audio.AudioDownload
 import github.realtvop.aonsoku.plugins.audio.CachedAudio
 import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
-import github.realtvop.aonsoku.plugins.data.LibraryPagination
 import github.realtvop.aonsoku.plugins.data.LibraryService
 import github.realtvop.aonsoku.settings.SettingsRepository
 import github.realtvop.aonsoku.ui.components.Toaster
@@ -25,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -130,18 +130,18 @@ class OfflineManager(
      * signed out, so it goes with it.
      */
     suspend fun end() {
-        session?.cancel()
+        session?.cancelAndJoin()
         session = null
-        coverSyncJob?.cancel()
+        coverSyncJob?.cancelAndJoin()
         _coverSync.value = null
-        runSuspendCatching { cache.clearAll() }
-        runSuspendCatching { library.clearCoverImages() }
+        cache.clearAll()
+        library.clearCoverImages()
         refreshCoverStats()
     }
 
     /** The library was synchronized: follow up on what that may have changed. */
     fun onLibrarySynced() {
-        scope.launch {
+        scope.launch(session ?: return) {
             runSuspendCatching { reconcileRemovedFromServer() }
             smartPasses.trySend(Unit)
             if (settings.current.cache.syncCoverArt) syncCoverArt()
@@ -168,11 +168,11 @@ class OfflineManager(
 
     /** Deletes the cached audio of [songIds] and stops their downloads. */
     fun removeDownloads(songIds: Collection<String>) {
-        scope.launch { runSuspendCatching { cache.remove(songIds) } }
+        scope.launch(session ?: return) { runSuspendCatching { cache.remove(songIds) } }
     }
 
     private fun request(collection: Pair<String, String>?, load: suspend () -> List<Song>) {
-        scope.launch {
+        scope.launch(session ?: return) {
             val songs = runSuspendCatching { load() }.getOrDefault(emptyList()).distinctBy { it.id }
             if (songs.isEmpty()) {
                 toaster.error(strings().t("toast.server.error"))
@@ -198,7 +198,7 @@ class OfflineManager(
     private fun onCacheEvent(event: AudioCacheEvent) {
         if (event !is AudioCacheEvent.Downloaded || event.audio.source == AudioCacheSource.Lru) return
         // A song kept on purpose brings its lyrics and its cover along.
-        scope.launch {
+        scope.launch(session ?: return) {
             val songId = event.audio.songId
             runSuspendCatching { lyrics.structured(songId) }
             val song = runSuspendCatching { repository.localSong(songId) }.getOrNull() ?: return@launch
@@ -225,11 +225,11 @@ class OfflineManager(
         }
         if (!network.online || network.isMetered.value) return
 
-        val favorites = if (rules.favoriteSongs) library.getStarredSongIds() else emptyList()
+        val favorites = if (rules.favoriteSongs) repository.localPlaylistSongs(FAVORITES_PLAYLIST_ID).map { it.id } else emptyList()
         val playlistSongs = LinkedHashSet<String>()
         var playlistsKnown = true
         if (rules.favoritePlaylists) {
-            for (playlistId in library.getStarredPlaylistIds()) {
+            for (playlistId in repository.starredPlaylistIds()) {
                 val songs = runSuspendCatching { repository.playlistSongs(playlistId) }.getOrNull()
                 if (songs.isNullOrEmpty()) {
                     playlistsKnown = false
@@ -248,8 +248,8 @@ class OfflineManager(
     private suspend fun reconcileRemovedFromServer() {
         val entries = cache.cached.value
         // Without a synced library every song would count as gone.
-        if (entries.isEmpty() || library.countSongs() == 0) return
-        val missing = missingFromLibrary(entries.values, library.getExistingSongIds(entries.keys)) ?: return
+        if (entries.isEmpty() || repository.totalSongCount() == 0) return
+        val missing = missingFromLibrary(entries.values, repository.localSongsByIds(entries.keys).keys) ?: return
         cache.setRemovedFromServer(missing)
     }
 
@@ -259,10 +259,11 @@ class OfflineManager(
 
     /** Downloads every image of the library that is not cached yet. */
     fun syncCoverArt() {
+        val account = session ?: return
         if (coverSyncJob?.isActive == true) return
         // Shown as running from the moment it was asked for.
         _coverSync.value = CoverSyncProgress(0, 0)
-        coverSyncJob = scope.launch {
+        coverSyncJob = scope.launch(account) {
             try {
                 downloadCoverArt()
             } finally {
@@ -279,10 +280,10 @@ class OfflineManager(
 
     private suspend fun downloadCoverArt() {
         val current = settings.current
-        val ids = library.getCoverArtIds(
-            songCovers = !current.useAlbumCoverForSongs,
-            albumIds = current.useAlbumCoverForSongs,
-        )
+        val ids = repository.coverNames(
+            useAlbumCoverForSongs = current.useAlbumCoverForSongs,
+            includeSongCovers = !current.useAlbumCoverForSongs,
+        ).keys
         if (ids.isEmpty()) return
         val quota = current.cache.assetsQuota
         val workers = current.cache.coverArtConcurrency.coerceIn(1, MAX_COVER_WORKERS)
@@ -351,11 +352,11 @@ class OfflineManager(
         val rows = library.getCacheEntries()
         val audioIds = rows.filter { it.type == CachedItemType.Audio.id }.map { it.id }
         val albumIds = rows.filter { it.type == CachedItemType.Album.id }.map { it.id }
-        val songs = audioIds.chunked(LOOKUP_CHUNK).flatMap { library.getSongsByIds(it) }.associateBy { it.id }
-        val albums = albumIds.chunked(LOOKUP_CHUNK).flatMap { library.getAlbumsByIds(it) }.associateBy { it.id }
-        val playlists = library.getPlaylists(LibraryPagination(limit = MAX_PLAYLISTS, offset = 0)).items
+        val songs = repository.localSongsByIds(audioIds)
+        val albums = repository.localAlbumsByIds(albumIds).associateBy { it.id }
+        val playlists = repository.localPlaylists()
             .associateBy { it.id }
-        val coverNames = if (rows.any { it.type == CachedItemType.Cover.id }) library.getCoverNames() else emptyMap()
+        val coverNames = if (rows.any { it.type == CachedItemType.Cover.id }) repository.coverNames(useAlbumCoverForSongs = true, includeSongCovers = false) else emptyMap()
         val audio = cache.cached.value
 
         return rows.mapNotNull { row ->
@@ -369,7 +370,7 @@ class OfflineManager(
                 }
                 CachedItemType.Album -> albums[row.id]?.let {
                     name = it.name.ifEmpty { row.id }
-                    subtitle = it.artist.takeIf(String::isNotEmpty)
+                    subtitle = it.artist?.takeIf(String::isNotEmpty)
                 }
                 CachedItemType.Playlist -> {
                     name = if (row.id == FAVORITES_PLAYLIST_ID) strings().t("favorites.playlistTitle")
@@ -421,7 +422,5 @@ class OfflineManager(
     private companion object {
         const val SMART_PASS_DELAY_MS = 1_500L
         const val MAX_COVER_WORKERS = 8
-        const val LOOKUP_CHUNK = 500
-        const val MAX_PLAYLISTS = 10_000
     }
 }

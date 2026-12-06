@@ -68,6 +68,7 @@ const Page = {
 };
 const Filters = {
   ...Page,
+  ids: Schema.optional(Schema.Array(Schema.String)),
   ascending: Schema.optional(Schema.Boolean),
   search: Schema.optional(Schema.String),
   favoritesOnly: Schema.optional(Schema.Boolean),

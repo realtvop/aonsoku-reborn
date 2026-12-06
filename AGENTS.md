@@ -88,6 +88,7 @@ xcodebuild test -project ios/AonsokuCoreDeviceTests.xcodeproj -scheme AonsokuCor
 (cd android && ./gradlew :sdk-kotlin:buildHostQuickJSJni)
 (cd android && ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest)
 (cd android && ./gradlew :app:testDebugUnitTest --tests '*Lyrics*' --tests '*AppSmokeTest*')
+(cd android && ./gradlew :app:testDebugUnitTest --tests '*CoreLibraryCutoverTest' --tests '*HomeCacheTest')
 # Physical Android QuickJS and native host verification. Run pnpm install first for the Phase 0 test bundle.
 (cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
   ANDROID_SERIAL="${ANDROID_SERIAL:?Set ANDROID_SERIAL to the physical device serial}" \
@@ -407,7 +408,16 @@ selection or a server fallback for an empty local library starts its 24-hour
 timer. Section refreshes preserve that timer. The Apple repository and Home
 store use Library and Subsonic RPCs. Home also restores its account-scoped
 native snapshot synchronously.
-Android screens continue to use their Room-backed adapters.
+Android's SessionManager, HomeCache, LibraryRepository and
+LibrarySyncCoordinator use the same packaged client as Lyrics. Before the
+first core session restore, Android imports the encrypted native signing
+secret and stages the known owner's Room metadata in the core database.
+The migration marker and removal of staged tables commit together. Room
+continues to own native cache metadata and lyrics. Android resolves primary
+server or account changes with erase and renews the bridge before admitting
+the next account. Fallback-only edits keep the existing account scope and
+watcher. Explicit Android sign-out records its intent before erasing the core
+and native account data, so a later launch or login can retry cleanup.
 
 The Phase 2 coordination domain in `packages/core/src/coordination` adds
 Coordination RPCs on channel 0. It keeps device credentials in secure storage
@@ -1234,23 +1244,19 @@ retry once after an HTTP 401.
   lyrics drive the scroll view itself, as `AppScrollView` (`UIScrollView` or
   `NSScrollView`) found by `LegacyScrollObserver`, on the frames of
   `ViewUpdateLink`.
-- Android Home restores its account/server-scoped `home.snapshot.v1` from
-  `HomeCache` (native preferences), seeds missing results from Room, then
-  refreshes each section independently online. Missing sections use individual
-  placeholders; failed refreshes keep prior content. Sign-out clears the
-  snapshot; offline launches keep the saved carousel and section order.
-  Only the carousel retains its selection for 24 hours. It samples up to ten
-  albums from Room with a random query, using the server only when local
-  metadata is unavailable. Pull-to-refresh rerolls locally, including offline.
-  Every other section, including Explore and pinned metadata, publishes each
-  successful server refresh immediately. Carousel reads do not extend its
-  timestamp; untimed snapshots and initial Room selections are persisted.
+- Android Home displays an account/server-scoped native mirror of
+  `home.snapshot.v1` on its first frame, then reads and refreshes the core
+  snapshot through Library RPCs. The core imports an older mirror once,
+  fills missing sections from local metadata and applies the 24-hour
+  carousel policy. Pull-to-refresh rerolls up to ten albums from local
+  metadata, including offline. Each online section refreshes independently.
+  Successful section updates preserve carousel age, and sign-out clears both
+  snapshots.
 - Android `LibraryService`
-  (`github.realtvop.aonsoku.plugins.data.LibraryService`) is application
-  scoped and owns Room queries, metadata sync, lyrics, and the image cache. It
-  exposes typed Kotlin paging/filter/search and `StateFlow`/`SharedFlow` sync
-  notifications. UI code calls `LibraryService.getInstance(context)` (or
-  `AppServices.library`) directly.
+  (`github.realtvop.aonsoku.plugins.data.LibraryService`) remains the native
+  Room adapter for lyrics, image and download metadata, and legacy library
+  migration. Compose library queries and sync use the core client in
+  `AppGraph`.
 - `PlaybackService` implements the typed Android `AudioService` contract in
   `audio/AudioService.kt`. Its `StateFlow` playback/queue snapshots and
   independent `SharedFlow` event stream are available from
@@ -1270,8 +1276,8 @@ retry once after an HTTP 401.
   (`getFullStateOnMain`), and such a change republishes it.
 - Android queue resolution by song/album/playlist ID, queue edits, handoff
   preparation/rollback, and sleep timers are `AudioService` commands executed
-  by `PlaybackService`. Queue commands resolve local songs through
-  `LibraryService`, preserve the existing context/user/shuffle/history order,
+  by `PlaybackService`. Queue commands resolve local songs from the admitted
+  unified library, preserve the existing context/user/shuffle/history order,
   and return `AudioCommandResult` errors for missing local data or failed
   handoffs. Playback persistence and scrobble buffering are also owned by
   `PlaybackService`.
@@ -1919,8 +1925,9 @@ Metadata/library sync is runtime-specific:
   `AonsokuNativeData` implementation. Electron implements the bridge in
   `electron/main/native/data/`; it does not fall back to the browser
   Worker/IndexedDB sync path.
-- **Android (native)**: the Compose app drives `LibraryService` (Room +
-  `SyncEngine`) directly; no TypeScript is involved.
+- **Android (native)**: `LibrarySyncCoordinator` schedules `Sync.run` on the
+  packaged QuickJS bridge. It projects stream progress onto the Compose
+  sync state and drains the run before account cleanup.
 - **Native iOS and macOS**: `LibrarySyncStore` schedules foreground metadata
   sync and consumes the unified core's `Sync.run` stream over QuickJS.
   Apple cover art downloads use the existing native cache and concurrency
@@ -2298,33 +2305,23 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   `AonsokuTheme` applies `MaterialExpressiveTheme` with the expressive motion
   scheme, Poppins typography, light/dark/system mode, per-mode theme choice,
   and Material You dynamic color on Android 12+.
-- `session/SessionManager` owns sign-in state on top of
-  `AuthenticationService`: login with protocol-version check, primary/fallback
-  server selection, and logout.
-- `data/`: `api/SubsonicApi` is the typed OkHttp client for the UI layer; it
-  signs requests with the credentials owned by `AuthenticationService`, so the
-  UI, playback, and sync share one identity. `LibraryRepository` is the single
-  read/write entry point for screens: lists read the Room library through the
-  typed, parameterized `LibraryService.queryAlbums/querySongs/queryArtists`
-  (`LibraryQueries.kt`; the legacy DAO `getFiltered` sort expressions never
-  sorted) and fall back to the server while the library is empty; detail
-  pages emit the local copy first and then the server copy (`Loadable`), and
-  everything read online is written through to Room. Server-ordered album
-  lists (recently/most played) prefer the server when online. Search reads
-  Room once the first sync has finished and asks the server before that (or
-  when nothing local matches), and the search page searches again after a
-  sync. Favorite filters use the same Room queries with their own starred
-  constraint. `LibraryRepository` reconciles `getStarred2` into Room and
-  derives the virtual Favorite Songs playlist from the starred songs in
-  descending star time. `FAVORITES_PLAYLIST_ID` is
-  `__aonsoku_favorites__` across clients. Playlist playback and downloads read
-  the current local entries, Home pins resolve the same virtual playlist, and
-  the real playlist mutation APIs reject the reserved ID. Playback keeps the
-  localized source name and leaves the source ID null, so remote playback
-  uses `play_at_index` and Handoff carries the actual context queue.
-  `NetworkMonitor` defines "online" as an authenticated ping to a configured
-  URL succeeding (plus metered detection); `LibrarySyncCoordinator` runs the
-  startup sync and the throttled foreground incremental sync.
+- `session/SessionManager` serializes Session RPCs for login, restore,
+  primary/fallback edits and sign-out. A probe supplies the protocol version
+  before login. The encrypted native signing credentials mirror the admitted
+  core session for playback, downloads and coordination. The session watcher
+  propagates route promotion without replacing the account scope.
+- `data/`: `LibraryRepository` uses Library RPCs for local queries, Home,
+  favorites and playlist writes. Signed Subsonic RPCs handle server browsing,
+  search, ratings and radio. Details show a local copy first where available,
+  then refresh online. Server-ordered album lists prefer the server online.
+  Search uses the server until the first sync completes or when local search
+  is empty. `FAVORITES_PLAYLIST_ID` is `__aonsoku_favorites__` across clients.
+  Playback keeps the localized source name and leaves the source ID null, so
+  remote playback uses `play_at_index` and Handoff carries the context queue.
+  `api/SubsonicApi` provides supplemental detail endpoints, scans and artwork
+  URLs for native consumers. `NetworkMonitor` uses the core's authenticated
+  ping, and `LibrarySyncCoordinator` applies metered policy and the throttled
+  foreground incremental sync.
 - `data/image/`: artwork is loaded by Coil through `CoverArtFetcher`, which
   resolves `CoverArt`/`AvatarArt` models to files in the native image cache
   (`ArtworkStore` → `LibraryService.resolveCoverImage`/`downloadCoverImage`,
@@ -2481,11 +2478,11 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   `OfflineManager.pools`, asks before it clears one, and opens
   `CacheManagerPage` (`SettingsRoute("storage-items")`), which lists every
   entry of the cache index by name. Library caching cannot be switched off
-  natively: the Room library is what every list reads.
+  natively because offline lists use the unified library.
 - `data/offline/OfflineManager` (`AppGraph.offline`) decides what is kept on
   the device and is the app's only caller of `AudioCacheService`: the user's
   downloads of songs, albums, playlists, and artists (the songs are written to
-  Room first so they can be listed offline, and a downloaded song brings its
+  the unified library first so they can be listed offline, and a downloaded song brings its
   lyrics and cover along); smart downloads (`SmartDownloads.wanted` in
   `OfflineRules.kt`: favorite songs and favorite playlists, evaluated again
   when the rules, the favorites, the playlists, the synced library, or the

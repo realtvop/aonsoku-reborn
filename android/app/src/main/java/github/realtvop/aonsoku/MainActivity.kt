@@ -15,6 +15,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalView
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
@@ -31,7 +33,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private var audioManager: AudioManager? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splash = installSplashScreen()
         if (!resources.getBoolean(R.bool.is_tablet)) {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
@@ -43,7 +45,10 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         }
 
         val graph = (application as AonsokuApplication).graph
+        splash.setKeepOnScreenCondition { !graph.initialized.value }
         setContent {
+            val initialized by graph.initialized.collectAsState()
+            if (!initialized) return@setContent
             AonsokuApp(graph, playerLink) { dark ->
                 // Light icons on a dark backdrop, and the other way around.
                 val view = LocalView.current

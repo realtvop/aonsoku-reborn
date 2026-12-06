@@ -351,6 +351,15 @@ class LibraryService private constructor(context: Context) {
             }
         }
 
+    /** Account-scoped rows may remain even when a library never synced any songs. */
+    suspend fun hasLegacyAccountData(): Boolean = withContext(Dispatchers.IO) {
+        database.openHelper.readableDatabase.query(
+            "SELECT EXISTS(SELECT 1 FROM song UNION ALL SELECT 1 FROM album UNION ALL " +
+                "SELECT 1 FROM artist UNION ALL SELECT 1 FROM playlist UNION ALL " +
+                "SELECT 1 FROM playlistDetail UNION ALL SELECT 1 FROM lyrics UNION ALL SELECT 1 FROM cacheMeta)",
+        ).use { it.moveToFirst() && it.getInt(0) != 0 }
+    }
+
     suspend fun countSongs(): Int = withContext(Dispatchers.IO) { database.songDao().count() }
 
     suspend fun countAlbums(): Int = withContext(Dispatchers.IO) { database.albumDao().count() }
