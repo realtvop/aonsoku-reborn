@@ -333,6 +333,9 @@ Native screens still run on their current service graph.
 Host verification used these commands from the repository root.
 
 ```bash
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm --filter @aonsoku/core run build:core
+pnpm --filter @aonsoku/core run build:vectors
 pnpm --filter @aonsoku/core exec tsc --noEmit
 pnpm exec tsc --noEmit
 pnpm exec vitest run packages/core/src packages/rpc-codegen/src/codegen.test.ts
@@ -354,9 +357,20 @@ The production QuickJS bundle mounts Queue, Lyrics, Session, Subsonic, Library,
 Sync, Coordination, Offline, and Playback on channel 0. On channel 1, both
 native bridges serve HTTP, WebSocket, secure storage, SQL, filesystem, audio
 player, system media, lifecycle, and caller-supplied lyrics storage. Regenerate
-the Swift and Kotlin bindings and vectors from `packages/core/src/contract.ts`
-with `--group-by-prefix`. `build:core` writes identical bundle resources to
-the Swift and Android SDKs.
+the Swift and Kotlin bindings from `packages/core/src/contract.ts` with
+`--group-by-prefix`. The `build:vectors` command uses the same grouping to
+generate the shared `native/fixtures/core-contract-vectors.json`. Swift SDK
+tests read the fixture from the repository, or from `DeviceFixtures` after
+`scripts/prepare-ios-device-tests.sh` stages it for device tests. Gradle
+generates the same file for Kotlin JVM tests.
+
+Use Node 22.18+ and pnpm 10 to install the build dependencies from the
+repository root. Run `pnpm --filter @aonsoku/core run build:core` before
+building or testing `AonsokuSwiftSDK`, `AonsokuKit`, or the iOS/macOS app
+directly with SwiftPM or Xcode. This generates the SwiftPM resource and
+leaves its source map in `packages/core/dist`. The native iOS test and macOS
+DMG scripts generate it before invoking Xcode. Gradle generates the bundle
+from the same entry point and packages it as an SDK asset for each variant.
 
 The `AppServices` factories are opt-in. Each runtime owns its player executor,
 and callers can supply an executor when transferring playback ownership.
@@ -385,6 +399,8 @@ SQLite records and resolves sources again on restore.
 Host verification for P3.4
 
 ```bash
+pnpm --filter @aonsoku/core run build:core
+pnpm --filter @aonsoku/core run build:vectors
 pnpm exec tsc --noEmit
 pnpm --filter @aonsoku/core exec tsc --noEmit
 pnpm exec tsc -p tsconfig.node.json --noEmit
@@ -445,6 +461,8 @@ Mach resident size. `peakRssMB` is the sample immediately after the transfer,
 and `postGcRssMB` follows explicit GC and an echo on the same worker.
 
 ```bash
+pnpm --filter @aonsoku/core run build:core
+pnpm --filter @aonsoku/core run build:vectors
 pnpm --filter @aonsoku/core exec tsc --noEmit
 (cd native/sdk-swift && swift test)
 (cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \

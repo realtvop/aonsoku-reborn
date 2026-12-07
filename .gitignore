@@ -44,6 +44,10 @@ coverage/
 ios/AonsokuKit/Vendor/CTailscale.xcframework/
 electron/main/native/audio/libmpv/build/
 resources/native-audio/*/
+native/sdk-swift/Sources/AonsokuCoreGenerated/Resources/aonsoku-core.bundle.js
+native/sdk-kotlin/src/main/assets/aonsoku-core.bundle.js
+native/fixtures/core-contract-vectors.json
+packages/core/dist/
 
 # Cloudflare Workers local state and secrets
 **/.wrangler/

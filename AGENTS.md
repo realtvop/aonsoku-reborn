@@ -41,6 +41,8 @@ pnpm run test:unit        # Vitest unit tests
 pnpm run test             # Cypress component tests
 
 # Unified core protocol
+# Install build dependencies from the repository root with Node 22.18+ and pnpm 10.
+pnpm install --frozen-lockfile --ignore-scripts
 pnpm --filter @aonsoku/core-protocol exec tsc --noEmit
 pnpm --filter @aonsoku/rpc-codegen exec tsc --noEmit
 pnpm exec vitest run packages/rpc-codegen/src/codegen.test.ts
@@ -54,14 +56,14 @@ pnpm exec vitest run packages/core/src/playback/playback-orchestrator.test.ts
 pnpm exec node packages/core-protocol/scripts/build-bundle.mjs [entry.ts] [output.js]
 pnpm --filter @aonsoku/core exec tsc --noEmit
 pnpm --filter @aonsoku/core build:phase0 # Writes the Phase 0 ESM bundle and source map to packages/core/dist
-pnpm --filter @aonsoku/core build:core # Builds the production QuickJS bundle and syncs the native resources
+pnpm --filter @aonsoku/core build:core # Prepare the SwiftPM resource before direct Xcode or swift test commands
+pnpm --filter @aonsoku/core build:vectors # Prepare the shared fixture before Swift SDK tests
 node --experimental-transform-types packages/rpc-codegen/src/cli.ts --contract packages/core/src/contract.ts \
   --group-by-prefix --kotlin-package github.realtvop.aonsoku.sdk.generated \
   --swift-out native/sdk-swift/Sources/AonsokuCoreGenerated \
   --kotlin-out native/sdk-kotlin/src/main/java/github/realtvop/aonsoku/sdk/generated \
-  --vectors-out native/sdk-swift/Tests/EffectRpcSDKTests/Fixtures/core-contract-vectors.json
-cp native/sdk-swift/Tests/EffectRpcSDKTests/Fixtures/core-contract-vectors.json native/sdk-kotlin/src/test/resources/
-(cd native/sdk-swift && swift test) # Builds the fixtures with Node and benchmarks Phase 0 on macOS
+  --vectors-out native/fixtures/core-contract-vectors.json
+(cd native/sdk-swift && swift test) # Builds the Phase 0 bundles with Node and benchmarks them on macOS
 (cd android && ./gradlew :sdk-kotlin:testDebugUnitTest :sdk-kotlin:compileDebugKotlin) # Kotlin host JVM and SDK compile
 # Queue and unified production contract integration checks
 pnpm exec vitest run electron/main/native/audio/queue-engine.test.ts
@@ -92,7 +94,7 @@ xcodebuild test -project ios/AonsokuCoreDeviceTests.xcodeproj -scheme AonsokuCor
 (cd android && ./gradlew :app:testDebugUnitTest --tests '*CoreLibraryCutoverTest' --tests '*HomeCacheTest')
 (cd android && ./gradlew :app:testDebugUnitTest --tests '*CoreMediaCutoverTest' --tests '*CoordinationManagerTest' \
   --tests '*OfflineManagerTest' --tests '*SleepTimerTest') # Packaged QuickJS and native Android ports under Robolectric
-# Physical Android QuickJS and native host verification. Run pnpm install first for the Phase 0 test bundle.
+# Physical Android QuickJS and native host verification. Gradle builds both QuickJS bundles.
 (cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
   ANDROID_SERIAL="${ANDROID_SERIAL:?Set ANDROID_SERIAL to the physical device serial}" \
   ./gradlew :sdk-kotlin:connectedDebugAndroidTest :core:connectedDebugAndroidTest)
@@ -114,7 +116,7 @@ pnpm coordination:deploy # Guided login/configuration/key creation/deployment; r
 pnpm --filter @aonsoku/coordination-worker test:deploy # Deployment wizard regression tests
 pnpm --filter @aonsoku/coordination-worker deploy:raw # Direct Wrangler deployment for operators/CI
 
-# Android native app (Gradle 9 wrapper, JDK 21; no Node/pnpm step required).
+# Android native app (Gradle 9 wrapper, JDK 21; install Node dependencies as above).
 # The build reads package.json (version), src/i18n/locales and public/fonts
 # straight from the repository.
 cd android && ./gradlew :core:compileDebugKotlin     # Native services module
@@ -143,6 +145,7 @@ IOS_TEST_RESULT_BUNDLE=/tmp/AonsokuNativeTests.xcresult ./scripts/test-ios-nativ
 # tests as above. The library the macOS app target links. A test process gets a
 # throwaway data layout, so this never reads or writes ~/Library/Application
 # Support/Aonsoku (the Electron app's folder) or ~/Documents.
+pnpm --filter @aonsoku/core run build:core
 cd ios/AonsokuKit && swift test
 # The Mac system integration only (storage layout, Electron migration and
 # downloads import, Now Playing/media keys, sleep/wake/network, position through
@@ -151,6 +154,7 @@ cd ios/AonsokuKit && swift test --filter \
   'StorageLayoutTests|ElectronSafeStorageTests|DesktopAppDataReaderTests|DesktopMigrationTests|PlaybackImportTests|DesktopDownloadsImporterTests|DesktopImportStoreTests|SystemMediaTests|SystemPowerTests|AudioServiceSleepTests|AudioServiceTerminationTests|ReloadWindowPositionTests'
 
 # iOS SwiftUI app
+pnpm --filter @aonsoku/core run build:core # Also required before opening the Xcode project for a build
 bash scripts/build-ios-tailscale.sh # Once before Xcode/SPM; Go 1.27.1, cached device + Simulator runtime
 xcodebuild -project ios/Aonsoku.xcodeproj -scheme Aonsoku \
   -destination 'generic/platform=iOS Simulator' build
@@ -159,7 +163,7 @@ bash scripts/test-ios-queue-scroll.sh # Queue/history snap geometry and animatio
 
 # macOS SwiftUI app: target and scheme AonsokuMac in the same project, macOS 15.
 # Unsigned local build. SPM still resolves the CTailscale binary target, so run
-# scripts/build-ios-tailscale.sh once first even though the Mac app never links it.
+# scripts/build-ios-tailscale.sh once and generate the core bundle before building.
 xcodebuild -project ios/Aonsoku.xcodeproj -scheme AonsokuMac \
   -destination 'platform=macOS' -skipMacroValidation CODE_SIGNING_ALLOWED=NO build
 # Universal macOS DMG for CI (requires the same CTailscale preparation):
@@ -225,9 +229,10 @@ contract vectors from the contracts. Phase 0 bindings live in the
 `native/sdk-swift` and `native/sdk-kotlin` test targets.
 `ios/AonsokuCoreDeviceTests.xcodeproj` runs the Swift SDK and AonsokuKit tests
 in a signed, isolated iOS app. `scripts/prepare-ios-device-tests.sh` builds the
-Phase 0 JS fixtures and copies the source inputs for `PlatformBoundaryTests`
-into the test resources. On macOS, the tests generate the JS fixtures and
-scan the source tree directly.
+production and Phase 0 JS bundles and stages the shared contract vectors and
+source inputs for `PlatformBoundaryTests` in the test resources. On macOS,
+the tests build the Phase 0 bundles and read the shared vectors and source
+tree directly.
 
 The production QuickJS entry in `packages/core` serves Queue, Lyrics, Session,
 Subsonic, Library, Sync, Coordination, Offline, and Playback over the same
@@ -237,16 +242,20 @@ The unified library schema migrates on first SQL use. Legacy playlist JSON
 is decoded one entry at a time from bounded slices and written to SQLite in
 bounded batches. A playlist is published after its array validates. The
 migration marker is committed only after all playlists are processed.
-The build leaves its source map in `packages/core/dist` and copies the bundle into the Swift package's
-`AonsokuCoreGenerated` resource directory and Android SDK assets.
+The Apple build leaves the source map in `packages/core/dist` and copies the
+bundle into the Swift package's `AonsokuCoreGenerated` resource directory.
+Run `build:core` before building or testing `AonsokuSwiftSDK` or `AonsokuKit`
+directly with SwiftPM or Xcode. The iOS test and macOS DMG scripts generate it.
 The SwiftPM `AonsokuCoreGenerated` library exposes that resource as
 `AonsokuCoreBundle.url` and provides the typed clients and host dispatcher.
 Android's generated bindings live in `github.realtvop.aonsoku.sdk.generated`
-and use the domain-agnostic SDK at `github.realtvop.aonsoku.sdk.rpc`. Its
-`src/main/assets/aonsoku-core.bundle.js` ships as a library asset in `:sdk-kotlin`.
-Both resource copies contain the same bytes. The native vector tests cover both
-channels, including all nine core groups, the eight platform host ports and
-lyrics storage.
+and use the domain-agnostic SDK at `github.realtvop.aonsoku.sdk.rpc`. Gradle
+generates the production bundle from the same entry point and packages it
+as an asset in every `:sdk-kotlin` variant. Gradle JVM tests generate and read
+`native/fixtures/core-contract-vectors.json`. Swift SDK tests use that same
+fixture via `build:vectors` or the iOS device test resources. The native
+vector tests cover both channels, including all nine core groups, the eight
+platform host ports and lyrics storage.
 
 AonsokuKit and Android `:core` expose `CoreRuntimeBridge` factories through
 `AppServices`. Apple creates one process-scoped bridge lazily through

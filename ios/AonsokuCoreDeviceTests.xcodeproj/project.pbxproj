@@ -17,7 +17,6 @@
 		48FFA256C0FF91CE30B0B997 /* CoreBridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A9CAE545DC923430AEE1429 /* CoreBridgeTests.swift */; };
 		4FDADDE5756817DD9942AA00 /* CoreDeviceTestHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A998E236C53FBF6B6B3D42F /* CoreDeviceTestHost.swift */; };
 		644F8EFFECAAF3F3FD23B7B4 /* DeviceFixtures in Resources */ = {isa = PBXBuildFile; fileRef = B634C5AF345F2E75D9527F3C /* DeviceFixtures */; };
-		6B2E97C6A8F10BD19E8DCB38 /* core-contract-vectors.json in Resources */ = {isa = PBXBuildFile; fileRef = D2BAAFEC47D7AC67BD8D22B6 /* core-contract-vectors.json */; };
 		7B6F2C3D4E5F60718293A4B5 /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5E1B2C3D4E5F60718293A4 /* TestSupport.swift */; };
 		798B273AE567000A52BA3D8E /* DuplexTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1230167462633A56883583C /* DuplexTests.swift */; };
 		9672DFD5BF335ACBAA479CC0 /* EffectRpcSDK in Frameworks */ = {isa = PBXBuildFile; productRef = 9D5AADDF6A9039A3D04A6EEA /* EffectRpcSDK */; };
@@ -63,7 +62,6 @@
 		B634C5AF345F2E75D9527F3C /* DeviceFixtures */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DeviceFixtures; path = "../.build/ios-device-tests/kit/DeviceFixtures"; sourceTree = SOURCE_ROOT; };
 		BFD02419313B4607FFA6DD28 /* AonsokuKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = AonsokuKit; path = AonsokuKit; sourceTree = SOURCE_ROOT; };
 		C570BD412ED3B6F8B24178EA /* HostModels.generated.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostModels.generated.swift; sourceTree = "<group>"; };
-		D2BAAFEC47D7AC67BD8D22B6 /* core-contract-vectors.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "core-contract-vectors.json"; sourceTree = "<group>"; };
 		F1230167462633A56883583C /* DuplexTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuplexTests.swift; sourceTree = "<group>"; };
 		F4BD4B8ACBC3334E4E9587D7 /* Phase0HarnessTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Phase0HarnessTests.swift; sourceTree = "<group>"; };
 		FC37DBA5FE5ADD012074034C /* CoreModels.generated.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreModels.generated.swift; sourceTree = "<group>"; };
@@ -99,7 +97,6 @@
 				F1230167462633A56883583C /* DuplexTests.swift */,
 				F4BD4B8ACBC3334E4E9587D7 /* Phase0HarnessTests.swift */,
 				8A886FE6C76951451C862FC6 /* Phase1CoreTests.swift */,
-				BEE07514500E91994AF2E2DE /* Fixtures */,
 				53C71ABC140F497023228C78 /* Generated */,
 			);
 			path = EffectRpcSDKTests;
@@ -213,14 +210,6 @@
 				392DB6AEC63B7BA82B1EE4F8 /* Tests */,
 			);
 			path = "sdk-swift";
-			sourceTree = "<group>";
-		};
-		BEE07514500E91994AF2E2DE /* Fixtures */ = {
-			isa = PBXGroup;
-			children = (
-				D2BAAFEC47D7AC67BD8D22B6 /* core-contract-vectors.json */,
-			);
-			path = Fixtures;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -351,7 +340,6 @@
 			files = (
 				EFA3333B24129780F467CA81 /* DeviceFixtures in Resources */,
 				3A3731A961108E28A999467F /* contract-vectors.json in Resources */,
-				6B2E97C6A8F10BD19E8DCB38 /* core-contract-vectors.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

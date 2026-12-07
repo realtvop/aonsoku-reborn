@@ -117,6 +117,80 @@ val buildPhase0Asset = tasks.register<BuildPhase0Asset>("buildPhase0Asset") {
     assets.set(layout.buildDirectory.dir("generated/androidTest/phase0Assets"))
 }
 
+abstract class BuildCoreBundleAsset @Inject constructor(private val execOperations: ExecOperations) : DefaultTask() {
+    @get:Internal
+    abstract val repository: DirectoryProperty
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val bundleInputs: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun build() {
+        val output = assets.file("aonsoku-core.bundle.js").get().asFile
+        execOperations.exec {
+            workingDir(repository.get().asFile)
+            commandLine(
+                "node", "packages/core-protocol/scripts/build-bundle.mjs",
+                "packages/core/src/quickjs-entry.ts", output.absolutePath,
+            )
+        }
+        output.resolveSibling("${output.name}.map").delete()
+    }
+}
+
+abstract class BuildContractVectors @Inject constructor(private val execOperations: ExecOperations) : DefaultTask() {
+    @get:Internal
+    abstract val repository: DirectoryProperty
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val vectorInputs: ConfigurableFileCollection
+
+    @get:OutputFile
+    abstract val vectors: RegularFileProperty
+
+    @TaskAction
+    fun build() {
+        execOperations.exec {
+            workingDir(repository.get().asFile)
+            commandLine("node", "packages/core/scripts/build-contract-vectors.mjs")
+        }
+    }
+}
+
+val root = rootProject.layout.projectDirectory.dir("..")
+val buildCoreBundleAsset = tasks.register<BuildCoreBundleAsset>("buildCoreBundleAsset") {
+    repository.set(root)
+    bundleInputs.from(
+        root.dir("packages/core/src"), root.dir("packages/core-protocol/src"),
+        root.file("packages/core-protocol/scripts/build-bundle.mjs"),
+        root.file("pnpm-lock.yaml"),
+    )
+    assets.set(layout.buildDirectory.dir("generated/coreBundleAssets"))
+}
+
+val contractVectors = root.file("native/fixtures/core-contract-vectors.json")
+val buildContractVectors = tasks.register<BuildContractVectors>("buildContractVectors") {
+    repository.set(root)
+    vectorInputs.from(
+        root.dir("packages/core/src"), root.dir("packages/core-protocol/src"), root.dir("packages/rpc-codegen/src"),
+        root.file("packages/core/scripts/build-contract-vectors.mjs"),
+        root.file("pnpm-lock.yaml"),
+    )
+    vectors.set(contractVectors)
+}
+
+tasks.withType<Test>().configureEach {
+    dependsOn(buildContractVectors)
+    inputs.file(contractVectors).withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("aonsoku.core.contractVectors", contractVectors.asFile.absolutePath)
+}
+
 androidComponents.onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(buildCoreBundleAsset, BuildCoreBundleAsset::assets)
     variant.androidTest?.sources?.assets?.addGeneratedSourceDirectory(buildPhase0Asset, BuildPhase0Asset::assets)
 }

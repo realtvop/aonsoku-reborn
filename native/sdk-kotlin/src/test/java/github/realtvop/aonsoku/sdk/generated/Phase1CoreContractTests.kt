@@ -10,6 +10,7 @@ import github.realtvop.aonsoku.sdk.rpc.RpcMessage
 import github.realtvop.aonsoku.sdk.rpc.RpcVoid
 import github.realtvop.aonsoku.sdk.rpc.decodeFrame
 import github.realtvop.aonsoku.sdk.rpc.rpcJson
+import java.io.File
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.toList
@@ -395,10 +396,17 @@ class Phase1CoreContractTests {
         golden.assertComplete()
     }
 
-    private fun loadVectors(): ContractVectors =
-        checkNotNull(javaClass.getResourceAsStream("/core-contract-vectors.json")).bufferedReader().use {
-            rpcJson.decodeFromString(it.readText())
+    private fun loadVectors(): ContractVectors {
+        val configuredPath = System.getProperty("aonsoku.core.contractVectors")?.let(::File)
+        val repoFixture = File("../../native/fixtures/core-contract-vectors.json")
+        val input = listOfNotNull(configuredPath, repoFixture).firstOrNull(File::isFile)?.inputStream()
+            ?: javaClass.getResourceAsStream("/core-contract-vectors.json")
+        return checkNotNull(input) {
+            "Run :sdk-kotlin:testDebugUnitTest or generate native/fixtures/core-contract-vectors.json"
+        }.bufferedReader().use { reader ->
+            rpcJson.decodeFromString(reader.readText())
         }
+    }
 
     private class CorePeer : RpcFrameTransport {
         private val handlers = mutableListOf<(String) -> Unit>()

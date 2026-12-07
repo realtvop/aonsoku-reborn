@@ -136,7 +136,16 @@ final class Phase1CoreTests: XCTestCase {
 
 
     func testGoldenContractVectors() throws {
-        let url = try XCTUnwrap(sdkTestResources.url(forResource: "core-contract-vectors", withExtension: "json"))
+        let nativeDirectory = (0..<4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in
+            url.deletingLastPathComponent()
+        }
+        let url = sdkTestResources.url(
+            forResource: "core-contract-vectors", withExtension: "json", subdirectory: "DeviceFixtures"
+        ) ?? sdkTestResources.url(forResource: "core-contract-vectors", withExtension: "json")
+            ?? nativeDirectory.appendingPathComponent("fixtures/core-contract-vectors.json")
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            return XCTFail("Run build:vectors before SwiftPM tests or scripts/prepare-ios-device-tests.sh before device tests")
+        }
         let vectors = try JSONDecoder().decode(ContractVectors.self, from: Data(contentsOf: url))
         XCTAssertEqual(vectors.version, 1)
         XCTAssertEqual(vectors.core.channel, 0)

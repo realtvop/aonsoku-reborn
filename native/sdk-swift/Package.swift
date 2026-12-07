@@ -27,10 +27,7 @@ let package = Package(
             name: "EffectRpcSDKTests",
             dependencies: ["AonsokuCoreGenerated", "EffectRpcSDK", "QuickJSHost"],
             exclude: ["Fixtures/duplex.ts"],
-            resources: [
-                .copy("Generated/contract-vectors.json"),
-                .copy("Fixtures/core-contract-vectors.json"),
-            ]
+            resources: [.copy("Generated/contract-vectors.json")]
         ),
     ],
     cLanguageStandard: .gnu11

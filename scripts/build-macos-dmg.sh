@@ -39,6 +39,9 @@ else
 fi
 
 cd "$root"
+node packages/core-protocol/scripts/build-bundle.mjs packages/core/src/quickjs-entry.ts packages/core/dist/aonsoku-core.bundle.js
+node packages/core/scripts/sync-native-bundle.mjs
+
 archive="$work/Aonsoku.xcarchive"
 xcodebuild -project ios/Aonsoku.xcodeproj -scheme AonsokuMac \
   -configuration Release -destination 'generic/platform=macOS' \
