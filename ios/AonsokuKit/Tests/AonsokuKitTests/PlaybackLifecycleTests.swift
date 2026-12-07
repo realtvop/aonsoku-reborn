@@ -76,6 +76,33 @@ final class PlaybackLifecycleTests: XCTestCase {
         ))
     }
 
+    func testExhaustedTailToleratesAPlayheadStoppingJustShortOfTheEnd() {
+        // Whole-second durations, and a playhead that ran out of data a
+        // little before the end of what it loaded.
+        XCTAssertTrue(QueueEndOfStreamPolicy.hasExhaustedReportedTail(
+            position: 240.38,
+            metadataDuration: 240,
+            bufferedEnd: 240.4
+        ))
+        XCTAssertTrue(QueueEndOfStreamPolicy.hasExhaustedReportedTail(
+            position: 240.55,
+            metadataDuration: 241,
+            bufferedEnd: 240.6
+        ))
+        // More than a second short of the reported duration or of the loaded
+        // audio is still a stall.
+        XCTAssertFalse(QueueEndOfStreamPolicy.hasExhaustedReportedTail(
+            position: 238.9,
+            metadataDuration: 240,
+            bufferedEnd: 239
+        ))
+        XCTAssertFalse(QueueEndOfStreamPolicy.hasExhaustedReportedTail(
+            position: 238.5,
+            metadataDuration: 239,
+            bufferedEnd: 240
+        ))
+    }
+
     func testUnderreportedDurationDoesNotFinishWhileBufferedAudioRemains() {
         XCTAssertFalse(QueueEndOfStreamPolicy.hasExhaustedReportedTail(
             position: 220,

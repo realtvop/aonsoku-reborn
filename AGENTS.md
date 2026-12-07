@@ -1207,7 +1207,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   Once queued playback has consumed both a positive server-reported duration
   and the end of all loaded ranges (which must reach that reported duration),
   a buffer mismatch, empty-buffer stall or failed ending finishes through the
-  normal queue/repeat/sleep path without seek/reload retries. Buffered audio
+  normal queue/repeat/sleep path without seek/reload retries. Both count as
+  consumed within a second: durations are whole seconds, and a player that
+  ran out of data stops a little short of what it loaded. Buffered audio
   beyond the reported duration continues playing; unknown durations, missing
   ranges and mid-track stalls retain recovery. A pending recovery also checks
   this tail condition before seeking or reloading, and finishing cancels it.
