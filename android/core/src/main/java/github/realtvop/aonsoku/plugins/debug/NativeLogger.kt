@@ -29,11 +29,17 @@ object NativeLogger {
             bucket.add(entry)
         }
         val tag = "Aonsoku/${source.ifEmpty { "Default" }}"
-        when (level) {
-            Entry.Level.DEBUG -> android.util.Log.d(tag, message)
-            Entry.Level.INFO -> android.util.Log.i(tag, message)
-            Entry.Level.WARN -> android.util.Log.w(tag, message)
-            Entry.Level.ERROR -> android.util.Log.e(tag, message)
+        // Plain JVM unit tests run against android.jar stubs, whose Log
+        // methods throw. Logging must never break the caller (a throw inside
+        // CoreRuntimeBridge.shutdown would leave its close pending forever).
+        try {
+            when (level) {
+                Entry.Level.DEBUG -> android.util.Log.d(tag, message)
+                Entry.Level.INFO -> android.util.Log.i(tag, message)
+                Entry.Level.WARN -> android.util.Log.w(tag, message)
+                Entry.Level.ERROR -> android.util.Log.e(tag, message)
+            }
+        } catch (_: RuntimeException) {
         }
     }
 
