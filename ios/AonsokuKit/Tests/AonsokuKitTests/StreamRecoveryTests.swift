@@ -922,6 +922,99 @@ final class ConnectionChangeRecoveryTests: XCTestCase {
     }
 }
 
+// MARK: - A reload request during level-1 seeks
+
+/// A failed item or a cached copy that has just completed asks for a reload,
+/// which no seek can stand in for. Waiting out the seeks first would leave
+/// the song silent for most of a minute.
+final class ReloadRequestRecoveryTests: XCTestCase {
+    private let stalledAt = CMTime(seconds: 12, preferredTimescale: 600)
+
+    private func makeController() -> (
+        controller: PlaybackRecoveryController,
+        scheduler: ManualRecoveryScheduler,
+        delegate: RecoveryDelegateSpy
+    ) {
+        let scheduler = ManualRecoveryScheduler()
+        let controller = PlaybackRecoveryController(recoveryScheduler: scheduler.schedule)
+        let delegate = RecoveryDelegateSpy()
+        controller.delegate = delegate
+        return (controller, scheduler, delegate)
+    }
+
+    func testAReloadRequestReplacesASeekStillWaiting() {
+        let (controller, scheduler, delegate) = makeController()
+        controller.triggerRecovery(currentTime: stalledAt, generation: 1, sourceKind: .stream)
+        let seek = scheduler.pending[0]
+        XCTAssertEqual(controller.state, .level1(attempt: 1))
+
+        controller.triggerRecovery(
+            currentTime: stalledAt,
+            generation: 1,
+            sourceKind: .stream,
+            requiresReload: true
+        )
+
+        XCTAssertTrue(seek.isCancelled)
+        XCTAssertEqual(controller.state, .level2(attempt: 1))
+        XCTAssertEqual(scheduler.delays, [2, 3])
+        scheduler.performNext()
+        XCTAssertTrue(delegate.seeks.isEmpty)
+        XCTAssertEqual(delegate.reloads, [12])
+        XCTAssertEqual(delegate.begins, 1)
+    }
+
+    func testAReloadRequestReplacesASeekUnderWay() {
+        let (controller, scheduler, delegate) = makeController()
+        controller.triggerRecovery(currentTime: stalledAt, generation: 1, sourceKind: .stream)
+        scheduler.performNext()
+        XCTAssertEqual(delegate.seeks, [12])
+        let deadline = scheduler.pending[0]
+        let seekRevision = controller.revision
+
+        controller.triggerRecovery(
+            currentTime: stalledAt,
+            generation: 1,
+            sourceKind: .stream,
+            requiresReload: true
+        )
+
+        XCTAssertTrue(deadline.isCancelled)
+        // The seek that was running can no longer report back.
+        XCTAssertFalse(controller.isCurrentAttempt(generation: 1, revision: seekRevision))
+        XCTAssertEqual(controller.state, .level2(attempt: 1))
+        scheduler.performNext()
+        XCTAssertEqual(delegate.reloads, [12])
+        XCTAssertEqual(scheduler.delays, [2, 10, 3, 10])
+        XCTAssertEqual(scheduler.livePendingCount, 1)
+    }
+
+    func testAnotherReloadRequestLeavesAPendingReloadAlone() {
+        let (controller, scheduler, delegate) = makeController()
+        controller.triggerRecovery(
+            currentTime: stalledAt,
+            generation: 1,
+            sourceKind: .stream,
+            requiresReload: true
+        )
+        let revision = controller.revision
+
+        controller.triggerRecovery(
+            currentTime: stalledAt,
+            generation: 1,
+            sourceKind: .stream,
+            requiresReload: true
+        )
+
+        XCTAssertEqual(controller.state, .level2(attempt: 1))
+        XCTAssertEqual(controller.revision, revision)
+        XCTAssertEqual(scheduler.delays, [3])
+        XCTAssertEqual(scheduler.livePendingCount, 1)
+        scheduler.performNext()
+        XCTAssertEqual(delegate.reloads, [12])
+    }
+}
+
 // MARK: - The position while a reload is under way
 
 /// A reload replaces the player's item, and a player reports the time of the

@@ -1178,7 +1178,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   the intended resume position across a pause even while a replacement item
   is unready. Resuming a stream with lost buffers, a failed item or a lost seek
   position enters reload recovery immediately instead of waiting for a new
-  stall notification. Reload keeps
+  stall notification. A reload request (a failed item, or a cached copy that
+  has just completed) replaces level-1 seeks still waiting or under way
+  instead of waiting for them to run out. Reload keeps
   the saved position and waits for the replacement item's `readyToPlay`
   status before seeking with a completion handler. Failed items retry, and
   never-ready items remain bounded by the recovery attempt's progress deadline;
