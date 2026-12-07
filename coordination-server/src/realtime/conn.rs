@@ -78,7 +78,10 @@ async fn run_ws(socket: WebSocket, state: AppState, ticket: String) {
         tx,
         last_seq: 0,
     };
-    registry.register(conn);
+    {
+        let _ownership = state.handoff.serial.lock().await;
+        registry.register(conn);
+    }
 
     // Online status is tracked solely by the in-memory registry; the
     // `device_presence` and `devices.last_online_at` rows are only touched on
@@ -128,6 +131,11 @@ async fn run_ws(socket: WebSocket, state: AppState, ticket: String) {
                         Ok(e) => e,
                         Err(_) => continue,
                     };
+                    if registry_clone.connection_id_for(device_id_clone)
+                        != Some(connection_id_clone)
+                    {
+                        break;
+                    }
                     last_seq = last_seq.wrapping_add(1);
                     registry_clone.update_seq(device_id_clone, last_seq);
                     handle_inbound(
@@ -191,7 +199,10 @@ async fn run_ws(socket: WebSocket, state: AppState, ticket: String) {
     // status was served from the registry; this write records the "last seen
     // online" timestamp for the device list API and leaves a tombstone so
     // consumers reading presence after a restart see the device as offline.
-    registry.unregister(device_id);
+    let _ownership = state.handoff.serial.lock().await;
+    if !registry.unregister_if_current(device_id, connection_id) {
+        return;
+    }
     let now = chrono::Utc::now();
     let _ = state.repos.devices.mark_online(device_id, now).await;
     let _ = state
@@ -244,6 +255,23 @@ async fn handle_inbound(
     seq: ConnectionSeq,
     env: Envelope,
 ) {
+    let _ownership = if matches!(
+        env.payload,
+        Payload::Snapshot { .. }
+            | Payload::WithdrawSnapshot
+            | Payload::RequestSnapshots
+            | Payload::Hello { .. }
+            | Payload::TargetReady { .. }
+            | Payload::RelinquishAck { .. }
+            | Payload::HandoffStatusRequest { .. }
+    ) {
+        Some(state.handoff.serial.lock().await)
+    } else {
+        None
+    };
+    if registry.connection_id_for(device_id) != Some(connection_id) {
+        return;
+    }
     let server_time = chrono::Utc::now().timestamp();
     match &env.payload {
         Payload::Hello {
@@ -299,7 +327,7 @@ async fn handle_inbound(
             if *protocol_version != PROTOCOL_VERSION {
                 let err_env = Envelope {
                     version: PROTOCOL_VERSION,
-                    message_id: Uuid::new_v4(),
+                    message_id: env.message_id,
                     connection_id: Some(connection_id),
                     source_device_id: None,
                     target_device_id: Some(confirmed_device),
@@ -333,6 +361,38 @@ async fn handle_inbound(
             // Heartbeat does not write to SQLite — online status lives in the
             // in-memory registry. Presence is persisted only on disconnect.
         }
+        Payload::WithdrawSnapshot => {
+            if let Err(error) = state.session_cache.withdraw_snapshots(device_id).await {
+                tracing::error!(?error, "failed to withdraw playback snapshots");
+                let _ = registry.send(
+                    device_id,
+                    error_envelope(
+                        env.message_id,
+                        ErrorCode::Internal,
+                        "snapshot withdrawal failed",
+                        server_time,
+                    ),
+                );
+                return;
+            }
+            for other in registry.online_devices_for_account(account_id) {
+                let _ = registry.send(
+                    other,
+                    Envelope {
+                        version: PROTOCOL_VERSION,
+                        message_id: env.message_id,
+                        connection_id: None,
+                        source_device_id: Some(device_id),
+                        target_device_id: Some(other),
+                        session_id: None,
+                        expected_generation: None,
+                        seq: None,
+                        server_time: Some(server_time),
+                        payload: Payload::SnapshotWithdrawn { device_id },
+                    },
+                );
+            }
+        }
         Payload::Snapshot {
             session_id,
             generation,
@@ -344,7 +404,7 @@ async fn handle_inbound(
                 None => {
                     let err_env = Envelope {
                         version: PROTOCOL_VERSION,
-                        message_id: Uuid::new_v4(),
+                        message_id: env.message_id,
                         connection_id: Some(connection_id),
                         source_device_id: None,
                         target_device_id: Some(device_id),
@@ -369,7 +429,7 @@ async fn handle_inbound(
             ) {
                 let err_env = Envelope {
                     version: PROTOCOL_VERSION,
-                    message_id: Uuid::new_v4(),
+                    message_id: env.message_id,
                     connection_id: Some(connection_id),
                     source_device_id: None,
                     target_device_id: Some(device_id),
@@ -413,6 +473,27 @@ async fn handle_inbound(
                         },
                     };
                     let _ = registry.send(device_id, superseded);
+                    return;
+                }
+            }
+
+            if let Ok(Some(existing)) = state.session_cache.find_by_id(actual_session_id).await {
+                let owner = existing.transferred_to_device.unwrap_or(existing.device_id);
+                if existing.account_id != account_id
+                    || owner != device_id
+                    || *generation != existing.generation
+                    || (existing.status != SessionStatus::Transferred
+                        && *snapshot_revision < existing.snapshot_revision)
+                {
+                    let _ = registry.send(
+                        device_id,
+                        error_envelope(
+                            env.message_id,
+                            ErrorCode::StaleEpoch,
+                            "session ownership or generation changed",
+                            server_time,
+                        ),
+                    );
                     return;
                 }
             }
@@ -607,6 +688,37 @@ async fn handle_inbound(
                 let _ = registry.send(device_id, ack);
                 return;
             }
+            let target_session = state
+                .session_cache
+                .find_active_for_device(*target_device_id)
+                .await
+                .ok()
+                .flatten();
+            if target_session
+                .as_ref()
+                .is_some_and(|session| session.generation != *expected_generation)
+            {
+                let ack = Envelope {
+                    version: PROTOCOL_VERSION,
+                    message_id: env.message_id,
+                    connection_id: Some(connection_id),
+                    source_device_id: Some(*target_device_id),
+                    target_device_id: Some(device_id),
+                    session_id: None,
+                    expected_generation: Some(*expected_generation),
+                    seq: None,
+                    server_time: Some(server_time),
+                    payload: Payload::CommandAck {
+                        message_id: env.message_id,
+                        result: crate::protocol::CommandResult::Error {
+                            code: ErrorCode::StaleEpoch,
+                            reason: "target playback generation changed".into(),
+                        },
+                    },
+                };
+                let _ = registry.send(device_id, ack);
+                return;
+            }
             // Forward the command to the target device.
             let forwarded = Envelope {
                 version: PROTOCOL_VERSION,
@@ -614,7 +726,7 @@ async fn handle_inbound(
                 connection_id: Some(connection_id),
                 source_device_id: Some(device_id),
                 target_device_id: Some(*target_device_id),
-                session_id: None,
+                session_id: target_session.map(|session| session.id),
                 expected_generation: Some(*expected_generation),
                 seq: None,
                 server_time: Some(server_time),
@@ -836,6 +948,50 @@ async fn handle_inbound(
                 return;
             }
 
+            use crate::handoff::HandoffCoordinator;
+            match state
+                .session_cache
+                .handoff_outcome(account_id, *transaction_id)
+                .await
+            {
+                Ok(Some(commit)) => {
+                    HandoffCoordinator::send_outcome(registry, device_id, &commit);
+                    return;
+                }
+                Ok(None) => {}
+                Err(error) => {
+                    let _ = registry.send(
+                        device_id,
+                        error_envelope(
+                            env.message_id,
+                            error.code,
+                            "handoff lookup failed",
+                            server_time,
+                        ),
+                    );
+                    return;
+                }
+            }
+            if let Some(txn) = state.handoff.get_state(*transaction_id) {
+                if txn.target_device_id == device_id {
+                    HandoffCoordinator::send_pending(registry, device_id, &txn);
+                }
+                return;
+            }
+            if !matches!(state.session_cache.find_by_id(session).await,
+                Ok(Some(current)) if current.device_id == source_device && current.generation == *generation)
+            {
+                HandoffCoordinator::send_failure_to_target(
+                    registry,
+                    device_id,
+                    *transaction_id,
+                    ErrorCode::StaleEpoch,
+                    Some(source_device),
+                    Some(session),
+                );
+                return;
+            }
+
             if registry.is_online(source_device) {
                 // A is online: run the two-phase online handoff (design §11.1).
                 // start_transaction validates A, sends prepare_relinquish, and
@@ -872,6 +1028,7 @@ async fn handle_inbound(
                     .offline_handoff(
                         &*state.session_cache,
                         registry,
+                        *transaction_id,
                         source_device,
                         session,
                         device_id,
@@ -880,64 +1037,7 @@ async fn handle_inbound(
                     )
                     .await
                 {
-                    Ok(new_generation) => {
-                        // Reload the session and replay A's latest snapshot to B.
-                        let snapshot = state
-                            .session_cache
-                            .find_by_id(session)
-                            .await
-                            .ok()
-                            .flatten()
-                            .and_then(|s| s.last_snapshot)
-                            .and_then(|json| {
-                                serde_json::from_str::<crate::protocol::PlaybackSnapshot>(&json)
-                                    .ok()
-                            });
-
-                        match snapshot {
-                            Some(snapshot) => {
-                                let committed = Envelope {
-                                    version: PROTOCOL_VERSION,
-                                    message_id: Uuid::new_v4(),
-                                    connection_id: None,
-                                    source_device_id: Some(source_device),
-                                    target_device_id: Some(device_id),
-                                    session_id: Some(session),
-                                    expected_generation: Some(new_generation),
-                                    seq: None,
-                                    server_time: Some(server_time),
-                                    payload: Payload::HandoffCommitted {
-                                        transaction_id: *transaction_id,
-                                        new_generation,
-                                        snapshot,
-                                    },
-                                };
-                                let _ = registry.send(device_id, committed);
-                            }
-                            None => {
-                                // Generation was promoted but no snapshot could
-                                // be materialized; surface the failure to B.
-                                let _ = registry.send(
-                                    device_id,
-                                    Envelope {
-                                        version: PROTOCOL_VERSION,
-                                        message_id: Uuid::new_v4(),
-                                        connection_id: None,
-                                        source_device_id: Some(source_device),
-                                        target_device_id: Some(device_id),
-                                        session_id: Some(session),
-                                        expected_generation: Some(new_generation),
-                                        seq: None,
-                                        server_time: Some(server_time),
-                                        payload: Payload::HandoffFailed {
-                                            transaction_id: *transaction_id,
-                                            code: ErrorCode::NotFound,
-                                        },
-                                    },
-                                );
-                            }
-                        }
-                    }
+                    Ok(commit) => HandoffCoordinator::send_outcome(registry, device_id, &commit),
                     Err(e) => {
                         let _ = registry.send(
                             device_id,
@@ -965,8 +1065,47 @@ async fn handle_inbound(
             transaction_id,
             snapshot,
         } => {
-            // A confirmed relinquish with final snapshot (design §11.1 step 5-6).
-            match state
+            use crate::handoff::HandoffCoordinator;
+            if let Ok(Some(commit)) = state
+                .session_cache
+                .handoff_outcome(account_id, *transaction_id)
+                .await
+            {
+                HandoffCoordinator::send_outcome(registry, device_id, &commit);
+                return;
+            }
+            let Some(txn) = state
+                .handoff
+                .get_state(*transaction_id)
+                .filter(|txn| txn.source_device_id == device_id)
+            else {
+                let _ = registry.send(
+                    device_id,
+                    error_envelope(
+                        env.message_id,
+                        ErrorCode::NotFound,
+                        "handoff unavailable",
+                        server_time,
+                    ),
+                );
+                return;
+            };
+            if !registry.is_online(txn.target_device_id) {
+                state
+                    .handoff
+                    .fail_transaction(registry, *transaction_id, ErrorCode::TargetOffline);
+                return;
+            }
+            if let Err(error) = snapshot.validate(
+                state.config.max_snapshot_songs,
+                state.config.max_message_bytes,
+            ) {
+                state
+                    .handoff
+                    .fail_transaction(registry, *transaction_id, error.code);
+                return;
+            }
+            if let Err(error) = state
                 .handoff
                 .commit_relinquish(
                     &*state.session_cache,
@@ -976,14 +1115,96 @@ async fn handle_inbound(
                 )
                 .await
             {
-                Ok(_new_gen) => {
-                    // Success: B has been notified by commit_relinquish.
+                state
+                    .handoff
+                    .fail_transaction(registry, *transaction_id, error.code);
+            }
+        }
+        Payload::HandoffStatusRequest {
+            transaction_id,
+            source_session_id,
+            source_generation,
+        } => {
+            use crate::handoff::HandoffCoordinator;
+            match state
+                .session_cache
+                .handoff_outcome(account_id, *transaction_id)
+                .await
+            {
+                Ok(Some(commit)) => {
+                    HandoffCoordinator::send_outcome(registry, device_id, &commit);
+                    return;
                 }
-                Err(e) => {
-                    state
-                        .handoff
-                        .fail_transaction(registry, *transaction_id, e.code);
+                Err(error) => {
+                    let _ = registry.send(
+                        device_id,
+                        error_envelope(
+                            env.message_id,
+                            error.code,
+                            "handoff lookup failed",
+                            server_time,
+                        ),
+                    );
+                    return;
                 }
+                Ok(None) => {}
+            }
+            if let Some(txn) = state.handoff.get_state(*transaction_id) {
+                if device_id != txn.source_device_id && device_id != txn.target_device_id {
+                    return;
+                }
+                if txn.deadline > server_time {
+                    HandoffCoordinator::send_pending(registry, device_id, &txn);
+                } else {
+                    state.handoff.fail_transaction(
+                        registry,
+                        *transaction_id,
+                        ErrorCode::SourcePauseTimeout,
+                    );
+                }
+            } else {
+                if let (Some(session_id), Some(generation)) = (source_session_id, source_generation)
+                {
+                    match state.session_cache.find_by_id(*session_id).await {
+                        Ok(Some(session))
+                            if session.account_id == account_id
+                                && session.generation > *generation =>
+                        {
+                            let owner = session.transferred_to_device.unwrap_or(session.device_id);
+                            if owner != device_id {
+                                let _ = registry.send(
+                                    device_id,
+                                    Envelope {
+                                        version: PROTOCOL_VERSION,
+                                        message_id: Uuid::new_v4(),
+                                        connection_id: Some(connection_id),
+                                        source_device_id: None,
+                                        target_device_id: Some(device_id),
+                                        session_id: Some(*session_id),
+                                        expected_generation: Some(session.generation),
+                                        seq: None,
+                                        server_time: Some(server_time),
+                                        payload: Payload::SessionSuperseded {
+                                            superseded_generation: session.generation,
+                                            transferred_to_device: Some(owner),
+                                        },
+                                    },
+                                );
+                                return;
+                            }
+                        }
+                        Err(_) => return, // Retry status instead of guessing ownership.
+                        _ => {}
+                    }
+                }
+                HandoffCoordinator::send_failure_to_target(
+                    registry,
+                    device_id,
+                    *transaction_id,
+                    ErrorCode::SourcePauseTimeout,
+                    None,
+                    None,
+                );
             }
         }
         Payload::ControlSessionBegin { target_device_id } => {
@@ -1397,6 +1618,92 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn withdrawal_removes_cached_and_persisted_snapshots() {
+        let (_dir, state) = setup_state().await;
+        let registry = &state.realtime;
+        let account = state
+            .repos
+            .accounts
+            .upsert_by_lookup_key("withdraw", 100)
+            .await
+            .unwrap();
+        let source = state
+            .repos
+            .devices
+            .create(account.id, "A", "web", None, 0, "ha", Uuid::new_v4())
+            .await
+            .unwrap();
+        let peer = state
+            .repos
+            .devices
+            .create(account.id, "B", "web", None, 0, "hb", Uuid::new_v4())
+            .await
+            .unwrap();
+        let mut source_rx = register_fake_device(registry, source.id, account.id);
+        let mut peer_rx = register_fake_device(registry, peer.id, account.id);
+        let connection = registry.connection_id_for(source.id).unwrap();
+
+        let envelope = |payload| Envelope {
+            version: PROTOCOL_VERSION,
+            message_id: Uuid::new_v4(),
+            connection_id: Some(connection),
+            source_device_id: None,
+            target_device_id: None,
+            session_id: None,
+            expected_generation: None,
+            seq: None,
+            server_time: None,
+            payload,
+        };
+        let snapshot = sample_snapshot();
+        let session_id = snapshot.session_id;
+        handle_inbound(
+            &state,
+            registry,
+            source.id,
+            account.id,
+            connection,
+            1,
+            envelope(Payload::Snapshot {
+                session_id: Some(session_id),
+                generation: 1,
+                snapshot_revision: 1,
+                snapshot,
+            }),
+        )
+        .await;
+        assert!(matches!(
+            peer_rx.try_recv().unwrap().payload,
+            Payload::SnapshotProjection { .. }
+        ));
+        state.session_cache.flush_dirty().await.unwrap();
+
+        let withdraw = envelope(Payload::WithdrawSnapshot);
+        let request_id = withdraw.message_id;
+        handle_inbound(
+            &state, registry, source.id, account.id, connection, 2, withdraw,
+        )
+        .await;
+        assert_eq!(source_rx.try_recv().unwrap().message_id, request_id);
+        assert!(matches!(peer_rx.try_recv().unwrap().payload,
+            Payload::SnapshotWithdrawn { device_id } if device_id == source.id));
+        assert!(state
+            .session_cache
+            .find_active_for_device(source.id)
+            .await
+            .unwrap()
+            .is_none());
+        assert!(state
+            .repos
+            .sessions
+            .find_by_id(session_id)
+            .await
+            .unwrap()
+            .is_none());
+        assert_eq!(state.session_cache.flush_dirty().await.unwrap(), 0);
+    }
+
+    #[tokio::test]
     async fn replay_delivers_offline_snapshot_to_target() {
         let (_dir, state) = setup_state().await;
         let registry = state.realtime.clone();
@@ -1692,7 +1999,16 @@ mod tests {
                 snapshot: fresh_snapshot.clone(),
             },
         };
-        handle_inbound(&state, &registry, dev_a.id, acc.id, Uuid::new_v4(), 0, env).await;
+        handle_inbound(
+            &state,
+            &registry,
+            dev_a.id,
+            acc.id,
+            registry.connection_id_for(dev_a.id).unwrap(),
+            0,
+            env,
+        )
+        .await;
 
         // The stale Offline session must be hard-deleted (the cache forwards
         // delete_offline_for_device to the backing store, so this is visible
@@ -2140,12 +2456,21 @@ mod tests {
             },
         };
 
-        handle_inbound(&state, &registry, dev_b.id, acc.id, Uuid::new_v4(), 0, env).await;
+        handle_inbound(
+            &state,
+            &registry,
+            dev_b.id,
+            acc.id,
+            registry.connection_id_for(dev_b.id).unwrap(),
+            0,
+            env,
+        )
+        .await;
 
-        assert!(
-            rx_b.try_recv().is_err(),
-            "target_ready should not fail only because snapshot_revision changed"
-        );
+        assert!(matches!(
+            rx_b.try_recv().unwrap().payload,
+            Payload::HandoffRelinquishPending { .. }
+        ));
         let env = rx_a.recv().await.expect("A received prepare_relinquish");
         match env.payload {
             Payload::PrepareRelinquish {
@@ -2245,7 +2570,16 @@ mod tests {
             },
         };
 
-        handle_inbound(&state, &registry, dev_b.id, acc.id, Uuid::new_v4(), 0, env).await;
+        handle_inbound(
+            &state,
+            &registry,
+            dev_b.id,
+            acc.id,
+            registry.connection_id_for(dev_b.id).unwrap(),
+            0,
+            env,
+        )
+        .await;
 
         let mut saw_failure = false;
         while let Ok(env) = rx_b.try_recv() {
@@ -2314,7 +2648,16 @@ mod tests {
                 command: crate::protocol::RemoteCommand::Pause,
             },
         };
-        handle_inbound(&state, &registry, dev_b.id, acc2.id, Uuid::new_v4(), 0, env).await;
+        handle_inbound(
+            &state,
+            &registry,
+            dev_b.id,
+            acc2.id,
+            registry.connection_id_for(dev_b.id).unwrap(),
+            0,
+            env,
+        )
+        .await;
 
         // B must receive a CommandAck with Forbidden, and A must receive nothing.
         let mut saw_forbidden = false;
@@ -2381,7 +2724,16 @@ mod tests {
                 expected_snapshot_revision: 1,
             },
         };
-        handle_inbound(&state, &registry, dev_b.id, acc2.id, Uuid::new_v4(), 0, env).await;
+        handle_inbound(
+            &state,
+            &registry,
+            dev_b.id,
+            acc2.id,
+            registry.connection_id_for(dev_b.id).unwrap(),
+            0,
+            env,
+        )
+        .await;
 
         let mut saw_forbidden = false;
         while let Ok(env) = rx_b.try_recv() {

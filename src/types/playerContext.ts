@@ -1,27 +1,11 @@
+import { RendererLoopState as LoopState, type RendererContextQueue, type RendererQueueSource } from "@aonsoku/core/queue";
 import { LanControlMessageType, RemoteDeviceInfo } from "./lanControl";
 import { Radio } from "./responses/radios";
 import { ISong } from "./responses/song";
 
-export enum LoopState {
-  Off = 0,
-  All = 1,
-  One = 2,
-}
-
-export type QueueSourceId =
-  | { type: "album"; id: string }
-  | { type: "playlist"; id: string }
-  | { type: "radio"; id: string }
-  | { type: "artist"; id: string }
-  | { type: "genre"; id: string }
-  | null;
-
-export interface IContextQueue {
-  songs: ISong[];
-  currentIndex: number;
-  sourceId: QueueSourceId;
-  sourceName: string | null;
-}
+export { RendererLoopState as LoopState } from "@aonsoku/core/queue";
+export type QueueSourceId = RendererQueueSource;
+export type IContextQueue = RendererContextQueue<ISong>;
 
 export interface IUserQueue {
   songs: ISong[];

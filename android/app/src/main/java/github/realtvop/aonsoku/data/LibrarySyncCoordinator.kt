@@ -1,104 +1,110 @@
 package github.realtvop.aonsoku.data
 
-import github.realtvop.aonsoku.plugins.data.LibraryService
 import github.realtvop.aonsoku.plugins.data.LibrarySyncState
+import github.realtvop.aonsoku.sdk.generated.SyncClient
+import github.realtvop.aonsoku.sdk.generated.SyncProgressPhase
+import github.realtvop.aonsoku.sdk.generated.SyncRunPayload
+import github.realtvop.aonsoku.sdk.generated.SyncRunPayloadMode
 import github.realtvop.aonsoku.settings.SettingsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.util.Locale
 
-/**
- * Decides when the offline library is synchronized. Mirrors the web
- * `MetadataSyncObserver`: a sync when a session starts, then an incremental
- * sync whenever the app returns to the foreground (at most every five
- * minutes). Automatic runs are skipped while offline or on a metered
- * connection; a manual sync is always allowed.
- */
+/** Schedules metadata sync and projects core progress into the existing UI state. */
 class LibrarySyncCoordinator(
-    private val library: LibraryService,
+    private val core: suspend () -> SyncClient,
     private val network: NetworkMonitor,
     private val settings: SettingsRepository,
     private val scope: CoroutineScope,
-    /** Called whenever a sync run finished and the local library changed. */
     private val onSynced: () -> Unit = {},
 ) {
+    private val idle = LibrarySyncState("idle", null, false, 0, 0, 0)
+    private val _state = MutableStateFlow(idle)
     private var sessionJob: Job? = null
+    private var syncJob: Job? = null
     private var startedForSession = false
     private var lastAutomaticSyncAt = 0L
 
-    val state: StateFlow<LibrarySyncState> = library.syncState
+    val state: StateFlow<LibrarySyncState> = _state.asStateFlow()
 
-    /** Call when a session becomes active (app start while signed in, or login). */
     fun onSessionStarted() {
         sessionJob?.cancel()
         startedForSession = false
+        lastAutomaticSyncAt = 0L
         sessionJob = scope.launch {
-            launch { trackCompletion() }
-            // Wait for the first reachability result before deciding.
             network.isOnline.first { it }
-            startInitialSync()
-        }
-    }
-
-    fun onSessionEnded() {
-        sessionJob?.cancel()
-        sessionJob = null
-        startedForSession = false
-        library.cancelSync()
-    }
-
-    /** Incremental sync when the app comes back to the foreground. */
-    fun onForeground() {
-        if (!startedForSession || !canSyncAutomatically()) return
-        val now = System.currentTimeMillis()
-        if (now - lastAutomaticSyncAt < FOCUS_THROTTLE_MS) return
-        lastAutomaticSyncAt = now
-        library.syncIncremental()
-    }
-
-    /**
-     * User-initiated refresh; allowed on metered connections. An incremental
-     * one leaves out what was synced a moment ago, a [full] one asks the
-     * server for everything again.
-     */
-    fun syncNow(full: Boolean = false): Boolean {
-        if (!network.online || library.syncState.value.isSyncing) return false
-        lastAutomaticSyncAt = System.currentTimeMillis()
-        if (full) library.syncAll() else library.syncIncremental()
-        return true
-    }
-
-    fun cancel() = library.cancelSync()
-
-    private suspend fun startInitialSync() {
-        if (startedForSession) return
-        val initialization = library.initialize()
-        if (network.isMetered.value && !initialization.needsMigration) {
             startedForSession = true
-            return
-        }
-        startedForSession = true
-        lastAutomaticSyncAt = System.currentTimeMillis()
-        // A library that never completed a full sync is populated now; an
-        // existing one is refreshed in full to catch server-side deletions.
-        library.syncAll()
-    }
-
-    private fun canSyncAutomatically(): Boolean =
-        network.online && !network.isMetered.value && !library.syncState.value.isSyncing
-
-    private suspend fun trackCompletion() {
-        library.syncState.collect { state ->
-            if (state.phase == "done") {
-                settings.update {
-                    it.copy(cache = it.cache.copy(lastSyncedAt = System.currentTimeMillis()))
-                }
-                onSynced()
+            // Keep the existing metered exception for an unpopulated library.
+            if (!network.isMetered.value || settings.current.cache.lastSyncedAt == null) {
+                start(SyncRunPayloadMode.Full)
             }
         }
+    }
+
+    suspend fun onSessionEnded() {
+        sessionJob?.cancelAndJoin()
+        sessionJob = null
+        startedForSession = false
+        syncJob?.cancelAndJoin()
+        syncJob = null
+        _state.value = idle
+    }
+
+    fun onForeground() {
+        if (!startedForSession || !network.online || network.isMetered.value) return
+        if (System.currentTimeMillis() - lastAutomaticSyncAt >= FOCUS_THROTTLE_MS) {
+            start(SyncRunPayloadMode.Incremental)
+        }
+    }
+
+    fun syncNow(full: Boolean = false): Boolean {
+        if (!network.online || sessionJob == null) return false
+        return start(if (full) SyncRunPayloadMode.Full else SyncRunPayloadMode.Incremental)
+    }
+
+    fun cancel() {
+        syncJob?.cancel()
+    }
+
+    private fun start(mode: SyncRunPayloadMode): Boolean {
+        if (syncJob?.isCompleted == false) return false
+        lastAutomaticSyncAt = System.currentTimeMillis()
+        _state.value = idle.copy(isSyncing = true)
+        syncJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            var completed = false
+            try {
+                core().run(SyncRunPayload(mode)).collect { progress ->
+                    completed = progress.phase == SyncProgressPhase.Done
+                    _state.value = LibrarySyncState(
+                        phase = progress.phase.name.lowercase(Locale.ROOT),
+                        tier = progress.tier?.name?.lowercase(Locale.ROOT),
+                        isSyncing = progress.isSyncing,
+                        progress = progress.progress.toInt(),
+                        processedItems = progress.processedItems.toInt(),
+                        totalItems = progress.totalItems.toInt(),
+                    )
+                }
+                if (completed) {
+                    settings.update { it.copy(cache = it.cache.copy(lastSyncedAt = System.currentTimeMillis())) }
+                    onSynced()
+                }
+            } catch (error: CancellationException) {
+                _state.value = idle.copy(phase = "cancelled")
+                throw error
+            } catch (error: Exception) {
+                android.util.Log.w("LibrarySync", "Core metadata sync failed (${error.javaClass.simpleName})")
+                _state.value = idle.copy(phase = "error")
+            }
+        }
+        return true
     }
 
     private companion object {

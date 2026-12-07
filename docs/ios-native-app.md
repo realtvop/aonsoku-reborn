@@ -570,11 +570,15 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   Every queue entry resets to the current track at the top in compact layouts
   and to the first upcoming section in the wide layout, including reopening
   fullscreen with Queue selected. In the wide layout, short queues have enough
-  trailing space to scroll History fully above the viewport.
+  trailing space to scroll History fully above the viewport, and that opening
+  position attracts a release into History the way the compact current track
+  does (below), with the same leading space, animation and feedback; upcoming
+  rows scroll freely.
   In the compact layout, once settled at that anchor, a downward pan on the current-track row dismisses
   the player and cancels the List pan; other rows still scroll into history.
   Releasing more than 44pt into history automatically moves the entire current
-  row below the viewport. Measured leading space supports short histories;
+  row below the viewport, and from there, more than 44pt back out of history
+  returns to the current row. Measured leading space supports short histories;
   the panel drives a 380ms cubic ease-in/out with selection feedback through
   the shared haptics setting. Artwork follows the same native offsets. New
   touches cancel the animation, and Reduce Motion settles immediately.

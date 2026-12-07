@@ -73,7 +73,7 @@ struct AonsokuMacApp: App {
 
         Window(app.localizer("native.mac.debug.title"), id: MacWindowID.debug) {
             MacSceneRoot(app: app, router: router) {
-                MacDebugView()
+                MacDebugView(app: app)
             }
         }
         .defaultSize(width: 760, height: 560)

@@ -95,10 +95,9 @@ struct LibraryView: View {
                                 PlaylistArtwork(
                                     playlistId: playlist.id,
                                     coverArt: playlist.coverArt,
-                                    size: .small,
-                                    cornerRadius: Layout.rowArtworkRadius
+                                    size: .small
                                 )
-                                .detailZoomSource(.playlist(playlist.id), cornerRadius: Layout.rowArtworkRadius)
+                                .detailZoomSource(.playlist(playlist.id))
                                 .frame(width: 44, height: 44)
                             }
                         }

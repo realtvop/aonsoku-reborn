@@ -1,3 +1,4 @@
+import AonsokuCoreGenerated
 import Foundation
 import GRDB
 
@@ -5,13 +6,17 @@ extension Notification.Name {
     static let aonsokuNativeLibraryChanged = Notification.Name("AonsokuNativeLibraryChanged")
 }
 
-/// Native reads work before the phone scene or Capacitor bridge exists.
+/// Browsing and selection use the same admitted library as the phone.
 public final class CarPlayLibraryProvider {
     private let db: DatabasePool
     private let credentials: () -> ServerCredentials?
     private let cacheDirectories: [URL]
     private let http: SubsonicHTTPClient
+    private let requiresCore: Bool
     private let queryQueue = DispatchQueue(label: "com.aonsoku.carplay.library", qos: .userInitiated)
+    @MainActor private var repository: LibraryRepository?
+    @MainActor private var offline: (@Sendable () async throws -> OfflineClient)?
+    @MainActor private var syncDate: (@Sendable () async throws -> Date?)?
 
     public convenience init() {
         self.init(
@@ -21,34 +26,58 @@ public final class CarPlayLibraryProvider {
 
     init(
         db: DatabasePool, credentials: @escaping () -> ServerCredentials?, cacheDirectories: [URL],
-        http: SubsonicHTTPClient = SubsonicHTTPClient()
+        http: SubsonicHTTPClient = SubsonicHTTPClient(), requiresCore: Bool = false
     ) {
         self.db = db
         self.http = http
         self.credentials = credentials
         self.cacheDirectories = cacheDirectories
+        self.requiresCore = requiresCore
     }
 
+    @MainActor
+    func useCore(
+        repository: LibraryRepository, offline: (@Sendable () async throws -> OfflineClient)?,
+        syncDate: (@Sendable () async throws -> Date?)?
+    ) {
+        self.repository = repository
+        self.offline = offline
+        self.syncDate = syncDate
+    }
+
+    @MainActor
     public func page(_ route: CarPlayLibraryRoute, offset: Int = 0, limit: Int = 40) async throws -> CarPlayLibraryPage
     {
         try Task.checkCancellation()
         guard let identity = credentials() else { throw CarPlayError.notLoggedIn }
-        if case .playlist(let id) = route { try await ensurePlaylist(id) }
-        let result = try await read {
-            let offset = max(0, offset)
-            let limit = max(1, min(limit, Int.max - 1))
-            let items = try self.items(route, limit: limit + 1, offset: offset)
-            return CarPlayLibraryPage(
-                items: Array(items.prefix(limit)),
-                nextOffset: items.count > limit ? offset + limit : nil)
+        let offset = max(0, offset)
+        let limit = max(1, min(limit, Int.max - 1))
+        let items: [CarPlayLibraryItem]
+        if let repository, let coreLibrary = repository.coreLibrary {
+            let client = try await coreLibrary()
+            let coreItems = try await self.coreItems(route, limit: limit + 1, offset: offset, client: client, repository: repository)
+            if coreItems.isEmpty, try await canUseLegacy(route, offset: offset, client: client, repository: repository) {
+                items = try await legacyItems(route, limit: limit + 1, offset: offset)
+            } else {
+                items = coreItems
+            }
+        } else {
+            guard !requiresCore else { throw CarPlayError.unavailable }
+            items = try await legacyItems(route, limit: limit + 1, offset: offset)
         }
         try Task.checkCancellation()
         guard sameAccount(identity) else { throw CancellationError() }
-        return result
+        return CarPlayLibraryPage(items: Array(items.prefix(limit)), nextOffset: items.count > limit ? offset + limit : nil)
+    }
+
+    private func legacyItems(_ route: CarPlayLibraryRoute, limit: Int, offset: Int) async throws -> [CarPlayLibraryItem] {
+        if case .playlist(let id) = route { try await ensurePlaylist(id) }
+        return try await read { try self.items(route, limit: limit, offset: offset) }
     }
 
     /// Album/playlist playback retains the complete context and duplicate entries.
     /// Other collections use the displayed page as a bounded playback context.
+    @MainActor
     func selection(
         _ route: CarPlayLibraryRoute, pageOffset: Int, pageLimit: Int = 40,
         index: Int, expectedId: String
@@ -56,6 +85,36 @@ public final class CarPlayLibraryProvider {
     {
         try Task.checkCancellation()
         guard let identity = credentials() else { throw CarPlayError.notLoggedIn }
+        let contextOffset: Int
+        let contextLimit: Int
+        switch route {
+        case .album, .playlist: (contextOffset, contextLimit) = (0, Int.max)
+        default: (contextOffset, contextLimit) = (pageOffset, max(1, pageLimit))
+        }
+        if let repository, let coreLibrary = repository.coreLibrary {
+            let client = try await coreLibrary()
+            let songs = try await coreSongs(route, limit: contextLimit, offset: contextOffset, client: client, repository: repository)
+            let useLegacy = songs.isEmpty
+                ? try await canUseLegacy(route, offset: contextOffset, client: client, repository: repository) : false
+            if !useLegacy {
+                let localIndex = index - contextOffset
+                guard songs.indices.contains(localIndex), songs[localIndex].id == expectedId else {
+                    throw CarPlayError.staleSelection
+                }
+                if route == .downloaded {
+                    guard let offline else { throw CarPlayError.unavailable }
+                    let file = try await offline().getCachedSong(.init(songId: expectedId))
+                    let available = file != nil ? true : try await read { self.isDownloaded(expectedId) }
+                    guard available else { throw CarPlayError.unavailable }
+                }
+                let albumCover = try await read { self.useAlbumCoverForSongs() }
+                try Task.checkCancellation()
+                guard sameAccount(identity) else { throw CancellationError() }
+                return songs.map { QueueSong(song: $0, useAlbumCover: albumCover) }
+            }
+        } else if requiresCore {
+            throw CarPlayError.unavailable
+        }
         if case .playlist(let id) = route { try await ensurePlaylist(id) }
         let result = try await read {
             let songs: [SongRecord]
@@ -73,15 +132,95 @@ public final class CarPlayLibraryProvider {
                 throw CarPlayError.staleSelection
             }
             if route == .downloaded, !self.isDownloaded(expectedId) { throw CarPlayError.unavailable }
-            let preferences = PreferencesManager(db: self.db)
-            let settings = preferences.getString(SettingsStore.storageKey)?.data(using: .utf8)
-                .flatMap { try? JSONDecoder().decode(AppSettings.self, from: $0) }
-            let albumCover = settings?.playback.useAlbumCoverForSongs ?? false
+            let albumCover = self.useAlbumCoverForSongs()
             return songs.map { $0.toQueueSong(useAlbumCoverForSongs: albumCover) }
         }
         try Task.checkCancellation()
         guard sameAccount(identity) else { throw CancellationError() }
         return result
+    }
+
+    private func useAlbumCoverForSongs() -> Bool {
+        PreferencesManager(db: db).getString(SettingsStore.storageKey)?.data(using: .utf8)
+            .flatMap { try? JSONDecoder().decode(AppSettings.self, from: $0) }?
+            .playback.useAlbumCoverForSongs ?? false
+    }
+
+    @MainActor
+    private func canUseLegacy(
+        _ route: CarPlayLibraryRoute, offset: Int, client: LibraryClient, repository: LibraryRepository
+    ) async throws -> Bool {
+        guard route != .downloaded, let syncDate, try await syncDate() == nil else { return false }
+        if offset == 0 { return true }
+        return try await coreItems(route, limit: 1, offset: 0, client: client, repository: repository).isEmpty
+    }
+
+    @MainActor
+    private func coreItems(
+        _ route: CarPlayLibraryRoute, limit: Int, offset: Int, client: LibraryClient, repository: LibraryRepository
+    ) async throws -> [CarPlayLibraryItem] {
+        switch route {
+        case .albums, .artist:
+            let artistId: String? = if case .artist(let id) = route { id } else { nil }
+            return try await client.queryAlbums(.init(artistId: artistId, limit: Int64(limit), offset: Int64(offset))).map {
+                CarPlayLibraryItem(id: $0.id, title: $0.rpcName, detail: $0.artist, coverArtId: $0.coverArt,
+                                   destination: .album($0.id), songIndex: nil)
+            }
+        case .artists:
+            return try await client.queryArtists(.init(limit: Int64(limit), offset: Int64(offset))).map {
+                CarPlayLibraryItem(id: $0.id, title: $0.rpcName, detail: "\($0.albumCount)", coverArtId: $0.coverArt,
+                                   destination: .artist($0.id), songIndex: nil)
+            }
+        case .playlists:
+            return try await client.queryPlaylists(.init(limit: Int64(limit), offset: Int64(offset))).map {
+                CarPlayLibraryItem(id: $0.id, title: $0.rpcName, detail: "\($0.songCount)", coverArtId: $0.coverArt,
+                                   destination: .playlist($0.id), songIndex: nil)
+            }
+        default:
+            return try await coreSongs(route, limit: limit, offset: offset, client: client, repository: repository)
+                .enumerated().map { index, song in
+                    CarPlayLibraryItem(id: song.id, title: song.title, detail: song.artist,
+                                       coverArtId: song.coverArt ?? song.albumId, destination: nil, songIndex: offset + index)
+                }
+        }
+    }
+
+    @MainActor
+    private func coreSongs(
+        _ route: CarPlayLibraryRoute, limit: Int, offset: Int, client: LibraryClient, repository: LibraryRepository
+    ) async throws -> [Song] {
+        let songs: [Song]
+        switch route {
+        case .album(let id):
+            if limit == Int.max {
+                return try await repository.songs(.init(scope: .album(id: id)), offset: 0, limit: limit).items
+            }
+            return try await client.querySongs(.init(albumId: id, limit: Int64(limit), offset: Int64(offset), sort: .albumOrder))
+                .map(\.mediaValue)
+        case .favorites:
+            return try await client.querySongs(.init(favoritesOnly: true, limit: Int64(limit), offset: Int64(offset)))
+                .map(\.mediaValue)
+        case .playlist(let id):
+            if limit == Int.max { return try await repository.playlistSongs(id: id) }
+            return try await client.queryPlaylistSongs(.init(id: id, limit: Int64(limit), offset: Int64(offset))).map(\.mediaValue)
+        case .recent:
+            songs = try await repository.coreCarPlayRecentSongs()
+        case .downloaded:
+            guard let offline else { throw CarPlayError.unavailable }
+            let state = try await offline().getState()
+            let ids = state.cachedSongs?.map(\.songId) ?? state.downloads.filter { $0.status == .completed }.map(\.songId)
+            let legacy = try await read {
+                try self.songRecords(.downloaded, limit: Int.max, offset: 0).map { $0.libraryValue.mediaValue }
+            }
+            let core = try await repository.songs(ids: ids)
+            let byId = Dictionary((core + legacy).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            songs = byId.values.sorted {
+                let order = $0.title.localizedCaseInsensitiveCompare($1.title)
+                return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
+            }
+        default: return []
+        }
+        return Array(songs.dropFirst(offset).prefix(limit))
     }
 
     public func coverData(_ id: String) async throws -> Data? {

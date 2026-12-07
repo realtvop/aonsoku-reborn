@@ -11,7 +11,7 @@ struct PlaylistArtwork: View {
     let playlistId: String
     let coverArt: String?
     var size: ArtworkSize = .medium
-    var cornerRadius: CGFloat = Layout.artworkRadius
+    var cornerRadius: CGFloat?
 
     var body: some View {
         WithPerceptionTracking {
@@ -42,7 +42,7 @@ struct PlaylistArtwork: View {
         let renderer = UIGraphicsImageRenderer(size: size)
         let image = renderer.image { context in
             let rect = CGRect(origin: .zero, size: size)
-            let path = UIBezierPath(roundedRect: rect, cornerRadius: Layout.rowArtworkRadius)
+            let path = UIBezierPath(roundedRect: rect, cornerRadius: Layout.artworkRadius(side: side))
             path.addClip()
 
             let colors = [
@@ -79,10 +79,10 @@ struct PlaylistArtwork: View {
 }
 
 private struct FavoriteSongsArtwork: View {
-    let cornerRadius: CGFloat
+    let cornerRadius: CGFloat?
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let shape = ArtworkShape(cornerRadius: cornerRadius)
         LinearGradient(
             colors: [
                 Color(red: 0.93, green: 0.28, blue: 0.44),

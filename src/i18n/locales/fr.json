@@ -787,6 +787,7 @@
       },
       "group": "Serveur",
       "locked": "Les paramètres d'URL du serveur sont verrouillés par ce déploiement.",
+      "keepLocalData": "Conserver la bibliothèque locale et les téléchargements lors du changement d’adresse du même serveur",
       "primaryUrl": {
         "info": "L'URL du serveur qu'Aonsoku essaie en premier au démarrage.",
         "label": "URL principale",
@@ -903,6 +904,8 @@
         "enabled": "Activer les téléchargements intelligents",
         "group": "Téléchargements intelligents",
         "rule": {
+          "favoriteAlbums": "Morceaux des albums favoris",
+          "favoriteArtists": "Morceaux des artistes favoris",
           "favoritePlaylists": "Listes de lecture favorites",
           "favoriteSongs": "Titres favoris"
         }

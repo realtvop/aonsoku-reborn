@@ -794,6 +794,7 @@
       },
       "group": "Server",
       "locked": "Nastavení URL serveru je uzamčeno touto instalací.",
+      "keepLocalData": "Při změně adresy stejného serveru zachovat místní knihovnu a stažené soubory",
       "primaryUrl": {
         "info": "URL serveru, kterou Aonsoku zkouší jako první při spuštění.",
         "label": "Primární URL",
@@ -910,6 +911,8 @@
         "enabled": "Povolit chytrá stažení",
         "group": "Chytrá stažení",
         "rule": {
+          "favoriteAlbums": "Skladby z oblíbených alb",
+          "favoriteArtists": "Skladby od oblíbených interpretů",
           "favoritePlaylists": "Oblíbené playlisty",
           "favoriteSongs": "Oblíbené skladby"
         }

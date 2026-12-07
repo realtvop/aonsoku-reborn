@@ -1,7 +1,12 @@
+import {
+  isSubsonicAuthError,
+  readSubsonicError,
+  readSubsonicPayload,
+  readSubsonicResponse,
+} from "@aonsoku/core/subsonic-shared";
 import { getNativeBridgeAvailability } from "@/native/bridge/facade";
 import { AuthType } from "@/types/serverConfig";
-import { appName } from "@/utils/appName";
-import { authQueryParams } from "./auth";
+import { buildUrl } from "./urlBuilder";
 
 export type PingServerStatus =
   | "ok"
@@ -34,74 +39,55 @@ async function pingServerDetailed(
       : { status: result.error ?? "server_error" };
   }
 
-  const query = {
-    ...authQueryParams(user, password, authType),
-    v: protocolVersion || "1.16.0",
-    c: appName,
-    f: "json",
-  };
+  const endpoint = buildUrl("ping.view", {
+    url,
+    username: user,
+    password,
+    authType,
+    protocolVersion,
+  });
 
-  const queries = new URLSearchParams(query).toString();
-
+  let response: Response;
   try {
-    const response = await fetch(`${url}/rest/ping.view?${queries}`, {
-      method: "GET",
-    });
-
-    if (!response.ok) {
-      if (response.status === 401 || response.status === 403) {
-        return { status: "auth_failed" };
-      }
-
-      return { status: "server_error" };
-    }
-
-    const data = await response.json();
-    const subsonicResponse = data["subsonic-response"] as
-      | {
-          status?: string;
-          version?: string;
-          error?: {
-            code?: number;
-          };
-        }
-      | undefined;
-
-    if (!subsonicResponse) {
-      return { status: "server_error" };
-    }
-
-    const errorCode = subsonicResponse.error?.code;
-
-    if (
-      subsonicResponse.status === "failed" &&
-      errorCode === 30 &&
-      !protocolVersion
-    ) {
-      return pingServerDetailed(
-        url,
-        user,
-        password,
-        authType,
-        subsonicResponse.version,
-      );
-    }
-
-    if (subsonicResponse.status === "ok") {
-      return {
-        status: "ok",
-        protocolVersion: protocolVersion || subsonicResponse.version,
-      };
-    }
-
-    if (errorCode === 40 || errorCode === 41) {
-      return { status: "auth_failed" };
-    }
-
-    return { status: "server_error" };
-  } catch (_) {
+    response = await fetch(endpoint, { method: "GET" });
+  } catch {
     return { status: "network_unreachable" };
   }
+  if (!response.ok) {
+    return {
+      status:
+        response.status === 401 || response.status === 403
+          ? "auth_failed"
+          : "server_error",
+    };
+  }
+
+  let subsonicResponse: ReturnType<typeof readSubsonicResponse>;
+  try {
+    subsonicResponse = readSubsonicResponse(
+      await readSubsonicPayload(response, true),
+    );
+  } catch {
+    return { status: "server_error" };
+  }
+  if (!subsonicResponse) return { status: "server_error" };
+
+  const errorCode = readSubsonicError(subsonicResponse).code;
+  const version =
+    typeof subsonicResponse.version === "string"
+      ? subsonicResponse.version
+      : undefined;
+
+  if (subsonicResponse.status === "ok") {
+    return { status: "ok", protocolVersion: protocolVersion || version };
+  }
+  if (subsonicResponse.status === "failed") {
+    if (errorCode === 30 && !protocolVersion && version) {
+      return pingServerDetailed(url, user, password, authType, version);
+    }
+    if (isSubsonicAuthError(errorCode)) return { status: "auth_failed" };
+  }
+  return { status: "server_error" };
 }
 
 export async function pingServer(

@@ -23,6 +23,10 @@ struct NowPlayingView: View {
     private var panel: PlayerPanel? { presentation.panel }
     private static let grabberHeight: CGFloat = 44
     private static let wideFooterHeight: CGFloat = 56
+    /// Leading and trailing space of the playback column's title and controls.
+    private static let playbackInset: CGFloat = 30
+    /// Leading and trailing space of the wide queue inside its panel.
+    private static let widePanelInset: CGFloat = 12
 
     var body: some View {
         WithPerceptionTracking {
@@ -162,19 +166,19 @@ struct NowPlayingView: View {
         .frame(width: size.width, height: size.height)
         .overlay(alignment: .top) { grabber }
         .overlay(alignment: .bottom) {
+            // Line the buttons up with the split columns' content: the
+            // playback column's title and controls on the left, the queue
+            // rows on the right.
             playbackControlsPresentation {
                 HStack(spacing: 8) {
+                    audioRouteButton
+                    DevicesButton()
                     Spacer(minLength: 0)
                     lyricsButton
                     queueButton
                 }
-                .overlay(alignment: .leading) {
-                    HStack(spacing: 8) {
-                        audioRouteButton
-                        DevicesButton()
-                    }
-                }
-                .padding(.horizontal, 30)
+                .padding(.leading, layout.outerMargin + Self.playbackInset)
+                .padding(.trailing, layout.outerMargin + Self.widePanelInset)
                 .frame(height: Self.wideFooterHeight)
             }
         }
@@ -259,7 +263,7 @@ struct NowPlayingView: View {
     }
 
     private func largeArtwork(at location: PlayerArtworkLocation = .cover) -> some View {
-        PlayerArtworkSlot(location: location, cornerRadius: 14, shadowRadius: 26)
+        PlayerArtworkSlot(location: location, shadowRadius: 26)
             .scaleEffect(player.isPlaying || !player.hasMedia ? 1 : 0.8)
             .animation(.spring(duration: 0.45, bounce: 0), value: player.isPlaying)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -290,7 +294,7 @@ struct NowPlayingView: View {
         Button {
             selectPanel(nil)
         } label: {
-            PlayerArtworkSlot(location: .header, cornerRadius: 8, shadowRadius: 10)
+            PlayerArtworkSlot(location: .header, shadowRadius: 10)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -328,7 +332,7 @@ struct NowPlayingView: View {
                 .padding(.vertical, 6)
             VolumeSlider()
         }
-        .padding(.horizontal, 30)
+        .padding(.horizontal, Self.playbackInset)
     }
 
     private var bottomControlsHidden: Bool {
@@ -348,7 +352,7 @@ struct NowPlayingView: View {
 
     private var playbackTitle: some View {
         titleRow(isCompact: false)
-            .padding(.horizontal, 30)
+            .padding(.horizontal, Self.playbackInset)
             .padding(.bottom, 6)
     }
 
@@ -440,7 +444,7 @@ struct NowPlayingView: View {
                 metadataEntranceDelay: panelsEnteringFromCover ? 0.16 : 0,
                 onShowCover: { selectPanel(nil) }
             ) { titleRow(isCompact: true).playerMarqueeVisible(panel == .queue) }
-            .padding(.horizontal, isCompact ? 30 : 12)
+            .padding(.horizontal, isCompact ? Self.playbackInset : Self.widePanelInset)
             .modifier(PlayerPageContent(
                 isVisible: isCompact || panel == .queue,
                 riseDistance: 0,

@@ -1,3 +1,4 @@
+import AonsokuCoreGenerated
 import Foundation
 import Perception
 
@@ -25,6 +26,13 @@ public final class LyricsStore {
     @PerceptionIgnored public var serverType: @MainActor () -> String? = { nil }
     @PerceptionIgnored public var httpClient: HTTPClient
 
+    @PerceptionIgnored var coreLyrics: (@Sendable () async throws -> LyricsClient)?
+    @PerceptionIgnored var subsonicLyricsParameters: () -> SubsonicLyricsParams? = { nil }
+    @PerceptionIgnored private var choiceWrites: [UUID: Task<Void, Never>] = [:]
+    @PerceptionIgnored private var lastChoiceWrite: Task<Void, Never>?
+    @PerceptionIgnored private var lastChoiceWriteID: UUID?
+    @PerceptionIgnored private var choiceRevision = UUID()
+
     @PerceptionIgnored private var currentSong: Song?
     @PerceptionIgnored private var currentSongKey: String?
     @PerceptionIgnored private var inFlight: [String: InFlightLoad] = [:]
@@ -36,7 +44,7 @@ public final class LyricsStore {
     @PerceptionIgnored private let now: () -> Date
     @PerceptionIgnored private let appVersion: () -> String
 
-    private static let selectionsKey = "lyrics.selections.v1"
+    nonisolated static let selectionsKey = "lyrics.selections.v1"
     private static let memoryLimit = 24
 
     public init(
@@ -91,6 +99,10 @@ public final class LyricsStore {
     public func reset() {
         for load in inFlight.values { load.task.cancel() }
         inFlight.removeAll()
+        for write in choiceWrites.values { write.cancel() }
+        choiceWrites.removeAll()
+        lastChoiceWrite = nil
+        lastChoiceWriteID = nil
         memoryCache.removeAll()
         memoryOrder.removeAll()
         currentSong = nil
@@ -111,6 +123,21 @@ public final class LyricsStore {
         await load(for: currentSong, bypassingMemory: true)
     }
 
+    /// Removes the stored lyrics for a song while keeping its selection and offset.
+    public func clearCache(for song: Song) async throws {
+        let key = Self.songKey(song)
+        let existing = inFlight.removeValue(forKey: song.id)
+        existing?.task.cancel()
+        _ = await existing?.task.value
+        let client = try await coreLyrics?()
+        try await LibraryLyricsHostAdapter(library: library, preferences: preferences)
+            .clearSongData(.init(songId: song.id, songKey: key))
+        memoryCache.removeValue(forKey: song.id)
+        memoryOrder.removeAll { $0 == song.id }
+        if currentSongKey == key, !selection.disabled { state = .idle }
+        try await client?.clearNegativeCache()
+    }
+
     /// The line to highlight at a playback position, with the offset applied.
     public func lineIndex(at position: TimeInterval) -> Int? {
         state.lyrics?.lineIndex(at: position + selection.offset)
@@ -125,6 +152,20 @@ public final class LyricsStore {
         guard lyricsSettings.customServerEnabled,
             !lyricsSettings.customServerUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         else { return [] }
+        if let coreLyrics {
+            let settings = coreSettings(lyricsSettings, lrcLibEnabled: false, serverType: nil, sources: [])
+            return try await coreLyrics().searchCustom(.init(artist: artist, settings: settings, title: title))
+                .map { candidate in
+                    let suffix = ":\(candidate.artist):\(candidate.title)"
+                    let index = candidate.id.hasSuffix(suffix) ? Int(candidate.id.dropLast(suffix.count)) : nil
+                    let serverId = index.map { $0 >= 0 } == true ? nil : candidate.id
+                    return CustomLyricsCandidate(
+                        id: candidate.id, serverId: serverId, title: candidate.title, artist: candidate.artist,
+                        isSynced: LyricsParser.isSynced(candidate.lyrics), lyrics: candidate.lyrics,
+                        romaji: candidate.romaji
+                    )
+                }
+        }
         return try await requestCustomCandidates(
             baseURL: lyricsSettings.customServerUrl,
             password: lyricsSettings.customServerPassword,
@@ -139,7 +180,7 @@ public final class LyricsStore {
 
     /// Uses `candidate` for the current song and reloads.
     public func select(_ candidate: CustomLyricsCandidate) async {
-        guard currentSongKey != nil else { return }
+        guard let key = currentSongKey else { return }
         selection = CustomLyricsSelection(
             key: candidate.id,
             serverId: candidate.serverId,
@@ -150,30 +191,32 @@ public final class LyricsStore {
             disabled: selection.disabled,
             offset: selection.offset
         )
-        persistCurrentSelection()
-        await reload()
+        await persistCurrentSelection()?.value
+        if currentSongKey == key { await reload() }
     }
 
     /// Returns the current song to automatic sources, keeping its offset.
     public func resetSelection() async {
-        guard currentSongKey != nil else { return }
+        guard let key = currentSongKey else { return }
         selection = CustomLyricsSelection(
             disabled: selection.disabled,
             offset: selection.offset
         )
-        persistCurrentSelection()
-        await reload()
+        await persistCurrentSelection()?.value
+        if currentSongKey == key { await reload() }
     }
 
     /// Hides or shows lyrics for the current song.
     public func setDisabled(_ disabled: Bool) async {
-        guard currentSongKey != nil, selection.disabled != disabled else { return }
+        guard let key = currentSongKey, selection.disabled != disabled else { return }
         selection.disabled = disabled
-        persistCurrentSelection()
+        let write = persistCurrentSelection()
         if disabled {
             inFlight[songId ?? ""]?.task.cancel()
             state = .disabled
-        } else {
+        }
+        await write?.value
+        if currentSongKey == key, !selection.disabled {
             await reload()
         }
     }
@@ -181,7 +224,7 @@ public final class LyricsStore {
     /// Seconds added to the playback position, clamped to
     /// `CustomLyricsSelection.offsetRange`.
     public func setOffset(_ offset: Double) {
-        guard currentSongKey != nil else { return }
+        guard currentSongKey != nil, offset.isFinite else { return }
         let clamped = min(
             max(offset, CustomLyricsSelection.offsetRange.lowerBound),
             CustomLyricsSelection.offsetRange.upperBound
@@ -209,7 +252,6 @@ public final class LyricsStore {
         }
 
         let key = Self.songKey(song)
-        let storedSelection = readSelections()[key]?.selection ?? CustomLyricsSelection()
         if songId == song.id, currentSongKey == key, !bypassingMemory {
             switch state {
             case .loaded, .disabled:
@@ -227,6 +269,9 @@ public final class LyricsStore {
         if songId != song.id || currentSongKey != key {
             if let previous = songId { inFlight[previous]?.task.cancel() }
         }
+        let storedSelection = coreLyrics != nil && currentSongKey == key
+            ? selection
+            : preferences.lyricsSelections[key]?.selection ?? CustomLyricsSelection()
         currentSong = song
         currentSongKey = key
         songId = song.id
@@ -254,8 +299,27 @@ public final class LyricsStore {
         let lyricsSettings = settings.settings.lyrics
         let privacy = settings.settings.privacy
         let signedInServerType = serverType()
+        let params = coreLyrics == nil ? nil : subsonicLyricsParameters()
+        let pendingWrite = lastChoiceWrite
         let task = Task { [weak self] () -> LoadResolution in
             guard let self else { return .unavailable }
+            if let coreLyrics {
+                await pendingWrite?.value
+                guard !Task.isCancelled else { return .unavailable }
+                var selection = preferences.lyricsSelections[key]?.selection ?? .init()
+                do {
+                    let client = try await coreLyrics()
+                    if bypassingMemory { try await client.clearNegativeCache() }
+                    let resolved = try await resolveWithCore(
+                        client, song: song, selection: selection, lyricsSettings: lyricsSettings,
+                        lrcLibEnabled: privacy.lrcLibEnabled, serverType: signedInServerType, subsonic: params
+                    )
+                    selection.offset = Double(resolved.offsetMs) / 1_000
+                    return .core(resolved.lyrics, selection: selection)
+                } catch {
+                    return .unavailable
+                }
+            }
             return await resolve(
                 song: song,
                 selection: storedSelection,
@@ -264,7 +328,7 @@ public final class LyricsStore {
                 serverType: signedInServerType
             )
         }
-        inFlight[song.id] = InFlightLoad(token: token, task: task)
+        inFlight[song.id] = InFlightLoad(token: token, choiceRevision: choiceRevision, task: task)
         let result = await task.value
         guard revision == loadRevision else { return }
         finish(result, song: song, key: key, token: token)
@@ -276,7 +340,7 @@ public final class LyricsStore {
         key: String,
         token: UUID
     ) {
-        guard inFlight[song.id]?.token == token else { return }
+        guard let load = inFlight[song.id], load.token == token else { return }
         inFlight.removeValue(forKey: song.id)
         guard songId == song.id, currentSongKey == key, !selection.disabled else { return }
         switch result {
@@ -289,6 +353,11 @@ public final class LyricsStore {
             state = .loaded(lyrics)
         case .unavailable:
             state = .unavailable
+        case .core(let lyrics, let persistedSelection):
+            if load.choiceRevision == choiceRevision {
+                selection = persistedSelection
+            }
+            state = selection.disabled ? .disabled : lyrics.map(LyricsLoadState.loaded) ?? .unavailable
         }
     }
 
@@ -649,37 +718,175 @@ public final class LyricsStore {
         memoryOrder.append(songId)
     }
 
-    private func readSelections() -> [String: StoredSelection] {
-        preferences.getJSON(Self.selectionsKey, as: [String: StoredSelection].self) ?? [:]
+    @discardableResult
+    private func persistCurrentSelection() -> Task<Void, Never>? {
+        guard let key = currentSongKey, let song = currentSong else { return nil }
+        memoryCache.removeValue(forKey: song.id)
+        memoryOrder.removeAll { $0 == song.id }
+        if let coreLyrics {
+            choiceRevision = UUID()
+            return enqueueChoiceWrite(coreLyrics, song: song, key: key)
+        }
+        try? preferences.updateLyricsSelections { selections in
+            selections[key] = selection.isDefault ? nil : .init(
+                selection: selection, changedAt: now().timeIntervalSince1970
+            )
+            selections.pruneLyricsSelections(limit: CustomLyricsSelection.maxRemembered)
+        }
+        return nil
     }
 
-    private func persistCurrentSelection() {
-        guard let currentSongKey else { return }
-        var selections = readSelections()
-        if selection.isDefault {
-            selections.removeValue(forKey: currentSongKey)
-        } else {
-            selections[currentSongKey] = StoredSelection(
-                selection: selection,
-                changedAt: now().timeIntervalSince1970
-            )
+    private func enqueueChoiceWrite(
+        _ provider: @escaping @Sendable () async throws -> LyricsClient, song: Song, key: String
+    ) -> Task<Void, Never> {
+        let id = UUID()
+        let previous = lastChoiceWrite
+        let selection = selection
+        let task = Task { [weak self] in
+            await previous?.value
+            guard let self else { return }
+            defer {
+                choiceWrites.removeValue(forKey: id)
+                if lastChoiceWriteID == id {
+                    lastChoiceWrite = nil
+                    lastChoiceWriteID = nil
+                }
+            }
+            do {
+                try Task.checkCancellation()
+                let client = try await provider()
+                try Task.checkCancellation()
+                let body = selection.lyrics.map { LyricsDataText(romaji: selection.romaji, value: $0) }
+                try await client.setChoice(.init(
+                    choice: selection.isDefault ? nil : .init(
+                        customBody: body, customKey: selection.key, disabled: selection.disabled,
+                        offsetMs: lyricsMilliseconds(selection.offset)
+                    ),
+                    song: Self.coreSong(song)
+                ))
+                try Task.checkCancellation()
+                // The RPC stores the choice body. Keep the native display metadata
+                // alongside it when the selection still matches that write.
+                if let selectedKey = selection.key {
+                    try preferences.updateLyricsSelections { entries in
+                        guard var stored = entries[key], stored.key == selectedKey,
+                              stored.lyrics == selection.lyrics, stored.romaji == selection.romaji
+                        else { return }
+                        stored.title = selection.title
+                        stored.artist = selection.artist
+                        stored.serverId = selection.serverId
+                        entries[key] = stored
+                    }
+                }
+            } catch {
+                if !Task.isCancelled, lastChoiceWriteID == id, currentSongKey == key {
+                    self.selection = preferences.lyricsSelections[key]?.selection ?? .init()
+                }
+            }
         }
-        while selections.count > CustomLyricsSelection.maxRemembered,
-            let oldest = selections.min(by: {
-                if $0.value.changedAt == $1.value.changedAt { return $0.key < $1.key }
-                return $0.value.changedAt < $1.value.changedAt
-            })?.key
-        {
-            selections.removeValue(forKey: oldest)
+        choiceWrites[id] = task
+        lastChoiceWriteID = id
+        lastChoiceWrite = task
+        return task
+    }
+
+    private func resolveWithCore(
+        _ client: LyricsClient, song: Song, selection: CustomLyricsSelection, lyricsSettings: LyricsSettings,
+        lrcLibEnabled: Bool, serverType: String?, subsonic: SubsonicLyricsParams?
+    ) async throws -> (lyrics: SongLyrics?, offsetMs: Int64) {
+        let query = Self.coreSong(song)
+        if selection.disabled { return (nil, lyricsMilliseconds(selection.offset)) }
+        if selection.key != nil, let raw = selection.lyrics?.trimmedNonempty {
+            let result = try await client.parse(.init(
+                rpcData: .init(structured: [], text: .init(romaji: selection.romaji, value: raw)),
+                durationMs: lyricsMilliseconds(query.durationSeconds), showTranslation: lyricsSettings.showTranslation
+            ))
+            return (Self.renderCore(result, source: .custom), lyricsMilliseconds(selection.offset))
         }
-        if selections.isEmpty {
-            preferences.remove(Self.selectionsKey)
-        } else {
-            try? preferences.setJSON(selections, for: Self.selectionsKey)
+
+        func load(sources: [LyricsSettingsInputSourcePriorityItem], params: SubsonicLyricsParams?) async throws -> LyricsLoadSuccess {
+            try await client.load(.init(
+                settings: coreSettings(lyricsSettings, lrcLibEnabled: lrcLibEnabled, serverType: serverType, sources: sources),
+                song: query, subsonic: params
+            ))
         }
-        if let currentSong {
-            memoryCache.removeValue(forKey: currentSong.id)
-            memoryOrder.removeAll { $0 == currentSong.id }
+
+        if selection.key != nil {
+            let custom = try await load(sources: [.custom], params: nil)
+            return (Self.renderCore(custom.result, source: .custom), custom.offsetMs)
+        }
+
+        // The packaged core probes structured Subsonic lyrics before text.
+        // Request text sources individually to retain attribution and the native
+        // preference for synced text when a higher-priority source returns plain text.
+        let structured = try await load(sources: [], params: subsonic)
+        if let lyrics = Self.renderCore(structured.result, source: .navidrome) {
+            return (lyrics, structured.offsetMs)
+        }
+
+        var plain: SongLyrics?
+        for source in LyricsSettings.normalizedPriority(lyricsSettings.sourcePriority) {
+            try Task.checkCancellation()
+            let rpcSource: LyricsSettingsInputSourcePriorityItem
+            switch source {
+            case .navidrome: rpcSource = .subsonic
+            case .lrclib:
+                guard lrcLibEnabled else { continue }
+                rpcSource = .lrclib
+            case .custom:
+                guard lyricsSettings.customServerEnabled,
+                      lyricsSettings.customServerUrl.trimmedNonempty != nil else { continue }
+                rpcSource = .custom
+            }
+            let loaded = try await load(sources: [rpcSource], params: subsonic)
+            guard let lyrics = Self.renderCore(loaded.result, source: source) else { continue }
+            if lyrics.isSynced || !lyricsSettings.preferSyncedLyrics {
+                return (lyrics, loaded.offsetMs)
+            }
+            if plain == nil { plain = lyrics }
+        }
+        return (plain, structured.offsetMs)
+    }
+
+    private func coreSettings(
+        _ settings: LyricsSettings, lrcLibEnabled: Bool, serverType: String?,
+        sources: [LyricsSettingsInputSourcePriorityItem]
+    ) -> LyricsSettingsInput {
+        LyricsSettingsInput(
+            customServerAuth: settings.customServerPassword.trimmedNonempty ?? "",
+            customServerUrl: settings.customServerEnabled ? settings.customServerUrl : "",
+            lrcLibEnabled: lrcLibEnabled, serverType: serverType,
+            showTranslation: settings.showTranslation, sourcePriority: sources
+        )
+    }
+
+    private static func coreSong(_ song: Song) -> LyricsSongQuery {
+        .init(
+            album: song.album, artist: song.artist, durationSeconds: Double(song.duration),
+            id: song.id, path: song.path ?? "", title: song.title
+        )
+    }
+
+    private static func renderCore(_ result: LyricsResult, source: LyricsSource) -> SongLyrics? {
+        switch result {
+        case .synced(_, let lines):
+            guard !lines.isEmpty else { return nil }
+            return SongLyrics(lines: lines.enumerated().map { index, line in
+                LyricLine(
+                    id: index, start: Double(line.startMs) / 1_000, end: Double(line.endMs) / 1_000,
+                    text: line.text, translation: line.translation.trimmedNonempty, romanization: line.roman.trimmedNonempty
+                )
+            }, isSynced: true, source: source)
+        case .plain(let lines, let translations):
+            guard !lines.isEmpty else { return nil }
+            return SongLyrics(lines: lines.enumerated().map { index, text in
+                LyricLine(
+                    id: index, text: text,
+                    translation: translations.indices.contains(index) ? translations[index].trimmedNonempty : nil
+                )
+            }, isSynced: false, source: source)
+        case .none:
+            return nil
         }
     }
 
@@ -732,6 +939,7 @@ public final class LyricsStore {
 extension LyricsStore {
     fileprivate struct InFlightLoad {
         var token: UUID
+        var choiceRevision: UUID
         var task: Task<LoadResolution, Never>
     }
 
@@ -743,6 +951,7 @@ extension LyricsStore {
     fileprivate enum LoadResolution: Sendable {
         case loaded(CachedLyricsEnvelope)
         case unavailable
+        case core(SongLyrics?, selection: CustomLyricsSelection)
     }
 
     fileprivate enum SourceOutcome: Sendable {
@@ -827,7 +1036,7 @@ extension LyricsStore {
         }
     }
 
-    fileprivate struct CachedLyricsEnvelope: Codable, Sendable {
+    struct CachedLyricsEnvelope: Codable, Sendable {
         var version = 1
         var source: LyricsSource
         var raw: String?
@@ -835,6 +1044,7 @@ extension LyricsStore {
         var structured: [SubsonicStructuredLyrics]?
         var credit: String?
         var selectionKey: String?
+        var coreTexts: [String: CoreTextCacheEntry]?
         private var synced: Bool?
 
         init(
@@ -868,6 +1078,7 @@ extension LyricsStore {
             case credit
             case selectionKey
             case synced
+            case coreTexts
         }
 
         init(from decoder: Decoder) throws {
@@ -883,6 +1094,7 @@ extension LyricsStore {
             credit = try values.decodeIfPresent(String.self, forKey: .credit)
             selectionKey = try values.decodeIfPresent(String.self, forKey: .selectionKey)
             synced = try values.decodeIfPresent(Bool.self, forKey: .synced)
+            coreTexts = try values.decodeIfPresent([String: CoreTextCacheEntry].self, forKey: .coreTexts)
         }
 
         func encode(to encoder: Encoder) throws {
@@ -898,10 +1110,17 @@ extension LyricsStore {
             try values.encodeIfPresent(credit, forKey: .credit)
             try values.encodeIfPresent(selectionKey, forKey: .selectionKey)
             try values.encodeIfPresent(synced, forKey: .synced)
+            try values.encodeIfPresent(coreTexts, forKey: .coreTexts)
         }
     }
 
-    fileprivate struct CachedStructuredLyrics: Codable, Sendable {
+    struct CoreTextCacheEntry: Codable, Sendable {
+        let songKey: String
+        let cacheKey: String
+        let text: HostLyricsGetCachedTextSuccess
+    }
+
+    struct CachedStructuredLyrics: Codable, Sendable {
         struct Line: Codable, Sendable {
             var start: Int?
             var value: String
@@ -968,7 +1187,7 @@ extension LyricsStore {
         }
     }
 
-    fileprivate struct StoredSelection: Codable {
+    struct StoredSelection: Codable {
         var key: String?
         var serverId: String?
         var title: String?

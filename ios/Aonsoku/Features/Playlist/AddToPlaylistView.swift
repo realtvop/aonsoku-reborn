@@ -144,7 +144,6 @@ private struct PlaylistChoiceRow: View {
                 ArtworkImage(
                     id: playlist.coverArt,
                     size: .small,
-                    cornerRadius: Layout.rowArtworkRadius,
                     placeholder: "music.note.list"
                 )
                 .frame(width: artworkSize, height: artworkSize)

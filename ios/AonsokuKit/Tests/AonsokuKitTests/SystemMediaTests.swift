@@ -1,3 +1,4 @@
+import struct AonsokuCoreGenerated.HostNowPlayingInfo
 import AVFoundation
 import CoreGraphics
 import ImageIO
@@ -249,6 +250,39 @@ final class SystemMediaTests: XCTestCase {
     }
 
     // MARK: Artwork
+
+    func testCoreMediaURLPublishesCachedArtworkToCoreSession() async throws {
+        let fixture = try SystemMediaFixture(self)
+        let coreSession = FakeSystemMedia()
+        let cache = ImageCacheManager(db: fixture.database.manager.dbPool, storage: fixture.storage)
+        _ = try cache.storeCoverImage(
+            coverArtId: "album:core & cover", data: try makePNGData(side: 8),
+            contentType: "image/png", coverSize: "800"
+        )
+        func publish(artworkURL: String?, position: Double) {
+            fixture.service.publishCoreNowPlaying(.init(
+                album: "Album", artist: "Artist", artworkUrl: artworkURL, canNext: true, canPause: true,
+                canPlay: true, canPrevious: true, canSeek: true, durationSec: 50, isPlaying: true,
+                playbackRate: 1, positionSec: position, songId: "core-1", title: "Core song"
+            ), on: coreSession)
+        }
+
+        let url = "aonsoku-media://getCoverArt?id=album%3Acore%20%26%20cover&size=800"
+        publish(artworkURL: url, position: 2)
+        publish(artworkURL: url, position: 12)
+        let arrived = await waitForPlayerStoreTest(timeout: .seconds(2)) {
+            coreSession.latest?.info.artwork != nil
+        }
+        XCTAssertTrue(arrived)
+        XCTAssertEqual(coreSession.latest?.info.artwork?.platformCGImage?.width, 8)
+        XCTAssertEqual(coreSession.latest?.info.elapsed, 12)
+        XCTAssertTrue(fixture.media.publications.isEmpty)
+
+        publish(artworkURL: nil, position: 14)
+        XCTAssertNil(coreSession.latest?.info.artwork)
+        fixture.service.clearCoreNowPlaying()
+        XCTAssertNil(coreSession.last?.info)
+    }
 
     func testACachedCoverIsPublishedAsAnImage() async throws {
         let fixture = try SystemMediaFixture(self)

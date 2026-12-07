@@ -112,6 +112,20 @@ final class CoordinationStoreTests: XCTestCase {
         XCTAssertEqual(remote.volume, 0.4)
         XCTAssertEqual(remote.clock.position(at: remote.clock.sampledAt + 2), 12, accuracy: 0.01)
 
+        var waitingPlayback = playback
+        waitingPlayback.isWaiting = true
+        let waitingSnapshot = fixture.snapshot(device.id, playback: waitingPlayback, isOnline: true)
+        XCTAssertEqual(waitingSnapshot.projectedProgress(now: waitingSnapshot.receivedAt + 10), 10, accuracy: 0.01)
+        fixture.store.handle(.stateChanged(CoordinationState(
+            connectionState: .connected,
+            deviceId: "local",
+            devices: [device],
+            deviceSnapshots: [device.id: waitingSnapshot],
+            controlledDeviceId: device.id
+        )))
+        await fixture.waitUntil { fixture.store.remoteNowPlaying?.clock.rate == 0 }
+        XCTAssertEqual(fixture.store.remoteNowPlaying?.clock.rate, 0)
+
         fixture.store.handle(.stateChanged(CoordinationState(
             connectionState: .connected,
             deviceId: "local",

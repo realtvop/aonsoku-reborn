@@ -1,3 +1,4 @@
+import { coordinationWebSocketUrl, normalizeCoordinationUrl } from "@aonsoku/core/coordination-shared";
 // Coordination manager — the top-level orchestration layer (design §5.2).
 // Owns the HTTP client, the coordination client (TS WebSocket on web,
 // native transport on Electron/iOS/Android — §5.2 multi-stack consistency), history
@@ -74,6 +75,7 @@ const tsTokenStore: CoordinationTokenStore = {
 export interface CoordinationManagerCallbacks {
   onConnectionStateChange: (state: ConnectionState) => void;
   onDevicesChanged: (devices: DeviceDto[]) => void;
+  onSnapshotWithdrawn?: (deviceId: string) => void;
   onDeviceSnapshot: (
     deviceId: DeviceId,
     snapshot: PlaybackSnapshot,
@@ -183,9 +185,13 @@ export class CoordinationManager {
   }
 
   async loadState(): Promise<void> {
-    // Pick the token/config store once at load time: native (Keychain/Keystore)
-    // when the plugin is available, IndexedDB/localStorage otherwise. We do
-    // NOT store in both — one store per runtime (design §6.3).
+    this.selectStorage();
+    this.config = await this.tokenStore.loadConfig();
+    this.tokens = await this.tokenStore.loadTokens();
+    this.deviceId = this.tokens?.deviceId ?? null;
+  }
+
+  private selectStorage(): void {
     if (isNativeCoordinationAvailable()) {
       const availability = getNativeCoordinationAvailability();
       if (availability.available) {
@@ -196,23 +202,20 @@ export class CoordinationManager {
       this.tokenStore = tsTokenStore;
       this.fetchImpl = fetch.bind(globalThis);
     }
-    this.config = await this.tokenStore.loadConfig();
-    this.tokens = await this.tokenStore.loadTokens();
-    if (this.config && this.tokens) {
-      const generation = this.sessionGeneration;
-      this.httpClient = new CoordinationHttpClient(
-        this.config.serverUrl,
-        this.fetchImpl,
-        async (tokens) => {
-          if (generation !== this.sessionGeneration) return;
-          this.tokens = tokens;
-          await this.tokenStore.saveTokens(tokens);
-        },
-        this.getRecoveryCredentials,
-      );
-      this.httpClient.setTokens(this.tokens);
-      this.deviceId = this.tokens.deviceId;
-    }
+  }
+
+  private createHttpClient(serverUrl: string): CoordinationHttpClient {
+    const generation = this.sessionGeneration;
+    return new CoordinationHttpClient(
+      serverUrl,
+      this.fetchImpl,
+      async (tokens) => {
+        if (generation !== this.sessionGeneration) return;
+        this.tokens = tokens;
+        await this.tokenStore.saveTokens(tokens);
+      },
+      this.getRecoveryCredentials,
+    );
   }
 
   async reconnect(): Promise<void> {
@@ -231,13 +234,21 @@ export class CoordinationManager {
       this.coordClient = null;
     }
 
+    if (!this.httpClient) {
+      this.httpClient = this.createHttpClient(this.config.serverUrl);
+      this.httpClient.setTokens(this.tokens);
+    }
     await this.openWebSocket();
     this.startOutboxProcessor();
   }
 
   async saveConfig(config: CoordinationConfig): Promise<void> {
-    this.config = config;
-    await this.tokenStore.saveConfig(config);
+    const serverUrl = normalizeCoordinationUrl(config.serverUrl);
+    if (!serverUrl) throw new Error("coordination: invalid server URL");
+    this.selectStorage();
+    const normalized = { ...config, serverUrl };
+    await this.tokenStore.saveConfig(normalized);
+    this.config = normalized;
   }
 
   async connect(
@@ -249,16 +260,7 @@ export class CoordinationManager {
     const generation = ++this.sessionGeneration;
     if (!this.config)
       throw new Error("coordination: server URL not configured");
-    this.httpClient = new CoordinationHttpClient(
-      this.config.serverUrl,
-      this.fetchImpl,
-      async (tokens) => {
-        if (generation !== this.sessionGeneration) return;
-        this.tokens = tokens;
-        await this.tokenStore.saveTokens(tokens);
-      },
-      this.getRecoveryCredentials,
-    );
+    this.httpClient = this.createHttpClient(this.config.serverUrl);
 
     // 1. Request a one-time challenge.
     const challenge = await this.httpClient.requestChallenge({
@@ -306,8 +308,9 @@ export class CoordinationManager {
   private async openWebSocket(): Promise<void> {
     if (!this.httpClient || !this.deviceId) return;
     const generation = this.sessionGeneration;
-    const wsUrl =
-      this.config!.serverUrl.replace(/^http/, "ws") + "/v1/realtime";
+    const serverUrl = this.config && normalizeCoordinationUrl(this.config.serverUrl);
+    if (!serverUrl) throw new Error("coordination: invalid server URL");
+    const wsUrl = coordinationWebSocketUrl(serverUrl);
     const cb: ConnectionCallbacks = {
       onStateChange: (s) => this.callbacks.onConnectionStateChange(s),
       onWelcome: (deviceId) => {
@@ -322,7 +325,11 @@ export class CoordinationManager {
         this.callbacks.onDevicesChanged(devices);
       },
       onSnapshotProjection: (env) => {
-        if (env.type === "snapshot_projection") {
+        if (env.type === "snapshot_withdrawn") {
+          this.deviceGenerations.delete(env.deviceId);
+          this.deviceSnapshotRevisions.delete(env.deviceId);
+          this.callbacks.onSnapshotWithdrawn?.(env.deviceId);
+        } else if (env.type === "snapshot_projection") {
           // Feed the generation cache so the stale-epoch retry path can
           // refresh without a server round-trip.
           this.deviceGenerations.set(env.deviceId, env.generation);
@@ -571,8 +578,8 @@ export class CoordinationManager {
   async forgetCurrentDevice(): Promise<void> {
     await this.disconnect();
     this.deviceId = null;
-    await this.tokenStore.clearTokens();
-    await this.outbox.clear();
+    this.selectStorage();
+    await Promise.all([this.tokenStore.clearTokens(), this.outbox.clear()]);
   }
 
   async deleteAccount(): Promise<void> {

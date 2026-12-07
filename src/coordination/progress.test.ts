@@ -41,6 +41,22 @@ describe("projectPlaybackProgress", () => {
     ).toBe(120);
   });
 
+  it("freezes waiting snapshots regardless of elapsed clock deltas", () => {
+    expect(
+      projectPlaybackProgress(
+        anchor({
+          snapshot: {
+            progressSeconds: 10,
+            durationSeconds: 120,
+            isPlaying: true,
+            isWaiting: true,
+          },
+        }),
+        99_000,
+      ),
+    ).toBe(10);
+  });
+
   it("ignores invalid and negative clock deltas", () => {
     expect(
       projectPlaybackProgress(

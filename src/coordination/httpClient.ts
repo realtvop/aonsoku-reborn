@@ -1,3 +1,4 @@
+import { normalizeCoordinationUrl } from "@aonsoku/core/coordination-shared";
 // Coordination HTTP client (design §6, §8).
 // Handles auth flow, token refresh, device management, and history sync.
 
@@ -43,19 +44,21 @@ export interface StoredDeviceTokens {
 }
 
 export class CoordinationHttpClient {
-  private baseUrl: string;
+  readonly baseUrl: string;
   private tokens: StoredDeviceTokens | null = null;
   private refreshPromise: Promise<void> | null = null;
 
   constructor(
-    readonly baseUrl: string,
+    baseUrl: string,
     private readonly fetchImpl: typeof fetch = fetch.bind(globalThis),
     private readonly onTokensUpdated?: (
       tokens: StoredDeviceTokens | null,
     ) => Promise<void> | void,
     private readonly getRecoveryCredentials?: CoordinationRecoveryProvider,
   ) {
-    this.baseUrl = baseUrl.replace(/\/$/, "");
+    const normalized = normalizeCoordinationUrl(baseUrl);
+    if (!normalized) throw new Error("coordination: invalid server URL");
+    this.baseUrl = normalized;
   }
 
   setTokens(tokens: StoredDeviceTokens | null) {

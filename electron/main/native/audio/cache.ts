@@ -1,3 +1,4 @@
+import { audioFileExtension } from "@aonsoku/core/offline-media";
 import { Buffer } from "node:buffer";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -282,32 +283,7 @@ export function getDefaultDesktopAudioCacheDirectory(): string {
 }
 
 export function fileExtensionForContentType(contentType: string): string {
-  const normalized = contentType.split(";", 1)[0]?.trim().toLowerCase() ?? "";
-
-  switch (normalized) {
-    case "audio/mpeg":
-    case "audio/mp3":
-      return "mp3";
-    case "audio/flac":
-    case "audio/x-flac":
-      return "flac";
-    case "audio/mp4":
-    case "audio/m4a":
-    case "audio/x-m4a":
-      return "m4a";
-    case "audio/aac":
-      return "aac";
-    case "audio/ogg":
-    case "application/ogg":
-      return "ogg";
-    case "audio/opus":
-      return "opus";
-    case "audio/wav":
-    case "audio/x-wav":
-      return "wav";
-    default:
-      return "audio";
-  }
+  return audioFileExtension(contentType, "desktop");
 }
 
 function validateSongId(songId: string): void {

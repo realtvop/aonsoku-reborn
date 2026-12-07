@@ -22,6 +22,7 @@ extension UIWindow {
 /// host's developer entry point.
 private struct ShakeToDebugModifier: ViewModifier {
     @State private var isPresented = false
+    let app: AppModel
 
     func body(content: Content) -> some View {
         WithPerceptionTracking {
@@ -34,7 +35,7 @@ private struct ShakeToDebugModifier: ViewModifier {
                 }
                 .sheet(isPresented: $isPresented) {
                     WithPerceptionTracking {
-                        DebugPanel()
+                        DebugPanel(app: app)
                             .ignoresSafeArea()
                     }
                 }
@@ -43,15 +44,19 @@ private struct ShakeToDebugModifier: ViewModifier {
 }
 
 private struct DebugPanel: UIViewControllerRepresentable {
+    let app: AppModel
+
     func makeUIViewController(context: Context) -> UINavigationController {
-        UINavigationController(rootViewController: DebugViewController())
+        UINavigationController(rootViewController: DebugViewController(
+            audioService: app.player.audio, player: app.player, session: app.session
+        ))
     }
 
     func updateUIViewController(_ controller: UINavigationController, context: Context) {}
 }
 
 extension View {
-    func shakeToOpenDebugPanel() -> some View {
-        modifier(ShakeToDebugModifier())
+    func shakeToOpenDebugPanel(app: AppModel) -> some View {
+        modifier(ShakeToDebugModifier(app: app))
     }
 }

@@ -17,6 +17,13 @@ public enum TailscaleReadinessError: LocalizedError, Equatable {
         case let .proxyUnavailable(reason): "The Tailscale proxy is unavailable: \(reason)"
         }
     }
+
+    var allowsAlternateAddress: Bool {
+        switch self {
+        case .connectionTimedOut, .missingSubnetRoute, .peerUnavailable, .proxyUnavailable: return true
+        default: return false
+        }
+    }
 }
 
 enum TailscaleReadinessCheck { case ready, waiting(TailscaleReadinessError) }

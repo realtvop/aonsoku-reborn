@@ -1,7 +1,13 @@
+import {
+  DEFAULT_PROTOCOL_VERSION,
+  restEndpoint,
+  subsonicQueryParams,
+} from "@aonsoku/core/subsonic-shared";
 import type { CoverArt } from "@/types/coverArtType";
 import type { AuthType } from "@/types/serverConfig";
-import { appName } from "@/utils/appName";
-import { type AuthParams, authQueryParams } from "./auth";
+import { authQueryParams } from "./auth";
+
+export type QueryType = Record<string, string | number | undefined>;
 
 export interface ServerAuthConfig {
   url: string;
@@ -15,14 +21,10 @@ export function buildQueryParams(
   config: ServerAuthConfig,
 ): Record<string, string> {
   const { username, password, authType, protocolVersion } = config;
-  const auth: AuthParams = authQueryParams(username, password, authType);
-
-  return {
-    ...auth,
-    v: protocolVersion || "1.16.0",
-    c: appName,
-    f: "json",
-  };
+  return subsonicQueryParams(
+    authQueryParams(username, password, authType),
+    protocolVersion || DEFAULT_PROTOCOL_VERSION,
+  );
 }
 
 export function buildUrl(
@@ -43,18 +45,14 @@ export function buildUrl(
   }
 
   const queries = params.toString();
-  const pathWithoutSlash = path.startsWith("/") ? path.substring(1) : path;
-  let url = `${config.url}/rest/${pathWithoutSlash}`;
-  url += path.includes("?") ? "&" : "?";
-  url += queries;
-
-  return url;
+  const separator = path.includes("?") ? "&" : "?";
+  return `${restEndpoint(config.url, path)}${separator}${queries}`;
 }
 
 export function buildCoverArtUrl(
   config: ServerAuthConfig,
   id?: string,
-  type: CoverArt = "album",
+  _type: CoverArt = "album",
   size = "300",
 ): string | undefined {
   if (!id) {

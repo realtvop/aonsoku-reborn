@@ -33,6 +33,7 @@ dependencies {
     api(libs.androidx.media3.session)
     api(libs.androidx.room.runtime)
 
+    api(project(":sdk-kotlin"))
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.jellyfin.media3.ffmpeg)
     implementation(libs.androidx.media)
@@ -46,8 +47,11 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
     testImplementation(libs.mockito.core)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.sqlite.jdbc)
     testImplementation(libs.kotlinx.coroutines.test)
 
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.okhttp.mockwebserver)
 }

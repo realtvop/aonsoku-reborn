@@ -253,6 +253,8 @@ function UnifiedQueueView({
   const currentSongRef = useRef<HTMLDivElement>(null);
   const spacerRef = useRef<HTMLDivElement>(null);
   const stopScrollRef = useRef<(() => void) | null>(null);
+  // Where the queue last rested: a scroll returns there or moves on.
+  const restOffsetRef = useRef<number | null>(null);
   const [dragOverlayBg, setDragOverlayBg] = useState<string>("");
   const playerPull = usePlayerPull();
   const playerPullRef = useRef(playerPull);
@@ -300,6 +302,7 @@ function UnifiedQueueView({
       const target = () =>
         getQueueAnchors(container, row, hasHistoryRef.current)[anchor] ??
         container.scrollTop;
+      restOffsetRef.current = target();
       if (!animated) {
         container.scrollTop = target();
         return;
@@ -389,14 +392,20 @@ function UnifiedQueueView({
     const container = scrollContainerRef.current;
     const row = currentSongRef.current;
     if (!container || !row) return;
+    const anchors = getQueueAnchors(container, row, hasHistoryRef.current);
+    const offset = container.scrollTop;
     const anchor = getSnapAnchor(
-      getQueueAnchors(container, row, hasHistoryRef.current),
-      container.scrollTop,
+      anchors,
+      offset,
+      restOffsetRef.current ?? anchors.current,
     );
-    if (!anchor) return;
+    if (!anchor) {
+      restOffsetRef.current = offset;
+      return;
+    }
     scrollToAnchor(anchor, true);
     snapHaptic?.();
-  }, [snaps, useVirtualization]);
+  }, [snaps, useVirtualization, snapHaptic]);
 
   // On iOS a pull down that starts on the current song's row while the
   // queue rests there closes the player; anywhere else it goes back

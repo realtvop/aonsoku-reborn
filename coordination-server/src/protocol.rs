@@ -435,6 +435,11 @@ pub enum Payload {
     HeartbeatAck { server_time: i64 },
     /// Complete device projection, pushed after membership or presence changes.
     DevicesChanged { devices: Vec<DeviceSummary> },
+    /// Remove the authenticated device's current playback projection.
+    WithdrawSnapshot,
+    SnapshotWithdrawn {
+        device_id: DeviceId,
+    },
     /// Full snapshot published by a device.
     Snapshot {
         #[serde(default)]
@@ -503,6 +508,20 @@ pub enum Payload {
     RelinquishAck {
         transaction_id: Uuid,
         snapshot: PlaybackSnapshot,
+    },
+    /// Client → server: retrieve the authoritative outcome after loss of a reply.
+    HandoffStatusRequest {
+        transaction_id: Uuid,
+        source_session_id: Option<SessionId>,
+        source_generation: Option<SessionGeneration>,
+    },
+    /// Server → participant: the relinquish phase has its own deadline.
+    HandoffRelinquishPending { transaction_id: Uuid, deadline: i64 },
+    /// Server → A: relinquish is durable and A no longer owns playback.
+    HandoffRelinquished {
+        transaction_id: Uuid,
+        new_generation: SessionGeneration,
+        transferred_to_device: DeviceId,
     },
     /// Server → B: handoff committed; apply snapshot and begin playback.
     HandoffCommitted {

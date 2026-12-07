@@ -23,6 +23,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
     @State private var viewportHeight: CGFloat = 0
     @State private var snapFeedback = 0
     @State private var historyTopPadding: CGFloat = 0
+    @State private var isUpcomingAnchored = false
     @State private var snapAnimation = QueueScrollSnapAnimation()
 
     private let currentID = "current-track"
@@ -64,7 +65,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                     }
                                     .hoverEffect(.highlight)
                                 }
-                                .queuePinnedHeader(isVisible: rowsAreVisible)
+                                .queuePinnedHeader(isVisible: rowsAreVisible, fadesBelow: !showsCurrentTrack)
                             }
                         }
 
@@ -123,7 +124,28 @@ struct QueuePanel<CurrentMetadata: View>: View {
                         } else {
                             // Target a native row just before the sticky header.
                             // The header itself can be pinned or offscreen.
+                            // Releasing within 44pt of it returns to the top;
+                            // further into History, the header leaves the viewport.
                             queueSpacer(height: 1)
+                                .background {
+                                    WithPerceptionTracking {
+                                        QueueHeaderTrackingReader(
+                                            isActive: isActive,
+                                            reduceMotion: reduceMotion,
+                                            restingInset: 0,
+                                            hasUpcomingAnchor: false,
+                                            hasHistory: hasHistory,
+                                            historyPadding: historyTopPadding,
+                                            snapAnimation: snapAnimation,
+                                            onHistoryPadding: { padding in historyTopPadding = padding },
+                                            onLayout: { _, _, _, anchored in
+                                                if isUpcomingAnchored != anchored { isUpcomingAnchored = anchored }
+                                            },
+                                            onSnap: { snapFeedback += 1 }
+                                        )
+                                        .allowsHitTesting(false)
+                                    }
+                                }
                                 .id(upcomingStartID)
                         }
 
@@ -177,7 +199,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                     }
                                 }
                             }
-                            .queuePinnedHeader(isVisible: rowsAreVisible)
+                            .queuePinnedHeader(isVisible: rowsAreVisible, fadesBelow: !showsCurrentTrack)
                         }
                         if hasSeparateContinueSection {
                             Section {
@@ -188,7 +210,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                     title: t("fullscreen.queueContinue"),
                                     subtitle: sourceSubtitle
                                 ) { EmptyView() }
-                                    .queuePinnedHeader(isVisible: rowsAreVisible)
+                                    .queuePinnedHeader(isVisible: rowsAreVisible, fadesBelow: !showsCurrentTrack)
                             }
                         }
                     }
@@ -219,7 +241,9 @@ struct QueuePanel<CurrentMetadata: View>: View {
                     .onAppear { registerPreparation(proxy) }
                     .appOnChange(of: currentHeaderHeight) { registerPreparation(proxy) }
                     .appOnChange(of: historyTopPadding) {
-                        if presentation.isQueueHeaderPinned { presentation.prepareQueueForPresentation?() }
+                        // Leading space changes above the resting row; keep it in place.
+                        let isAnchored = showsCurrentTrack ? presentation.isQueueHeaderPinned : isUpcomingAnchored
+                        if isAnchored { presentation.prepareQueueForPresentation?() }
                     }
                     .onDisappear {
                         snapAnimation.cancel()
@@ -290,11 +314,13 @@ struct QueuePanel<CurrentMetadata: View>: View {
         let target = showsCurrentTrack ? currentID : upcomingStartID
         let showsCurrentTrack = showsCurrentTrack
         let headerHeight = currentHeaderHeight
+        let snapAnimation = snapAnimation
         presentation.prepareQueueForPresentation = { [weak presentation] in
             var transaction = Transaction()
             transaction.disablesAnimations = true
             withTransaction(transaction) {
                 proxy.scrollTo(target, anchor: .top)
+                snapAnimation.rest = .current
                 guard showsCurrentTrack, let presentation,
                       let viewport = presentation.queueViewportFrame else { return }
                 // scrollTo lays out on the next pass. Supply its destination
@@ -326,15 +352,19 @@ private extension View {
             .modifier(PlayerPageContent(isVisible: isVisible))
     }
 
-    func queuePinnedHeader(isVisible: Bool) -> some View {
+    /// The wide queue always has a header pinned at its top, so instead of an
+    /// edge fade there, rows fade in over the bottom of its fill as they leave it.
+    func queuePinnedHeader(isVisible: Bool, fadesBelow: Bool = false) -> some View {
         textCase(nil)
-            .padding(.vertical, 10)
+            .padding(.top, 10)
+            .padding(.bottom, fadesBelow ? 18 : 10)
             .foregroundStyle(.white)
+            // The fill stays inside the header's bounds: headers draw above
+            // cells, so any overhang covers the neighbouring rows' artwork.
             .background {
                 WithPerceptionTracking {
                     NowPlayingBackground()
-                        .padding(.horizontal, 0)
-                        .padding(.vertical, -10)
+                        .mask(EdgeFade(top: 0, bottom: fadesBelow ? 18 : 0))
                 }
             }
             .listRowBackground(Color.clear)
@@ -361,7 +391,7 @@ private struct QueueSongRow: View {
         WithPerceptionTracking {
             Button(action: play) {
                 HStack(spacing: 12) {
-                    SongArtwork(song: song, cornerRadius: 5)
+                    SongArtwork(song: song)
                         .frame(width: 44, height: 44)
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 4) {

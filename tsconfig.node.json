@@ -2,9 +2,11 @@
   "extends": "@electron-toolkit/tsconfig/tsconfig.node.json",
   "compilerOptions": {
     "composite": true,
+    "tsBuildInfoFile": "./.build/tsconfig.node.tsbuildinfo",
     "skipLibCheck": true,
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "rewriteRelativeImportExtensions": true,
     "allowSyntheticDefaultImports": true,
     "types": [""],
     "typeRoots": [
@@ -18,7 +20,13 @@
     "electron.vite.config.*",
     "electron/env.d.ts",
     "electron/main/**/*",
-    "electron/preload/**/*"
+    "electron/preload/**/*",
+    "src/coordination/native-full-state-snapshot.ts",
+    "src/coordination/types.ts",
+    "src/lib/library-owner.ts"
   ],
-  "exclude": ["src/**/*"]
+  "exclude": [
+    // Legacy, unreferenced updater. The main entry uses update-electron-app.
+    "electron/main/core/updater.ts"
+  ]
 }

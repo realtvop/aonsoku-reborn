@@ -31,11 +31,11 @@ struct AlbumZoomSlot {
     var isDestination = false
 
     func host<Content: View>(
-        coverID: String?, cornerRadius: CGFloat, @ViewBuilder content: () -> Content
+        coverID: String?, @ViewBuilder content: () -> Content
     ) -> some View {
         let configuration = UIHostingConfiguration(content: content).margins(.all, 0)
         return DetailZoomAnchor(
-            role: isDestination ? .destination : .source, key: key, cornerRadius: cornerRadius,
+            role: isDestination ? .destination : .source, key: key,
             setArtworkHidden: nil, artwork: AlbumZoomArtwork(coverID: coverID, configuration: configuration)
         )
     }
@@ -46,23 +46,23 @@ extension View {
     /// this artwork with its own cover lined up on it, as the mini player
     /// grows into Now Playing. Earlier systems than iOS 18 push as before.
     @ViewBuilder
-    func detailZoomSource(_ key: DetailZoomKey, cornerRadius: CGFloat) -> some View {
+    func detailZoomSource(_ key: DetailZoomKey) -> some View {
         if DetailZoom.isSupported, case .album = key {
             environment(\.albumZoomSlot, AlbumZoomSlot(key: key))
         } else {
-            modifier(DetailZoomSourceModifier(key: key, cornerRadius: cornerRadius))
+            modifier(DetailZoomSourceModifier(key: key))
         }
     }
 
     /// Marks the cover that the zoom into `key`'s page lands on.
     @ViewBuilder
-    func detailZoomDestination(_ key: DetailZoomKey, cornerRadius: CGFloat) -> some View {
+    func detailZoomDestination(_ key: DetailZoomKey) -> some View {
         if DetailZoom.isSupported, case .album = key {
             environment(\.albumZoomSlot, AlbumZoomSlot(key: key, isDestination: true))
         } else {
             background {
                 if DetailZoom.isSupported {
-                    DetailZoomAnchor(role: .destination, key: key, cornerRadius: cornerRadius, setArtworkHidden: nil)
+                    DetailZoomAnchor(role: .destination, key: key, setArtworkHidden: nil)
                 }
             }
         }
@@ -71,7 +71,6 @@ extension View {
 
 private struct DetailZoomSourceModifier: ViewModifier {
     let key: DetailZoomKey
-    let cornerRadius: CGFloat
     /// Hidden while the page zooms back into this artwork, so the artwork
     /// does not show twice while the page is dragged away from it.
     @State private var isArtworkHidden = false
@@ -81,7 +80,7 @@ private struct DetailZoomSourceModifier: ViewModifier {
             .opacity(isArtworkHidden ? 0 : 1)
             .background {
                 if DetailZoom.isSupported {
-                    DetailZoomAnchor(role: .source, key: key, cornerRadius: cornerRadius, setArtworkHidden: { hidden in
+                    DetailZoomAnchor(role: .source, key: key, setArtworkHidden: { hidden in
                         var transaction = Transaction()
                         transaction.disablesAnimations = true
                         withTransaction(transaction) { isArtworkHidden = hidden }
@@ -133,6 +132,12 @@ private final class DetailZoomAnchorView: UIView {
         isUserInteractionEnabled = false
         accessibilityElementsHidden = true
         layer.cornerCurve = .continuous
+    }
+
+    /// Rounded as the cover it stands for, by the size it is laid out at.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.cornerRadius = Layout.artworkRadius(side: min(bounds.width, bounds.height))
     }
 
     override func didMoveToWindow() {
@@ -191,7 +196,6 @@ private final class DetailZoomAnchorView: UIView {
 private struct DetailZoomAnchor: UIViewRepresentable {
     let role: DetailZoomAnchorView.Role
     let key: DetailZoomKey
-    let cornerRadius: CGFloat
     let setArtworkHidden: ((Bool) -> Void)?
     var artwork: AlbumZoomArtwork? = nil
 
@@ -204,7 +208,6 @@ private struct DetailZoomAnchor: UIViewRepresentable {
     }
 
     func updateUIView(_ view: DetailZoomAnchorView, context: Context) {
-        view.layer.cornerRadius = cornerRadius
         view.setArtworkHidden = setArtworkHidden
         view.updateArtwork(artwork, key: key, role: role)
     }

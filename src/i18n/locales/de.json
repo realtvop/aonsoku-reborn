@@ -780,6 +780,7 @@
       },
       "group": "Server",
       "locked": "Server-URL-Einstellungen sind durch diese Bereitstellung gesperrt.",
+      "keepLocalData": "Beim Ändern der Adresse desselben Servers die lokale Mediathek und die Downloads behalten",
       "primaryUrl": {
         "info": "The server URL Aonsoku tries first when the app starts.",
         "label": "Primary URL",
@@ -896,6 +897,8 @@
         "enabled": "Intelligente Downloads aktivieren",
         "group": "Intelligente Downloads",
         "rule": {
+          "favoriteAlbums": "Titel aus Lieblingsalben",
+          "favoriteArtists": "Titel von Lieblingsinterpreten",
           "favoritePlaylists": "Favorite playlists",
           "favoriteSongs": "Favorite songs"
         }

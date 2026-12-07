@@ -57,7 +57,7 @@ struct SongInfoView: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            SongArtwork(song: song, size: .medium, cornerRadius: 8)
+            SongArtwork(song: song, size: .medium)
                 .frame(width: 64, height: 64)
             VStack(alignment: .leading, spacing: 2) {
                 Text(song.title)

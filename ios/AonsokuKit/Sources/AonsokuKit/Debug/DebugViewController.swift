@@ -33,8 +33,8 @@ public final class DebugViewController: UIViewController {
     private var isSelectingLogs = false
     private var selectedLogIndices: Set<Int> = []
 
-    public init(audioService: AudioService = AppServices.shared.audio) {
-        self.dataProvider = DebugDataProvider(audioService: audioService)
+    public init(audioService: AudioService = AppServices.shared.audio, player: PlayerStore? = nil, session: SessionStore? = nil) {
+        self.dataProvider = DebugDataProvider(audioService: audioService, player: player, session: session)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -441,7 +441,7 @@ extension DebugViewController: UITableViewDataSource, UITableViewDelegate {
         case .info:
             switch section {
             case 0: return 3
-            case 1: return connectionSnapshot != nil ? 4 : 1
+            case 1: return connectionSnapshot.map { $0.hasFallbackUrl ? 5 : 4 } ?? 1
             case 2: return 4
             default: return 0
             }
@@ -588,7 +588,7 @@ extension DebugViewController: UITableViewDataSource, UITableViewDelegate {
             let keepUp = snap?.likelyToKeepUp == true
             let status = empty ? "EMPTY" : (keepUp ? "OK" : "LOW")
             let color: UIColor = empty ? .systemRed : (keepUp ? .systemGreen : .systemOrange)
-            return kvCell(tableView, key: "Status", value: status, color: color)
+            return kvCell(tableView, key: "Status", value: "\(snap?.status ?? "idle") · \(status)", color: color)
         case 1:
             return kvCell(tableView, key: "Buffered", value: formatTime(snap?.bufferedTime ?? 0))
         case 2:
@@ -608,7 +608,8 @@ extension DebugViewController: UITableViewDataSource, UITableViewDelegate {
         case 0: return kvCell(tableView, key: "Server", value: snap.serverUrl)
         case 1: return kvCell(tableView, key: "User", value: snap.username)
         case 2: return kvCell(tableView, key: "Auth", value: "\(snap.authType) · \(snap.protocolVersion)")
-        case 3: return kvCell(tableView, key: "Type", value: "\(snap.serverType)\(snap.hasFallbackUrl ? " +fallback" : "")")
+        case 3: return kvCell(tableView, key: "Type", value: snap.serverType)
+        case 4: return kvCell(tableView, key: "Fallback URL", value: snap.fallbackUrl ?? "")
         default: return kvCell(tableView, key: "", value: "")
         }
     }

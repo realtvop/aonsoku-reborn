@@ -1,7 +1,10 @@
 package github.realtvop.aonsoku.ui.player
 
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -49,6 +52,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,8 +100,29 @@ private val QueueBottomPadding = 16.dp
 private val RowInset = PlayerRowInset
 private val RowContentInset = PlayerRowContentInset
 
-/** Peeking at up to this many history rows springs back to the current song. */
-private const val HISTORY_PEEK_ROWS = 3
+/**
+ * How far a scroll between History and the current song may settle from where
+ * it started and still go back there; further, it carries on to the other place.
+ */
+private val QueueSnapDistance = 44.dp
+private const val QUEUE_SNAP_MS = 380
+private val QueueSnapEasing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
+
+/**
+ * Where a queue that settled with the current song [position] pixels below the
+ * top of a [viewport] moves to, having started at [rest], as on iOS: the
+ * current song at the top (0) or just below the list ([viewport]), so it is
+ * never left half visible. Older history and the upcoming songs scroll freely.
+ */
+internal fun queueSnapTarget(position: Float, rest: Float, viewport: Float, snap: Float): Float? {
+    if (position <= 0f || position >= viewport) return null
+    val target = when {
+        rest >= viewport - 0.75f -> if (viewport - position <= snap) viewport else 0f
+        rest <= 0.75f -> if (position <= snap) 0f else viewport
+        else -> if (position <= viewport - position) 0f else viewport
+    }
+    return target.takeIf { abs(it - position) > 0.75f }
+}
 
 /** How long a dropped order is shown while the engine has not confirmed it. */
 private const val DROP_CONFIRMATION_MS = 1_500L
@@ -199,8 +224,9 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
     val userShown = userOrder ?: userEntries
     val contextShown = contextOrder ?: contextEntries
 
-    // Index of the current song: the history and its header come first.
-    val currentIndex = if (history.isEmpty()) 0 else history.size + 1
+    // Index of the current song: the leading space, the history and its
+    // header come first.
+    val currentIndex = if (history.isEmpty()) 0 else history.size + 2
     val latestCurrentIndex by rememberUpdatedState(currentIndex)
     // Not saved: the queue always opens at the current song.
     val listState = remember { LazyListState() }
@@ -209,6 +235,8 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
     // near the old position. A history that loads, or is cleared, moves the
     // rows further than that, so the position is carried over here.
     val anchor = remember { intArrayOf(currentIndex) }
+    // How far the current song sat below the top where the list last rested.
+    val rest = remember { floatArrayOf(0f) }
     SideEffect {
         val previous = anchor[0]
         if (previous == currentIndex) return@SideEffect
@@ -220,6 +248,7 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
             listState.requestScrollToItem(first + shift, listState.firstVisibleItemScrollOffset)
         } else {
             listState.requestScrollToItem(currentIndex)
+            rest[0] = 0f
         }
     }
 
@@ -275,23 +304,34 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
         },
     )
 
-    // Peeking at the newest history rows springs back; scrolling further, or
-    // to the very top, stays there.
-    LaunchedEffect(listState) {
+    // A scroll that settles between History and the current song goes back to
+    // where it rested when it moved no more than 44dp, and otherwise on to the
+    // other resting place, as on iOS and the web.
+    val snapDistance = with(LocalDensity.current) { QueueSnapDistance.toPx() }
+    LaunchedEffect(listState, snapDistance) {
         snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
-            if (scrolling || reorder.draggingKey != null) return@collect
-            val target = latestCurrentIndex
-            val first = listState.firstVisibleItemIndex
-            if (target == 0 || first >= target) return@collect
-            if (first == 0 && listState.firstVisibleItemScrollOffset == 0) return@collect
-            if (target - maxOf(first, 1) in 1..HISTORY_PEEK_ROWS) {
-                if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                try {
-                    listState.animateScrollToItem(target)
-                } catch (interrupted: CancellationException) {
-                    // A touch took over the scroll; only stop when this effect ended.
-                    currentCoroutineContext().ensureActive()
-                }
+            if (scrolling) return@collect
+            val index = latestCurrentIndex
+            val info = listState.layoutInfo
+            val position = info.visibleItemsInfo.firstOrNull { it.index == index }?.offset?.toFloat()
+                ?: if (listState.firstVisibleItemIndex < index) Float.POSITIVE_INFINITY else Float.NEGATIVE_INFINITY
+            val viewport = info.viewportSize.height.toFloat()
+            val target = if (reorder.draggingKey != null || viewport <= 0f) {
+                null
+            } else {
+                queueSnapTarget(position, rest[0], viewport, snapDistance)
+            }
+            if (target == null) {
+                rest[0] = position
+                return@collect
+            }
+            rest[0] = target
+            if (hapticsEnabled) haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
+            try {
+                listState.animateScrollBy(position - target, tween(QUEUE_SNAP_MS, easing = QueueSnapEasing))
+            } catch (interrupted: CancellationException) {
+                // A touch took over the scroll; only stop when this effect ended.
+                currentCoroutineContext().ensureActive()
             }
         }
     }
@@ -320,6 +360,9 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
         if (repeating) below += IndicatorHeight
         if (state.shuffle) below += IndicatorHeight
         val tail = (maxHeight - below).coerceAtLeast(0.dp)
+        // Above a short history, enough space for the current song to rest
+        // just below the list while History is shown.
+        val lead = (maxHeight - SectionHeaderHeight - QueueRowHeight * history.size).coerceAtLeast(0.dp)
 
         LazyColumn(
             state = listState,
@@ -327,6 +370,7 @@ fun QueueView(state: PlayerState, onShowPlaying: () -> Unit, modifier: Modifier 
             contentPadding = PaddingValues(bottom = QueueBottomPadding),
         ) {
             if (history.isNotEmpty()) {
+                item(key = "lead", contentType = "lead") { Spacer(Modifier.height(lead)) }
                 item(key = "history-header", contentType = "header") {
                     QueueSectionHeader(
                         title = t("fullscreen.queueHistory"),

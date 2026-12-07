@@ -82,6 +82,12 @@ class PlaybackRecoveryController {
 
         if state == .idle {
             beginRecovery(at: currentTime, generation: generation, sourceKind: sourceKind)
+        } else if requiresReload, case .level1 = state {
+            // What asks for a reload (a failed item, a cached copy that has
+            // just completed) is nothing another seek can repair, so the
+            // reload replaces the seeks still waiting or under way rather
+            // than waiting for them to run out.
+            cancelAttemptTimeout()
         } else if recoveryTimer != nil || attemptTimeoutTimer != nil {
             return
         }

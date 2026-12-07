@@ -46,7 +46,7 @@ class LibraryActions(
 
     /** Plays everything by an artist ("artist radio" in the web app). */
     fun playArtist(id: String, name: String, shuffle: Boolean = false) =
-        withSongs({ library.artistSongs(id) }) {
+        withSongs({ library.artistSongs(id).songs }) {
             player.playSongs(
                 songs = it,
                 index = if (shuffle) null else 0,
@@ -56,7 +56,7 @@ class LibraryActions(
         }
 
     fun queueArtist(artist: Artist, next: Boolean) =
-        withSongs({ library.artistSongs(artist.id) }) { enqueue(it, next) }
+        withSongs({ library.artistSongs(artist.id).songs }) { enqueue(it, next) }
 
     fun playPlaylist(playlist: Playlist, shuffle: Boolean = false) =
         withSongs({ playlistSongs(playlist) }) {
@@ -77,7 +77,7 @@ class LibraryActions(
     }
 
     private suspend fun albumSongs(album: Album): List<Song> =
-        album.song?.takeIf { it.isNotEmpty() } ?: library.albumSongs(album.id)
+        album.song?.takeIf { it.isNotEmpty() } ?: library.albumSongs(album.id).songs
 
     private suspend fun playlistSongs(playlist: Playlist): List<Song> =
         if (playlist.isFavorites) library.playlistSongs(playlist.id)

@@ -61,6 +61,16 @@ enum PlatformAudio {
         SystemAudioSession()
     }
 
+    /// Whether the player's volume slider moves the system volume (iOS) rather
+    /// than a volume the app owns (macOS).
+    static var controlsSystemVolume: Bool {
+        #if canImport(UIKit)
+        true
+        #else
+        false
+        #endif
+    }
+
     static func makeVolumeControl() -> OutputVolumeControlling {
         #if canImport(UIKit)
         SystemVolumeControl()

@@ -4,6 +4,7 @@
     "types": ["node"]
   },
   "include": [
+    "electron/env.d.ts",
     "electron/renderer/native-debug/**/*",
     "electron/preload/native-debug.ts",
     "electron/main/native/debug/types.ts",

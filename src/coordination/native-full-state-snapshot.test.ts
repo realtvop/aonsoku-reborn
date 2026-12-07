@@ -59,6 +59,40 @@ describe("buildPlaybackSnapshotFromNativeFullState", () => {
     });
   });
 
+  it("carries isWaiting only while playing", () => {
+    const base: NativeFullState = {
+      contextQueue: {
+        songs: [queueSong("song-1", 88)],
+        currentIndex: 0,
+        sourceId: null,
+        sourceName: null,
+      },
+      userQueue: [],
+      originalContextSongs: [],
+      originalUserSongs: [],
+      shuffleHistory: [],
+      shuffleStartHistory: [],
+      playedUserQueueHistory: [],
+      isInUserQueue: false,
+      isShuffleActive: false,
+      loopState: "off",
+      isPlaying: true,
+      isWaiting: true,
+      currentTime: 12,
+      duration: 88,
+      currentSongId: "song-1",
+      isRestored: false,
+    };
+
+    expect(
+      buildPlaybackSnapshotFromNativeFullState("session-1", base, { volume: null, sampledAt: 123 }),
+    ).toMatchObject({ isPlaying: true, isWaiting: true });
+
+    expect(
+      buildPlaybackSnapshotFromNativeFullState("session-1", { ...base, isPlaying: false }, { volume: null, sampledAt: 123 }),
+    ).toMatchObject({ isPlaying: false, isWaiting: false });
+  });
+
   it("falls back to current queue song duration and rejects empty state", () => {
     const state: NativeFullState = {
       contextQueue: {

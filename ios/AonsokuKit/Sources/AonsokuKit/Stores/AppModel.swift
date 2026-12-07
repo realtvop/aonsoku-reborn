@@ -1,3 +1,5 @@
+import AonsokuCoreGenerated
+import CryptoKit
 import Foundation
 import Perception
 
@@ -45,6 +47,7 @@ public final class AppModel {
     @PerceptionIgnored private let powerEvents: any SystemPowerEventSource
     @PerceptionIgnored private let reconnectsOnNetworkPathChange: Bool
     @PerceptionIgnored private var powerObservation: ObservationToken?
+    @PerceptionIgnored private var accountTransition: Task<Void, Error>?
     @PerceptionIgnored private var activation: Task<Void, Never>?
     @PerceptionIgnored private var smartDownloadsReady = false
     @PerceptionIgnored private var smartDownloadsTask: Task<Void, Never>?
@@ -99,18 +102,6 @@ public final class AppModel {
         self.favoritesTitleBox = favoritesTitleBox
         settings = SettingsStore(preferences: services.preferences)
         self.api = api
-        repository = LibraryRepository(
-            api: api,
-            library: services.library,
-            connectivity: network.connectivity,
-            serverType: { [authentication = services.authentication] in
-                authentication.getCredentials()?.serverType
-            },
-            favoritesPlaylistName: { [favoritesTitleBox] in
-                favoritesTitleBox.value
-            }
-        )
-        artwork = ArtworkProvider(library: services.library)
         if let sessionAuthenticationClient {
             session = SessionStore(
                 authentication: services.authentication,
@@ -125,12 +116,33 @@ public final class AppModel {
                 api: api
             )
         }
+        session.coreServices = services.usesCore ? services : nil
+        let coreLibrary = session.afterCoreStartup(services.coreLibrary)
+        let coreSubsonic = session.afterCoreStartup(services.coreSubsonic)
+        repository = LibraryRepository(
+            api: api,
+            library: services.library,
+            connectivity: network.connectivity,
+            serverType: { [authentication = services.authentication] in
+                authentication.getCredentials()?.serverType
+            },
+            favoritesPlaylistName: { [favoritesTitleBox] in
+                favoritesTitleBox.value
+            },
+            coreLibrary: coreLibrary,
+            coreSubsonic: coreSubsonic,
+            coreSyncDate: services.coreLibrarySyncDate
+        )
+        artwork = ArtworkProvider(library: services.library)
         sync = LibrarySyncStore(
             library: services.library,
             settings: settings,
-            connectivity: network.connectivity
+            connectivity: network.connectivity,
+            coreSync: services.coreSync,
+            coreSyncDate: services.coreLibrarySyncDate,
+            coverArtRepository: services.usesCore ? repository : nil
         )
-        home = HomeStore(repository: repository, preferences: services.preferences)
+        home = HomeStore(repository: repository, preferences: services.preferences, coreLibrary: coreLibrary)
         pinned = PinnedHomeStore(preferences: services.preferences, repository: repository)
         favorites = FavoritesStore(api: api, library: services.library)
         playlists = PlaylistsStore(repository: repository, api: api)
@@ -161,6 +173,21 @@ public final class AppModel {
             downloads: downloads
         )
 
+        player.corePlayback = session.afterCoreStartup(services.corePlayback)
+        player.coreQueue = session.afterCoreStartup(services.coreQueue)
+        if services.usesCore { player.displayPreferences = services.preferences }
+        if services.usesCore, services.audio.usesCorePlayback { services.audio.corePlayerStore = player }
+        let coreOffline = session.afterCoreStartup(services.coreOffline)
+        downloads.coreOffline = coreOffline
+        if services.usesCore {
+            services.audio.carPlayLibrary.useCore(repository: repository, offline: coreOffline, syncDate: services.coreLibrarySyncDate)
+        }
+        coordination.coreCoordination = session.afterCoreStartup(services.coreCoordination)
+        coordination.corePlayback = session.afterCoreStartup(services.corePlayback)
+        coordination.coreSession = session.afterCoreStartup(services.coreSession)
+        coordination.player = player
+        coordination.preferences = services.usesCore ? services.preferences : nil
+        favorites.repository = services.usesCore ? repository : nil
         favorites.toasts = toasts
         downloads.favorites = favorites
         downloads.toasts = toasts
@@ -173,6 +200,10 @@ public final class AppModel {
         player.favorites = favorites
         player.remote = coordination
         lyrics.serverType = { [weak session] in session?.account?.serverType }
+        lyrics.coreLyrics = services.coreLyrics
+        lyrics.subsonicLyricsParameters = { [weak session, authentication = services.authentication] in
+            authentication.lyricsParameters(activeURL: session?.account?.activeUrl)
+        }
         settings.onChange { [weak self] old, new in
             self?.settingsChanged(from: old, to: new)
         }
@@ -207,6 +238,10 @@ public final class AppModel {
         observeConnectionChanges()
         session.restore()
         isStarted = true
+        if services.usesCore {
+            restoreCoreAccount()
+            return
+        }
         guard let account = session.account else {
             services.preferences.remove(Self.pendingAccountSwitchStorageKey)
             if !hasAccountData { desktopMigration.look() }
@@ -231,8 +266,16 @@ public final class AppModel {
         username: String,
         password: String
     ) async throws {
-        if isActive || isAwaitingAccountDecision {
+        if services.usesCore, !isStarted { start() }
+        _ = await accountTransition?.result
+        try Task.checkCancellation()
+        if session.isSignedIn {
             signOut()
+        }
+        if services.usesCore {
+            // This also drains a preceding sign-out before a new scope can open.
+            try await session.prepareCoreSignIn(username: username,
+                hasUnownedLibrary: libraryOwner() == nil && services.library.availability().available)
         }
         try await session.signIn(
             serverUrl: serverUrl,
@@ -242,7 +285,11 @@ public final class AppModel {
         )
         guard let account = session.account else { return }
         do {
-            try admit(account, explicitLogin: true)
+            if services.usesCore {
+                try admitCoreState(session.coreState)
+            } else {
+                try admit(account, explicitLogin: true)
+            }
         } catch {
             session.signOut()
             throw error
@@ -279,7 +326,15 @@ public final class AppModel {
             let queue = data.playback.flatMap { state in
                 services.audio.adoptPlaybackState(state) ? state : nil
             }
-            try admit(account, explicitLogin: true)
+            if services.usesCore {
+                restoreHome(for: account)
+                pinned.load()
+                history.load()
+                performAccountTransition(reportError: true) { try await $0.session.restoreDesktopCore() }
+                session.coreStartup = accountTransition
+            } else {
+                try admit(account, explicitLogin: true)
+            }
             return DesktopMigrationSummary(
                 username: account.username,
                 serverUrl: account.primaryUrl,
@@ -299,9 +354,14 @@ public final class AppModel {
     /// the erase fails the request stays pending and the error is rethrown,
     /// so it can be shown and retried. Does nothing without a request.
     public func confirmAccountSwitch() throws {
-        guard let request = pendingAccountSwitch,
-              let account = account(for: request) else { return }
+        guard let request = pendingAccountSwitch else { return }
+        guard accountTransition == nil else { throw AccountSwitchError.decisionPending }
+        guard let account = account(for: request) else { return }
         try eraseAccountData()
+        if services.usesCore {
+            performAccountTransition { try await $0.session.resolveCoreSwitch(.erase) }
+            return
+        }
         try recordLibraryOwner(LibraryAccountIdentity(account: account))
         clearPendingAccountSwitch()
         resetAccountStores()
@@ -319,7 +379,12 @@ public final class AppModel {
         if case .differentAccount = request.reason {
             throw AccountSwitchError.libraryBelongsToAnotherAccount
         }
+        guard accountTransition == nil else { throw AccountSwitchError.decisionPending }
         guard let account = account(for: request) else { return }
+        if services.usesCore {
+            performAccountTransition { try await $0.session.resolveCoreSwitch(.keep) }
+            return
+        }
         try recordLibraryOwner(LibraryAccountIdentity(account: account))
         clearPendingAccountSwitch()
         resetAccountStores()
@@ -337,6 +402,8 @@ public final class AppModel {
     /// as sign-in. Matching credentials alone do not establish server identity.
     /// The library stays untouched until the user keeps or erases it.
     public func updateServerUrls(primaryUrl: String, fallbackUrl: String?) async throws {
+        _ = await accountTransition?.result
+        try Task.checkCancellation()
         guard !isAwaitingAccountDecision else {
             throw AccountSwitchError.decisionPending
         }
@@ -353,16 +420,29 @@ public final class AppModel {
         }
         deactivateAccountStores()
         services.coordination.resetRegistration()
-        try admit(account, explicitLogin: true)
+        if services.usesCore {
+            try admitCoreState(session.coreState)
+        } else {
+            try admit(account, explicitLogin: true)
+        }
     }
 
     /// Stops playback and coordination and removes the credentials. The
     /// library and downloads stay on the device, as on the web. Also drops a
     /// pending account switch.
     public func signOut() {
+        let clearPlayback = session.isSignedIn && !isAwaitingAccountDecision
+        accountTransition?.cancel()
+        accountTransition = nil
+        session.coreStartup = nil
         clearPendingAccountSwitch()
         deactivateAccountStores()
-        session.signOut()
+        session.signOut(clearPlayback: clearPlayback)
+    }
+
+    public func waitForAccountTransition() async throws {
+        try await accountTransition?.value
+        try await session.finishCoreSignOut()
     }
 
     private func deactivateAccountStores() {
@@ -374,11 +454,16 @@ public final class AppModel {
         smartDownloadsGeneration &+= 1
         smartDownloadsNeedFavoritesReload = false
         smartDownloadsReady = false
-        player.clearAll()
+        resetAccountPlayer()
         downloads.stop()
         sync.stop()
         coordination.stop()
         resetAccountStores()
+    }
+
+    private func resetAccountPlayer() {
+        if services.usesCore { player.stopCoreObservation() }
+        player.clearAll()
     }
 
     /// Listens for the machine sleeping and waking and, where the platform
@@ -437,8 +522,8 @@ public final class AppModel {
         smartDownloadsReady = false
         services.library.initialize(startAutomaticSync: false)
         if let account = session.account {
-            let key = "\(account.primaryUrl.utf8.count):\(account.primaryUrl)\(account.username)"
-            home.restoreCached(accountKey: key)
+            restoreHome(for: account)
+            if services.usesCore { player.scopeDisplay(to: Self.playbackDisplayAccountKey(for: account)) }
         }
         pinned.load()
         history.load()
@@ -464,6 +549,125 @@ public final class AppModel {
             smartDownloadsReady = true
             scheduleSmartDownloads(refreshFavorites: false)
             await session.refreshUser()
+        }
+    }
+
+    private static func accountKey(for account: ServerAccount) -> String {
+        "\(account.primaryUrl.utf8.count):\(account.primaryUrl)\(account.username)"
+    }
+
+    static func playbackDisplayAccountKey(for account: ServerAccount) -> String {
+        SHA256.hash(data: Data(accountKey(for: account).utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func restoreHome(for account: ServerAccount) {
+        let key = Self.accountKey(for: account)
+        if !home.isScoped(to: key) { home.restoreCached(accountKey: key) }
+    }
+
+    private func restoreCoreAccount() {
+        let owner = libraryOwner()
+        if services.audio.usesCorePlayback, let owner, let account = session.account,
+           owner.isSameAccount(as: .init(account: account)) {
+            coordination.importLegacyConfig = { [services] account in
+                guard account == owner.coreAccount else { return nil }
+                return try await services.importLegacyCoordination(for: account)
+            }
+        }
+        let pending = session.account.flatMap {
+            restoredPendingRequest(for: .init(account: $0), owner: owner)
+        }
+        if let account = session.account, !session.hasPendingCoreSignOut {
+            if let pending {
+                pendingAccountSwitch = pending
+            } else {
+                let next = LibraryAccountIdentity(account: account)
+                switch Self.accountSwitchDecision(
+                    previous: owner, next: next, hasLibraryData: false, explicitLogin: false
+                ) {
+                case .adopt:
+                    restoreHome(for: account)
+                    let key = Self.playbackDisplayAccountKey(for: account)
+                    if owner?.isSameAccount(as: next) == true {
+                        player.restoreCached(accountKey: key)
+                    } else {
+                        player.scopeDisplay(to: key)
+                    }
+                case .confirm(let reason):
+                    pendingAccountSwitch = AccountSwitchRequest(
+                        reason: reason, serverUrl: next.serverUrl, username: next.username
+                    )
+                }
+            }
+        }
+        performAccountTransition(reportError: true) {
+            try await $0.session.restoreCore(owner: owner, pending: pending)
+        }
+        session.coreStartup = accountTransition
+        if player.displayAccountKey != nil { player.start() }
+    }
+
+    // The public launch and alert actions are synchronous. Account stores
+    // activate only after the core completes the transition.
+    private func performAccountTransition(
+        reportError: Bool = false,
+        _ operation: @escaping @MainActor (AppModel) async throws -> AonsokuCoreGenerated.SessionState
+    ) {
+        accountTransition = Task { [weak self] in
+            guard let self else { return }
+            defer {
+                if !Task.isCancelled {
+                    accountTransition = nil
+                    session.coreStartup = nil
+                }
+            }
+            do {
+                let state = try await operation(self)
+                try Task.checkCancellation()
+                try admitCoreState(state)
+            } catch {
+                if reportError, !Task.isCancelled { toasts.show(error: error) }
+                throw error
+            }
+        }
+    }
+
+    private func admitCoreState(_ state: AonsokuCoreGenerated.SessionState) throws {
+        switch state {
+        case .signedOut:
+            resetAccountPlayer()
+            clearPendingAccountSwitch()
+            home.reset()
+            if !hasAccountData { desktopMigration.look() }
+        case .signedIn:
+            guard let account = session.account else { throw SubsonicAPIError.notSignedIn }
+            if let key = player.displayAccountKey, key != Self.playbackDisplayAccountKey(for: account) {
+                resetAccountPlayer()
+            }
+            try recordLibraryOwner(.init(account: account))
+            clearPendingAccountSwitch()
+            activate()
+        case let .pendingSwitch(pending):
+            resetAccountPlayer()
+            let next = LibraryAccountIdentity(
+                serverUrl: pending.nextAccount.primaryServerUrl, username: pending.nextAccount.username
+            )
+            let owner = pending.previousOwner
+            let reason: AccountSwitchReason
+            if owner.primaryServerUrl == CoreSessionRecord.unknownOwnerServer {
+                reason = .unknownOwner
+            } else if owner.username == next.username {
+                reason = .differentServer(previousServer: owner.primaryServerUrl)
+            } else {
+                reason = .differentAccount(previousServer: owner.primaryServerUrl, previousUsername: owner.username)
+            }
+            resetAccountStores()
+            services.coordination.resetRegistration()
+            let restored = restoredPendingRequest(for: next, owner: libraryOwner())
+            let request = AccountSwitchRequest(id: restored?.id ?? UUID(), reason: reason,
+                                               serverUrl: next.serverUrl, username: next.username)
+            try services.preferences.setJSON(PendingAccountSwitchRecord(request), for: Self.pendingAccountSwitchStorageKey)
+            pendingAccountSwitch = request
         }
     }
 
@@ -604,7 +808,7 @@ public final class AppModel {
     private func removeAccountPreferences() {
         services.preferences.remove("pinned.v1")
         services.preferences.remove(HomeStore.cacheKey)
-        services.preferences.remove("lyrics.selections.v1")
+        services.preferences.remove(LyricsStore.selectionsKey)
         history.clear()
     }
 
@@ -671,6 +875,9 @@ public final class AppModel {
     private func librarySyncCompleted() {
         downloads.reloadAfterLibrarySync()
         scheduleSmartDownloads(refreshFavorites: true)
+        if services.usesCore {
+            NotificationCenter.default.post(name: .aonsokuNativeLibraryChanged, object: nil)
+        }
     }
 
     private func applySmartDownloadsIfReady() {
@@ -708,6 +915,9 @@ public final class AppModel {
     }
 
     private func applyReplayGain(_ replayGain: ReplayGainSettings) {
+        if services.usesCore, isActive {
+            player.setCoreReplayGain(replayGain)
+        }
         services.audio.setReplayGain(
             replayGain.enabled
                 ? AudioReplayGainConfig(

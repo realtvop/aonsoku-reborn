@@ -8,6 +8,53 @@ final class AppModelTests: XCTestCase {
         username: "alice"
     )
 
+    func testCoreStartupRestoresPlaybackSynchronouslyForTheRecordedOwner() throws {
+        let fixture = try AppModelFixture(owner: alice, isolateStorage: true, makeBridge: { throw CancellationError() })
+        let key = AppModel.playbackDisplayAccountKey(for: AppModelFixture.aliceAccount)
+        try fixture.preferences.setJSON(makePlaybackDisplaySnapshot(accountKey: key), for: PlayerStore.displayCacheKey)
+
+        fixture.model.start()
+        let player = fixture.model.player
+        XCTAssertFalse(fixture.model.isActive)
+        XCTAssertEqual(player.localSong?.id, "saved")
+        XCTAssertEqual(player.localQueue.current?.song.id, "saved")
+        XCTAssertEqual(player.localQueue.upNext.map(\.song.id), ["next"])
+        XCTAssertEqual(player.localQueue.userQueue.map(\.song.id), ["manual"])
+        XCTAssertEqual(player.localClock.position(), 23)
+        XCTAssertEqual(player.localClock.rate, 0)
+        XCTAssertFalse(player.localIsPlaying)
+        XCTAssertTrue(player.localShuffle)
+        XCTAssertEqual(player.localRepeatMode, .all)
+
+        fixture.model.signOut()
+        XCTAssertNil(player.localSong)
+        XCTAssertEqual(player.localQueue, .empty)
+        XCTAssertNil(fixture.preferences.getString(PlayerStore.displayCacheKey))
+    }
+
+    func testCoreStartupSkipsPlaybackMirrorWhileAccountSwitchIsPending() async throws {
+        let fixture = try AppModelFixture(
+            owner: LibraryAccountIdentity(serverUrl: "https://old.test", username: "bob"),
+            isolateStorage: true,
+            makeBridge: { throw CancellationError() }
+        )
+        let key = AppModel.playbackDisplayAccountKey(for: AppModelFixture.aliceAccount)
+        try fixture.preferences.setJSON(makePlaybackDisplaySnapshot(accountKey: key), for: PlayerStore.displayCacheKey)
+
+        fixture.model.start()
+        XCTAssertTrue(fixture.model.isAwaitingAccountDecision)
+        XCTAssertNil(fixture.model.player.localSong)
+        XCTAssertEqual(fixture.model.player.localQueue, .empty)
+        do {
+            try await fixture.model.waitForAccountTransition()
+            XCTFail("The fixture cannot boot Core")
+        } catch is CancellationError {}
+        try fixture.model.confirmAccountSwitch()
+        XCTAssertNil(fixture.model.player.localSong)
+        XCTAssertNil(fixture.preferences.getString(PlayerStore.displayCacheKey))
+        fixture.model.signOut()
+    }
+
     func testActiveSignInRestartsTheNewAccountLifecycle() async throws {
         let fixture = try AppModelFixture(loginSucceeds: true)
         fixture.model.start()
@@ -735,7 +782,8 @@ final class AppModelFixture {
         reconnectsOnNetworkPathChange: Bool? = nil,
         lifecycle: AppLifecycleService? = nil,
         isolateStorage: Bool = false,
-        desktopApp: DesktopAppDataReader? = nil
+        desktopApp: DesktopAppDataReader? = nil,
+        makeBridge: (@Sendable () throws -> CoreRuntimeBridge)? = nil
     ) throws {
         self.desktopApp = desktopApp
         self.powerEvents = powerEvents ?? PlatformPower.makeSource()
@@ -792,7 +840,8 @@ final class AppModelFixture {
             ),
             preferences: preferences,
             coordination: coordination,
-            lifecycleFactory: { lifecycle ?? AppLifecycleService(audio: $0) }
+            lifecycleFactory: { lifecycle ?? AppLifecycleService(audio: $0) },
+            makeBridge: makeBridge
         )
         api = FakeSubsonicAPI()
         api.starredHandler = { SearchResults() }

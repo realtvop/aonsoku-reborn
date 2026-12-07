@@ -10,7 +10,8 @@ import SwiftUI
 /// The cover of what is playing: the song's, a radio badge, or a note
 /// while nothing plays.
 struct PlayerArtwork: View {
-    var cornerRadius: CGFloat = 8
+    /// Nil follows `Layout.artworkRadius(side:)`.
+    var cornerRadius: CGFloat?
     var size: ArtworkSize = .medium
 
     @Environment(PlayerStore.self) private var player
@@ -33,10 +34,10 @@ struct PlayerArtwork: View {
                             }
                         }
                     }
-                    .clipShape(.rect(cornerRadius: cornerRadius, style: .continuous))
+                    .clipShape(ArtworkShape(cornerRadius: cornerRadius))
                     .aspectRatio(1, contentMode: .fit)
             } else {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                ArtworkShape(cornerRadius: cornerRadius)
                     .fill(AppStyle.tertiaryFill)
                     .overlay {
                         WithPerceptionTracking {

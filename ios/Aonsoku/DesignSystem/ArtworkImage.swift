@@ -7,7 +7,8 @@ import SwiftUI
 struct ArtworkImage: View {
     let id: String?
     var size: ArtworkSize = .medium
-    var cornerRadius: CGFloat = 8
+    /// Nil follows `Layout.artworkRadius(side:)` for the size it is drawn at.
+    var cornerRadius: CGFloat?
     /// Round, for artists.
     var isCircular = false
     var placeholder = "music.note"
@@ -35,7 +36,7 @@ struct ArtworkImage: View {
         if let albumZoomSlot {
             Color.clear.aspectRatio(1, contentMode: .fit)
                 .overlay {
-                    albumZoomSlot.host(coverID: id, cornerRadius: cornerRadius) {
+                    albumZoomSlot.host(coverID: id) {
                         surface(image).environment(\.colorScheme, colorScheme)
                     }
                 }
@@ -69,7 +70,18 @@ struct ArtworkImage: View {
     private var shape: AnyShape {
         isCircular
             ? AnyShape(Circle())
-            : AnyShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            : AnyShape(ArtworkShape(cornerRadius: cornerRadius))
+    }
+}
+
+/// A cover's outline: rounded by `Layout.artworkRadius(side:)` for the size
+/// it is drawn at, or by a fixed radius when one is given.
+nonisolated struct ArtworkShape: Shape {
+    var cornerRadius: CGFloat?
+
+    func path(in rect: CGRect) -> Path {
+        let radius = cornerRadius ?? Layout.artworkRadius(side: min(rect.width, rect.height))
+        return RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: rect)
     }
 }
 

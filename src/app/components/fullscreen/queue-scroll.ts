@@ -5,8 +5,10 @@
  * the edge; with that song just scrolled away, so what plays next starts at
  * the top; or, when there is a history, with the current song just below the
  * bottom edge. A scroll that ends within 44 pixels of one of them is drawn to
- * it over 0.38 seconds, and one that leaves the current song partly showing
- * below the history goes on to take it out of sight.
+ * it over 0.38 seconds. Between the history and the current song, as on iOS,
+ * a scroll that moved no more than 44 pixels from where the queue rested goes
+ * back there and a longer one moves on to the other place, so the current
+ * song never stays partly showing below the history.
  */
 
 /** How far into its row the current song's cover starts. */
@@ -53,10 +55,14 @@ export function getQueueAnchors(
   };
 }
 
-/** The place a scroll that ended at `offset` is drawn to, if any. */
+/**
+ * The place a scroll that ended at `offset` is drawn to, if any. `rest` is
+ * the offset the queue last rested at.
+ */
 export function getSnapAnchor(
   anchors: QueueAnchors,
   offset: number,
+  rest: number,
 ): QueueAnchor | null {
   const { current, history } = anchors;
   const distanceTo = (anchor: QueueAnchor) =>
@@ -67,8 +73,13 @@ export function getSnapAnchor(
 
   let anchor: QueueAnchor;
   if (history !== undefined && offset < current) {
-    // The current song never stays partly showing below the history.
-    anchor = current - offset <= SNAP_DISTANCE ? "current" : "history";
+    if (rest <= history + SETTLED_DISTANCE) {
+      anchor = offset - history <= SNAP_DISTANCE ? "history" : "current";
+    } else if (rest >= current - SETTLED_DISTANCE) {
+      anchor = current - offset <= SNAP_DISTANCE ? "current" : "history";
+    } else {
+      anchor = current - offset <= offset - history ? "current" : "history";
+    }
   } else {
     anchor = "current";
     for (const other of ["upcoming", "history"] as const) {

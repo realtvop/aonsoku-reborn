@@ -621,6 +621,7 @@
     "server": {
       "group": "サーバー",
       "description": "起動時に使用するメインサーバーと任意のフォールバック URL を管理します。",
+      "keepLocalData": "同じサーバーのアドレスを変更するときに、ローカルライブラリとダウンロードを保持する",
       "primaryUrl": {
         "label": "メイン URL",
         "info": "アプリ起動時に最初に試すサーバー URL です。",
@@ -989,6 +990,8 @@
         "enabled": "スマートダウンロードを有効にする",
         "rule": {
           "favoriteSongs": "お気に入りの曲",
+          "favoriteAlbums": "お気に入りのアルバムの曲",
+          "favoriteArtists": "お気に入りのアーティストの曲",
           "favoritePlaylists": "お気に入りのプレイリスト"
         }
       }

@@ -436,6 +436,36 @@ describe("Workers realtime protocol", () => {
     right.send({ type: "heartbeat" });
     expect((await right.next("heartbeat_ack")).serverTime).toBeTypeOf("number");
   });
+  it("withdraws playback for the authenticated device and invalidates handoff", async () => {
+    const a = await register("withdrawal");
+    const b = await register("withdrawal");
+    const left = await connect(a);
+    const right = await connect(b);
+    const s = snapshot();
+    left.send({
+      type: "snapshot",
+      sessionId: s.sessionId,
+      generation: 1,
+      snapshotRevision: 1,
+      snapshot: s,
+    });
+    await right.next("snapshot_projection");
+    const withdrawal = left.send({ type: "withdraw_snapshot", sourceDeviceId: b.deviceId });
+    expect(await left.next("snapshot_withdrawn")).toMatchObject({
+      deviceId: a.deviceId,
+      messageId: withdrawal,
+    });
+    expect(await right.next("snapshot_withdrawn")).toMatchObject({ deviceId: a.deviceId });
+    await hibernate(a.accountId);
+    right.send({
+      type: "handoff_candidate_request",
+      sourceDeviceId: a.deviceId,
+      expectedGeneration: 1,
+      expectedSnapshotRevision: 1,
+    });
+    expect(await right.next("error")).toMatchObject({ code: "target_offline" });
+  });
+
   it("keeps a returned session writable after consuming its handoff grant", async () => {
     const a = await register("roundtrip");
     const b = await register("roundtrip");
@@ -476,7 +506,7 @@ describe("Workers realtime protocol", () => {
       source.send({
         type: "relinquish_ack",
         transactionId: candidate.transactionId,
-        snapshot: s,
+        snapshot: { ...s, isPlaying: false },
       });
       generation++;
       expect(await target.next("handoff_committed")).toMatchObject({
@@ -546,7 +576,7 @@ describe("Workers realtime protocol", () => {
     third.send({
       type: "relinquish_ack",
       transactionId: candidate.transactionId,
-      snapshot: s,
+      snapshot: { ...s, isPlaying: false },
     });
     expect(await third.next("error")).toMatchObject({ code: "forbidden" });
     third.send({ ...ready, transactionId: crypto.randomUUID() });
@@ -556,11 +586,27 @@ describe("Workers realtime protocol", () => {
     left.send({
       type: "relinquish_ack",
       transactionId: candidate.transactionId,
-      snapshot: s,
+      snapshot: { ...s, isPlaying: false },
+    });
+    expect(await right.next("handoff_relinquish_pending")).toMatchObject({
+      transactionId: candidate.transactionId,
+      deadline: expect.any(Number),
     });
     expect(await right.next("handoff_committed")).toMatchObject({
       newGeneration: 2,
       snapshot: { progressSeconds: 42, contextQueue: ["one", "two"] },
+    });
+    expect(await left.next("handoff_relinquished")).toMatchObject({
+      transactionId: candidate.transactionId,
+      newGeneration: 2,
+    });
+    right.send({
+      type: "handoff_status_request",
+      transactionId: candidate.transactionId,
+    });
+    expect(await right.next("handoff_committed")).toMatchObject({
+      transactionId: candidate.transactionId,
+      newGeneration: 2,
     });
     await left.next("session_superseded");
     left.send({

@@ -55,7 +55,7 @@ private struct AppRoot: View {
             RootView { MainTabView() }
                 .themeRoot()
                 .toastHost(app)
-                .shakeToOpenDebugPanel()
+                .shakeToOpenDebugPanel(app: app)
                 .background {
                     WithPerceptionTracking {
                         SystemVolumeHost(

@@ -35,6 +35,7 @@ describe("DesktopScrobbleSubmitter", () => {
     trackedEntry(buffer, now, "too-short", 100, 49_999);
     trackedEntry(buffer, now, "half-played", 100, 50_000);
     trackedEntry(buffer, now, "long-song", 1_000, 240_000);
+    trackedEntry(buffer, now, "unknown-duration", 0, 240_000);
     await submitter.submitPending();
 
     expect(request).toHaveBeenNthCalledWith(1, {
@@ -56,6 +57,7 @@ describe("DesktopScrobbleSubmitter", () => {
         query: expect.objectContaining({ id: "long-song", submission: "true" }),
       }),
     );
+    expect(request).toHaveBeenCalledTimes(3);
     expect(buffer.getEntries()).toEqual([]);
   });
 

@@ -794,6 +794,7 @@
       },
       "group": "Serwer",
       "locked": "Ustawienia URL serwera są zablokowane przez tę instalację.",
+      "keepLocalData": "Zachowaj lokalną bibliotekę i pobrane pliki przy zmianie adresu tego samego serwera",
       "primaryUrl": {
         "info": "URL serwera, który Aonsoku próbuje najpierw przy uruchamianiu.",
         "label": "Główny URL",
@@ -910,6 +911,8 @@
         "enabled": "Włącz inteligentne pobieranie",
         "group": "Inteligentne pobieranie",
         "rule": {
+          "favoriteAlbums": "Utwory z ulubionych albumów",
+          "favoriteArtists": "Utwory ulubionych wykonawców",
           "favoritePlaylists": "Ulubione playlisty",
           "favoriteSongs": "Ulubione utwory"
         }

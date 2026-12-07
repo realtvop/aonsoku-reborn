@@ -862,6 +862,7 @@
       },
       "group": "服务器",
       "locked": "此部署已锁定服务器 URL 设置。",
+      "keepLocalData": "更改同一服务器的地址时保留本地曲库和下载内容",
       "primaryUrl": {
         "info": "Aonsoku 启动时优先尝试连接的服务器 URL。",
         "label": "主 URL",
@@ -978,6 +979,8 @@
         "enabled": "启用智能下载",
         "group": "智能下载",
         "rule": {
+          "favoriteAlbums": "收藏专辑中的歌曲",
+          "favoriteArtists": "收藏歌手的歌曲",
           "favoritePlaylists": "收藏的播放列表",
           "favoriteSongs": "收藏的歌曲"
         }

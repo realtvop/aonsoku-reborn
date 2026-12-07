@@ -147,6 +147,29 @@ final class SourceResolverTests: XCTestCase {
         XCTAssertEqual(URL(string: try XCTUnwrap(resolver.buildStreamUrl(songId: "song")))?.host, "backup.test")
     }
 
+    /// The player adopts the next item it buffered only when that song
+    /// resolves to the very same URL again.
+    func testTheSameSongAlwaysResolvesToTheSameStreamURL() throws {
+        let resolver = NativeSourceResolver(
+            cacheDirectories: [],
+            credentialsProvider: { self.credentials },
+            estimateContentLengthProvider: { true }
+        )
+        let song = makeSong(
+            "song",
+            streamURL: "aonsoku-media://stream?id=song&format=mp3&maxBitRate=320"
+        )
+
+        let first = try XCTUnwrap(resolver.resolveSource(for: song)?.url)
+        for _ in 0..<20 {
+            XCTAssertEqual(resolver.resolveSource(for: song)?.url, first)
+        }
+        let names = try XCTUnwrap(
+            URLComponents(url: first, resolvingAgainstBaseURL: false)?.queryItems
+        ).map(\.name)
+        XCTAssertEqual(names, names.sorted())
+    }
+
     private var credentials: ServerCredentials {
         ServerCredentials(
             serverUrl: "https://music.example/",

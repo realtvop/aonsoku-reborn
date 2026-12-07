@@ -1,3 +1,7 @@
+import {
+  decodeSnapshotSource as decodeSourceId,
+  encodeSnapshotSource as encodeSourceId,
+} from "@aonsoku/core/coordination-shared";
 import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
@@ -24,36 +28,6 @@ import { getPlaybackCapabilities } from "@/utils/capabilities";
 import { logger } from "@/utils/logger";
 
 const SNAPSHOT_HEARTBEAT_MS = 10_000;
-
-// Encode a QueueSourceId into the snapshot's free-form sourceId string as
-// "<type>:<id>" so the receiver can reconstruct the source identity (album /
-// playlist / artist / genre / radio) and re-fetch the original ordered list
-// for unshuffle support. `null` source becomes `null`.
-function encodeSourceId(sourceId: QueueSourceId): string | null {
-  if (!sourceId) return null;
-  return `${sourceId.type}:${sourceId.id}`;
-}
-
-// Decode a snapshot sourceId string ("<type>:<id>") back to QueueSourceId.
-// Returns null when absent or unparseable.
-function decodeSourceId(raw: string | null | undefined): QueueSourceId {
-  if (!raw) return null;
-  const sep = raw.indexOf(":");
-  if (sep <= 0) return null;
-  const type = raw.slice(0, sep);
-  const id = raw.slice(sep + 1);
-  if (!id) return null;
-  if (
-    type === "album" ||
-    type === "playlist" ||
-    type === "artist" ||
-    type === "genre" ||
-    type === "radio"
-  ) {
-    return { type, id };
-  }
-  return null;
-}
 
 // Re-fetch the original ordered source list (album/playlist) from the
 // Navidrome/Subsonic API so the receiver can restore shuffle-off-to-original

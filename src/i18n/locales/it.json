@@ -787,6 +787,7 @@
       },
       "group": "Server",
       "locked": "Le impostazioni dell'URL del server sono bloccate da questa distribuzione.",
+      "keepLocalData": "Conserva la libreria locale e i download quando cambi l’indirizzo dello stesso server",
       "primaryUrl": {
         "info": "L'URL del server che Aonsoku prova per primo all'avvio.",
         "label": "URL primario",
@@ -903,6 +904,8 @@
         "enabled": "Attiva download intelligenti",
         "group": "Download intelligenti",
         "rule": {
+          "favoriteAlbums": "Brani degli album preferiti",
+          "favoriteArtists": "Brani degli artisti preferiti",
           "favoritePlaylists": "Playlist preferite",
           "favoriteSongs": "Brani preferiti"
         }

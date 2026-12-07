@@ -120,6 +120,7 @@ class AudioCacheService internal constructor(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val now: () -> Long = System::currentTimeMillis,
     private val parallelDownloads: Int = MAX_PARALLEL_DOWNLOADS,
+    private val ownership: android.content.SharedPreferences? = null,
 ) {
     private enum class TaskState { Queued, Running, Stalled }
 
@@ -138,6 +139,35 @@ class AudioCacheService internal constructor(
     private val tasks = LinkedHashMap<String, Task>()
     private var nextOrder = 0L
     private var lruQuota = 0L
+    @Volatile private var admittedOwner: String? = null
+
+    fun closeLegacyAdmission() {
+        admittedOwner = null
+    }
+
+    suspend fun admitLegacyOwner(owner: String, previousOwner: String? = null) {
+        withContext(io) {
+            val prefs = checkNotNull(ownership)
+            val stored = prefs.getString(OWNER_KEY, null)
+            if (stored != owner && (stored == null || stored != previousOwner)) {
+                clearAll()
+            }
+            mutex.withLock {
+                if (stored != owner) loaded = false
+                check(prefs.edit().putString(OWNER_KEY, owner).commit())
+                admittedOwner = owner
+            }
+        }
+    }
+
+    internal fun legacyPlaybackFile(songId: String): File? {
+        val owner = admittedOwner ?: return null
+        val candidate = file(songId) ?: return null
+        return candidate.takeIf {
+            admittedOwner == owner && it.isFile &&
+                runCatching { it.canonicalFile == File(it.parentFile?.canonicalFile, it.name) }.getOrDefault(false)
+        }
+    }
 
     private val _cached = MutableStateFlow<Map<String, CachedAudio>>(emptyMap())
     private val _downloads = MutableStateFlow<Map<String, AudioDownload>>(emptyMap())
@@ -160,11 +190,26 @@ class AudioCacheService internal constructor(
      */
     suspend fun initialize() = locked { }
 
+    /** Exposes older files without restarting transfers now owned by the core scheduler. */
+    suspend fun initializeLegacy(): List<String> = withContext(io) {
+        mutex.withLock {
+            if (ownership != null && admittedOwner == null) return@withLock emptyList()
+            if (!loaded) {
+                load(restorePending = false)
+                loaded = true
+            }
+            loadPending().filterNot { it in _cached.value }
+        }
+    }
+
+    suspend fun finishLegacyPending() = locked { savePending() }
+
     /** Asks for [songId] to be kept; see [request]. */
     fun download(songId: String, source: AudioCacheSource, triggers: List<String> = emptyList()) {
+        val owner = admittedOwner
         scope.launch {
             try {
-                request(songId, source, triggers)
+                request(songId, source, triggers, owner)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -180,7 +225,11 @@ class AudioCacheService internal constructor(
      * user asks for it), and a smart download gets its [triggers] refreshed.
      */
     suspend fun request(songId: String, source: AudioCacheSource, triggers: List<String> = emptyList()) =
+        request(songId, source, triggers, admittedOwner)
+
+    private suspend fun request(songId: String, source: AudioCacheSource, triggers: List<String>, owner: String?) =
         locked {
+            if (ownership != null && (owner == null || owner != admittedOwner)) return@locked
             if (songId.isEmpty()) return@locked
             var existing = _cached.value[songId]
             if (existing != null && file(songId) == null) {
@@ -252,7 +301,7 @@ class AudioCacheService internal constructor(
     /** Deletes the cached audio of [songIds], and stops their downloads. */
     suspend fun remove(songIds: Collection<String>) = locked {
         val pendingChanged = drop(songIds.mapNotNull(tasks::get))
-        evict(songIds.filter { it in _cached.value })
+        evict(songIds.filter { it in _cached.value || file(it) != null })
         if (pendingChanged) savePending()
         pump()
     }
@@ -273,19 +322,43 @@ class AudioCacheService internal constructor(
     }
 
     /** Deletes every cached audio file, indexed or not, and stops every download. */
-    suspend fun clearAll() = locked {
-        drop(tasks.values.toList())
+    suspend fun clearAll() = withContext(io) {
+        val running = mutex.withLock {
+            closeLegacyAdmission()
+            ownership?.let { check(it.edit().remove(OWNER_KEY).commit()) }
+            tasks.values.mapNotNull { it.job }.also { drop(tasks.values.toList()) }
+        }
+        running.forEach { it.join() }
+        mutex.withLock { clearFilesAndIndex() }
+    }
+
+    private suspend fun clearFilesAndIndex() {
         val removed = _cached.value.keys
         for (directory in directories()) {
-            directory.listFiles()?.forEach { file ->
-                if (file.isFile && file.name != PENDING_FILE_NAME) file.delete()
+            val parent = checkNotNull(directory.parentFile)
+            val entries = checkNotNull(parent.list()) { "Could not inspect the legacy audio root" }
+            if (directory.name !in entries) continue
+            val quarantine = File(parent, "${directory.name}.quarantine-${java.util.UUID.randomUUID()}")
+            if (directory.renameTo(quarantine)) {
+                // A failed unlink is safe outside both playback roots.
+                unlinkCacheDirectory(quarantine)
+            } else {
+                check(unlinkCacheDirectory(directory) && !directory.exists()) { "Could not fence legacy audio" }
             }
         }
         index.deleteByType(TYPE_AUDIO)
         COLLECTION_TYPES.forEach { index.deleteByType(it) }
         _cached.value = emptyMap()
-        savePending()
+        loaded = false
         if (removed.isNotEmpty()) _events.tryEmit(AudioCacheEvent.Removed(removed))
+    }
+
+    private fun unlinkCacheDirectory(directory: File): Boolean {
+        // Legacy roots are flat. Unlink entries without following directory links.
+        if (directory.canonicalFile == File(directory.parentFile?.canonicalFile, directory.name)) {
+            directory.listFiles()?.forEach { it.delete() }
+        }
+        return directory.delete()
     }
 
     /** Notes that [songId] was played from its file, which keeps it from being the next to go. */
@@ -363,7 +436,8 @@ class AudioCacheService internal constructor(
     }
 
     /** The cached file of [songId], if there is one. */
-    fun file(songId: String): File? = AudioCacheUtils.findFile(directories(), songId)
+    fun file(songId: String): File? =
+        if (ownership == null || admittedOwner != null) AudioCacheUtils.findFile(directories(), songId) else null
 
     // region Queue
 
@@ -562,7 +636,7 @@ class AudioCacheService internal constructor(
         evict(lruEvictionPlan(_cached.value.values, lruQuota))
     }
 
-    private suspend fun load() {
+    private suspend fun load(restorePending: Boolean = true) {
         val folders = directories()
         val files = LinkedHashMap<String, File>()
         for (directory in folders) {
@@ -605,6 +679,7 @@ class AudioCacheService internal constructor(
             }
         }
 
+        if (!restorePending) return
         for (songId in loadPending()) {
             if (songId in entries || songId in tasks) continue
             val task = Task(songId, AudioCacheSource.Explicit, emptyList(), nextOrder++)
@@ -657,6 +732,7 @@ class AudioCacheService internal constructor(
     }
 
     companion object {
+        private const val OWNER_KEY = "owner"
         const val TYPE_AUDIO = "audio"
         const val TYPE_ALBUM = "album"
         const val TYPE_PLAYLIST = "playlist"
@@ -717,6 +793,7 @@ class AudioCacheService internal constructor(
                         NativeLogger.error("Audio cache failure: ${error.message}", "audio-cache")
                     },
                 ),
+                ownership = context.getSharedPreferences("legacy_audio_owner", Context.MODE_PRIVATE),
             )
         }
     }

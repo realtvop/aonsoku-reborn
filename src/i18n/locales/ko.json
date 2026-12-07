@@ -780,6 +780,7 @@
       },
       "group": "서버",
       "locked": "서버 URL 설정이 이 배포에 의해 잠겨 있습니다.",
+      "keepLocalData": "같은 서버의 주소를 변경할 때 로컬 라이브러리와 다운로드 유지",
       "primaryUrl": {
         "info": "앱 시작 시 Aonsoku가 먼저 시도하는 서버 URL입니다.",
         "label": "기본 URL",
@@ -896,6 +897,8 @@
         "enabled": "스마트 다운로드 활성화",
         "group": "스마트 다운로드",
         "rule": {
+          "favoriteAlbums": "즐겨찾는 앨범의 곡",
+          "favoriteArtists": "즐겨찾는 아티스트의 곡",
           "favoritePlaylists": "즐겨찾는 재생목록",
           "favoriteSongs": "즐겨찾는 곡"
         }

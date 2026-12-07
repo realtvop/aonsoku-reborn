@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +48,7 @@ import github.realtvop.aonsoku.session.SessionState
 import github.realtvop.aonsoku.ui.navigation.LocalNavigator
 import github.realtvop.aonsoku.ui.navigation.SettingsRoute
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 private const val LANGUAGE_PAGE = "language"
 
@@ -132,6 +134,15 @@ private fun ServerSettings() {
     }
     var fallback by rememberSaveable(server.fallbackUrl) { mutableStateOf(server.fallbackUrl) }
     var saving by remember { mutableStateOf(false) }
+    var keepLocalData by remember(primary, server.primaryUrl) { mutableStateOf(false) }
+    var canKeepLocalData by remember(primary, server.primaryUrl) { mutableStateOf(false) }
+    val primaryChanged = SessionManager.normalizeServerUrl(primary) != server.primaryUrl.ifEmpty { activeUrl }
+    LaunchedEffect(primary, server.primaryUrl, primaryChanged) {
+        if (primaryChanged) {
+            delay(400)
+            canKeepLocalData = graph.session.canKeepServerData(primary)
+        }
+    }
 
     val invalidPrimary = t("settings.server.validation.primaryUrl")
     val invalidFallback = t("settings.server.validation.fallbackUrl")
@@ -148,7 +159,7 @@ private fun ServerSettings() {
             else -> {
                 saving = true
                 scope.launch {
-                    if (graph.session.saveServerUrls(primaryUrl, fallbackUrl)) {
+                    if (graph.session.saveServerUrls(primaryUrl, fallbackUrl, keepLocalData && canKeepLocalData)) {
                         // Another address may be another view of the library.
                         graph.onServerChanged()
                         graph.toaster.success(saved)
@@ -185,6 +196,14 @@ private fun ServerSettings() {
                     onValueChange = { fallback = it },
                     placeholder = t("settings.server.fallbackUrl.placeholder"),
                     enabled = !saving,
+                )
+            }
+            if (primaryChanged) item {
+                SwitchSetting(
+                    title = t("settings.server.keepLocalData"),
+                    checked = keepLocalData,
+                    enabled = !saving && canKeepLocalData,
+                    onCheckedChange = { keepLocalData = it },
                 )
             }
             item {

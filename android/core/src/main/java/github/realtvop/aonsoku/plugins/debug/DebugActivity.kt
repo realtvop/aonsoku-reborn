@@ -43,6 +43,7 @@ import com.google.android.material.textfield.TextInputLayout
 import github.realtvop.aonsoku.plugins.audio.PlaybackService
 import github.realtvop.aonsoku.plugins.audio.QueueSong
 import github.realtvop.aonsoku.plugins.bridge.AndroidCredentialStore
+import github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -265,11 +266,16 @@ class DebugActivity : AppCompatActivity() {
         val service = playbackService
         val player = service?.getPlayer()
 
+        val core = service?.debugCorePlayback()
+        val coreQueue = core?.second
+
         // Now Playing Card
         val (nowPlayingCard, nowPlayingContent) = createCard("NOW PLAYING")
         
-        val title = player?.currentMediaItem?.mediaMetadata?.title?.toString() ?: "(idle)"
-        val artist = player?.currentMediaItem?.mediaMetadata?.artist?.toString() ?: ""
+        val title = if (core != null) coreQueue?.currentSong?.title ?: "(idle)"
+            else player?.currentMediaItem?.mediaMetadata?.title?.toString() ?: "(idle)"
+        val artist = if (core != null) coreQueue?.currentSong?.artist.orEmpty()
+            else player?.currentMediaItem?.mediaMetadata?.artist?.toString().orEmpty()
         
         TextView(this).apply {
             text = title
@@ -285,9 +291,9 @@ class DebugActivity : AppCompatActivity() {
             setPadding(0, 0, 0, dp(12))
         }.let { nowPlayingContent.addView(it) }
 
-        val curPos = if (player != null) player.currentPosition / 1000.0 else 0.0
-        val duration = if (player != null && player.duration != C.TIME_UNSET) player.duration / 1000.0 else 0.0
-        val buffered = if (player != null) player.bufferedPosition / 1000.0 else 0.0
+        val curPos = core?.first?.currentTimeSeconds ?: ((player?.currentPosition ?: 0) / 1000.0)
+        val duration = core?.first?.durationSeconds ?: ((player?.duration?.takeIf { it != C.TIME_UNSET } ?: 0) / 1000.0)
+        val buffered = core?.first?.bufferedTimeSeconds ?: ((player?.bufferedPosition ?: 0) / 1000.0)
         
         val progressContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -321,13 +327,17 @@ class DebugActivity : AppCompatActivity() {
         playbackContainer.addView(nowPlayingCard)
 
         // Controls
-        playbackContainer.addView(controlsRow())
+        playbackContainer.addView(controlsRow(core?.first?.playWhenReady ?: (player?.isPlaying == true)))
 
         // Mode Info
         val (modeCard, modeContent) = createCard("PLAYBACK MODE")
-        val kind = if (service?.isQueueEngineActive == true) "Queue Engine" else "Single Track"
-        val repeatMode = service?.queueEngine?.loopState?.value ?: "off"
-        val shuffle = if (service?.queueEngine?.isShuffleActive == true) "On" else "Off"
+        val kind = when {
+            core != null -> "Core"
+            service?.isQueueEngineActive == true -> "Queue Engine"
+            else -> "Single Track"
+        }
+        val repeatMode = coreQueue?.repeatMode ?: service?.queueEngine?.loopState?.value ?: "off"
+        val shuffle = if (coreQueue?.isShuffleActive ?: (service?.queueEngine?.isShuffleActive == true)) "On" else "Off"
         
         modeContent.addView(kvRow("Type", kind))
         modeContent.addView(kvRow("Repeat", repeatMode.replaceFirstChar { it.uppercase() }))
@@ -335,9 +345,9 @@ class DebugActivity : AppCompatActivity() {
         playbackContainer.addView(modeCard)
 
         // Queue
-        val contextSongs = service?.queueEngine?.contextSongs ?: emptyList()
-        val currentIndex = service?.queueEngine?.currentIndex ?: 0
-        val isInUserQueue = service?.queueEngine?.isInUserQueue ?: false
+        val contextSongs = coreQueue?.contextSongs ?: service?.queueEngine?.contextSongs ?: emptyList()
+        val currentIndex = coreQueue?.currentIndex ?: service?.queueEngine?.currentIndex ?: 0
+        val isInUserQueue = coreQueue?.isInUserQueue ?: service?.queueEngine?.isInUserQueue ?: false
 
         val (queueCard, queueContent) = createCard("QUEUE (${contextSongs.size})")
         if (contextSongs.isEmpty()) {
@@ -350,17 +360,17 @@ class DebugActivity : AppCompatActivity() {
         }
         playbackContainer.addView(queueCard)
         
-        val userQueue = service?.queueEngine?.userQueue ?: emptyList()
+        val userQueue = coreQueue?.userQueue ?: service?.queueEngine?.userQueue ?: emptyList()
         if (userQueue.isNotEmpty()) {
             val (uQueueCard, uQueueContent) = createCard("USER QUEUE (${userQueue.size})")
-            userQueue.forEach { song ->
-                uQueueContent.addView(queueRow(song, false))
+            userQueue.forEachIndexed { i, song ->
+                uQueueContent.addView(queueRow(song, isInUserQueue && i == 0))
             }
             playbackContainer.addView(uQueueCard)
         }
     }
 
-    private fun controlsRow(): View {
+    private fun controlsRow(isPlaying: Boolean): View {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -378,6 +388,7 @@ class DebugActivity : AppCompatActivity() {
             insetBottom = 0
             setOnClickListener {
                 val service = playbackService
+                if (service?.dispatchDebugCoreCommand(HostSystemMediaCommand.Previous) == true) return@setOnClickListener
                 if (service != null && service.isQueueEngineActive) {
                     val player = service.getPlayer()
                     val currentTime = if (player != null) player.currentPosition / 1000.0 else 0.0
@@ -387,8 +398,6 @@ class DebugActivity : AppCompatActivity() {
         }
         row.addView(prevBtn)
 
-        val player = playbackService?.getPlayer()
-        val isPlaying = player?.isPlaying == true
         val playPauseBtn = MaterialButton(this).apply {
             text = if (isPlaying) "⏸" else "▶"
             layoutParams = btnParams
@@ -397,7 +406,9 @@ class DebugActivity : AppCompatActivity() {
             insetTop = 0
             insetBottom = 0
             setOnClickListener {
-                val p = playbackService?.getPlayer()
+                val service = playbackService
+                if (service?.dispatchDebugCoreCommand(HostSystemMediaCommand.TogglePlayPause) == true) return@setOnClickListener
+                val p = service?.getPlayer()
                 if (p?.isPlaying == true) {
                     p.pause()
                 } else {
@@ -416,6 +427,7 @@ class DebugActivity : AppCompatActivity() {
             insetBottom = 0
             setOnClickListener {
                 val service = playbackService
+                if (service?.dispatchDebugCoreCommand(HostSystemMediaCommand.Next) == true) return@setOnClickListener
                 if (service != null && service.isQueueEngineActive) {
                     service.queueEngine.skipToNext()
                 }
@@ -484,19 +496,21 @@ class DebugActivity : AppCompatActivity() {
         // Player Status
         val (statusCard, statusContent) = createCard("PLAYER STATUS")
         val playbackState = player?.playbackState ?: Player.STATE_IDLE
-        val statusText = when (playbackState) {
+        val core = service?.debugCorePlayback()?.first
+        val statusText = core?.state?.replaceFirstChar { it.uppercase() } ?: when (playbackState) {
             Player.STATE_BUFFERING -> "Buffering"
             Player.STATE_READY -> if (player?.isPlaying == true) "Playing" else "Paused"
             Player.STATE_ENDED -> "Ended"
             else -> "Idle"
         }
-        val statusColor = when (playbackState) {
-            Player.STATE_BUFFERING -> 0xFFFB8C00.toInt()
-            Player.STATE_READY -> if (player?.isPlaying == true) 0xFF43A047.toInt() else 0xFF1976D2.toInt()
+        val statusColor = when (statusText) {
+            "Buffering", "Loading" -> 0xFFFB8C00.toInt()
+            "Playing" -> 0xFF43A047.toInt()
+            "Paused" -> 0xFF1976D2.toInt()
             else -> getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant)
         }
         statusContent.addView(kvRow("State", statusText, valueColor = statusColor))
-        statusContent.addView(kvRow("Volume", String.format(Locale.US, "%.0f%%", (player?.volume ?: 0f) * 100)))
+        statusContent.addView(kvRow("Volume", String.format(Locale.US, "%.0f%%", (core?.volume ?: player?.volume?.toDouble() ?: 0.0) * 100)))
         infoContainer.addView(statusCard)
 
         // Connection
@@ -506,8 +520,8 @@ class DebugActivity : AppCompatActivity() {
             connContent.addView(kvRow("Server", creds.serverUrl))
             connContent.addView(kvRow("User", creds.username))
             connContent.addView(kvRow("Auth", "${creds.authType} (${creds.protocolVersion})"))
-            val typeInfo = creds.serverType + if (!creds.fallbackUrl.isNullOrBlank()) " (+fallback)" else ""
-            connContent.addView(kvRow("Type", typeInfo))
+            connContent.addView(kvRow("Type", creds.serverType))
+            creds.fallbackUrl?.takeIf { it.isNotBlank() }?.let { connContent.addView(kvRow("Fallback URL", it)) }
         } else {
             connContent.addView(TextView(this).apply { text = "No credentials found"; alpha = 0.5f; textSize = 12f })
         }

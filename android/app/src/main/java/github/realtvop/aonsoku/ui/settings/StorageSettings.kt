@@ -169,6 +169,22 @@ internal fun StorageSettings() {
                     onCheckedChange = { enabled -> updateRules { it.copy(favoritePlaylists = enabled) } },
                 )
             }
+            item {
+                SwitchSetting(
+                    title = t("settings.storage.smart.rule.favoriteAlbums"),
+                    checked = rules.enabled && rules.favoriteAlbums,
+                    enabled = rules.enabled,
+                    onCheckedChange = { enabled -> updateRules { it.copy(favoriteAlbums = enabled) } },
+                )
+            }
+            item {
+                SwitchSetting(
+                    title = t("settings.storage.smart.rule.favoriteArtists"),
+                    checked = rules.enabled && rules.favoriteArtists,
+                    enabled = rules.enabled,
+                    onCheckedChange = { enabled -> updateRules { it.copy(favoriteArtists = enabled) } },
+                )
+            }
         }
 
         settingsSection(

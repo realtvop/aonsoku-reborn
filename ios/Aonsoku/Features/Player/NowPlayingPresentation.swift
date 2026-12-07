@@ -96,7 +96,6 @@ nonisolated struct PlayerArtworkFrame: Equatable, Animatable {
 /// The compact destination follows the native accessory's presentation frame.
 struct PlayerArtworkSlot: View {
     let location: PlayerArtworkLocation
-    var cornerRadius: CGFloat = 8
     var shadowRadius: CGFloat = 0
 
     @Environment(PlayerPresentationState.self) private var presentation
@@ -111,7 +110,8 @@ struct PlayerArtworkSlot: View {
                 } action: { rect in
                     guard rect.width > 0, rect.height > 0 else { return }
                     presentation.artworkFrames[location] = PlayerArtworkFrame(
-                        rect: rect, cornerRadius: cornerRadius, shadowRadius: shadowRadius
+                        rect: rect, cornerRadius: Layout.artworkRadius(side: rect.width),
+                        shadowRadius: shadowRadius
                     )
                 }
                 .accessibilityHidden(true)
@@ -650,18 +650,11 @@ private struct NowPlayingPresentation: ViewModifier {
     }
 
     private func compactArtworkFrame(in accessory: PlayerAccessoryLayout) -> PlayerArtworkFrame {
-        if accessory.style == .bar {
-            return PlayerArtworkFrame(
-                rect: PadPlayerBarLayout.artworkFrame(in: accessory.frame),
-                cornerRadius: PadPlayerBarLayout.artworkCornerRadius * PadPlayerBarLayout.scale,
-                shadowRadius: 0
-            )
-        }
-        let layout = MiniPlayerLayout(compactProgress: accessory.compactProgress)
+        let rect = accessory.style == .bar
+            ? PadPlayerBarLayout.artworkFrame(in: accessory.frame)
+            : MiniPlayerLayout(compactProgress: accessory.compactProgress).artworkFrame(in: accessory.frame)
         return PlayerArtworkFrame(
-            rect: layout.artworkFrame(in: accessory.frame),
-            cornerRadius: MiniPlayerLayout.artworkCornerRadius,
-            shadowRadius: 0
+            rect: rect, cornerRadius: Layout.artworkRadius(side: rect.width), shadowRadius: 0
         )
     }
 
@@ -685,7 +678,7 @@ private struct NowPlayingPresentation: ViewModifier {
                     y: viewport.minY + header.midY - 32 + presentation.dragOffset,
                     width: 64, height: 64
                 ),
-                cornerRadius: 8,
+                cornerRadius: Layout.artworkRadius(side: 64),
                 shadowRadius: 10
             )
         }
@@ -787,7 +780,7 @@ private struct PlayerMenuPreview: View {
     var body: some View {
         WithPerceptionTracking {
             HStack(spacing: 12) {
-                PlayerArtwork(cornerRadius: 8, size: .large)
+                PlayerArtwork(size: .large)
                     .frame(width: 72, height: 72)
                     .accessibilityHidden(true)
 

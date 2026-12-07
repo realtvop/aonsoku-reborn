@@ -7,13 +7,14 @@ enum QueueScrollAnchorTests {
         headerY: CGFloat = 608, headerHeight: CGFloat = 64,
         viewport: CGFloat = 500, content: CGFloat = 2_000,
         topInset: CGFloat = 0, bottomInset: CGFloat = 0,
-        hasHistory: Bool = true, padding: CGFloat = 0
+        hasHistory: Bool = true, padding: CGFloat = 0, wide: Bool = false
     ) -> QueueScrollAnchors {
         QueueScrollAnchors(
             header: CGRect(x: 24, y: headerY, width: 320, height: headerHeight),
             viewportHeight: viewport, contentHeight: content,
             topInset: topInset, bottomInset: bottomInset,
-            hasHistory: hasHistory, appliedHistoryPadding: padding
+            hasHistory: hasHistory, appliedHistoryPadding: padding,
+            restingInset: wide ? 0 : 8, hasUpcomingAnchor: !wide
         )
     }
 
@@ -29,6 +30,13 @@ enum QueueScrollAnchorTests {
         precondition(normal.snapTarget(for: 645) == normal.upcoming, "Upcoming boundary retains attraction")
         precondition(normal.snapTarget(for: 600) == nil, "No redundant animation at the current anchor")
         precondition(normal.snapTarget(for: 800) == nil, "Distant upcoming rows keep native scrolling")
+        let fromHistory = normal.history!
+        precondition(normal.rest(at: fromHistory) == .history && normal.rest(at: 600) == .current)
+        precondition(normal.snapTarget(for: fromHistory + 44, from: .history) == normal.history,
+                     "44pt out of history goes back to it")
+        precondition(normal.snapTarget(for: fromHistory + 45, from: .history) == normal.current,
+                     "Leaving history by more than 44pt reaches the current track")
+        precondition(normal.snapTarget(for: 400, from: .between) == normal.current, "Midway picks the nearer anchor")
 
         let short = anchors(headerY: 128, content: 700, topInset: 20)
         precondition(short.historyPadding == 352, "Short history needs enough leading space")
@@ -47,6 +55,15 @@ enum QueueScrollAnchorTests {
         precondition(resized.historyPadding == 552, "Viewport growth updates the required space")
         let reduced = anchors(headerY: 680, viewport: 400, topInset: 20, padding: 552)
         precondition(reduced.historyPadding == 252, "Viewport shrink releases excess leading space")
+
+        // The wide queue rests on a 1pt marker right above Continue Playing.
+        let wide = anchors(headerY: 600, headerHeight: 1, wide: true)
+        precondition(wide.current == 600 && wide.upcoming == nil)
+        precondition(wide.snapTarget(for: 556) == wide.current, "44pt still restores Continue Playing")
+        precondition(wide.snapTarget(for: 555.9) == wide.history, "Crossing 44pt enters history")
+        precondition(600 - wide.snapTarget(for: 550)! >= 500, "Continue Playing leaves the viewport")
+        precondition(wide.snapTarget(for: 620) == nil, "Upcoming rows scroll freely")
+        precondition(wide.snapTarget(for: 90) == nil, "Older history stays freely scrollable")
 
         precondition(QueueScrollAnchors.easedProgress(-1) == 0)
         precondition(QueueScrollAnchors.easedProgress(2) == 1)

@@ -755,7 +755,7 @@ describe("NativeAudioService", () => {
 
   it("downloads audio files with progress and completion events", async () => {
     const songId = "song-download";
-    const body = Buffer.from("downloaded audio bytes");
+    const body = Buffer.from("OggSdownloaded audio bytes");
     const fetchMock = mockAudioFetch({
       body,
       contentType: "audio/ogg",
@@ -816,13 +816,13 @@ describe("NativeAudioService", () => {
       },
     });
     expect(await fs.readFile(fileURLToPath(completed.uri), "utf8")).toBe(
-      "downloaded audio bytes",
+      "OggSdownloaded audio bytes",
     );
   });
 
   it("downloads audio files from the desktop URL resolver without a loaded stream", async () => {
     const songId = "song-resolved-download";
-    const body = Buffer.from("resolved downloaded audio bytes");
+    const body = Buffer.from("ID3resolved downloaded audio bytes");
     const fetchMock = mockAudioFetch({
       body,
       contentType: "audio/mpeg",
@@ -912,10 +912,49 @@ describe("NativeAudioService", () => {
     });
   });
 
+  it("rejects a Subsonic error document mislabeled as audio without caching it", async () => {
+    const songId = "song-error-document";
+    mockAudioFetch({
+      body: Buffer.from('{"subsonic-response":{"status":"failed"}}'),
+      contentType: "audio/mpeg",
+    });
+    await service.load({
+      source: { kind: "stream", url: "https://server/rest/stream", songId },
+    });
+
+    const failed = waitForServiceEvent(service, "downloadFailed", (event) => event.songId === songId);
+    await service.downloadAudioFile({ songId });
+
+    await expect(failed).resolves.toMatchObject({ error: "Expected an audio response." });
+    await expect(service.resolveAudioFile({ songId })).resolves.toEqual({ file: null });
+  });
+
+  it.each([null, "application/octet-stream"])(
+    "publishes a detected FLAC using the verified MIME when declared as %s",
+    async (contentType) => {
+      const songId = "detected-flac";
+      mockAudioFetch({ body: Buffer.from("fLaCdownloaded bytes"), contentType });
+      await service.load({
+        source: { kind: "stream", url: "https://server/rest/stream", songId },
+      });
+
+      const completed = waitForServiceEvent(
+        service, "downloadCompleted", (event) => event.songId === songId,
+      );
+      await service.downloadAudioFile({ songId });
+      const event = await completed;
+      expect(event.contentType).toBe("audio/flac");
+      expect(fileURLToPath(event.uri)).toMatch(/\.flac$/);
+      await expect(service.resolveAudioFile({ songId })).resolves.toMatchObject({
+        file: { uri: event.uri, contentType: "audio/flac" },
+      });
+    },
+  );
+
   it("cancels active audio downloads without completing or failing them", async () => {
     const songId = "song-cancel";
     mockSlowAudioFetch({
-      body: Buffer.from("slow downloaded audio bytes"),
+      body: Buffer.from("ID3slow downloaded audio bytes"),
       contentType: "audio/mpeg",
       chunkDelayMs: 50,
     });
@@ -954,7 +993,7 @@ describe("NativeAudioService", () => {
 
   it("emits streamCacheCompleted for the default loaded stream cache path", async () => {
     const songId = "song-background-cache";
-    const body = Buffer.from("background cached audio");
+    const body = Buffer.from("fLaCbackground cached audio");
     mockAudioFetch({
       body,
       contentType: "audio/flac",
@@ -1060,7 +1099,7 @@ describe("NativeAudioService", () => {
   it("does not start a second fetch when the same songId is downloaded twice", async () => {
     const songId = "song-duplicate-download";
     const fetchMock = mockSlowAudioFetch({
-      body: Buffer.from("slow downloaded audio bytes"),
+      body: Buffer.from("ID3slow downloaded audio bytes"),
       contentType: "audio/mpeg",
       chunkDelayMs: 50,
     });
@@ -1096,7 +1135,7 @@ describe("NativeAudioService", () => {
       "song-cancelall-3",
     ];
     mockSlowAudioFetch({
-      body: Buffer.from("slow downloaded audio bytes"),
+      body: Buffer.from("ID3slow downloaded audio bytes"),
       contentType: "audio/mpeg",
       chunkDelayMs: 100,
     });
@@ -2477,14 +2516,16 @@ describe("NativeAudioService", () => {
 function mockAudioFetch(options: {
   body: Buffer;
   statusCode?: number;
-  contentType?: string;
+  contentType?: string | null;
 }) {
   return vi.spyOn(globalThis, "fetch").mockResolvedValue(
     new Response(new Uint8Array(options.body), {
       status: options.statusCode ?? 200,
       headers: {
         "content-length": options.body.byteLength.toString(),
-        "content-type": options.contentType ?? "audio/mpeg",
+        ...(options.contentType === null
+          ? {}
+          : { "content-type": options.contentType ?? "audio/mpeg" }),
       },
     }),
   );

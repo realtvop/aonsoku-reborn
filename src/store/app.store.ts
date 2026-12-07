@@ -45,6 +45,11 @@ const HIDE_RADIOS_SECTION = configSource.HIDE_RADIOS_SECTION as
   | undefined;
 const SERVER_TYPE = configSource.SERVER_TYPE as string | undefined;
 
+async function endCoordinationSession(): Promise<void> {
+  const { useCoordinationStore } = await import("@/coordination/store");
+  await useCoordinationStore.getState().endSession();
+}
+
 async function getServerInfoWithOverride(
   url: string,
   fallbackServerType = "subsonic",
@@ -373,10 +378,7 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
               }
 
               if (isNativeBridgeAvailable()) {
-                const { useCoordinationStore } = await import(
-                  "@/coordination/store"
-                );
-                await useCoordinationStore.getState().endSession();
+                await endCoordinationSession();
                 const result = await getNativeBridge().login({
                   url: primaryUrl,
                   fallbackUrl: normalizedFallbackUrl || undefined,
@@ -428,10 +430,7 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
                 );
 
                 if (canConnect) {
-                  const { useCoordinationStore } = await import(
-                    "@/coordination/store"
-                  );
-                  await useCoordinationStore.getState().endSession();
+                  await endCoordinationSession();
                   const serverInfo =
                     await getServerInfoWithOverride(primaryUrl);
 
@@ -500,10 +499,7 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
               const changedAccountServer =
                 normalizedPrimaryUrl !== previousPrimary;
               if (changedAccountServer) {
-                const { useCoordinationStore } = await import(
-                  "@/coordination/store"
-                );
-                await useCoordinationStore.getState().endSession();
+                await endCoordinationSession();
                 if (isNativeBridgeAvailable())
                   await getNativeBridge().clearCredentials();
               }
@@ -577,10 +573,7 @@ export const useAppStore = createWithEqualityFn<IAppContext>()(
               return true;
             },
             removeConfig: async () => {
-              const { useCoordinationStore } = await import(
-                "@/coordination/store"
-              );
-              await useCoordinationStore.getState().endSession();
+              await endCoordinationSession();
               if (isNativeBridgeAvailable()) {
                 await getNativeBridge().clearCredentials();
               }

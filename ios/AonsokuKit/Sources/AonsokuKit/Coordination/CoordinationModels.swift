@@ -373,7 +373,7 @@ public struct CoordinationDeviceSnapshot: Equatable, Sendable {
         let clamp: (Double) -> Double = { value in
             duration > 0 ? min(max(value, 0), duration) : max(value, 0)
         }
-        guard snapshot.isPlaying else { return clamp(snapshot.progressSeconds) }
+        guard snapshot.isPlaying, !snapshot.isWaiting else { return clamp(snapshot.progressSeconds) }
         let serverLag = max(0, serverTime - lastConfirmedAt)
         let localElapsed = max(0, now - receivedAt)
         return clamp(snapshot.progressSeconds + serverLag + localElapsed)
