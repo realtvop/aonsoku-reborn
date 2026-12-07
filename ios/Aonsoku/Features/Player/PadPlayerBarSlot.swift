@@ -43,7 +43,8 @@ struct PadPlayerBarSlot: View {
         guard isActive, column.width > 0, column.height > 0 else { return }
         let width = PadPlayerBarLayout.width(
             inColumn: column.width,
-            isSidebarDocked: measurement.isSidebarDocked
+            isSidebarDocked: measurement.isSidebarDocked,
+            isPortrait: measurement.isPortrait
         )
         let layout = PlayerAccessoryLayout(
             frame: CGRect(
@@ -115,6 +116,7 @@ private struct PadPlayerColumnProbe: UIViewRepresentable {
     struct Measurement: Equatable {
         var column: CGRect = .zero
         var isSidebarDocked: Bool = false
+        var isPortrait: Bool = false
         var isCovered: Bool = false
     }
 
@@ -240,6 +242,7 @@ private struct PadPlayerColumnProbe: UIViewRepresentable {
                     width: columnInWindow.width, height: slotInWindow.height
                 ),
                 isSidebarDocked: isDocked,
+                isPortrait: window.bounds.height > window.bounds.width,
                 isCovered: isCovered
             )
             guard next != lastMeasurement else { return }

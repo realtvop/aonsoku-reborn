@@ -53,9 +53,12 @@ nonisolated struct PadPlayerBarLayout: Equatable {
 
     var width: CGFloat
 
-    /// Give the bar more of the content column while the sidebar is docked.
-    static func width(inColumn column: CGFloat, isSidebarDocked: Bool) -> CGFloat {
-        let fraction: CGFloat = isSidebarDocked ? 0.85 : 0.64
+    /// Give the bar more of the content column while the sidebar is docked,
+    /// or in a portrait window, where the column is narrow.
+    static func width(
+        inColumn column: CGFloat, isSidebarDocked: Bool, isPortrait: Bool = false
+    ) -> CGFloat {
+        let fraction: CGFloat = isSidebarDocked ? 0.85 : (isPortrait ? 0.82 : 0.64)
         let minimum: CGFloat = isSidebarDocked ? 660 : 600
         let preferred = min(max(column * fraction, minimum), 900)
         return max(min(preferred, column - 32), 0)

@@ -276,8 +276,8 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   clearance above the floating bar. Its `PadPlayerColumnProbe` measures the main content column in window coordinates (`UITabBarController.contentLayoutGuide`
   on iOS 26+, `safeAreaLayoutGuide` earlier) so `PlayerAccessoryLayout` stays
   centered inside the unobscured content column. The bar targets 85% of the
-  column when the sidebar is docked (660–900pt) and 64% when it is hidden
-  (600–900pt), with at least 16pt of clearance on each side. With a home
+  column when the sidebar is docked (660–900pt) and, when it is hidden, 82%
+  in a portrait window or 64% otherwise (600–900pt), with at least 16pt of clearance on each side. With a home
   indicator the bar rests on the bottom safe-area edge, so the indicator sits
   as far from the bar as from the screen edge; without one it keeps 12pt. While a sidebar
   floats over the page (portrait), the bar keeps the full window's content
