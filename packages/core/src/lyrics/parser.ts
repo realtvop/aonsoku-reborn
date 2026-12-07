@@ -59,16 +59,14 @@ function isSynced(text: string): boolean {
 function timedLines(
   text: string,
   includeWords = false,
-): (TimedLine & {
-  sourceMs: number;
-  words: TimedLine[];
-})[] {
+) {
   const source = splitLines(text);
-  let offsetMs = 0;
+  let offset: number | undefined;
   for (const line of source) {
-    const offset = Number(offsetTag.exec(line)?.[1]);
-    if (Number.isSafeInteger(offset)) offsetMs = offset;
+    const value = Number(offsetTag.exec(line)?.[1]);
+    if (Number.isSafeInteger(value)) offset = value;
   }
+  const offsetMs = offset ?? 0;
 
   const lines: (TimedLine & { sourceMs: number; words: TimedLine[] })[] = [];
   for (const line of source) {
@@ -97,7 +95,10 @@ function timedLines(
       }
     }
   }
-  return lines.sort((a, b) => a.sourceMs - b.sourceMs);
+  return {
+    lines: lines.sort((a, b) => a.sourceMs - b.sourceMs),
+    hasOffset: offset !== undefined,
+  };
 }
 
 function endOf(
@@ -119,22 +120,31 @@ export function parseLrcLines(
   romaji: string | null = null,
   includeWords = true,
 ): (LyricLine & { words: WordCue[] })[] {
-  const timed = timedLines(text, includeWords);
+  const { lines: timed } = timedLines(text, includeWords);
 
+  const companion = timedLines(romaji ?? "");
   const roman = new Map(
-    timedLines(romaji ?? "")
+    companion.lines
       .filter((line) => line.text.length > 0)
-      .map((line) => [line.startMs, line.text]),
+      .map((line) => [
+        companion.hasOffset ? line.startMs : line.sourceMs,
+        line.text,
+      ]),
   );
 
-  const main: Array<TimedLine & { translation: string; words: TimedLine[] }> =
-    [];
+  const main: Array<
+    TimedLine & { translation: string; roman: string; words: TimedLine[] }
+  > = [];
   for (let index = 0; index < timed.length; index++) {
     const { sourceMs, ...line } = timed[index];
     const next = timed[index + 1];
     // Distinct cues can both clamp to zero after applying a negative offset.
     const translation = next?.sourceMs === sourceMs ? timed[++index].text : "";
-    main.push({ ...line, translation });
+    main.push({
+      ...line,
+      translation,
+      roman: roman.get(companion.hasOffset ? line.startMs : sourceMs) ?? "",
+    });
   }
 
   return main.map((line, index) => {
@@ -142,7 +152,6 @@ export function parseLrcLines(
     return {
       ...line,
       endMs,
-      roman: roman.get(line.startMs) ?? "",
       words: line.words.flatMap((word, wordIndex) => {
         const startMs = Math.max(line.startMs, Math.min(endMs, word.startMs));
         const end = Math.max(

@@ -79,7 +79,10 @@ export function collection<A>(
   });
 }
 
-export function decodeResponse(response: HostHttpResponse) {
+export function decodeResponse(
+  response: HostHttpResponse,
+  allowEmptyXmlSuccess: boolean,
+) {
   return Effect.suspend(() => {
     const status = response.status;
     if (status === 401 || status === 403) {
@@ -88,7 +91,8 @@ export function decodeResponse(response: HostHttpResponse) {
       );
     }
 
-    const envelope = parseSubsonicResponse(response.body) ?? {};
+    const envelope =
+      parseSubsonicResponse(response.body, allowEmptyXmlSuccess) ?? {};
     const code = readSubsonicError(envelope).code ?? 0;
     if (envelope.status === "failed" && isSubsonicAuthError(code)) {
       return Effect.fail(

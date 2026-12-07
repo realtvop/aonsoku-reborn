@@ -1,4 +1,4 @@
-import { audioFileExtension } from "@aonsoku/core/offline";
+import { audioFileExtension } from "@aonsoku/core/offline-media";
 import { Buffer } from "node:buffer";
 import { createRequire } from "node:module";
 import path from "node:path";

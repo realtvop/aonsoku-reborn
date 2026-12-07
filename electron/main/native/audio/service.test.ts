@@ -929,6 +929,28 @@ describe("NativeAudioService", () => {
     await expect(service.resolveAudioFile({ songId })).resolves.toEqual({ file: null });
   });
 
+  it.each([null, "application/octet-stream"])(
+    "publishes a detected FLAC using the verified MIME when declared as %s",
+    async (contentType) => {
+      const songId = "detected-flac";
+      mockAudioFetch({ body: Buffer.from("fLaCdownloaded bytes"), contentType });
+      await service.load({
+        source: { kind: "stream", url: "https://server/rest/stream", songId },
+      });
+
+      const completed = waitForServiceEvent(
+        service, "downloadCompleted", (event) => event.songId === songId,
+      );
+      await service.downloadAudioFile({ songId });
+      const event = await completed;
+      expect(event.contentType).toBe("audio/flac");
+      expect(fileURLToPath(event.uri)).toMatch(/\.flac$/);
+      await expect(service.resolveAudioFile({ songId })).resolves.toMatchObject({
+        file: { uri: event.uri, contentType: "audio/flac" },
+      });
+    },
+  );
+
   it("cancels active audio downloads without completing or failing them", async () => {
     const songId = "song-cancel";
     mockSlowAudioFetch({
@@ -2494,14 +2516,16 @@ describe("NativeAudioService", () => {
 function mockAudioFetch(options: {
   body: Buffer;
   statusCode?: number;
-  contentType?: string;
+  contentType?: string | null;
 }) {
   return vi.spyOn(globalThis, "fetch").mockResolvedValue(
     new Response(new Uint8Array(options.body), {
       status: options.statusCode ?? 200,
       headers: {
         "content-length": options.body.byteLength.toString(),
-        "content-type": options.contentType ?? "audio/mpeg",
+        ...(options.contentType === null
+          ? {}
+          : { "content-type": options.contentType ?? "audio/mpeg" }),
       },
     }),
   );

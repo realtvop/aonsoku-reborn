@@ -7,6 +7,14 @@ import Network
 import XCTest
 
 final class CoreBridgeTests: XCTestCase {
+    private actor CoreDownloadCapture {
+        private(set) var last: HostDownloadEvent?
+
+        func append(_ events: [HostDownloadEvent]) {
+            if let event = events.last { last = event }
+        }
+    }
+
     #if os(iOS) && !targetEnvironment(simulator)
     func testCoreKeychainStorageRoundTrip() throws {
         let storage = CoreKeychainStorage()
@@ -423,6 +431,43 @@ final class CoreBridgeTests: XCTestCase {
                 XCTAssertEqual(error, .hostError(kind: .network))
             }
             XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: paths.tempDir), [])
+        }
+    }
+
+    func testMp4DownloadRequiresAnAudioTrackBeforePublishing() async throws {
+        func box(_ type: String, _ contents: Data) -> Data {
+            var size = UInt32(contents.count + 8).bigEndian
+            return Data(bytes: &size, count: 4) + Data(type.utf8) + contents
+        }
+
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fs = try makeCoreFileSystem(root)
+        let paths = await fs.storagePaths()
+        let path = paths.tempDir + "/track.partial"
+        let http = HostHttpAdapter()
+        for handler in ["vide", "soun"] {
+            let hdlr = Data(repeating: 0, count: 8) + Data(handler.utf8) + Data(repeating: 0, count: 12)
+            let body = box("ftyp", Data("isom\0\0\0\0".utf8))
+                + box("free", Data(repeating: 0, count: 512))
+                + box("moov", box("trak", box("mdia", box("hdlr", hdlr))))
+            let server = try CoreDownloadFixture(body: body, contentType: "video/mp4")
+            defer { server.stop() }
+            if handler == "soun" {
+                let events = CoreDownloadCapture()
+                try await http.downloadToFile(server.request(path), fileSystem: fs) { await events.append($0) }
+                let last = await events.last
+                XCTAssertEqual(last, .completed(mimeType: "audio/mp4", path: path))
+                XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: path)), body)
+            } else {
+                do {
+                    try await http.downloadToFile(server.request(path), fileSystem: fs) { _ in }
+                    XCTFail("Published an MP4 without an audio track")
+                } catch let error as HostDownloadToFileError {
+                    XCTAssertEqual(error, .hostError(kind: .network))
+                }
+                XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: paths.tempDir), [])
+            }
         }
     }
 

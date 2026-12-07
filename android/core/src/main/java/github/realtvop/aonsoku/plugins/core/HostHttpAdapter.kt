@@ -235,9 +235,15 @@ internal class HostHttpAdapter(client: OkHttpClient) {
                     val body = checkNotNull(it.body)
                     val total = body.contentLength().takeIf { size -> size >= 0 }
                     val source = body.source()
+                    val contentType = body.contentType()?.let { type -> type.type + "/" + type.subtype }
+                        ?.lowercase(Locale.ROOT)
                     source.request(512)
-                    val prefix = source.peek().readByteArray(minOf(source.buffer.size, 512))
-                    val mime = mediaType(body.contentType()?.let { type -> type.type + "/" + type.subtype }, prefix)
+                    val header = source.peek().readByteArray(minOf(source.buffer.size, 512))
+                    val prefix = if (contentType in mp4Mime || matches(header, "ftyp", 4)) {
+                        source.request(audioPrefixBytes)
+                        source.peek().readByteArray(minOf(source.buffer.size, audioPrefixBytes))
+                    } else header
+                    val mime = mediaType(contentType, prefix)
                     destination.stageAndPublish(replacing = true, write = { output ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                         var received = 0L
@@ -297,13 +303,20 @@ internal class HostHttpAdapter(client: OkHttpClient) {
         return client.newCall(builder.tag(Dispatch::class.java, dispatch).build()).also { it.timeout().timeout(payload.timeoutMs, TimeUnit.MILLISECONDS) }
     }
     companion object {
+        private const val audioPrefixBytes = 64L * 1024
         private val audioMime = Regex("audio/[a-z0-9.+-]+|application/ogg")
+        private val mp4Mime = setOf("audio/mp4", "audio/m4a", "audio/x-m4a", "video/mp4", "application/mp4")
 
-        private fun mediaType(contentType: String?, prefix: ByteArray): String {
-            val mime = contentType?.lowercase(Locale.ROOT)
+        private fun mediaType(mime: String?, prefix: ByteArray): String {
             val declared = mime?.takeIf(audioMime::matches)
-            if (prefix.isEmpty() || (declared == null && mime != null && mime != "application/octet-stream")) {
+            val declaredMp4 = mime in mp4Mime
+            if (prefix.isEmpty() || (declared == null && !declaredMp4 && mime != null && mime != "application/octet-stream")) {
                 throw IOException("Download did not contain audio")
+            }
+            val isMp4 = matches(prefix, "ftyp", 4)
+            if (declaredMp4 || isMp4) {
+                if (isMp4 && hasMp4AudioTrack(prefix)) return "audio/mp4"
+                throw IOException("Download did not contain an MP4 audio track")
             }
             val magic = sniffMedia(prefix)
             if (magic != null) return declared ?: magic
@@ -323,16 +336,15 @@ internal class HostHttpAdapter(client: OkHttpClient) {
             return declared
         }
 
-        private fun sniffMedia(bytes: ByteArray): String? {
-            fun matches(marker: String, offset: Int = 0): Boolean =
-                bytes.size >= offset + marker.length &&
-                    marker.indices.all { bytes[it + offset] == marker[it].code.toByte() }
+        private fun matches(bytes: ByteArray, marker: String, offset: Int = 0): Boolean =
+            bytes.size >= offset + marker.length &&
+                marker.indices.all { bytes[it + offset] == marker[it].code.toByte() }
 
-            if (matches("fLaC")) return "audio/flac"
-            if (matches("OggS")) return "application/ogg"
-            if (matches("ID3")) return "audio/mpeg"
-            if (matches("RIFF") && matches("WAVE", 8)) return "audio/wav"
-            if (matches("ftyp", 4)) return "audio/mp4"
+        private fun sniffMedia(bytes: ByteArray): String? {
+            if (matches(bytes, "fLaC")) return "audio/flac"
+            if (matches(bytes, "OggS")) return "application/ogg"
+            if (matches(bytes, "ID3")) return "audio/mpeg"
+            if (matches(bytes, "RIFF") && matches(bytes, "WAVE", 8)) return "audio/wav"
             if (bytes.size >= 2 && bytes[0] == 0xff.toByte()) {
                 val header = bytes[1].toInt() and 0xff
                 if (header != 0xfe && header and 0xe0 == 0xe0 && header and 0x18 != 0x08) {
@@ -340,6 +352,44 @@ internal class HostHttpAdapter(client: OkHttpClient) {
                 }
             }
             return null
+        }
+
+        private fun hasMp4AudioTrack(bytes: ByteArray): Boolean {
+            val view = ByteBuffer.wrap(bytes)
+            data class Box(val type: Int, val payload: Int, val end: Int)
+
+            fun boxAt(start: Int, end: Int): Box? {
+                if (start + 8 > end) return null
+                val size32 = view.getInt(start).toLong() and 0xffffffffL
+                val header = if (size32 == 1L) 16 else 8
+                if (start + header > end) return null
+                val size = if (size32 == 1L) view.getLong(start + 8) else size32
+                if (size < header || size > end - start) return null
+                return Box(view.getInt(start + 4), start + header, start + size.toInt())
+            }
+
+            // moov / trak / mdia / hdlr
+            val path = intArrayOf(0x6d6f6f76, 0x7472616b, 0x6d646961, 0x68646c72)
+            fun containsAudio(start: Int, end: Int, depth: Int): Boolean {
+                var cursor = start
+                while (cursor < end) {
+                    val box = boxAt(cursor, end) ?: return false
+                    cursor = box.end
+                    if (box.type != path[depth]) continue
+                    if (depth == path.lastIndex) {
+                        if (box.end - box.payload >= 24 && view.getInt(box.payload) == 0 &&
+                            view.getInt(box.payload + 8) == 0x736f756e) return true // soun
+                    } else if (containsAudio(box.payload, box.end, depth + 1)) {
+                        return true
+                    }
+                }
+                return false
+            }
+
+            val ftyp = boxAt(0, bytes.size) ?: return false
+            val payloadSize = ftyp.end - ftyp.payload
+            return ftyp.type == 0x66747970 && payloadSize >= 8 && payloadSize % 4 == 0 &&
+                containsAudio(ftyp.end, bytes.size, 0)
         }
 
         private const val maxRedirects = 5

@@ -147,10 +147,27 @@ function xmlAttributes(source: string): SubsonicEnvelope | undefined {
   return source.slice(end).trim() === "" ? fields : undefined;
 }
 
-// Subsonic XML probes only need the root attributes and the failed response's
-// error element. The JSON path retains the complete endpoint payload.
+const emptyResponseEndpoints = new Set([
+  "ping",
+  "scrobble",
+  "star",
+  "unstar",
+  "setRating",
+  "updatePlaylist",
+  "deletePlaylist",
+  "createInternetRadioStation",
+  "updateInternetRadioStation",
+  "deleteInternetRadioStation",
+]);
+
+export function acceptsEmptySubsonicResponse(path: string): boolean {
+  const endpoint = path.split("?", 1)[0].split("/").pop() ?? "";
+  return emptyResponseEndpoints.has(endpoint.replace(/\.view$/, ""));
+}
+
 export function parseSubsonicResponse(
   body: string,
+  allowEmptyXmlSuccess = false,
 ): SubsonicEnvelope | undefined {
   const source = body.trim();
   if (!source.startsWith("<")) {
@@ -161,6 +178,14 @@ export function parseSubsonicResponse(
     }
   }
 
+  return parseSubsonicXml(source, allowEmptyXmlSuccess);
+}
+
+// XML decoding covers only empty success envelopes and the error element.
+function parseSubsonicXml(
+  source: string,
+  allowEmptySuccess: boolean,
+): SubsonicEnvelope | undefined {
   const xml = source
     .replace(/^<\?xml\s[^?]*\?>/, "")
     .replace(/<!--[\s\S]*?-->/g, "")
@@ -172,11 +197,18 @@ export function parseSubsonicResponse(
   const envelope = xmlAttributes(selfClosing ? root[1].slice(0, -1) : root[1]);
   if (!envelope) return undefined;
   const rest = xml.slice(root[0].length);
-  if (selfClosing) return rest === "" ? envelope : undefined;
-
-  const children = /^([\s\S]*)<\/subsonic-response\s*>$/.exec(rest)?.[1].trim();
+  const children = selfClosing
+    ? rest === ""
+      ? ""
+      : undefined
+    : /^([\s\S]*)<\/subsonic-response\s*>$/.exec(rest)?.[1].trim();
   if (children === undefined) return undefined;
-  if (children === "") return envelope;
+  if (children === "") {
+    return envelope.status === "failed" ||
+      (allowEmptySuccess && envelope.status === "ok")
+      ? envelope
+      : undefined;
+  }
 
   // A partial parse of an XML list could be mistaken for an empty collection.
   if (envelope.status !== "failed") return undefined;
@@ -192,12 +224,14 @@ export function parseSubsonicResponse(
 // Callers retain their transport error mapping and credential storage.
 export async function readSubsonicPayload(
   response: Response,
+  allowEmptyXmlSuccess = false,
 ): Promise<unknown> {
-  if (response.headers?.get("content-type")?.toLowerCase().includes("xml")) {
-    const envelope = parseSubsonicResponse(await response.text());
+  const body = (await response.text()).trim();
+  if (body.startsWith("<")) {
+    const envelope = parseSubsonicXml(body, allowEmptyXmlSuccess);
     return envelope && { "subsonic-response": envelope };
   }
-  return response.json();
+  return JSON.parse(body);
 }
 
 export function scrobbleQuery(

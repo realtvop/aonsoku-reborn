@@ -1,4 +1,5 @@
 import {
+  acceptsEmptySubsonicResponse,
   DEFAULT_PROTOCOL_VERSION,
   isSubsonicAuthError,
   protocolVersionNumber,
@@ -237,13 +238,16 @@ export class DesktopNativeBridgeService {
       throw new Error(`http_error: HTTP ${response.status}`);
     }
 
-    let json: unknown;
+    let payload: unknown;
     try {
-      json = await readSubsonicPayload(response);
+      payload = await readSubsonicPayload(
+        response,
+        acceptsEmptySubsonicResponse(options.path),
+      );
     } catch {
-      throw new Error("parse_error: Failed to parse JSON response");
+      throw new Error("parse_error: Failed to parse Subsonic response");
     }
-    const data = readSubsonicResponse(json);
+    const data = readSubsonicResponse(payload);
     if (!data) throw new Error("parse_error: Missing subsonic response");
     if (data.status === "failed") {
       const detail = readSubsonicError(data);
@@ -251,6 +255,9 @@ export class DesktopNativeBridgeService {
         ? "auth_failed"
         : "server_error";
       throw new Error(`${prefix}: ${detail.message ?? "Request failed"}`);
+    }
+    if (data.status !== "ok") {
+      throw new Error("parse_error: Invalid Subsonic response status");
     }
     return {
       count: Number.parseInt(response.headers.get("x-total-count") ?? "0", 10),

@@ -318,13 +318,21 @@ private final class CoreDownloadDelegate: NSObject, URLSessionDownloadDelegate, 
     }
 
     private static func mediaType(_ contentType: String?, file: CoreFileDescriptor) throws -> String {
-        var bytes = [UInt8](repeating: 0, count: 512)
+        var bytes = [UInt8](repeating: 0, count: 64 * 1024)
         let count = bytes.withUnsafeMutableBytes { pread(file.fd, $0.baseAddress, $0.count, 0) }
         guard count > 0 else { throw CoreHostFailure(.network) }
         let prefix = bytes.prefix(count)
         let mime = contentType?.lowercased()
         let declared = mime?.range(of: "^(audio/[a-z0-9.+-]+|application/ogg)$", options: .regularExpression) != nil
-        guard declared || mime == nil || mime == "application/octet-stream" else { throw CoreHostFailure(.network) }
+        let declaredMp4 = ["audio/mp4", "audio/m4a", "audio/x-m4a", "video/mp4", "application/mp4"].contains(mime ?? "")
+        guard declared || declaredMp4 || mime == nil || mime == "application/octet-stream" else {
+            throw CoreHostFailure(.network)
+        }
+        let isMp4 = prefix.dropFirst(4).starts(with: "ftyp".utf8)
+        if declaredMp4 || isMp4 {
+            guard isMp4, hasMp4AudioTrack(prefix) else { throw CoreHostFailure(.network) }
+            return "audio/mp4"
+        }
         if let detected = sniffMedia(prefix) { return mime.flatMap { declared ? $0 : nil } ?? detected }
 
         let text = String(bytes: prefix, encoding: .utf8)
@@ -344,11 +352,53 @@ private final class CoreDownloadDelegate: NSObject, URLSessionDownloadDelegate, 
         if prefix.starts(with: "OggS".utf8) { return "application/ogg" }
         if prefix.starts(with: "ID3".utf8) { return "audio/mpeg" }
         if prefix.starts(with: "RIFF".utf8), prefix.dropFirst(8).starts(with: "WAVE".utf8) { return "audio/wav" }
-        if prefix.dropFirst(4).starts(with: "ftyp".utf8) { return "audio/mp4" }
         if prefix.count >= 2, prefix[0] == 0xff, prefix[1] & 0xe0 == 0xe0, prefix[1] & 0x18 != 0x08,
            !prefix.starts(with: [0xff, 0xfe]) {
             return prefix[1] & 0x06 == 0 ? "audio/aac" : "audio/mpeg"
         }
         return nil
+    }
+
+    private static func hasMp4AudioTrack(_ bytes: ArraySlice<UInt8>) -> Bool {
+        func uint32(at offset: Int) -> UInt64 {
+            bytes[offset..<(offset + 4)].reduce(0) { ($0 << 8) | UInt64($1) }
+        }
+
+        func nextBox(_ cursor: inout Int, end: Int) -> (type: UInt64, payload: Range<Int>)? {
+            guard cursor + 8 <= end else { return nil }
+            let size32 = uint32(at: cursor)
+            let header = size32 == 1 ? 16 : 8
+            guard cursor + header <= end else { return nil }
+            let size = size32 == 1
+                ? uint32(at: cursor + 8) << 32 | uint32(at: cursor + 12)
+                : size32
+            guard size >= header, size <= end - cursor else { return nil }
+            let type = uint32(at: cursor + 4)
+            let start = cursor + header
+            cursor += Int(size)
+            return (type, start..<cursor)
+        }
+
+        func containsAudio(_ range: Range<Int>, path: ArraySlice<UInt64>) -> Bool {
+            var cursor = range.lowerBound
+            while let box = nextBox(&cursor, end: range.upperBound) {
+                guard box.type == path.first else { continue }
+                if path.count == 1 {
+                    let start = box.payload.lowerBound
+                    if box.payload.count >= 24, uint32(at: start) == 0,
+                       uint32(at: start + 8) == 0x736f756e { return true } // soun
+                } else if containsAudio(box.payload, path: path.dropFirst()) {
+                    return true
+                }
+            }
+            return false
+        }
+
+        var cursor = bytes.startIndex
+        guard let ftyp = nextBox(&cursor, end: bytes.endIndex), ftyp.type == 0x66747970,
+              ftyp.payload.count >= 8, ftyp.payload.count % 4 == 0 else { return false }
+        // moov / trak / mdia / hdlr
+        let path: [UInt64] = [0x6d6f6f76, 0x7472616b, 0x6d646961, 0x68646c72]
+        return containsAudio(cursor..<bytes.endIndex, path: path[...])
     }
 }

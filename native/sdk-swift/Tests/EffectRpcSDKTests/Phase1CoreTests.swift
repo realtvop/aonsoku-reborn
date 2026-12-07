@@ -79,12 +79,12 @@ final class Phase1CoreTests: XCTestCase {
             let lyrics = core.lyrics
             let parsed = try await lyrics.parse(.init(
                 rpcData: .init(structured: [], text: .init(
-                    romaji: "[00:01.25]hoshi", value: "[00:01.25]星\n[00:01.25]Star"
+                    romaji: "[00:01.25]hoshi", value: "[offset:1000]\n[00:01.25]星\n[00:01.25]Star"
                 )),
                 durationMs: 4_000
             ))
             XCTAssertEqual(parsed, .synced(hasRoman: true, lines: [
-                .init(endMs: 4_000, roman: "hoshi", startMs: 1_250, text: "星", translation: "Star"),
+                .init(endMs: 4_000, roman: "hoshi", startMs: 2_250, text: "星", translation: "Star"),
             ]))
 
             let settings = LyricsSettingsInput(

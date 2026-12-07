@@ -436,6 +436,39 @@ class CoreBridgeTest {
     }
 
     @Test
+    fun mp4DownloadRequiresAnAudioTrackBeforePublishing(): Unit = runBlocking {
+        fun box(type: String, contents: ByteArray): ByteArray =
+            Buffer().writeInt(contents.size + 8).writeUtf8(type).write(contents).readByteArray()
+
+        withTimeout(5_000) {
+            withDownloadFixture { server, fs, directory, http ->
+                val dest = directory.resolve("song.partial")
+                for (handler in listOf("vide", "soun")) {
+                    val hdlr = ByteArray(8) + handler.toByteArray() + ByteArray(12)
+                    val body = box("ftyp", "isom".toByteArray() + ByteArray(4)) +
+                        box("free", ByteArray(512)) +
+                        box("moov", box("trak", box("mdia", box("hdlr", hdlr))))
+                    server.enqueue(MockResponse().setHeader("Content-Type", "video/mp4").setBody(Buffer().write(body)))
+                    if (handler == "soun") {
+                        val events = mutableListOf<HostDownloadEvent>()
+                        http.downloadToFile(downloadRequest(server, dest), fs) { events.addAll(it) }
+                        assertEquals(HostDownloadEvent.Completed("audio/mp4", dest.path), events.last())
+                        assertArrayEquals(body, dest.readBytes())
+                    } else {
+                        try {
+                            http.downloadToFile(downloadRequest(server, dest), fs) {}
+                            error("Published an MP4 without an audio track")
+                        } catch (error: HostDownloadToFileErrorException) {
+                            assertEquals(HostDownloadToFileError.HostError(HostErrorKind.Network), error.error)
+                        }
+                        assertEquals(emptyList<String>(), directory.list()?.toList())
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun cancelDownloadWaitsForStagingWritesToStop(): Unit = runBlocking {
         withTimeout(5_000) {
             withDownloadFixture { server, fs, directory, http ->

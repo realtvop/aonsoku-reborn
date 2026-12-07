@@ -35,6 +35,7 @@ env-config.js
 .env.local
 
 # Build output
+*.tsbuildinfo
 out/
 dist/
 coverage/

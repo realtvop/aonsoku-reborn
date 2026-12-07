@@ -1,7 +1,7 @@
 import {
   AUDIO_VALIDATION_PREFIX_BYTES,
   validateAudioResponse,
-} from "@aonsoku/core/offline";
+} from "@aonsoku/core/offline-media";
 import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -113,7 +113,6 @@ export class DesktopAudioDownloadManager {
       }
 
       const declaredContentType = response.headers.get("content-type");
-      const contentType = declaredContentType ?? "audio/mpeg";
       const total = parseContentLength(response.headers.get("content-length"));
       tempDirectory = await fs.mkdtemp(
         path.join(tmpdir(), "aonsoku-audio-download-"),
@@ -147,7 +146,8 @@ export class DesktopAudioDownloadManager {
       }
 
       const prefix = await readAudioPrefix(tempFilePath);
-      if (!validateAudioResponse(declaredContentType, prefix)) {
+      const contentType = validateAudioResponse(declaredContentType, prefix);
+      if (!contentType) {
         throw new Error("Expected an audio response.");
       }
       activeDownload.controller.signal.throwIfAborted();

@@ -17,7 +17,7 @@ function mockFetch(response: {
   globalThis.fetch = vi.fn().mockResolvedValue({
     ok: response.ok,
     status: response.status ?? 200,
-    json: response.json ?? (() => Promise.resolve({})),
+    text: async () => JSON.stringify((await response.json?.()) ?? {}),
   });
 }
 
@@ -197,8 +197,8 @@ describe("probeServerConnection", () => {
       if (callArgs.length === 1) {
         return Promise.resolve({
           ok: true,
-          json: () =>
-            Promise.resolve({
+          text: async () =>
+            JSON.stringify({
               "subsonic-response": {
                 status: "failed",
                 error: { code: 30 },
@@ -209,8 +209,8 @@ describe("probeServerConnection", () => {
       }
       return Promise.resolve({
         ok: true,
-        json: () =>
-          Promise.resolve({
+        text: async () =>
+          JSON.stringify({
             "subsonic-response": { status: "ok", version: "1.15.0" },
           }),
       });
@@ -270,15 +270,39 @@ describe("probeServerConnection", () => {
   });
 });
 
-it("classifies a failed XML Subsonic envelope as an authentication failure", async () => {
-  globalThis.fetch = vi
-    .fn()
-    .mockResolvedValue(
-      new Response(
-        '<?xml version="1.0"?><subsonic-response status="failed" version="1.16.1"><error code="40" message="Wrong user &amp; password"/></subsonic-response>',
-        { headers: { "content-type": "text/xml; charset=utf-8" } },
+it.each(["text/xml; charset=utf-8", "text/plain"])(
+  "classifies a failed XML Subsonic envelope with MIME %s as an authentication failure",
+  async (contentType) => {
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          '<?xml version="1.0"?><subsonic-response status="failed" version="1.16.1"><error code="40" message="Wrong user &amp; password"/></subsonic-response>',
+          { headers: { "content-type": contentType } },
+        ),
+      );
+    await expect(
+      probeServerConnection(
+        "https://example.com",
+        "user",
+        "secret",
+        AuthType.PASSWORD,
       ),
-    );
+    ).resolves.toEqual({ status: "auth_failed" });
+  },
+);
+
+it.each([
+  ["<subsonic-response version='1.16.1'/>", "server_error"],
+  ["<subsonic-response status='ok'>", "server_error"],
+  ["<subsonic-response status='ok' version='1.16.1'/>", "ok"],
+  ["{broken JSON", "server_error"],
+])("decodes a single response body %s", async (body, status) => {
+  const response = new Response(body, {
+    headers: { "content-type": "application/json" },
+  });
+  const read = vi.spyOn(response, "text");
+  globalThis.fetch = vi.fn().mockResolvedValue(response);
   await expect(
     probeServerConnection(
       "https://example.com",
@@ -286,5 +310,6 @@ it("classifies a failed XML Subsonic envelope as an authentication failure", asy
       "secret",
       AuthType.PASSWORD,
     ),
-  ).resolves.toEqual({ status: "auth_failed" });
+  ).resolves.toMatchObject({ status });
+  expect(read).toHaveBeenCalledOnce();
 });

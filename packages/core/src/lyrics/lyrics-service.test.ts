@@ -161,6 +161,21 @@ function run<A, E>(
 }
 
 describe("LyricsParser", () => {
+  it("matches unshifted romanization by source cue even when main cues clamp together", () => {
+    const value = "[offset:-2000]\n[00:01]月\n[00:02]星\n[00:03]空";
+    const romaji = "[00:01]tsuki\n[00:02]hoshi\n[00:03]sora";
+    expect(LyricsParser.parseLrc(value, null, romaji)).toMatchObject([
+      { startMs: 0, roman: "tsuki" },
+      { startMs: 0, roman: "hoshi" },
+      { startMs: 1000, roman: "sora" },
+    ]);
+    expect(LyricsParser.parseLrc(value, null, `[offset:0]\n${romaji}`)).toMatchObject([
+      { startMs: 0, roman: "" },
+      { startMs: 0, roman: "" },
+      { startMs: 1000, roman: "tsuki" },
+    ]);
+  });
+
   it("applies the last valid file offset and matches independently offset romanization", () => {
     const value = [
       "[offset:500]",

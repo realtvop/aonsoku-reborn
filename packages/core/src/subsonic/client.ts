@@ -1,4 +1,7 @@
-import { parseSubsonicResponse } from "./shared.ts";
+import {
+  acceptsEmptySubsonicResponse,
+  parseSubsonicResponse,
+} from "./shared.ts";
 import { Effect } from "effect";
 import type { HostHttp } from "../host/index.ts";
 import { normalizeServerUrl, type AccountScope } from "../session/account.ts";
@@ -96,7 +99,7 @@ export function requestWithHeaders(
       ),
     ),
     Effect.flatMap((response) =>
-      decodeResponse(response).pipe(
+      decodeResponse(response, acceptsEmptySubsonicResponse(endpoint)).pipe(
         Effect.map((body) => ({ body, headers: response.headers })),
       ),
     ),
@@ -125,7 +128,7 @@ export function probeServer(http: HostHttp["Service"], url: string) {
     Effect.flatMap(({ body }) =>
       Effect.try({
         try: () => {
-          const response = parseSubsonicResponse(body);
+          const response = parseSubsonicResponse(body, true);
           if (!response) throw new Error();
           return serverInfo(response);
         },

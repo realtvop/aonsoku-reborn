@@ -1,4 +1,5 @@
 import {
+  acceptsEmptySubsonicResponse,
   readSubsonicError,
   readSubsonicPayload,
   readSubsonicResponse,
@@ -47,7 +48,7 @@ async function browserFetch<T>(url: string, options: RequestInit) {
     let data: unknown;
 
     try {
-      data = await readSubsonicPayload(response);
+      data = await readSubsonicPayload(response, acceptsEmptySubsonicResponse(url));
     } catch {
       throw new AppRequestError("parse_error", "Failed to parse response", {
         url,

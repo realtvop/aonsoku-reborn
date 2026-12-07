@@ -199,7 +199,8 @@ coordination wire helpers, and playback and queue operations. Browser audio
 keeps its source queue, repeat window and numeric loop values. Electron
 retains its queue adapter, protected stores and libmpv packaging. Its existing
 audio cache validates response MIME and a bounded byte prefix through
-`@aonsoku/core/offline` before publishing downloads. Storage and network
+`@aonsoku/core/offline-media` before publishing downloads. MP4 validation
+requires an audio track in the inspected metadata. Storage and network
 execution stay in the platform adapters.
 
 ### Unified Core Protocol
@@ -365,7 +366,8 @@ call opens a four-slot scheduler in the signed-in session. It waits for the
 host's first network observation. Playing, explicit, smart, and LRU downloads
 run in that priority order. The host acknowledges cancellation before a
 preempted slot is reused. Both native hosts validate the MIME and media prefix
-before publishing downloads. Completed transfers carry the verified MIME type. SQLite tracks staging and quarantine
+before publishing downloads. MP4 validation requires a bounded audio-track
+check and reports the verified MIME as `audio/mp4`. SQLite tracks staging and quarantine
 paths for recovery on startup and erasure. The stream-cache quota counts
 unpinned bytes. Pinned downloads use filesystem capacity. An approved
 same-user server switch transfers the offline rows, including recovery

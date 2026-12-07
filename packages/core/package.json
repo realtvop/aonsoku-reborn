@@ -10,6 +10,7 @@
     "./library": "./src/library/index.ts",
     "./lyrics-shared": "./src/lyrics/shared.ts",
     "./offline": "./src/offline/index.ts",
+    "./offline-media": "./src/offline/media.ts",
     "./playback": "./src/playback/index.ts",
     "./playback-shared": "./src/playback/shared.ts",
     "./queue": "./src/queue/index.ts",

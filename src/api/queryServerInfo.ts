@@ -30,7 +30,7 @@ export async function queryServerInfo(url: string) {
       }),
       { method: "GET" },
     );
-    const data = readSubsonicResponse(await readSubsonicPayload(response));
+    const data = readSubsonicResponse(await readSubsonicPayload(response, true));
     if (typeof data?.version !== "string" || typeof data.type !== "string") {
       return { ...defaultInfo };
     }

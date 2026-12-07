@@ -216,7 +216,6 @@ export const useCoordinationStore = create<CoordinationState>()(
       endSession: async () => {
         // Local sign-out must work offline and never revoke another device.
         await loadStatePromise?.catch(() => {});
-        await manager.loadState();
         await manager.forgetCurrentDevice();
         set((s) => {
           s.isConnected = false;

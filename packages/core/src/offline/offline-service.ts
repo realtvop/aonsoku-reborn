@@ -62,7 +62,7 @@ function validRequest(request: OfflineEnqueueRequest) {
     validSongId(request.songId) &&
     (request.format === null || /^[a-z0-9]{1,16}$/i.test(request.format)) &&
     (request.mimeType === null ||
-      /^(?:audio\/[a-z0-9.+-]+|application\/(?:ogg|octet-stream))$/i.test(request.mimeType)) &&
+      /^(?:audio\/[a-z0-9.+-]+|application\/(?:ogg|octet-stream|mp4)|video\/mp4)$/i.test(request.mimeType)) &&
     (request.maxBitRate === null ||
       (Number.isSafeInteger(request.maxBitRate) && request.maxBitRate >= 0))
   );
