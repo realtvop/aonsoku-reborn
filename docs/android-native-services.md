@@ -20,9 +20,11 @@ adapter and `getAudioService()` for native clients. `playbackState` and
 `queueState` are independent `StateFlow`s; `events` is a shared event stream.
 The service serializes player mutations on the Android main dispatcher.
 
-`LibraryService.getInstance(context)` owns Room, `SyncEngine`, image/cover
-cache, typed queries, lyrics, sync state, and data-change notifications. Its
-methods are suspend functions where database or network work is involved.
+`LibraryService.getInstance(context)` owns Room, the image/cover cache, typed
+queries, lyrics, and data-change notifications. Metadata sync runs in the core
+(`LibrarySyncCoordinator`); Room's library tables remain only for the one-time
+import into the core database. Its methods are suspend functions where
+database or network work is involved.
 
 `AudioCacheService.getInstance(context)` owns the audio kept for offline
 playback. It outlives `PlaybackService`, so a download does not depend on
@@ -108,7 +110,7 @@ where playback went. A close the server starts is answered at once, so a
 dropped connection is noticed without waiting for a timeout.
 
 In the native app that owner is `data/coordination/CoordinationManager`: it
-registers the device over HTTP (`CoordinationApi`), fetches the tickets,
+registers the device through the core's Coordination RPCs, fetches the tickets,
 reconnects with a backoff capped at 30 seconds, keeps the device list and the
 projected snapshots, and runs remote control and the handoffs the user
 starts. Commands for a controlled device go out through
