@@ -1223,7 +1223,10 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   publishing cache files. Arbitrary local files are not deleted by recovery.
   Empty buffers and completed cache downloads do not
   imply end of track. The empty-buffer queue fallback requires a position
-  within one second of a known duration. It resolves and enqueues
+  within one second of a known duration. The player's clock, and with it the
+  periodic time observer, stands still while the player waits for data, so
+  `AudioService` runs these end checks on a timer of its own, once a second,
+  during such a wait. It resolves and enqueues
   the next deterministic `NativeQueueEngine` song one item ahead, then adopts
   that buffered `AVPlayerItem` without recreating the player. It adopts the
   item only when the song resolves to the same URL again, so

@@ -98,6 +98,10 @@ public final class AudioService: NSObject, @unchecked Sendable {
     private var interruptionResumePolicy = AudioInterruptionResumePolicy()
     private var bufferMismatchFirstSeen: Date?
     private var endOfStreamTracker = QueueEndOfStreamTracker()
+    /// The periodic time observer follows the item's clock, which stands
+    /// still while the player waits for data, so a wait looks for the end of
+    /// the stream on a timer of its own. Main thread only.
+    private var waitingCheckTimer: DispatchSourceTimer?
     private var isSeeking = false
     private let systemMedia: SystemMediaSession
     private var commandObservation: ObservationToken?
@@ -1997,6 +2001,11 @@ public final class AudioService: NSObject, @unchecked Sendable {
                         item: item,
                         generation: generation
                     )
+                    self.startWaitingChecks(
+                        player: player,
+                        item: item,
+                        generation: generation
+                    )
                 @unknown default:
                     break
                 }
@@ -2193,6 +2202,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     private func removePlayerObservers() {
+        stopWaitingChecks()
         queueStartSeek = nil
         pendingItemSeek = nil
         if let timeObserver, let player { player.removeTimeObserver(timeObserver) }
@@ -3594,6 +3604,41 @@ public final class AudioService: NSObject, @unchecked Sendable {
             source: "AudioService"
         )
         handleEnded()
+    }
+
+    /// Looks for the end of the stream once a second while the player waits
+    /// for data with an empty buffer, as the periodic time observer does while
+    /// the clock runs. Stops once the player plays, pauses or holds another
+    /// item. Each wait starts it afresh, so it always watches the latest item;
+    /// the tracker keeps how long the stall has lasted.
+    private func startWaitingChecks(player: AVPlayer, item: AVPlayerItem, generation: Int) {
+        stopWaitingChecks()
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + 1, repeating: 1)
+        timer.setEventHandler { [weak self, weak player, weak item] in
+            guard let self else { return }
+            guard let player,
+                  let item,
+                  generation == self.playbackGeneration,
+                  player === self.player,
+                  item === self.playerItem,
+                  player.timeControlStatus == .waitingToPlayAtSpecifiedRate else {
+                self.stopWaitingChecks()
+                return
+            }
+            guard !self.isSeeking,
+                  !self.isRecoveryReload,
+                  self.queueStartSeek == nil,
+                  item.isPlaybackBufferEmpty else { return }
+            self.checkEndOfStreamFallback(player: player)
+        }
+        waitingCheckTimer = timer
+        timer.resume()
+    }
+
+    private func stopWaitingChecks() {
+        waitingCheckTimer?.cancel()
+        waitingCheckTimer = nil
     }
 
     private func finishExhaustedQueueTail(player: AVPlayer, item: AVPlayerItem) -> Bool {
