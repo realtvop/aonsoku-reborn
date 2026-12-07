@@ -10,14 +10,10 @@ final class SiriMediaIntentHandler: NSObject,
 {
     static let shared = SiriMediaIntentHandler()
 
-    private let services: AppServices
-    /// Weak reference to the live UI `FavoritesStore`, set when `AppModel` is
-    /// created so foreground heart state stays in sync with Siri mutations.
-    weak var favorites: FavoritesStore?
-
-    init(services: AppServices = .shared) {
-        self.services = services
-    }
+    /// The live app model, set when `AonsokuApp` creates it. Siri plays
+    /// through its `PlayerStore` and library, the same core queue and
+    /// library the UI uses.
+    @MainActor weak var app: AppModel?
 
     // MARK: - INPlayMediaIntentHandling
 
@@ -34,8 +30,8 @@ final class SiriMediaIntentHandler: NSObject,
             return
         }
 
-        ensureServicesReady { [weak self] in
-            guard let self else {
+        Task { @MainActor in
+            guard let app = self.app else {
                 completion([.unsupported()])
                 return
             }
@@ -47,29 +43,25 @@ final class SiriMediaIntentHandler: NSObject,
             if let trimmed = query?.trimmingCharacters(in: .whitespacesAndNewlines),
                !trimmed.isEmpty
             {
-                if let results = try? self.services.library.search(
-                    query: trimmed,
-                    artistCount: 1,
-                    albumCount: 1,
-                    songCount: 20
-                ), !results.songs.isEmpty {
-                    let items = results.songs.prefix(20).map { song in
-                        INMediaItem(
-                            identifier: "song:\(song.id)",
-                            title: song.title,
-                            type: .song,
-                            artwork: nil,
-                            artist: song.artist
-                        )
-                    }
-                    completion(INPlayMediaMediaItemResolutionResult.successes(with: items))
+                let songs = (try? await app.repository.search(trimmed, limit: 20).songs) ?? []
+                guard !songs.isEmpty else {
+                    completion([.unsupported(forReason: .unsupportedMediaType)])
                     return
                 }
-                completion([.unsupported(forReason: .unsupportedMediaType)])
+                let items = songs.prefix(20).map { song in
+                    INMediaItem(
+                        identifier: "song:\(song.id)",
+                        title: song.title,
+                        type: .song,
+                        artwork: nil,
+                        artist: song.artist
+                    )
+                }
+                completion(INPlayMediaMediaItemResolutionResult.successes(with: items))
                 return
             }
 
-            // Generic "Play music on Aonsoku" -> resume persisted queue or fallback library.
+            // Generic "Play music on Aonsoku" -> resume the queue or fall back.
             let resumeItem = INMediaItem(
                 identifier: "resume",
                 title: "Aonsoku",
@@ -84,22 +76,17 @@ final class SiriMediaIntentHandler: NSObject,
         intent: INPlayMediaIntent,
         completion: @escaping (INPlayMediaIntentResponse) -> Void
     ) {
-        ensureServicesReady { [weak self] in
-            guard let self else {
+        Task { @MainActor in
+            guard let app = self.app else {
                 completion(INPlayMediaIntentResponse(code: .failure, userActivity: nil))
                 return
             }
+            let player = app.player
+            let shuffle = intent.playShuffled ?? false
 
             if let album = self.suggestedAlbum(in: intent) {
-                Task { @MainActor in
-                    let played = await self.services.audio.playSuggestedAlbum(
-                        identifier: album.identifier,
-                        shuffle: intent.playShuffled ?? false
-                    )
-                    completion(INPlayMediaIntentResponse(
-                        code: played ? .success : .failure, userActivity: nil
-                    ))
-                }
+                let played = await player.playSuggestedAlbum(identifier: album.identifier, shuffle: shuffle)
+                completion(INPlayMediaIntentResponse(code: played ? .success : .failure, userActivity: nil))
                 return
             }
 
@@ -110,51 +97,37 @@ final class SiriMediaIntentHandler: NSObject,
                 .map { String($0.dropFirst("song:".count)) }
 
             if !songIds.isEmpty,
-               let matched = try? self.services.library.songs(ids: songIds),
+               let matched = try? await app.repository.songs(ids: songIds),
                !matched.isEmpty
             {
-                self.startQueue(
-                    from: matched,
-                    shuffle: intent.playShuffled ?? false
-                )
+                player.play(matched, shuffle: shuffle, sourceName: "Siri", confirmed: true)
                 completion(INPlayMediaIntentResponse(code: .success, userActivity: nil))
                 return
             }
 
             // 2. Resume the restored playback queue if available.
-            if let snapshot = self.services.audio.fullState(), !snapshot.contextSongs.isEmpty {
-                if let shuffle = intent.playShuffled {
-                    self.services.audio.setShuffle(shuffle)
+            if player.queue.current != nil {
+                if let requested = intent.playShuffled, requested != player.isShuffleActive {
+                    player.toggleShuffle()
                 }
-                self.services.audio.play { result in
-                    switch result {
-                    case .success:
-                        completion(INPlayMediaIntentResponse(code: .success, userActivity: nil))
-                    case .failure:
-                        completion(INPlayMediaIntentResponse(code: .failure, userActivity: nil))
-                    }
-                }
+                player.resume()
+                completion(INPlayMediaIntentResponse(code: .success, userActivity: nil))
                 return
             }
 
-            // 3. Fallback when no persisted queue exists: play starred songs or first 50 library songs.
-            let starred = (try? self.services.library.songs(
-                limit: 50,
-                filter: LibrarySongFilter(starredOnly: true)
+            // 3. No queue: play favorite songs, or the first songs of the library.
+            let starred = (try? await app.repository.songs(
+                SongListQuery(favoritesOnly: true), offset: 0, limit: 50
             ).items) ?? []
             let fallback = !starred.isEmpty
                 ? starred
-                : ((try? self.services.library.songs(limit: 50).items) ?? [])
+                : ((try? await app.repository.songs(SongListQuery(), offset: 0, limit: 50).items) ?? [])
 
             guard !fallback.isEmpty else {
                 completion(INPlayMediaIntentResponse(code: .failureUnknownMediaType, userActivity: nil))
                 return
             }
-
-            self.startQueue(
-                from: fallback,
-                shuffle: intent.playShuffled ?? false
-            )
+            player.play(fallback, shuffle: shuffle, sourceName: "Siri", confirmed: true)
             completion(INPlayMediaIntentResponse(code: .success, userActivity: nil))
         }
     }
@@ -177,41 +150,15 @@ final class SiriMediaIntentHandler: NSObject,
         intent: INUpdateMediaAffinityIntent,
         completion: @escaping (INUpdateMediaAffinityIntentResponse) -> Void
     ) {
-        ensureServicesReady { [weak self] in
-            guard let self,
-                  let songId = self.services.audio.fullState()?.currentSongId
-            else {
+        Task { @MainActor in
+            guard let app = self.app, let songId = app.player.currentSong?.id else {
                 completion(INUpdateMediaAffinityIntentResponse(code: .failure, userActivity: nil))
                 return
             }
-
-            let isFavorite = (intent.affinityType == .like)
-            Task { [weak self] in
-                guard let self else {
-                    completion(INUpdateMediaAffinityIntentResponse(code: .failure, userActivity: nil))
-                    return
-                }
-                if let favorites = self.favorites {
-                    await favorites.setFavorite(.song, id: songId, isFavorite: isFavorite)
-                    self.services.audio.setLikeActive(isFavorite)
-                    completion(INUpdateMediaAffinityIntentResponse(code: .success, userActivity: nil))
-                    return
-                }
-
-                do {
-                    let api = LiveSubsonicAPI()
-                    if isFavorite {
-                        try await api.star(.song(songId))
-                    } else {
-                        try await api.unstar(.song(songId))
-                    }
-                    try? self.services.library.setStarred(songIds: [songId], starred: isFavorite)
-                    self.services.audio.setLikeActive(isFavorite)
-                    completion(INUpdateMediaAffinityIntentResponse(code: .success, userActivity: nil))
-                } catch {
-                    completion(INUpdateMediaAffinityIntentResponse(code: .failure, userActivity: nil))
-                }
-            }
+            let isFavorite = intent.affinityType == .like
+            await app.favorites.setFavorite(.song, id: songId, isFavorite: isFavorite)
+            app.services.audio.setLikeActive(isFavorite)
+            completion(INUpdateMediaAffinityIntentResponse(code: .success, userActivity: nil))
         }
     }
 
@@ -223,45 +170,5 @@ final class SiriMediaIntentHandler: NSObject,
             return container
         }
         return intent.mediaItems?.first { $0.type == .album && $0.identifier != nil }
-    }
-
-    /// Starts `AudioService` on the main thread so `restorePlaybackState()`
-    /// completes before reading `fullState()`, and ensures SQLite is ready.
-    private func ensureServicesReady(_ work: @escaping () -> Void) {
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            self.services.audio.start()
-            _ = self.services.library.initialize()
-            work()
-        }
-    }
-
-    private func startQueue(from songs: [LibrarySong], shuffle: Bool) {
-        let original = songs.map(makeQueueSong)
-        let queue = shuffle ? original.shuffled() : original
-        services.audio.setContextQueue(
-            songs: queue,
-            currentIndex: 0,
-            sourceName: "Siri",
-            autoplay: true
-        )
-        if shuffle {
-            services.audio.markAsShuffled(originalSongs: original)
-        }
-    }
-
-    private func makeQueueSong(_ song: LibrarySong) -> QueueSong {
-        let streamUrl = services.authentication.streamURL(songId: song.id)?.absoluteString ?? ""
-        return QueueSong(
-            id: song.id,
-            title: song.title,
-            artist: song.artist ?? "",
-            artistId: song.artistId,
-            album: song.album ?? "",
-            albumId: song.albumId,
-            duration: Double(song.duration),
-            coverArtId: song.coverArt,
-            streamUrl: streamUrl
-        )
     }
 }
