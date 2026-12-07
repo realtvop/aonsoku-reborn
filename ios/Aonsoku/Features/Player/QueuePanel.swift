@@ -330,11 +330,11 @@ private extension View {
         textCase(nil)
             .padding(.vertical, 10)
             .foregroundStyle(.white)
+            // The fill stays inside the header's bounds: headers draw above
+            // cells, so any overhang covers the neighbouring rows' artwork.
             .background {
                 WithPerceptionTracking {
                     NowPlayingBackground()
-                        .padding(.horizontal, 0)
-                        .padding(.vertical, -10)
                 }
             }
             .listRowBackground(Color.clear)
