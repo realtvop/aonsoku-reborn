@@ -556,9 +556,17 @@ const makePlayback = Effect.gen(function* () {
               break;
             case "stateChanged": {
               if (event.status === "failed") return yield* audioFailure();
+              const playRequested = canPlay();
               if (event.status === "ended" || event.status === "idle" ||
-                  (!canPlay() && event.status === "playing")) return;
-              const status = !canPlay() && event.status === "buffering" ? "paused" : event.status;
+                  (!playRequested && event.status === "playing")) return;
+              let status = event.status;
+              if (status === "paused" && playRequested && (current.status === "loading" ||
+                  (current.status === "buffering" && !playingBeforeBuffering))) {
+                // Readiness can be reported before the host starts autoplay.
+                status = current.status;
+              } else if (status === "buffering" && !playRequested) {
+                status = "paused";
+              }
               if (status === "buffering" && current.status !== "buffering") {
                 playingBeforeBuffering = current.status === "playing";
               }

@@ -157,6 +157,7 @@ internal class ExoCoreAudioPlayer(
 
     private var legacyRequest: HostAudioLoadRequest? = null
     private var waitingForReady = false
+    private var autoplayLoadGeneration: Long? = null
 
     fun debugBufferedPosition(): Double? =
         if (!closed.get() && player.isInitialized()) player.value.bufferedPosition.coerceAtLeast(0) / 1000.0 else null
@@ -164,6 +165,7 @@ internal class ExoCoreAudioPlayer(
     override suspend fun load(request: HostAudioLoadRequest) = withContext(Dispatchers.Main.immediate) {
         check(!closed.get())
         NativeLogger.debug("Load generation=${request.loadGeneration} autoplay=${request.autoplay}", "core-audio")
+        autoplayLoadGeneration = request.loadGeneration.takeIf { request.autoplay }
         setPlayIntent(request.autoplay)
         try {
             loadOnMain(request)
@@ -171,6 +173,8 @@ internal class ExoCoreAudioPlayer(
             setPlayIntent(false)
             if (error !is CancellationException) NativeLogger.warn("Load failed: ${hostNetworkError(error)}", "core-audio")
             throw error
+        } finally {
+            if (autoplayLoadGeneration == request.loadGeneration) autoplayLoadGeneration = null
         }
     }
 
@@ -307,13 +311,10 @@ internal class ExoCoreAudioPlayer(
         fun publishState() {
             val generation = executor.currentMediaItem.generation ?: return
             if (executor.playerError != null || executor.playbackState == Player.STATE_ENDED) return
-            val status = when {
-                executor.isPlaying -> HostAudioPlaybackStatus.Playing
-                executor.playbackState == Player.STATE_BUFFERING && executor.playWhenReady -> HostAudioPlaybackStatus.Buffering
-                executor.playbackState == Player.STATE_BUFFERING -> HostAudioPlaybackStatus.Loading
-                executor.playbackState == Player.STATE_READY -> HostAudioPlaybackStatus.Paused
-                else -> HostAudioPlaybackStatus.Idle
-            }
+            val status = coreAudioPlaybackStatus(
+                executor.playbackState, executor.isPlaying, executor.playWhenReady,
+                awaitingAutoplay = autoplayLoadGeneration == generation,
+            )
             val duration = executor.duration.takeIf { it != C.TIME_UNSET }?.div(1_000.0)
             val sourceIsLocal = executor.currentMediaItem?.localConfiguration?.uri?.scheme == "file"
             trySend(HostAudioPlayerEvent.StateChanged(duration, generation, sourceIsLocal, status))
@@ -423,6 +424,21 @@ internal class ExoCoreAudioPlayer(
         val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(source.headers)
         return DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)).createMediaSource(item)
     }
+}
+
+internal fun coreAudioPlaybackStatus(
+    playbackState: Int,
+    isPlaying: Boolean,
+    playWhenReady: Boolean,
+    awaitingAutoplay: Boolean,
+): HostAudioPlaybackStatus = when {
+    isPlaying -> HostAudioPlaybackStatus.Playing
+    playbackState == Player.STATE_BUFFERING && playWhenReady -> HostAudioPlaybackStatus.Buffering
+    playbackState == Player.STATE_BUFFERING -> HostAudioPlaybackStatus.Loading
+    // A cached source waits for readiness before setting playWhenReady.
+    playbackState == Player.STATE_READY && (awaitingAutoplay || playWhenReady) -> HostAudioPlaybackStatus.Loading
+    playbackState == Player.STATE_READY -> HostAudioPlaybackStatus.Paused
+    else -> HostAudioPlaybackStatus.Idle
 }
 
 // Each request has its own listener so a delayed callback from an abandoned

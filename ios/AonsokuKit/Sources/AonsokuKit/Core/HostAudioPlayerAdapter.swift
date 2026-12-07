@@ -462,6 +462,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         let status: HostAudioPlaybackStatus = switch player.timeControlStatus {
         case .playing: .playing
         case .waitingToPlayAtSpecifiedRate: .buffering
+        case .paused where wantsPlayback: .loading
         case .paused: item.status == .readyToPlay ? .paused : .loading
         @unknown default: .loading
         }

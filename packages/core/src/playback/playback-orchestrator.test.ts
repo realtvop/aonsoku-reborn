@@ -126,6 +126,7 @@ const makeHost = (db: DatabaseSync) => Effect.gen(function* () {
   const disconnectedLifecycle = yield* PubSub.unbounded<void>();
   let replayAudio: HostAudioPlayerEvent | undefined;
   let sourceIsLocal: boolean | undefined;
+  let reportAutoplayState = true;
   let blockNowPlaying: Deferred.Deferred<void> | undefined;
   const failStream = (disconnect: PubSub.PubSub<void>) =>
     Stream.fromPubSub(disconnect).pipe(
@@ -143,7 +144,8 @@ const makeHost = (db: DatabaseSync) => Effect.gen(function* () {
   })).pipe(Effect.asVoid);
   const player: HostAudioPlayer["Service"] = {
     load: (request) => Effect.sync(() => { loads.push(request); }).pipe(
-      Effect.andThen(status(request.autoplay ? "playing" : "paused")),
+      Effect.andThen(Effect.suspend(() => request.autoplay && !reportAutoplayState
+        ? Effect.void : status(request.autoplay ? "playing" : "paused"))),
     ),
     preloadNext: ({ source }) => Effect.sync(() => { if (source) preloads.push(source); }),
     play: () => Effect.sync(() => { actions.push("play"); }).pipe(Effect.andThen(status("playing"))),
@@ -225,6 +227,7 @@ const makeHost = (db: DatabaseSync) => Effect.gen(function* () {
     disconnect: (port: "audio" | "media" | "lifecycle") =>
       PubSub.publish({ audio: disconnectedAudio, media: disconnectedMedia, lifecycle: disconnectedLifecycle }[port], undefined),
     useLegacyFile: () => { sourceIsLocal = true; },
+    controlAutoplayState: () => { reportAutoplayState = false; },
     setReplayAudio: (event: HostAudioPlayerEvent) => { replayAudio = event; },
     blockNowPlaying: (block: Deferred.Deferred<void>) => { blockNowPlaying = block; },
     blockSubmission: (block: Deferred.Deferred<void>) => { blockSubmission = block; },
@@ -622,6 +625,41 @@ it("exports and applies handoff state and restores a credential-free debounced r
     yield* playback.play();
     expect(host.loads).toHaveLength(loadCount + 1);
     expect(host.loads.at(-1)).toMatchObject({ autoplay: true, startTimeSec: 51, source: { songId: "manual" } });
+  }),
+));
+
+it("keeps first Play at a restored position active through transient host pauses", () => run((host) =>
+  Effect.gen(function* () {
+    const session = yield* SessionScope;
+    const queue = yield* session.withQueue(Effect.succeed);
+    const playback = yield* PlaybackOrchestrator;
+    yield* queue.setContextQueue({ songs: [song("restored")], currentIndex: 0 });
+    yield* playback.importLegacyQueue(yield* queue.exportHandoffState, 42);
+    yield* session.signOut();
+    yield* session.signIn(login);
+    expect(yield* playback.restorePersistedState).toMatchObject({ status: "paused", positionSec: 42 });
+    expect(host.loads).toHaveLength(0);
+
+    host.controlAutoplayState();
+    yield* playback.togglePlayPause;
+    expect(host.loads).toHaveLength(1);
+    expect(host.loads[0]).toMatchObject({ autoplay: true, startTimeSec: 42 });
+    expect(yield* playback.getState).toMatchObject({ status: "loading" });
+
+    yield* host.audio({ _tag: "stateChanged", status: "paused", durationSec: 101, sourceIsLocal: true });
+    yield* until(() => host.media.at(-1)?.durationSec === 101);
+    expect(yield* playback.getState).toMatchObject({ status: "loading", sourceMode: "localFile" });
+
+    yield* host.audio({ _tag: "stateChanged", status: "buffering", durationSec: 102 });
+    yield* until(() => host.media.at(-1)?.durationSec === 102);
+    yield* host.audio({ _tag: "stateChanged", status: "paused", durationSec: 103 });
+    yield* until(() => host.media.at(-1)?.durationSec === 103);
+    expect(yield* playback.getState).toMatchObject({ status: "buffering" });
+
+    yield* host.audio({ _tag: "stateChanged", status: "playing", durationSec: 103 });
+    yield* until(() => host.media.at(-1)?.isPlaying === true);
+    yield* playback.togglePlayPause;
+    expect(yield* playback.getState).toMatchObject({ status: "paused" });
   }),
 ));
 

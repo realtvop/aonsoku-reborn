@@ -323,6 +323,26 @@ final class CoreBridgeTests: XCTestCase {
     }
 
     @MainActor
+    func testAppleAutoplayLoadAtRestoredPositionDoesNotPublishPaused() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try makeSilentWAVData(duration: 2).write(to: file)
+        let player = PlatformCoreAudioPlayer()
+        defer { player.shutdown() }
+        let events = player.events()
+        let source = HostAudioSource(headers: [:], mimeType: nil, songId: "restored", urlOrPath: file.path)
+        try await player.load(.init(autoplay: true, loadGeneration: 1, source: source, startTimeSec: 1))
+        player.shutdown()
+
+        var statuses: [HostAudioPlaybackStatus] = []
+        for try await event in events {
+            if case let .stateChanged(_, 1, _, status) = event { statuses.append(status) }
+        }
+        XCTAssertTrue(statuses.contains(.loading) || statuses.contains(.buffering), "\(statuses)")
+        XCTAssertFalse(statuses.contains(.paused), "\(statuses)")
+    }
+
+    @MainActor
     func testPausedAppleLoadWaitsForReadyItemAndInitialSeek() async throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).wav")
         defer { try? FileManager.default.removeItem(at: file) }
