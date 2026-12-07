@@ -384,24 +384,9 @@ pnpm native-audio:verify-package:linux
 node scripts/native-audio/linux-runtime-linkage.mjs --platform linux
 pnpm run build:unpack
 pnpm exec vitest run \
-  electron/main/native/audio/engine-factory.test.ts \
-  electron/main/native/audio/libmpv-engine.test.ts \
-  electron/main/native/audio/libmpv-binding.test.ts \
-  electron/main/native/audio/service.test.ts \
-  electron/main/native/audio/ipc.test.ts \
-  electron/main/native/audio/ipc-binding.test.ts \
-  electron/preload/native-audio.test.ts \
+  electron/main/native/audio \
   src/native/audio/contract-drift.test.ts \
-  scripts/native-audio/linux-runtime-linkage.test.mjs
-```
-
-Cache/native-file regression checks:
-
-```bash
-pnpm exec vitest run \
-  src/service/cache/native-cache-adapter.test.ts \
-  src/service/cache/audio-source/index.test.ts \
-  src/native/audio/facade.test.ts
+  scripts/native-audio
 ```
 
 Release CI should run the focused checks on every target platform/arch with a

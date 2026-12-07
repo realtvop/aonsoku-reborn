@@ -33,8 +33,6 @@ node --experimental-transform-types packages/rpc-codegen/src/cli.ts --contract <
 pnpm exec vitest run packages/core-protocol/src/duplex-protocol.test.ts
 pnpm exec vitest run packages/core/src/host/phase3-host-ports.test.ts
 pnpm exec vitest run packages/core/src/lyrics/lyrics-service.test.ts
-pnpm exec vitest run packages/core/src/offline/offline-service.test.ts
-pnpm exec vitest run packages/core/src/playback/playback-orchestrator.test.ts
 pnpm exec node packages/core-protocol/scripts/build-bundle.mjs [entry.ts] [output.js]
 pnpm --filter @aonsoku/core exec tsc --noEmit
 pnpm --filter @aonsoku/core build:phase0 # Writes the Phase 0 ESM bundle and source map to packages/core/dist
