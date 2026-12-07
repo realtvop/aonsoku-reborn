@@ -163,13 +163,11 @@ public final class PlayerStore {
     @PerceptionIgnored public let repository: LibraryRepository
     @PerceptionIgnored public let settings: SettingsStore
     @PerceptionIgnored public let authentication: AuthenticationService
-    @PerceptionIgnored private let playbackSnapshot: @Sendable () -> AudioPlaybackSnapshot
     @PerceptionIgnored private var localPlaybackState: AudioPlaybackSnapshot.State = .idle
     @PerceptionIgnored private var audioSubscription: UUID?
     @PerceptionIgnored private var songCache: [String: Song] = [:]
     @PerceptionIgnored private var lastProgressSample = 0.0
     @PerceptionIgnored private var lastSnapshot: AudioQueueSnapshot?
-    @PerceptionIgnored private var refreshGeneration = 0
     @PerceptionIgnored private var selectionGeneration = 0
     /// Song ids whose repository lookup is running, so overlapping queue
     /// refreshes do not look up the same song twice.
@@ -201,21 +199,6 @@ public final class PlayerStore {
         self.repository = repository
         self.settings = settings
         self.authentication = authentication
-        self.playbackSnapshot = { audio.playbackSnapshot() }
-    }
-
-    init(
-        audio: AudioService,
-        repository: LibraryRepository,
-        settings: SettingsStore,
-        authentication: AuthenticationService,
-        playbackSnapshot: @escaping @Sendable () -> AudioPlaybackSnapshot
-    ) {
-        self.audio = audio
-        self.repository = repository
-        self.settings = settings
-        self.authentication = authentication
-        self.playbackSnapshot = playbackSnapshot
     }
 
     deinit {
@@ -259,8 +242,8 @@ public final class PlayerStore {
 
     // MARK: Lifecycle
 
-    /// Subscribes to `AudioService` and adopts the restored queue. Call once
-    /// after sign-in.
+    /// Subscribes to `AudioService`'s radio events and starts observing the
+    /// core's playback. Call once after sign-in.
     public func start() {
         if audioSubscription == nil {
             // Native audio events only describe radio; Core reports songs.
@@ -277,7 +260,6 @@ public final class PlayerStore {
 
     /// Stops playback and clears the queue and its saved state (sign-out).
     public func clearAll() {
-        refreshGeneration += 1
         selectionGeneration += 1
         enrichmentGeneration += 1
         enrichingSongIds.removeAll()
@@ -864,12 +846,6 @@ public final class PlayerStore {
             localIsPlaying = state == .playing || state == .loading
             isBuffering = state == .loading
             updateLocalClock(force: true)
-            // Initial queue loads have no separate queue-content event.
-            // Adopt both automatic and paused loads so the displayed song
-            // follows the authoritative queue before any later queue edit.
-            if (state == .loading || state == .paused), radio == nil {
-                refreshFromAudio(enrich: true)
-            }
             if state == .playing { errorMessage = nil }
         case .progress:
             updateLocalClock()
@@ -890,19 +866,12 @@ public final class PlayerStore {
         case .error(_, let message, _):
             errorMessage = message
             isBuffering = false
-        case .queueStateChanged, .queueContentsChanged:
-            refreshFromAudio(enrich: true)
         case .systemVolumeChanged(let value):
             localVolume = Double(value)
         case .sleepTimerFired:
             sleepTimer = .off
-        case .remoteCommand(let command, _):
-            if command.lowercased().contains("like") {
-                Task { @MainActor [weak self] in await self?.toggleFavoriteCurrent() }
-            }
         case .interruptionChanged, .downloadProgress,
-            .downloadCompleted, .downloadFailed, .streamCacheCompleted,
-            .bufferComplete, .recoveryAttempt:
+            .downloadCompleted, .downloadFailed, .recoveryAttempt:
             break
         }
     }
@@ -915,55 +884,6 @@ public final class PlayerStore {
             || abs(localClock.position(at: now) - clock.position(at: now)) >= 0.25 else { return }
         lastProgressSample = now
         localClock = clock
-    }
-
-    private func refreshFromAudio(enrich: Bool) {
-        refreshGeneration += 1
-        let generation = refreshGeneration
-        Task { @MainActor [weak self] in
-            guard let self, generation == self.refreshGeneration else { return }
-            // The native snapshot already reads on the main thread. Adopt it
-            // in the same actor turn so newer events cannot be overwritten
-            // while a detached reader waits to return to the main actor.
-            let playback = self.playbackSnapshot()
-            self.adopt(playback, enrich: enrich)
-        }
-    }
-
-    private func adopt(_ playback: AudioPlaybackSnapshot, enrich: Bool) {
-        localPlaybackState = playback.state
-        localIsPlaying = playback.state == .playing || playback.state == .loading
-        isBuffering = playback.state == .loading
-        localClock = audio.presentationClock() ?? PlaybackClock(
-            position: playback.currentTime,
-            duration: playback.duration,
-            rate: localPlaybackState == .playing && !isBuffering ? 1 : 0
-        )
-        guard let snapshot = playback.queue else {
-            lastSnapshot = nil
-            if radio == nil {
-                localSong = nil
-                localQueue = .empty
-                localShuffle = false
-                localRepeatMode = .off
-            }
-            return
-        }
-
-        lastSnapshot = snapshot
-        radio = nil
-        localShuffle = snapshot.isShuffleActive
-        localRepeatMode = snapshot.loopState
-        localQueue = Self.playerQueue(from: snapshot, songs: songCache)
-        localSong = currentQueueSong(in: snapshot).map(song(from:))
-        if let localSong, let favorites {
-            audio.setLikeActive(favorites.isFavorite(.song, id: localSong.id))
-        } else {
-            audio.setLikeActive(false)
-        }
-        if enrich {
-            enrichSongs(in: snapshot)
-        }
     }
 
     /// Looks up the queue's songs that are neither cached nor already being
@@ -1075,12 +995,6 @@ public final class PlayerStore {
             source: source,
             sourceName: snapshot.sourceName
         )
-    }
-
-    private func currentQueueSong(in snapshot: AudioQueueSnapshot) -> QueueSong? {
-        if snapshot.isInUserQueue { return snapshot.userQueue.first }
-        guard snapshot.contextSongs.indices.contains(snapshot.currentIndex) else { return nil }
-        return snapshot.contextSongs[snapshot.currentIndex]
     }
 
     private func song(from item: QueueSong) -> Song {

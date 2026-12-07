@@ -607,10 +607,6 @@ public final class DownloadsStore {
                 didToastBatchFailure = true
                 toasts?.show(.text(message), style: .error)
             }
-        case let .streamCacheCompleted(songId, file):
-            guard rows[Self.audioKey(songId)] == nil else { return }
-            recordAudio(file, source: .lru, triggers: [])
-            Task { [weak self] in await self?.enforceQuotas() }
         default:
             break
         }

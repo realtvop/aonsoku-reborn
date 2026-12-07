@@ -400,9 +400,7 @@ final class StorageLayoutTests: XCTestCase {
         let database = try TemporaryDatabase()
         let service = AudioService(
             databaseManager: database.manager,
-            storage: layout,
-            scrobbleBuffer: makeIsolatedScrobbleBuffer(),
-            scrobbleSubmitter: makeIsolatedScrobbleSubmitter()
+            storage: layout
         )
         defer { service.shutdown() }
 
@@ -453,9 +451,7 @@ final class StorageLayoutTests: XCTestCase {
         let database = try TemporaryDatabase()
         let service = AudioService(
             databaseManager: database.manager,
-            storage: layout,
-            scrobbleBuffer: makeIsolatedScrobbleBuffer(),
-            scrobbleSubmitter: makeIsolatedScrobbleSubmitter()
+            storage: layout
         )
         defer { service.shutdown() }
 
@@ -480,9 +476,7 @@ final class StorageLayoutTests: XCTestCase {
         let database = try TemporaryDatabase()
         let service = AudioService(
             databaseManager: database.manager,
-            storage: layout,
-            scrobbleBuffer: makeIsolatedScrobbleBuffer(),
-            scrobbleSubmitter: makeIsolatedScrobbleSubmitter()
+            storage: layout
         )
         defer { service.shutdown() }
         _ = try service.storeAudioFile(

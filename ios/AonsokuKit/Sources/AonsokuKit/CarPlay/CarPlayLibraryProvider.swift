@@ -12,27 +12,19 @@ public final class CarPlayLibraryProvider {
     private let credentials: () -> ServerCredentials?
     private let cacheDirectories: [URL]
     private let http: SubsonicHTTPClient
-    private let requiresCore: Bool
     private let queryQueue = DispatchQueue(label: "com.aonsoku.carplay.library", qos: .userInitiated)
     @MainActor private var repository: LibraryRepository?
     @MainActor private var offline: (@Sendable () async throws -> OfflineClient)?
     @MainActor private var syncDate: (@Sendable () async throws -> Date?)?
 
-    public convenience init() {
-        self.init(
-            db: DatabaseManager.shared.dbPool, credentials: { KeychainManager.retrieve() },
-            cacheDirectories: NativeSourceResolver().cacheDirectories)
-    }
-
     init(
         db: DatabasePool, credentials: @escaping () -> ServerCredentials?, cacheDirectories: [URL],
-        http: SubsonicHTTPClient = SubsonicHTTPClient(), requiresCore: Bool = false
+        http: SubsonicHTTPClient = SubsonicHTTPClient()
     ) {
         self.db = db
         self.http = http
         self.credentials = credentials
         self.cacheDirectories = cacheDirectories
-        self.requiresCore = requiresCore
     }
 
     @MainActor
@@ -62,8 +54,7 @@ public final class CarPlayLibraryProvider {
                 items = coreItems
             }
         } else {
-            guard !requiresCore else { throw CarPlayError.unavailable }
-            items = try await legacyItems(route, limit: limit + 1, offset: offset)
+            throw CarPlayError.unavailable
         }
         try Task.checkCancellation()
         guard sameAccount(identity) else { throw CancellationError() }
@@ -112,7 +103,7 @@ public final class CarPlayLibraryProvider {
                 guard sameAccount(identity) else { throw CancellationError() }
                 return songs.map { QueueSong(song: $0, useAlbumCover: albumCover) }
             }
-        } else if requiresCore {
+        } else {
             throw CarPlayError.unavailable
         }
         if case .playlist(let id) = route { try await ensurePlaylist(id) }

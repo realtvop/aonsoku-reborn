@@ -22,17 +22,6 @@ struct PlaybackStateRepository {
         }
     }
 
-    func saveProgress(_ currentTime: Double) throws {
-        try db.write { db in
-            try db.execute(
-                sql: """
-                    UPDATE playbackState SET currentTime = ?, updatedAt = ? WHERE key = ?
-                    """,
-                arguments: [currentTime, Int64(Date().timeIntervalSince1970 * 1000), Self.key]
-            )
-        }
-    }
-
     func load() -> PlaybackPersistState? {
         try? db.read { db in
             guard let row = try Row.fetchOne(db, sql: "SELECT stateJson, currentTime FROM playbackState WHERE key = ?", arguments: [Self.key]) else {
@@ -45,12 +34,6 @@ struct PlaybackStateRepository {
             var state = try JSONDecoder().decode(PlaybackPersistState.self, from: data)
             state.currentTime = currentTime
             return state
-        }
-    }
-
-    func clear() throws {
-        try db.write { db in
-            try db.execute(sql: "DELETE FROM playbackState WHERE key = ?", arguments: [Self.key])
         }
     }
 }

@@ -36,8 +36,6 @@ struct AudioLifecycleActions {
     let willEnterForeground: () -> Void
     let willTerminate: () -> Void
     let handleBackgroundSession: (String, @escaping () -> Void) -> Bool
-    let didResignActive: () -> Void
-    let willSleep: () -> Void
     let connectionMayHaveChanged: () -> Void
 
     init(
@@ -49,8 +47,6 @@ struct AudioLifecycleActions {
             String,
             @escaping () -> Void
         ) -> Bool,
-        didResignActive: @escaping () -> Void = {},
-        willSleep: @escaping () -> Void = {},
         connectionMayHaveChanged: @escaping () -> Void = {}
     ) {
         self.start = start
@@ -58,15 +54,11 @@ struct AudioLifecycleActions {
         self.willEnterForeground = willEnterForeground
         self.willTerminate = willTerminate
         self.handleBackgroundSession = handleBackgroundSession
-        self.didResignActive = didResignActive
-        self.willSleep = willSleep
         self.connectionMayHaveChanged = connectionMayHaveChanged
     }
 
     init(audio: AudioService) {
         start = { audio.start() }
-        didResignActive = { audio.applicationDidResignActive() }
-        willSleep = { audio.applicationWillSleep() }
         connectionMayHaveChanged = { audio.connectionMayHaveChanged() }
         didEnterBackground = { audio.applicationDidEnterBackground() }
         willEnterForeground = { audio.applicationWillEnterForeground() }
@@ -106,26 +98,6 @@ public final class AppLifecycleService: @unchecked Sendable {
     public func willEnterForeground() {
         guard transition(to: .foreground) else { return }
         audio.willEnterForeground()
-    }
-
-    /// The app is no longer the active one but keeps running in front of
-    /// the user, as a Mac app does while another app is frontmost. Saves the
-    /// playback state without entering the background; ignored
-    /// once the app is in the background or terminating.
-    public func didResignActive() {
-        guard phase == .active || phase == .foreground else { return }
-        audio.didResignActive()
-    }
-
-    /// The machine is about to sleep (a Mac; iOS suspends the app through
-    /// `didEnterBackground`). A laptop may never wake again, so playback
-    /// state is written and pending scrobbles are sent now. Nothing else
-    /// changes: the app is not leaving the foreground, and what sleep broke
-    /// is dealt with by `connectionMayHaveChanged()` when the machine wakes.
-    /// Ignored outside the active and foreground phases.
-    public func systemWillSleep() {
-        guard phase == .active || phase == .foreground else { return }
-        audio.willSleep()
     }
 
     /// The machine woke or the network path changed, so the connections

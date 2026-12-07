@@ -176,7 +176,7 @@ public final class AppModel {
         player.corePlayback = session.afterCoreStartup(services.corePlayback)
         player.coreQueue = session.afterCoreStartup(services.coreQueue)
         if services.usesCore { player.displayPreferences = services.preferences }
-        if services.usesCore, services.audio.usesCorePlayback { services.audio.corePlayerStore = player }
+        if services.usesCore { services.audio.corePlayerStore = player }
         let coreOffline = session.afterCoreStartup(services.coreOffline)
         downloads.coreOffline = coreOffline
         if services.usesCore {
@@ -486,7 +486,7 @@ public final class AppModel {
     private func handle(_ event: SystemPowerEvent) {
         switch event {
         case .willSleep:
-            services.lifecycle.systemWillSleep()
+            break
         case .didWake:
             connectionMayHaveChanged()
         }
@@ -567,7 +567,7 @@ public final class AppModel {
 
     private func restoreCoreAccount() {
         let owner = libraryOwner()
-        if services.audio.usesCorePlayback, let owner, let account = session.account,
+        if let owner, let account = session.account,
            owner.isSameAccount(as: .init(account: account)) {
             coordination.importLegacyConfig = { [services] account in
                 guard account == owner.coreAccount else { return nil }

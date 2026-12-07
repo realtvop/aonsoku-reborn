@@ -5,6 +5,15 @@ struct QueueSourceId: Codable, Equatable {
     let id: String
 }
 
+enum LoopState: String {
+    case off
+    case one
+    case all
+}
+
+/// A queue the app kept before the core took over song playback, or another
+/// app left on this device: persisted in `playbackState` (or the web player's
+/// `queueState`) and imported by the core once.
 struct PlaybackPersistState: Codable {
     var contextSongs: [QueueSong]
     var currentIndex: Int
@@ -20,23 +29,6 @@ struct PlaybackPersistState: Codable {
     var sourceId: QueueSourceId?
     var sourceName: String?
     var currentTime: Double
-
-    init(from engine: NativeQueueEngine, currentTime: Double) {
-        self.contextSongs = engine.contextSongs
-        self.currentIndex = engine.currentIndex
-        self.userQueue = engine.userQueue
-        self.originalContextSongs = engine.originalContextSongs
-        self.originalUserSongs = engine.originalUserSongs
-        self.isShuffleActive = engine.isShuffleActive
-        self.shuffleHistory = engine.shuffleHistory
-        self.shuffleStartHistory = engine.shuffleStartHistory
-        self.loopState = engine.loopState.rawValue
-        self.isInUserQueue = engine.isInUserQueue
-        self.playedUserQueueHistory = engine.playedUserQueueHistory
-        self.sourceId = engine.sourceId
-        self.sourceName = engine.sourceName
-        self.currentTime = currentTime
-    }
 }
 
 // MARK: - Queues of the other apps

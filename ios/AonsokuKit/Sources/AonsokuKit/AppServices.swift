@@ -38,7 +38,7 @@ public final class AppServices: @unchecked Sendable {
     @MainActor
     func importLegacyCoordination(for account: AccountScope) async throws -> CoordinationConnectInput? {
         let migrationKey = "coordination.core-registration-imported.v1"
-        guard audio.usesCorePlayback, preferences.getString(migrationKey) == nil,
+        guard preferences.getString(migrationKey) == nil,
               let owner = preferences.getJSON(AppModel.libraryOwnerStorageKey, as: LibraryAccountIdentity.self),
               owner.coreAccount == account, let (config, tokens) = LegacyCoordinationRegistration.load() else { return nil }
         let server = LibraryAccountIdentity(serverUrl: config.serverUrl, username: account.username).normalizedServer
@@ -129,7 +129,7 @@ public final class AppServices: @unchecked Sendable {
     private convenience init() {
         let library = LibraryService()
         let preferences = PreferencesService.shared
-        let audio = AudioService(usesCorePlayback: true)
+        let audio = AudioService()
         self.init(audio: audio, library: library, preferences: preferences, makeBridge: {
             let host = try NativeCoreHost.production(
                 lyrics: LibraryLyricsHostAdapter(library: library, preferences: preferences), audio: audio

@@ -494,9 +494,7 @@ public final class SessionStore {
                 if pending == Self.clearPlaybackOnSignOut,
                    case .signedIn = try await coreRequest({ try await client.getState() }) {
                     try await bridge.client.playback.clear()
-                    if coreServices.audio.usesCorePlayback {
-                        try coreServices.audio.clearImportedPlaybackState()
-                    }
+                    try coreServices.audio.clearImportedPlaybackState()
                     preferences.setString("1", for: Self.coreSignOutKey)
                 }
                 try await coreRequest { try await client.signOut() }

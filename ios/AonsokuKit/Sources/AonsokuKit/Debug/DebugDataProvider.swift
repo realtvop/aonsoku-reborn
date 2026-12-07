@@ -84,20 +84,15 @@ public final class DebugDataProvider {
         corePlayer?.coreDebugSnapshot() ?? audioService.debugSnapshot()
     }
 
-    public func playPause() {
-        if let corePlayer { corePlayer.togglePlayPause() }
-        else { _ = audioService.execute(.togglePlayPause) }
-    }
+    /// The debug controls drive the player store, which routes to the core
+    /// for songs and to the native player for radio.
+    private var controlledPlayer: PlayerStore? { player ?? audioService.corePlayerStore }
 
-    public func skipNext() {
-        if let corePlayer { corePlayer.next() }
-        else { audioService.skipToNext() }
-    }
+    public func playPause() { controlledPlayer?.togglePlayPause() }
 
-    public func skipPrevious() {
-        if let corePlayer { corePlayer.previous() }
-        else { audioService.skipToPrevious() }
-    }
+    public func skipNext() { controlledPlayer?.next() }
+
+    public func skipPrevious() { controlledPlayer?.previous() }
 
     public func connectionSnapshot() -> ConnectionDebugSnapshot? {
         if let session {

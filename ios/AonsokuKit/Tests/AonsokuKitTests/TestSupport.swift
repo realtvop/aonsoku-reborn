@@ -54,19 +54,3 @@ final class LockedTestBox<Value>: @unchecked Sendable {
         lock.unlock()
     }
 }
-
-func makeIsolatedScrobbleBuffer() -> NativeScrobbleBuffer {
-    NativeScrobbleBuffer(store: IsolatedScrobbleEntryStore())
-}
-
-func makeIsolatedScrobbleSubmitter() -> NativeScrobbleSubmitter {
-    NativeScrobbleSubmitter(
-        credentialsProvider: { nil },
-        request: { _, _, _, _ in false }
-    )
-}
-
-private final class IsolatedScrobbleEntryStore: ScrobbleEntryStore {
-    func load() -> [ScrobbleEntry] { [] }
-    func save(_: [ScrobbleEntry]) {}
-}

@@ -533,10 +533,6 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
         Self.app?.didBecomeActive()
     }
 
-    func applicationDidResignActive(_ notification: Notification) {
-        AppServices.shared.lifecycle.didResignActive()
-    }
-
     func applicationWillTerminate(_ notification: Notification) {
         AppServices.shared.lifecycle.willTerminate()
     }
