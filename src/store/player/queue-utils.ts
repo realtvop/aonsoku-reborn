@@ -5,7 +5,11 @@ import {
 } from "@aonsoku/core/queue";
 import type { Draft } from "immer";
 import { LanControlMessageType } from "@/types/lanControl";
-import type { IPlayerContext, QueueSourceId } from "@/types/playerContext";
+import type {
+  IPlayerContext,
+  ISongList,
+  QueueSourceId,
+} from "@/types/playerContext";
 import { LoopState } from "@/types/playerContext";
 import { FAVORITES_PLAYLIST_ID } from "@/types/responses/playlist";
 import type { Radio } from "@/types/responses/radios";
@@ -42,6 +46,26 @@ export const MAX_USER_QUEUE_IDB_SIZE = 100;
 export const emptyContextQueue = emptyQueue<ISong>;
 export const getCurrentSong = currentSong<ISong, Radio>;
 export const initSonglistState = initState<ISong, Radio>;
+
+/** The song `playNextSong` moves to, when the queue already holds it. */
+export function getNextEffectiveSong(songlist: ISongList): ISong | null {
+  const { isInUserQueue, userQueue, contextQueue } = songlist;
+  const nextInContext = contextQueue.songs[contextQueue.currentIndex + 1];
+  const nextUserSong = isInUserQueue ? userQueue.songs[1] : userQueue.songs[0];
+  return nextUserSong ?? nextInContext ?? null;
+}
+
+/** The song `playPrevSongNow` goes back to. */
+export function getPrevEffectiveSong(songlist: ISongList): ISong | null {
+  const { playedUserQueueHistory, isInUserQueue, contextQueue } = songlist;
+  const lastUserSong =
+    playedUserQueueHistory[playedUserQueueHistory.length - 1];
+  if (lastUserSong) return lastUserSong;
+  const index = isInUserQueue
+    ? contextQueue.currentIndex
+    : contextQueue.currentIndex - 1;
+  return contextQueue.songs[index] ?? null;
+}
 
 export function resetPlaybackState(state: Draft<IPlayerContext>): void {
   state.playerState.isPlaying = false;

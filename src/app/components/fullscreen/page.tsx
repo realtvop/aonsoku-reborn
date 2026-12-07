@@ -15,7 +15,7 @@ import {
 import { useRemotePlaybackProjection } from "@/app/components/remote-control/use-remote-playback-projection";
 import { useAppWindow } from "@/app/hooks/use-app-window";
 import { useBackdropStyle } from "@/app/hooks/use-backdrop-bg";
-import { useIsPortraitViewport } from "@/app/hooks/use-mobile";
+import { useIsWideFullscreenViewport } from "@/app/hooks/use-mobile";
 import { isDynamicCoverAvailable } from "@/native/artwork";
 import { closeFullscreenPlayerWithHistory } from "@/routes/fullscreenRouter";
 import {
@@ -29,8 +29,16 @@ import { isDesktop } from "@/utils/desktop";
 import { blendColors, hslToHex } from "@/utils/getAverageColor";
 import { setDesktopTitleBarColors, updatePwaThemeColor } from "@/utils/theme";
 import { FullscreenAmbientAtmosphere } from "./ambient-atmosphere";
+import { useArtworkFlight } from "./artwork-flight";
 import { FullscreenDragHandler } from "./drag-handler";
 import { FullscreenContent } from "./fullscreen-content";
+import {
+  getDismissThreshold,
+  PlayerPullContext,
+  pullPlayer,
+  restorePlayer,
+  settlePlayer,
+} from "./pull-to-dismiss";
 import { useFullscreenMouseDrawerDrag } from "./use-mouse-drawer-drag";
 
 interface FullscreenModeProps {
@@ -52,7 +60,7 @@ export default function FullscreenMode({
     useFullscreenPlayerSettings();
   const { desktopFullscreenPanelView: rightPanelView } =
     useFullscreenPlayerState();
-  const isPortraitViewport = useIsPortraitViewport();
+  const isWideViewport = useIsWideFullscreenViewport();
 
   const currentSong = usePlayerStore(
     (state) => state.songlist.currentSong,
@@ -68,13 +76,16 @@ export default function FullscreenMode({
   const backdropStyle = useBackdropStyle();
   const drawerContentRef = useRef<HTMLDivElement>(null);
   const [devicePanelOpen, setDevicePanelOpen] = useState(false);
+  const flyArtworkToBar = useArtworkFlight(open ?? false, drawerContentRef);
 
-  const mouseDrawerDragHandlers = useFullscreenMouseDrawerDrag({
-    closeAnimationMs: DRAWER_CLOSE_ANIMATION_MS,
-    drawerRef: drawerContentRef,
-    open,
-    disabled: devicePanelOpen,
-  });
+  const { handlers: mouseDrawerDragHandlers, pull: playerPull } =
+    useFullscreenMouseDrawerDrag({
+      closeAnimationMs: DRAWER_CLOSE_ANIMATION_MS,
+      drawerRef: drawerContentRef,
+      open,
+      disabled: devicePanelOpen,
+      onClose: flyArtworkToBar,
+    });
 
   useEffect(() => {
     const handleOpen = () => setDevicePanelOpen(true);
@@ -125,6 +136,10 @@ export default function FullscreenMode({
 
   const handleDrag = useCallback(
     (_: React.PointerEvent<HTMLDivElement>, percentageDragged: number) => {
+      // vaul counts the pull in shares of the drawer's height.
+      const drawer = drawerContentRef.current;
+      if (drawer) pullPlayer(drawer, percentageDragged * drawer.offsetHeight);
+
       const atTop = percentageDragged >= 1;
       if (atTopRef.current !== atTop) {
         atTopRef.current = atTop;
@@ -136,6 +151,11 @@ export default function FullscreenMode({
 
   const handleRelease = useCallback(
     (_: React.PointerEvent<HTMLDivElement>, isOpen: boolean) => {
+      // A pull that falls short goes back up square and opaque; one that
+      // closes the player keeps its shape on the way down.
+      const drawer = drawerContentRef.current;
+      if (isOpen && drawer) settlePlayer(drawer, DRAWER_CLOSE_ANIMATION_MS);
+
       // When closing, reset theme color immediately
       if (!isOpen && atTopRef.current !== false) {
         atTopRef.current = false;
@@ -147,6 +167,12 @@ export default function FullscreenMode({
     },
     [applyThemeColor],
   );
+
+  // A player that opens again starts square and opaque.
+  useEffect(() => {
+    const drawer = drawerContentRef.current;
+    if (open && drawer) restorePlayer(drawer);
+  }, [open]);
 
   // Only apply blended theme color when the drawer's top edge is at the page top
   useEffect(() => {
@@ -287,6 +313,8 @@ export default function FullscreenMode({
       shouldScaleBackground={false}
       dismissible={!devicePanelOpen}
       handleOnly={false}
+      // A pull of 100 points closes the player, as on iOS.
+      closeThreshold={getDismissThreshold()}
       disablePreventScroll={true}
       modal={false}
       open={open}
@@ -310,14 +338,16 @@ export default function FullscreenMode({
             albumId={displayAlbumId}
             active={open ?? false}
             hasRightPanel={!!rightPanelView}
-            isPortrait={isPortraitViewport}
+            isStacked={!isWideViewport}
           />
         )}
         <div
           className="absolute inset-0 z-10 flex flex-col fullscreen-safe-area"
           {...mouseDrawerDragHandlers}
         >
-          <MemoFullscreenContent />
+          <PlayerPullContext.Provider value={playerPull}>
+            <MemoFullscreenContent />
+          </PlayerPullContext.Provider>
         </div>
       </DrawerContent>
     </Drawer>

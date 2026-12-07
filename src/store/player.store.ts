@@ -16,6 +16,7 @@ export {
   usePipSettings,
   usePipWindowOpen,
   usePlayerActions,
+  usePlayerAdjacentSongs,
   usePlayerBufferedProgress,
   usePlayerCurrentList,
   usePlayerCurrentSong,

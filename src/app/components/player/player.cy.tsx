@@ -170,13 +170,14 @@ describe('Player Component', () => {
 
       shouldHaveVolume(100)
 
+      cy.getByTestId('player-volume-button').click()
       cy.getByTestId('player-volume-slider').click()
 
       shouldHaveVolume(50)
 
       cy.getByTestId('player-volume-slider').click(20, 4)
 
-      shouldHaveVolume(16)
+      shouldHaveVolume(21)
     })
   })
 

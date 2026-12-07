@@ -3,7 +3,11 @@ import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import ImageHeader from "@/app/components/album/image-header";
 import ArtistTopSongs from "@/app/components/artist/artist-top-songs";
-import { ArtistInfo } from "@/app/components/artist/info";
+import { ArtistActions, ArtistBiography } from "@/app/components/artist/info";
+import {
+  getLatestRelease,
+  LatestRelease,
+} from "@/app/components/artist/latest-release";
 import RelatedArtistsList from "@/app/components/artist/related-artists";
 import { ArtistFallback } from "@/app/components/fallbacks/artists";
 import { PreviewListFallback } from "@/app/components/fallbacks/home-fallbacks";
@@ -82,6 +86,7 @@ export default function Artist() {
   ];
 
   const recentAlbums = artist.album ? sortRecentAlbums(artist.album) : [];
+  const latestRelease = getLatestRelease(recentAlbums);
 
   return (
     <div className="w-full">
@@ -102,8 +107,12 @@ export default function Artist() {
         onColorExtracted={setAccentColor}
       />
 
+      {/* The native apps' order: the newest album, the top songs, the albums,
+          the biography and similar artists. */}
       <ListWrapper>
-        <ArtistInfo artist={artist} />
+        <ArtistActions artist={artist} />
+
+        {latestRelease && <LatestRelease album={latestRelease} />}
 
         {topSongsIsLoading && <TopSongsTableFallback />}
         {topSongs && !topSongsIsLoading && (
@@ -118,6 +127,8 @@ export default function Artist() {
             moreRoute={ROUTES.ALBUMS.ARTIST(artist.id, artist.name)}
           />
         )}
+
+        <ArtistBiography artist={artist} />
 
         {artistInfoIsLoading && <PreviewListFallback />}
         {artistInfo?.similarArtist && !artistInfoIsLoading && (

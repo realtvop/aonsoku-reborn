@@ -34,7 +34,7 @@ const Radios = lazy(() => import("@/app/pages/radios/radios-list"));
 const SongList = lazy(() => import("@/app/pages/songs/songlist"));
 const Home = lazy(() => import("@/app/pages/home"));
 const MobileLibrary = lazy(() => import("@/app/pages/mobile/library"));
-const MobileSearch = lazy(() => import("@/app/pages/mobile/search"));
+const SearchPage = lazy(() => import("@/app/pages/search"));
 const MobileSettings = lazy(() => import("@/app/pages/mobile/settings"));
 const MiniPlayerPage = lazy(() => import("@/app/pages/mini-player"));
 
@@ -154,12 +154,12 @@ export const router = createHashRouter([
         ),
       },
       {
-        id: "mobile-search",
-        path: ROUTES.MOBILE.SEARCH,
+        id: "search",
+        path: ROUTES.SEARCH,
         errorElement: <ErrorPage />,
         element: (
           <Suspense>
-            <MobileSearch />
+            <SearchPage />
           </Suspense>
         ),
       },

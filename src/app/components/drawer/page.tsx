@@ -38,7 +38,7 @@ export function MainDrawerPage() {
   return (
     <div
       className={cn(
-        "fixed top-[--header-height] right-0 bottom-[calc(var(--player-height)+var(--bottom-nav-height))] w-[--right-panel-width] z-30",
+        "fixed top-[--header-height] right-0 bottom-0 w-[--right-panel-width] z-30",
         "border-l bg-background",
         "transition-transform duration-300 ease-in-out",
         "hidden lg:flex flex-col",
@@ -46,7 +46,10 @@ export function MainDrawerPage() {
           ? "translate-x-0"
           : "translate-x-full pointer-events-none",
       )}
-      style={{ paddingRight: "var(--safe-area-right)" }}
+      style={{
+        paddingRight: "var(--safe-area-right)",
+        paddingBottom: "var(--safe-area-bottom)",
+      }}
     >
       <ResizeHandle
         side="left"

@@ -1,13 +1,22 @@
 import { useEffect, useState } from "react";
 
 const MOBILE_BREAKPOINT = 768;
+/**
+ * A landscape window at least this wide shows the full player's playback and
+ * its lyrics or queue side by side, as on iOS (`NowPlayingView`); any other
+ * window stacks them.
+ */
+const WIDE_FULLSCREEN_MIN_WIDTH = 900;
 
-export function getIsPortraitViewport() {
+export function getIsWideFullscreenViewport() {
   if (typeof window === "undefined") {
     return false;
   }
 
-  return window.innerHeight > window.innerWidth;
+  return (
+    window.innerWidth > window.innerHeight &&
+    window.innerWidth >= WIDE_FULLSCREEN_MIN_WIDTH
+  );
 }
 
 function useMediaQuery(query: string) {
@@ -35,14 +44,14 @@ export function useIsMobile() {
   return useMediaQuery(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
 }
 
-export function useIsPortraitViewport() {
-  const [isPortraitViewport, setIsPortraitViewport] = useState(
-    getIsPortraitViewport,
+export function useIsWideFullscreenViewport() {
+  const [isWideViewport, setIsWideViewport] = useState(
+    getIsWideFullscreenViewport,
   );
 
   useEffect(() => {
     const handleResize = () => {
-      setIsPortraitViewport(getIsPortraitViewport());
+      setIsWideViewport(getIsWideFullscreenViewport());
     };
 
     handleResize();
@@ -51,5 +60,5 @@ export function useIsPortraitViewport() {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  return isPortraitViewport;
+  return isWideViewport;
 }

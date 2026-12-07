@@ -31,11 +31,14 @@ export function MainGrid({ className, ...props }: MainGridProps) {
 type MainViewTypeSelectorProps = {
   viewType: PageViewType;
   setViewType: (type: PageViewType) => void;
+  /** A mode still marked as a beta, such as the artists' posters. */
+  betaMode?: PageViewType;
 };
 
 export function MainViewTypeSelector({
   viewType,
   setViewType,
+  betaMode,
 }: MainViewTypeSelectorProps) {
   const { t } = useTranslation();
 
@@ -56,15 +59,22 @@ export function MainViewTypeSelector({
           onCheckedChange={() => setViewType("table")}
         >
           <span>{t("generic.viewMode.modes.list")}</span>
+          {betaMode === "table" && (
+            <Badge className="ml-2" variant="beta">
+              {t("generic.beta")}
+            </Badge>
+          )}
         </DropdownMenuCheckboxItem>
         <DropdownMenuCheckboxItem
           checked={viewType === "grid"}
           onCheckedChange={() => setViewType("grid")}
         >
           <span>{t("generic.viewMode.modes.poster")}</span>
-          <Badge className="ml-2" variant="beta">
-            {t("generic.beta")}
-          </Badge>
+          {betaMode === "grid" && (
+            <Badge className="ml-2" variant="beta">
+              {t("generic.beta")}
+            </Badge>
+          )}
         </DropdownMenuCheckboxItem>
       </DropdownMenuContent>
     </DropdownMenu>

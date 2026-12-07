@@ -38,6 +38,8 @@ interface SongListLayoutProps {
   headerActions?: ReactNode;
   noRowsMessage?: string;
   sourceName?: string;
+  /** False for a list of favorites, which needs no heart on every row. */
+  marksFavorites?: boolean;
 }
 
 export function SongListLayout({
@@ -52,6 +54,7 @@ export function SongListLayout({
   headerActions,
   noRowsMessage,
   sourceName,
+  marksFavorites = true,
 }: SongListLayoutProps) {
   const { setSongList } = usePlayerActions();
   const isMobile = useIsMobile();
@@ -118,6 +121,7 @@ export function SongListLayout({
             songs={songlist}
             onPlaySong={handlePlaySongIndex}
             emptyMessage={noRowsMessage}
+            marksFavorites={marksFavorites}
           />
         </div>
       </div>

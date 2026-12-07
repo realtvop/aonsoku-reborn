@@ -31,6 +31,7 @@ import {
   pushToHistory,
 } from "@/utils/songListFunctions";
 import type {
+  PlayPrevOptions,
   QueueController,
   QueueControllerEvent,
   QueueControllerListener,
@@ -432,9 +433,9 @@ export class NativeQueueController implements QueueController {
       );
   }
 
-  playPrev(): void {
+  playPrev(options?: PlayPrevOptions): void {
     this.#plugin
-      .skipToPrevious()
+      .skipToPrevious(options)
       .catch((err) =>
         logger.error("[NativeQueueController] playPrev failed", err),
       );

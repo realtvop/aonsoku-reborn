@@ -78,6 +78,7 @@
     },
     "recentAlbums": "Son albümler",
     "relatedArtists": "İlgili sanatçılar",
+    "latestRelease": "En Yeni Çıkış",
     "topSongs": "Popüler"
   },
   "command": {
@@ -996,6 +997,8 @@
     "favorites": "Favoriler",
     "home": "Ana Sayfa",
     "library": "Kitaplık",
+    "edit": "Düzenle",
+    "done": "Bitti",
     "miniSearch": "Ara",
     "playlists": "Çalma Listeleri",
     "radios": "Radyo İstasyonları",

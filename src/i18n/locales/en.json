@@ -11,6 +11,8 @@
     "search": "Search…",
     "miniSearch": "Search",
     "library": "Library",
+    "edit": "Edit",
+    "done": "Done",
     "artists": "Artists",
     "songs": "Songs",
     "albums": "Albums",
@@ -241,6 +243,7 @@
       "albumsCount_one": "{{count}} album",
       "albumsCount_other": "{{count}} albums"
     },
+    "latestRelease": "Latest Release",
     "topSongs": "Popular",
     "recentAlbums": "Recent albums",
     "relatedArtists": "Related artists"

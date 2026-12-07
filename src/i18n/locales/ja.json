@@ -11,6 +11,8 @@
     "search": "検索…",
     "miniSearch": "検索",
     "library": "ライブラリ",
+    "edit": "編集",
+    "done": "完了",
     "artists": "アーティスト",
     "songs": "曲",
     "albums": "アルバム",
@@ -237,6 +239,7 @@
       "albumsCount_one": "{{count}} 枚のアルバム",
       "albumsCount_other": "{{count}} 枚のアルバム"
     },
+    "latestRelease": "最新リリース",
     "topSongs": "人気の曲",
     "recentAlbums": "最近のアルバム",
     "relatedArtists": "関連アーティスト"

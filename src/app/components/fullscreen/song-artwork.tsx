@@ -1,13 +1,30 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { memo } from "react";
+import { memo, useEffect, useRef } from "react";
 import { CachedImage } from "@/app/components/cover-image/cached-image";
 import { useRemotePlaybackProjection } from "@/app/components/remote-control/use-remote-playback-projection";
+import { cn } from "@/lib/utils";
 import { isDynamicCoverAvailable } from "@/native/artwork";
 import {
   useFullscreenPlayerSettings,
   usePlayerStore,
 } from "@/store/player.store";
 import { ImmersiveArtwork } from "./immersive-artwork";
+import {
+  artworkLayoutTransition,
+  REDUCED_MOTION_TRANSITION,
+  useEntersWithPage,
+  useFullscreenPageTransition,
+} from "./page-transition";
+
+/** The cover's size while paused, and how it gets there, as on iOS. */
+const PAUSED_SIZE = "80%";
+const PAUSE_TRANSITION = {
+  type: "spring",
+  visualDuration: 0.45,
+  bounce: 0,
+} as const;
+/** How an immersive cover, which stays on its page, fades with it. */
+const FADE_TRANSITION = { duration: 0.22, ease: "easeInOut" } as const;
 
 export const FullscreenSongArtwork = memo(function FullscreenSongArtwork({
   showTouchDragSurface = false,
@@ -31,6 +48,24 @@ export const FullscreenSongArtwork = memo(function FullscreenSongArtwork({
     : localPlaying;
   const immersive =
     !!dynamicArtworkEnabled && isDynamicCoverAvailable() && !!displayCoverArt;
+  // A paused song's cover steps back; the box really shrinks rather than
+  // being scaled, so its corners keep their radius.
+  const pausedSize = !immersive && !!displaySong && !playing;
+  const size = pausedSize ? PAUSED_SIZE : "100%";
+  // In the mobile player the cover moves between the pages' slots; an
+  // immersive cover fades with its page instead.
+  const pageTransition = useFullscreenPageTransition();
+  const entersWithPage = useEntersWithPage(pageTransition);
+  const reduceMotion = pageTransition?.reduceMotion ?? false;
+  const sharedLayoutId =
+    pageTransition && !immersive ? pageTransition.artworkLayoutId : undefined;
+  const fadesWithPage = !!pageTransition && immersive;
+  // The cover the player opens with is there at once; only a new song's
+  // cover comes in.
+  const hasMountedRef = useRef(false);
+  useEffect(() => {
+    hasMountedRef.current = true;
+  }, []);
   const image = (
     <CachedImage
       coverArtId={displayCoverArt}
@@ -47,9 +82,7 @@ export const FullscreenSongArtwork = memo(function FullscreenSongArtwork({
   );
 
   return (
-    <div
-      className={`relative flex size-full items-center justify-center ${immersive ? "" : "overflow-hidden rounded-md bg-foreground/5"}`}
-    >
+    <div className="relative flex size-full items-center justify-center">
       {showTouchDragSurface && (
         <div
           className="absolute inset-0 z-10 touch-none"
@@ -57,42 +90,70 @@ export const FullscreenSongArtwork = memo(function FullscreenSongArtwork({
           aria-hidden="true"
         />
       )}
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={displaySong?.id ?? "no-song"}
-          initial={{ opacity: 0, scale: 0.92 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 1.05 }}
-          transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
-          className="relative flex size-full items-center justify-center"
-        >
-          {immersive ? (
-            <ImmersiveArtwork
-              key={displayCoverArt}
-              coverArtId={displayCoverArt!}
-              active={fullscreenOpen}
-              playing={playing}
-              halo={
-                <CachedImage
-                  coverArtId={displayCoverArt}
-                  coverArtType="song"
-                  albumId={displayAlbumId}
-                  coverArtSize="300"
-                  alt=""
-                  className="size-full object-cover"
-                  wrapperClassName="size-full block"
-                  width="100%"
-                  height="100%"
-                />
-              }
-            >
-              {image}
-            </ImmersiveArtwork>
-          ) : (
-            image
-          )}
-        </motion.div>
-      </AnimatePresence>
+      <motion.div
+        layoutId={sharedLayoutId}
+        // Only a page switch moves the cover, not its own re-renders.
+        layoutDependency={sharedLayoutId}
+        // Where the cover flies to from the player bar, and back from.
+        data-fullscreen-artwork={immersive ? undefined : ""}
+        className={cn(
+          "relative flex items-center justify-center",
+          !immersive && "overflow-hidden bg-foreground/5",
+        )}
+        // A number, so the corners keep their radius while the cover moves.
+        style={immersive ? undefined : { borderRadius: 6 }}
+        initial={
+          fadesWithPage && entersWithPage
+            ? { width: size, height: size, opacity: 0 }
+            : false
+        }
+        animate={{ width: size, height: size, opacity: 1 }}
+        exit={fadesWithPage ? { opacity: 0 } : undefined}
+        transition={{
+          ...PAUSE_TRANSITION,
+          opacity: reduceMotion ? REDUCED_MOTION_TRANSITION : FADE_TRANSITION,
+          layout: artworkLayoutTransition(reduceMotion),
+        }}
+      >
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={displaySong?.id ?? "no-song"}
+            initial={
+              hasMountedRef.current ? { opacity: 0, scale: 0.92 } : false
+            }
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 1.05 }}
+            transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
+            className="relative flex size-full items-center justify-center"
+          >
+            {immersive ? (
+              <ImmersiveArtwork
+                key={displayCoverArt}
+                coverArtId={displayCoverArt!}
+                active={fullscreenOpen}
+                playing={playing}
+                halo={
+                  <CachedImage
+                    coverArtId={displayCoverArt}
+                    coverArtType="song"
+                    albumId={displayAlbumId}
+                    coverArtSize="300"
+                    alt=""
+                    className="size-full object-cover"
+                    wrapperClassName="size-full block"
+                    width="100%"
+                    height="100%"
+                  />
+                }
+              >
+                {image}
+              </ImmersiveArtwork>
+            ) : (
+              image
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </motion.div>
     </div>
   );
 });

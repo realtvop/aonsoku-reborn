@@ -78,6 +78,7 @@
     },
     "recentAlbums": "Neueste Alben",
     "relatedArtists": "Ähnliche Künstler",
+    "latestRelease": "Neueste Veröffentlichung",
     "topSongs": "Beliebt"
   },
   "command": {
@@ -996,6 +997,8 @@
     "favorites": "Favoriten",
     "home": "Startseite",
     "library": "Bibliothek",
+    "edit": "Bearbeiten",
+    "done": "Fertig",
     "miniSearch": "Suchen",
     "playlists": "Wiedergabelisten",
     "radios": "Radios",

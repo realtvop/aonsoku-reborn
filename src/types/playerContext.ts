@@ -227,6 +227,11 @@ export interface IPlayerActions {
   checkActiveSong: (id: string) => boolean;
   playNextSong: () => void;
   playPrevSong: () => void;
+  /**
+   * Goes back to the previous song even when the current one has played for
+   * more than three seconds, as the player bar's track swipe does.
+   */
+  playPrevSongNow: () => void;
   hasNextSong: () => boolean;
   hasPrevSong: () => boolean;
   isPlayingOneSong: () => boolean;

@@ -6,7 +6,10 @@ import {
   useSearchParams,
 } from "react-router-dom";
 
-import { getIsPortraitViewport, useIsMobile } from "@/app/hooks/use-mobile";
+import {
+  getIsWideFullscreenViewport,
+  useIsMobile,
+} from "@/app/hooks/use-mobile";
 import { PLAYER_SEARCH_PARAM } from "@/routes/routesList";
 import { usePlayerStore } from "@/store/player.store";
 import type {
@@ -155,7 +158,7 @@ export function openFullscreenPlayerWithHistory(tab: FullscreenPlayerTab) {
 
   const playerStore = usePlayerStore.getState();
   const { fullscreenPlayerOpen } = playerStore.playerState;
-  if (tab !== "playing" && !getIsPortraitViewport()) {
+  if (tab !== "playing" && getIsWideFullscreenViewport()) {
     playerStore.actions.setDesktopFullscreenPanelView(tab);
     tab = "playing";
   }

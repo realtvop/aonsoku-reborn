@@ -39,13 +39,17 @@ import { FULLSCREEN_QUEUE_BG_CLASS, PANEL_MAX_WIDTH } from "./constants";
 import { FullscreenControlPanel } from "./control-panel";
 import { CustomLyricsSelect } from "./custom-lyrics-select";
 import { LyricsTab } from "./lyrics";
+import {
+  CoverMetadata,
+  FullscreenPageTransitionProvider,
+  PageContent,
+  useFullscreenPageSwitch,
+} from "./page-transition";
 import { FullscreenSongQueue } from "./queue";
 import { QueueCurrentSong } from "./queue-current-song";
 import { FullscreenSettings } from "./settings";
 
 const MemoLyricsTab = memo(LyricsTab);
-
-const VIEW_TRANSITION = { duration: 0.25, ease: [0.4, 0, 0.2, 1] } as const;
 
 const HEADER_ICON = <ChevronDown className="size-5" />;
 
@@ -227,10 +231,14 @@ const MobilePlayingView = memo(function MobilePlayingView() {
       />
 
       {/* Info Section: Visually centered between artwork and progress */}
-      <FullscreenSongInfoRow className="py-8" />
+      <CoverMetadata className="w-full shrink-0 py-8">
+        <FullscreenSongInfoRow />
+      </CoverMetadata>
 
       {/* Control Section: Progress, Controls, VolumeBar */}
-      <FullscreenControlPanel flushTop relaxed className="w-full" />
+      <PageContent className="w-full">
+        <FullscreenControlPanel flushTop relaxed className="w-full" />
+      </PageContent>
     </div>
   );
 });
@@ -243,6 +251,7 @@ export const MobileLayout = memo(function MobileLayout({
   const { fullscreenPlayerTab } = useFullscreenPlayerState();
   const areLyricsAligned = useLyricsAlignment();
   const contrast = useFullscreenContrast();
+  const pageTransition = useFullscreenPageSwitch(fullscreenPlayerTab);
 
   return (
     <div
@@ -258,101 +267,99 @@ export const MobileLayout = memo(function MobileLayout({
         showDragHandle={showDragHandle}
       />
 
-      <div className="flex-1 min-h-0 flex flex-col">
-        <AnimatePresence mode="wait">
-          {fullscreenPlayerTab === "playing" && (
-            <motion.div
-              key="playing-view"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={VIEW_TRANSITION}
-              data-testid="fullscreen-playing-view"
-              className="flex min-h-0 flex-1 flex-col items-center px-4"
-            >
-              <MobilePlayingView />
-            </motion.div>
-          )}
+      {/* A page that leaves stays where it was until its parts have moved
+          away, while the page that comes takes its place. */}
+      <FullscreenPageTransitionProvider value={pageTransition}>
+        <div
+          className="relative flex-1 min-h-0 flex flex-col"
+          data-fullscreen-pages
+        >
+          <AnimatePresence mode="popLayout" custom={pageTransition}>
+            {fullscreenPlayerTab === "playing" && (
+              <div
+                key="playing-view"
+                data-testid="fullscreen-playing-view"
+                className="flex min-h-0 flex-1 flex-col items-center px-4"
+              >
+                <MobilePlayingView />
+              </div>
+            )}
 
-          {fullscreenPlayerTab === "lyrics" && (
-            <motion.div
-              key="lyrics-view"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={VIEW_TRANSITION}
-              className={`flex-1 overflow-hidden min-h-0 mx-auto w-full flex flex-col ${PANEL_MAX_WIDTH}`}
-              data-vaul-no-drag
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="shrink-0 px-2 pt-2 pb-1">
-                <QueueCurrentSong
-                  onClick={() => setFullscreenTabWithHistory("playing")}
+            {fullscreenPlayerTab === "lyrics" && (
+              <div
+                key="lyrics-view"
+                className={`flex-1 overflow-hidden min-h-0 mx-auto w-full flex flex-col ${PANEL_MAX_WIDTH}`}
+                data-vaul-no-drag
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="shrink-0 p-2">
+                  <QueueCurrentSong
+                    onClick={() => setFullscreenTabWithHistory("playing")}
+                  />
+                </div>
+                <PageContent className="flex-1 min-h-0 overflow-hidden">
+                  <MemoLyricsTab />
+                </PageContent>
+                <PageContent>
+                  <AnimatePresence>
+                    {areLyricsAligned && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.2, ease: "easeOut" }}
+                        className="overflow-hidden"
+                      >
+                        <FullscreenControlPanel compact />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </PageContent>
+              </div>
+            )}
+
+            {fullscreenPlayerTab === "customLyrics" && (
+              <div
+                key="custom-lyrics-view"
+                className={`flex-1 overflow-hidden min-h-0 mx-auto w-full flex flex-col ${PANEL_MAX_WIDTH}`}
+                data-vaul-no-drag
+                onClick={(e) => e.stopPropagation()}
+              >
+                <PageContent className="flex min-h-0 flex-1 flex-col">
+                  <CustomLyricsSelect
+                    onBack={() => setFullscreenTabWithHistory("lyrics")}
+                  />
+                </PageContent>
+              </div>
+            )}
+
+            {fullscreenPlayerTab === "queue" && (
+              <div
+                key="queue-view"
+                className={cn(
+                  "flex-1 overflow-hidden min-h-0 mx-auto w-full",
+                  PANEL_MAX_WIDTH,
+                  FULLSCREEN_QUEUE_BG_CLASS,
+                )}
+                data-fullscreen-page="queue"
+                data-vaul-no-drag
+                onClick={(e) => e.stopPropagation()}
+                style={
+                  {
+                    "--queue-bg-overlay": "transparent",
+                  } as React.CSSProperties
+                }
+              >
+                <FullscreenSongQueue
+                  onCurrentSongClick={() =>
+                    setFullscreenTabWithHistory("playing")
+                  }
                 />
               </div>
-              <div className="flex-1 min-h-0 overflow-hidden">
-                <MemoLyricsTab />
-              </div>
-              <AnimatePresence>
-                {areLyricsAligned && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.2, ease: "easeOut" }}
-                    className="overflow-hidden"
-                  >
-                    <FullscreenControlPanel compact />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </motion.div>
-          )}
-
-          {fullscreenPlayerTab === "customLyrics" && (
-            <motion.div
-              key="custom-lyrics-view"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={VIEW_TRANSITION}
-              className={`flex-1 overflow-hidden min-h-0 mx-auto w-full flex flex-col ${PANEL_MAX_WIDTH}`}
-              data-vaul-no-drag
-              onClick={(e) => e.stopPropagation()}
-            >
-              <CustomLyricsSelect
-                onBack={() => setFullscreenTabWithHistory("lyrics")}
-              />
-            </motion.div>
-          )}
-
-          {fullscreenPlayerTab === "queue" && (
-            <motion.div
-              key="queue-view"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={VIEW_TRANSITION}
-              className={cn(
-                "flex-1 overflow-hidden min-h-0 mx-auto w-full",
-                PANEL_MAX_WIDTH,
-                FULLSCREEN_QUEUE_BG_CLASS,
-              )}
-              data-vaul-no-drag
-              onClick={(e) => e.stopPropagation()}
-              style={
-                { "--queue-bg-overlay": "transparent" } as React.CSSProperties
-              }
-            >
-              <FullscreenSongQueue
-                onCurrentSongClick={() =>
-                  setFullscreenTabWithHistory("playing")
-                }
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+            )}
+          </AnimatePresence>
+        </div>
+      </FullscreenPageTransitionProvider>
 
       <MobileBottomTabs />
     </div>

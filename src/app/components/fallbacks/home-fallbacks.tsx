@@ -1,4 +1,5 @@
 import { CardSkeleton } from "@/app/components/fallbacks/ui-fallbacks";
+import { shelfTileClassName } from "@/app/components/home/shelf";
 import { Skeleton } from "@/app/components/ui/skeleton";
 
 export function HeaderFallback() {
@@ -25,7 +26,7 @@ export function HeaderFallback() {
 
 export function HomeFallback() {
   return (
-    <div className="w-full px-4 sm:px-8 py-4 sm:py-6">
+    <div className="w-full px-home-area py-4 sm:py-6">
       <HeaderFallback />
 
       <PreviewListFallback />
@@ -59,30 +60,12 @@ export function PreviewListFallback() {
 
 export function SongsCarouselFallback() {
   return (
-    <>
-      <div className="hidden 2xl:flex gap-4">
-        {Array.from({ length: 8 }).map((_, index) => (
-          <div className="basis-1/8" key={"large-" + index}>
-            <CardSkeleton />
-          </div>
-        ))}
-      </div>
-
-      <div className="hidden sm:flex 2xl:hidden gap-4">
-        {Array.from({ length: 6 }).map((_, index) => (
-          <div className="basis-1/6" key={"small-" + index}>
-            <CardSkeleton />
-          </div>
-        ))}
-      </div>
-
-      <div className="flex sm:hidden gap-3">
-        {Array.from({ length: 3 }).map((_, index) => (
-          <div className="basis-1/3" key={"mobile-" + index}>
-            <CardSkeleton />
-          </div>
-        ))}
-      </div>
-    </>
+    <div className="flex gap-3 overflow-hidden">
+      {Array.from({ length: 10 }).map((_, index) => (
+        <div className={shelfTileClassName} key={index}>
+          <CardSkeleton />
+        </div>
+      ))}
+    </div>
   );
 }

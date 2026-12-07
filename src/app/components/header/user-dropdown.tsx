@@ -60,6 +60,7 @@ import {
   useLibraryCaching,
   useSyncState,
 } from "@/store/cache.store";
+import { useAccountDialogs } from "@/store/ui.store";
 
 import { isMacOS } from "@/utils/desktop";
 
@@ -172,6 +173,147 @@ function SyncSection({ variant }: { variant: "mobile" | "desktop" }) {
   );
 }
 
+/**
+ * The dialogs the account menus open and their shortcuts. The layout mounts
+ * it once, so the header's, the sidebar's and the phone pages' menus share
+ * them and a shortcut opens one dialog, not one per menu.
+ */
+export function AccountDialogs() {
+  const setLogoutDialogState = useAppStore(
+    (state) => state.actions.setLogoutDialogState,
+  );
+  const {
+    shortcutsOpen,
+    setShortcutsOpen,
+    toggleShortcuts,
+    aboutOpen,
+    setAboutOpen,
+  } = useAccountDialogs();
+
+  useHotkeys("shift+ctrl+q", () => setLogoutDialogState(true));
+  useHotkeys("mod+/", () => toggleShortcuts());
+
+  return (
+    <>
+      <LogoutObserver />
+      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
+    </>
+  );
+}
+
+interface AccountMenuContentProps {
+  align?: "start" | "center" | "end";
+  side?: "top" | "right" | "bottom" | "left";
+  className?: string;
+}
+
+/** The account menu of a wide window, opened from the header or the sidebar. */
+function AccountMenuContent({
+  align,
+  side,
+  className,
+}: AccountMenuContentProps) {
+  const { username, url, lockUser } = useAppData();
+  const setLogoutDialogState = useAppStore(
+    (state) => state.actions.setLogoutDialogState,
+  );
+  const { setShortcutsOpen, setAboutOpen } = useAccountDialogs();
+  const { setOpenDialog } = useAppSettings();
+  const { t } = useTranslation();
+
+  return (
+    <DropdownMenuContent
+      align={align}
+      side={side}
+      className={cn("min-w-72", className)}
+    >
+      <DropdownMenuLabel className="font-normal">
+        <div className="flex items-center justify-between">
+          <div className="flex flex-col space-y-2">
+            <p className="text-sm font-medium leading-none">{username}</p>
+            <p className="text-xs leading-none text-muted-foreground">{url}</p>
+          </div>
+          {!lockUser && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setLogoutDialogState(true);
+              }}
+              className="p-1.5 rounded-md hover-supported:bg-accent text-muted-foreground hover-supported:text-foreground"
+              title={t("menu.serverLogout")}
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      </DropdownMenuLabel>
+      <DropdownMenuSeparator />
+      <SyncSection variant="desktop" />
+      <DropdownMenuItem onClick={() => setShortcutsOpen(true)}>
+        <Keyboard className="mr-2 h-4 w-4" />
+        <span>{t("shortcuts.modal.title")}</span>
+        <DropdownMenuShortcut>
+          {stringifyShortcut(shortcutDialogKeys)}
+        </DropdownMenuShortcut>
+      </DropdownMenuItem>
+
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onClick={() => setOpenDialog(true)}>
+        <Settings className="mr-2 h-4 w-4" />
+        <span>{t("settings.label")}</span>
+        <DropdownMenuShortcut>
+          {stringifyShortcut(settingsKeys)}
+        </DropdownMenuShortcut>
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onClick={() => setAboutOpen(true)}>
+        <Info className="mr-2 h-4 w-4" />
+        <span>{t("menu.about")}</span>
+      </DropdownMenuItem>
+    </DropdownMenuContent>
+  );
+}
+
+/**
+ * The account at the bottom of the open sidebar, as the native iPad and Mac
+ * sidebars have it: the picture and the name, opening the account menu.
+ */
+export function SidebarAccountBar() {
+  const { username } = useAppData();
+  const avatarUrl = useAvatarUrl(username);
+  const badgeVariant = useSyncBadgeVariant();
+
+  return (
+    <div className="shrink-0 border-t px-2 py-2">
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          className="default-ring flex w-full items-center gap-3 rounded-md px-2 py-2 text-left hover-supported:bg-accent data-[state=open]:bg-accent"
+          data-testid="sidebar-account"
+        >
+          <span className="relative size-8 shrink-0">
+            <Avatar className="size-8">
+              <AvatarImage src={avatarUrl ?? undefined} alt="" />
+              <AvatarFallback>
+                <User className="size-4" />
+              </AvatarFallback>
+            </Avatar>
+            <SyncStatusBadge variant={badgeVariant} />
+          </span>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">
+            {username}
+          </span>
+        </DropdownMenuTrigger>
+        <AccountMenuContent
+          side="top"
+          align="start"
+          className="w-[var(--radix-dropdown-menu-trigger-width)]"
+        />
+      </DropdownMenu>
+    </div>
+  );
+}
+
 export function UserDropdown() {
   const { username, url, lockUser } = useAppData();
   const avatarUrl = useAvatarUrl(username);
@@ -182,36 +324,21 @@ export function UserDropdown() {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const { status: swStatus, applyUpdate } = useSwUpdate();
-  const { setOpenDialog } = useAppSettings();
-
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [aboutOpen, setAboutOpen] = useState(false);
+  const { setAboutOpen } = useAccountDialogs();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const badgeVariant = useSyncBadgeVariant();
 
   function handleSettingsClick() {
-    if (isMobile) {
-      setDrawerOpen(false);
-      navigate(ROUTES.MOBILE.SETTINGS);
-    } else {
-      setOpenDialog(true);
-    }
+    setDrawerOpen(false);
+    navigate(ROUTES.MOBILE.SETTINGS);
   }
-
-  useHotkeys("shift+ctrl+q", () => setLogoutDialogState(true));
-  useHotkeys("mod+/", () => setShortcutsOpen((prev) => !prev));
 
   const alignPosition = isMacOS ? "end" : "center";
 
   return (
     <>
-      <LogoutObserver />
-
-      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
-      <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />
-
       {isMobile ? (
         <Drawer open={drawerOpen} onOpenChange={setDrawerOpen}>
           <DrawerTrigger className="user-dropdown-trigger">
@@ -313,53 +440,7 @@ export function UserDropdown() {
               <SyncStatusBadge variant={badgeVariant} />
             </div>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align={alignPosition} className="min-w-72">
-            <DropdownMenuLabel className="font-normal">
-              <div className="flex items-center justify-between">
-                <div className="flex flex-col space-y-2">
-                  <p className="text-sm font-medium leading-none">{username}</p>
-                  <p className="text-xs leading-none text-muted-foreground">
-                    {url}
-                  </p>
-                </div>
-                {!lockUser && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setLogoutDialogState(true);
-                    }}
-                    className="p-1.5 rounded-md hover-supported:bg-accent text-muted-foreground hover-supported:text-foreground"
-                    title={t("menu.serverLogout")}
-                  >
-                    <LogOut className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <SyncSection variant="desktop" />
-            <DropdownMenuItem onClick={() => setShortcutsOpen(true)}>
-              <Keyboard className="mr-2 h-4 w-4" />
-              <span>{t("shortcuts.modal.title")}</span>
-              <DropdownMenuShortcut>
-                {stringifyShortcut(shortcutDialogKeys)}
-              </DropdownMenuShortcut>
-            </DropdownMenuItem>
-
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleSettingsClick}>
-              <Settings className="mr-2 h-4 w-4" />
-              <span>{t("settings.label")}</span>
-              <DropdownMenuShortcut>
-                {stringifyShortcut(settingsKeys)}
-              </DropdownMenuShortcut>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => setAboutOpen(true)}>
-              <Info className="mr-2 h-4 w-4" />
-              <span>{t("menu.about")}</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
+          <AccountMenuContent align={alignPosition} />
         </DropdownMenu>
       )}
     </>

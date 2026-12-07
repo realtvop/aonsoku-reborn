@@ -54,8 +54,21 @@ describe("FullscreenContent", () => {
     });
   });
 
-  it("renders the desktop layout in landscape viewports", () => {
+  it("renders the mobile layout in landscape viewports under 900px wide", () => {
     cy.viewport(667, 375);
+
+    cy.fixture("songs/random").then((songs: ISong[]) => {
+      prepareFullscreenState(songs, "playing", null);
+
+      mountFullscreenContent();
+
+      cy.getByTestId("fullscreen-mobile-layout").should("be.visible");
+      cy.getByTestId("fullscreen-desktop-layout").should("not.exist");
+    });
+  });
+
+  it("renders the desktop layout in landscape viewports from 900px wide", () => {
+    cy.viewport(1024, 640);
 
     cy.fixture("songs/random").then((songs: ISong[]) => {
       prepareFullscreenState(songs, "playing", null);
@@ -69,7 +82,7 @@ describe("FullscreenContent", () => {
   });
 
   it("bridges the queue tab into the desktop side panel in landscape", () => {
-    cy.viewport(667, 375);
+    cy.viewport(1024, 640);
 
     cy.fixture("songs/random").then((songs: ISong[]) => {
       prepareFullscreenState(songs, "queue", null);
@@ -86,7 +99,7 @@ describe("FullscreenContent", () => {
   });
 
   it("bridges the lyrics tab into the desktop side panel in landscape", () => {
-    cy.viewport(667, 375);
+    cy.viewport(1024, 640);
 
     cy.fixture("songs/random").then((songs: ISong[]) => {
       prepareFullscreenState(songs, "lyrics", null);

@@ -4,6 +4,7 @@ import { VolumeIcon } from "@/app/components/icons/volume-icon";
 import { useRemotePlaybackProjection } from "@/app/components/remote-control/use-remote-playback-projection";
 import { Button } from "@/app/components/ui/button";
 import { Slider } from "@/app/components/ui/slider";
+import type { SliderStretch } from "@/app/components/ui/slider-motion";
 import { useFullscreenContrast } from "@/app/hooks/use-fullscreen-contrast";
 import { useMuteToggle } from "@/app/hooks/use-mute-toggle";
 import { useSystemVolume } from "@/app/hooks/use-system-volume";
@@ -24,6 +25,8 @@ export function VolumeBar() {
     supportsSystemVolumeControl,
   } = useSystemVolume();
   const wheelRafRef = useRef<number | null>(null);
+  const minimumIconRef = useRef<HTMLSpanElement>(null);
+  const maximumIconRef = useRef<HTMLSpanElement>(null);
   const { t } = useTranslation();
   const { requiresSystemVolume } = getPlaybackCapabilities();
   const { hoverBg10 } = useFullscreenContrast();
@@ -102,6 +105,20 @@ export function VolumeBar() {
     ],
   );
 
+  // As on iOS, the speaker at the end the track stretches past moves with it.
+  const handleStretchChange = useCallback((stretch: SliderStretch | null) => {
+    const follow = (icon: HTMLElement | null, edge: -1 | 1) => {
+      if (!icon) return;
+      if (stretch?.edge === edge) {
+        icon.style.setProperty("translate", `${edge * stretch.amount}px 0px`);
+      } else {
+        icon.style.removeProperty("translate");
+      }
+    };
+    follow(minimumIconRef.current, -1);
+    follow(maximumIconRef.current, 1);
+  }, []);
+
   const handleMuteButtonClick = useCallback(() => {
     if (!remoteProjection.active) {
       handleMuteClick();
@@ -134,11 +151,13 @@ export function VolumeBar() {
             : t("player.tooltips.volume.mute")
         }
       >
-        <VolumeIcon
-          volume={displayVolume}
-          size={16}
-          className="text-foreground/70"
-        />
+        <span ref={minimumIconRef} className="flex">
+          <VolumeIcon
+            volume={displayVolume}
+            size={16}
+            className="text-foreground/70"
+          />
+        </span>
       </Button>
       <Slider
         variant="secondary"
@@ -150,13 +169,13 @@ export function VolumeBar() {
         onValueChange={handleSliderChange}
         onValueCommit={handleSliderCommit}
         disabled={isDisabled}
+        elastic
+        onStretchChange={handleStretchChange}
         aria-label={t("player.tooltips.volume.mute")}
       />
-      <VolumeIcon
-        volume={100}
-        size={16}
-        className="text-foreground/70 shrink-0"
-      />
+      <span ref={maximumIconRef} className="flex shrink-0">
+        <VolumeIcon volume={100} size={16} className="text-foreground/70" />
+      </span>
     </div>
   );
 }

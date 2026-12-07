@@ -1,5 +1,10 @@
 import { shallow } from "zustand/shallow";
-import { getEffectiveIndex, getEffectiveQueue } from "./queue-utils";
+import {
+  getEffectiveIndex,
+  getEffectiveQueue,
+  getNextEffectiveSong,
+  getPrevEffectiveSong,
+} from "./queue-utils";
 import { usePlayerStore } from "./store";
 
 export const usePlayerActions = () => usePlayerStore((state) => state.actions);
@@ -113,6 +118,16 @@ export const usePlayerPrevAndNext = () =>
     (state) => ({
       hasPrev: state.playerState.hasPrev,
       hasNext: state.playerState.hasNext,
+    }),
+    shallow,
+  );
+
+/** The songs on either side of the current one, for paging by swipe. */
+export const usePlayerAdjacentSongs = () =>
+  usePlayerStore(
+    (state) => ({
+      previous: getPrevEffectiveSong(state.songlist),
+      next: getNextEffectiveSong(state.songlist),
     }),
     shallow,
   );
