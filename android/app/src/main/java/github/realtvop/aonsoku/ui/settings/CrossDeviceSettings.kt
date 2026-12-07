@@ -48,7 +48,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
-import github.realtvop.aonsoku.data.coordination.CoordinationApiException
 import github.realtvop.aonsoku.data.coordination.CoordinationConnection
 import github.realtvop.aonsoku.data.coordination.DeviceDto
 import github.realtvop.aonsoku.data.parseIsoTimestamp
@@ -482,7 +481,4 @@ private fun RenameDeviceDialog(device: DeviceDto, onDismiss: () -> Unit, onRenam
     )
 }
 
-private fun Throwable.describe(): String = when (this) {
-    is CoordinationApiException -> "$code: $message"
-    else -> message ?: javaClass.simpleName
-}
+private fun Throwable.describe(): String = message ?: javaClass.simpleName
