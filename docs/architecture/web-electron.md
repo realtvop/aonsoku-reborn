@@ -122,8 +122,7 @@ Metadata/library sync is runtime-specific:
 - **Native iOS and macOS**: `LibrarySyncStore` schedules foreground metadata
   sync and consumes the unified core's `Sync.run` stream over QuickJS.
   Apple cover art downloads use the existing native cache and concurrency
-  settings. `AppModel` disables the legacy scheduler's foreground timer.
-  The native scheduler continues to handle iOS system background refresh.
+  settings. There is no native sync engine or system background refresh.
 
 ## Data Flow
 

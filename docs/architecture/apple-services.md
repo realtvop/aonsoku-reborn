@@ -291,16 +291,10 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
     iOS.
   - `ApplicationLifecycleObserving` (`SystemApplicationLifecycle`): the
     `didEnterBackground`/`willEnterForeground` events come from `UIApplication`
-    on iOS and from `NSApplication` resign/become-active on macOS. `SyncScheduler`
-    swaps its foreground timer for a background refresh on them.
+    on iOS and from `NSApplication` resign/become-active on macOS.
     `PlatformApplication.isInBackground`, which `CoordinationRealtime` reads,
     is always false on macOS, because a Mac app keeps running and playing while
     another app is frontmost.
-  - `BackgroundRefreshScheduling` (`PlatformBackgroundRefresh`): iOS
-    `BGTaskRefreshScheduler` over `BGTaskScheduler`, macOS
-    `ActivityRefreshScheduler` over `NSBackgroundActivityScheduler`. The
-    scheduler asks for the next run when a refresh starts, then syncs with an
-    expiration that cancels the work; the foreground timer is unchanged.
   - `TailscaleRuntime` (`TailscaleRuntimes.platform`, `TailscaleSupport.isAvailable`):
     `LibTailscaleRuntime` where `canImport(CTailscale)` (iOS), otherwise
     `UnavailableTailscaleRuntime`, which throws `TailscaleUnavailableError`.

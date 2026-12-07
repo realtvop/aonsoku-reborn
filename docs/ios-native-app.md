@@ -65,7 +65,7 @@ the same on every platform (see [Design language](#design-language)).
 | Toolchain | Xcode 26, Swift 6.2 compiler, Swift 5 language mode |
 | Player sliders | [SliderControl](https://github.com/realtvop/slidercontrol), pinned to a revision in the app target |
 | Bundle identifier | `github.realtvop.aonsoku` (unchanged, so upgrades keep data) |
-| Background modes | `audio`, `fetch` (BGTask `github.realtvop.aonsoku.sync.refresh`) |
+| Background modes | `audio` |
 
 ## Layout
 
@@ -166,7 +166,6 @@ carries no `#if` for platform frameworks. `PlatformBoundaryTests` enforces that.
 | `AudioRouteMonitor` | Not used. | Turns changes of the Core Audio default output device, its data source and the device list (`CoreAudioOutputSource`) into the iOS route vocabulary (`AudioRouteClassifier`). A 2-second grace period absorbs out-of-order notifications. |
 | `OutputVolumeControlling` | `SystemVolumeControl`: the hidden `MPVolumeView` slider moves the system volume; the player keeps full gain. | `AppVolumeControl`: an app volume stored as `audio.appVolume.v1`, multiplied into `AVPlayer.volume` together with ReplayGain. |
 | `ApplicationLifecycleObserving` | `UIApplication` background/foreground notifications. | `NSApplication` resign/become-active. `PlatformApplication.isInBackground` is always false. |
-| `BackgroundRefreshScheduling` | `BGTaskRefreshScheduler` (`BGAppRefreshTask`). | `ActivityRefreshScheduler` (`NSBackgroundActivityScheduler`). |
 | `TailscaleRuntime` | `LibTailscaleRuntime` over the `CTailscale` XCFramework, usable on iOS 18.1+. | `CTailscale` is not linked. `UnavailableTailscaleRuntime` throws `TailscaleUnavailableError`; `TailscaleRouting` never routes, `TailscaleService.status()` reports disconnected. |
 | `PlatformImage`, `PlatformView` | `UIImage`, `UIView` | `NSImage`, `NSView` |
 | `StorageLayout` (`PlatformStorage.current`) | `Application Support/Aonsoku/{Database,ImageCache,AudioCache,Tailscale}` and downloads in `Documents/AudioCache`, exactly as every existing install has them. | `Application Support/github.realtvop.aonsoku/{Database,AudioCache,Tailscale}` and `Caches/github.realtvop.aonsoku/ImageCache`, in the sandbox container or outside it. Never `Application Support/Aonsoku` (the Electron app) or `~/Documents`. A test process gets a throwaway layout. |
@@ -359,10 +358,10 @@ they do not expose observable state.
 | `ToastCenter` | Transient confirmations and errors shown above the tab bar. |
 | `PagedCollection` | Paged list loading with retry for the long library lists. |
 
-`LibrarySyncStore` is the sole owner of foreground sync scheduling, including
-connectivity, metered-network and cover-art options. `SyncScheduler` only owns
-the system background refresh path when `AppModel` initializes the library
-with automatic foreground sync disabled.
+`LibrarySyncStore` is the sole owner of sync scheduling, including
+connectivity, metered-network and cover-art options. Metadata sync runs only
+through the core's `Sync.run`; there is no native sync engine and no system
+background refresh.
 
 ### Native AMLL lyrics
 
