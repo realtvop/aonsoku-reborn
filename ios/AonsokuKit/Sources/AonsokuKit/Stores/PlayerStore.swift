@@ -240,7 +240,7 @@ public final class PlayerStore {
     /// Reads the audible position directly when placing a newly visible playback view.
     public func samplePlaybackPosition() -> TimeInterval {
         if let remote = remoteNowPlaying { return remote.clock.position() }
-        if corePlayback == nil || radio != nil { updateLocalClock(force: true) }
+        if radio != nil { updateLocalClock(force: true) }
         return localClock.position()
     }
 
@@ -263,26 +263,16 @@ public final class PlayerStore {
     /// after sign-in.
     public func start() {
         if audioSubscription == nil {
+            // Native audio events only describe radio; Core reports songs.
             audioSubscription = audio.subscribe { [weak self] event in
                 Task { @MainActor [weak self] in
-                    guard let self, self.corePlayback == nil || self.radio != nil else { return }
+                    guard let self, self.radio != nil else { return }
                     self.handle(event)
                 }
             }
-        } else if corePlayback == nil {
-            return
         }
-        if let corePlayback, let coreQueue {
-            startCoreObservation(playback: corePlayback, queue: coreQueue)
-            return
-        }
-
-        localVolume = Double(audio.systemVolume)
-        let remaining = audio.sleepTimerRemaining
-        if remaining > 0 {
-            sleepTimer = .countdown(endsAt: Date().addingTimeInterval(remaining))
-        }
-        refreshFromAudio(enrich: true)
+        guard let corePlayback, let coreQueue else { return }
+        startCoreObservation(playback: corePlayback, queue: coreQueue)
     }
 
     /// Stops playback and clears the queue and its saved state (sign-out).
@@ -299,7 +289,7 @@ public final class PlayerStore {
             corePlaybackState = nil
             coreQueueState = nil
         }
-        if corePlayback == nil || radio != nil {
+        if radio != nil {
             audio.stop()
             audio.cancelSleepTimer()
             audio.clear()
@@ -320,7 +310,6 @@ public final class PlayerStore {
         errorMessage = nil
         pendingReplacement = nil
         lastProgressSample = 0
-        if corePlayback == nil { audio.setLikeActive(false) }
     }
 
     // MARK: Starting playback
@@ -425,6 +414,19 @@ public final class PlayerStore {
             guard generation == selectionGeneration else { return }
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// Plays an album Siri suggested from this app's donations. Returns
+    /// false when the identifier belongs to another account or the album
+    /// cannot be loaded. Siri has no UI to confirm a queue replacement.
+    public func playSuggestedAlbum(identifier: String?, shuffle: Bool) async -> Bool {
+        guard SiriAlbumSuggestions.isAvailable, let identifier,
+              let credentials = KeychainManager.retrieve(),
+              let id = SiriAlbumSuggestions.albumID(for: identifier, credentials: credentials),
+              let detail = try? await repository.album(id: id), !detail.songs.isEmpty,
+              SiriAlbumSuggestions.matchesCurrentAccount(credentials) else { return false }
+        play(detail.songs, shuffle: shuffle, source: .album(id), sourceName: detail.album.name, confirmed: true)
+        return true
     }
 
     public func playPlaylist(id: String, startingAt index: Int? = nil, shuffle: Bool = false) async {
@@ -550,11 +552,9 @@ public final class PlayerStore {
                 playbackStarts += 1
                 return
             } else {
-                if !runCore({ _, queue in
+                runCore { _, queue in
                     let state = try await queue.getState()
                     _ = try await queue.removeFromUserQueue(.init(indices: state.userQueue.indices.map(Int64.init)))
-                }) {
-                    audio.clearUserQueue()
                 }
             }
             switch request.content {
@@ -594,10 +594,9 @@ public final class PlayerStore {
         }
         let converted = queueSongs(from: songs)
         guard !converted.isEmpty else { return }
-        if runCore({ _, queue in
+        runCore { _, queue in
             _ = try await queue.addToUserQueue(.init(position: position == .next ? .next : .last, songs: converted.map(\.coreSong)))
-        }) { return }
-        audio.addToUserQueue(songs: converted, position: position.rawValue)
+        }
     }
 
     var usesCoreForDebug: Bool {
@@ -653,12 +652,14 @@ public final class PlayerStore {
 
     public func resume() {
         if target.isRemote { sendRemote(.play) }
-        else if radio != nil || !runCore({ playback, _ in try await playback.play(.init(songId: nil)) }) { audio.play() }
+        else if radio != nil { audio.play() }
+        else { runCore { playback, _ in try await playback.play(.init(songId: nil)) } }
     }
 
     public func pause() {
         if target.isRemote { sendRemote(.pause) }
-        else if radio != nil || !runCore({ playback, _ in try await playback.pause() }) { audio.pause() }
+        else if radio != nil { audio.pause() }
+        else { runCore { playback, _ in try await playback.pause() } }
     }
 
     public func next() {
@@ -668,7 +669,7 @@ public final class PlayerStore {
         } else if let radio {
             loadRadio(radio.stations, index: radio.index + 1, countStart: false)
         } else {
-            if !runCore({ playback, _ in try await playback.next() }) { audio.skipToNext() }
+            runCore { playback, _ in try await playback.next() }
         }
     }
     /// Restarts the song after three seconds, otherwise goes back.
@@ -679,7 +680,7 @@ public final class PlayerStore {
         } else if let radio {
             loadRadio(radio.stations, index: radio.index - 1, countStart: false)
         } else {
-            if !runCore({ playback, _ in try await playback.previous() }) { audio.skipToPrevious() }
+            runCore { playback, _ in try await playback.previous() }
         }
     }
 
@@ -688,7 +689,7 @@ public final class PlayerStore {
         if target.isRemote {
             sendRemote(.seek(seconds: value))
         } else if !isRadio {
-            if !runCore({ playback, _ in try await playback.seek(.init(positionSec: value)) }) { audio.seek(to: value) }
+            runCore { playback, _ in try await playback.seek(.init(positionSec: value)) }
         }
     }
 
@@ -711,7 +712,7 @@ public final class PlayerStore {
         if target.isRemote {
             sendRemote(.setRepeat(CoordinationRepeatMode(rawValue: mode.rawValue) ?? .off))
         } else if !isRadio {
-            if !runCore({ _, queue in _ = try await queue.setLoopState(.init(loopState: .init(rawValue: mode.rawValue) ?? .off)) }) { audio.setRepeatMode(mode) }
+            runCore { _, queue in _ = try await queue.setLoopState(.init(loopState: .init(rawValue: mode.rawValue) ?? .off)) }
         }
     }
     /// The system volume on iOS, the app's own volume on macOS (both 0...1),
@@ -749,21 +750,8 @@ public final class PlayerStore {
             sendRemote(.playAtIndex(songIds: ids, index: index))
             return
         }
-        if runCore({ playback, _ in
+        runCore { playback, _ in
             try await playback.playAtIndex(.init(index: Int64(entry.index), tier: entry.tier == .context ? .context : .user))
-        }) { return }
-        switch entry.tier {
-        case .context:
-            audio.playAtIndex(entry.index)
-        case .user:
-            guard let snapshot = lastSnapshot else { return }
-            if snapshot.isInUserQueue {
-                let between = Array(1..<max(1, entry.index))
-                if !between.isEmpty { audio.removeFromUserQueue(indices: between) }
-            } else if entry.index > 0 {
-                audio.removeFromUserQueue(indices: Array(0..<entry.index))
-            }
-            audio.skipToNext()
         }
     }
 
@@ -779,24 +767,9 @@ public final class PlayerStore {
             sendRemote(.removeFromQueue(songIds: entries.map(\.song.id)))
             return
         }
-        if runCore({ _, queue in
+        runCore { _, queue in
             try await Self.removeCoreEntries(entries, queue: queue)
-        }) { return }
-        guard let snapshot = lastSnapshot else { return }
-        let userIndices = entries.filter { $0.tier == .user }.map(\.index)
-        if !userIndices.isEmpty { audio.removeFromUserQueue(indices: userIndices) }
-
-        let contextIndices = Set(entries.filter { $0.tier == .context }.map(\.index))
-        guard !contextIndices.isEmpty else { return }
-        let retainedEntries = snapshot.contextSongs.enumerated().filter {
-            !contextIndices.contains($0.offset) || $0.offset == snapshot.currentIndex
         }
-        let retained = retainedEntries.map(\.element)
-        guard !retained.isEmpty else { return }
-        let currentIndex = retainedEntries.firstIndex {
-            $0.offset == snapshot.currentIndex
-        } ?? 0
-        audio.updateContextQueue(songs: retained, currentIndex: currentIndex)
     }
 
     /// Reorders rows within one tier, using `List.onMove` offsets relative
@@ -817,33 +790,7 @@ public final class PlayerStore {
                 ))
             return
         }
-        if coreQueue != nil {
-            moveCoreEntries(in: tier, from: source, to: destination)
-            return
-        }
-        guard let snapshot = lastSnapshot else { return }
-        switch tier {
-        case .context:
-            var upcoming = Array(snapshot.contextSongs.dropFirst(snapshot.currentIndex + 1))
-            reorder(&upcoming, from: source, to: destination)
-            let retained = Array(snapshot.contextSongs.prefix(snapshot.currentIndex + 1))
-            audio.updateContextQueue(
-                songs: retained + upcoming,
-                currentIndex: snapshot.currentIndex
-            )
-        case .user:
-            let hiddenCurrent = snapshot.isInUserQueue ? 1 : 0
-            var visible = Array(snapshot.userQueue.dropFirst(hiddenCurrent))
-            reorder(&visible, from: source, to: destination)
-            if snapshot.isInUserQueue {
-                let indices = Array(1..<snapshot.userQueue.count)
-                if !indices.isEmpty { audio.removeFromUserQueue(indices: indices) }
-                if !visible.isEmpty { audio.addToUserQueue(songs: visible, position: "last") }
-            } else {
-                audio.clearUserQueue()
-                if !visible.isEmpty { audio.addToUserQueue(songs: visible, position: "last") }
-            }
-        }
+        moveCoreEntries(in: tier, from: source, to: destination)
     }
 
     private func flattenedRemoteQueueIndex(for entry: QueueEntry) -> Int {
@@ -866,26 +813,7 @@ public final class PlayerStore {
             sendRemote(.clearQueue)
             return
         }
-        if runCore({ playback, queue in try await Self.clearCoreUpcoming(playback, queue) }) { return }
-        guard let snapshot = lastSnapshot, let currentId = snapshot.currentSongId else {
-            audio.clearUserQueue()
-            return
-        }
-        if snapshot.isInUserQueue, let current = snapshot.userQueue.first {
-            audio.clearUserQueue()
-            audio.setContextQueue(
-                songs: [current],
-                currentIndex: 0,
-                autoplay: snapshot.isPlaying,
-                startTime: snapshot.currentTime,
-                repeatMode: snapshot.loopState
-            )
-        } else {
-            audio.clearUserQueue()
-            let kept = Array(snapshot.contextSongs.prefix(snapshot.currentIndex + 1))
-            let index = kept.firstIndex { $0.id == currentId } ?? max(0, kept.count - 1)
-            if !kept.isEmpty { audio.updateContextQueue(songs: kept, currentIndex: index) }
-        }
+        runCore { playback, queue in try await Self.clearCoreUpcoming(playback, queue) }
     }
 
     // MARK: Sleep timer
@@ -1068,11 +996,7 @@ public final class PlayerStore {
             for song in songs { songCache[song.id] = song }
             guard let current = lastSnapshot else { return }
             localQueue = Self.playerQueue(from: current, songs: songCache)
-            if corePlayback != nil {
-                localSong = corePlaybackState?.currentSong.map { song(from: QueueSong(core: $0)) }
-            } else {
-                localSong = currentQueueSong(in: current).map(song(from:))
-            }
+            localSong = corePlaybackState?.currentSong.map { song(from: QueueSong(core: $0)) }
         }
     }
 
@@ -1212,40 +1136,9 @@ public final class PlayerStore {
             return
         }
 
-        if corePlayback != nil {
-            errorMessage = nil
-            let nativeSource = source.map { AudioQueueSource(type: $0.kind.rawValue, id: $0.id) }
-            startCorePlayback(songs: original, index: convertedIndex, shuffle: shuffle, source: nativeSource, name: sourceName)
-            playbackStarts += 1
-            return
-        }
-
-        var queue = original
-        var queueIndex = convertedIndex
-        if shuffle {
-            let ordered: [QueueSong]
-            if localRepeatMode == .all {
-                ordered = Array(original[convertedIndex...]) + Array(original[..<convertedIndex])
-            } else {
-                ordered = Array(original[convertedIndex...])
-            }
-            if let first = ordered.first {
-                queue = [first] + ordered.dropFirst().shuffled()
-                queueIndex = 0
-            }
-        }
-        let nativeSource = source.map { AudioQueueSource(type: $0.kind.rawValue, id: $0.id) }
-        radio = nil
         errorMessage = nil
-        audio.setContextQueue(
-            songs: queue,
-            currentIndex: queueIndex,
-            sourceId: nativeSource,
-            sourceName: sourceName,
-            autoplay: true,
-            repeatMode: localRepeatMode
-        )
-        if shuffle { audio.markAsShuffled(originalSongs: original) }
+        let nativeSource = source.map { AudioQueueSource(type: $0.kind.rawValue, id: $0.id) }
+        startCorePlayback(songs: original, index: convertedIndex, shuffle: shuffle, source: nativeSource, name: sourceName)
         playbackStarts += 1
     }
 
@@ -1332,13 +1225,11 @@ public final class PlayerStore {
         }
         let converted = queueSongs(from: songs)
         guard !converted.isEmpty else { return }
-        if runCore({ playback, queue in
+        runCore { playback, queue in
             _ = try await queue.addToUserQueue(.init(position: .next, songs: converted.map(\.coreSong)))
             try await playback.next()
             if autoplay == true { try await playback.play(.init(songId: nil)) }
-        }) { return }
-        audio.addToUserQueue(songs: converted, position: "next")
-        audio.skipToNext(autoplay: autoplay)
+        }
     }
 
     private func reorder<Element>(
@@ -1585,9 +1476,7 @@ extension PlayerStore {
     }
 
     private func setLocalShuffle(_ enabled: Bool) {
-        if !runCore({ _, queue in _ = try await queue.setShuffle(.init(active: enabled)) }) {
-            audio.setShuffle(enabled)
-        }
+        runCore { _, queue in _ = try await queue.setShuffle(.init(active: enabled)) }
     }
 
     private func startCorePlayback(songs: [QueueSong], index: Int, shuffle: Bool, source: AudioQueueSource?, name: String?) {
