@@ -1016,7 +1016,9 @@ account observers and calls Playback.clear while the core account is still open.
   Slow/settled releases within 44pt snap to the current/upcoming boundary.
   Moving more than 44pt into history instead settles with the entire current
   row below the viewport; measured leading space makes this possible even
-  for short histories. A panel-owned `UIUpdateLink` drives the offset with a
+  for short histories. Coming back out of History works the same way round:
+  `QueueScrollSnapAnimation.rest` keeps the side the queue last rested on, and
+  leaving it by more than 44pt reaches the current track. A panel-owned `UIUpdateLink` drives the offset with a
   380ms cubic ease-in/out, keeping artwork and metadata in step even when
   the row is recycled. New touches or leaving Queue cancel the animation;
   Reduce Motion settles immediately. Fully hidden rows leave history free

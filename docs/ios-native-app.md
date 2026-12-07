@@ -577,7 +577,8 @@ Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-io
   In the compact layout, once settled at that anchor, a downward pan on the current-track row dismisses
   the player and cancels the List pan; other rows still scroll into history.
   Releasing more than 44pt into history automatically moves the entire current
-  row below the viewport. Measured leading space supports short histories;
+  row below the viewport, and from there, more than 44pt back out of history
+  returns to the current row. Measured leading space supports short histories;
   the panel drives a 380ms cubic ease-in/out with selection feedback through
   the shared haptics setting. Artwork follows the same native offsets. New
   touches cancel the animation, and Reduce Motion settles immediately.

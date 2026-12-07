@@ -314,11 +314,13 @@ struct QueuePanel<CurrentMetadata: View>: View {
         let target = showsCurrentTrack ? currentID : upcomingStartID
         let showsCurrentTrack = showsCurrentTrack
         let headerHeight = currentHeaderHeight
+        let snapAnimation = snapAnimation
         presentation.prepareQueueForPresentation = { [weak presentation] in
             var transaction = Transaction()
             transaction.disablesAnimations = true
             withTransaction(transaction) {
                 proxy.scrollTo(target, anchor: .top)
+                snapAnimation.rest = .current
                 guard showsCurrentTrack, let presentation,
                       let viewport = presentation.queueViewportFrame else { return }
                 // scrollTo lays out on the next pass. Supply its destination

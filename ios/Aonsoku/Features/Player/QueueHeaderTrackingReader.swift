@@ -219,10 +219,16 @@ struct QueueHeaderTrackingReader: UIViewRepresentable {
         }
 
         private func snapIfClose() {
-            guard isActive, let scrollView, !scrollView.isTracking else { return }
-            guard snapAnimation?.isAnimating != true,
-                  let target = anchors(in: scrollView).snapTarget(for: scrollView.contentOffset.y),
-                  abs(target - scrollView.contentOffset.y) > 0.75 else { return }
+            guard isActive, let scrollView, !scrollView.isTracking,
+                  snapAnimation?.isAnimating != true else { return }
+            let anchors = anchors(in: scrollView)
+            let offset = scrollView.contentOffset.y
+            guard let target = anchors.snapTarget(for: offset, from: snapAnimation?.rest ?? .current),
+                  abs(target - offset) > 0.75 else {
+                snapAnimation?.rest = anchors.rest(at: offset)
+                return
+            }
+            snapAnimation?.rest = anchors.rest(at: target)
             snapAnimation?.start(scrollView, target: target, reduceMotion: reduceMotion)
             feedback()
         }
@@ -242,6 +248,9 @@ struct QueueHeaderTrackingReader: UIViewRepresentable {
 final class QueueScrollSnapAnimation {
     private var updateLink: ViewUpdateLink?
     var isAnimating: Bool { updateLink != nil }
+    /// Where the queue last settled. Kept here because the marker row that
+    /// observes the pan can be recycled while History is browsed.
+    var rest: QueueScrollAnchors.Rest = .current
 
     func start(_ scroll: UIScrollView, target: CGFloat, reduceMotion: Bool) {
         cancel()

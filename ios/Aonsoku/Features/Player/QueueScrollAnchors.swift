@@ -3,6 +3,10 @@ import CoreGraphics
 
 /// Scroll destinations use the row's actual layout, including Dynamic Type.
 nonisolated struct QueueScrollAnchors {
+    /// Which side the queue last rested on. A release between the anchors
+    /// goes back there within 44pt and otherwise on to the other anchor.
+    enum Rest { case current, history, between }
+
     let current: CGFloat
     /// Below the compact current-track row. The wide queue has no such row,
     /// so its upcoming rows scroll freely past the single resting position.
@@ -34,11 +38,23 @@ nonisolated struct QueueScrollAnchors {
             .min { abs($0 - offset) < abs($1 - offset) } ?? current
     }
 
-    func snapTarget(for offset: CGFloat) -> CGFloat? {
+    func rest(at offset: CGFloat) -> Rest {
+        guard let history else { return .current }
+        if offset >= current - 0.75 { return .current }
+        if offset <= history + 0.75 { return .history }
+        return .between
+    }
+
+    func snapTarget(for offset: CGFloat, from rest: Rest = .current) -> CGFloat? {
         if let history, offset < current, offset > history {
-            // Browsing history commits beyond 44pt; never leave the current
-            // track partially visible at the bottom after the pan settles.
-            return current - offset <= 44 ? current : history
+            // Moving more than 44pt from where the queue rested commits to the
+            // other anchor, in either direction; never leave the current track
+            // partially visible at the bottom after the pan settles.
+            switch rest {
+            case .current: return current - offset <= 44 ? current : history
+            case .history: return offset - history <= 44 ? history : current
+            case .between: return current - offset <= offset - history ? current : history
+            }
         }
         // Once the current row is fully below the viewport, older history
         // retains its native scrolling and resting positions.

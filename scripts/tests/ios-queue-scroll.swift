@@ -30,6 +30,13 @@ enum QueueScrollAnchorTests {
         precondition(normal.snapTarget(for: 645) == normal.upcoming, "Upcoming boundary retains attraction")
         precondition(normal.snapTarget(for: 600) == nil, "No redundant animation at the current anchor")
         precondition(normal.snapTarget(for: 800) == nil, "Distant upcoming rows keep native scrolling")
+        let fromHistory = normal.history!
+        precondition(normal.rest(at: fromHistory) == .history && normal.rest(at: 600) == .current)
+        precondition(normal.snapTarget(for: fromHistory + 44, from: .history) == normal.history,
+                     "44pt out of history goes back to it")
+        precondition(normal.snapTarget(for: fromHistory + 45, from: .history) == normal.current,
+                     "Leaving history by more than 44pt reaches the current track")
+        precondition(normal.snapTarget(for: 400, from: .between) == normal.current, "Midway picks the nearer anchor")
 
         let short = anchors(headerY: 128, content: 700, topInset: 20)
         precondition(short.historyPadding == 352, "Short history needs enough leading space")
