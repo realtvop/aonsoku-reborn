@@ -1,4 +1,17 @@
-import { createHash } from "node:crypto";
+import {
+  acceptsEmptySubsonicResponse,
+  DEFAULT_PROTOCOL_VERSION,
+  isSubsonicAuthError,
+  protocolVersionNumber,
+  readSubsonicError,
+  readSubsonicPayload,
+  readSubsonicResponse,
+  restEndpoint,
+  signingSecret,
+  stripTrailingSlashes,
+  subsonicAuthParams,
+  subsonicQueryParams,
+} from "@aonsoku/core/subsonic-shared";
 import type {
   APIRequestOptions,
   APIResponse,
@@ -14,30 +27,10 @@ import { AonsokuStore } from "../../core/store";
 import { ProtectedValue } from "../../core/protected-value";
 import { subsonicFetch } from "./http-agent";
 
-const APP_NAME = "Aonsoku";
-const DEFAULT_VERSION = "1.16.0";
-const TOKEN_SALT = "40n50kuPl4y3r";
-
 type CredentialStore = {
   credentials?: StoredCredentials;
   encryptedCredentials?: string;
 };
-
-function normalizeServerUrl(url: string): string {
-  return url.replace(/\/+$/, "");
-}
-
-function encodePassword(password: string): string {
-  return `enc:${Buffer.from(password, "utf8").toString("hex")}`;
-}
-
-function tokenFor(password: string): string {
-  return createHash("md5").update(`${password}${TOKEN_SALT}`).digest("hex");
-}
-
-function versionNumber(version: string): number {
-  return Number.parseInt(version.replaceAll(".", ""), 10) || 1160;
-}
 
 export class DesktopNativeBridgeService {
   private readonly store = new AonsokuStore<CredentialStore>({
@@ -58,7 +51,7 @@ export class DesktopNativeBridgeService {
       throw new Error("Missing password and no credentials stored");
     this.credentials.set({
       ...options,
-      serverUrl: normalizeServerUrl(options.serverUrl),
+      serverUrl: stripTrailingSlashes(options.serverUrl),
       password,
     });
   }
@@ -77,21 +70,18 @@ export class DesktopNativeBridgeService {
 
   async login(options: LoginOptions): Promise<LoginResult> {
     const urls: Array<{ url: string; type: "primary" | "fallback" }> = [
-      { url: normalizeServerUrl(options.url), type: "primary" },
+      { url: stripTrailingSlashes(options.url), type: "primary" },
     ];
     if (options.fallbackUrl) {
       urls.push({
-        url: normalizeServerUrl(options.fallbackUrl),
+        url: stripTrailingSlashes(options.fallbackUrl),
         type: "fallback",
       });
     }
 
     for (const target of urls) {
       for (const authType of ["token", "password"] as const) {
-        const password =
-          authType === "token"
-            ? tokenFor(options.password)
-            : encodePassword(options.password);
+        const password = signingSecret(options.password, authType);
         const ping = await this.ping({
           url: target.url,
           username: options.username,
@@ -129,11 +119,11 @@ export class DesktopNativeBridgeService {
     try {
       await this.performRequest(
         {
-          serverUrl: normalizeServerUrl(options.url),
+          serverUrl: stripTrailingSlashes(options.url),
           username: options.username,
           password: options.password,
           authType: options.authType,
-          protocolVersion: DEFAULT_VERSION,
+          protocolVersion: DEFAULT_PROTOCOL_VERSION,
           serverType: "subsonic",
         },
         { path: "/ping.view" },
@@ -153,27 +143,27 @@ export class DesktopNativeBridgeService {
 
   async queryServerInfo(options: { url: string }): Promise<ServerInfoResult> {
     const probe: StoredCredentials = {
-      serverUrl: normalizeServerUrl(options.url),
+      serverUrl: stripTrailingSlashes(options.url),
       username: "probe",
-      password: tokenFor("probe"),
+      password: signingSecret("probe", "token"),
       authType: "token",
-      protocolVersion: DEFAULT_VERSION,
+      protocolVersion: DEFAULT_PROTOCOL_VERSION,
       serverType: "subsonic",
     };
     try {
       const response = await this.performRequest(probe, {
         path: "/ping.view",
       });
-      const version = String(response.data.version ?? DEFAULT_VERSION);
+      const version = String(response.data.version ?? DEFAULT_PROTOCOL_VERSION);
       return {
         protocolVersion: version,
-        protocolVersionNumber: versionNumber(version),
+        protocolVersionNumber: protocolVersionNumber(version) || 1160,
         serverType: String(response.data.type ?? "subsonic").toLowerCase(),
       };
     } catch {
       return {
-        protocolVersion: DEFAULT_VERSION,
-        protocolVersionNumber: versionNumber(DEFAULT_VERSION),
+        protocolVersion: DEFAULT_PROTOCOL_VERSION,
+        protocolVersionNumber: protocolVersionNumber(DEFAULT_PROTOCOL_VERSION),
         serverType: "subsonic",
       };
     }
@@ -248,25 +238,26 @@ export class DesktopNativeBridgeService {
       throw new Error(`http_error: HTTP ${response.status}`);
     }
 
-    let json: Record<string, unknown>;
+    let payload: unknown;
     try {
-      json = (await response.json()) as Record<string, unknown>;
+      payload = await readSubsonicPayload(
+        response,
+        acceptsEmptySubsonicResponse(options.path),
+      );
     } catch {
-      throw new Error("parse_error: Failed to parse JSON response");
+      throw new Error("parse_error: Failed to parse Subsonic response");
     }
-    const data = json["subsonic-response"] as
-      | Record<string, unknown>
-      | undefined;
+    const data = readSubsonicResponse(payload);
     if (!data) throw new Error("parse_error: Missing subsonic response");
     if (data.status === "failed") {
-      const detail = data.error as
-        | { code?: number; message?: string }
-        | undefined;
-      const prefix =
-        detail?.code === 40 || detail?.code === 41
-          ? "auth_failed"
-          : "server_error";
-      throw new Error(`${prefix}: ${detail?.message ?? "Request failed"}`);
+      const detail = readSubsonicError(data);
+      const prefix = isSubsonicAuthError(detail.code)
+        ? "auth_failed"
+        : "server_error";
+      throw new Error(`${prefix}: ${detail.message ?? "Request failed"}`);
+    }
+    if (data.status !== "ok") {
+      throw new Error("parse_error: Invalid Subsonic response status");
     }
     return {
       count: Number.parseInt(response.headers.get("x-total-count") ?? "0", 10),
@@ -278,25 +269,30 @@ export class DesktopNativeBridgeService {
     credentials: StoredCredentials,
     options: Pick<APIRequestOptions, "path" | "query">,
   ): URL {
-    const pathAndQuery = options.path.replace(/^\//, "").split("?", 2);
+    const pathAndQuery = options.path.split("?", 2);
     const url = new URL(
-      `${normalizeServerUrl(credentials.serverUrl)}/rest/${pathAndQuery[0]}`,
+      restEndpoint(
+        stripTrailingSlashes(credentials.serverUrl),
+        pathAndQuery[0],
+      ),
     );
     if (pathAndQuery[1]) {
       for (const [key, value] of new URLSearchParams(pathAndQuery[1])) {
         url.searchParams.append(key, value);
       }
     }
-    url.searchParams.set("u", credentials.username);
-    if (credentials.authType === "token") {
-      url.searchParams.set("t", credentials.password ?? "");
-      url.searchParams.set("s", TOKEN_SALT);
-    } else {
-      url.searchParams.set("p", credentials.password ?? "");
+    const auth = subsonicAuthParams(
+      credentials.username,
+      credentials.password ?? "",
+      credentials.authType === "token" ? "token" : "password",
+    );
+    const params = subsonicQueryParams(
+      auth,
+      credentials.protocolVersion || DEFAULT_PROTOCOL_VERSION,
+    );
+    for (const [key, value] of Object.entries(params)) {
+      url.searchParams.set(key, value);
     }
-    url.searchParams.set("v", credentials.protocolVersion || DEFAULT_VERSION);
-    url.searchParams.set("c", APP_NAME);
-    url.searchParams.set("f", "json");
     for (const [key, value] of Object.entries(options.query ?? {})) {
       url.searchParams.set(key, String(value));
     }

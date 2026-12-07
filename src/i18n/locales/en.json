@@ -761,6 +761,7 @@
     "server": {
       "group": "Server",
       "description": "Manage the primary server and optional fallback URL used at startup.",
+      "keepLocalData": "Keep the local library and downloads when changing the address of the same server",
       "primaryUrl": {
         "label": "Primary URL",
         "info": "The server URL Aonsoku tries first when the app starts.",
@@ -1138,7 +1139,9 @@
         "enabled": "Enable smart downloads",
         "rule": {
           "favoriteSongs": "Favorite songs",
-          "favoritePlaylists": "Favorite playlists"
+          "favoritePlaylists": "Favorite playlists",
+          "favoriteAlbums": "Songs from favorite albums",
+          "favoriteArtists": "Songs from favorite artists"
         }
       }
     },

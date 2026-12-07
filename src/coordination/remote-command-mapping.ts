@@ -6,16 +6,7 @@ interface PlayerCommandState {
   loopState: number;
 }
 
-export function repeatModeToLoopState(mode: string | undefined): number {
-  switch (mode) {
-    case "all":
-      return 1;
-    case "one":
-      return 2;
-    default:
-      return 0;
-  }
-}
+export { repeatModeToLoopState } from "@aonsoku/core/coordination-shared";
 
 export function mapLanControlToRemoteCommand(
   type: LanControlMessageType,

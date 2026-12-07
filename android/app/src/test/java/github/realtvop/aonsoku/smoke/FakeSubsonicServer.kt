@@ -32,6 +32,8 @@ class FakeSubsonicServer {
     /** The requests themselves, to look at their parameters. */
     val calls = CopyOnWriteArrayList<HttpUrl>()
 
+    val responseOverrides = java.util.concurrent.ConcurrentHashMap<String, (RecordedRequest) -> MockResponse?>()
+
     val artists = listOf(
         FakeArtist("ar-1", "Aurora Lane"),
         FakeArtist("ar-2", "Blue Meridian"),
@@ -61,6 +63,7 @@ class FakeSubsonicServer {
 
     private val starredSongs = mutableSetOf(songs[0].id, songs[8].id)
     private val starredAlbums = mutableSetOf(albums[2].id)
+    val starredArtists: MutableSet<String> = CopyOnWriteArraySet()
 
     /** Ids of the playlists the server reports as starred; none unless a test adds one. */
     val starredPlaylists: MutableSet<String> = CopyOnWriteArraySet()
@@ -71,6 +74,12 @@ class FakeSubsonicServer {
      */
     @Volatile
     var throttleStreams = true
+
+    @Volatile
+    var lyricsBodyDelayMillis = 0L
+
+    @Volatile
+    var streamBytesPerSecond = STREAM_BYTES_PER_SECOND
 
     /** While set, audio is answered with "service unavailable", as a server does that restarts. */
     @Volatile
@@ -84,6 +93,11 @@ class FakeSubsonicServer {
     var holdSongSync = false
 
     @Volatile var holdArtwork = false
+
+    @Volatile var failPing = false
+    @Volatile var pingGate: java.util.concurrent.CountDownLatch? = null
+    @Volatile var streamBodyDelayMillis = 0L
+    @Volatile var protocolVersion = "1.16.1"
 
     val url: String get() = server.url("/").toString().trimEnd('/')
 
@@ -118,11 +132,16 @@ class FakeSubsonicServer {
         val endpoint = url.pathSegments.last().removeSuffix(".view")
         requests += endpoint
         calls += url
+        responseOverrides[endpoint]?.invoke(request)?.let { return it }
         fun param(name: String): String? = url.queryParameter(name)
         fun int(name: String, default: Int): Int = param(name)?.toIntOrNull() ?: default
 
         return when (endpoint) {
-            "ping", "scrobble", "startScan" -> ok()
+            "ping" -> {
+                pingGate?.await(10, TimeUnit.SECONDS)
+                if (failPing) MockResponse().setResponseCode(503) else ok()
+            }
+            "scrobble", "startScan", "setRating" -> ok()
             "getArtists" -> ok("artists", artistIndex())
             "getArtist" -> artists.find { it.id == param("id") }
                 ?.let { artist ->
@@ -177,7 +196,7 @@ class FakeSubsonicServer {
             "getStarred2" -> ok(
                 "starred2",
                 JSONObject()
-                    .put("artist", JSONArray())
+                    .put("artist", JSONArray(artists.filter { it.id in starredArtists }.map(::artistJson)))
                     .put("album", albumArray(albums.filter { it.id in starredAlbums }))
                     .put("song", songArray(songs.filter { it.id in starredSongs })),
             )
@@ -215,7 +234,21 @@ class FakeSubsonicServer {
                 playlists += created
                 ok("playlist", playlistJson(created).put("entry", songArray(created.songs.map { songs[it] })))
             }
-            "updatePlaylist" -> ok()
+            "updatePlaylist" -> {
+                val index = playlists.indexOfFirst { it.id == param("playlistId") }
+                if (index < 0) return notFound()
+                val playlist = playlists[index]
+                val remove = url.queryParameterValues("songIndexToRemove").mapNotNull { it?.toIntOrNull() }.toSet()
+                val add = url.queryParameterValues("songIdToAdd").mapNotNull { id ->
+                    songs.indexOfFirst { it.id == id }.takeIf { it >= 0 }
+                }
+                playlists[index] = playlist.copy(
+                    name = param("name") ?: playlist.name,
+                    comment = param("comment") ?: playlist.comment,
+                    songs = playlist.songs.filterIndexed { position, _ -> position !in remove } + add,
+                )
+                ok()
+            }
             "deletePlaylist" -> {
                 playlists.removeAll { it.id == param("id") }
                 ok()
@@ -293,7 +326,7 @@ class FakeSubsonicServer {
                     "structuredLyrics",
                     if (param("id") == songs[LOW_TIDE].id) structuredLyrics() else JSONArray(),
                 ),
-            )
+            ).setBodyDelay(lyricsBodyDelayMillis, TimeUnit.MILLISECONDS)
             "getLyrics" -> ok(
                 "lyrics",
                 if (param("title") == songs[UNDERTOW].title) {
@@ -357,7 +390,8 @@ class FakeSubsonicServer {
             "stream", "download" -> if (failStreams) MockResponse().setResponseCode(503) else MockResponse()
                 .setHeader("Content-Type", "audio/wav")
                 .setBody(Buffer().write(audio))
-                .apply { if (throttleStreams) throttleBody(STREAM_BYTES_PER_SECOND, 1, TimeUnit.SECONDS) }
+                .setBodyDelay(streamBodyDelayMillis, TimeUnit.MILLISECONDS)
+                .apply { if (throttleStreams) throttleBody(streamBytesPerSecond, 1, TimeUnit.SECONDS) }
             else -> failed(0, "Not implemented: $endpoint")
         }
     }
@@ -499,7 +533,7 @@ class FakeSubsonicServer {
 
     private fun envelope(status: String): JSONObject = JSONObject()
         .put("status", status)
-        .put("version", "1.16.1")
+        .put("version", protocolVersion)
         .put("type", "navidrome")
         .put("serverVersion", "0.53.3 (smoke)")
         .put("openSubsonic", true)

@@ -17,6 +17,7 @@ public struct AudioDebugSnapshot: Sendable {
     public let artist: String?
     public let album: String?
     public let isPlaying: Bool
+    public let status: String
     public let currentTime: Double
     public let duration: Double
     public let bufferedTime: Double
@@ -38,7 +39,8 @@ public struct ConnectionDebugSnapshot: Sendable {
     public let authType: String
     public let protocolVersion: String
     public let serverType: String
-    public let hasFallbackUrl: Bool
+    public let fallbackUrl: String?
+    public var hasFallbackUrl: Bool { fallbackUrl != nil }
 }
 
 #if canImport(UIKit)
@@ -57,30 +59,55 @@ struct AudioSessionSnapshot {
 
 /// What the native player debug screens show: the playback snapshot, the
 /// signed-in connection and memory use.
+@MainActor
 public final class DebugDataProvider {
     private let audioService: AudioService
+    private weak var player: PlayerStore?
+    private weak var session: SessionStore?
 
-    public init(audioService: AudioService = AppServices.shared.audio) {
+    public init(
+        audioService: AudioService = AppServices.shared.audio,
+        player: PlayerStore? = nil,
+        session: SessionStore? = nil
+    ) {
         self.audioService = audioService
+        self.player = player
+        self.session = session
+    }
+
+    private var corePlayer: PlayerStore? {
+        guard let player = player ?? audioService.corePlayerStore, player.usesCoreForDebug else { return nil }
+        return player
     }
 
     public func audioSnapshot() -> AudioDebugSnapshot? {
-        audioService.debugSnapshot()
+        corePlayer?.coreDebugSnapshot() ?? audioService.debugSnapshot()
     }
 
     public func playPause() {
-        _ = audioService.execute(.togglePlayPause)
+        if let corePlayer { corePlayer.togglePlayPause() }
+        else { _ = audioService.execute(.togglePlayPause) }
     }
 
     public func skipNext() {
-        audioService.skipToNext()
+        if let corePlayer { corePlayer.next() }
+        else { audioService.skipToNext() }
     }
 
     public func skipPrevious() {
-        audioService.skipToPrevious()
+        if let corePlayer { corePlayer.previous() }
+        else { audioService.skipToPrevious() }
     }
 
     public func connectionSnapshot() -> ConnectionDebugSnapshot? {
+        if let session {
+            return session.account.map {
+                ConnectionDebugSnapshot(
+                    serverUrl: $0.activeUrl, username: $0.username, authType: $0.authType,
+                    protocolVersion: $0.protocolVersion, serverType: $0.serverType, fallbackUrl: $0.fallbackUrl
+                )
+            }
+        }
         guard let creds = KeychainManager.retrieve() else { return nil }
         return ConnectionDebugSnapshot(
             serverUrl: creds.serverUrl,
@@ -88,7 +115,7 @@ public final class DebugDataProvider {
             authType: creds.authType,
             protocolVersion: creds.protocolVersion,
             serverType: creds.serverType,
-            hasFallbackUrl: creds.fallbackUrl != nil
+            fallbackUrl: creds.fallbackUrl
         )
     }
 

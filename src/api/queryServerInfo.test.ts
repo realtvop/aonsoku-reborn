@@ -11,8 +11,8 @@ afterEach(() => {
 describe("queryServerInfo", () => {
   it("returns server info on success", async () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
-      json: () =>
-        Promise.resolve({
+      text: async () =>
+        JSON.stringify({
           "subsonic-response": {
             version: "1.16.1",
             type: "navidrome",
@@ -36,8 +36,8 @@ describe("queryServerInfo", () => {
 
   it("lowercases the server type", async () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
-      json: () =>
-        Promise.resolve({
+      text: async () =>
+        JSON.stringify({
           "subsonic-response": {
             version: "1.16.1",
             type: "Navidrome",
@@ -51,8 +51,8 @@ describe("queryServerInfo", () => {
 
   it("defaults server type to subsonic when type is empty", async () => {
     globalThis.fetch = vi.fn().mockResolvedValue({
-      json: () =>
-        Promise.resolve({
+      text: async () =>
+        JSON.stringify({
           "subsonic-response": {
             version: "1.16.1",
             type: "",

@@ -14,6 +14,9 @@ importers:
       '@aonsoku/capacitor-native':
         specifier: workspace:*
         version: link:capacitor-plugins/capacitor-native
+      '@aonsoku/core':
+        specifier: workspace:*
+        version: link:packages/core
       '@applemusic-like-lyrics/core':
         specifier: 0.2.0
         version: 0.2.0(@pixi/app@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3)))(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3))(@pixi/filter-blur@7.4.3(@pixi/core@7.4.3))(@pixi/filter-bulge-pinch@5.1.1(@pixi/core@7.4.3))(@pixi/filter-color-matrix@7.4.3(@pixi/core@7.4.3))(@pixi/sprite@7.4.3(@pixi/core@7.4.3)(@pixi/display@7.4.3(@pixi/core@7.4.3)))
@@ -461,6 +464,26 @@ importers:
         version: 4.144.0(@cloudflare/workers-types@5.20260930.1)(@types/node@22.19.17)(bufferutil@4.1.0)(utf-8-validate@6.0.6)
 
   packages/audio-contract: {}
+  packages/core:
+    dependencies:
+      '@aonsoku/core-protocol':
+        specifier: workspace:*
+        version: link:../core-protocol
+      effect:
+        specifier: ^4.0.0
+        version: 4.2.0
+
+  packages/core-protocol:
+    dependencies:
+      effect:
+        specifier: ^4.0.0
+        version: 4.2.0
+
+  packages/rpc-codegen:
+    dependencies:
+      effect:
+        specifier: ^4.0.0
+        version: 4.2.0
 
 packages:
 
@@ -3859,6 +3882,9 @@ packages:
 
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
+
+  effect@4.2.0:
+    resolution: {integrity: sha512-F5lnrhVrAME4UWzeguo4Wi7PEKzWB9hLWa23FU1ZN5j3mY0EgJkLw0Oi+7Xu06IS+ek6Lyhop1lT3mN0+f6yvQ==}
 
   ejs@3.1.10:
     resolution: {integrity: sha512-UeJmFfOrAQS8OJWPZ4qtgHyWExa088/MtK5UEyoJGFH67cDEXkZSviOiKRCZ4Xij0zxI3JECgYs3oKx+AizQBA==}
@@ -11231,6 +11257,8 @@ snapshots:
       safer-buffer: 2.1.2
 
   ee-first@1.1.1: {}
+
+  effect@4.2.0: {}
 
   ejs@3.1.10:
     dependencies:

@@ -6,7 +6,7 @@ use sqlx::{sqlite::SqliteRow, Row, SqlitePool};
 use uuid::Uuid;
 
 use crate::errors::{CoordinationError, ErrorCode};
-use crate::storage::models::{PlaybackSession, SessionStatus};
+use crate::storage::models::{HandoffCommit, PlaybackSession, SessionStatus};
 use crate::storage::repository::SessionRepository;
 
 #[derive(Clone)]
@@ -56,13 +56,27 @@ impl SessionRepository for SqliteSessionRepository {
             "INSERT INTO playback_sessions (id, device_id, account_id, generation, snapshot_revision, status, last_snapshot, last_snapshot_at, offline_at, created_at, updated_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(id) DO UPDATE SET
+               device_id = excluded.device_id,
                generation = excluded.generation,
                snapshot_revision = excluded.snapshot_revision,
                status = excluded.status,
                last_snapshot = excluded.last_snapshot,
                last_snapshot_at = excluded.last_snapshot_at,
-               offline_at = COALESCE(excluded.offline_at, offline_at),
-               updated_at = excluded.updated_at",
+               offline_at = excluded.offline_at,
+               transferred_to_device = NULL,
+               transferred_to_session = NULL,
+               updated_at = excluded.updated_at
+             WHERE playback_sessions.account_id = excluded.account_id
+               AND (
+                 (playback_sessions.status != 'transferred'
+                   AND playback_sessions.device_id = excluded.device_id
+                   AND playback_sessions.generation <= excluded.generation
+                   AND (playback_sessions.generation != excluded.generation
+                     OR playback_sessions.snapshot_revision <= excluded.snapshot_revision))
+                 OR (playback_sessions.status = 'transferred'
+                   AND playback_sessions.transferred_to_device = excluded.device_id
+                   AND playback_sessions.generation = excluded.generation)
+               )",
         )
         .bind(session.id.to_string())
         .bind(session.device_id.to_string())
@@ -184,58 +198,86 @@ impl SessionRepository for SqliteSessionRepository {
         Ok(row.0)
     }
 
-    async fn bump_and_transfer(
+    async fn commit_handoff(
         &self,
-        id: Uuid,
-        transferred_to_device: Uuid,
-        transferred_to_session: Uuid,
-    ) -> Result<i64, CoordinationError> {
-        // Single transaction: bump generation and mark transferred atomically
-        // (design §11.1 step 6, §14). A crash mid-way cannot leave the session
-        // with a bumped generation but not transferred.
+        commit: &HandoffCommit,
+    ) -> Result<PlaybackSession, CoordinationError> {
+        let json = serde_json::to_string(commit)
+            .map_err(|e| CoordinationError::internal(e.to_string()))?;
         let mut tx = self
             .pool
             .begin()
             .await
             .map_err(|e| CoordinationError::internal(e.to_string()))?;
         let now = Utc::now();
-        let res = sqlx::query(
+        let id = commit.snapshot.session_id.to_string();
+        let row = sqlx::query(
             "UPDATE playback_sessions
-             SET generation = generation + 1,
-                 status = 'transferred',
-                 transferred_to_device = ?,
-                 transferred_to_session = ?,
-                 updated_at = ?
-             WHERE id = ?",
+             SET generation = ?, status = 'transferred', transferred_to_device = ?,
+                 transferred_to_session = id, updated_at = ?
+             WHERE id = ? AND account_id = ? AND device_id = ? AND generation = ?
+               AND status != 'transferred'
+             RETURNING *",
         )
-        .bind(transferred_to_device.to_string())
-        .bind(transferred_to_session.to_string())
+        .bind(commit.generation)
+        .bind(commit.target.to_string())
         .bind(now)
-        .bind(id.to_string())
+        .bind(&id)
+        .bind(commit.account_id.to_string())
+        .bind(commit.source.to_string())
+        .bind(commit.generation - 1)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|e| CoordinationError::internal(e.to_string()))?
+        .ok_or_else(|| {
+            CoordinationError::new(ErrorCode::SourceChanged, "source ownership changed")
+        })?;
+        let session = parse_session(row).map_err(|e| CoordinationError::internal(e.to_string()))?;
+        sqlx::query(
+            "INSERT INTO handoff_outcomes (account_id, transaction_id, outcome, committed_at)
+             VALUES (?, ?, ?, ?)",
+        )
+        .bind(commit.account_id.to_string())
+        .bind(commit.transaction_id.to_string())
+        .bind(json)
+        .bind(now)
         .execute(&mut *tx)
         .await
         .map_err(|e| CoordinationError::internal(e.to_string()))?;
-        if res.rows_affected() == 0 {
-            return Err(CoordinationError::new(
-                ErrorCode::NotFound,
-                "session not found",
-            ));
-        }
-        let row: (i64,) = sqlx::query_as("SELECT generation FROM playback_sessions WHERE id = ?")
-            .bind(id.to_string())
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(|e| CoordinationError::internal(e.to_string()))?;
         tx.commit()
             .await
             .map_err(|e| CoordinationError::internal(e.to_string()))?;
-        Ok(row.0)
+        Ok(session)
+    }
+
+    async fn handoff_outcome(
+        &self,
+        account_id: Uuid,
+        transaction_id: Uuid,
+    ) -> Result<Option<HandoffCommit>, CoordinationError> {
+        let json: Option<String> = sqlx::query_scalar(
+            "SELECT outcome FROM handoff_outcomes WHERE account_id = ? AND transaction_id = ?",
+        )
+        .bind(account_id.to_string())
+        .bind(transaction_id.to_string())
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|e| CoordinationError::internal(e.to_string()))?;
+        json.map(|payload| {
+            serde_json::from_str(&payload).map_err(|e| CoordinationError::internal(e.to_string()))
+        })
+        .transpose()
     }
 
     async fn delete_transferred_before(
         &self,
         cutoff: DateTime<Utc>,
     ) -> Result<u64, CoordinationError> {
+        sqlx::query("DELETE FROM handoff_outcomes WHERE committed_at < ?")
+            .bind(cutoff)
+            .execute(&self.pool)
+            .await
+            .map_err(|e| CoordinationError::internal(e.to_string()))?;
         let res = sqlx::query(
             "DELETE FROM playback_sessions WHERE status = 'transferred' AND updated_at < ?",
         )
@@ -244,6 +286,17 @@ impl SessionRepository for SqliteSessionRepository {
         .await
         .map_err(|e| CoordinationError::internal(e.to_string()))?;
         Ok(res.rows_affected())
+    }
+
+    async fn withdraw_snapshots(&self, device_id: Uuid) -> Result<(), CoordinationError> {
+        sqlx::query(
+            "DELETE FROM playback_sessions WHERE device_id = ? AND status != 'transferred'",
+        )
+        .bind(device_id.to_string())
+        .execute(&self.pool)
+        .await
+        .map_err(|e| CoordinationError::internal(e.to_string()))?;
+        Ok(())
     }
 
     async fn delete_offline_for_device(

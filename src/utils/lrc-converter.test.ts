@@ -66,6 +66,16 @@ describe("convertLrcToAMLL", () => {
     expect(result[1].words[0].word).toBe("Second line");
   });
 
+  it("projects enhanced LRC word times with the file offset", () => {
+    const [line] = convertLrcToAMLL(
+      "[offset:250]\n[00:01.00]Hello <00:02.00>world<00:03.00>\n[00:03.00]Next",
+    );
+    expect(line.words).toMatchObject([
+      { word: "Hello ", startTime: 1250, endTime: 2250 },
+      { word: "world", startTime: 2250, endTime: 3250 },
+    ]);
+  });
+
   it("sets endTime from next line", () => {
     const lrc = "[00:00.00]First\n[00:10.00]Second";
     const result = convertLrcToAMLL(lrc);
@@ -115,14 +125,16 @@ describe("convertLrcToAMLL", () => {
   });
 
   it("keeps romaji alongside inline translations", () => {
-    const lrc = "[00:01.00]こんにちは\n[00:01.00]你好\n[00:05.00]世界";
+    const lrc = "[offset:1000]\n[00:01.00]こんにちは\n[00:01.00]你好\n[00:05.00]世界";
     const romaji = "[00:01.00]konnichiwa\n[00:05.00]sekai";
     const result = convertLrcToAMLL(lrc, undefined, romaji);
     expect(result).toHaveLength(2);
     expect(result[0].words[0].word).toBe("こんにちは");
     expect(result[0].translatedLyric).toBe("你好");
     expect(result[0].romanLyric).toBe("konnichiwa");
+    expect(result[0].startTime).toBe(2000);
     expect(result[1].romanLyric).toBe("sekai");
+    expect(result[1].startTime).toBe(6000);
   });
 
   it("ignores a blank romaji track", () => {

@@ -28,10 +28,32 @@ jobs:
         with:
           xcode-version: latest-stable
 
-      - name: Setup node
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Build QuickJS core bundle
+        run: pnpm --filter @aonsoku/core run build:core
+
+      - name: Cache QuickJS-ng archive
+        uses: actions/cache@v4
+        with:
+          path: .build/quickjs-ng
+          key: quickjs-ng-${{ hashFiles('scripts/fetch-quickjs-ng.sh') }}
+
+      - name: Fetch QuickJS-ng sources
+        run: bash scripts/fetch-quickjs-ng.sh
 
       - name: Setup Go for embedded Tailscale
         uses: actions/setup-go@v5

@@ -86,13 +86,24 @@ private struct AccountSwitchAlert: ViewModifier {
     private func decide(_ decision: () throws -> Void) {
         do {
             try decision()
-            toasts.success("toast.server.success")
-        } catch {
-            toasts.show(error: error)
             Task {
-                try? await Task.sleep(for: .seconds(1))
-                isShowing = app.isAwaitingAccountDecision
+                do {
+                    try await app.waitForAccountTransition()
+                    toasts.success("toast.server.success")
+                } catch {
+                    showDecisionError(error)
+                }
             }
+        } catch {
+            showDecisionError(error)
+        }
+    }
+
+    private func showDecisionError(_ error: Error) {
+        toasts.show(error: error)
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            isShowing = app.isAwaitingAccountDecision
         }
     }
 }

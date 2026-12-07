@@ -336,6 +336,22 @@ final class SyncEngine {
             useAlbumCoverForSongs: options.useAlbumCoverForSongs,
             serverType: serverType
         )
+        var isFirstProgress = true
+        try await Self.downloadCoverArt(
+            identifiers, options: options, cachedCoverSize: cachedCoverSize, download: downloadCover
+        ) { processed, total in
+            self.emitState(phase: "coverArt", tier: nil, processed: processed, total: total)
+            if isFirstProgress || processed == total { self.forceFlushSyncState() }
+            isFirstProgress = false
+        }
+    }
+
+    static func downloadCoverArt(
+        _ identifiers: [String], options: LibrarySyncOptions.CoverArt,
+        cachedCoverSize: @Sendable (String) -> String?,
+        download: @escaping @Sendable (String, String) async throws -> Void,
+        progress: (Int, Int) async -> Void
+    ) async throws {
         let total = identifiers.count
         var processed = 0
         var pending: [String] = []
@@ -348,21 +364,19 @@ final class SyncEngine {
                 pending.append(id)
             }
         }
-        emitState(phase: "coverArt", tier: nil, processed: processed, total: total)
-        forceFlushSyncState()
+        await progress(processed, total)
 
         let concurrency = min(max(options.concurrency, 1), 8)
         for offset in stride(from: 0, to: pending.count, by: concurrency) {
             try Task.checkCancellation()
             let batch = Array(pending[offset..<min(offset + concurrency, pending.count)])
             let size = options.size
-            let downloader = downloadCover
             let failures = await withTaskGroup(of: (String, String?).self) { group in
                 for id in batch {
                     group.addTask {
                         do {
                             try Task.checkCancellation()
-                            try await downloader(id, size)
+                            try await download(id, size)
                             return (id, nil)
                         } catch is CancellationError {
                             return (id, "cancelled")
@@ -384,15 +398,9 @@ final class SyncEngine {
                     )
                 }
                 processed += 1
-                emitState(
-                    phase: "coverArt",
-                    tier: nil,
-                    processed: processed,
-                    total: total
-                )
+                await progress(processed, total)
             }
         }
-        forceFlushSyncState()
     }
 
     private func coverArtIdentifiers(
@@ -430,7 +438,7 @@ final class SyncEngine {
         }
     }
 
-    private func coverSize(_ cached: String?, satisfies requested: String) -> Bool {
+    private static func coverSize(_ cached: String?, satisfies requested: String) -> Bool {
         guard let cached else { return false }
         if let cachedPixels = Int(cached), let requestedPixels = Int(requested) {
             return cachedPixels >= requestedPixels

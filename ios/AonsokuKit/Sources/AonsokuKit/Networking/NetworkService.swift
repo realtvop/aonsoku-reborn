@@ -6,6 +6,7 @@ public enum HTTPRequestProfile: Sendable, Hashable {
     case standard
     case subsonic
     case artwork
+    case core
 }
 
 /// A small injectable HTTP boundary. Responses and errors retain URLSession's
@@ -38,16 +39,24 @@ public struct HTTPClient: Sendable {
 /// WebSockets and AVPlayer retain their dedicated transport lifecycles.
 public final class NetworkService: Sendable {
     @TaskLocal static var diagnosticSource: String?
+    @TaskLocal static var coreRequestIdempotent = false
+    static let coreBodyLimit = 1024 * 1024
     @TaskLocal static var connectionPreparationChanged: (@Sendable (Bool) -> Void)?
     public typealias Transport = @Sendable (
         URLRequest, HTTPRequestProfile
     ) async throws -> (Data, URLResponse)
 
+    public typealias StreamingSession = @Sendable (URL, URLSessionDelegate, URLSessionConfiguration) async throws -> URLSession
+
     public static let shared = NetworkService()
     private let transport: Transport
+    let makeStreamingSession: StreamingSession
 
     public convenience init() {
         let subsonicSession = URLSession(configuration: Self.configuration(for: .subsonic))
+        let coreSession = URLSession(
+            configuration: Self.configuration(for: .core), delegate: CoreHTTPRedirectPolicy(), delegateQueue: nil
+        )
         let artworkSession = URLSession(configuration: Self.configuration(for: .artwork))
 
         self.init(prepareRoute: { url in try await Self.prepareConnection(for: url) }, direct: { request, profile in
@@ -56,6 +65,13 @@ public final class NetworkService: Sendable {
             case .standard: session = .shared
             case .subsonic: session = subsonicSession
             case .artwork: session = artworkSession
+            case .core:
+                if Self.coreRequestIdempotent {
+                    return try await Self.boundedCoreData(for: request, session: coreSession)
+                }
+                let oneShot = URLSession(configuration: Self.configuration(for: .core))
+                defer { oneShot.invalidateAndCancel() }
+                return try await Self.boundedCoreData(for: request, session: oneShot)
             }
             return try await session.data(for: request)
         }, tailnet: { request, profile in
@@ -82,7 +98,12 @@ public final class NetworkService: Sendable {
                 observer?(true)
                 let useTailnet: Bool
                 do { useTailnet = try await prepareRoute(url) }
-                catch { observer?(false); throw error }
+                catch {
+                    observer?(false)
+                    try Task.checkCancellation()
+                    if profile == .core { throw Self.coreRouteError(error) }
+                    throw error
+                }
                 observer?(false)
                 try Task.checkCancellation()
                 route = useTailnet ? "tailscale" : "direct"
@@ -101,8 +122,13 @@ public final class NetworkService: Sendable {
                 throw error
             }
         }
+        self.makeStreamingSession = { url, delegate, configuration in
+            try await Self.streamingSession(for: url, delegate: delegate, configuration: configuration)
+        }
         self.transport = { request, profile in
             let endpoint = request.url?.deletingPathExtension().lastPathComponent
+            // Core owns alternate-address decisions, including write retry safety.
+            if profile == .core { return try await attempt(request, profile) }
             // Login and address-edit probes must test exactly the entered URL.
             if case .subsonic = profile, endpoint == "ping" {
                 return try await attempt(request, profile)
@@ -126,16 +152,64 @@ public final class NetworkService: Sendable {
 
     public init(transport: @escaping Transport) {
         self.transport = transport
+        self.makeStreamingSession = { url, delegate, configuration in
+            try await Self.streamingSession(for: url, delegate: delegate, configuration: configuration)
+        }
+    }
+
+    public init(transport: @escaping Transport, streamingSession: @escaping StreamingSession) {
+        self.transport = transport
+        self.makeStreamingSession = streamingSession
     }
 
     public func client(for profile: HTTPRequestProfile = .standard) -> HTTPClient {
         HTTPClient { request in try await self.transport(request, profile) }
     }
 
+    static func coreRouteError(_ error: Error) -> Error {
+        guard let readiness = error as? TailscaleReadinessError else { return error }
+        if readiness.allowsAlternateAddress { return CoreHostFailure(.connection) }
+        switch readiness {
+        case .loginRequired: return CoreHostFailure(.loginRequired)
+        case .approvalRequired: return CoreHostFailure(.approvalRequired)
+        default: return error
+        }
+    }
+
+    static func boundedCoreData(for request: URLRequest, session: URLSession) async throws -> (Data, URLResponse) {
+        let policy = CoreHTTPRedirectPolicy()
+        do {
+            let (bytes, response) = try await session.bytes(for: request, delegate: policy)
+            guard response.expectedContentLength <= coreBodyLimit else {
+                bytes.task.cancel()
+                throw CoreHostFailure(.other)
+            }
+            var body = Data()
+            for try await byte in bytes {
+                guard body.count < coreBodyLimit else {
+                    bytes.task.cancel()
+                    throw CoreHostFailure(.other)
+                }
+                body.append(byte)
+            }
+            return (body, response)
+        } catch {
+            try Task.checkCancellation()
+            if CoreHostFailure.kind(for: error) == .connection && !policy.confirmedBeforeDispatch {
+                throw CoreHostFailure(.network)
+            }
+            throw error
+        }
+    }
+
     static func configuration(for profile: HTTPRequestProfile) -> URLSessionConfiguration {
-        let configuration = URLSessionConfiguration.default
+        let configuration: URLSessionConfiguration = profile == .core ? .ephemeral : .default
         switch profile {
         case .standard: break
+        case .core:
+            configuration.httpShouldUsePipelining = false
+            configuration.urlCredentialStorage = nil
+            configuration.httpCookieStorage = nil
         case .subsonic:
             configuration.timeoutIntervalForRequest = 30
             configuration.timeoutIntervalForResource = 300
@@ -164,5 +238,30 @@ public final class NetworkService: Sendable {
         guard #available(iOS 18.1, *), TailscaleRouting.shared.requiresTailscale(url) else { return false }
         try await TailscaleService.shared.ensureReady(for: url)
         return true
+    }
+}
+
+/// Forward redirect responses to the core before any new request is dispatched.
+final class CoreHTTPRedirectPolicy: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    private let lock = NSLock()
+    private var reachedServer: Bool?
+
+    var confirmedBeforeDispatch: Bool { lock.withLock { reachedServer == false } }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+        lock.withLock {
+            reachedServer = metrics.transactionMetrics.contains { $0.requestStartDate != nil }
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, needNewBodyStream completionHandler: @escaping @Sendable (InputStream?) -> Void) {
+        completionHandler(nil)
+    }
+
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
     }
 }

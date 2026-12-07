@@ -1,49 +1,45 @@
+import {
+  DEFAULT_PROTOCOL_VERSION,
+  protocolVersionNumber,
+  readSubsonicPayload,
+  readSubsonicResponse,
+} from "@aonsoku/core/subsonic-shared";
 import { getNativeBridgeAvailability } from "@/native/bridge/facade";
 import { AuthType } from "@/types/serverConfig";
-import { appName } from "@/utils/appName";
-import { authQueryParams } from "./auth";
+import { buildUrl } from "./urlBuilder";
+
+const defaultInfo = {
+  protocolVersion: DEFAULT_PROTOCOL_VERSION,
+  protocolVersionNumber: protocolVersionNumber(DEFAULT_PROTOCOL_VERSION),
+  serverType: "subsonic",
+};
 
 export async function queryServerInfo(url: string) {
   const nativeBridge = getNativeBridgeAvailability();
-  if (nativeBridge.available) {
-    try {
-      return await nativeBridge.plugin.queryServerInfo({ url });
-    } catch {
-      return {
-        protocolVersion: "1.16.0",
-        protocolVersionNumber: 1160,
-        serverType: "subsonic",
-      };
-    }
-  }
-
   try {
-    const query = {
-      ...authQueryParams("dummy", "dummy", AuthType.PASSWORD), // Use dummy credentials, we don't want to actually be logged in
-      v: "1.16.0",
-      c: appName,
-      f: "json",
-    };
+    if (nativeBridge.available) {
+      return await nativeBridge.plugin.queryServerInfo({ url });
+    }
 
-    const queries = new URLSearchParams(query).toString();
-
-    const response = await fetch(`${url}/rest/ping.view?${queries}`, {
-      method: "GET",
-    });
-    const data = await response.json();
-
+    const response = await fetch(
+      buildUrl("ping.view", {
+        url,
+        username: "dummy",
+        password: "dummy",
+        authType: AuthType.PASSWORD,
+      }),
+      { method: "GET" },
+    );
+    const data = readSubsonicResponse(await readSubsonicPayload(response, true));
+    if (typeof data?.version !== "string" || typeof data.type !== "string") {
+      return { ...defaultInfo };
+    }
     return {
-      protocolVersion: data["subsonic-response"].version,
-      protocolVersionNumber: parseInt(
-        data["subsonic-response"].version.replaceAll(".", ""),
-      ),
-      serverType: data["subsonic-response"].type.toLowerCase() || "subsonic",
+      protocolVersion: data.version,
+      protocolVersionNumber: protocolVersionNumber(data.version),
+      serverType: data.type.toLowerCase() || "subsonic",
     };
-  } catch (_) {
-    return {
-      protocolVersion: "1.16.0",
-      protocolVersionNumber: 1160,
-      serverType: "subsonic",
-    };
+  } catch {
+    return { ...defaultInfo };
   }
 }

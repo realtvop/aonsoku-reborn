@@ -28,6 +28,8 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.ForwardingPlayer
+import github.realtvop.aonsoku.sdk.generated.HostNowPlayingInfo
+import github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -47,6 +49,10 @@ import com.google.common.util.concurrent.ListenableFuture
 import github.realtvop.aonsoku.plugins.debug.NativeLogger
 import github.realtvop.aonsoku.plugins.error.AonsokuNativeError
 import github.realtvop.aonsoku.plugins.AppServices
+import github.realtvop.aonsoku.sdk.generated.LibrarySong
+import github.realtvop.aonsoku.sdk.generated.PlaylistSongsQuery
+import github.realtvop.aonsoku.sdk.generated.SongQuery
+import github.realtvop.aonsoku.sdk.generated.SongQuerySort
 import github.realtvop.aonsoku.plugins.R
 import github.realtvop.aonsoku.plugins.preferences.PreferencesService
 import github.realtvop.aonsoku.plugins.bridge.AuthenticationService
@@ -57,6 +63,7 @@ import github.realtvop.aonsoku.plugins.data.LibraryService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -77,6 +84,7 @@ import java.util.concurrent.TimeUnit
 
 class PlaybackService : MediaSessionService(), AudioService {
     companion object {
+        private const val PLAYBACK_LIBRARY_PAGE = 200L
         private const val NOTIFICATION_ID = 1001
         private const val CHANNEL_ID = "aonsoku_playback"
 
@@ -463,6 +471,7 @@ class PlaybackService : MediaSessionService(), AudioService {
 
     /** Ends account-owned playback before credentials can change. */
     suspend fun clearAccountPlayback() {
+        showCoreMedia(null, false)
         execute(AudioCommand.ClearPlayback)
         scrobbleSubmitter.invalidate()
         scrobbleBuffer.clear()
@@ -679,7 +688,7 @@ class PlaybackService : MediaSessionService(), AudioService {
     }
 
     private suspend fun loadRemotePlaybackSong(songId: String): SongEntity? =
-        libraryService.getSong(songId) ?: fetchRemotePlaybackSong(songId)
+        localPlaybackSongs(listOf(songId)).firstOrNull() ?: fetchRemotePlaybackSong(songId)
 
     private suspend fun fetchRemotePlaybackSong(songId: String): SongEntity? {
         val credentials = authenticationService.getCredentials() ?: return null
@@ -814,8 +823,12 @@ class PlaybackService : MediaSessionService(), AudioService {
         }
         basePlayer?.volume = ReplayGainCalculator.volume(null, config)
         replayGainJob = serviceScope.launch {
-            val metadata = withContext(Dispatchers.IO) {
-                libraryService.getSong(songId)?.replayGainJson
+            val metadata = try {
+                withContext(Dispatchers.IO) { localPlaybackSongs(listOf(songId)).firstOrNull()?.replayGainJson }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
             }
             if (queueEngine.currentSong?.id == songId && currentRadioId == null) {
                 basePlayer?.volume = ReplayGainCalculator.volume(metadata, config)
@@ -852,6 +865,17 @@ class PlaybackService : MediaSessionService(), AudioService {
         currentPlayer.play()
         showNotification()
         return AudioCommandResult.Success
+    }
+
+    fun stopRadioForCorePlayback() {
+        if (currentRadioId == null) return
+        cancelSleepTimer()
+        clearPlayback()
+        if (!coreMediaVisible) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+            isForegroundStarted = false
+        }
     }
 
     private fun clearPlayback() {
@@ -1054,7 +1078,7 @@ class PlaybackService : MediaSessionService(), AudioService {
     }
 
     private suspend fun playSongById(songId: String): AudioCommandResult {
-        val song = libraryService.getSongsByIds(listOf(songId)).firstOrNull()
+        val song = localPlaybackSongs(listOf(songId)).firstOrNull()
             ?: return AudioCommandResult.Failure("not_found", "Song not found: $songId")
         return playQueueSongsAtIndex(listOf(song.toQueueSong()), 0, false, null, null)
     }
@@ -1064,9 +1088,14 @@ class PlaybackService : MediaSessionService(), AudioService {
         index: Int,
         shuffle: Boolean,
     ): AudioCommandResult {
-        val songs = libraryService.getSongsByIds(
-            libraryService.getAlbum(albumId)?.second?.map { it.id }.orEmpty(),
-        ).map { it.toQueueSong() }
+        val core = AppServices.current()?.currentCoreBridge()?.client?.library
+        val songs = if (core != null) {
+            corePlaybackPages { offset ->
+                core.querySongs(SongQuery(albumId = albumId, sort = SongQuerySort.AlbumOrder, limit = PLAYBACK_LIBRARY_PAGE, offset = offset))
+            }
+        } else {
+            libraryService.getAlbum(albumId)?.second.orEmpty()
+        }.map { it.toQueueSong() }
         if (songs.isEmpty()) {
             return AudioCommandResult.Failure("not_found", "Album has no local songs: $albumId")
         }
@@ -1084,15 +1113,21 @@ class PlaybackService : MediaSessionService(), AudioService {
         index: Int,
         shuffle: Boolean,
     ): AudioCommandResult {
-        if (playlistId == FAVORITES_PLAYLIST_ID) {
-            val songs = libraryService.favoriteSongs().map { it.toQueueSong() }
-            if (songs.isEmpty()) return AudioCommandResult.Failure("not_found", "No favorite songs")
+        val core = AppServices.current()?.currentCoreBridge()?.client?.library
+        val songs = if (core != null) {
+            corePlaybackPages { offset ->
+                core.queryPlaylistSongs(PlaylistSongsQuery(id = playlistId, limit = PLAYBACK_LIBRARY_PAGE, offset = offset))
+            }.map { it.toQueueSong() }
+        } else if (playlistId == FAVORITES_PLAYLIST_ID) {
+            libraryService.favoriteSongs().map { it.toQueueSong() }
+        } else {
+            val detail = libraryService.getPlaylist(playlistId)
+                ?: return AudioCommandResult.Failure("not_found", "Playlist not found: $playlistId")
+            resolveQueueSongs(parsePlaylistEntrySongIds(detail.entriesJson))
+        }
+        if (playlistId == FAVORITES_PLAYLIST_ID && songs.isNotEmpty()) {
             return playQueueSongsAtIndex(songs, index, shuffle, null, null)
         }
-        val detail = libraryService.getPlaylist(playlistId)
-            ?: return AudioCommandResult.Failure("not_found", "Playlist not found: $playlistId")
-        val ids = parsePlaylistEntrySongIds(detail.entriesJson)
-        val songs = resolveQueueSongs(ids)
         if (songs.isEmpty()) {
             return AudioCommandResult.Failure(
                 "not_found",
@@ -1129,11 +1164,31 @@ class PlaybackService : MediaSessionService(), AudioService {
         return AudioCommandResult.Success
     }
 
+    private suspend fun localPlaybackSongs(ids: List<String>): List<SongEntity> {
+        val core = AppServices.current()?.currentCoreBridge()?.client?.library
+            ?: return libraryService.getSongsByIds(ids)
+        return ids.distinct().chunked(PLAYBACK_LIBRARY_PAGE.toInt()).flatMap { chunk ->
+            core.querySongs(SongQuery(ids = chunk)).map { it.toPlaybackMetadata() }
+        }
+    }
+
+    private suspend fun corePlaybackPages(load: suspend (Long) -> List<LibrarySong>): List<SongEntity> = buildList {
+        do {
+            val page = load(size.toLong())
+            addAll(page.map { it.toPlaybackMetadata() })
+        } while (page.size.toLong() == PLAYBACK_LIBRARY_PAGE)
+    }
+
+    private fun LibrarySong.toPlaybackMetadata() = SongEntity(
+        id = id, title = title, artist = artist, artistId = artistId, album = album,
+        albumId = albumId, duration = duration.toInt(), coverArt = coverArt, replayGainJson = replayGainJson,
+    )
+
     private suspend fun resolveQueueSongs(
         ids: List<String>,
         fetchMissing: Boolean = false,
     ): List<QueueSong> {
-        val byId = libraryService.getSongsByIds(ids).associateBy { it.id }.toMutableMap()
+        val byId = localPlaybackSongs(ids).associateBy { it.id }.toMutableMap()
         if (fetchMissing) {
             val missing = ids.distinct().filterNot(byId::containsKey)
             for (chunk in missing.chunked(8)) {
@@ -1670,6 +1725,9 @@ class PlaybackService : MediaSessionService(), AudioService {
                 controller: MediaSession.ControllerInfo,
                 playerCommand: Int
             ): Int {
+                if (session.player === coreSessionPlayer) {
+                    return super.onPlayerCommandRequest(session, controller, playerCommand)
+                }
                 when (playerCommand) {
                     Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> {
                         if (isRemotePlaybackProjectionActive) {
@@ -1726,10 +1784,9 @@ class PlaybackService : MediaSessionService(), AudioService {
             .setSessionActivity(openPlayerIntent())
             .build()
 
-        showNotification()
-
         registerSystemReceivers()
-        restorePlaybackState()
+        AppServices.current()?.currentCoreBridge()?.refreshSystemMedia()
+        showNotification()
     }
 
     /** Opens the app on its player, for the notification and the system's media controls. */
@@ -2026,8 +2083,142 @@ class PlaybackService : MediaSessionService(), AudioService {
     }
 
     private var isForegroundStarted = false
+    private var coreLocalPlayIntent = false
+    private var coreMediaVisible = false
+    private var coreMediaRemote = false
+    private var coreArtworkKey: Pair<String, String>? = null
+    private var coreArtworkJob: Job? = null
+    private var coreArtwork: Bitmap? = null
+    private var coreArtworkData: ByteArray? = null
+    private var coreNowPlaying: HostNowPlayingInfo? = null
+    private val coreSessionPlayer by lazy { CoreSessionPlayer(::dispatchCoreMedia) }
+
+    private fun dispatchCoreMedia(command: HostSystemMediaCommand) {
+        AppServices.current()?.currentCoreBridge()?.dispatchSystemMedia(command)
+    }
+
+    var coreDebugState: (() -> Pair<AudioPlaybackSnapshot, AudioQueueSnapshot>?)? = null
+
+    internal fun debugCorePlayback(): Pair<AudioPlaybackSnapshot, AudioQueueSnapshot>? {
+        val (playback, queue) = coreDebugState?.invoke() ?: return null
+        val buffered = if (coreMediaRemote) null else AppServices.current()?.currentCoreBridge()?.debugBufferedPosition()
+        return playback.copy(
+            bufferedTimeSeconds = buffered ?: playback.bufferedTimeSeconds,
+            playWhenReady = playback.playWhenReady || coreLocalPlayIntent,
+        ) to queue
+    }
+
+    internal fun dispatchDebugCoreCommand(command: HostSystemMediaCommand): Boolean {
+        if (!coreMediaVisible && coreDebugState?.invoke() == null) return false
+        dispatchCoreMedia(command)
+        return true
+    }
+
+    internal fun showCoreMedia(info: HostNowPlayingInfo?, localPlayIntent: Boolean, remote: Boolean = false) {
+        coreNowPlaying = info
+        coreMediaRemote = remote
+        val key = info?.artworkUrl?.let { info.songId to it }
+        if (key != coreArtworkKey) {
+            coreArtworkKey = key
+            coreArtworkJob?.cancel()
+            coreArtwork = null
+            coreArtworkData = null
+            coreArtworkJob = key?.let { loadCoreArtwork(it) }
+        }
+        val notifications = getSystemService(NotificationManager::class.java)
+        if (info == null && !localPlayIntent) {
+            if (!coreMediaVisible) return
+            coreMediaVisible = false
+            coreLocalPlayIntent = false
+            player?.let { mediaSession?.setPlayer(it) }
+            coreSessionPlayer.update(null, false)
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            notifications.cancel(NOTIFICATION_ID)
+            isForegroundStarted = false
+            return
+        }
+        coreMediaVisible = true
+        coreLocalPlayIntent = localPlayIntent
+        coreSessionPlayer.update(info, localPlayIntent, coreArtworkData)
+        mediaSession?.let { if (it.player !== coreSessionPlayer) it.setPlayer(coreSessionPlayer) }
+        val showsPause = localPlayIntent || info?.isPlaying == true
+        fun action(action: String, code: Int) = PendingIntent.getService(
+            this, code, Intent(this, PlaybackService::class.java).setAction(action),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.icon_transparent)
+            .setContentTitle(info?.title ?: "Aonsoku")
+            .setContentText(info?.artist)
+            .setSubText(info?.album)
+            .setLargeIcon(coreArtwork)
+            .setContentIntent(openPlayerIntent())
+            .setDeleteIntent(action(ACTION_STOP, REQUEST_CODE_STOP))
+            .setOngoing(localPlayIntent)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+            .setStyle(MediaStyle().setMediaSession(mediaSession?.sessionCompatToken).setShowActionsInCompactView(1, 2, 3))
+            .addAction(R.drawable.ic_shuffle, "Shuffle", action(ACTION_TOGGLE_SHUFFLE, REQUEST_CODE_TOGGLE_SHUFFLE))
+            .addAction(android.R.drawable.ic_media_previous, "Previous", action(ACTION_SKIP_PREV, REQUEST_CODE_SKIP_PREV))
+            .addAction(
+                if (showsPause) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+                if (showsPause) "Pause" else "Play",
+                action(ACTION_PLAY_PAUSE, REQUEST_CODE_PLAY_PAUSE),
+            )
+            .addAction(android.R.drawable.ic_media_next, "Next", action(ACTION_SKIP_NEXT, REQUEST_CODE_SKIP_NEXT))
+            .addAction(
+                if (currentItemLiked) R.drawable.ic_favorite else R.drawable.ic_favorite_border, "Like",
+                action(ACTION_TOGGLE_LIKE, REQUEST_CODE_TOGGLE_LIKE),
+            )
+            .build()
+        if (localPlayIntent && !isForegroundStarted) {
+            try {
+                startForeground(NOTIFICATION_ID, notification)
+                isForegroundStarted = true
+                return
+            } catch (error: IllegalStateException) {
+                NativeLogger.warn("Core media foreground start failed: ${error.message}", "playback-service")
+            }
+        } else if (!localPlayIntent && isForegroundStarted) {
+            stopForeground(STOP_FOREGROUND_DETACH)
+            isForegroundStarted = false
+        }
+        notifications.notify(NOTIFICATION_ID, notification)
+    }
+
+    private fun loadCoreArtwork(key: Pair<String, String>) = serviceScope.launch(Dispatchers.IO) {
+        val uri = Uri.parse(key.second)
+        if (uri.scheme != "aonsoku-media" || uri.authority != "getCoverArt") return@launch
+        val coverId = extractCoverArtId(key.second)?.takeIf { it.isNotBlank() } ?: return@launch
+        try {
+            val file = libraryService.resolveCoverImage(coverId)
+                ?: libraryService.downloadCoverImage(coverId, "800")
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.file.path, bounds)
+            val options = BitmapFactory.Options().apply { inSampleSize = 1 }
+            while (maxOf(bounds.outWidth, bounds.outHeight) / options.inSampleSize > 512) {
+                options.inSampleSize *= 2
+            }
+            val bitmap = BitmapFactory.decodeFile(file.file.path, options) ?: return@launch
+            val data = java.io.ByteArrayOutputStream().use { output ->
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 85, output)) return@launch
+                output.toByteArray()
+            }
+            withContext(Dispatchers.Main.immediate) {
+                if (key != coreArtworkKey || coreNowPlaying?.songId != key.first || !coreMediaVisible) return@withContext
+                coreArtwork = bitmap
+                coreArtworkData = data
+                showCoreMedia(coreNowPlaying, coreLocalPlayIntent, coreMediaRemote)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            NativeLogger.warn("Core artwork failed: ${error.javaClass.simpleName}", "core-media")
+        }
+    }
 
     private fun showNotification() {
+        if (coreMediaVisible) return
         val notification = buildNotification(showsPauseAction())
         if (!isForegroundStarted) {
             try {
@@ -2082,6 +2273,7 @@ class PlaybackService : MediaSessionService(), AudioService {
 
     @OptIn(UnstableApi::class)
     override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        if (coreMediaVisible) return
         val notification = buildNotification(showsPauseAction())
         if (startInForegroundRequired || !isForegroundStarted) {
             try {
@@ -2118,7 +2310,7 @@ class PlaybackService : MediaSessionService(), AudioService {
         if (intent?.action != SERVICE_INTERFACE && intent?.action != "android.media.browse.MediaBrowserService") {
             isBoundToActivity = false
             val currentPlayer = player
-            if (currentPlayer == null || !currentPlayer.isPlaying) {
+            if (!coreLocalPlayIntent && currentPlayer?.isPlaying != true) {
                 persistence.stopProgressTracking()
                 persistence.flushNow()
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -2131,7 +2323,7 @@ class PlaybackService : MediaSessionService(), AudioService {
     override fun onTaskRemoved(rootIntent: Intent?) {
         NativeLogger.info("PlaybackService onTaskRemoved", "playback-service")
         val currentPlayer = player
-        if (currentPlayer == null || !currentPlayer.isPlaying) {
+        if (!coreLocalPlayIntent && currentPlayer?.isPlaying != true) {
             // §2.1.8: the service is being stopped, so detach the coordination
             // socket from the foreground service. The plugin keeps the socket
             // in plugin-owned mode; it degrades gracefully and resumes on the
@@ -2148,6 +2340,28 @@ class PlaybackService : MediaSessionService(), AudioService {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (coreMediaVisible) {
+            val custom = when (intent?.action) {
+                ACTION_TOGGLE_SHUFFLE -> "shuffle"
+                ACTION_TOGGLE_LIKE -> "like"
+                else -> null
+            }
+            if (custom != null) {
+                emitStateEvent(AudioEvent.RemoteCommand(custom, null))
+                return START_NOT_STICKY
+            }
+            val command = when (intent?.action) {
+                ACTION_PLAY_PAUSE -> HostSystemMediaCommand.TogglePlayPause
+                ACTION_SKIP_NEXT -> HostSystemMediaCommand.Next
+                ACTION_SKIP_PREV -> HostSystemMediaCommand.Previous
+                ACTION_STOP -> HostSystemMediaCommand.Stop
+                else -> null
+            }
+            if (command != null) {
+                dispatchCoreMedia(command)
+                return START_NOT_STICKY
+            }
+        }
         // §2.1.8: while the foreground service is (re)starting, attach the
         // coordination WebSocket so the OS keeps the socket alive in the
         // background. No-op if the plugin is not loaded or no socket is open.
@@ -2230,11 +2444,10 @@ class PlaybackService : MediaSessionService(), AudioService {
         persistence.stopProgressTracking()
         listeners.clear()
         currentSongMetadata = null
-        mediaSession?.run {
-            player?.release()
-            release()
-            mediaSession = null
-        }
+        mediaSession?.release()
+        mediaSession = null
+        player?.release()
+        if (coreMediaVisible) coreSessionPlayer.release()
         player = null
         basePlayer = null
         super.onDestroy()
@@ -2408,31 +2621,6 @@ class PlaybackService : MediaSessionService(), AudioService {
             Uri.parse(url).getQueryParameter("id")
         } catch (_: Exception) {
             null
-        }
-    }
-
-    private fun restorePlaybackState() {
-        serviceScope.launch(Dispatchers.IO) {
-            try {
-                val stateJsonStr = preferencesService.getQueueState()
-                if (!stateJsonStr.isNullOrEmpty()) {
-                    val json = JSONObject(stateJsonStr)
-                    val persistedState = PlaybackPersistState.fromJson(json)
-                    withContext(Dispatchers.Main) {
-                        queueEngine.restoreState(persistedState)
-                        isQueueEngineActive = true
-                        player?.shuffleModeEnabled = persistedState.isShuffleActive
-
-                        val song = queueEngine.currentSong
-                        if (song != null) {
-                            savedRestoreTime = persistedState.currentTime
-                            loadSong(song, autoplay = false, startTime = persistedState.currentTime)
-                        }
-                        emitQueueContentsChanged("restore")
-                    }
-                }
-            } catch (_: Exception) {
-            }
         }
     }
 

@@ -1,3 +1,9 @@
+import {
+  acceptsEmptySubsonicResponse,
+  readSubsonicError,
+  readSubsonicPayload,
+  readSubsonicResponse,
+} from "@aonsoku/core/subsonic-shared";
 import type { CoverArt } from "@/types/coverArtType";
 import { AppRequestError } from "./errors";
 import {
@@ -41,19 +47,17 @@ async function workerFetch<T>(url: string, options: RequestInit) {
       });
     }
 
-    let data: Record<string, unknown>;
+    let data: unknown;
 
     try {
-      data = (await response.json()) as Record<string, unknown>;
+      data = await readSubsonicPayload(response, acceptsEmptySubsonicResponse(url));
     } catch {
       throw new AppRequestError("parse_error", "Failed to parse response", {
         url,
       });
     }
 
-    const parsed = data["subsonic-response"] as
-      | (T & { status?: string; error?: { message?: string } })
-      | undefined;
+    const parsed = readSubsonicResponse(data);
 
     if (!parsed) {
       throw new AppRequestError(
@@ -66,7 +70,8 @@ async function workerFetch<T>(url: string, options: RequestInit) {
     if (parsed.status === "failed") {
       throw new AppRequestError(
         "server_error",
-        parsed.error?.message || "Server returned a failed response",
+        readSubsonicError(parsed).message ||
+          "Server returned a failed response",
         { url },
       );
     }

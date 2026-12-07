@@ -1008,6 +1008,14 @@ class CoordinationRuntime internal constructor(
             if (type == "prepare_relinquish" || type?.startsWith("handoff_") == true || type == "session_superseded") {
                 logDebug("coordination: received $type")
             }
+            if (type == "snapshot_withdrawn") {
+                val snapshotDeviceId = parsed.optString("deviceId", "")
+                deviceGenerations.remove(snapshotDeviceId)
+                deviceSnapshotRevisions.remove(snapshotDeviceId)
+                if (snapshotDeviceId == activeRemoteControlTargetDeviceId) {
+                    audioService()?.clearRemotePlaybackProjection()
+                }
+            }
             if (type == "snapshot_projection") {
                 val snapshotDeviceId = parsed.optString("deviceId", "")
                 val generation = parsed.optInt("generation", 0)

@@ -1,3 +1,12 @@
+import {
+  formatLyrics,
+  getCustomLyricsCandidateKey,
+  getCustomLyricsSongKey as customLyricsSongKey,
+  type LyricsCandidate,
+  readLyricsCandidates,
+  resolveLyricsSourceOrder,
+  selectLyricsCandidate,
+} from "@aonsoku/core/lyrics-shared";
 import { createStore, del, get, keys, set } from "idb-keyval";
 import { httpClient } from "@/api/httpClient";
 import { usePlayerStore } from "@/store/player.store";
@@ -11,6 +20,8 @@ import type {
 import { lrclibClient } from "@/utils/appName";
 import { logger } from "@/utils/logger";
 import { checkServerType } from "@/utils/servers";
+
+export { getCustomLyricsCandidateKey };
 
 export const CUSTOM_LYRICS_IDB_PREFIX = "custom-lyrics:";
 export const CUSTOM_LYRICS_ROMAJI_IDB_PREFIX = "custom-lyrics-romaji:";
@@ -148,16 +159,10 @@ export interface CustomLyricsSearchData {
   title?: string;
 }
 
-export interface CustomLyricsCandidate {
-  id?: string;
-  title?: string;
-  artist?: string;
-  lyrics?: string;
-  /**
-   * Optional romanization (romaji/romaja) track for Japanese/Korean lyrics,
-   * aligned by timestamp to `lyrics`. Empty/absent for other languages.
-   */
-  romaji?: string;
+export type CustomLyricsCandidate = LyricsCandidate;
+
+export function getCustomLyricsSongKey(song: GetLyricsData): string {
+  return customLyricsSongKey(song);
 }
 
 export function getSelectedCustomLyrics(
@@ -367,18 +372,12 @@ async function getLyricsFromCustomServer(
 
     const contentType = request.headers.get("content-type") || "";
     if (contentType.includes("application/json")) {
-      const response = (await request.json()) as CustomLyricsCandidate[];
-      const candidates = Array.isArray(response)
-        ? response.filter((candidate) => candidate.lyrics?.trim())
-        : [];
-      if (!candidates.length) return { artist, title, value: "" };
-
-      const item =
-        candidates.find(
-          (candidate, index) =>
-            getCustomLyricsCandidateKey(candidate, index) ===
-            selectedCustomLyrics?.key,
-        ) ?? candidates[0];
+      const item = selectLyricsCandidate(
+        readLyricsCandidates(await request.json()),
+        selectedCustomLyrics?.key,
+        getCustomLyricsCandidateKey,
+      );
+      if (!item) return { artist, title, value: "" };
 
       return {
         artist: item.artist || artist,
@@ -426,36 +425,10 @@ async function getCustomLyricsCandidates(
     const contentType = request.headers.get("content-type") || "";
     if (!contentType.includes("application/json")) return [];
 
-    const response = (await request.json()) as CustomLyricsCandidate[];
-    if (!Array.isArray(response)) return [];
-
-    return response.filter((candidate) => candidate.lyrics?.trim());
+    return readLyricsCandidates(await request.json());
   } catch {
     return [];
   }
-}
-
-export function getCustomLyricsSongKey(getLyricsData: GetLyricsData) {
-  return [
-    getLyricsData.path || "",
-    getLyricsData.artist,
-    getLyricsData.title,
-    getLyricsData.album || "",
-  ].join("\u001f");
-}
-
-export function getCustomLyricsCandidateKey(
-  candidate: CustomLyricsCandidate,
-  index: number,
-) {
-  return (
-    candidate.id ||
-    `${index}:${candidate.artist || ""}:${candidate.title || ""}`
-  );
-}
-
-function formatLyrics(lyrics: string) {
-  return lyrics.trim().replaceAll("\r\n", "\n");
 }
 
 function getLyricsCacheKey(
@@ -493,22 +466,14 @@ function getEnabledLyricsSources(
   customServerEnabled: boolean,
   customServerUrl: string,
 ) {
-  const configuredSources = Array.isArray(sourcePriority) ? sourcePriority : [];
-  const sources = configuredSources.filter(isLyricsSource);
-
-  for (const source of ["navidrome", "lrclib", "custom"] as const) {
-    if (!sources.includes(source)) sources.push(source);
-  }
-
-  return sources.filter(
+  return resolveLyricsSourceOrder(
+    sourcePriority,
+    ["navidrome", "lrclib", "custom"],
     (source) =>
       source !== "custom" ||
       (customServerEnabled && customServerUrl.trim().length > 0),
+    true,
   );
-}
-
-function isLyricsSource(value: unknown): value is LyricsSource {
-  return value === "navidrome" || value === "lrclib" || value === "custom";
 }
 
 async function getStructuredLyrics(

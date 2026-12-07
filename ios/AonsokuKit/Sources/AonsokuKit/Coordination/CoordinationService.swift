@@ -74,6 +74,11 @@ public final class CoordinationService: @unchecked Sendable {
         setupRealtimeCallbacks()
     }
 
+    func legacyRegistration() -> (config: CoordinationConfig, tokens: CoordinationTokens)? {
+        guard let config = tokenStore.loadConfig(), let tokens = tokenStore.loadTokens() else { return nil }
+        return (config, tokens)
+    }
+
     // MARK: - State
 
     public var state: CoordinationState {
@@ -790,6 +795,11 @@ public final class CoordinationService: @unchecked Sendable {
                     $0.devices = devices
                     $0.lastSyncAt = Date()
                 }
+            }
+
+        case "snapshot_withdrawn":
+            if let deviceId = dict["deviceId"] as? String {
+                update { _ = $0.deviceSnapshots.removeValue(forKey: deviceId) }
             }
 
         case "snapshot_projection":

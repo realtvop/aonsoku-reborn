@@ -37,6 +37,7 @@ import type {
   NativeSystemVolumeResult,
   NativeUpdateContextQueueOptions,
 } from "@aonsoku/audio-contract";
+import { clampLinearGain, sanitizePlaybackSeconds } from "@aonsoku/core/playback-shared";
 import { nativeLogger } from "../debug/native-logger";
 import { DesktopAudioFileStore } from "./cache";
 import {
@@ -244,8 +245,8 @@ export class NativeAudioService implements AonsokuAudioApi {
       source: options.source,
       metadata: options.metadata,
     };
-    this.#duration = options.metadata?.duration ?? 0;
-    this.#currentTime = options.startTime ?? 0;
+    this.#duration = sanitizePlaybackSeconds(options.metadata?.duration ?? 0);
+    this.#currentTime = sanitizePlaybackSeconds(options.startTime ?? 0);
     nativeLogger.debug(
       `load source=${options.source.kind} autoplay=${options.autoplay ?? false}`,
       "audio-service",
@@ -648,8 +649,8 @@ export class NativeAudioService implements AonsokuAudioApi {
 
     this.#playbackStatePersistence.restored(state);
     this.#queueEngine.restoreState(state);
-    this.#currentTime = Math.max(0, state.currentTime);
-    this.#duration = Math.max(0, state.duration);
+    this.#currentTime = sanitizePlaybackSeconds(state.currentTime);
+    this.#duration = sanitizePlaybackSeconds(state.duration);
     const song = this.#queueEngine.currentSong;
     this.#currentSource = song ? nativeQueueSongToQueueItem(song) : null;
     if (!song) return;
@@ -1002,8 +1003,8 @@ export class NativeAudioService implements AonsokuAudioApi {
         });
         break;
       case "progress":
-        this.#currentTime = event.currentTime;
-        this.#duration = event.duration;
+        this.#currentTime = sanitizePlaybackSeconds(event.currentTime);
+        this.#duration = sanitizePlaybackSeconds(event.duration);
         this.#scrobbleBuffer.updateCurrentDuration(event.duration);
         this.#playbackStatePersistence.updateProgress(event.currentTime);
         this.#emit("progress", {
@@ -1014,7 +1015,7 @@ export class NativeAudioService implements AonsokuAudioApi {
         });
         break;
       case "durationChanged":
-        this.#duration = event.duration;
+        this.#duration = sanitizePlaybackSeconds(event.duration);
         this.#scrobbleBuffer.updateCurrentDuration(event.duration);
         this.#emit("durationChanged", {
           requestId: this.#requestId,
@@ -1134,6 +1135,10 @@ export class NativeAudioService implements AonsokuAudioApi {
   // Normalize the artwork reference into an authenticated Subsonic HTTP URL
   // before handing metadata to the playback engine so the system media session
   // can fetch it. Falls back to the original value when no resolver is wired.
+  #normalizeMetadata(metadata: NativeAudioMetadata): NativeAudioMetadata;
+  #normalizeMetadata(
+    metadata: NativeAudioMetadata | undefined,
+  ): NativeAudioMetadata | undefined;
   #normalizeMetadata(
     metadata: NativeAudioMetadata | undefined,
   ): NativeAudioMetadata | undefined {
@@ -1707,5 +1712,5 @@ function prepareDownloadUrl(
 
 function clampUnitVolume(value: number): number {
   if (!Number.isFinite(value)) return 1;
-  return Math.max(0, Math.min(1, value));
+  return clampLinearGain(value);
 }

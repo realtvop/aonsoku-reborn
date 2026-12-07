@@ -12,6 +12,10 @@ import type {
   NativeScrobbleBufferResult,
   NativeScrobbleEntry,
 } from "@aonsoku/audio-contract";
+import {
+  PlaybackTimeTracker,
+  sanitizePlaybackSeconds,
+} from "@aonsoku/core/playback-shared";
 
 export interface DesktopScrobbleBufferOptions {
   now?: () => number;
@@ -35,11 +39,12 @@ export class DesktopScrobbleBuffer {
   readonly #now: () => number;
   readonly #storagePath: string | null;
   #entries: DesktopScrobbleEntry[] = [];
-  #currentSongId: string | null = null;
-  #currentSongDurationSeconds = 0;
-  #accumulatedMs = 0;
-  #segmentStartMs: number | null = null;
-  #trackingStartTimestamp = 0;
+  #current: {
+    songId: string;
+    songDurationSeconds: number;
+    timestamp: number;
+    time: PlaybackTimeTracker<number>;
+  } | null = null;
 
   constructor(options: DesktopScrobbleBufferOptions = {}) {
     this.#now = options.now ?? (() => Date.now());
@@ -54,7 +59,7 @@ export class DesktopScrobbleBuffer {
   }
 
   get currentSongId(): string | null {
-    return this.#currentSongId;
+    return this.#current?.songId ?? null;
   }
 
   startTracking(
@@ -64,46 +69,42 @@ export class DesktopScrobbleBuffer {
   ): DesktopScrobbleEntry | null {
     const flushed = this.stopTracking();
 
-    this.#currentSongId = songId;
-    this.#currentSongDurationSeconds = Math.max(0, songDurationSeconds);
-    this.#accumulatedMs = 0;
-    this.#segmentStartMs = isPlaying ? this.#now() : null;
-    this.#trackingStartTimestamp = this.#now();
+    const time = new PlaybackTimeTracker<number>((start, now) =>
+      Math.round(now - start),
+    );
+    if (isPlaying) time.setPlaying(true, this.#now());
+    this.#current = {
+      songId,
+      songDurationSeconds: sanitizePlaybackSeconds(songDurationSeconds),
+      timestamp: this.#now(),
+      time,
+    };
 
     return flushed;
   }
 
   updateCurrentDuration(songDurationSeconds: number): void {
-    if (this.#currentSongId === null || songDurationSeconds <= 0) return;
-    this.#currentSongDurationSeconds = songDurationSeconds;
+    const duration = sanitizePlaybackSeconds(songDurationSeconds);
+    if (this.#current && duration > 0) {
+      this.#current.songDurationSeconds = duration;
+    }
   }
 
   pauseTracking(): void {
-    if (this.#segmentStartMs === null) return;
-
-    this.#accumulatedMs += this.#currentSegmentMs();
-    this.#segmentStartMs = null;
+    const time = this.#current?.time;
+    if (time?.isPlaying) time.setPlaying(false, this.#now());
   }
 
   resumeTracking(): void {
-    if (this.#currentSongId === null || this.#segmentStartMs !== null) return;
-
-    this.#segmentStartMs = this.#now();
+    const time = this.#current?.time;
+    if (time && !time.isPlaying) time.setPlaying(true, this.#now());
   }
 
   stopTracking(): DesktopScrobbleEntry | null {
-    const songId = this.#currentSongId;
-    if (!songId) return null;
-
-    const playedDurationMs = this.#accumulatedMs + this.#currentSegmentMs();
-    const timestamp = this.#trackingStartTimestamp;
-    const songDurationSeconds = this.#currentSongDurationSeconds;
-
-    this.#currentSongId = null;
-    this.#currentSongDurationSeconds = 0;
-    this.#accumulatedMs = 0;
-    this.#segmentStartMs = null;
-    this.#trackingStartTimestamp = 0;
+    if (!this.#current?.songId) return null;
+    const { songId, songDurationSeconds, timestamp, time } = this.#current;
+    const playedDurationMs = time.total(time.isPlaying ? this.#now() : timestamp);
+    this.#current = null;
 
     if (playedDurationMs <= 0) return null;
 
@@ -144,12 +145,6 @@ export class DesktopScrobbleBuffer {
   clear(): void {
     this.#entries = [];
     this.#persist();
-  }
-
-  #currentSegmentMs(): number {
-    if (this.#segmentStartMs === null) return 0;
-
-    return Math.max(0, Math.round(this.#now() - this.#segmentStartMs));
   }
 
   #load(): void {

@@ -2,6 +2,8 @@ import type { NativeFullState, NativeQueueSong } from "@aonsoku/audio-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   Envelope,
+  EnvelopeBase,
+  Payload,
   PlaybackSnapshot,
 } from "../../../../src/coordination/types";
 import type { NativeAudioService } from "../audio/service";
@@ -114,9 +116,9 @@ describe("desktop native coordination playback", () => {
     };
   }
   function envelope(
-    payload: Omit<Envelope, "version" | "messageId">,
+    payload: Omit<EnvelopeBase, "version" | "messageId"> & Payload,
   ): Envelope {
-    return { version: 1, messageId: "message", ...payload } as Envelope;
+    return { version: 1, messageId: "message", ...payload };
   }
   beforeEach(() => {
     vi.useFakeTimers();

@@ -1,3 +1,5 @@
+import AonsokuCoreGenerated
+import GRDB
 import XCTest
 
 @testable import AonsokuKit
@@ -328,6 +330,156 @@ final class LyricsStoreTests: XCTestCase {
         )
     }
 
+    func testAppModelLyricsUsePackagedCoreAndNativeStorage() async throws {
+        let fixture = try LyricsStoreFixture()
+        let adapter = LibraryLyricsHostAdapter(library: fixture.library, preferences: fixture.preferences)
+        let requests = CoreLyricsRequests()
+        let network = NetworkService { request, profile in
+            XCTAssertEqual(profile, .core)
+            let url = try XCTUnwrap(request.url)
+            let number = await requests.record(url)
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            let body: String
+            switch url.host {
+            case "music.example.test":
+                XCTAssertEqual(query.first { $0.name == "u" }?.value, "alice")
+                XCTAssertEqual(query.first { $0.name == "t" }?.value, "test-token")
+                XCTAssertEqual(query.first { $0.name == "s" }?.value, SubsonicAuthBuilder.salt)
+                XCTAssertTrue(url.path.hasPrefix("/subsonic/rest/"))
+                body = #"{"subsonic-response":{"status":"ok"}}"#
+            case "lrclib.net":
+                XCTAssertEqual(query.first { $0.name == "track_name" }?.value, "Title core")
+                body = #"{"syncedLyrics":"[00:01.20]LRCLIB \#(number)"}"#
+            case "lyrics.example.test":
+                XCTAssertEqual(query.first { $0.name == "title" }?.value, "Search title")
+                XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "test-auth")
+                body = #"[{"id":7,"title":"Chosen title","artist":"Chosen artist","lyrics":"[00:02.00]Chosen","romaji":"[00:02.00]Roman"}]"#
+            default:
+                throw URLError(.badURL)
+            }
+            return (Data(body.utf8), lyricsResponse(request, contentType: "application/json"))
+        }
+        let host = try NativeCoreHost(
+            writer: DatabaseQueue(), secureStorage: TestCoreSecureStorage(), lyrics: adapter, network: network
+        )
+        let authentication = AuthenticationService(credentialsProvider: {
+            .init(
+                serverUrl: "https://music.example.test/subsonic", username: "alice", password: "test-token",
+                authType: "token", protocolVersion: "1.16.1", serverType: "navidrome", fallbackUrl: nil
+            )
+        })
+        let services = AppServices(
+            audio: makeMigrationAudio(database: fixture.database), library: fixture.library,
+            authentication: authentication, preferences: fixture.preferences,
+            makeBridge: { try CoreRuntimeBridge(host: host) }
+        )
+        let model = AppModel(
+            services: services, bundle: .main, network: NetworkMonitor(), api: fixture.api,
+            sessionAuthenticationClient: nil
+        )
+        model.settings.update {
+            $0.privacy.lrcLibEnabled = true
+            $0.lyrics.customServerEnabled = true
+            $0.lyrics.customServerUrl = "https://lyrics.example.test/search"
+            $0.lyrics.customServerPassword = "test-auth"
+        }
+        // Construction leaves the lease free. Later calls share one bridge.
+        let probe = try CoreRuntimeBridge(host: host)
+        try await probe.shutdown()
+
+        let song = mediaSong("core")
+        let key = "/core\u{1F}Artist\u{1F}Title core\u{1F}Album"
+        let store = model.lyrics
+        await store.load(for: song)
+        let first = try loaded(store)
+        XCTAssertEqual(first.source, .lrclib)
+        XCTAssertEqual(first.lines.first?.text, "LRCLIB 1")
+        XCTAssertEqual(first.lines.first?.start, 1.2)
+        XCTAssertEqual(try fixture.library.lyrics(songId: song.id)?.synced, true)
+        async let firstBridge = services.coreBridge()
+        async let secondBridge = services.coreBridge()
+        let (firstClient, secondClient) = try await (firstBridge, secondBridge)
+        XCTAssertTrue(firstClient === secondClient)
+
+        try await services.shutdownCoreBridge()
+        store.reset()
+        await store.load(for: song)
+        XCTAssertEqual(try loaded(store), first)
+        let reopened = try await services.coreBridge()
+        XCTAssertFalse(reopened === firstClient)
+
+        let candidates = try await store.searchCandidates(title: " Search title ", artist: "Artist")
+        let candidate = try XCTUnwrap(candidates.first)
+        XCTAssertEqual(candidate.id, "7")
+        XCTAssertEqual(candidate.serverId, "7")
+        await store.select(candidate)
+        XCTAssertEqual(try loaded(store).source, .custom)
+        XCTAssertEqual(try loaded(store).lines.first?.romanization, "Roman")
+        store.setOffset(0.34)
+        await store.setDisabled(true)
+        XCTAssertEqual(store.state, .disabled)
+        let raw = try XCTUnwrap(fixture.preferences.getString("lyrics.selections.v1"))
+        let entries = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: [String: Any]])
+        let choice = try XCTUnwrap(entries[key])
+        XCTAssertEqual(choice["key"] as? String, "7")
+        XCTAssertEqual(choice["serverId"] as? String, "7")
+        XCTAssertEqual(choice["title"] as? String, "Chosen title")
+        XCTAssertEqual(choice["artist"] as? String, "Chosen artist")
+        XCTAssertEqual(choice["disabled"] as? Bool, true)
+        XCTAssertEqual(choice["offset"] as? Double, 0.3)
+        XCTAssertNotNil(choice["_changedAt"] as? Double)
+
+        store.reset()
+        await store.load(for: song)
+        XCTAssertEqual(store.state, .disabled)
+        await store.setDisabled(false)
+        XCTAssertEqual(store.lineIndex(at: 1.75), 0)
+        await store.resetSelection()
+        XCTAssertEqual(try loaded(store), first)
+        try await store.clearCache(for: song)
+        XCTAssertNil(try fixture.library.lyrics(songId: song.id))
+        XCTAssertEqual(fixture.preferences.lyricsSelections[key]?.selection.offset, 0.3)
+        await store.reload()
+        XCTAssertEqual(try loaded(store).lines.first?.text, "LRCLIB 2")
+        XCTAssertNotNil(try fixture.library.lyrics(songId: song.id))
+        try await services.shutdownCoreBridge()
+    }
+
+    func testLyricsHostReadsLegacyRowsAndPrunesChoices() async throws {
+        let fixture = try LyricsStoreFixture()
+        let adapter = LibraryLyricsHostAdapter(library: fixture.library, preferences: fixture.preferences)
+        try fixture.library.storeLyrics(
+            songId: "legacy", content: #"{"version":1,"source":"lrclib","raw":"[00:01.00]Legacy"}"#, synced: true
+        )
+        let cached = try await adapter.getCachedText(.init(
+            cacheKey: #"["lrclib","legacy","Artist","180",""]"#, songKey: "legacy-key"
+        ))
+        XCTAssertEqual(cached?.value, "[00:01.00]Legacy")
+        try fixture.library.storeLyrics(
+            songId: "structured", content: #"[{"lang":"en","synced":true,"offset":250,"line":[{"start":1000,"value":"Legacy"}]}]"#,
+            synced: true
+        )
+        let structured = try await adapter.getStructured(.init(songId: "structured"))
+        XCTAssertEqual(structured.first?.line.first?.start, 1_250)
+
+        let old = #"{"legacy":{"key":"old-id","serverId":"old-id","title":"Legacy","artist":"Artist","lyrics":"Old words","disabled":true,"offset":-0.2,"_changedAt":1}}"#
+        fixture.preferences.setString(old, for: "lyrics.selections.v1")
+        let legacyChoice = try await adapter.getChoice(.init(songKey: "legacy"))
+        XCTAssertEqual(legacyChoice?.customKey, "old-id")
+        XCTAssertEqual(legacyChoice?.customBody?.value, "Old words")
+        XCTAssertEqual(legacyChoice?.disabled, true)
+        XCTAssertEqual(legacyChoice?.offsetMs, -200)
+        for index in 1...50 {
+            try await adapter.saveChoice(.init(
+                choice: .init(customBody: nil, customKey: nil, disabled: true, offsetMs: 0, updatedAtMs: 1_000 + Int64(index)),
+                maxChoices: 50, songKey: "song-\(index)"
+            ))
+        }
+        XCTAssertEqual(fixture.preferences.lyricsSelections.count, 50)
+        XCTAssertNil(fixture.preferences.lyricsSelections["legacy"])
+        XCTAssertTrue(fixture.preferences.lyricsSelections["song-50"]?.selection.disabled == true)
+    }
+
     private func loaded(_ store: LyricsStore) throws -> SongLyrics {
         guard case .loaded(let lyrics) = store.state else {
             XCTFail("Expected loaded lyrics, got \(store.state)")
@@ -341,6 +493,15 @@ final class LyricsStoreTests: XCTestCase {
             await Task.yield()
         }
         XCTAssertTrue(condition())
+    }
+}
+
+private actor CoreLyricsRequests {
+    private var counts: [String: Int] = [:]
+
+    func record(_ url: URL) -> Int {
+        counts[url.host ?? "", default: 0] += 1
+        return counts[url.host ?? "", default: 0]
     }
 }
 

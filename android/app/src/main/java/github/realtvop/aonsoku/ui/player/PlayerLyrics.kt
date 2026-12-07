@@ -11,8 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import github.realtvop.aonsoku.LocalAppGraph
 import github.realtvop.aonsoku.data.lyrics.Lyrics
-import github.realtvop.aonsoku.data.lyrics.LyricsData
-import github.realtvop.aonsoku.data.lyrics.LyricsParser
 import github.realtvop.aonsoku.data.lyrics.LyricsSong
 import github.realtvop.aonsoku.plugins.audio.QueueSong
 import github.realtvop.aonsoku.settings.SelectedCustomLyrics
@@ -56,13 +54,15 @@ fun rememberPlayerLyrics(song: QueueSong?): PlayerLyrics {
     val lyricsSettings = settings.lyrics
     val choice = current?.let { lyricsSettings.selected[it.key] }
 
-    var loaded by remember { mutableStateOf<Pair<LyricsSong, LyricsData>?>(null) }
+    var loaded by remember { mutableStateOf<Pair<LyricsSong, Lyrics?>?>(null) }
     LaunchedEffect(
         current,
         lyricsSettings.sourcePriority,
         lyricsSettings.customServerEnabled,
         lyricsSettings.customServerUrl,
         lyricsSettings.customServerPassword,
+        lyricsSettings.preferSynced,
+        lyricsSettings.showTranslation,
         settings.lrcLibEnabled,
         choice?.key,
         choice?.disabled,
@@ -71,18 +71,14 @@ fun rememberPlayerLyrics(song: QueueSong?): PlayerLyrics {
     ) {
         // Another song starts empty; the same song keeps its lyrics while they are read again.
         if (loaded?.first != current) loaded = null
-        if (current != null) loaded = current to graph.lyrics.load(current)
+        if (current != null) loaded = current to graph.lyrics.loadForDisplay(current)
     }
 
-    val data = loaded?.takeIf { it.first == current }?.second
-    val durationMs = current?.durationMs
-    val lyrics = remember(data, lyricsSettings.showTranslation, durationMs) {
-        data?.let { LyricsParser.resolve(it, lyricsSettings.showTranslation, durationMs) }
-    }
+    val data = loaded?.takeIf { it.first == current }
     return PlayerLyrics(
         song = current,
         loading = song != null && data == null,
-        lyrics = lyrics,
+        lyrics = data?.second,
         choice = choice,
     )
 }

@@ -169,6 +169,8 @@ export type Payload =
   | { type: "heartbeat" }
   | { type: "heartbeat_ack"; serverTime: number }
   | { type: "devices_changed"; devices: DeviceDto[] }
+  | { type: "withdraw_snapshot" }
+  | { type: "snapshot_withdrawn"; deviceId: DeviceId }
   | {
       type: "snapshot";
       sessionId: SessionId;
@@ -227,6 +229,23 @@ export type Payload =
       snapshot: PlaybackSnapshot;
     }
   | {
+      type: "handoff_status_request";
+      transactionId: string;
+      sourceSessionId?: SessionId;
+      sourceGeneration?: SessionGeneration;
+    }
+  | {
+      type: "handoff_relinquish_pending";
+      transactionId: string;
+      deadline: number;
+    }
+  | {
+      type: "handoff_relinquished";
+      transactionId: string;
+      newGeneration: SessionGeneration;
+      transferredToDevice: DeviceId;
+    }
+  | {
       type: "handoff_committed";
       transactionId: string;
       newGeneration: SessionGeneration;
@@ -237,7 +256,12 @@ export type Payload =
       transactionId: string;
       code: CoordinationErrorCode;
     }
-  | { type: "error"; code: CoordinationErrorCode; reason: string }
+  | {
+      type: "error";
+      code: CoordinationErrorCode;
+      reason: string;
+      requestId?: string;
+    }
   | { type: "capability_disabled"; feature: string }
   | {
       type: "session_superseded";

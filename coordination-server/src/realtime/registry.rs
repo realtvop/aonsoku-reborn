@@ -60,29 +60,46 @@ impl ConnectionRegistry {
         let device_id = conn.device_id;
         let connection_id = conn.connection_id;
         let account_id = conn.account_id;
-        self.by_device.write().insert(device_id, conn);
-        self.by_connection.write().insert(connection_id, device_id);
-        self.by_account
-            .write()
-            .entry(account_id)
-            .or_default()
-            .push(device_id);
+        let mut devices = self.by_device.write();
+        let mut connections = self.by_connection.write();
+        if let Some(previous) = devices.insert(device_id, conn) {
+            connections.remove(&previous.connection_id);
+        }
+        connections.insert(connection_id, device_id);
+        let mut accounts = self.by_account.write();
+        let list = accounts.entry(account_id).or_default();
+        if !list.contains(&device_id) {
+            list.push(device_id);
+        }
     }
 
     /// Unregister a connection by device id.
     pub fn unregister(&self, device_id: DeviceId) {
-        if let Some(conn) = self.by_device.write().remove(&device_id) {
+        self.remove_connection(device_id, None);
+    }
+
+    pub fn unregister_if_current(&self, device_id: DeviceId, connection_id: ConnectionId) -> bool {
+        self.remove_connection(device_id, Some(connection_id))
+    }
+
+    fn remove_connection(&self, device_id: DeviceId, expected: Option<ConnectionId>) -> bool {
+        let mut devices = self.by_device.write();
+        if expected
+            .is_some_and(|id| devices.get(&device_id).map(|conn| conn.connection_id) != Some(id))
+        {
+            return false;
+        }
+        if let Some(conn) = devices.remove(&device_id) {
             self.by_connection.write().remove(&conn.connection_id);
             if let Some(list) = self.by_account.write().get_mut(&conn.account_id) {
                 list.retain(|d| *d != device_id);
             }
         }
-        // Clear any active-control marker so a disconnecting controller does
-        // not keep another device locked out (design §10 exclusivity).
         self.controller_of.write().remove(&device_id);
         self.command_ack_routes.write().retain(|_, route| {
             route.source_device_id != device_id && route.target_device_id != device_id
         });
+        true
     }
 
     /// Send an envelope to a device if online.
@@ -192,6 +209,31 @@ pub enum SendError {
 mod tests {
     use super::*;
     use crate::protocol::{Payload, PROTOCOL_VERSION};
+
+    #[test]
+    fn old_socket_cannot_unregister_a_reconnected_device() {
+        let registry = ConnectionRegistry::new();
+        let device_id = Uuid::new_v4();
+        let account_id = Uuid::new_v4();
+        let previous = Uuid::new_v4();
+        let current = Uuid::new_v4();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        for connection_id in [previous, current] {
+            registry.register(DeviceConnection {
+                connection_id,
+                device_id,
+                account_id,
+                tx: tx.clone(),
+                last_seq: 0,
+            });
+        }
+        assert!(!registry.unregister_if_current(device_id, previous));
+        assert_eq!(registry.connection_id_for(device_id), Some(current));
+        assert_eq!(
+            registry.online_devices_for_account(account_id),
+            vec![device_id]
+        );
+    }
 
     fn make_env() -> Envelope {
         Envelope {

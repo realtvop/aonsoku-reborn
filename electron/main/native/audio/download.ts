@@ -1,3 +1,7 @@
+import {
+  AUDIO_VALIDATION_PREFIX_BYTES,
+  validateAudioResponse,
+} from "@aonsoku/core/offline-media";
 import { promises as fs } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -108,7 +112,7 @@ export class DesktopAudioDownloadManager {
         throw new Error(`HTTP ${response.status}`);
       }
 
-      const contentType = response.headers.get("content-type") ?? "audio/mpeg";
+      const declaredContentType = response.headers.get("content-type");
       const total = parseContentLength(response.headers.get("content-length"));
       tempDirectory = await fs.mkdtemp(
         path.join(tmpdir(), "aonsoku-audio-download-"),
@@ -140,6 +144,13 @@ export class DesktopAudioDownloadManager {
           total,
         });
       }
+
+      const prefix = await readAudioPrefix(tempFilePath);
+      const contentType = validateAudioResponse(declaredContentType, prefix);
+      if (!contentType) {
+        throw new Error("Expected an audio response.");
+      }
+      activeDownload.controller.signal.throwIfAborted();
 
       const file = await this.#audioFiles.storeAudioFileFromPath({
         songId: request.songId,
@@ -237,4 +248,15 @@ function parseContentLength(value: string | null): number {
 function downloadErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   return "Desktop audio download failed.";
+}
+
+async function readAudioPrefix(filePath: string): Promise<Uint8Array> {
+  const file = await fs.open(filePath, "r");
+  try {
+    const prefix = new Uint8Array(AUDIO_VALIDATION_PREFIX_BYTES);
+    const { bytesRead } = await file.read(prefix);
+    return prefix.subarray(0, bytesRead);
+  } finally {
+    await file.close();
+  }
 }

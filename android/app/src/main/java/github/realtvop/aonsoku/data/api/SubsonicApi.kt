@@ -15,6 +15,7 @@ import github.realtvop.aonsoku.data.model.ServerInfo
 import github.realtvop.aonsoku.data.model.Song
 import github.realtvop.aonsoku.plugins.bridge.ServerCredentials
 import github.realtvop.aonsoku.plugins.bridge.SubsonicAuthBuilder
+import github.realtvop.aonsoku.sdk.generated.SubsonicClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -67,12 +68,20 @@ class SubsonicApi(
     private val client: OkHttpClient,
     /** Invoked when a request fails at the transport level. */
     private val onUnreachable: () -> Unit = {},
+    private val core: (suspend () -> SubsonicClient)? = null,
 ) {
     private data class Payload(val body: JsonObject, val totalCount: Int)
 
     // region Server
 
     suspend fun ping(): ServerInfo {
+        if (core != null) {
+            val info = core.invoke().ping()
+            return ServerInfo(
+                status = "ok", version = info.protocolVersion, type = info.serverType,
+                serverVersion = info.serverVersion.orEmpty(), openSubsonic = info.openSubsonic,
+            )
+        }
         val payload = request("ping.view")
         return json.decodeFromJsonElement(ServerInfo.serializer(), payload.body)
     }

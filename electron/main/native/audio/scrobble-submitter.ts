@@ -1,7 +1,6 @@
+import { scrobbleQuery } from "@aonsoku/core/subsonic-shared";
+import { meetsScrobbleThreshold } from "@aonsoku/core/playback-shared";
 import type { DesktopScrobbleBuffer } from "./scrobble-buffer";
-
-const SCROBBLE_THRESHOLD_PERCENT = 0.5;
-const SCROBBLE_THRESHOLD_MAX_SECONDS = 240;
 
 export type DesktopScrobbleRequest = (options: {
   path: string;
@@ -35,11 +34,7 @@ export class DesktopScrobbleSubmitter {
     if (!this.#request) return;
     this.#request({
       path: "/scrobble.view",
-      query: {
-        id: songId,
-        submission: "false",
-        time: Math.trunc(this.#now()),
-      },
+      query: scrobbleQuery(songId, false, Math.trunc(this.#now())),
     }).catch(() => {});
   }
 
@@ -59,11 +54,13 @@ export class DesktopScrobbleSubmitter {
 
     for (const entry of this.#buffer.getEntries()) {
       if (generation !== this.#generation) return;
-      const threshold = Math.min(
-        entry.songDurationSeconds * SCROBBLE_THRESHOLD_PERCENT,
-        SCROBBLE_THRESHOLD_MAX_SECONDS,
-      );
-      if (threshold <= 0 || entry.playedDurationMs / 1000 < threshold) {
+      if (
+        !meetsScrobbleThreshold(
+          entry.playedDurationMs / 1_000,
+          entry.songDurationSeconds,
+          { allowUnknownDuration: false },
+        )
+      ) {
         this.#buffer.removeEntry(entry.entryId);
         continue;
       }
@@ -71,11 +68,7 @@ export class DesktopScrobbleSubmitter {
       try {
         await this.#request({
           path: "/scrobble.view",
-          query: {
-            id: entry.songId,
-            submission: "true",
-            time: Math.trunc(entry.timestamp),
-          },
+          query: scrobbleQuery(entry.songId, true, Math.trunc(entry.timestamp)),
         });
       } catch {
         // Preserve this entry and the remaining order. A later playback or
