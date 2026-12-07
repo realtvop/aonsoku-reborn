@@ -9,7 +9,7 @@ import UIKit
 /// the presentation host draws the bar, its glass and cover.
 struct PadPlayerBarSlot: View {
     let isActive: Bool
-    var bottomPadding: CGFloat = 4
+    var bottomPadding: CGFloat = 0
 
     @Environment(PlayerPresentationState.self) private var presentation
     @Environment(PadNavigationChromeState.self) private var padChrome

@@ -277,7 +277,9 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   on iOS 26+, `safeAreaLayoutGuide` earlier) so `PlayerAccessoryLayout` stays
   centered inside the unobscured content column. The bar targets 85% of the
   column when the sidebar is docked (660–900pt) and 64% when it is hidden
-  (600–900pt), with at least 16pt of clearance on each side. While a sidebar
+  (600–900pt), with at least 16pt of clearance on each side. With a home
+  indicator the bar rests on the bottom safe-area edge, so the indicator sits
+  as far from the bar as from the screen edge; without one it keeps 12pt. While a sidebar
   floats over the page (portrait), the bar keeps the full window's content
   width and is marked `isCovered`, dropping it below the window. On iOS 26+,
   closing restores the frame from the full window even before UIKit resets

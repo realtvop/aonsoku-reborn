@@ -36,8 +36,11 @@ nonisolated struct PadPlayerBarLayout: Equatable {
     static let skipButtonWidth: CGFloat = 44
     static let playButtonWidth: CGFloat = 52
 
+    /// With a home indicator the bar rests on the bottom safe-area edge: the
+    /// indicator is centered in that inset, so its gap to the bar matches its
+    /// gap to the screen edge. Without one the bar keeps a small margin.
     static func bottomPadding(hasBottomInset: Bool) -> CGFloat {
-        hasBottomInset ? 4 : 12
+        hasBottomInset ? 0 : 12
     }
 
     static func reservedHeight(hasBottomInset: Bool) -> CGFloat {
