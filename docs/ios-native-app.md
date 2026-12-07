@@ -145,7 +145,7 @@ Identity comparison preserves the URL scheme and username case.
 
 | Service | Responsibility |
 | --- | --- |
-| `AudioService` | Long-lived AVQueuePlayer playback with deterministic next-item preloading and gapless adoption, queue engine, shuffle/repeat, downloads, stream cache, scrobbling, playback persistence, recovery, sleep timer, Now Playing info and remote commands. |
+| `AudioService` | Native radio playback (long-lived AVQueuePlayer, recovery, sleep timer, remote commands), host of the core's AVPlayer executor (volume, ReplayGain, Now Playing and lock-screen artwork for core songs), downloads and the audio cache, CarPlay entry points, and the legacy-queue import source. Song queue, persistence and scrobbling belong to the core. |
 | `LibraryService` | GRDB library database, metadata sync and scheduling, typed library queries, lyrics cache, cover/avatar disk cache. |
 | `AuthenticationService` | Keychain credentials, login with token/password and primary/fallback probing, server info, authenticated Subsonic requests and URL building. |
 | `PreferencesService` | Key/value preferences in the library database, play history, change notifications. |
@@ -232,9 +232,9 @@ player reaches the Mac too:
 - **Windows**: Settings (⌘,, `Mac/Shell/MacSettingsView`) with every settings
   page, and Native Player Debug (`Mac/Debug/MacDebugView`).
 - **App delegate**: closing the window keeps the app and playback running, the
-  Dock reopens it and its menu has the transport; resigning active saves the
-  playback state (`AppLifecycleService.didResignActive`) without the iOS
-  background transition.
+  Dock reopens it and its menu has the transport; resigning active changes
+  nothing (a Mac app is never in the background, so there is no iOS background
+  transition).
 
 What differs from the iPad: the window buttons and Back in the toolbar; a
 permanently docked sidebar; library links that push instead of selecting a row;

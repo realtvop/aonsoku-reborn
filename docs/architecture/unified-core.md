@@ -106,9 +106,13 @@ Electron's `DesktopQueueEngine`
 delegates transitions to `@aonsoku/core/queue` in process and adapts effects to
 its existing delegate. Its desktop behavior preserves native event delivery,
 queue order, and renderer song snapshots in memory alongside their queue
-entries. Apple and Android song playback use the Queue and Playback RPCs. Android
+entries. Apple and Android song playback use the Queue and Playback RPCs; the
+native song queue, its persistence and native scrobbling are gone on Apple, so
+`AudioService` only plays radio and hosts the core's executor. Android
 projects the queue into the Compose player and imports a saved native queue
-and position on first core restore.
+and position on first core restore. Apple imports the queue the old native
+player left in `playbackState`/`queueState` (or that the desktop migration
+adopted) once, through `LegacyPlaybackState`, and clears it afterwards.
 
 ## Lyrics domain
 

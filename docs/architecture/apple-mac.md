@@ -255,11 +255,10 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   window registered, gives the Dock menu what plays with Play/Pause, Next,
   Previous and Like, and forwards activation to
   `AppLifecycleService.didBecomeActive` and `AppModel.didBecomeActive`.
-  Resigning goes to `AppLifecycleService.didResignActive`, never to
-  `didEnterBackground`: a Mac app keeps playing and drawing behind other apps,
-  and the background transition would stop the coordination heartbeat and the
-  published playback state. Termination saves the playback state before it
-  returns (`AudioService.applicationWillTerminate()`).
+  Resigning never goes to `didEnterBackground`: a Mac app keeps playing and
+  drawing behind other apps, and the background transition would stop the
+  coordination heartbeat and the published playback state. Termination shuts
+  the audio service down (`AudioService.applicationWillTerminate()`).
   The Mac's system integration (storage locations, the Electron desktop app's
   downloads, Now Playing and the media keys, the coordination platform name,
   sleep/wake and network changes, the playback position through reloads and
@@ -403,8 +402,8 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
     text need none. `AppModel.adoptDesktopApp` puts it all to use without asking
     the server: `SessionStore.adopt`, `SettingsMigration` over Electron's
     documents (settings, pinned items, play history, lyrics choices),
-    `AudioService.adoptPlaybackState` (restored paused, with `aonsoku-media://`
-    references), and the normal start of the account's stores; a failure signs
+    `AudioService.adoptPlaybackState` (stored for the core's one-time queue import,
+    restored paused, with `aonsoku-media://` references), and the normal start of the account's stores; a failure signs
     out again and removes the account data it had stored. The downloads import
     below follows in the background, and smart downloads wait for it. Adding
     something to the migration means adding it to one of those steps and to
@@ -474,26 +473,18 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
     of network interface killed. `AppModel` observes `SystemPowerEvent`s and,
     where `PlatformPower.reconnectsOnNetworkPathChange` is true, the path changes
     `NetworkMonitor` reports (an interface change while online; the first path
-    and an offline-to-online step are not changes). Will-sleep goes to
-    `AppLifecycleService.systemWillSleep()`, which has
-    `AudioService.applicationWillSleep()` write the playback state before it
-    returns and send pending scrobbles. Wake and path changes go to
-    `connectionMayHaveChanged()`: a stalled stream's recovery retries now instead
+    and an offline-to-online step are not changes). Wake and path changes go to
+    `connectionMayHaveChanged()`: a stalled radio stream's recovery retries now instead
     of after its backoff (an attempt under way is made again, neither using up an
-    attempt); pending scrobbles are retried; and `LibrarySyncStore` reruns a sync that
+    attempt); and `LibrarySyncStore` reruns a sync that
     failed or was interrupted, ignoring the five-minute throttle (offline,
     metered and signed-out states still hold it back). A healthy stream, a local
     file and playback that already gave up are left alone: only the user's play
-    restarts a stopped song, however late the network returns. Both calls are
+    restarts a stopped song, however late the network returns. The call is
     ignored outside the active and foreground phases. Tests inject the events; nothing sleeps the machine.
-  - *Position through reloads and quitting.* A reload replaces the player's item,
-    and a player reports the time of the item it holds (zero until the saved
-    position has been sought), so `AudioService.currentTime` keeps reporting where
-    recovery will seek to while a recovery reload waits; a user seek still moves
-    it at once, and the player is trusted again after the seek. `shutdown()`
-    (called by `applicationWillTerminate()` after its flush) saves once through
-    `PlaybackStatePersistence.finish()` before the player is taken apart, and
-    writes nothing more until `start()` installs a state provider again: an
-    asynchronous save that ran while the player held no item would replace the
-    position with zero. A deinit only flushes asynchronously, since it cannot wait
-    on the persistence queue.
+  - *Position through reloads.* A reload replaces the player's item, and a
+    player reports the time of the item it holds (zero until the saved position
+    has been sought), so `AudioService.currentTime` keeps reporting where
+    recovery will seek to while a recovery reload waits. `shutdown()` (called by
+    `applicationWillTerminate()`) takes the player apart; song position is saved
+    by the core, not by `AudioService`.

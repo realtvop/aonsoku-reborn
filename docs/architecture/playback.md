@@ -47,7 +47,7 @@ and a file libmpv has yet to open counts as a wait, so the last song's entry
 does not stay, its clock running, until `file-loaded`.
 Other devices see the same intent: a coordination snapshot reports
 `isPlaying` while its device waits for audio it means to play (on iOS
-`AudioService.makeQueueSnapshot` counts `.loading`), so a controlling device
+`PlayerStore` counts `.loading`), so a controlling device
 shows Pause and its toggle pauses. The snapshot's `isWaiting` says that such
 a wait is under way (republished when it begins and ends; the Rust server and
 the Worker carry it, and older clients leave it out, which counts as false).

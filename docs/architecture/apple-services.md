@@ -102,18 +102,28 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   current operation/progress afterward; it does not pre-gate an obsolete primary
   URL before fallback can select the active or alternate address. SessionStore
   retains both active-URL notifications and generation-checked server probes.
-  `AudioService` owns a long-lived `AVQueuePlayer`,
-  the queue, downloads, scrobbling, playback persistence, system media
-  controls, direct-stream background caching, and staged
-  `PlaybackRecoveryController` seek/reload fallback.
-  When iOS leaves AirPlay, `AudioService` reopens the current song on the
-  local route so the seekable range can include its beginning again. It
-  holds the media position during the reload, seeks when the item is ready,
-  and respects the latest seek and play/pause intent. The app's progress
-  and lyrics share a presentation clock sampled from `AVPlayer` and corrected
-  for the audio session's current AirPlay latency while playing. Seeks, route
-  changes and playback state changes refresh that clock immediately. Playback
-  persistence and handoff use the media timeline.
+  `AudioService` no longer has a song queue, queue persistence or scrobbling:
+  the core owns song playback (Queue/Playback RPCs, scrobble delivery, queue
+  restore). `AudioService` keeps the long-lived `AVQueuePlayer` for native
+  radio (staged `PlaybackRecoveryController` seek/reload fallback, sleep
+  timer, interruptions, route changes), the host of the core's AVPlayer
+  executor (`corePlayerBackend()`, `corePlayerItem(_:)`,
+  `legacyCorePlayerItem(_:)`/`rejectLegacyCoreFile(_:)`, Now Playing and
+  lock-screen artwork for core songs through `publishCoreNowPlaying`),
+  volume and ReplayGain, downloads and the audio cache, and the CarPlay entry
+  points (`carPlaySnapshot`, `performCarPlay`, `playCarPlayLibrary`, which
+  forward to `corePlayerStore`). There is no `usesCorePlayback` flag: the
+  production `AppServices` always builds the core bridge. `AudioService.load`
+  accepts radio sources only. System media commands reach the core through
+  `startReceivingCoreCommands` (`HostSystemMediaAdapter`); the native handler
+  `AudioService` registers serves radio (play, pause, toggle) and answers the
+  other commands as failed. The app's progress and lyrics share a
+  presentation clock sampled from `AVPlayer` and corrected for the audio
+  session's current AirPlay latency while playing.
+  `LegacyPlaybackState` only reads, adopts (`adoptPlaybackState`, used by the
+  Electron migration) and clears the queue the pre-core native player kept in
+  `playbackState`/`queueState`; `PlayerStore.startCoreObservation` imports it
+  into the core once and clears it.
   Library queue entries use account-scoped `LibraryMediaReference` identities
   encoded as `aonsoku-media://stream?id=...`, with optional transcoding/stream
   parameters. `QueueSong` normalizes old authenticated Subsonic stream URLs at
@@ -128,25 +138,17 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   with no further stall notifications still reaches reload. Pausing cancels
   pending and in-flight recovery through an attempt revision. The service keeps
   the intended resume position across a pause even while a replacement item
-  is unready. Resuming a stream with lost buffers, a failed item or a lost seek
-  position enters reload recovery immediately instead of waiting for a new
-  stall notification. A reload request (a failed item, or a cached copy that
-  has just completed) replaces level-1 seeks still waiting or under way
-  instead of waiting for them to run out. Reload keeps
-  the saved position and waits for the replacement item's `readyToPlay`
-  status before seeking with a completion handler. Failed items retry, and
-  never-ready items remain bounded by the recovery attempt's progress deadline;
-  late readiness cannot resume a canceled or expired attempt. Initial and
-  queue loads with a saved start time use the same readiness gate.
-  Queue loads publish that position from the first loading update until the
-  seek completes, including when playback resumes after launch.
+  is unready. Resuming a failed item enters reload recovery immediately
+  instead of waiting for a new stall notification. A reload request replaces
+  level-1 seeks still waiting or under way instead of waiting for them to run
+  out. Reload keeps the saved position and waits for the replacement item's
+  `readyToPlay` status before seeking with a completion handler. Failed items
+  retry, and never-ready items remain bounded by the recovery attempt's
+  progress deadline; late readiness cannot resume a canceled or expired
+  attempt. Loads with a start time use the same readiness gate.
   Native player controls and artwork reflect playback intent: automatic loads
   and recovery keep the pause action and expanded artwork, while the playback
-  clock stays stopped during buffering. Paused loads remain paused, and a pause
-  during a pending initial seek prevents its completion from starting playback.
-  Switching tracks in the active queue keeps the current playback intent,
-  including while paused or buffering. Starting playback from the library
-  still requests autoplay.
+  clock stays stopped during buffering. Paused loads remain paused.
   After 800ms of buffering while meant to play, the full player's progress
   track shows the moving stripes every player shares over the part still to
   play (`BufferingTrackStripes`, standing still under Reduce Motion and hidden
@@ -156,42 +158,14 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   in native Playback settings. Authentication stream URLs, queued/restored
   Subsonic URLs, recovery loads and downloads read the persisted setting for
   each new request; existing transfers are not restarted by a setting change.
-  Buffer-range mismatches normally recover at the current position instead
-  of seeking to zero.
-  Once queued playback has consumed both a positive server-reported duration
-  and the end of all loaded ranges (which must reach that reported duration),
-  a buffer mismatch, empty-buffer stall or failed ending finishes through the
-  normal queue/repeat/sleep path without seek/reload retries. Both count as
-  consumed within a second: durations are whole seconds, and a player that
-  ran out of data stops a little short of what it loaded. Buffered audio
-  beyond the reported duration continues playing; unknown durations, missing
-  ranges and mid-track stalls retain recovery. A pending recovery also checks
-  this tail condition before seeking or reloading, and finishing cancels it.
-  Cache resolution skips empty files and files rejected by playback. Failed,
-  truncated or repeatedly stalled local items fall back through source
-  resolution instead of reloading the same cache; one cache repair download
-  is allowed per song/load. Completed replacements clear the rejection.
-  Known positive library durations detect truncated local items with a
-  rounding/container tolerance; zero/unknown durations do not imply damage.
-  Downloads reject empty payloads and text/JSON/XML error responses before
-  publishing cache files. Arbitrary local files are not deleted by recovery.
-  Empty buffers and completed cache downloads do not
-  imply end of track. The empty-buffer queue fallback requires a position
-  within one second of a known duration. The player's clock, and with it the
-  periodic time observer, stands still while the player waits for data, so
-  `AudioService` runs these end checks on a timer of its own, once a second,
-  during such a wait. It resolves and enqueues
-  the next deterministic `NativeQueueEngine` song one item ahead, then adopts
-  that buffered `AVPlayerItem` without recreating the player. It adopts the
-  item only when the song resolves to the same URL again, so
-  `NativeSourceResolver` sorts a stream URL's query parameters. Repeat-one
-  transitions into, through, and back from the user queue are eligible for
-  preloading. Replaying the current item seeks back to its start. Shuffled
-  wraps, end-of-track sleep and unresolved sources skip preloading. Adding songs
-  to the queue while none is active, locally or through the remote
-  `add_to_queue_next`/`add_to_queue_last` commands, starts a queue from them and
-  loads the first song paused, so the coordination snapshot exists at once and
-  playback begins only on a later play. SwiftUI reads
+  The core's AVPlayer executor (`PlatformCoreAudioPlayer`) owns song
+  buffering, preloading of the next item, the end-of-stream tail rule
+  (`QueueEndOfStreamPolicy`) and stream recovery; it uses a usable cached or
+  downloaded file from `NativeSourceResolver` for a song when one exists and
+  asks `AudioService` to reject a cached file that fails to play. Cache
+  resolution skips empty files and files rejected by playback. Downloads reject
+  empty payloads and text/JSON/XML error responses before publishing cache
+  files. Arbitrary local files are not deleted by recovery. SwiftUI reads
   `@Perceptible` stores created by `AppModel` through Perception, which
   backports property-level observation to iOS 16. View bodies and escaping
   reader, row and presentation builders use `WithPerceptionTracking`; views
@@ -220,10 +194,9 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   preserves the URL scheme and user-name case. Restarting the same account resumes its
   preserved coordination registration after sign-out.
 - `AppLifecycleService` is the App/Scene lifecycle boundary shared by the iOS
-  host and `AppServices`. It starts/restores audio once, flushes playback state
-  on background/termination (and on `didResignActive`, which the Mac app sends
-  when another app comes to the front, without leaving the foreground),
-  and routes background URLSession
+  host and `AppServices`. It starts audio once, forwards the
+  background/foreground/termination transitions (a Mac app activation change
+  never counts as a background transition) and routes background URLSession
   relaunch callbacks to the audio download manager. WebSockets use a normal
   URLSession because iOS background sessions are reserved for transfer tasks;
   downloads use `github.realtvop.aonsoku.audio.downloads` and survive relaunch.
@@ -234,9 +207,9 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   Increasing the limit fills slots immediately; decreasing it lets running
   transfers finish before admitting more. Completion, failure and cancellation
   all advance the same queue, including explicit, smart and cache-repair downloads.
-  The Swift package owns `AonsokuKitTests`, which exercises queue and
-  shuffle behavior, staged playback recovery and persistence, source/cache and
-  download behavior, scrobbling, handoff and coordination contracts, auth and
+  The Swift package owns `AonsokuKitTests`, which exercises
+  shuffle start-index math, staged playback recovery, source/cache and
+  download behavior, handoff and coordination contracts, auth and
   HTTP behavior, preferences, event contracts, typed library queries/sync,
   lifecycle transitions, the `AppServices` graph, stores, and legacy payload
   compatibility. The tests use injectable AVPlayer, URLSession, time,

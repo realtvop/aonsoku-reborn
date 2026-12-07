@@ -238,8 +238,8 @@ and Apple (core + `AudioService`). Queue control: `web-controller` /
   database or construct repositories (`LibraryService` is the boundary).
 - The Mac app never writes `~/Library/Application Support/Aonsoku` (the
   Electron app's data) or `~/Documents`; `StorageLayout` is the only source of
-  paths. A Mac app is never "in the background": activation changes go to
-  `didResignActive`, never `didEnterBackground`.
+  paths. A Mac app is never "in the background": activation changes never go
+  to `didEnterBackground`.
 - Animate player page selection and artwork markers only through their own
   state (`PlayerPresentationState`), never a global transaction; there is a
   single persistent `PlayerArtwork`, so never add another current-track image.
