@@ -2530,7 +2530,10 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   `LyricsSettingsView` is the per-song page (lyrics off, offset, custom-server
   search and entries).
   `QueueView` shows the play history above the current song (out of sight
-  until scrolled to), then the manually queued songs and the context queue,
+  until scrolled to; a scroll that settles between them goes back within 44dp
+  of where it rested and otherwise on to the other place, as on iOS, with
+  leading space above a short history), then the manually queued songs and
+  the context queue,
   with drag-to-reorder inside a section (`ui/components/Reorder.kt`, which
   restricts a drag to the rows `canMove` allows) and a menu per row. Screen
   readers move a row with the "Move up"/"Move down" actions of
