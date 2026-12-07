@@ -1694,7 +1694,12 @@ extension PlayerStore {
             beginCoreSongPlayback()
             try await playback.previous()
         case .seek(let seconds): try await playback.seek(.init(positionSec: seconds))
-        case .setVolume(let volume): try await playback.setVolume(.init(volume: volume))
+        case .setVolume(let volume):
+            if PlatformAudio.controlsSystemVolume {
+                audio.setSystemVolume(max(0, min(1, volume))) { _ in }
+            } else {
+                try await playback.setVolume(.init(volume: volume))
+            }
         case .setShuffle(let enabled): _ = try await queue.setShuffle(.init(active: enabled))
         case .setRepeat(let mode): _ = try await queue.setLoopState(.init(loopState: .init(rawValue: mode.rawValue) ?? .off))
         case .toggleLike:
