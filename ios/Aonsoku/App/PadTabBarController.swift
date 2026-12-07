@@ -1354,12 +1354,12 @@ struct PadTabBarController: UIViewControllerRepresentable {
             content.imageProperties.maximumSize = size
             if playlist.isFavorites {
                 content.image = PlaylistArtwork.favoritesSidebarImage
-                content.imageProperties.cornerRadius = Layout.rowArtworkRadius
+                content.imageProperties.cornerRadius = Layout.artworkRadius(side: Layout.sidebarArtworkSize)
             } else if let id = playlist.coverArt {
                 let artwork = configuration.app.artwork
                 if let image = artwork.cachedImage(for: id, size: .small) {
                     content.image = image.withRenderingMode(.alwaysOriginal)
-                    content.imageProperties.cornerRadius = Layout.rowArtworkRadius
+                    content.imageProperties.cornerRadius = Layout.artworkRadius(side: Layout.sidebarArtworkSize)
                 } else {
                     loadPlaylistCover(id, artwork: artwork)
                 }

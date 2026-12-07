@@ -269,15 +269,14 @@ private struct SidebarPlaylistRow: View {
                     PlaylistArtwork(
                         playlistId: playlist.id,
                         coverArt: nil,
-                        size: .small,
-                        cornerRadius: Layout.rowArtworkRadius
+                        size: .small
                     )
                     .frame(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
                 } else {
                     // A nil cover draws the same placeholder tile as the other rows.
                     ArtworkImage(
                         id: playlist.coverArt, size: .small,
-                        cornerRadius: Layout.rowArtworkRadius, placeholder: "music.note.list"
+                        placeholder: "music.note.list"
                     )
                     .frame(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
                 }

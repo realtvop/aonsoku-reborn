@@ -226,10 +226,9 @@ struct PlaylistDetailView: View {
             PlaylistArtwork(
                 playlistId: playlistId,
                 coverArt: coverArt,
-                size: .large,
-                cornerRadius: Layout.artworkRadius
+                size: .large
             )
-            .detailZoomDestination(.playlist(playlistId), cornerRadius: Layout.artworkRadius)
+            .detailZoomDestination(.playlist(playlistId))
         } subtitle: {
             description(playlist)
         } actions: {

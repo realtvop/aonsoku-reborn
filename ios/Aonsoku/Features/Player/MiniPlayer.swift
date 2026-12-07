@@ -6,7 +6,6 @@ nonisolated struct MiniPlayerLayout {
     let compactProgress: CGFloat
 
     static let contentHeight: CGFloat = 36
-    static let artworkCornerRadius: CGFloat = 4.5
 
     var artworkSide: CGFloat { 30 - 6 * compactProgress }
     var leadingPadding: CGFloat { 20 - 6 * compactProgress }
@@ -156,7 +155,7 @@ private struct MiniPlayerPreviewContainer: View {
                 .padding(.vertical, 6)
                 .appInteractiveGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .overlay(alignment: .leading) {
-                    PlayerArtwork(cornerRadius: MiniPlayerLayout.artworkCornerRadius, size: .large)
+                    PlayerArtwork(size: .large)
                         .frame(width: layout.artworkSide, height: layout.artworkSide)
                         .padding(.leading, layout.leadingPadding)
                         .allowsHitTesting(false)

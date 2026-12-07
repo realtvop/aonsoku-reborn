@@ -429,7 +429,7 @@ private struct MacQueueSongRow: View {
     var body: some View {
         WithPerceptionTracking {
             HStack(spacing: 12) {
-                SongArtwork(song: song, cornerRadius: 5)
+                SongArtwork(song: song)
                     .frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {

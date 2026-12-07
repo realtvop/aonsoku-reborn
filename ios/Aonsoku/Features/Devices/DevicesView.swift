@@ -352,9 +352,9 @@ private struct DeviceArtwork: View {
         WithPerceptionTracking {
             Group {
                 if let song {
-                    SongArtwork(song: song, size: .small, cornerRadius: 6)
+                    SongArtwork(song: song, size: .small)
                 } else {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    ArtworkShape()
                         .fill(AppStyle.tertiaryFill)
                         .overlay {
                             WithPerceptionTracking {

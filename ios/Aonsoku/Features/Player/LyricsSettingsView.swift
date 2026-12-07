@@ -73,7 +73,7 @@ struct LyricsSettingsView: View {
 
     private func header(_ song: Song) -> some View {
         HStack(spacing: 12) {
-            SongArtwork(song: song, size: .small, cornerRadius: 6)
+            SongArtwork(song: song, size: .small)
                 .frame(width: 48, height: 48)
             Text(t("lyrics.customSelect.subtitle", ["title": song.title, "artist": song.artistLine]))
                 .font(.subheadline)

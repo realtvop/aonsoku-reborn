@@ -426,6 +426,6 @@ enum DetailZoom {
 }
 
 extension View {
-    func detailZoomSource(_ key: DetailZoomKey, cornerRadius: CGFloat) -> some View { self }
-    func detailZoomDestination(_ key: DetailZoomKey, cornerRadius: CGFloat) -> some View { self }
+    func detailZoomSource(_ key: DetailZoomKey) -> some View { self }
+    func detailZoomDestination(_ key: DetailZoomKey) -> some View { self }
 }

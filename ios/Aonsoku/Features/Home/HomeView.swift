@@ -270,7 +270,7 @@ private struct HomeSkeleton: View {
     }
 
     private func block() -> some View {
-        RoundedRectangle(cornerRadius: Layout.artworkRadius, style: .continuous)
+        ArtworkShape()
             .themeFill(.muted)
     }
 }
@@ -494,9 +494,9 @@ private struct FeaturedCard: View {
             let padding: CGFloat = sizeClass == .regular ? 22 : 14
             AppNavigationLink(route: .album(album)) {
                 HStack(spacing: padding) {
-                    ArtworkImage(id: album.coverArt, cornerRadius: 8,
+                    ArtworkImage(id: album.coverArt,
                                  artworkShadow: ArtworkShadow(opacity: 0.3, radius: 10, y: 4))
-                        .detailZoomSource(.album(album.id), cornerRadius: 8)
+                        .detailZoomSource(.album(album.id))
                         .frame(width: height - padding * 2, height: height - padding * 2)
                     VStack(alignment: .leading, spacing: 2) {
                         Spacer(minLength: 0)

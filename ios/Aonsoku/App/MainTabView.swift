@@ -191,8 +191,7 @@ private struct LegacyPadSidebar: View {
                             PlaylistArtwork(
                                 playlistId: playlist.id,
                                 coverArt: playlist.coverArt,
-                                size: .small,
-                                cornerRadius: Layout.rowArtworkRadius
+                                size: .small
                             )
                             .frame(width: Layout.sidebarArtworkSize, height: Layout.sidebarArtworkSize)
                         }

@@ -220,7 +220,7 @@ private struct NewPlaylistTile: View {
         WithPerceptionTracking {
             Button(action: action) {
                 VStack(alignment: .leading, spacing: 8) {
-                    RoundedRectangle(cornerRadius: Layout.artworkRadius, style: .continuous)
+                    ArtworkShape()
                         .themeFill(.border)
                         .aspectRatio(1, contentMode: .fit)
                         .overlay {
@@ -253,7 +253,7 @@ struct NewPlaylistRow: View {
             let artworkSize = AppMetrics.rowArtwork(mobileSize: 48)
             Button(action: action) {
                 HStack(spacing: 12) {
-                    RoundedRectangle(cornerRadius: Layout.rowArtworkRadius, style: .continuous)
+                    ArtworkShape()
                         .themeFill(.border)
                         .frame(width: artworkSize, height: artworkSize)
                         .overlay {
@@ -293,10 +293,9 @@ struct PlaylistRow: View {
                     PlaylistArtwork(
                         playlistId: playlist.id,
                         coverArt: playlist.coverArt,
-                        size: .small,
-                        cornerRadius: Layout.rowArtworkRadius
+                        size: .small
                     )
-                    .detailZoomSource(.playlist(playlist.id), cornerRadius: Layout.rowArtworkRadius)
+                    .detailZoomSource(.playlist(playlist.id))
                     .frame(width: artworkSize, height: artworkSize)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(playlist.displayName(t))

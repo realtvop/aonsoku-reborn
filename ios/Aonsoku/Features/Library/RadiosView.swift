@@ -145,7 +145,7 @@ private struct RadioRow: View {
             Button(action: action) {
                 HStack(spacing: 12) {
                     RadioBadge(name: station.name)
-                        .clipShape(.rect(cornerRadius: Layout.rowArtworkRadius, style: .continuous))
+                        .clipShape(ArtworkShape())
                         .frame(width: artworkSize, height: artworkSize)
                         .overlay {
                             WithPerceptionTracking {
@@ -193,7 +193,7 @@ struct RadioBadge: View {
     var body: some View {
         WithPerceptionTracking {
             let hue = GenreTile.hue(for: name)
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            ArtworkShape()
                 .fill(
                     LinearGradient(
                         colors: [

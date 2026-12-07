@@ -29,10 +29,14 @@ enum Layout {
 
     static let shelfSpacing: CGFloat = 12
     static let sectionSpacing: CGFloat = 28
-    /// Covers in tiles and grids, close to the web's small radius.
-    static let artworkRadius: CGFloat = 6
-    /// Covers in rows.
-    static let rowArtworkRadius: CGFloat = 5
+    /// The corner radius of a cover `side` points across, the one rule for
+    /// every cover: a thumbnail is as round as a 48-point row's (5 points),
+    /// so the mini player and the player bar no longer look rounder than the
+    /// rows; a large cover keeps at least the 6 points of a 160-point tile
+    /// and grows with it.
+    nonisolated static func artworkRadius(side: CGFloat) -> CGFloat {
+        min(side * 5 / 48, max(6, side * 6 / 160))
+    }
     static let sidebarArtworkSize: CGFloat = 24
 }
 
@@ -250,8 +254,8 @@ struct AlbumTile: View {
         WithPerceptionTracking {
             AppNavigationLink(route: .album(album)) {
                 VStack(alignment: .leading, spacing: 8) {
-                    ArtworkImage(id: album.coverArt, cornerRadius: Layout.artworkRadius)
-                        .detailZoomSource(.album(album.id), cornerRadius: Layout.artworkRadius)
+                    ArtworkImage(id: album.coverArt)
+                        .detailZoomSource(.album(album.id))
                         .appHoverPlayButton(label: t("options.play")) {
                             Task { await player.playAlbum(id: album.id) }
                         }
@@ -313,8 +317,8 @@ struct AlbumRow: View {
             let artworkSize = AppMetrics.rowArtwork()
             AppNavigationLink(route: .album(album)) {
                 HStack(spacing: 12) {
-                    ArtworkImage(id: album.coverArt, size: .small, cornerRadius: Layout.rowArtworkRadius)
-                        .detailZoomSource(.album(album.id), cornerRadius: Layout.rowArtworkRadius)
+                    ArtworkImage(id: album.coverArt, size: .small)
+                        .detailZoomSource(.album(album.id))
                         .frame(width: artworkSize, height: artworkSize)
                         .frame(width: rowsSelectable ? AppMetrics.selectableSongArtwork : artworkSize, alignment: .leading)
                     VStack(alignment: .leading, spacing: 2) {
@@ -368,10 +372,9 @@ struct PlaylistTile: View {
                 VStack(alignment: .leading, spacing: 8) {
                     PlaylistArtwork(
                         playlistId: playlist.id,
-                        coverArt: playlist.coverArt,
-                        cornerRadius: Layout.artworkRadius
+                        coverArt: playlist.coverArt
                     )
-                        .detailZoomSource(.playlist(playlist.id), cornerRadius: Layout.artworkRadius)
+                        .detailZoomSource(.playlist(playlist.id))
                         .appHoverPlayButton(
                             label: t("options.play"),
                             isEnabled: playlist.songCount > 0
@@ -943,17 +946,17 @@ struct SongRow: View {
         switch leading {
         case .artwork:
             let size = rowsSelectable ? AppMetrics.selectableSongArtwork : AppMetrics.rowArtwork()
-            SongArtwork(song: song, cornerRadius: Layout.rowArtworkRadius)
+            SongArtwork(song: song)
                 .frame(width: size, height: size)
                 .overlay {
                     WithPerceptionTracking {
                         if isCurrent {
-                            RoundedRectangle(cornerRadius: Layout.rowArtworkRadius, style: .continuous)
+                            ArtworkShape()
                                 .fill(.black.opacity(0.4))
                             NowPlayingIndicator(isPlaying: player.isPlaying, size: 18)
                                 .foregroundStyle(.white)
                         } else if showsHoverPlay {
-                            RoundedRectangle(cornerRadius: Layout.rowArtworkRadius, style: .continuous)
+                            ArtworkShape()
                                 .fill(.black.opacity(0.35))
                             hoverPlayButton
                                 .foregroundStyle(.white)
@@ -1052,7 +1055,8 @@ struct SongRowTag: Hashable {
 struct SongArtwork: View {
     let song: Song
     var size: ArtworkSize = .small
-    var cornerRadius: CGFloat = 6
+    /// Nil follows `Layout.artworkRadius(side:)`.
+    var cornerRadius: CGFloat?
 
     @Environment(SettingsStore.self) private var settings
 

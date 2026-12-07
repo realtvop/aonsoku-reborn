@@ -259,7 +259,7 @@ struct NowPlayingView: View {
     }
 
     private func largeArtwork(at location: PlayerArtworkLocation = .cover) -> some View {
-        PlayerArtworkSlot(location: location, cornerRadius: 14, shadowRadius: 26)
+        PlayerArtworkSlot(location: location, shadowRadius: 26)
             .scaleEffect(player.isPlaying || !player.hasMedia ? 1 : 0.8)
             .animation(.spring(duration: 0.45, bounce: 0), value: player.isPlaying)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -290,7 +290,7 @@ struct NowPlayingView: View {
         Button {
             selectPanel(nil)
         } label: {
-            PlayerArtworkSlot(location: .header, cornerRadius: 8, shadowRadius: 10)
+            PlayerArtworkSlot(location: .header, shadowRadius: 10)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
