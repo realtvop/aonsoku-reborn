@@ -209,7 +209,7 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   username). Sign-out resets observable account stores while retaining
   same-account offline data; activating a different account first clears
   server metadata, playback/history state, downloads, artwork, pins, and
-  lyrics selections plus the old coordination registration so the singleton
+  lyrics selections plus the legacy coordination tokens (`LegacyCoordinationRegistration`) so the singleton
   service graph cannot leak prior-account content. Sign-in never erases another
   account's library without the user confirming: `AppModel` holds a
   `pendingAccountSwitch` request (stored under
@@ -223,8 +223,7 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   host and `AppServices`. It starts/restores audio once, flushes playback state
   on background/termination (and on `didResignActive`, which the Mac app sends
   when another app comes to the front, without leaving the foreground),
-  validates coordination with a foreground ping and
-  capped fresh-ticket reconnect requests, and routes background URLSession
+  and routes background URLSession
   relaunch callbacks to the audio download manager. WebSockets use a normal
   URLSession because iOS background sessions are reserved for transfer tasks;
   downloads use `github.realtvop.aonsoku.audio.downloads` and survive relaunch.
@@ -292,7 +291,7 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   - `ApplicationLifecycleObserving` (`SystemApplicationLifecycle`): the
     `didEnterBackground`/`willEnterForeground` events come from `UIApplication`
     on iOS and from `NSApplication` resign/become-active on macOS.
-    `PlatformApplication.isInBackground`, which `CoordinationRealtime` reads,
+    `PlatformApplication.isInBackground`
     is always false on macOS, because a Mac app keeps running and playing while
     another app is frontmost.
   - `TailscaleRuntime` (`TailscaleRuntimes.platform`, `TailscaleSupport.isAvailable`):

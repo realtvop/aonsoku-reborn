@@ -55,15 +55,19 @@ local playback begins; fullscreen owns its own drawer while open.
   coordination implementation. Native Android uses
   `data/coordination/CoordinationManager` to drive the `:core`
   `CoordinationRuntime` directly.
-- Native iOS uses `AonsokuKit.CoordinationService` and `CoordinationStore`
-  directly. The service owns HTTP, WebSocket reconnects, snapshots, remote
-  commands, and handoff transactions against `AudioService`.
-- The native Mac app runs the same `AonsokuKit` service. It registers as
+- Native iOS uses `CoordinationStore` over the core's Coordination RPCs. The
+  core owns registration, HTTP, WebSocket reconnects, snapshots and the
+  handoff protocol; the store executes remote commands and handoff
+  transactions through the Playback RPCs and `PlayerStore`, and while it
+  controls another device it owns the system media session and sends the
+  lock-screen commands there. The former native runtime
+  (`CoordinationService` and its HTTP/WebSocket clients) is gone; only
+  `Coordination/LegacyCoordinationRegistration.swift` remains, to import an
+  old registration into the core once.
+- The native Mac app runs the same `AonsokuKit` store. It registers as
   platform `macos` (iOS keeps `capacitor-ios`, so existing registrations stay
   valid), a device apart from the Electron desktop app's `electron` on the same
-  Mac; tokens and `deviceId` are not shared with Electron. After sleep or a
-  network change it checks its socket and replaces a dead one (see "Mac and
-  Electron on one Mac" in apple-mac.md).
+  Mac; tokens and `deviceId` are not shared with Electron.
 - Electron native playback coordination is executed by
   `electron/main/native/coordination/playback.ts`: it publishes native queue
   snapshots, executes and acknowledges remote commands, prepares full queues

@@ -480,17 +480,12 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
     returns and send pending scrobbles. Wake and path changes go to
     `connectionMayHaveChanged()`: a stalled stream's recovery retries now instead
     of after its backoff (an attempt under way is made again, neither using up an
-    attempt); the coordination socket is replaced at once when it is missing or
-    still connecting, and one that only looks alive must answer a ping within
-    `connectionValidationTimeout` (5 s) or is dropped for a fresh ticket;
-    pending scrobbles are retried; and `LibrarySyncStore` reruns a sync that
+    attempt); pending scrobbles are retried; and `LibrarySyncStore` reruns a sync that
     failed or was interrupted, ignoring the five-minute throttle (offline,
     metered and signed-out states still hold it back). A healthy stream, a local
     file and playback that already gave up are left alone: only the user's play
     restarts a stopped song, however late the network returns. Both calls are
-    ignored outside the active and foreground phases. Tests inject the events and
-    check the socket against a real WebSocket server on the loopback interface
-    (`LocalWebSocketServer`); nothing sleeps the machine.
+    ignored outside the active and foreground phases. Tests inject the events; nothing sleeps the machine.
   - *Position through reloads and quitting.* A reload replaces the player's item,
     and a player reports the time of the item it holds (zero until the saved
     position has been sought), so `AudioService.currentTime` keeps reporting where

@@ -145,12 +145,11 @@ Identity comparison preserves the URL scheme and username case.
 
 | Service | Responsibility |
 | --- | --- |
-| `AudioService` | Long-lived AVQueuePlayer playback with deterministic next-item preloading and gapless adoption, queue engine, shuffle/repeat, downloads, stream cache, scrobbling, playback persistence, recovery, sleep timer, Now Playing info and remote commands, handoff preparation/rollback. |
+| `AudioService` | Long-lived AVQueuePlayer playback with deterministic next-item preloading and gapless adoption, queue engine, shuffle/repeat, downloads, stream cache, scrobbling, playback persistence, recovery, sleep timer, Now Playing info and remote commands. |
 | `LibraryService` | GRDB library database, metadata sync and scheduling, typed library queries, lyrics cache, cover/avatar disk cache. |
 | `AuthenticationService` | Keychain credentials, login with token/password and primary/fallback probing, server info, authenticated Subsonic requests and URL building. |
 | `PreferencesService` | Key/value preferences in the library database, play history, change notifications. |
-| `CoordinationService` | Coordination token/config storage, HTTP requests, realtime WebSocket transport, heartbeats, reconnect policy, native snapshot publication, remote command execution, and handoff transactions against `AudioService`. |
-| `AppLifecycleService` | App/scene lifecycle fan-out to audio, coordination, and background URL sessions. |
+| `AppLifecycleService` | App/scene lifecycle fan-out to audio and background URL sessions. |
 
 ## Platform abstractions
 
