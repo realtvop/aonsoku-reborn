@@ -247,10 +247,7 @@ final class StorageLayoutTests: XCTestCase {
 
     func testLegacyImporterIsNeverNeededWhereCapacitorNeverShipped() async throws {
         let database = try TemporaryDatabase()
-        let library = LibraryService(
-            dbManager: database.manager,
-            credentialsProvider: { nil }
-        )
+        let library = LibraryService(dbManager: database.manager)
         let preferences = PreferencesService(db: database.manager.dbPool)
         let readerCalls = LockedTestBox(0)
         let importer = LegacyWebDataImporter(

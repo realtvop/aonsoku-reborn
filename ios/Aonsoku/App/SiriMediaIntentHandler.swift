@@ -231,7 +231,7 @@ final class SiriMediaIntentHandler: NSObject,
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.services.audio.start()
-            _ = self.services.library.initialize(startAutomaticSync: false)
+            _ = self.services.library.initialize()
             work()
         }
     }

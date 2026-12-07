@@ -520,7 +520,7 @@ public final class AppModel {
         isActive = true
         desktopMigration.withdraw()
         smartDownloadsReady = false
-        services.library.initialize(startAutomaticSync: false)
+        services.library.initialize()
         if let account = session.account {
             restoreHome(for: account)
             if services.usesCore { player.scopeDisplay(to: Self.playbackDisplayAccountKey(for: account)) }

@@ -551,9 +551,6 @@ public final class PlaylistsStore {
             created.comment = comment
             created.isPublic = isPublic
         }
-        if repository.coreLibrary == nil {
-            try? await repository.library.refreshPlaylist(id: created.id)
-        }
         await reload()
         revision += 1
         return created
@@ -570,9 +567,6 @@ public final class PlaylistsStore {
             id: playlistId,
             changes: PlaylistChanges(name: name, comment: comment, isPublic: isPublic)
         )
-        if repository.coreLibrary == nil {
-            try await repository.library.refreshPlaylist(id: playlistId)
-        }
         await reload()
         revision += 1
     }
@@ -606,9 +600,6 @@ public final class PlaylistsStore {
             id: playlistId,
             changes: PlaylistChanges(songIdsToAdd: newIds)
         )
-        if repository.coreLibrary == nil {
-            try await repository.library.refreshPlaylist(id: playlistId)
-        }
         revision += 1
         return skipped
     }
@@ -622,9 +613,6 @@ public final class PlaylistsStore {
             id: playlistId,
             changes: PlaylistChanges(songIndexesToRemove: values)
         )
-        if repository.coreLibrary == nil {
-            try await repository.library.refreshPlaylist(id: playlistId)
-        }
         await reload()
         revision += 1
     }

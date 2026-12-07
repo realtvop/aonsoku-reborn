@@ -513,7 +513,6 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     static var openMainWindow: (() -> Void)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        SyncScheduler.register()
         if let app = Self.app, let router = Self.router {
             MacKeyRouting.install(player: app.player, router: router)
         }

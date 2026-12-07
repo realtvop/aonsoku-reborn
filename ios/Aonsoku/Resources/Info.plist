@@ -4,10 +4,6 @@
 <dict>
 	<key>AonsokuBuildHash</key>
 	<string>$(AONSOKU_BUILD_HASH)</string>
-	<key>BGTaskSchedulerPermittedIdentifiers</key>
-	<array>
-		<string>github.realtvop.aonsoku.sync.refresh</string>
-	</array>
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>
@@ -77,7 +73,6 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
-		<string>fetch</string>
 	</array>
 	<key>UIFileSharingEnabled</key>
 	<true/>

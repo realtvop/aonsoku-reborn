@@ -1239,3 +1239,9 @@ private extension StarTarget {
         .init(albumIds: albumIds, artistIds: artistIds, songIds: songIds)
     }
 }
+
+/// Navidrome lists every song for an empty quoted search; other servers take
+/// an empty one.
+private func buildAllSongsQuery(serverType: String) -> String {
+    serverType == "navidrome" ? "\"\"" : ""
+}

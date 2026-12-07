@@ -6,74 +6,25 @@ public final class LibraryService: @unchecked Sendable {
 
     private let dbManager: DatabaseManager
     var databasePath: String { dbManager.dbPool.path }
-    private let syncEngine: SyncEngine
-    private let syncScheduler: SyncScheduler
     private let imageCache: ImageCacheManager
     private let listenerQueue = DispatchQueue(
         label: "com.aonsoku.LibraryService.listeners"
     )
     private var listeners: [UUID: EventHandler] = [:]
-    private var initialized = false
 
-    init(
-        dbManager: DatabaseManager = .shared,
-        storage: StorageLayout = .current,
-        httpClient: any LibrarySyncHTTPClient = SubsonicHTTPClient(),
-        credentialsProvider: @escaping @Sendable () -> ServerCredentials? = {
-            KeychainManager.retrieve()
-        }
-    ) {
+    init(dbManager: DatabaseManager = .shared, storage: StorageLayout = .current) {
         self.dbManager = dbManager
-        let imageCache = ImageCacheManager(db: dbManager.dbPool, storage: storage)
-        self.imageCache = imageCache
-        syncEngine = SyncEngine(
-            db: dbManager.dbPool,
-            httpClient: httpClient,
-            credentialsProvider: credentialsProvider,
-            cachedCoverSize: { id in
-                imageCache.getCoverImageSize(coverArtId: id)?.coverSize
-            },
-            downloadCover: { id, size in
-                _ = try await imageCache.downloadCoverImage(
-                    coverArtId: id,
-                    size: size
-                )
-            }
-        )
-        syncScheduler = SyncScheduler(syncEngine: syncEngine)
-        syncEngine.onSyncStateChanged = { [weak self] raw in
-            guard let self else { return }
-            self.emit(.syncStateChanged(LibrarySyncState(
-                phase: raw["phase"] as? String ?? "idle",
-                tier: raw["tier"] as? String,
-                isSyncing: raw["isSyncing"] as? Bool ?? self.syncEngine.isSyncing,
-                processedItems: raw["processedItems"] as? Int ?? 0,
-                totalItems: raw["totalItems"] as? Int ?? 0,
-                message: raw["message"] as? String
-            )))
-        }
-        syncEngine.onDataChanged = { [weak self] tables in
-            self?.emit(.dataChanged(tables: tables))
-        }
+        imageCache = ImageCacheManager(db: dbManager.dbPool, storage: storage)
     }
 
+    /// Whether the native library holds a completed sync, so the core can
+    /// import it once.
     @discardableResult
-    public func initialize(startAutomaticSync: Bool = true) -> LibraryInitialization {
+    public func initialize() -> LibraryInitialization {
         let hasData = (try? SyncStateRepository(
             db: dbManager.dbPool
         ).getFullSyncTimestamp()) != nil
-        syncScheduler.setForegroundSchedulingEnabled(startAutomaticSync)
-        if !initialized {
-            initialized = true
-            if startAutomaticSync {
-                hasData ? syncEngine.syncIncremental() : syncEngine.syncAll()
-            }
-        }
         return LibraryInitialization(ready: true, needsMigration: !hasData)
-    }
-
-    var isAutomaticForegroundSyncEnabled: Bool {
-        syncScheduler.isForegroundSchedulingEnabled
     }
 
     @discardableResult
@@ -85,27 +36,6 @@ public final class LibraryService: @unchecked Sendable {
 
     public func unsubscribe(_ token: UUID) {
         listenerQueue.sync { listeners.removeValue(forKey: token) }
-    }
-
-    public func syncAll() { syncEngine.syncAll() }
-    public func syncIncremental() { syncEngine.syncIncremental() }
-    public func cancelSync() { syncEngine.cancel() }
-    public var isSyncing: Bool { syncEngine.isSyncing }
-
-    func syncAll(with options: LibrarySyncOptions) {
-        syncEngine.syncAll(
-            includeFullSongs: options.includeFullSongs,
-            mode: "full",
-            coverArt: options.coverArt
-        )
-    }
-
-    func syncIncremental(with options: LibrarySyncOptions) {
-        syncEngine.syncAll(
-            includeFullSongs: options.includeFullSongs,
-            mode: "incremental",
-            coverArt: options.coverArt
-        )
     }
 
     public func artists(
@@ -391,7 +321,6 @@ public final class LibraryService: @unchecked Sendable {
     /// Removes server-owned metadata and cached artwork before a different
     /// Subsonic account is allowed to use this process-wide service graph.
     func resetAccountData(clearCachedFiles: Bool = true) throws {
-        syncEngine.cancel()
         if clearCachedFiles { _ = try imageCache.clearCoverImages() }
         try dbManager.dbPool.write { db in
             _ = try ArtistRecord.deleteAll(db)
@@ -477,13 +406,6 @@ public final class LibraryService: @unchecked Sendable {
         if !albumIds.isEmpty { tables.append("albums") }
         if !artistIds.isEmpty { tables.append("artists") }
         if !tables.isEmpty { emit(.dataChanged(tables: tables)) }
-    }
-
-    /// Reloads one playlist and its entries from the server into the local
-    /// library, after it was created or edited in the app.
-    public func refreshPlaylist(id: String) async throws {
-        try await syncEngine.refreshPlaylist(id: id)
-        emit(.dataChanged(tables: ["playlists"]))
     }
 
     /// Removes a playlist and its entries from the local library.
