@@ -12,8 +12,7 @@
     "build:ci": "wrangler deploy --config wrangler.ci.jsonc --dry-run --outdir dist",
     "deploy:ci": "wrangler deploy --config wrangler.ci.jsonc --keep-vars",
     "deploy:guided": "node scripts/deploy.mjs",
-    "deploy:raw": "wrangler deploy",
-    "test:deploy": "node --test scripts/deploy.test.mjs"
+    "deploy:raw": "wrangler deploy"
   },
   "cloudflare": {
     "bindings": {
