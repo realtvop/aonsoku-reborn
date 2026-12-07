@@ -255,7 +255,6 @@ final class PadPlayerMoreUIButton: UIButton {
         return CGPoint(x: bounds.midX, y: barTop - Self.menuClearance)
     }
 
-    @available(iOS 17.4, *)
     override func menuAttachmentPoint(for configuration: UIContextMenuConfiguration) -> CGPoint {
         menuAnchor
     }
