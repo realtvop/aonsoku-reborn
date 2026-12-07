@@ -19,6 +19,8 @@ nonisolated struct WideNowPlayingLayout {
     let panelWidth: CGFloat
     let centeredPlaybackLeading: CGFloat
     let panelCenterX: CGFloat
+    /// Space between the window's sides and the split columns' outer edges.
+    let outerMargin: CGFloat
     private let splitPlaybackOffset: CGFloat
 
     init(width: CGFloat) {
@@ -30,6 +32,7 @@ nonisolated struct WideNowPlayingLayout {
         centeredPlaybackLeading = (width - playbackWidth) / 2
         panelCenterX = (width + playbackWidth + gap) / 2
         splitPlaybackOffset = -(panelWidth + gap) / 2
+        outerMargin = max(0, (width - playbackWidth - gap - panelWidth) / 2)
     }
 
     func playbackOffset(isSplit: Bool) -> CGFloat {

@@ -948,7 +948,9 @@ account observers and calls Playback.clear while the core account is still open.
   window's last active bounds and safe area when the overlay reports a
   conflicting aspect ratio during scene restoration. Window relayout is
   immediate. Opening or closing the side panel from the full-screen player's
-  controls animates the playback column. The grabber and bottom actions stay fixed.
+  controls animates the playback column. The grabber and bottom actions stay fixed; the
+  actions line up with the split columns' content (the playback title and
+  controls on the left, the queue rows on the right).
   Switching between Lyrics and Queue only animates the right panel. Wide
   lyrics scrolling keeps playback controls visible. The wide transport puts
   icon-only Shuffle and Repeat at the ends of the playback row. The wide
