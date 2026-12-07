@@ -340,9 +340,8 @@ pnpm --filter @aonsoku/core exec tsc --noEmit
 pnpm exec tsc --noEmit
 pnpm exec vitest run packages/core/src packages/rpc-codegen/src/codegen.test.ts
 (cd native/sdk-swift && swift test)
-(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|PlatformBoundaryTests')
-(cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
-  ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest --tests '*CoreBridgeTest*')
+(cd ios/AonsokuKit && swift test --filter PlatformBoundaryTests)
+(cd android && ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest)
 ```
 
 The macOS tests execute the real QuickJS bundle with mock Subsonic HTTP,
@@ -407,9 +406,8 @@ pnpm exec tsc -p tsconfig.node.json --noEmit
 pnpm run build
 pnpm exec vitest run electron/main/native/audio packages/core/src packages/rpc-codegen/src/codegen.test.ts
 (cd native/sdk-swift && swift test)
-(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|PlatformBoundaryTests')
-(cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
-  ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest --tests '*CoreBridgeTest*')
+(cd ios/AonsokuKit && swift test --filter PlatformBoundaryTests)
+(cd android && ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest)
 pnpm exec biome lint .
 test -f .git && git diff --check
 ```

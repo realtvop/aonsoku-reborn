@@ -368,8 +368,6 @@ with automatic foreground sync disabled.
 
 Synced lyrics use per-line position and scale springs, distance blur, a 35% viewport alignment and timed browsing suspension. Romanization appears above the original and translation below it. Each layer uses an unlimited wrapping UILabel measured at the same explicit width used for rendering. The original retains semibold weight while scale and opacity emphasize the active line. Hidden lyrics stop following playback; Reduce Motion disables blur and scaling. Tap/clock jumps use quick springs. This approximates Web AMLL; seek preview, weight animation and some timing details differ.
 
-Validate with `bash scripts/test-ios-lyrics-motion.sh` and `bash scripts/test-ios-lyrics-layout.sh`.
-
 ## Navigation and screens
 
 - **Tabs and search.** iPhone uses SwiftUI `TabView` with Home, Library and
@@ -680,7 +678,6 @@ into native storage; a failed read is retried on the next launch.
 ```bash
 # AonsokuKit unit tests (first available iPhone simulator, or IOS_SIMULATOR_ID)
 ./scripts/test-ios-native.sh
-bash scripts/test-ios-queue-scroll.sh # Queue/history geometry; no Simulator required
 
 # The same package on the macOS 15 host: no Simulator, no CTailscale
 (cd ios/AonsokuKit && swift test)

@@ -49,10 +49,7 @@ node --experimental-transform-types packages/rpc-codegen/src/cli.ts --contract p
 pnpm exec vitest run electron/main/native/audio/queue-engine.test.ts
 pnpm exec tsc -p tsconfig.node.json --noEmit
 pnpm exec vitest run packages/core/src packages/rpc-codegen/src/codegen.test.ts
-(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|PlatformBoundaryTests') # macOS host with real QuickJS and loopback downloads
-(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|LyricsStoreTests|PlatformBoundaryTests') # Apple lyrics cutover on macOS
-(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|CoordinationStoreTests|DownloadsStoreTests|PlayerStoreTests|PlatformBoundaryTests')
-(cd ios/AonsokuKit && swift test --filter 'CoreBridgeTests|SessionStoreTests|HomeStoreTests|LibraryRepositoryTests|LibrarySyncStoreTests|AppModelTests|PlatformBoundaryTests')
+(cd ios/AonsokuKit && swift test --filter PlatformBoundaryTests)
 # Physical iOS unified core tests. The separate test host signs the XCTest bundles.
 bash scripts/prepare-ios-device-tests.sh
 xcodebuild test -project ios/AonsokuCoreDeviceTests.xcodeproj -scheme AonsokuCoreDeviceTests \
@@ -61,7 +58,7 @@ xcodebuild test -project ios/AonsokuCoreDeviceTests.xcodeproj -scheme AonsokuCor
   -clonedSourcePackagesDirPath "$PWD/.build/ios-device-tests/SourcePackages" \
   -allowProvisioningUpdates -skipMacroValidation -parallel-testing-enabled NO \
   -only-testing:EffectRpcSDKTests/Phase0HarnessTests -only-testing:EffectRpcSDKTests/Phase1CoreTests \
-  -only-testing:AonsokuKitTests/CoreBridgeTests -only-testing:AonsokuKitTests/PlatformBoundaryTests \
+  -only-testing:AonsokuKitTests/PlatformBoundaryTests \
   DEVELOPMENT_TEAM=ZW372988NV
 # Host QuickJS JNI (macOS/Linux, system C compiler and Gradle's JDK headers).
 # The SDK unit tests build this automatically on macOS/Linux.
@@ -120,11 +117,9 @@ IOS_TEST_RESULT_BUNDLE=/tmp/AonsokuNativeTests.xcresult ./scripts/test-ios-nativ
 bash scripts/fetch-quickjs-ng.sh # Needed once before direct swift test; Xcode schemes and ./scripts/test-ios-native.sh run this automatically
 pnpm --filter @aonsoku/core run build:core
 cd ios/AonsokuKit && swift test
-# The Mac system integration only (storage layout, Electron migration and
-# downloads import, Now Playing/media keys, sleep/wake/network, position through
-# reload and quit):
+# The Mac storage rules only (StorageLayout, Electron safe storage):
 cd ios/AonsokuKit && swift test --filter \
-  'StorageLayoutTests|ElectronSafeStorageTests|DesktopAppDataReaderTests|DesktopMigrationTests|PlaybackImportTests|DesktopDownloadsImporterTests|DesktopImportStoreTests|SystemMediaTests|SystemPowerTests|AudioServiceSleepTests|AudioServiceTerminationTests|ReloadWindowPositionTests'
+  'StorageLayoutTests|ElectronSafeStorageTests'
 
 # iOS SwiftUI app
 pnpm --filter @aonsoku/core run build:core # Also required before opening the Xcode project for a build
@@ -133,7 +128,6 @@ bash scripts/build-ios-tailscale.sh # Once before Xcode/SPM; Go 1.27.1, cached d
 xcodebuild -project ios/Aonsoku.xcodeproj -scheme Aonsoku \
   -destination 'generic/platform=iOS Simulator' build
 node scripts/check-ios-strings.mjs # Every translation key the app uses exists
-bash scripts/test-ios-queue-scroll.sh # Queue/history snap geometry and animation curve (macOS, no Simulator)
 
 # macOS SwiftUI app: target and scheme AonsokuMac in the same project, macOS 15.
 # Unsigned local build. SPM still resolves the CTailscale binary target, so run

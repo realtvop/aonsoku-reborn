@@ -476,7 +476,7 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
 
 ## Native iOS AMLL lyrics
 
-SyncedLyricsView.swift and the pure Swift LyricsMotion.swift implement native AMLL-style line springs, following and browsing. LyricsText.swift measures and draws unlimited wrapping UILabel text at an explicit width; transforms must not feed back into line geometry. Keep original text semibold to preserve wrapping. Run `bash scripts/test-ios-lyrics-motion.sh` and, with an iPhone Simulator, `bash scripts/test-ios-lyrics-layout.sh`.
+SyncedLyricsView.swift and the pure Swift LyricsMotion.swift implement native AMLL-style line springs, following and browsing. LyricsText.swift measures and draws unlimited wrapping UILabel text at an explicit width; transforms must not feed back into line geometry. Keep original text semibold to preserve wrapping.
 
 On iOS, the Now Playing layout sets the synced lyrics' base font size: 31.2pt
 in the stacked layout and 40pt in the wide two-column layout, before Dynamic

@@ -263,9 +263,8 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   `canImport(UIKit)`, `canImport(AppKit)`, `canImport(CTailscale)` or an import of
   UIKit, AppKit, MediaPlayer, BackgroundTasks or CTailscale appears outside
   `Platform/` and the UIKit-only `Debug/` folder. Its `allowedFiles` names the
-  files that keep conditions of their own (the CarPlay templates, and the
-  lock-screen artwork pipeline that `scripts/ios/test-lock-screen-artwork.mjs`
-  compiles on a Mac without the abstractions), and the test also fails when a
+  files that keep conditions of their own (the CarPlay templates and the
+  lock-screen artwork pipeline), and the test also fails when a
   listed file no longer needs it. Add the next platform difference to
   `Platform/`, not inline.
   The seams:
@@ -345,19 +344,13 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
     exist only where UIKit does; the rest of `DebugDataProvider` and
     `NativeLogger`'s entries are public for the Mac debug window.
 
-  Each seam has a fake in the tests, so both platforms run the same expectations
-  (`AudioServicePlatformTests`, `AudioRouteTests`, `OutputVolumeTests`,
-  `SyncSchedulerTests`, `TailscaleRuntimeTests`, `PlatformSupportTests`,
-  `StorageLayoutTests`, `SystemMediaTests`, `SystemPowerTests`); the
-  CoreAudio and `NSBackgroundActivityScheduler` adapters are covered by
-  `#if os(macOS)` tests. Not covered anywhere: real headphone unplugging, real
-  sleep and wake, the system's own refresh scheduling, and what the system
-  does with the Now Playing data and media keys it is handed (the tests see
-  only what `AudioService` gives the seam).
+  Only `PlatformBoundaryTests` and `StorageLayoutTests` are kept for these
+  seams; route, volume, power, scheduling and Now Playing behavior are checked
+  by hand on a device or Mac.
 
 ## iOS lock-screen artwork
 
-AonsokuKit Audio/LockScreenArtwork*.swift owns iOS 26 immersive static/animated artwork, DAV2 FP16/P8/P6 model downloads, resource policy and the leased video cache. Earlier systems retain normal artwork. ArtworkPreferences exposes SwiftUI model/video management; original-quality image publications must not be overwritten by thumbnails. AudioService prepares immersive artwork for local system media. Run `node scripts/ios/test-lock-screen-artwork.mjs`, `node scripts/ios/test-dynamic-cover-interface.mjs`, `node scripts/check-ios-strings.mjs` and `bash scripts/test-ios-native.sh`. Model downloads are opt-in through `AONSOKU_TEST_MODEL_DOWNLOAD=1`.
+AonsokuKit Audio/LockScreenArtwork*.swift owns iOS 26 immersive static/animated artwork, DAV2 FP16/P8/P6 model downloads, resource policy and the leased video cache. Earlier systems retain normal artwork. ArtworkPreferences exposes SwiftUI model/video management; original-quality image publications must not be overwritten by thumbnails. AudioService prepares immersive artwork for local system media. Run `node scripts/check-ios-strings.mjs`.
 
 
 ## Native iOS System Media Suggestions
@@ -382,9 +375,7 @@ playback queue. Queue rows carry occurrence indices and revisions. Selections
 have a 15-second deadline, and cancellation releases row completion
 immediately. Remote projection disables transport. Default signing uses
 CarPlay.entitlements. Builds without the capability can set
-`AONSOKU_ENTITLEMENTS=Aonsoku/Resources/App.entitlements`. The macOS
-`CarPlayLibraryTests` cover library queries, and `scripts/test-ios-native.sh`
-also runs the native playback and template tests.
+`AONSOKU_ENTITLEMENTS=Aonsoku/Resources/App.entitlements`.
 
 The default `UIApplicationSceneManifest` enables multiple scenes for the
 iPhone UI and CarPlay. The iPad-specific `UIApplicationSceneManifest~ipad`

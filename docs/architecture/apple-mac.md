@@ -501,7 +501,4 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
     writes nothing more until `start()` installs a state provider again: an
     asynchronous save that ran while the player held no item would replace the
     position with zero. A deinit only flushes asynchronously, since it cannot wait
-    on the persistence queue. `AudioServiceTerminationTests`,
-    `ReloadWindowPositionTests` (in `StreamRecoveryTests`) and
-    `AudioServiceSleepTests` pin this; one of them uses a probe player that acts
-    the moment its items are removed.
+    on the persistence queue.

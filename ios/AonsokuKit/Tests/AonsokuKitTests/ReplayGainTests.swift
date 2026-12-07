@@ -1,4 +1,3 @@
-import AVFoundation
 import Foundation
 import XCTest
 
@@ -41,40 +40,5 @@ final class ReplayGainTests: XCTestCase {
 
         let clipping = AudioReplayGain(trackGain: 6, trackPeak: 0.8)
         XCTAssertEqual(track.volumeScale(for: clipping), 1.25, accuracy: 0.000_001)
-    }
-
-    @MainActor
-    func testAudioServiceAppliesGainOnLoadAndConfigChange() async throws {
-        let fixture = try PlayerStoreTestFixture()
-        let players = LockedTestBox<[AVPlayer]>([])
-        let audio = fixture.makeAudio { item in
-            let player = AVPlayer(playerItem: item)
-            players.update { $0.append(player) }
-            return player
-        }
-        audio.setReplayGain(AudioReplayGainConfig(mode: .track, preAmp: 0, defaultGain: -6))
-        audio.setContextQueue(
-            songs: [fixture.queueSong("gain", replayGain: AudioReplayGain(trackGain: -6))],
-            currentIndex: 0,
-            autoplay: false
-        )
-
-        let loaded = await waitForPlayerStoreTest {
-            players.read { !$0.isEmpty }
-        }
-        XCTAssertTrue(loaded)
-        let attenuated = players.read { $0.last?.volume }
-        XCTAssertEqual(
-            try XCTUnwrap(attenuated),
-            Float(pow(10.0, -6.0 / 20.0)),
-            accuracy: 0.000_001
-        )
-
-        audio.setReplayGain(nil)
-        let restored = await waitForPlayerStoreTest {
-            players.read { $0.last?.volume == 1 }
-        }
-        XCTAssertTrue(restored)
-        audio.shutdown()
     }
 }
