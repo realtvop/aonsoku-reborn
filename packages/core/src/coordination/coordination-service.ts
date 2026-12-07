@@ -16,7 +16,11 @@ import {
   SubscriptionRef,
 } from "effect";
 import { HostHttp, HostSecureStorage, HostWebSocket } from "../host/index.ts";
-import { normalizeServerUrl } from "../session/account.ts";
+import {
+  coordinationTicketUrl,
+  coordinationWebSocketUrl,
+  normalizeCoordinationUrl,
+} from "./shared.ts";
 import { SessionScope } from "../session/session-scope.ts";
 import { SUBSONIC_SALT, type SubsonicCredentials } from "../subsonic/auth.ts";
 import { hex } from "../subsonic/md5.ts";
@@ -987,10 +991,7 @@ function makeAccountCoordination(
     ) {
       return Effect.gen(function* () {
         const { ticket, deviceId } = yield* getTicket(config, key);
-        const url =
-          config.serverUrl.replace(/^http/, "ws") +
-          "/v1/realtime?ticket=" +
-          encodeURIComponent(ticket);
+        const url = coordinationTicketUrl(coordinationWebSocketUrl(config.serverUrl), ticket);
         const receive = ws.connect({ url, headers: {} }).pipe(
           Stream.mapError(() => failure("transport")),
           Stream.runForEach((event) =>
@@ -1172,10 +1173,9 @@ function makeAccountCoordination(
       connect: (input: CoordinationConnectInput) =>
         lifecycle.withPermit(
           Effect.gen(function* () {
-            const serverUrl = normalizeServerUrl(input.serverUrl);
-            const identityUrl = input.identityUrl === undefined ? undefined : normalizeServerUrl(input.identityUrl);
-            if (!serverUrl || /[?#]/.test(input.serverUrl) ||
-                (input.identityUrl !== undefined && (!identityUrl || /[?#]/.test(input.identityUrl))))
+            const serverUrl = normalizeCoordinationUrl(input.serverUrl);
+            const identityUrl = input.identityUrl === undefined ? undefined : normalizeCoordinationUrl(input.identityUrl);
+            if (!serverUrl || identityUrl === null)
               return yield* failure("invalid_identity");
             if (worker) yield* Fiber.interrupt(worker);
             yield* mutations.withPermit(

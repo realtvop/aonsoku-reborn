@@ -5,14 +5,17 @@
   "private": true,
   "exports": {
     "./coordination": "./src/coordination/index.ts",
+    "./coordination-shared": "./src/coordination/shared.ts",
     "./host": "./src/host/index.ts",
     "./library": "./src/library/index.ts",
+    "./lyrics-shared": "./src/lyrics/shared.ts",
     "./offline": "./src/offline/index.ts",
     "./playback": "./src/playback/index.ts",
     "./playback-shared": "./src/playback/shared.ts",
     "./queue": "./src/queue/index.ts",
     "./session": "./src/session/index.ts",
-    "./subsonic": "./src/subsonic/index.ts"
+    "./subsonic": "./src/subsonic/index.ts",
+    "./subsonic-shared": "./src/subsonic/shared.ts"
   },
   "scripts": {
     "build:core": "node ../core-protocol/scripts/build-bundle.mjs src/quickjs-entry.ts dist/aonsoku-core.bundle.js && node scripts/sync-native-bundle.mjs",

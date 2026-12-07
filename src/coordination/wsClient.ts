@@ -1,3 +1,4 @@
+import { coordinationTicketUrl } from "@aonsoku/core/coordination-shared";
 // Coordination WebSocket client (design §9).
 // Handles connection lifecycle, reconnection with exponential backoff,
 // heartbeat, snapshot publish/subscribe, and remote command routing.
@@ -281,7 +282,7 @@ export class CoordinationWsClient implements CoordinationClient {
       return;
     }
     const url = this.urlFn();
-    const wsUrl = `${url}?ticket=${encodeURIComponent(ticket)}`;
+    const wsUrl = coordinationTicketUrl(url, ticket);
     try {
       this.ws = new WebSocket(wsUrl);
     } catch {

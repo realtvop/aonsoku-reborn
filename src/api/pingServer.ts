@@ -1,7 +1,12 @@
+import {
+  isSubsonicAuthError,
+  readSubsonicError,
+  readSubsonicPayload,
+  readSubsonicResponse,
+} from "@aonsoku/core/subsonic-shared";
 import { getNativeBridgeAvailability } from "@/native/bridge/facade";
 import { AuthType } from "@/types/serverConfig";
-import { appName } from "@/utils/appName";
-import { authQueryParams } from "./auth";
+import { buildUrl } from "./urlBuilder";
 
 export type PingServerStatus =
   | "ok"
@@ -34,19 +39,16 @@ async function pingServerDetailed(
       : { status: result.error ?? "server_error" };
   }
 
-  const query = {
-    ...authQueryParams(user, password, authType),
-    v: protocolVersion || "1.16.0",
-    c: appName,
-    f: "json",
-  };
-
-  const queries = new URLSearchParams(query).toString();
+  const endpoint = buildUrl("ping.view", {
+    url,
+    username: user,
+    password,
+    authType,
+    protocolVersion,
+  });
 
   try {
-    const response = await fetch(`${url}/rest/ping.view?${queries}`, {
-      method: "GET",
-    });
+    const response = await fetch(endpoint, { method: "GET" });
 
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
@@ -56,45 +58,37 @@ async function pingServerDetailed(
       return { status: "server_error" };
     }
 
-    const data = await response.json();
-    const subsonicResponse = data["subsonic-response"] as
-      | {
-          status?: string;
-          version?: string;
-          error?: {
-            code?: number;
-          };
-        }
-      | undefined;
+    const subsonicResponse = readSubsonicResponse(
+      await readSubsonicPayload(response),
+    );
 
     if (!subsonicResponse) {
       return { status: "server_error" };
     }
 
-    const errorCode = subsonicResponse.error?.code;
+    const errorCode = readSubsonicError(subsonicResponse).code;
+    const version =
+      typeof subsonicResponse.version === "string"
+        ? subsonicResponse.version
+        : undefined;
 
     if (
       subsonicResponse.status === "failed" &&
       errorCode === 30 &&
-      !protocolVersion
+      !protocolVersion &&
+      version
     ) {
-      return pingServerDetailed(
-        url,
-        user,
-        password,
-        authType,
-        subsonicResponse.version,
-      );
+      return pingServerDetailed(url, user, password, authType, version);
     }
 
     if (subsonicResponse.status === "ok") {
       return {
         status: "ok",
-        protocolVersion: protocolVersion || subsonicResponse.version,
+        protocolVersion: protocolVersion || version,
       };
     }
 
-    if (errorCode === 40 || errorCode === 41) {
+    if (isSubsonicAuthError(errorCode)) {
       return { status: "auth_failed" };
     }
 

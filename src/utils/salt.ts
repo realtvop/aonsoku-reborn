@@ -1,7 +1,11 @@
-import { MD5 } from "crypto-js";
+import {
+  legacyPasswordHex,
+  signingSecret,
+  SUBSONIC_SALT,
+} from "@aonsoku/core/subsonic-shared";
 import { AuthType } from "@/types/serverConfig";
 
-export const saltWord = "40n50kuPl4y3r";
+export const saltWord = SUBSONIC_SALT;
 
 const configSource =
   typeof window !== "undefined"
@@ -46,18 +50,15 @@ export function genPassword() {
 }
 
 export function genPasswordToken(password: string) {
-  return MD5(`${password}${saltWord}`).toString();
+  return signingSecret(password, "token");
 }
 
 export function genEncodedPassword(password: string) {
-  return `enc:${toHex(password)}`;
+  return signingSecret(password, "password", "legacy");
 }
 
 export function toHex(s: string) {
-  return s
-    .split("")
-    .map((c) => c.charCodeAt(0).toString(16).padStart(2, "0"))
-    .join("");
+  return legacyPasswordHex(s);
 }
 
 export function fromHex(hex: string) {

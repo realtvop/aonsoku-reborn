@@ -1,3 +1,4 @@
+import { audioFileExtension, normalizeAudioMimeType } from "./media.ts";
 import {
   Clock,
   Context,
@@ -51,24 +52,6 @@ const isPinned = (priority: DownloadPriority) =>
   priority === "playing" || priority === "explicit";
 const cancelled = new OfflineError({ kind: "cancelled" });
 const insufficientSpace = new OfflineError({ kind: "insufficientSpace" });
-
-const audioTypes = new Map([
-  ["mp3", "audio/mpeg"],
-  ["flac", "audio/flac"],
-  ["aac", "audio/aac"],
-  ["m4a", "audio/mp4"],
-  ["ogg", "audio/ogg"],
-  ["opus", "audio/opus"],
-  ["wav", "audio/wav"],
-  ["webm", "audio/webm"],
-]);
-
-function fileExtension(mimeType: string) {
-  for (const [extension, type] of audioTypes) {
-    if (type === mimeType.toLowerCase()) return extension;
-  }
-  return "audio";
-}
 
 function validSongId(songId: string) {
   return songId.trim().length > 0 && !songId.includes("\0");
@@ -285,7 +268,7 @@ function makeAccountOffline(
       return Effect.gen(function* () {
         const pinned = isPinned(entry.priority);
         const directory = pinned ? paths.downloadsDir : paths.cacheDir;
-        const localPath = joinPath(directory, `${baseName}.${fileExtension(mimeType)}`);
+        const localPath = joinPath(directory, `${baseName}.${audioFileExtension(mimeType)}`);
         const victims = pinned ? [] : yield* quotaVictims(policy.maxCacheBytes, BigInt(sizeBytes));
         const lastAccessedAtMs = String(yield* Clock.currentTimeMillis);
         const file = { songId: entry.songId, localPath, sizeBytes, mimeType,
@@ -328,8 +311,8 @@ function makeAccountOffline(
           Effect.mapError(({ kind }) =>
             kind === "cancelled" ? cancelled : new OfflineError({ kind: "network" })),
         );
-        const mimeType = reportedMime?.split(";", 1)[0]?.trim().toLowerCase();
-        if (!mimeType || !/^(?:audio\/[a-z0-9.+-]+|application\/ogg)$/.test(mimeType))
+        const mimeType = normalizeAudioMimeType(reportedMime);
+        if (!mimeType)
           return yield* new OfflineError({ kind: "network" });
         const { exists, isDirectory, sizeBytes } = yield* storage(fs.stat({ path: staging }));
         if (!exists || isDirectory || !isByteCount(sizeBytes) || sizeBytes === "0")

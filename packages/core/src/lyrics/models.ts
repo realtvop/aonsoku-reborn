@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { getCustomLyricsSongKey } from "./shared.ts";
 
 export const LyricLine = Schema.Struct({
   startMs: Schema.Int,
@@ -65,7 +66,7 @@ export const LyricsSongQuery = Schema.Struct({
 export type LyricsSongQuery = typeof LyricsSongQuery.Type;
 
 export function songKey(song: LyricsSongQuery): string {
-  return [song.path, song.artist, song.title, song.album].join("\u001f");
+  return getCustomLyricsSongKey(song);
 }
 
 export const LyricsChoice = Schema.Struct({

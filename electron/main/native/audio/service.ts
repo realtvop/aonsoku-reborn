@@ -245,8 +245,8 @@ export class NativeAudioService implements AonsokuAudioApi {
       source: options.source,
       metadata: options.metadata,
     };
-    this.#duration = options.metadata?.duration ?? 0;
-    this.#currentTime = options.startTime ?? 0;
+    this.#duration = sanitizePlaybackSeconds(options.metadata?.duration ?? 0);
+    this.#currentTime = sanitizePlaybackSeconds(options.startTime ?? 0);
     nativeLogger.debug(
       `load source=${options.source.kind} autoplay=${options.autoplay ?? false}`,
       "audio-service",
@@ -999,8 +999,8 @@ export class NativeAudioService implements AonsokuAudioApi {
         });
         break;
       case "progress":
-        this.#currentTime = event.currentTime;
-        this.#duration = event.duration;
+        this.#currentTime = sanitizePlaybackSeconds(event.currentTime);
+        this.#duration = sanitizePlaybackSeconds(event.duration);
         this.#scrobbleBuffer.updateCurrentDuration(event.duration);
         this.#playbackStatePersistence.updateProgress(event.currentTime);
         this.#emit("progress", {
@@ -1011,7 +1011,7 @@ export class NativeAudioService implements AonsokuAudioApi {
         });
         break;
       case "durationChanged":
-        this.#duration = event.duration;
+        this.#duration = sanitizePlaybackSeconds(event.duration);
         this.#scrobbleBuffer.updateCurrentDuration(event.duration);
         this.#emit("durationChanged", {
           requestId: this.#requestId,

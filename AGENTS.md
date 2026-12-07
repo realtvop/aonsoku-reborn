@@ -189,6 +189,19 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
 
 ## Architecture
 
+### Electron and Web Core Reuse (P4.5)
+
+Electron main and the Web renderer import pure TypeScript directly from
+`@aonsoku/core`. The browser-safe `lyrics-shared`, `subsonic-shared`,
+`coordination-shared`, `queue`, and `playback-shared` entry points cover
+lyrics parsing and selection, Subsonic signing and response envelopes,
+coordination wire helpers, and playback and queue operations. Browser audio
+keeps its source queue, repeat window and numeric loop values. Electron
+retains its queue adapter, protected stores and libmpv packaging. Its existing
+audio cache validates response MIME and a bounded byte prefix through
+`@aonsoku/core/offline` before publishing downloads. Storage and network
+execution stay in the platform adapters.
+
 ### Unified Core Protocol
 
 `packages/core-protocol` provides the Effect RPC transport for the unified

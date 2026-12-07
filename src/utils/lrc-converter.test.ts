@@ -66,6 +66,16 @@ describe("convertLrcToAMLL", () => {
     expect(result[1].words[0].word).toBe("Second line");
   });
 
+  it("projects enhanced LRC word times with the file offset", () => {
+    const [line] = convertLrcToAMLL(
+      "[offset:250]\n[00:01.00]Hello <00:02.00>world<00:03.00>\n[00:03.00]Next",
+    );
+    expect(line.words).toMatchObject([
+      { word: "Hello ", startTime: 1250, endTime: 2250 },
+      { word: "world", startTime: 2250, endTime: 3250 },
+    ]);
+  });
+
   it("sets endTime from next line", () => {
     const lrc = "[00:00.00]First\n[00:10.00]Second";
     const result = convertLrcToAMLL(lrc);

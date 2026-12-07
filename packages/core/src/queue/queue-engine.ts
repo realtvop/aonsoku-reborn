@@ -13,9 +13,23 @@ import type {
   QueueTier,
   UserQueuePosition,
 } from "./models.ts";
-import { ShuffleEngine } from "./shuffle-engine.ts";
-
-export const PREVIOUS_SEEK_THRESHOLD_SECONDS = 3;
+import {
+  clampQueueIndex,
+  currentQueueSong,
+  insertUserQueueSongs,
+  isValidIndex,
+  moveQueueSong,
+  PREVIOUS_SEEK_THRESHOLD_SECONDS,
+  restorePreviousUserSong,
+  takeUserQueueSongs,
+} from "./operations.ts";
+import {
+  getMaxShuffleHistory,
+  getMaxShuffleStartHistory,
+  pushToHistory,
+  reshuffleUpcoming,
+  shuffleWithGapAvoidance,
+} from "./shuffle-engine.ts";
 
 export interface SetContextQueueOptions {
   readonly songs: readonly QueueSong[];
@@ -55,11 +69,11 @@ const EMPTY_STATE: QueueFullState = {
 
 export class QueueEngine {
   #state = EMPTY_STATE;
-  readonly #shuffle: ShuffleEngine;
+  readonly #random: () => number;
   readonly #desktop: boolean;
 
   constructor(random?: () => number, behavior: "core" | "desktop" = "core") {
-    this.#shuffle = new ShuffleEngine(random);
+    this.#random = random ?? Math.random;
     this.#desktop = behavior === "desktop";
   }
 
@@ -114,14 +128,13 @@ export class QueueEngine {
     }
 
     const { userQueue, isInUserQueue } = this.#state;
-    const index =
-      position === "last" ? userQueue.length : Number(isInUserQueue);
     this.#update({
-      userQueue: [
-        ...userQueue.slice(0, index),
-        ...songs,
-        ...userQueue.slice(index),
-      ],
+      userQueue: insertUserQueueSongs(
+        userQueue,
+        songs,
+        position,
+        isInUserQueue,
+      ),
     });
     return this.#result(null, [contentsChanged("queue-edit")]);
   }
@@ -162,7 +175,7 @@ export class QueueEngine {
     if (isInUserQueue && (fromIndex === 0 || toIndex === 0)) {
       return this.#result();
     }
-    const reordered = moveSong(userQueue, fromIndex, toIndex);
+    const reordered = moveQueueSong(userQueue, fromIndex, toIndex);
     if (!reordered) return this.#result();
     this.#update({ userQueue: reordered });
     return this.#result(null, [contentsChanged("queue-edit")]);
@@ -170,7 +183,7 @@ export class QueueEngine {
 
   reorderContextQueue(fromIndex: number, toIndex: number): QueueMutationResult {
     const { contextQueue } = this.#state;
-    const songs = moveSong(contextQueue.songs, fromIndex, toIndex);
+    const songs = moveQueueSong(contextQueue.songs, fromIndex, toIndex);
     if (!songs) return this.#result();
 
     // Follow the exact occurrence, even when multiple entries share a song ID.
@@ -245,10 +258,11 @@ export class QueueEngine {
     for (const song of skipped) {
       shuffleHistory = this.#recordPlayed(song, shuffleHistory);
     }
+    const queue = takeUserQueueSongs(userQueue, playedUserQueueHistory, index);
     this.#update({
-      userQueue: userQueue.slice(index),
+      userQueue: queue.songs,
       isInUserQueue: true,
-      playedUserQueueHistory: [...playedUserQueueHistory, ...skipped],
+      playedUserQueueHistory: queue.history,
       shuffleHistory,
     });
     return this.#advanceResult("skip", undefined, startTime, "queue-edit");
@@ -261,7 +275,12 @@ export class QueueEngine {
   previous(currentTime = 0): QueueMutationResult {
     const { contextQueue, playedUserQueueHistory, isInUserQueue, userQueue } =
       this.#state;
-    const restored = playedUserQueueHistory.at(-1);
+    const restored = restorePreviousUserSong(
+      userQueue,
+      playedUserQueueHistory,
+      contextQueue.currentIndex,
+      isInUserQueue,
+    );
     if (
       currentTime > PREVIOUS_SEEK_THRESHOLD_SECONDS ||
       (!restored &&
@@ -274,16 +293,10 @@ export class QueueEngine {
 
     if (restored) {
       this.#update({
-        playedUserQueueHistory: playedUserQueueHistory.slice(0, -1),
-        userQueue: [restored, ...userQueue],
+        playedUserQueueHistory: restored.history,
+        userQueue: restored.songs,
         isInUserQueue: true,
-        contextQueue: {
-          ...contextQueue,
-          currentIndex: Math.max(
-            0,
-            contextQueue.currentIndex - Number(!isInUserQueue),
-          ),
-        },
+        contextQueue: { ...contextQueue, currentIndex: restored.contextIndex },
       });
     } else if (isInUserQueue) {
       this.#update({ isInUserQueue: false });
@@ -332,9 +345,10 @@ export class QueueEngine {
             ? contextQueue.songs
             : [
                 ...contextQueue.songs.slice(0, upcomingIndex),
-                ...this.#shuffle.shuffleWithGapAvoidance(
+                ...shuffleWithGapAvoidance(
                   contextQueue.songs.slice(upcomingIndex),
                   shuffleHistory,
+                  this.#random,
                 ),
               ],
       },
@@ -344,9 +358,10 @@ export class QueueEngine {
           ? userQueue
           : [
               ...userQueue.slice(0, headLength),
-              ...this.#shuffle.shuffleWithGapAvoidance(
+              ...shuffleWithGapAvoidance(
                 pendingUserSongs,
                 shuffleHistory,
+                this.#random,
               ),
             ],
       originalUserSongs: rememberUserOrder
@@ -373,10 +388,13 @@ export class QueueEngine {
 
   canNextManual(): boolean {
     const { contextQueue, isInUserQueue, userQueue, loopState } = this.#state;
-    return userQueue.length > Number(isInUserQueue) ||
+    return (
+      userQueue.length > Number(isInUserQueue) ||
       contextQueue.currentIndex + 1 < contextQueue.songs.length ||
       (loopState === "all" && contextQueue.songs.length > 0) ||
-      (isInUserQueue && contextQueue.songs[contextQueue.currentIndex] !== undefined);
+      (isInUserQueue &&
+        contextQueue.songs[contextQueue.currentIndex] !== undefined)
+    );
   }
 
   /** Preload a forward transition. Repeat-one seeks and shuffled wraps are skipped. */
@@ -482,11 +500,12 @@ export class QueueEngine {
     }
 
     if (head) {
+      const queue = takeUserQueueSongs(userQueue, playedUserQueueHistory, 1);
       this.#update({
         contextQueue: nextContext,
-        userQueue: remaining,
-        isInUserQueue: remaining.length > 0,
-        playedUserQueueHistory: [...playedUserQueueHistory, head],
+        userQueue: queue.songs,
+        isInUserQueue: queue.songs.length > 0,
+        playedUserQueueHistory: queue.history,
         shuffleHistory,
       });
       const exhausted =
@@ -533,16 +552,13 @@ export class QueueEngine {
     if (!isShuffleActive || !first || upcoming.length === 0) {
       return { ...contextQueue, currentIndex: 0 };
     }
-    const reshuffled = this.#shuffle.shuffleWithGapAvoidance(
+    const lastId = contextQueue.songs[contextQueue.currentIndex]?.id;
+    const reshuffled = reshuffleUpcoming(
       upcoming,
       shuffleHistory,
+      lastId,
+      this.#random,
     );
-    const lastId = contextQueue.songs[contextQueue.currentIndex]?.id;
-    const lastIndex = reshuffled.findIndex((song) => song.id === lastId);
-    if (lastIndex !== -1) {
-      const [last] = reshuffled.splice(lastIndex, 1);
-      reshuffled.push(last);
-    }
     return { ...contextQueue, currentIndex: 0, songs: [first, ...reshuffled] };
   }
 
@@ -597,10 +613,10 @@ export class QueueEngine {
     history = this.#state.shuffleHistory,
   ): readonly string[] {
     return song
-      ? this.#shuffle.pushShuffleHistory(
+      ? pushToHistory(
           history,
           song.id,
-          this.#state.contextQueue.songs.length,
+          getMaxShuffleHistory(this.#state.contextQueue.songs.length),
         )
       : history;
   }
@@ -608,10 +624,10 @@ export class QueueEngine {
   #recordShuffleStart(): readonly string[] {
     const { shuffleStartHistory, contextQueue } = this.#state;
     return this.currentSong
-      ? this.#shuffle.pushShuffleStartHistory(
+      ? pushToHistory(
           shuffleStartHistory,
           this.currentSong.id,
-          contextQueue.songs.length,
+          getMaxShuffleStartHistory(contextQueue.songs.length),
         )
       : shuffleStartHistory;
   }
@@ -622,8 +638,7 @@ export class QueueEngine {
   }
 
   #normalizeIndex(index: number, length: number): number {
-    if (this.#desktop)
-      return length === 0 ? 0 : Math.max(0, Math.min(index, length - 1));
+    if (this.#desktop) return length === 0 ? 0 : clampQueueIndex(index, length);
     return normalizeIndex(index, length);
   }
 
@@ -681,10 +696,10 @@ export class QueueEngine {
 }
 
 export function currentSongOf(state: HandoffQueueState): QueueSong | null {
-  return (
-    (state.isInUserQueue ? state.userQueue[0] : undefined) ??
-    state.contextQueue.songs[state.contextQueue.currentIndex] ??
-    null
+  return currentQueueSong(
+    state.contextQueue,
+    state.userQueue,
+    state.isInUserQueue,
   );
 }
 
@@ -695,27 +710,6 @@ function contentsChanged(reason: QueueContentsReason): QueueEvent {
 function normalizeIndex(index: number, length: number): number {
   if (!Number.isFinite(index)) return 0;
   return Math.max(0, Math.min(Math.trunc(index), length - 1));
-}
-
-function isValidIndex(index: number, length: number): boolean {
-  return Number.isInteger(index) && index >= 0 && index < length;
-}
-
-function moveSong(
-  songs: readonly QueueSong[],
-  fromIndex: number,
-  toIndex: number,
-): QueueSong[] | null {
-  if (
-    fromIndex === toIndex ||
-    !isValidIndex(fromIndex, songs.length) ||
-    !isValidIndex(toIndex, songs.length)
-  )
-    return null;
-  const reordered = [...songs];
-  const [song] = reordered.splice(fromIndex, 1);
-  reordered.splice(toIndex, 0, song);
-  return reordered;
 }
 
 function shareableSource(

@@ -1,3 +1,4 @@
+import { coordinationWebSocketUrl, normalizeCoordinationUrl } from "@aonsoku/core/coordination-shared";
 // Coordination manager — the top-level orchestration layer (design §5.2).
 // Owns the HTTP client, the coordination client (TS WebSocket on web,
 // native transport on Electron/iOS/Android — §5.2 multi-stack consistency), history
@@ -307,8 +308,9 @@ export class CoordinationManager {
   private async openWebSocket(): Promise<void> {
     if (!this.httpClient || !this.deviceId) return;
     const generation = this.sessionGeneration;
-    const wsUrl =
-      this.config!.serverUrl.replace(/^http/, "ws") + "/v1/realtime";
+    const serverUrl = this.config && normalizeCoordinationUrl(this.config.serverUrl);
+    if (!serverUrl) throw new Error("coordination: invalid server URL");
+    const wsUrl = coordinationWebSocketUrl(serverUrl);
     const cb: ConnectionCallbacks = {
       onStateChange: (s) => this.callbacks.onConnectionStateChange(s),
       onWelcome: (deviceId) => {

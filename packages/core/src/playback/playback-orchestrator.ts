@@ -1,3 +1,4 @@
+import { encodeSnapshotSource } from "../coordination/shared.ts";
 import {
   Clock, Context, Effect, Fiber, Layer, Queue, Scope,
   Semaphore, Stream, SubscriptionRef,
@@ -847,7 +848,7 @@ const makePlayback = Effect.gen(function* () {
             sampledAt: (yield* Clock.currentTimeMillis) / 1000,
             contextQueue: context.songs.map(({ id }) => id),
             contextIndex: context.songs.length ? context.currentIndex : null,
-            sourceId: context.sourceId ? `${context.sourceId._tag}:${context.sourceId.id}` : null,
+            sourceId: encodeSnapshotSource(context.sourceId && { type: context.sourceId._tag, id: context.sourceId.id }),
             sourceName: context.sourceName,
             userQueue: queueState.userQueue.map(({ id }) => id),
             inUserQueue: queueState.isInUserQueue,

@@ -1,3 +1,4 @@
+import { scrobbleQuery } from "./shared.ts";
 import { Context, Effect, Layer } from "effect";
 import { HostHttp } from "../host/index.ts";
 import { authParams, type SubsonicCredentials } from "./auth.ts";
@@ -375,7 +376,7 @@ function makeSubsonicService(routing: SessionRouting) {
         Effect.asVoid(
           send(
             "scrobble",
-            queryParams({ id: songId, submission, time: timeMs }),
+            queryParams(scrobbleQuery(songId, submission, timeMs)),
             false,
           ),
         ),

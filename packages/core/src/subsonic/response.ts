@@ -1,6 +1,12 @@
 import { Effect } from "effect";
 import type { HostHttpResponse } from "../host/index.ts";
-import { DEFAULT_PROTOCOL_VERSION, protocolVersion } from "./auth.ts";
+import {
+  DEFAULT_PROTOCOL_VERSION,
+  isSubsonicAuthError,
+  parseSubsonicResponse,
+  protocolVersion,
+  readSubsonicError,
+} from "./shared.ts";
 import {
   type SubsonicAlbum,
   type SubsonicArtist,
@@ -82,15 +88,9 @@ export function decodeResponse(response: HostHttpResponse) {
       );
     }
 
-    let envelope: JsonObject;
-    try {
-      envelope = object(object(JSON.parse(response.body))["subsonic-response"]);
-    } catch {
-      envelope = {};
-    }
-
-    const code = integer(object(envelope.error).code) ?? 0;
-    if (envelope.status === "failed" && (code === 40 || code === 41)) {
+    const envelope = parseSubsonicResponse(response.body) ?? {};
+    const code = readSubsonicError(envelope).code ?? 0;
+    if (envelope.status === "failed" && isSubsonicAuthError(code)) {
       return Effect.fail(
         new SubsonicError({
           kind: "authentication",

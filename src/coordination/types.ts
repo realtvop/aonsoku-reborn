@@ -1,17 +1,14 @@
+import type { WireRemoteCommand as RemoteCommand } from "@aonsoku/core/coordination-shared";
+
 // Coordination protocol types — shared between client and server.
 // Mirrors the Rust protocol schema in coordination-server/src/protocol.rs.
 // Versioned: all messages carry an explicit protocol version (design §9.1).
 
-export const COORDINATION_PROTOCOL_VERSION = 1;
-
-// Capability flags (design §9.1).
-export const CoordinationCapability = {
-  NONE: 0,
-  HISTORY: 1 << 0,
-  OBSERVE: 1 << 1,
-  CONTROL: 1 << 2,
-  HANDOFF: 1 << 3,
-} as const;
+export {
+  COORDINATION_PROTOCOL_VERSION,
+  CoordinationCapability,
+  type WireRemoteCommand as RemoteCommand,
+} from "@aonsoku/core/coordination-shared";
 
 export type CoordinationCapabilities = number;
 
@@ -58,36 +55,6 @@ export interface PlaybackSnapshot {
   nowPlayingSent: boolean;
   scrobbleSent: boolean;
 }
-
-// Remote control commands (design §10).
-// Field names use snake_case to match the Rust server protocol
-// (RemoteCommand enum uses #[serde(rename_all = "snake_case")] without
-// rename_all_fields, so all struct fields are snake_case on the wire).
-export type RemoteCommand =
-  | { type: "play" }
-  | { type: "pause" }
-  | { type: "toggle_play_pause" }
-  | { type: "previous" }
-  | { type: "next" }
-  | { type: "seek"; seconds: number }
-  | { type: "set_volume"; volume: number }
-  | { type: "set_shuffle"; enabled: boolean }
-  | { type: "set_repeat"; mode: string }
-  | { type: "toggle_like" }
-  | { type: "play_song"; song_id: string }
-  | { type: "play_album"; album_id: string; index?: number; shuffle?: boolean }
-  | {
-      type: "play_playlist";
-      playlist_id: string;
-      index?: number;
-      shuffle?: boolean;
-    }
-  | { type: "add_to_queue_next"; song_ids: string[] }
-  | { type: "add_to_queue_last"; song_ids: string[] }
-  | { type: "remove_from_queue"; song_ids: string[] }
-  | { type: "reorder_queue"; from: number; to: number }
-  | { type: "clear_queue" }
-  | { type: "play_at_index"; song_ids: string[]; index: number };
 
 // Handoff phases (design §11.1, §12.2).
 export type HandoffPhase =

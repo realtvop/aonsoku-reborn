@@ -1,18 +1,25 @@
 import { Clock, Context, Effect, Layer, Schema } from "effect";
 import { HostHttp, type HostHttpResponse, HostLyricsStorage } from "./host.ts";
 import {
-  type CustomLyricsCandidate,
   type LyricsChoice,
   type LyricsData,
   LyricsError,
   type LyricsSettingsInput,
   type LyricsSongQuery,
   type LyricsSourceKind,
-  type LyricsText,
   type StructuredLyricsTrack,
   songKey,
 } from "./models.ts";
-import { LyricsParser } from "./parser.ts";
+import {
+  getCustomLyricsCandidateKey,
+  LyricsParser,
+  lyricsText,
+  nonemptyLyricsText,
+  normalizeLyricsCandidates,
+  resolveLyricsSourceOrder,
+  selectLyricsCandidate,
+} from "./shared.ts";
+import { readSubsonicResponse, stripTrailingSlashes } from "../subsonic/shared.ts";
 
 export const MAX_CHOICES = 50;
 const negativeTtlMs = 300_000;
@@ -52,12 +59,6 @@ function list(value: unknown): readonly unknown[] {
   return Array.isArray(value) ? value : record(value) ? [value] : [];
 }
 
-function nonempty(value: unknown): string | null {
-  return typeof value === "string"
-    ? value.trim().replace(/\r\n?/g, "\n") || null
-    : null;
-}
-
 function integer(value: unknown): number | null {
   return typeof value === "number" && Number.isSafeInteger(value)
     ? value
@@ -91,11 +92,6 @@ function readStructured(value: unknown): StructuredLyricsTrack[] {
       },
     ];
   });
-}
-
-function lyricsText(value: unknown, romaji?: unknown): LyricsText | null {
-  const text = nonempty(value);
-  return text === null ? null : { value: text, romaji: nonempty(romaji) };
 }
 
 function formatDuration(song: LyricsSongQuery): string | undefined {
@@ -140,33 +136,7 @@ function requestUrl(
 }
 
 function subsonicServerKey(baseUrl: string): string {
-  return baseUrl.trim().split(/[?#]/, 1)[0].replace(/\/+$/, "");
-}
-
-function candidateKey(index: number, artist: string, title: string): string {
-  return `${index}:${artist}:${title}`;
-}
-
-function readCandidates(value: unknown): CustomLyricsCandidate[] {
-  return list(value).flatMap((item, index) => {
-    const candidate = record(item);
-    const text = lyricsText(candidate?.lyrics, candidate?.romaji);
-    if (!text) return [];
-    const artist = nonempty(candidate?.artist) ?? "";
-    const title = nonempty(candidate?.title) ?? "";
-    const id = integer(candidate?.id);
-    return [
-      {
-        id:
-          (id !== null ? String(id) : nonempty(candidate?.id)) ??
-          candidateKey(index, artist, title),
-        title,
-        artist,
-        lyrics: text.value,
-        romaji: text.romaji,
-      },
-    ];
-  });
+  return stripTrailingSlashes(baseUrl.trim().split(/[?#]/, 1)[0]);
 }
 
 function parseJson(body: string) {
@@ -179,9 +149,7 @@ function parseJson(body: string) {
 function subsonicResponse(response: HostHttpResponse | null) {
   return Effect.gen(function* () {
     if (!response) return undefined;
-    const data = record(
-      record(yield* parseJson(response.body))?.["subsonic-response"],
-    );
+    const data = readSubsonicResponse(yield* parseJson(response.body));
     if (!data)
       return yield* new LyricsError({
         message: "Invalid Subsonic lyrics response",
@@ -273,19 +241,19 @@ function makeLyricsService() {
           .toLowerCase();
         const mediaType = contentType?.split(";", 1)[0].trim();
         if (mediaType?.endsWith("/json") || mediaType?.endsWith("+json")) {
-          return readCandidates(yield* parseJson(response.body));
+          return normalizeLyricsCandidates(yield* parseJson(response.body));
         }
         if (!contentType) {
           const json = yield* parseJson(response.body).pipe(
             Effect.orElseSucceed(() => null),
           );
-          if (Array.isArray(json) || record(json)) return readCandidates(json);
+          if (Array.isArray(json) || record(json)) return normalizeLyricsCandidates(json);
         }
-        const text = nonempty(response.body);
+        const text = nonemptyLyricsText(response.body);
         return text
           ? [
               {
-                id: candidateKey(0, artist, title),
+                id: getCustomLyricsCandidateKey({ artist, title }, 0),
                 artist,
                 title,
                 lyrics: text,
@@ -339,9 +307,9 @@ function makeLyricsService() {
         case "custom":
           return fetchCustom(settings, artist, song.title, song).pipe(
             Effect.map((candidates) => {
-              const candidate = selectedKey
-                ? candidates.find(({ id }) => id === selectedKey)
-                : candidates[0];
+              const candidate = selectLyricsCandidate(
+                candidates, selectedKey, ({ id }) => id, false,
+              );
               return lyricsText(candidate?.lyrics, candidate?.romaji);
             }),
           );
@@ -432,8 +400,12 @@ function makeLyricsService() {
         );
         if (structured.length) return response({ structured, text: null });
 
-        for (const source of new Set(settings.sourcePriority)) {
-          if (source === "lrclib" && !settings.lrcLibEnabled) continue;
+        const sources = resolveLyricsSourceOrder(
+          settings.sourcePriority,
+          ["subsonic", "lrclib", "custom"],
+          (source) => source !== "lrclib" || settings.lrcLibEnabled,
+        );
+        for (const source of sources) {
           const selectedKey = source === "custom" ? choice?.customKey : null;
           if (selectedKey && choice?.customBody) {
             const loaded = response({

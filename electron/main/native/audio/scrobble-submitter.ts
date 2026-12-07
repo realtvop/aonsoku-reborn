@@ -1,3 +1,4 @@
+import { scrobbleQuery } from "@aonsoku/core/subsonic-shared";
 import { meetsScrobbleThreshold } from "@aonsoku/core/playback-shared";
 import type { DesktopScrobbleBuffer } from "./scrobble-buffer";
 
@@ -33,11 +34,7 @@ export class DesktopScrobbleSubmitter {
     if (!this.#request) return;
     this.#request({
       path: "/scrobble.view",
-      query: {
-        id: songId,
-        submission: "false",
-        time: Math.trunc(this.#now()),
-      },
+      query: scrobbleQuery(songId, false, Math.trunc(this.#now())),
     }).catch(() => {});
   }
 
@@ -57,11 +54,13 @@ export class DesktopScrobbleSubmitter {
 
     for (const entry of this.#buffer.getEntries()) {
       if (generation !== this.#generation) return;
-      if (!meetsScrobbleThreshold(
-        entry.playedDurationMs / 1_000,
-        entry.songDurationSeconds,
-        { allowUnknownDuration: false },
-      )) {
+      if (
+        !meetsScrobbleThreshold(
+          entry.playedDurationMs / 1_000,
+          entry.songDurationSeconds,
+          { allowUnknownDuration: false },
+        )
+      ) {
         this.#buffer.removeEntry(entry.entryId);
         continue;
       }
@@ -69,11 +68,7 @@ export class DesktopScrobbleSubmitter {
       try {
         await this.#request({
           path: "/scrobble.view",
-          query: {
-            id: entry.songId,
-            submission: "true",
-            time: Math.trunc(entry.timestamp),
-          },
+          query: scrobbleQuery(entry.songId, true, Math.trunc(entry.timestamp)),
         });
       } catch {
         // Preserve this entry and the remaining order. A later playback or

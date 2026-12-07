@@ -238,7 +238,7 @@ These ports build directly on the platform seams already isolated in [ios/Aonsok
 |---|---|---|---|
 | 1 | **`HostHttp`** | `request(req)` (status/headers/body), `downloadToFile(req, destPath)` (progress stream + completion path, resumable background transfers) | **iOS/macOS:** `NetworkService` (including `CTailscale` SOCKS readiness/routing & background `URLSession`); **Android:** OkHttp; **Electron:** `undici`; **Web:** `fetch` |
 | 2 | **`HostWebSocket`** | `connect(url, headers)` -> bidirectional message stream + connection state stream (cancel = close) | **iOS/macOS:** `URLSessionWebSocketTask` (with Tailscale proxy); **Android:** OkHttp WS; **Electron:** `ws`; **Web:** `WebSocket` |
-| 3 | **`HostSql`** | `execute(sql, params)`, `query(sql, params)`, `withTransaction(ops)` backing `@effect/sql` | **iOS/macOS:** GRDB / `sqlite3`; **Android:** `SQLiteDatabase` / Room DB; **Electron:** `better-sqlite3`; **Web:** OPFS SQLite (or Dexie transition adapter) |
+| 3 | **`HostSql`** | `execute(sql, params)`, `query(sql, params)`, `withTransaction(ops)` backing `@effect/sql` | **iOS/macOS:** GRDB / `sqlite3`; **Android:** `SQLiteDatabase` / Room DB; **Electron/Web:** P4.5 uses existing persistence adapters |
 | 4 | **`HostSecureStorage`** | `get(key)`, `set(key, value)`, `delete(key)` | **iOS/macOS:** Keychain; **Android:** Keystore / EncryptedSharedPreferences; **Electron:** `safeStorage`; **Web:** scoped browser storage |
 | 5 | **`HostFileSystem`** | `storagePaths()`, `stat`, `exists`, `delete`, `atomicMove`, `freeBytes`, `copyFile` (APFS clone on macOS) | Uses existing `StorageLayout` per platform (preserving iOS legacy paths and strict macOS-vs-Electron data isolation) |
 | 6 | **`HostAudioPlayer`** | `load(uriOrUrl, headers, startTime, autoplay)`, `preloadNext(...)`, `play`, `pause`, `seek`, `stop`, `setGain(linearGain)`, `events()` (state, clock anchors, buffering, errors) | **iOS/macOS:** `AVQueuePlayer` + `StreamingResourceLoader` (Tailscale Range logic stays encapsulated inside native loader); **Android:** Media3 `ExoPlayer` + Foreground Service; **Electron:** `libmpv` N-API; **Web:** HTMLAudio / WebAudio |
@@ -405,6 +405,18 @@ shutdown finalizers. Android JVM tests exercise the generated dispatcher with
 injected backends, focus recovery, response validation, cancel-and-drain, and
 reverse RPCs during shutdown. Device audio, OS media controls, and Android
 JNI execution still require device verification.
+
+### Phase 4, P4.5 — Electron and Web TypeScript Consolidation
+
+Electron and Web use the browser-safe `@aonsoku/core/lyrics-shared`,
+`subsonic-shared`, `coordination-shared`, `queue`, and `playback-shared`
+exports in process. These exports own LRC and word cue parsing, provider
+candidate selection and source order, Subsonic request signing and response
+envelopes, coordination URL and wire helpers, queue operations, and playback
+math. The renderer keeps its IndexedDB cache and queue projection. Electron
+uses the offline MIME and media prefix helpers before publishing downloads and
+keeps its existing cache names, credentials, queue, scrobble, and coordination
+formats. Forge continues to package the libmpv addon.
 
 ---
 

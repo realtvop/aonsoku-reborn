@@ -11,7 +11,13 @@ import type { QueueSong } from "./models.ts";
 import { QueueEngine } from "./queue-engine.ts";
 import { QueueService } from "./queue-service.ts";
 import { QueueRpcHandlers, QueueRpcs } from "./rpcs.ts";
-import { ShuffleEngine } from "./shuffle-engine.ts";
+import {
+  getMaxShuffleHistory,
+  getMaxShuffleStartHistory,
+  pickRandomStartIndex,
+  pushToHistory,
+  shuffleWithGapAvoidance,
+} from "./shuffle-engine.ts";
 
 function song(id: string) {
   return {
@@ -401,9 +407,9 @@ describe("QueueEngine", () => {
 });
 
 it("avoids recent tracks in recency order and bounds both shuffle histories", () => {
-  const shuffle = new ShuffleEngine(() => 0);
+  const random = () => 0;
   const songs = tracks("A", "B", "C", "D", "E");
-  expect(ids(shuffle.shuffleWithGapAvoidance(songs, ["D", "A", "D"]))).toEqual([
+  expect(ids(shuffleWithGapAvoidance(songs, ["D", "A", "D"], random))).toEqual([
     "C",
     "E",
     "B",
@@ -412,32 +418,42 @@ it("avoids recent tracks in recency order and bounds both shuffle histories", ()
   ]);
   expect(ids(songs)).toEqual(["A", "B", "C", "D", "E"]);
   expect(
-    shuffle.pickRandomStartIndex(
+    pickRandomStartIndex(
       songs.length,
       ["A", "B"],
       (index) => songs[index].id,
+      random,
     ),
   ).toBe(2);
   expect(
-    shuffle.pickRandomStartIndex(
+    pickRandomStartIndex(
       songs.length,
       ids(songs),
       (index) => songs[index].id,
+      random,
     ),
   ).toBe(0);
 
   const history = Array.from({ length: 240 }, (_, index) => String(index));
-  expect(shuffle.pushShuffleHistory(history, "238", 2)).toHaveLength(20);
-  expect(shuffle.pushShuffleHistory(history, "238", 101)).toHaveLength(50);
-  const maxHistory = shuffle.pushShuffleHistory(history, "238", 1_000);
+  expect(pushToHistory(history, "238", getMaxShuffleHistory(2))).toHaveLength(
+    20,
+  );
+  expect(pushToHistory(history, "238", getMaxShuffleHistory(101))).toHaveLength(
+    50,
+  );
+  const maxHistory = pushToHistory(history, "238", getMaxShuffleHistory(1_000));
   expect(maxHistory).toHaveLength(200);
   expect(maxHistory.at(-1)).toBe("238");
   expect(maxHistory.filter((id) => id === "238")).toHaveLength(1);
-  expect(shuffle.pushShuffleStartHistory(history, "238", 2)).toHaveLength(10);
-  expect(shuffle.pushShuffleStartHistory(history, "238", 101)).toHaveLength(25);
-  expect(shuffle.pushShuffleStartHistory(history, "238", 1_000)).toHaveLength(
-    50,
-  );
+  expect(
+    pushToHistory(history, "238", getMaxShuffleStartHistory(2)),
+  ).toHaveLength(10);
+  expect(
+    pushToHistory(history, "238", getMaxShuffleStartHistory(101)),
+  ).toHaveLength(25);
+  expect(
+    pushToHistory(history, "238", getMaxShuffleStartHistory(1_000)),
+  ).toHaveLength(50);
 });
 
 it("accepts every Queue RPC schema in the code generator whitelist", () => {

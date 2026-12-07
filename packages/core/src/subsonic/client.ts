@@ -1,3 +1,4 @@
+import { parseSubsonicResponse } from "./shared.ts";
 import { Effect } from "effect";
 import type { HostHttp } from "../host/index.ts";
 import { normalizeServerUrl, type AccountScope } from "../session/account.ts";
@@ -124,8 +125,8 @@ export function probeServer(http: HostHttp["Service"], url: string) {
     Effect.flatMap(({ body }) =>
       Effect.try({
         try: () => {
-          const response = JSON.parse(body)["subsonic-response"];
-          if (!response || typeof response !== "object") throw new Error();
+          const response = parseSubsonicResponse(body);
+          if (!response) throw new Error();
           return serverInfo(response);
         },
         catch: () => new SubsonicError({ kind: "invalidResponse" }),

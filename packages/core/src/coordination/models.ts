@@ -1,16 +1,18 @@
+import {
+  commandFieldName,
+  COORDINATION_REPEAT_MODES,
+  wireCommandName,
+} from "./shared.ts";
 import { Option, Schema } from "effect";
 
-export const COORDINATION_PROTOCOL_VERSION = 1;
+export {
+  COORDINATION_PROTOCOL_VERSION,
+  CoordinationCapability,
+} from "./shared.ts";
 
-export const CoordinationCapability = {
-  NONE: 0,
-  HISTORY: 1 << 0,
-  OBSERVE: 1 << 1,
-  CONTROL: 1 << 2,
-  HANDOFF: 1 << 3,
-} as const;
-
-export const CoordinationRepeatMode = Schema.Literals(["off", "one", "all"]);
+export const CoordinationRepeatMode = Schema.Literals(
+  COORDINATION_REPEAT_MODES,
+);
 export const HandoffPhase = Schema.Literals([
   "prepare",
   "prepare_relinquish",
@@ -82,22 +84,15 @@ export const RemoteCommand = Schema.Union([
 ]);
 export type RemoteCommand = typeof RemoteCommand.Type;
 
-function snakeCase(value: string) {
-  return value.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
-}
-
-function camelCase(value: string) {
-  return value.replace(/_([a-z])/g, (_, letter: string) =>
-    letter.toUpperCase(),
-  );
-}
-
 export function encodeRemoteCommand({ _tag, ...fields }: RemoteCommand) {
   return {
     ...Object.fromEntries(
-      Object.entries(fields).map(([name, value]) => [snakeCase(name), value]),
+      Object.entries(fields).map(([name, value]) => [
+        wireCommandName(name),
+        value,
+      ]),
     ),
-    type: snakeCase(_tag),
+    type: wireCommandName(_tag),
   };
 }
 
@@ -121,9 +116,9 @@ export function decodeRemoteCommand(wire: unknown): RemoteCommand | undefined {
                 (type === "play_album" || type === "play_playlist")
               ),
           )
-          .map(([name, value]) => [camelCase(name), value]),
+          .map(([name, value]) => [commandFieldName(name), value]),
       ),
-      _tag: camelCase(type),
+      _tag: commandFieldName(type),
     }),
   );
 }

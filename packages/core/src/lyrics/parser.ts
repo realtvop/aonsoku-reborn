@@ -1,18 +1,47 @@
-import type {
-  LyricLine,
-  LyricsData,
-  LyricsResult,
-  StructuredLyricsTrack,
-} from "./models.ts";
+import type { LyricLine, LyricsData, LyricsResult } from "./models.ts";
 
 const timestamp = /\[(\d+):(\d+)(?:[.:](\d+))?\]/g;
 const leadingTimestamps = /^(?:\[\d+:\d+(?:[.:]\d+)?\])+/;
 const offsetTag = /^\[offset:([+-]?\d+)\]$/i;
-const metadata = /^\[(ti|ar|al|by|offset|re|ve|length):/i;
-const wordTimestamp = /<\d+:\d+(?:[.:]\d+)?>/g;
+export const LRC_METADATA_REGEX = /^\[(ti|ar|al|by|offset|re|ve|length):/i;
+export const LRC_TIMESTAMP_REGEX = /^\[\d+:\d+(?:[.:]\d+)?\]/;
+const wordTimestamp = /<(\d+):(\d+)(?:[.:](\d+))?>/g;
 const lastLineMs = 5_000;
 
 type TimedLine = { startMs: number; text: string };
+type StructuredLine = { start?: number | null; value: string };
+type WordCue = TimedLine & { endMs: number };
+
+function timestampMs(minutes: string, seconds: string, fraction = ""): number {
+  return (
+    Number(minutes) * 60_000 +
+    Number(seconds) * 1_000 +
+    Number(fraction.slice(0, 3).padEnd(3, "0"))
+  );
+}
+
+function enhancedLrcWords(
+  content: string,
+  shift: number,
+  lineStart: number,
+): TimedLine[] {
+  const stamps = [...content.matchAll(wordTimestamp)];
+  if (!stamps.length) return [];
+
+  const leadingText = content.slice(0, stamps[0].index).trimStart();
+  const words = leadingText.trim()
+    ? [{ startMs: lineStart, text: leadingText }]
+    : [];
+  for (const [index, stamp] of stamps.entries()) {
+    const start = stamp.index + stamp[0].length;
+    const text = content.slice(start, stamps[index + 1]?.index);
+    const time = timestampMs(stamp[1], stamp[2], stamp[3]) + shift;
+    if (Number.isSafeInteger(time)) {
+      words.push({ startMs: Math.max(0, time), text });
+    }
+  }
+  return words;
+}
 
 function splitLines(text: string): string[] {
   return text
@@ -24,10 +53,16 @@ function splitLines(text: string): string[] {
 function isSynced(text: string): boolean {
   return splitLines(text)
     .slice(0, 20)
-    .some((line) => leadingTimestamps.test(line));
+    .some((line) => LRC_TIMESTAMP_REGEX.test(line));
 }
 
-function timedLines(text: string): (TimedLine & { sourceMs: number })[] {
+function timedLines(
+  text: string,
+  includeWords = false,
+): (TimedLine & {
+  sourceMs: number;
+  words: TimedLine[];
+})[] {
   const source = splitLines(text);
   let offsetMs = 0;
   for (const line of source) {
@@ -35,24 +70,29 @@ function timedLines(text: string): (TimedLine & { sourceMs: number })[] {
     if (Number.isSafeInteger(offset)) offsetMs = offset;
   }
 
-  const lines: (TimedLine & { sourceMs: number })[] = [];
+  const lines: (TimedLine & { sourceMs: number; words: TimedLine[] })[] = [];
   for (const line of source) {
     const stamps = leadingTimestamps.exec(line)?.[0];
     if (!stamps) continue;
-    const content = line.slice(stamps.length).replace(wordTimestamp, "").trim();
-    for (const [, minutes, seconds, fraction = ""] of stamps.matchAll(
-      timestamp,
-    )) {
-      const sourceMs =
-        Number(minutes) * 60_000 +
-        Number(seconds) * 1_000 +
-        Number(fraction.slice(0, 3).padEnd(3, "0"));
+    const content = line.slice(stamps.length);
+    const times = [...stamps.matchAll(timestamp)].map(
+      ([, minutes, seconds, fraction]) =>
+        timestampMs(minutes, seconds, fraction),
+    );
+    for (const sourceMs of times) {
       const shiftedMs = sourceMs + offsetMs;
       if (Number.isSafeInteger(sourceMs) && Number.isSafeInteger(shiftedMs)) {
         lines.push({
           sourceMs,
           startMs: Math.max(0, shiftedMs),
-          text: content,
+          text: content.replace(wordTimestamp, "").trim(),
+          words: includeWords
+            ? enhancedLrcWords(
+                content,
+                offsetMs + sourceMs - times[0],
+                Math.max(0, shiftedMs),
+              )
+            : [],
         });
       }
     }
@@ -73,13 +113,13 @@ function endOf(
   );
 }
 
-function parseLrc(
+export function parseLrcLines(
   text: string,
   durationMs: number | null = null,
   romaji: string | null = null,
-): LyricLine[] | null {
-  const timed = timedLines(text);
-  if (!timed.some(({ text }) => text.length > 0)) return null;
+  includeWords = true,
+): (LyricLine & { words: WordCue[] })[] {
+  const timed = timedLines(text, includeWords);
 
   const roman = new Map(
     timedLines(romaji ?? "")
@@ -87,7 +127,8 @@ function parseLrc(
       .map((line) => [line.startMs, line.text]),
   );
 
-  const main: Array<TimedLine & { translation: string }> = [];
+  const main: Array<TimedLine & { translation: string; words: TimedLine[] }> =
+    [];
   for (let index = 0; index < timed.length; index++) {
     const { sourceMs, ...line } = timed[index];
     const next = timed[index + 1];
@@ -96,38 +137,68 @@ function parseLrc(
     main.push({ ...line, translation });
   }
 
-  return main.map((line, index) => ({
-    ...line,
-    endMs: endOf(line.startMs, main[index + 1]?.startMs, durationMs),
-    roman: roman.get(line.startMs) ?? "",
-  }));
+  return main.map((line, index) => {
+    const endMs = endOf(line.startMs, main[index + 1]?.startMs, durationMs);
+    return {
+      ...line,
+      endMs,
+      roman: roman.get(line.startMs) ?? "",
+      words: line.words.flatMap((word, wordIndex) => {
+        const startMs = Math.max(line.startMs, Math.min(endMs, word.startMs));
+        const end = Math.max(
+          startMs,
+          Math.min(endMs, line.words[wordIndex + 1]?.startMs ?? endMs),
+        );
+        return word.text ? [{ ...word, startMs, endMs: end }] : [];
+      }),
+    };
+  });
 }
 
-function fromStructured(
-  primary: StructuredLyricsTrack,
-  translation: StructuredLyricsTrack | undefined,
+function parseLrc(
+  text: string,
+  durationMs: number | null = null,
+  romaji: string | null = null,
+): LyricLine[] | null {
+  const lines = parseLrcLines(text, durationMs, romaji, false);
+  if (!lines.some((line) => line.text || line.translation)) return null;
+  return lines.map(({ words: _, ...line }) => line);
+}
+
+export function buildTranslationMap(
+  lines: readonly StructuredLine[],
+): Map<number, string> {
+  const map = new Map<number, string>();
+  for (const { start, value } of lines) {
+    if (start != null && value) map.set(start, value);
+  }
+  return map;
+}
+
+export function parseStructuredLyrics(
+  primary: readonly StructuredLine[],
+  translation: readonly StructuredLine[] | undefined,
   durationMs: number | null,
 ): LyricLine[] {
-  const external = new Map<number, string>();
-  for (const { start, value } of translation?.line ?? []) {
-    if (start !== null && value) external.set(start, value);
-  }
+  const external = buildTranslationMap(translation ?? []);
 
   const main: Array<{
-    start: number | null;
+    start: number | null | undefined;
     text: string;
     translation: string;
   }> = [];
-  for (let index = 0; index < primary.line.length; index++) {
-    const { start, value } = primary.line[index];
+  for (let index = 0; index < primary.length; index++) {
+    const { start, value } = primary[index];
     let translated = external.get(start ?? 0) ?? "";
     // With no second track, the last two lines at each start form a pair.
+    const next = primary[index + 1];
     if (
       !translation &&
-      primary.line[index + 1]?.start === start &&
-      primary.line[index + 2]?.start !== start
+      next &&
+      next.start === start &&
+      (index + 2 === primary.length || primary[index + 2].start !== start)
     ) {
-      translated = primary.line[++index].value;
+      translated = primary[++index].value;
     }
     main.push({ start, text: value, translation: translated });
   }
@@ -151,7 +222,7 @@ function fromStructured(
 
 function plainLines(text: string): string[] {
   return splitLines(text)
-    .filter((line) => !metadata.test(line))
+    .filter((line) => !LRC_METADATA_REGEX.test(line))
     .map((line) =>
       line.replace(leadingTimestamps, "").replace(wordTimestamp, "").trim(),
     )
@@ -183,7 +254,7 @@ function resolve(
   }
   if (primary || (data.text && isSynced(data.text.value))) {
     const lines = primary
-      ? fromStructured(primary, translation, durationMs)
+      ? parseStructuredLyrics(primary.line, translation?.line, durationMs)
       : parseLrc(data.text?.value ?? "", durationMs, data.text?.romaji);
     if (lines?.length) {
       return {

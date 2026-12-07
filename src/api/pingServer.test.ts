@@ -269,3 +269,22 @@ describe("probeServerConnection", () => {
     expect(result.status).toBe("server_error");
   });
 });
+
+it("classifies a failed XML Subsonic envelope as an authentication failure", async () => {
+  globalThis.fetch = vi
+    .fn()
+    .mockResolvedValue(
+      new Response(
+        '<?xml version="1.0"?><subsonic-response status="failed" version="1.16.1"><error code="40" message="Wrong user &amp; password"/></subsonic-response>',
+        { headers: { "content-type": "text/xml; charset=utf-8" } },
+      ),
+    );
+  await expect(
+    probeServerConnection(
+      "https://example.com",
+      "user",
+      "secret",
+      AuthType.PASSWORD,
+    ),
+  ).resolves.toEqual({ status: "auth_failed" });
+});
