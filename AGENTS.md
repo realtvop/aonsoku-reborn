@@ -1223,7 +1223,9 @@ node scripts/native-audio/ci/collect-runtime-darwin.mjs --root <libmpv.dylib> --
   imply end of track. The empty-buffer queue fallback requires a position
   within one second of a known duration. It resolves and enqueues
   the next deterministic `NativeQueueEngine` song one item ahead, then adopts
-  that buffered `AVPlayerItem` without recreating the player. Repeat-one
+  that buffered `AVPlayerItem` without recreating the player. It adopts the
+  item only when the song resolves to the same URL again, so
+  `NativeSourceResolver` sorts a stream URL's query parameters. Repeat-one
   transitions into, through, and back from the user queue are eligible for
   preloading. Replaying the current item seeks back to its start. Shuffled
   wraps, end-of-track sleep and unresolved sources skip preloading. Adding songs

@@ -141,7 +141,12 @@ class NativeSourceResolver {
         )
         let baseString = "\(baseUrl)/rest/stream"
         guard var components = URLComponents(string: baseString) else { return nil }
-        components.queryItems = params.map { URLQueryItem(name: $0.key, value: $0.value) }
+        // A dictionary lists its keys in a different order in every instance.
+        // The same song must resolve to the same URL, or the next item the
+        // player has already buffered is dropped and requested again.
+        components.queryItems = params
+            .sorted { $0.key < $1.key }
+            .map { URLQueryItem(name: $0.key, value: $0.value) }
         components.percentEncodedQuery = components.percentEncodedQuery?
             .replacingOccurrences(of: "+", with: "%2B")
         return components.url
