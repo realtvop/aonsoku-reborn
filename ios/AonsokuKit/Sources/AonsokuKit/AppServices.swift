@@ -9,7 +9,6 @@ public final class AppServices: @unchecked Sendable {
     public let lifecycle: AppLifecycleService
     public let authentication: AuthenticationService
     public let preferences: PreferencesService
-    public let coordination: CoordinationService
     public let network: NetworkService
 
     private let makeBridge: (@Sendable () throws -> CoreRuntimeBridge)?
@@ -41,7 +40,7 @@ public final class AppServices: @unchecked Sendable {
         let migrationKey = "coordination.core-registration-imported.v1"
         guard audio.usesCorePlayback, preferences.getString(migrationKey) == nil,
               let owner = preferences.getJSON(AppModel.libraryOwnerStorageKey, as: LibraryAccountIdentity.self),
-              owner.coreAccount == account, let (config, tokens) = coordination.legacyRegistration() else { return nil }
+              owner.coreAccount == account, let (config, tokens) = LegacyCoordinationRegistration.load() else { return nil }
         let server = LibraryAccountIdentity(serverUrl: config.serverUrl, username: account.username).normalizedServer
         let identity = LibraryAccountIdentity(serverUrl: config.identityUrl, username: account.username).normalizedServer
         guard !server.isEmpty, !identity.isEmpty else { return nil }
@@ -144,7 +143,6 @@ public final class AppServices: @unchecked Sendable {
         library: LibraryService,
         authentication: AuthenticationService = .shared,
         preferences: PreferencesService = .shared,
-        coordination: CoordinationService = .shared,
         lifecycleFactory: (AudioService) -> AppLifecycleService = {
             AppLifecycleService(audio: $0)
         },
@@ -154,7 +152,6 @@ public final class AppServices: @unchecked Sendable {
         self.library = library
         self.authentication = authentication
         self.preferences = preferences
-        self.coordination = coordination
         self.network = .shared
         self.lifecycle = lifecycleFactory(audio)
         self.makeBridge = makeBridge

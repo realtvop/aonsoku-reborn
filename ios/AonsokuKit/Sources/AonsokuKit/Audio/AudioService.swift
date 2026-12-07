@@ -59,11 +59,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
         label: "com.aonsoku.AudioService.state",
         qos: .userInitiated
     )
-    private let remoteCommandQueue = DispatchQueue(
-        label: "com.aonsoku.AudioService.remote-commands",
-        qos: .userInitiated
-    )
-    private let remoteCommandGenerationLock = NSLock()
     private let listenerQueue = DispatchQueue(
         label: "com.aonsoku.AudioService.listeners"
     )
@@ -138,9 +133,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
     private var isQueueActive = false
     private var savedRestoreTime: Double?
     private var pausedResumePosition: CMTime?
-    private var remoteProjection: AudioRemotePlaybackProjection?
-    private var preparedHandoffBefore: (PlaybackPersistState, Bool)?
-    private var handoffGeneration = 0
     private var backgroundCacheSongIds = Set<String>()
     private var cacheRepairAttemptedSongIds = Set<String>()
     private weak var rejectedCachedPlayerItem: AVPlayerItem?
@@ -149,13 +141,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
     private var sleepTimerMode = "duration"
     private var isInForeground = true
     private var started = false
-    private var pendingRemoteCommands: [(
-        command: AudioCommand,
-        generation: Int,
-        completion: (Bool) -> Void
-    )] = []
-    private var isExecutingRemoteCommand = false
-    private var remoteCommandGeneration = 0
 
     public override convenience init() {
         self.init(databaseManager: .shared)
@@ -959,29 +944,11 @@ public final class AudioService: NSObject, @unchecked Sendable {
         }
     }
 
-    public func updateRemotePlaybackState(_ projection: AudioRemotePlaybackProjection) {
-        cancelCarPlaySelection()
-        dispatchMain { [weak self] in
-            self?.remoteProjection = projection
-            self?.updateNowPlayingInfo()
-        }
-    }
-
-    public func clearRemotePlaybackState() {
-        dispatchMain { [weak self] in
-            self?.remoteProjection = nil
-            self?.updateNowPlayingInfo()
-        }
-    }
-
     public func clear() {
         cancelCarPlaySelection()
-        invalidateRemoteCommands()
         stateQueue.sync {
             queueEngine.clearAll()
             isQueueActive = false
-            handoffGeneration += 1
-            preparedHandoffBefore = nil
         }
         dispatchMain { [weak self] in
             guard let self else { return }
@@ -993,7 +960,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
             self.currentSourceURL = nil
             self.currentSourceKind = nil
             self.currentQueueSong = nil
-            self.remoteProjection = nil
             self.lastSuggestedAlbum = nil
             self.metadata = AudioMetadata()
             self.loadedDuration = nil
@@ -1018,7 +984,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
                 currentTime: currentTime,
                 duration: duration,
                 bufferedTime: bufferedTime,
-                metadata: remoteProjection?.metadata ?? metadata,
+                metadata: metadata,
                 queue: queue
             )
         }
@@ -1036,7 +1002,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
             case .level2(let attempt): recoveryState = "level2 (attempt \(attempt))"
             case .gaveUp: recoveryState = "gaveUp"
             }
-            let displayMetadata = remoteProjection?.metadata ?? metadata
+            let displayMetadata = metadata
             return AudioDebugSnapshot(
                 title: displayMetadata.title,
                 artist: displayMetadata.artist,
@@ -1074,13 +1040,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
                 }
             )
         }
-    }
-
-    public func pauseAndGetFullState() -> AudioQueueSnapshot? {
-        dispatchMainSync {
-            pause()
-        }
-        return fullState()
     }
 
     public func execute(_ command: AudioCommand) -> Bool {
@@ -1136,419 +1095,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
             toggleLike()
         }
         return true
-    }
-
-    /// Serializes coordination commands and completes only after each command
-    /// has reached the queue, player, database or system-volume boundary.
-    func executeRemote(
-        _ command: AudioCommand,
-        completion: @escaping (Bool) -> Void
-    ) -> Bool {
-        let generation = remoteCommandGenerationLock.withLock {
-            remoteCommandGeneration
-        }
-        remoteCommandQueue.async { [weak self] in
-            guard let self else {
-                completion(false)
-                return
-            }
-            self.pendingRemoteCommands.append((command, generation, completion))
-            self.executeNextRemoteCommand()
-        }
-        return true
-    }
-
-    private func executeNextRemoteCommand() {
-        guard !isExecutingRemoteCommand, !pendingRemoteCommands.isEmpty else {
-            return
-        }
-        isExecutingRemoteCommand = true
-        let pending = pendingRemoteCommands.removeFirst()
-        guard isRemoteCommandCurrent(pending.generation) else {
-            pending.completion(false)
-            isExecutingRemoteCommand = false
-            executeNextRemoteCommand()
-            return
-        }
-        performRemoteCommand(
-            pending.command,
-            generation: pending.generation
-        ) { [weak self] succeeded in
-            guard let self else {
-                pending.completion(false)
-                return
-            }
-            self.remoteCommandQueue.async {
-                pending.completion(
-                    succeeded && self.isRemoteCommandCurrent(pending.generation)
-                )
-                self.isExecutingRemoteCommand = false
-                self.executeNextRemoteCommand()
-            }
-        }
-    }
-
-    private func performRemoteCommand(
-        _ command: AudioCommand,
-        generation: Int,
-        completion: @escaping (Bool) -> Void
-    ) {
-        switch command {
-        case .play:
-            dispatchMain {
-                guard self.isRemoteCommandCurrent(generation) else {
-                    completion(false)
-                    return
-                }
-                self.play { result in
-                    if case .success = result { completion(true) }
-                    else { completion(false) }
-                }
-            }
-        case .pause:
-            dispatchMain {
-                guard self.isRemoteCommandCurrent(generation) else {
-                    completion(false)
-                    return
-                }
-                self.pause()
-                completion(true)
-            }
-        case .togglePlayPause:
-            dispatchMain {
-                guard self.isRemoteCommandCurrent(generation) else {
-                    completion(false)
-                    return
-                }
-                if self.wantsPlayback {
-                    self.pause()
-                    completion(true)
-                } else {
-                    self.play { result in
-                        if case .success = result { completion(true) }
-                        else { completion(false) }
-                    }
-                }
-            }
-        case .stop:
-            dispatchMain {
-                guard self.isRemoteCommandCurrent(generation) else {
-                    completion(false)
-                    return
-                }
-                self.stop()
-                completion(true)
-            }
-        case .previous:
-            dispatchMain {
-                guard self.isRemoteCommandCurrent(generation) else {
-                    completion(false)
-                    return
-                }
-                let position = self.previousTrackPosition
-                self.stateQueue.async {
-                    guard self.isRemoteCommandCurrent(generation) else {
-                        completion(false)
-                        return
-                    }
-                    self.queueEngine.skipToPrevious(currentTime: position)
-                    completion(true)
-                }
-            }
-        case .next:
-            stateQueue.async {
-                guard self.isRemoteCommandCurrent(generation) else {
-                    completion(false)
-                    return
-                }
-                self.queueEngine.skipToNext()
-                completion(true)
-            }
-        case .seek(let seconds):
-            dispatchMain {
-                guard self.isRemoteCommandCurrent(generation) else {
-                    completion(false)
-                    return
-                }
-                self.seek(to: seconds) { completion(true) }
-            }
-        case .setShuffle(let enabled):
-            stateQueue.async {
-                guard self.isRemoteCommandCurrent(generation) else {
-                    completion(false)
-                    return
-                }
-                self.setShuffleOnStateQueue(enabled)
-                completion(true)
-            }
-        case .setRepeat(let mode):
-            stateQueue.async {
-                guard self.isRemoteCommandCurrent(generation) else {
-                    completion(false)
-                    return
-                }
-                self.setRepeatModeOnStateQueue(mode)
-                completion(true)
-            }
-        case .setVolume(let value):
-            dispatchMain {
-                guard self.isRemoteCommandCurrent(generation) else {
-                    completion(false)
-                    return
-                }
-                self.setSystemVolume(value) { result in
-                    if case .success = result { completion(true) }
-                    else { completion(false) }
-                }
-            }
-        case .playSong(let id):
-            resolveRemoteSongs(
-                ids: [id],
-                index: 0,
-                generation: generation,
-                completion: completion
-            )
-        case .playAtIndex(let songIds, let index):
-            resolveRemoteSongs(
-                ids: songIds,
-                index: index,
-                generation: generation,
-                completion: completion
-            )
-        case .playAlbum(let id, let index, let shuffle):
-            guard let result = try? AlbumRepository(
-                db: databaseManager.dbPool
-            ).getWithSongs(id) else {
-                completion(false)
-                return
-            }
-            applyRemoteQueue(
-                songs: result.songs.map(\.queueSong),
-                index: index,
-                sourceId: QueueSourceId(type: "album", id: id),
-                sourceName: result.album.name,
-                shuffle: shuffle,
-                generation: generation,
-                completion: completion
-            )
-        case .playPlaylist(let id, let index, let shuffle):
-            guard let detail = try? PlaylistRepository(
-                db: databaseManager.dbPool
-            ).getDetailById(id),
-                  let data = detail.entriesJson.data(using: .utf8),
-                  let entries = try? JSONDecoder().decode(
-                      [PlaylistEntryIdentifier].self,
-                      from: data
-                  ) else {
-                completion(false)
-                return
-            }
-            let songs = resolveSongs(ids: entries.map(\.id)).map(\.queueSong)
-            guard songs.count == entries.count else {
-                completion(false)
-                return
-            }
-            applyRemoteQueue(
-                songs: songs,
-                index: index,
-                sourceId: QueueSourceId(type: "playlist", id: id),
-                sourceName: detail.name,
-                shuffle: shuffle,
-                generation: generation,
-                completion: completion
-            )
-        case .addToQueue(let songIds, let position):
-            let songs = resolveSongs(ids: songIds).map(\.queueSong)
-            guard songs.count == songIds.count else {
-                completion(false)
-                return
-            }
-            stateQueue.async {
-                guard self.isRemoteCommandCurrent(generation) else {
-                    completion(false)
-                    return
-                }
-                if !songs.isEmpty {
-                    self.addToUserQueueOnStateQueue(songs: songs, position: position)
-                }
-                completion(true)
-            }
-        case .removeFromQueue(let songIds):
-            stateQueue.async {
-                guard self.isRemoteCommandCurrent(generation) else {
-                    completion(false)
-                    return
-                }
-                if self.queueEngine.removeSongIds(songIds) {
-                    self.persistence.markStateDirty()
-                }
-                completion(true)
-            }
-        case .reorderQueue(let from, let to):
-            stateQueue.async {
-                guard self.isRemoteCommandCurrent(generation) else {
-                    completion(false)
-                    return
-                }
-                let succeeded = from == to || self.queueEngine.reorderFlattenedQueue(
-                    fromIndex: from,
-                    toIndex: to
-                )
-                if succeeded && from != to { self.persistence.markStateDirty() }
-                completion(succeeded)
-            }
-        case .clearQueue:
-            stateQueue.async {
-                guard self.isRemoteCommandCurrent(generation) else {
-                    completion(false)
-                    return
-                }
-                self.queueEngine.clearUserQueue()
-                self.persistence.markStateDirty()
-                completion(true)
-            }
-        case .toggleLike:
-            stateQueue.async {
-                guard self.isRemoteCommandCurrent(generation) else {
-                    completion(false)
-                    return
-                }
-                guard let song = self.queueEngine.currentSong,
-                      let record = try? SongRepository(
-                          db: self.databaseManager.dbPool
-                      ).getById(song.id) else {
-                    completion(false)
-                    return
-                }
-                let next = record.starredAt == nil
-                    ? Int(Date().timeIntervalSince1970)
-                    : nil
-                do {
-                    try SongRepository(
-                        db: self.databaseManager.dbPool
-                    ).updateStarred(
-                        ids: [song.id],
-                        starred: next.map(String.init),
-                        starredAt: next
-                    )
-                    self.setLikeActive(next != nil)
-                    completion(true)
-                } catch {
-                    completion(false)
-                }
-            }
-        }
-    }
-
-    public func prepareHandoff(
-        _ snapshot: AudioHandoffSnapshot,
-        autoplay: Bool,
-        completion: @escaping (Bool) -> Void
-    ) {
-        let generation = stateQueue.sync { () -> Int in
-            handoffGeneration += 1
-            return handoffGeneration
-        }
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            guard let self else { completion(false); return }
-            do {
-                let ids = Self.orderedUnique(
-                    snapshot.contextQueue + snapshot.userQueue +
-                        snapshot.restorePrevious + [snapshot.songId]
-                )
-                let records = try SongRepository(
-                    db: self.databaseManager.dbPool
-                ).getByIds(ids: ids)
-                let byId = Dictionary(
-                    uniqueKeysWithValues: records.map { ($0.id, $0.queueSong) }
-                )
-                guard ids.allSatisfy({ byId[$0] != nil }) else {
-                    completion(false)
-                    return
-                }
-                let context = snapshot.contextQueue.compactMap { byId[$0] }
-                let user = snapshot.userQueue.compactMap { byId[$0] }
-                let history = snapshot.restorePrevious.compactMap { byId[$0] }
-                let current = snapshot.inUserQueue
-                    ? user.first
-                    : context[safe: snapshot.contextIndex]
-                guard current?.id == snapshot.songId else {
-                    completion(false)
-                    return
-                }
-                self.stateQueue.async {
-                    guard generation == self.handoffGeneration else {
-                        completion(false)
-                        return
-                    }
-                    if !autoplay, self.preparedHandoffBefore == nil {
-                        self.preparedHandoffBefore = (
-                            PlaybackPersistState(
-                                from: self.queueEngine,
-                                currentTime: self.currentTime
-                            ),
-                            self.player?.timeControlStatus == .playing
-                        )
-                    }
-                    var state = PlaybackPersistState(
-                        from: self.queueEngine,
-                        currentTime: snapshot.progressSeconds
-                    )
-                    state.contextSongs = context
-                    state.currentIndex = snapshot.contextIndex
-                    state.userQueue = user
-                    state.originalContextSongs = context
-                    state.originalUserSongs = user
-                    state.playedUserQueueHistory = history
-                    state.isInUserQueue = snapshot.inUserQueue
-                    state.isShuffleActive = snapshot.shuffle
-                    state.loopState = snapshot.repeatMode.rawValue
-                    state.sourceId = snapshot.sourceId.map {
-                        QueueSourceId(type: $0.type, id: $0.id)
-                    }
-                    state.sourceName = snapshot.sourceName
-                    self.queueEngine.restoreState(from: state)
-                    self.isQueueActive = true
-                    if let current {
-                        self.loadQueueSong(
-                            current,
-                            autoplay: autoplay,
-                            startTime: snapshot.progressSeconds
-                        )
-                    }
-                    if autoplay, let volume = snapshot.volume {
-                        self.setSystemVolume(volume) { _ in }
-                    }
-                    if autoplay { self.preparedHandoffBefore = nil }
-                    self.persistence.markStateDirty()
-                    completion(true)
-                }
-            } catch {
-                NativeLogger.shared.warn(
-                    "Failed to prepare handoff: \(error.localizedDescription)",
-                    source: "AudioService"
-                )
-                completion(false)
-            }
-        }
-    }
-
-    public func rollbackHandoff() {
-        stateQueue.async { [weak self] in
-            guard let self else { return }
-            self.handoffGeneration += 1
-            guard let (state, autoplay) = self.preparedHandoffBefore else { return }
-            self.preparedHandoffBefore = nil
-            self.queueEngine.restoreState(from: state)
-            self.isQueueActive = true
-            if let song = self.queueEngine.currentSong {
-                self.loadQueueSong(
-                    song,
-                    autoplay: autoplay,
-                    startTime: state.currentTime
-                )
-            }
-        }
     }
 
     func resolveSongs(ids: [String]) -> [SongRecord] {
@@ -2663,65 +2209,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
         }
     }
 
-    private func resolveRemoteSongs(
-        ids: [String],
-        index: Int,
-        generation: Int,
-        completion: @escaping (Bool) -> Void
-    ) {
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            guard let self else {
-                completion(false)
-                return
-            }
-            let songs = self.resolveSongs(ids: ids).map(\.queueSong)
-            guard songs.count == ids.count else {
-                completion(false)
-                return
-            }
-            self.applyRemoteQueue(
-                songs: songs,
-                index: index,
-                sourceId: nil,
-                sourceName: nil,
-                shuffle: false,
-                generation: generation,
-                completion: completion
-            )
-        }
-    }
-
-    private func applyRemoteQueue(
-        songs: [QueueSong],
-        index: Int,
-        sourceId: QueueSourceId?,
-        sourceName: String?,
-        shuffle: Bool,
-        generation: Int,
-        completion: @escaping (Bool) -> Void
-    ) {
-        stateQueue.async { [weak self] in
-            guard let self,
-                  self.isRemoteCommandCurrent(generation),
-                  songs.indices.contains(index) else {
-                completion(false)
-                return
-            }
-            self.isQueueActive = true
-            self.queueEngine.setContextQueue(
-                songs: songs,
-                currentIndex: index,
-                autoplay: true,
-                startTime: nil,
-                sourceId: sourceId,
-                sourceName: sourceName
-            )
-            if shuffle { self.queueEngine.setShuffleActive(true) }
-            self.persistence.markStateDirty()
-            completion(true)
-        }
-    }
-
     private func playAlbum(id: String, index: Int, shuffle: Bool) {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self,
@@ -2743,8 +2230,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
     public func playSuggestedAlbum(identifier: String?, shuffle: Bool) async -> Bool {
         guard SiriAlbumSuggestions.isAvailable,
               let identifier, let credentials = KeychainManager.retrieve(),
-              let id = SiriAlbumSuggestions.albumID(for: identifier, credentials: credentials),
-              remoteProjection == nil else { return false }
+              let id = SiriAlbumSuggestions.albumID(for: identifier, credentials: credentials) else { return false }
 
         let selection = await Task.detached { [databaseManager] () -> (String, [QueueSong])? in
             let preferences = PreferencesManager(db: databaseManager.dbPool)
@@ -2763,8 +2249,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
             return (detail.album.name, songs)
         }.value
         guard let (name, songs) = selection, !songs.isEmpty,
-              SiriAlbumSuggestions.matchesCurrentAccount(credentials),
-              remoteProjection == nil else { return false }
+              SiriAlbumSuggestions.matchesCurrentAccount(credentials) else { return false }
 
         setContextQueue(
             songs: shuffle ? songs.shuffled() : songs, currentIndex: 0,
@@ -2938,57 +2423,26 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     /// A media key, Control Center, the Lock Screen or headphones. While
-    /// another device is controlled the command goes to that device.
+    /// another device is controlled, the Coordination store owns the system
+    /// media session and sends the command to that device.
     private func handleSystemMediaCommand(
         _ command: SystemMediaCommand
     ) -> SystemMediaCommandResult {
         switch command {
-        case .play:
-            routeRemoteOrLocal(command: ["type": "play"], local: .play)
-        case .stop:
-            .failed
-        case .pause:
-            routeRemoteOrLocal(command: ["type": "pause"], local: .pause)
-        case .togglePlayPause:
-            routeRemoteOrLocal(
-                command: ["type": "toggle_play_pause"],
-                local: .togglePlayPause
-            )
-        case .nextTrack:
-            routeRemoteOrLocal(command: ["type": "next"], local: .next)
-        case .previousTrack:
-            routeRemoteOrLocal(command: ["type": "previous"], local: .previous)
-        case let .changePlaybackPosition(seconds):
-            routeRemoteOrLocal(
-                command: ["type": "seek", "seconds": seconds],
-                local: .seek(seconds)
-            )
-        case .toggleLike:
-            routeRemoteOrLocal(
-                command: ["type": "toggle_like"],
-                local: .toggleLike
-            )
+        case .play: runLocal(.play)
+        case .stop: .failed
+        case .pause: runLocal(.pause)
+        case .togglePlayPause: runLocal(.togglePlayPause)
+        case .nextTrack: runLocal(.next)
+        case .previousTrack: runLocal(.previous)
+        case let .changePlaybackPosition(seconds): runLocal(.seek(seconds))
+        case .toggleLike: runLocal(.toggleLike)
         }
     }
 
-    private func routeRemoteOrLocal(
-        command: [String: Any],
-        local: AudioCommand
-    ) -> SystemMediaCommandResult {
-        // The system may call from any thread; the projection and the
-        // coordination socket belong to the main one.
+    private func runLocal(_ local: AudioCommand) -> SystemMediaCommandResult {
+        // The system may call from any thread; playback state belongs to the main one.
         dispatchMainSync { () -> SystemMediaCommandResult in
-            if let projection = remoteProjection {
-                guard let targetDeviceId = projection.targetDeviceId,
-                      CoordinationService.shared.sendCommandFromActive(
-                          targetDeviceId: targetDeviceId,
-                          expectedGeneration: projection.expectedGeneration,
-                          command: command
-                      ) else {
-                    return .failed
-                }
-                return .success
-            }
             _ = execute(local)
             return .success
         }
@@ -3026,7 +2480,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     private var displayedMetadata: AudioMetadata {
-        if let remoteProjection { return remoteProjection.metadata }
         if let coreNowPlaying {
             return AudioMetadata(title: coreNowPlaying.title, artist: coreNowPlaying.artist,
                 album: coreNowPlaying.album, duration: coreNowPlaying.durationSec, artworkUrl: coreNowPlaying.artworkUrl,
@@ -3080,7 +2533,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         let displayed = displayedMetadata
         let hasText = [displayed.title, displayed.artist, displayed.album]
             .contains { !($0 ?? "").isEmpty }
-        return hasText || (remoteProjection == nil && player != nil)
+        return hasText || player != nil
     }
 
     /// Brings the entry's position, duration and state up to date after a
@@ -3400,9 +2853,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
     /// another one is controlled, otherwise this device's intent, so an
     /// automatic load or recovery still reads as playing.
     private func systemPlaybackState() -> SystemPlaybackState {
-        if let projection = remoteProjection {
-            return projection.isPlaying ? .playing : .paused
-        }
         if let coreNowPlaying { return coreNowPlaying.isPlaying ? .playing : .paused }
         return wantsPlayback ? .playing : .paused
     }
@@ -3410,13 +2860,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
     private func applyNowPlayingPlaybackFields(
         to info: inout SystemNowPlayingInfo
     ) {
-        if let projection = remoteProjection {
-            info.duration = projection.duration > 0 ? projection.duration : nil
-            info.elapsed = projection.position
-            info.rate = projection.isPlaying && !projection.isWaiting ? 1 : 0
-            return
-        }
-
         if let coreNowPlaying {
             info.duration = coreNowPlaying.durationSec > 0 ? coreNowPlaying.durationSec : nil
             info.elapsed = coreNowPlaying.positionSec
@@ -3449,7 +2892,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     private func donatePlayingAlbum() {
-        guard SiriAlbumSuggestions.isAvailable, remoteProjection == nil else { return }
+        guard SiriAlbumSuggestions.isAvailable else { return }
         guard let song = currentQueueSong, let albumID = song.albumId, !albumID.isEmpty else {
             lastSuggestedAlbum = nil
             return
@@ -3989,29 +3432,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
         return DispatchQueue.main.sync(execute: work)
     }
 
-    private static func orderedUnique(_ values: [String]) -> [String] {
-        var seen = Set<String>()
-        return values.filter { seen.insert($0).inserted }
-    }
-
-    private func invalidateRemoteCommands() {
-        remoteCommandGenerationLock.withLock {
-            remoteCommandGeneration += 1
-        }
-        remoteCommandQueue.async { [weak self] in
-            guard let self else { return }
-            let pending = self.pendingRemoteCommands
-            self.pendingRemoteCommands.removeAll()
-            for command in pending { command.completion(false) }
-        }
-    }
-
-    private func isRemoteCommandCurrent(_ generation: Int) -> Bool {
-        remoteCommandGenerationLock.withLock {
-            remoteCommandGeneration == generation
-        }
-    }
-
     private static func sourceKind(_ source: AudioSource) -> String {
         switch source {
         case .radio: return "radio"
@@ -4462,7 +3882,7 @@ extension AudioService {
             return
         }
         let isPlaying = player?.timeControlStatus == .playing
-        let isRemote = remoteProjection != nil
+        let isRemote = false
         let currentTime = self.currentTime
         stateQueue.async {
             let engine = self.queueEngine
@@ -4504,12 +3924,8 @@ extension AudioService {
             }
             return
         }
-        guard remoteProjection == nil else { completion(.failure(CarPlayError.remotePlayback)); return }
         cancelCarPlaySelection()
         stateQueue.async {
-            guard self.remoteProjection == nil else {
-                DispatchQueue.main.async { completion(.failure(CarPlayError.remotePlayback)) }; return
-            }
             switch command {
             case .play: self.play()
             case .pause: self.pause()
@@ -4536,7 +3952,6 @@ extension AudioService {
                                     index: Int, expectedId: String, sourceName: String,
                                     completion: @escaping (Result<Void, Error>) -> Void) {
         precondition(Thread.isMainThread)
-        guard remoteProjection == nil else { completion(.failure(CarPlayError.remotePlayback)); return }
         cancelCarPlayRequests()
         let generation = carPlaySelectionGeneration
         carPlaySelectionCompletion = completion
@@ -4557,7 +3972,7 @@ extension AudioService {
                 let songs = try await self.carPlayLibrary.selection(route, pageOffset: pageOffset, pageLimit: pageLimit,
                     index: index, expectedId: expectedId)
                 try Task.checkCancellation()
-                guard self.carPlaySelectionGeneration == generation, self.remoteProjection == nil else {
+                guard self.carPlaySelectionGeneration == generation else {
                     throw CancellationError()
                 }
                 let queueIndex: Int
@@ -4575,7 +3990,7 @@ extension AudioService {
                     return
                 }
                 self.stateQueue.async {
-                    guard self.carPlaySelectionGeneration == generation, self.remoteProjection == nil else { return }
+                    guard self.carPlaySelectionGeneration == generation else { return }
                     self.isQueueActive = true
                     self.queueEngine.setContextQueue(songs: songs, currentIndex: queueIndex, autoplay: true, startTime: nil,
                         sourceId: sourceId.map { QueueSourceId(type: $0.type, id: $0.id) }, sourceName: sourceName)

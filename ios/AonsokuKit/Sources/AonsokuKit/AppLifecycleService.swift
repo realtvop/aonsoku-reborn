@@ -80,57 +80,17 @@ struct AudioLifecycleActions {
     }
 }
 
-struct CoordinationLifecycleActions {
-    let didEnterBackground: () -> Void
-    let willEnterForeground: () -> Void
-    let willTerminate: () -> Void
-    let connectionMayHaveChanged: () -> Void
-
-    init(
-        didEnterBackground: @escaping () -> Void,
-        willEnterForeground: @escaping () -> Void,
-        willTerminate: @escaping () -> Void,
-        connectionMayHaveChanged: @escaping () -> Void = {}
-    ) {
-        self.didEnterBackground = didEnterBackground
-        self.willEnterForeground = willEnterForeground
-        self.willTerminate = willTerminate
-        self.connectionMayHaveChanged = connectionMayHaveChanged
-    }
-
-    static let live = CoordinationLifecycleActions(
-        didEnterBackground: {
-            CoordinationService.shared.didEnterBackground()
-        },
-        willEnterForeground: {
-            CoordinationService.shared.willEnterForeground()
-        },
-        willTerminate: {
-            CoordinationService.shared.willTerminate()
-        },
-        connectionMayHaveChanged: {
-            CoordinationService.shared.connectionMayHaveChanged()
-        }
-    )
-}
-
 public final class AppLifecycleService: @unchecked Sendable {
     private let audio: AudioLifecycleActions
-    private let coordination: CoordinationLifecycleActions
     private let lock = NSLock()
     private var transitions = AppLifecycleTransitionGate()
 
     init(audio: AudioService) {
         self.audio = AudioLifecycleActions(audio: audio)
-        self.coordination = .live
     }
 
-    init(
-        audio: AudioLifecycleActions,
-        coordination: CoordinationLifecycleActions
-    ) {
+    init(audio: AudioLifecycleActions) {
         self.audio = audio
-        self.coordination = coordination
     }
 
     public func didFinishLaunching() {
@@ -141,19 +101,16 @@ public final class AppLifecycleService: @unchecked Sendable {
     public func didEnterBackground() {
         guard transition(to: .background) else { return }
         audio.didEnterBackground()
-        coordination.didEnterBackground()
     }
 
     public func willEnterForeground() {
         guard transition(to: .foreground) else { return }
         audio.willEnterForeground()
-        coordination.willEnterForeground()
     }
 
     /// The app is no longer the active one but keeps running in front of
     /// the user, as a Mac app does while another app is frontmost. Saves the
-    /// playback state without entering the background, which would stop the
-    /// coordination heartbeat and the published playback state; ignored
+    /// playback state without entering the background; ignored
     /// once the app is in the background or terminating.
     public func didResignActive() {
         guard phase == .active || phase == .foreground else { return }
@@ -173,14 +130,11 @@ public final class AppLifecycleService: @unchecked Sendable {
 
     /// The machine woke or the network path changed, so the connections
     /// opened before may be dead without the system having said so: the
-    /// current stream is recovered at once instead of after its backoff, the
-    /// coordination socket is checked and replaced with a fresh ticket if it
-    /// does not answer. Safe to call repeatedly; ignored outside the active
+    /// current stream is recovered at once instead of after its backoff. Safe to call repeatedly; ignored outside the active
     /// and foreground phases, where the lifecycle transitions already do this.
     public func connectionMayHaveChanged() {
         guard phase == .active || phase == .foreground else { return }
         audio.connectionMayHaveChanged()
-        coordination.connectionMayHaveChanged()
     }
 
     public func didBecomeActive() {
@@ -193,7 +147,6 @@ public final class AppLifecycleService: @unchecked Sendable {
 
     public func willTerminate() {
         guard transition(to: .terminated) else { return }
-        coordination.willTerminate()
         audio.willTerminate()
     }
 

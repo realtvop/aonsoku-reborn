@@ -1,8 +1,8 @@
 import Foundation
 
-// Typed value contract for cross-device coordination. The wire format mirrors
-// `src/coordination/types.ts` (protocol version 1); JSON helpers convert to
-// and from the `[String: Any]` envelopes used on the WebSocket.
+// Typed value contract for the cross-device coordination UI. The core's
+// Coordination RPCs own the wire format (`src/coordination/types.ts`,
+// protocol version 1); `CoordinationStore` maps their values to these.
 
 // MARK: - Connection
 
@@ -96,13 +96,6 @@ public struct CoordinationDevice: Codable, Identifiable, Equatable, Hashable, Se
     public var createdDate: Date? { CoordinationDate.parse(createdAt) }
     public var isRevoked: Bool { revokedAt != nil }
 
-    public init?(json: [String: Any]) {
-        guard let data = try? JSONSerialization.data(withJSONObject: json),
-              let device = try? JSONDecoder().decode(CoordinationDevice.self, from: data) else {
-            return nil
-        }
-        self = device
-    }
 }
 
 public enum CoordinationDate {
@@ -293,28 +286,6 @@ public struct CoordinationPlaybackSnapshot: Codable, Equatable, Sendable {
         try c.encode(scrobbleSent, forKey: .scrobbleSent)
     }
 
-    /// Decodes a snapshot from a WebSocket payload dictionary.
-    public init?(json: [String: Any]) {
-        guard let data = try? JSONSerialization.data(withJSONObject: json),
-              let snapshot = try? JSONDecoder().decode(
-                  CoordinationPlaybackSnapshot.self,
-                  from: data
-              ),
-              !snapshot.songId.isEmpty else {
-            return nil
-        }
-        self = snapshot
-    }
-
-    /// The wire dictionary, with `null` for absent optionals.
-    public var jsonObject: [String: Any] {
-        guard let data = try? JSONEncoder().encode(self),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return [:]
-        }
-        return object
-    }
-
     /// Parses `sourceId` (`"album:42"`) into its type and id.
     public var source: (type: String, id: String)? {
         guard let sourceId,
@@ -403,124 +374,6 @@ public enum CoordinationRemoteCommand: Equatable, Sendable {
     case clearQueue
     case playAtIndex(songIds: [String], index: Int)
 
-    /// The snake_case wire dictionary, e.g. `["type": "seek", "seconds": 12]`.
-    public var jsonObject: [String: Any] {
-        switch self {
-        case .play: return ["type": "play"]
-        case .pause: return ["type": "pause"]
-        case .togglePlayPause: return ["type": "toggle_play_pause"]
-        case .previous: return ["type": "previous"]
-        case .next: return ["type": "next"]
-        case let .seek(seconds): return ["type": "seek", "seconds": seconds]
-        case let .setVolume(volume): return ["type": "set_volume", "volume": volume]
-        case let .setShuffle(enabled): return ["type": "set_shuffle", "enabled": enabled]
-        case let .setRepeat(mode): return ["type": "set_repeat", "mode": mode.rawValue]
-        case .toggleLike: return ["type": "toggle_like"]
-        case let .playSong(songId): return ["type": "play_song", "song_id": songId]
-        case let .playAlbum(albumId, index, shuffle):
-            var object: [String: Any] = ["type": "play_album", "album_id": albumId]
-            if let index { object["index"] = index }
-            if let shuffle { object["shuffle"] = shuffle }
-            return object
-        case let .playPlaylist(playlistId, index, shuffle):
-            var object: [String: Any] = ["type": "play_playlist", "playlist_id": playlistId]
-            if let index { object["index"] = index }
-            if let shuffle { object["shuffle"] = shuffle }
-            return object
-        case let .addToQueueNext(songIds):
-            return ["type": "add_to_queue_next", "song_ids": songIds]
-        case let .addToQueueLast(songIds):
-            return ["type": "add_to_queue_last", "song_ids": songIds]
-        case let .removeFromQueue(songIds):
-            return ["type": "remove_from_queue", "song_ids": songIds]
-        case let .reorderQueue(from, to):
-            return ["type": "reorder_queue", "from": from, "to": to]
-        case .clearQueue: return ["type": "clear_queue"]
-        case let .playAtIndex(songIds, index):
-            return ["type": "play_at_index", "song_ids": songIds, "index": index]
-        }
-    }
-
-    public init?(json: [String: Any]) {
-        func number(_ key: String) -> Double? {
-            (json[key] as? NSNumber)?.doubleValue
-        }
-        func integer(_ key: String) -> Int? {
-            (json[key] as? NSNumber)?.intValue
-        }
-        func strings(_ key: String) -> [String]? {
-            json[key] as? [String]
-        }
-        guard let type = json["type"] as? String else { return nil }
-        switch type {
-        case "play": self = .play
-        case "pause": self = .pause
-        case "toggle_play_pause": self = .togglePlayPause
-        case "previous": self = .previous
-        case "next": self = .next
-        case "seek":
-            guard let seconds = number("seconds") else { return nil }
-            self = .seek(seconds: seconds)
-        case "set_volume":
-            guard let volume = number("volume") else { return nil }
-            self = .setVolume(volume)
-        case "set_shuffle":
-            guard let enabled = json["enabled"] as? Bool else { return nil }
-            self = .setShuffle(enabled)
-        case "set_repeat":
-            guard let raw = json["mode"] as? String,
-                  let mode = CoordinationRepeatMode(rawValue: raw) else { return nil }
-            self = .setRepeat(mode)
-        case "toggle_like": self = .toggleLike
-        case "play_song":
-            guard let songId = json["song_id"] as? String else { return nil }
-            self = .playSong(songId: songId)
-        case "play_album":
-            guard let albumId = json["album_id"] as? String else { return nil }
-            self = .playAlbum(
-                albumId: albumId,
-                index: integer("index"),
-                shuffle: json["shuffle"] as? Bool
-            )
-        case "play_playlist":
-            guard let playlistId = json["playlist_id"] as? String else { return nil }
-            self = .playPlaylist(
-                playlistId: playlistId,
-                index: integer("index"),
-                shuffle: json["shuffle"] as? Bool
-            )
-        case "add_to_queue_next":
-            guard let songIds = strings("song_ids") else { return nil }
-            self = .addToQueueNext(songIds: songIds)
-        case "add_to_queue_last":
-            guard let songIds = strings("song_ids") else { return nil }
-            self = .addToQueueLast(songIds: songIds)
-        case "remove_from_queue":
-            guard let songIds = strings("song_ids") else { return nil }
-            self = .removeFromQueue(songIds: songIds)
-        case "reorder_queue":
-            guard let from = integer("from"), let to = integer("to") else { return nil }
-            self = .reorderQueue(from: from, to: to)
-        case "clear_queue": self = .clearQueue
-        case "play_at_index":
-            guard let songIds = strings("song_ids"), let index = integer("index") else {
-                return nil
-            }
-            self = .playAtIndex(songIds: songIds, index: index)
-        default:
-            return nil
-        }
-    }
-}
-
-public enum CoordinationCommandResult: Equatable, Sendable {
-    case ok
-    case error(code: String, reason: String?)
-
-    public var isOK: Bool {
-        if case .ok = self { return true }
-        return false
-    }
 }
 
 // MARK: - Errors
@@ -620,7 +473,7 @@ public struct CoordinationState: Equatable, Sendable {
 }
 
 public enum CoordinationEvent: Sendable {
-    /// Any change to `CoordinationService.state`; carries the new value.
+    /// Any change to the coordination state; carries the new value.
     case stateChanged(CoordinationState)
     /// This device became the playback owner after a handoff.
     case handoffCommitted(
@@ -636,24 +489,4 @@ public enum CoordinationEvent: Sendable {
     case remoteCommandExecuted(CoordinationRemoteCommand, sourceDeviceId: String?)
     case capabilityDisabled(feature: String)
     case error(CoordinationError)
-}
-
-public final class CoordinationObservation: @unchecked Sendable {
-    private let onCancel: () -> Void
-    private let lock = NSLock()
-    private var isCancelled = false
-
-    init(onCancel: @escaping () -> Void) {
-        self.onCancel = onCancel
-    }
-
-    deinit { cancel() }
-
-    public func cancel() {
-        lock.lock()
-        let shouldCancel = !isCancelled
-        isCancelled = true
-        lock.unlock()
-        if shouldCancel { onCancel() }
-    }
 }

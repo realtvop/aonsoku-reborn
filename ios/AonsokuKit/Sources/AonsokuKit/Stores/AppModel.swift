@@ -166,7 +166,7 @@ public final class AppModel {
             repository: repository,
             settings: settings
         )
-        coordination = CoordinationStore(service: services.coordination, repository: repository)
+        coordination = CoordinationStore(repository: repository)
         desktopMigration = DesktopMigrationStore(
             reader: desktopApp,
             preferences: services.preferences,
@@ -419,7 +419,7 @@ public final class AppModel {
             return
         }
         deactivateAccountStores()
-        services.coordination.resetRegistration()
+        LegacyCoordinationRegistration.clearTokens()
         if services.usesCore {
             try admitCoreState(session.coreState)
         } else {
@@ -662,7 +662,7 @@ public final class AppModel {
                 reason = .differentAccount(previousServer: owner.primaryServerUrl, previousUsername: owner.username)
             }
             resetAccountStores()
-            services.coordination.resetRegistration()
+            LegacyCoordinationRegistration.clearTokens()
             let restored = restoredPendingRequest(for: next, owner: libraryOwner())
             let request = AccountSwitchRequest(id: restored?.id ?? UUID(), reason: reason,
                                                serverUrl: next.serverUrl, username: next.username)
@@ -679,7 +679,7 @@ public final class AppModel {
         let identity = LibraryAccountIdentity(account: account)
         let owner = libraryOwner()
         if let owner, !owner.isSameAccount(as: identity) {
-            services.coordination.resetRegistration()
+            LegacyCoordinationRegistration.clearTokens()
         }
         resetAccountStores()
         if !explicitLogin,
@@ -798,7 +798,7 @@ public final class AppModel {
     /// expose them to the next account.
     private func eraseAccountData() throws {
         player.clearAll()
-        services.coordination.resetRegistration()
+        LegacyCoordinationRegistration.clearTokens()
         try services.library.resetAccountData()
         _ = try services.audio.clearAudioFiles()
         removeAccountPreferences()

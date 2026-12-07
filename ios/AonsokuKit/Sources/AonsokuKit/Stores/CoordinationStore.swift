@@ -90,7 +90,6 @@ public final class CoordinationStore: RemotePlaybackSource {
         }
     }
 
-    @PerceptionIgnored public let service: CoordinationService
     @PerceptionIgnored public let repository: LibraryRepository
     @PerceptionIgnored public weak var toasts: ToastCenter?
     @PerceptionIgnored var coreCoordination: (@Sendable () async throws -> CoordinationClient)?
@@ -114,13 +113,11 @@ public final class CoordinationStore: RemotePlaybackSource {
     @PerceptionIgnored private lazy var remoteSystemMedia = RemoteSystemMediaProjection()
 
 
-    @PerceptionIgnored private var observation: CoordinationObservation?
     @PerceptionIgnored private var songCache: [String: Song] = [:]
     @PerceptionIgnored private var rebuildGeneration = 0
     @PerceptionIgnored private var observationGeneration = 0
 
-    public init(service: CoordinationService, repository: LibraryRepository) {
-        self.service = service
+    public init(repository: LibraryRepository) {
         self.repository = repository
     }
 
@@ -134,25 +131,11 @@ public final class CoordinationStore: RemotePlaybackSource {
     public var isRegistered: Bool { state.isRegistered }
     public var controlledDeviceId: String? { state.controlledDeviceId }
 
-    /// Observes the service and connects when this device is registered.
+    /// Observes the core and connects when this device is registered.
     /// Call after sign-in.
     public func start() {
-        guard observation == nil, coreTasks.isEmpty else { return }
-        if let coreCoordination, let corePlayback {
-            startCore(coordination: coreCoordination, playback: corePlayback)
-            return
-        }
-        observationGeneration += 1
-        let generation = observationGeneration
-        observation = service.observe { [weak self] event in
-            Task { @MainActor [weak self] in
-                guard let self,
-                      self.observation != nil,
-                      self.observationGeneration == generation else { return }
-                self.handle(event)
-            }
-        }
-        service.start()
+        guard coreTasks.isEmpty, let coreCoordination, let corePlayback else { return }
+        startCore(coordination: coreCoordination, playback: corePlayback)
     }
 
     /// Stops observing and disconnects (sign-out).
@@ -173,119 +156,88 @@ public final class CoordinationStore: RemotePlaybackSource {
         coreConfigKey = nil
         clearCoreHandoff()
         coreInput = nil
-        observation?.cancel()
-        observation = nil
-        if coreCoordination == nil, controlledDeviceId != nil {
-            service.endControlSession()
-        }
         rebuildGeneration += 1
         songCache.removeAll()
         state = CoordinationState()
         groups = DeviceGroups()
         handoffStatus = .idle
         remoteNowPlaying = nil
-        if coreCoordination == nil { service.disconnect() }
     }
 
     // MARK: Connection
 
     /// Registers this device with the coordination server and connects.
     public func connect(serverUrl: String, identityUrl: String, deviceName: String) async throws {
-        if let coreCoordination {
-            let input = CoordinationConnectInput(deviceName: deviceName, identityUrl: identityUrl,
-                                                 platform: PlatformDevice.coordinationPlatform, serverUrl: serverUrl)
-            let generation = observationGeneration
-            let client = try await coreCoordination()
-            let key = try await coordinationConfigKey()
-            guard generation == observationGeneration else { throw CancellationError() }
-            coreInput = input
-            coreConfigKey = key
-            try await client.connect(input)
-            guard generation == observationGeneration else { throw CancellationError() }
-            if let key { try preferences?.setJSON(input, for: key) }
-            state.config = .init(serverUrl: serverUrl, identityUrl: identityUrl)
-            return
-        }
-        let config = CoordinationConfig(serverUrl: serverUrl, identityUrl: identityUrl)
-        service.saveConfig(config)
-        try await service.connect(config: config, deviceName: deviceName)
+        guard let coreCoordination else { throw CoordinationError(code: "not_connected", reason: "The core is not running") }
+        let input = CoordinationConnectInput(deviceName: deviceName, identityUrl: identityUrl,
+                                             platform: PlatformDevice.coordinationPlatform, serverUrl: serverUrl)
+        let generation = observationGeneration
+        let client = try await coreCoordination()
+        let key = try await coordinationConfigKey()
+        guard generation == observationGeneration else { throw CancellationError() }
+        coreInput = input
+        coreConfigKey = key
+        try await client.connect(input)
+        guard generation == observationGeneration else { throw CancellationError() }
+        if let key { try preferences?.setJSON(input, for: key) }
+        state.config = .init(serverUrl: serverUrl, identityUrl: identityUrl)
     }
 
     public func disconnect() {
         stopControlling(showToast: false)
         // A handoff cannot finish once the connection is gone.
         handoffStatus = .idle
-        if let coreCoordination {
-            coreConnectionTask?.cancel()
-            let id = transactionId
-            coreConnectionTask = Task {
-                guard let client = try? await coreCoordination(), !Task.isCancelled else { return }
-                if let id { try? await client.cancelHandoff(.init(transactionId: id)) }
-                try? await client.disconnect()
-            }
-            return
+        guard let coreCoordination else { return }
+        coreConnectionTask?.cancel()
+        let id = transactionId
+        coreConnectionTask = Task {
+            guard let client = try? await coreCoordination(), !Task.isCancelled else { return }
+            if let id { try? await client.cancelHandoff(.init(transactionId: id)) }
+            try? await client.disconnect()
         }
-        service.disconnect()
     }
 
     public func reconnect() async {
-        if let coreCoordination, let coreInput {
-            await coreConnectionTask?.value
-            try? await coreCoordination().connect(coreInput)
-            return
-        }
-        if coreCoordination == nil { await service.reconnect() }
+        guard let coreCoordination, let coreInput else { return }
+        await coreConnectionTask?.value
+        try? await coreCoordination().connect(coreInput)
     }
+
     /// Unregisters this device and clears its tokens.
     public func forgetDevice() async {
         stopControlling(showToast: false)
-        if let coreCoordination {
-            do {
-                try await coreCoordination().forgetDevice()
-                forgetCoreConfig()
-            } catch { toasts?.show(error: error) }
-            return
-        }
-        await service.forgetCurrentDevice()
+        guard let coreCoordination else { return }
+        do {
+            try await coreCoordination().forgetDevice()
+            forgetCoreConfig()
+        } catch { toasts?.show(error: error) }
     }
+
     /// Deletes the coordination account and all its devices.
     public func deleteAccount() async throws {
         stopControlling(showToast: false)
-        if let coreCoordination {
-            try await coreCoordination().deleteAccount()
-            forgetCoreConfig()
-            return
-        }
-        try await service.deleteAccount()
+        guard let coreCoordination else { throw Self.coreUnavailable }
+        try await coreCoordination().deleteAccount()
+        forgetCoreConfig()
     }
 
     // MARK: Devices
 
     public func refreshDevices() async throws {
-        if let coreCoordination {
-            try await coreCoordination().refreshDevices()
-            state.lastSyncAt = Date()
-            return
-        }
-        try await service.refreshDevices()
-        service.requestSnapshots()
+        guard let coreCoordination else { throw Self.coreUnavailable }
+        try await coreCoordination().refreshDevices()
+        state.lastSyncAt = Date()
     }
 
     public func rename(deviceId: String, name: String) async throws {
-        if let coreCoordination {
-            try await coreCoordination().renameDevice(.init(deviceId: deviceId, rpcName: name))
-            return
-        }
-        try await service.renameDevice(id: deviceId, name: name)
+        guard let coreCoordination else { throw Self.coreUnavailable }
+        try await coreCoordination().renameDevice(.init(deviceId: deviceId, rpcName: name))
     }
 
     public func revoke(deviceId: String) async throws {
-        if let coreCoordination {
-            try await coreCoordination().revokeDevice(.init(deviceId: deviceId))
-            if deviceId == state.deviceId { forgetCoreConfig() }
-            return
-        }
-        try await service.revokeDevice(id: deviceId)
+        guard let coreCoordination else { throw Self.coreUnavailable }
+        try await coreCoordination().revokeDevice(.init(deviceId: deviceId))
+        if deviceId == state.deviceId { forgetCoreConfig() }
     }
 
     // MARK: Remote control
@@ -296,16 +248,11 @@ public final class CoordinationStore: RemotePlaybackSource {
               let device = state.devices.first(where: { $0.id == deviceId }),
               device.revokedAt == nil,
               state.deviceSnapshots[deviceId]?.isOnline == true else { return }
-        if coreCoordination != nil {
-            var next = state
-            next.controlledDeviceId = deviceId
-            apply(next)
-            sendCoreControl(deviceId)
-        } else {
-            if controlledDeviceId != nil { service.endControlSession() }
-            service.beginControlSession(targetDeviceId: deviceId)
-            service.requestSnapshots()
-        }
+        guard coreCoordination != nil else { return }
+        var next = state
+        next.controlledDeviceId = deviceId
+        apply(next)
+        sendCoreControl(deviceId)
         toasts?.success(
             "settings.crossDevice.toast.remoteControlSuccess",
             ["name": device.name]
@@ -317,24 +264,19 @@ public final class CoordinationStore: RemotePlaybackSource {
     }
 
     public func send(_ command: CoordinationRemoteCommand) async throws {
-        if let coreCoordination {
-            guard let id = controlledDeviceId, let snapshot = state.deviceSnapshots[id], snapshot.isOnline else {
-                throw CoordinationError(code: "not_connected", reason: "The controlled device is offline")
-            }
-            await coreControlTask?.value
-            try Task.checkCancellation()
-            guard controlledDeviceId == id else { throw CancellationError() }
-            try await coreCoordination().sendCommand(.init(command: command.coreCommand,
-                expectedGeneration: Int64(snapshot.generation), targetDeviceId: id))
-            return
+        guard let coreCoordination else { throw Self.coreUnavailable }
+        guard let id = controlledDeviceId, let snapshot = state.deviceSnapshots[id], snapshot.isOnline else {
+            throw CoordinationError(code: "not_connected", reason: "The controlled device is offline")
         }
-        let result = try await service.sendActiveControlCommand(command)
-        try Self.requireSuccessfulCommand(result)
+        await coreControlTask?.value
+        try Task.checkCancellation()
+        guard controlledDeviceId == id else { throw CancellationError() }
+        try await coreCoordination().sendCommand(.init(command: command.coreCommand,
+            expectedGeneration: Int64(snapshot.generation), targetDeviceId: id))
     }
 
-    static func requireSuccessfulCommand(_ result: CoordinationCommandResult) throws {
-        guard case let .error(code, reason) = result else { return }
-        throw CoordinationError(code: code, reason: reason)
+    private static var coreUnavailable: CoordinationError {
+        CoordinationError(code: "not_connected", reason: "The core is not running")
     }
 
     // MARK: Handoff
@@ -345,15 +287,12 @@ public final class CoordinationStore: RemotePlaybackSource {
         handoffStatus = .inProgress(deviceName: deviceName)
         toasts?.show(.key("settings.crossDevice.toast.preparingRelay"))
         do {
-            if let coreCoordination {
-                guard let snapshot = state.deviceSnapshots[deviceId] else {
-                    throw CoordinationError(code: "not_found", reason: "No playback snapshot")
-                }
-                try await coreCoordination().requestHandoff(.init(expectedGeneration: Int64(snapshot.generation),
-                    expectedSnapshotRevision: Int64(snapshot.snapshotRevision), sourceDeviceId: deviceId))
-            } else {
-                try service.requestHandoffCandidateFromCache(sourceDeviceId: deviceId)
+            guard let coreCoordination else { throw Self.coreUnavailable }
+            guard let snapshot = state.deviceSnapshots[deviceId] else {
+                throw CoordinationError(code: "not_found", reason: "No playback snapshot")
             }
+            try await coreCoordination().requestHandoff(.init(expectedGeneration: Int64(snapshot.generation),
+                expectedSnapshotRevision: Int64(snapshot.snapshotRevision), sourceDeviceId: deviceId))
         } catch {
             let code = (error as? CoordinationError)?.code ?? error.localizedDescription
             handoffStatus = .failed(code: code)
@@ -546,7 +485,7 @@ public final class CoordinationStore: RemotePlaybackSource {
     private func stopControlling(showToast: Bool) {
         guard controlledDeviceId != nil || remoteNowPlaying != nil else { return }
         state.controlledDeviceId = nil
-        if coreCoordination == nil { service.endControlSession() } else { sendCoreControl(nil) }
+        sendCoreControl(nil)
         remoteNowPlaying = nil
         if showToast {
             toasts?.show(.key("settings.crossDevice.toast.exitRemoteControl"))
