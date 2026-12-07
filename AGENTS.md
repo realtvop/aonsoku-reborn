@@ -548,6 +548,10 @@ account observers and calls Playback.clear while the core account is still open.
   classes, and `tsconfig.electron-renderer.json` type-checks it.
   Web and Electron persist the full-screen player's landscape side panel in
   the player store. Portrait continues to use the router's player tab.
+  The full-screen queue (`src/app/components/fullscreen/queue-snap.ts`) snaps
+  between History and the current song by the iOS rule: a settled scroll
+  within 44px of where it rested goes back, a longer one moves on, so the
+  current song is at the top or just below the queue.
 - **Android (native)**: `android/` is a standalone Gradle project (Kotlin DSL,
   version catalog in `android/gradle/libs.versions.toml`, AGP 9 with built-in
   Kotlin) with three modules. It does not use Capacitor, a WebView, or the web
