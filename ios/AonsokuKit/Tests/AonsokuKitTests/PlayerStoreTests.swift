@@ -7,6 +7,25 @@ import XCTest
 
 @MainActor
 final class PlayerStoreTests: XCTestCase {
+    func testPlaybackDisplayCacheRejectsAnotherAccountAndClearsOnReset() throws {
+        let fixture = try AppModelFixture(account: nil, isolateStorage: true, makeBridge: { throw CancellationError() })
+        let store = fixture.model.player
+        let snapshot = makePlaybackDisplaySnapshot(accountKey: "alice")
+        try fixture.preferences.setJSON(snapshot, for: PlayerStore.displayCacheKey)
+        store.restoreCached(accountKey: "bob")
+        XCTAssertNil(store.localSong)
+        XCTAssertEqual(store.localQueue, .empty)
+        XCTAssertNil(fixture.preferences.getString(PlayerStore.displayCacheKey))
+
+        try fixture.preferences.setJSON(snapshot, for: PlayerStore.displayCacheKey)
+        store.restoreCached(accountKey: "alice")
+        XCTAssertEqual(store.localSong?.id, "saved")
+        store.clearAll()
+        XCTAssertNil(store.localSong)
+        XCTAssertEqual(store.localClock, .zero)
+        XCTAssertNil(fixture.preferences.getString(PlayerStore.displayCacheKey))
+    }
+
     func testQueueStoresLibraryIdentityBeforeResolvingPlaybackURL() async throws {
         let fixture = try PlayerStoreTestFixture()
         defer { fixture.audio.shutdown() }
@@ -799,6 +818,16 @@ final class PlayerStoreTests: XCTestCase {
         XCTAssertEqual(store.sleepTimer, .off)
         fixture.audio.shutdown()
     }
+}
+
+func makePlaybackDisplaySnapshot(accountKey: String) -> PlaybackDisplaySnapshot {
+    let song = makeSong("saved")
+    return PlaybackDisplaySnapshot(
+        accountKey: accountKey, song: song, position: 23, duration: 90,
+        contextSongs: [song, makeSong("next")], contextIndex: 0,
+        source: AudioQueueSource(type: "album", id: "saved-album"), sourceName: "Saved album",
+        userQueue: [makeSong("manual")], inUserQueue: false, shuffle: true, repeatMode: .all
+    )
 }
 
 @MainActor

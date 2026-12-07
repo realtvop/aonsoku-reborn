@@ -330,12 +330,34 @@ class CoreMediaCutoverTest {
             graph.player.shutdown()
             graph.services.shutdownCoreBridge()
         }
-        val restoredClient = world.await { graph.coreBridge().client }
-        val restored = world.await { restoredClient.playback.restorePersistedState() }
+        val streamRequests = world.server.requests.count { it == "stream" }
+        world.await {
+            graph.session.restore()
+            graph.player.primePlayback()
+        }
+        val restoredClient = world.await { graph.accountClient() }
+        val restored = world.await { restoredClient.playback.getState() }
         assertEquals(songs.first().id, restored.currentSong?.id)
         assertEquals(PlaybackStateStatus.Paused, restored.status)
         assertEquals(1.0, restored.positionSec, 0.3)
+        assertNull(restored.clockAnchor)
+        assertEquals(songs.first().id, graph.player.state.value.current?.id)
+        assertFalse(graph.player.state.value.isPlaying)
+        assertEquals(1.0, graph.player.progress.value.position, 0.3)
         assertEquals(songs.last().id, world.await { restoredClient.queue.getState() }.userQueue.single().id)
+        assertEquals(streamRequests, world.server.requests.count { it == "stream" })
+
+        graph.player.connect()
+        graph.player.seek(1.5)
+        world.waitUntil("the unloaded song to seek without opening a stream") {
+            graph.player.progress.value.position == 1.5
+        }
+        assertEquals(streamRequests, world.server.requests.count { it == "stream" })
+        graph.player.togglePlayPause()
+        world.waitUntil("first Play loads the song at the new position") {
+            val state = world.await { restoredClient.playback.getState() }
+            state.status == PlaybackStateStatus.Playing && (state.clockAnchor?.baseTimeSec ?: 0.0) >= 1.49
+        }
 
         world.await { graph.signOut() }
         world.signIn()

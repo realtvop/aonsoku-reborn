@@ -1,4 +1,5 @@
 import AonsokuCoreGenerated
+import CryptoKit
 import Foundation
 import Perception
 
@@ -174,6 +175,7 @@ public final class AppModel {
 
         player.corePlayback = session.afterCoreStartup(services.corePlayback)
         player.coreQueue = session.afterCoreStartup(services.coreQueue)
+        if services.usesCore { player.displayPreferences = services.preferences }
         if services.usesCore, services.audio.usesCorePlayback { services.audio.corePlayerStore = player }
         let coreOffline = session.afterCoreStartup(services.coreOffline)
         downloads.coreOffline = coreOffline
@@ -452,12 +454,16 @@ public final class AppModel {
         smartDownloadsGeneration &+= 1
         smartDownloadsNeedFavoritesReload = false
         smartDownloadsReady = false
-        if services.usesCore { player.stopCoreObservation() }
-        player.clearAll()
+        resetAccountPlayer()
         downloads.stop()
         sync.stop()
         coordination.stop()
         resetAccountStores()
+    }
+
+    private func resetAccountPlayer() {
+        if services.usesCore { player.stopCoreObservation() }
+        player.clearAll()
     }
 
     /// Listens for the machine sleeping and waking and, where the platform
@@ -515,7 +521,10 @@ public final class AppModel {
         desktopMigration.withdraw()
         smartDownloadsReady = false
         services.library.initialize(startAutomaticSync: false)
-        if let account = session.account { restoreHome(for: account) }
+        if let account = session.account {
+            restoreHome(for: account)
+            if services.usesCore { player.scopeDisplay(to: Self.playbackDisplayAccountKey(for: account)) }
+        }
         pinned.load()
         history.load()
         player.start()
@@ -543,8 +552,16 @@ public final class AppModel {
         }
     }
 
+    private static func accountKey(for account: ServerAccount) -> String {
+        "\(account.primaryUrl.utf8.count):\(account.primaryUrl)\(account.username)"
+    }
+
+    static func playbackDisplayAccountKey(for account: ServerAccount) -> String {
+        SHA256.hash(data: Data(accountKey(for: account).utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
     private func restoreHome(for account: ServerAccount) {
-        let key = "\(account.primaryUrl.utf8.count):\(account.primaryUrl)\(account.username)"
+        let key = Self.accountKey(for: account)
         if !home.isScoped(to: key) { home.restoreCached(accountKey: key) }
     }
 
@@ -560,7 +577,7 @@ public final class AppModel {
         let pending = session.account.flatMap {
             restoredPendingRequest(for: .init(account: $0), owner: owner)
         }
-        if let account = session.account {
+        if let account = session.account, !session.hasPendingCoreSignOut {
             if let pending {
                 pendingAccountSwitch = pending
             } else {
@@ -570,6 +587,12 @@ public final class AppModel {
                 ) {
                 case .adopt:
                     restoreHome(for: account)
+                    let key = Self.playbackDisplayAccountKey(for: account)
+                    if owner?.isSameAccount(as: next) == true {
+                        player.restoreCached(accountKey: key)
+                    } else {
+                        player.scopeDisplay(to: key)
+                    }
                 case .confirm(let reason):
                     pendingAccountSwitch = AccountSwitchRequest(
                         reason: reason, serverUrl: next.serverUrl, username: next.username
@@ -581,6 +604,7 @@ public final class AppModel {
             try await $0.session.restoreCore(owner: owner, pending: pending)
         }
         session.coreStartup = accountTransition
+        if player.displayAccountKey != nil { player.start() }
     }
 
     // The public launch and alert actions are synchronous. Account stores
@@ -611,15 +635,20 @@ public final class AppModel {
     private func admitCoreState(_ state: AonsokuCoreGenerated.SessionState) throws {
         switch state {
         case .signedOut:
+            resetAccountPlayer()
             clearPendingAccountSwitch()
             home.reset()
             if !hasAccountData { desktopMigration.look() }
         case .signedIn:
             guard let account = session.account else { throw SubsonicAPIError.notSignedIn }
+            if let key = player.displayAccountKey, key != Self.playbackDisplayAccountKey(for: account) {
+                resetAccountPlayer()
+            }
             try recordLibraryOwner(.init(account: account))
             clearPendingAccountSwitch()
             activate()
         case let .pendingSwitch(pending):
+            resetAccountPlayer()
             let next = LibraryAccountIdentity(
                 serverUrl: pending.nextAccount.primaryServerUrl, username: pending.nextAccount.username
             )

@@ -424,10 +424,15 @@ generation and uses the target's autoplay intent. The source holds its episode
 during relinquish and gives up ownership on commit. Playback records and
 scrobble delivery outcomes live in account-scoped SQLite tables and are erased
 with the owner's data. The outbox backs off individual transient failures and
-retains uncertain submissions. Restoring a record resolves its source again
-and loads it paused. Apple imports a saved native queue and position on the
-first core restore. Playback records omit signed URLs and platform-private
-song data. `@aonsoku/core/playback-shared` supplies pure ReplayGain math to the
+retains uncertain submissions. Cold restore and legacy queue import publish
+paused playback and system media metadata from local data. The first Play
+resolves and loads audio at that position, including any intervening seek.
+Handoff preparation still waits for host audio readiness. Android projects
+the restored queue and playback before releasing the splash screen. Apple
+hydrates an account-scoped playback display snapshot alongside Home before
+Core starts. Live Core state replaces that snapshot, including idle, and
+account teardown clears it. Playback records omit signed URLs and
+platform-private song data. `@aonsoku/core/playback-shared` supplies pure ReplayGain math to the
 Web renderer and shared gain, scrobble tracking and threshold rules, and
 playback time sanitization to Electron's native audio service. Electron
 restores its existing persisted queue and renderer song snapshots.

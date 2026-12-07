@@ -751,6 +751,44 @@ final class CoreBridgeTests: XCTestCase {
     }
 
     @MainActor
+    func testPlaybackMirrorYieldsToLiveIdleAfterRelaunch() async throws {
+        let fixture = try await AppleCoreStoreFixture()
+        let preferences = fixture.fixture.preferences
+        let player = fixture.app.player
+        player.play([Song(id: "song-one", title: "First"), Song(id: "song-two", title: "Second")])
+        let snapshot = try await pollCore {
+            preferences.getJSON(PlayerStore.displayCacheKey, as: PlaybackDisplaySnapshot.self)
+        }
+        XCTAssertEqual(snapshot.song.id, "song-one")
+        XCTAssertEqual(snapshot.contextSongs.map(\.id), ["song-one", "song-two"])
+        XCTAssertEqual(snapshot.song.streamUrl, "aonsoku-media://stream?id=song-one")
+
+        try await fixture.client.playback.stop()
+        _ = try await pollCore {
+            player.localSong == nil && preferences.getString(PlayerStore.displayCacheKey) == nil ? true : nil
+        }
+        try await fixture.client.playback.clear()
+        player.stopCoreObservation()
+        try preferences.setJSON(snapshot, for: PlayerStore.displayCacheKey)
+
+        let relaunched = fixture.fixture.relaunch()
+        relaunched.start()
+        XCTAssertEqual(relaunched.player.localSong?.id, "song-one")
+        XCTAssertEqual(relaunched.player.localQueue.upNext.map(\.song.id), ["song-two"])
+        XCTAssertFalse(relaunched.player.localIsPlaying)
+
+        try await relaunched.waitForAccountTransition()
+        _ = try await pollCore {
+            relaunched.player.localSong == nil && relaunched.player.localQueue == .empty &&
+                preferences.getString(PlayerStore.displayCacheKey) == nil ? true : nil
+        }
+        XCTAssertEqual(relaunched.player.localClock.position(), 0)
+        XCTAssertFalse(relaunched.player.localIsPlaying)
+        relaunched.player.stopCoreObservation()
+        try await fixture.shutdown()
+    }
+
+    @MainActor
     func testAppleDownloadsStoreThroughPackagedCore() async throws {
         let gate = CoreDownloadGate()
         let bytes = Data([0, 1, 2, 3, 254, 255])

@@ -1784,10 +1784,9 @@ class PlaybackService : MediaSessionService(), AudioService {
             .setSessionActivity(openPlayerIntent())
             .build()
 
-        showNotification()
-
         registerSystemReceivers()
         AppServices.current()?.currentCoreBridge()?.refreshSystemMedia()
+        showNotification()
     }
 
     /** Opens the app on its player, for the notification and the system's media controls. */

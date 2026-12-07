@@ -354,10 +354,11 @@ it("queues one LRU fill for a playing remote song and defers transfer on metered
     yield* host.network(true, true);
     yield* queue.setContextQueue({ songs: [song("streaming"), song("preloaded")], currentIndex: 0 });
     yield* playback.importLegacyQueue(yield* queue.exportHandoffState, 0);
-    yield* until(() => host.preloads.length > 0);
+    expect(host.preloads).toHaveLength(0);
     expect((yield* offline.getState).downloads).toEqual([]);
 
     yield* playback.play();
+    yield* until(() => host.preloads.length > 0);
     const filled = yield* offline.watchState.pipe(
       Stream.filter((state) => state.downloads.some(({ status }) => status === "pausedMetered")),
       Stream.runHead,
@@ -594,12 +595,33 @@ it("exports and applies handoff state and restores a credential-free debounced r
     expect(host.actions.filter((action) => action === "pause")).toHaveLength(pauses);
 
     yield* session.signIn(login);
-    expect(yield* playback.restorePersistedState).toMatchObject({ status: "paused", positionSec: 42, volume: 0.6 });
-    expect(host.loads.at(-1)).toMatchObject({ autoplay: false, startTimeSec: 42, source: { songId: "manual" } });
+    const loadCount = host.loads.length;
+    const seekCount = host.seeks.length;
+    expect(yield* playback.restorePersistedState).toMatchObject({
+      status: "paused", currentSong: { id: "manual" }, positionSec: 42, durationSec: 100,
+      volume: 0.6, effectiveGain: 0.6, sourceMode: "remoteStream", clockAnchor: null,
+    });
+    expect(host.loads).toHaveLength(loadCount);
+    expect(host.media.at(-1)).toMatchObject({
+      songId: "manual", positionSec: 42, isPlaying: false, canPlay: true, canPause: false,
+    });
     expect(yield* session.withQueue((current) => current.getState)).toMatchObject({
       isInUserQueue: true, contextQueue: { sourceId: { _tag: "album", id: "source:1" } },
     });
     expect(host.scrobbles(false)).toHaveLength(1);
+    expect(yield* playback.exportHandoffSnapshot).toMatchObject({
+      sessionId: snapshot.sessionId, logicalPlaybackSessionId: "remote-episode",
+      songId: "manual", progressSeconds: 42, isPlaying: false, isWaiting: false,
+    });
+    yield* playback.pause;
+    expect(host.actions.filter((action) => action === "pause")).toHaveLength(pauses);
+    yield* playback.seek(51);
+    expect(yield* playback.getState).toMatchObject({ status: "paused", positionSec: 51 });
+    expect(host.seeks).toHaveLength(seekCount);
+    expect(host.loads).toHaveLength(loadCount);
+    yield* playback.play();
+    expect(host.loads).toHaveLength(loadCount + 1);
+    expect(host.loads.at(-1)).toMatchObject({ autoplay: true, startTimeSec: 51, source: { songId: "manual" } });
   }),
 ));
 
@@ -626,6 +648,45 @@ it("keeps owed submissions across teardown and erases both playback tables befor
     expect(host.db.prepare("SELECT username FROM playback_scrobble_queue").all()).toEqual([]);
     expect(host.db.prepare("SELECT username FROM playback_persisted_state").all()).toEqual([]);
     expect(yield* playback.restorePersistedState).toMatchObject({ status: "idle", currentSong: null });
+  }),
+));
+
+it("imports legacy queues without loading and supports commands on the paused selection", () => run((host) =>
+  Effect.gen(function* () {
+    const queue = yield* (yield* SessionScope).withQueue(Effect.succeed);
+    const playback = yield* PlaybackOrchestrator;
+    yield* queue.setContextQueue({
+      songs: [song("a"), { ...song("b"), replayGain: { trackGain: -6 } }, song("c")], currentIndex: 1,
+    });
+    const saved = yield* queue.exportHandoffState;
+    yield* queue.clear;
+    yield* playback.importLegacyQueue(saved, 21);
+    expect(yield* playback.getState).toMatchObject({ status: "paused", currentSong: { id: "b" }, positionSec: 21 });
+    expect(host.loads).toHaveLength(0);
+
+    yield* playback.previous;
+    expect(yield* playback.getState).toMatchObject({ status: "paused", positionSec: 0 });
+    expect(host.seeks).toHaveLength(0);
+    yield* playback.setVolume(0.5);
+    yield* playback.setReplayGainConfig({ mode: "track", preAmpDb: 0, defaultGainDb: 0 });
+    expect(host.gains.at(-1)).toBeCloseTo(0.5 * 10 ** (-6 / 20));
+    yield* playback.stop;
+    expect(host.actions).not.toContain("stop");
+
+    yield* playback.restorePersistedState;
+    yield* playback.next;
+    expect(host.loads.at(-1)).toMatchObject({ autoplay: false, source: { songId: "c" } });
+    yield* playback.stop;
+    yield* playback.restorePersistedState;
+    yield* playback.playAtIndex({ index: 0 });
+    expect(host.loads.at(-1)).toMatchObject({ autoplay: true, source: { songId: "a" } });
+    yield* playback.stop;
+    yield* playback.restorePersistedState;
+    const stops = host.actions.filter((action) => action === "stop").length;
+    yield* playback.clear;
+    expect(host.actions.filter((action) => action === "stop")).toHaveLength(stops);
+    expect(yield* playback.restorePersistedState).toMatchObject({ status: "idle", currentSong: null });
+    expect((yield* queue.getState).contextQueue.songs).toEqual([]);
   }),
 ));
 
@@ -831,6 +892,19 @@ it("holds a relinquished episode and adopts the committed identity and autoplay 
     expect(yield* Effect.result(playback.applyCommittedHandoffSnapshot({
       snapshot, songs: [track], generation: 6, autoplay: false,
     }))).toMatchObject({ _tag: "Failure", failure: { kind: "invalidInput" } });
+
+    yield* session.signOut();
+    yield* session.signIn(login);
+    const loadCount = host.loads.length;
+    yield* playback.restorePersistedState;
+    expect(host.loads).toHaveLength(loadCount);
+    expect(yield* playback.exportHandoffSnapshot).toMatchObject({
+      sessionId: snapshot.sessionId, generation: 7, logicalPlaybackSessionId: snapshot.logicalPlaybackSessionId,
+      isPlaying: false, isWaiting: false,
+    });
+    yield* playback.applyCommittedHandoffSnapshot({ snapshot, songs: [track], generation: 7, autoplay: false });
+    expect(host.loads).toHaveLength(loadCount + 1);
+    expect(host.loads.at(-1)).toMatchObject({ autoplay: false, source: { songId: track.id } });
   }),
 ));
 

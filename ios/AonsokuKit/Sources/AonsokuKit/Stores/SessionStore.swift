@@ -545,6 +545,10 @@ public final class SessionStore {
         }
     }
 
+    var hasPendingCoreSignOut: Bool {
+        preferences.getString(Self.coreSignOutKey) != nil
+    }
+
     func restoreCore(owner: LibraryAccountIdentity?, pending: AccountSwitchRequest?) async throws -> AonsokuCoreGenerated.SessionState {
         guard let coreServices else { return .signedOut }
         try await finishCoreSignOut()

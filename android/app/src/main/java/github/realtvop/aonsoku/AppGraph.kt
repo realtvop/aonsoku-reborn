@@ -199,14 +199,17 @@ class AppGraph(
     private val _initialized = MutableStateFlow(false)
     val initialized = _initialized.asStateFlow()
 
-    /** The splash screen stays up until settings, the account and its Home mirror are ready. */
+    /** Holds the splash for settings, the account and its local Home and playback state. */
     fun initialize() {
         scope.launch {
             try {
                 settings.load()
                 session.restore()
                 homeAccountKey()?.let { homeCache.prime(it) }
-                if (session.state.value is SessionState.SignedIn) startSession()
+                if (session.state.value is SessionState.SignedIn) {
+                    player.primePlayback()
+                    startSession()
+                }
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
             } catch (error: Exception) {

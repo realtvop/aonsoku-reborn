@@ -106,6 +106,7 @@ class PlayerController(
     private var serviceJob: Job? = null
     private var bindRequested = false
     private var coreJob: Job? = null
+    private var restored = false
     private val core = CorePlayback(client, library, { settings.current.useAlbumCoverForSongs },
         { knownSongs.get(it) }, { leaveRadio() })
     private var radioCommand: AudioCommand.PlayRadio? = null
@@ -154,16 +155,35 @@ class PlayerController(
 
     // region Connection
 
+    private suspend fun restorePlayback() {
+        if (restored) return
+        runSuspendCatching {
+            val saved = preferences.getQueueState()?.takeIf(String::isNotBlank)
+            val legacy = saved?.let { PlaybackPersistState.fromJson(JSONObject(it)) }
+            if (core.restore(legacy, settings.current.replayGain.toConfig())) preferences.setQueueState("")
+            restored = true
+        }.exceptionOrNull()?.let { Log.w(TAG, "Playback restore failed", it) }
+    }
+
+    /** Projects the local checkpoint before startup can dismiss the splash screen. */
+    internal suspend fun primePlayback() {
+        restorePlayback()
+        runSuspendCatching {
+            core.withClient { rpc ->
+                val playback = rpc.playback.getState()
+                val queue = rpc.queue.getState().toNative()
+                coreState = playback
+                coreQueue = queue
+                projectCorePlayback(playback)
+                onQueue(queue)
+            }
+        }.exceptionOrNull()?.let { Log.w(TAG, "Playback startup projection failed", it) }
+    }
+
     /** Starts and binds the playback service; safe to call repeatedly. */
     fun connect() {
         if (bindRequested) return
         coreJob = scope.launch {
-            val prepared = runSuspendCatching {
-                val saved = preferences.getQueueState()?.takeIf(String::isNotBlank)
-                val legacy = saved?.let { PlaybackPersistState.fromJson(JSONObject(it)) }
-                if (core.restore(legacy, settings.current.replayGain.toConfig())) preferences.setQueueState("")
-            }
-            prepared.exceptionOrNull()?.let { Log.w(TAG, "Playback restore failed", it) }
             launch {
                 client().playback.watchState().collect {
                     val previous = coreState
@@ -180,6 +200,7 @@ class PlayerController(
                     if (radioCommand == null) onQueue(coreQueue)
                 }
             }
+            launch { restorePlayback() }
             launch {
                 settings.state.map { it.replayGain }.distinctUntilChanged().collect {
                     core.withClient { rpc -> rpc.playback.setReplayGainConfig(it.toConfig()) }
@@ -195,6 +216,7 @@ class PlayerController(
                 }
             }
         }
+        coreQueue.currentSong?.let(::onCurrentSongChanged)
         bindRequested = true
         val intent = Intent(context, PlaybackService::class.java)
         runCatching { context.startService(intent) }
@@ -205,6 +227,7 @@ class PlayerController(
     suspend fun shutdown() {
         coreJob?.cancelAndJoin()
         coreJob = null
+        restored = false
         serviceJob?.cancelAndJoin()
         tracked = null
         hideRemote()
@@ -286,6 +309,7 @@ class PlayerController(
         serviceJob?.cancel()
         serviceJob = null
         service = null
+        if (bindRequested && radioCommand == null && coreState != null) return
         updateLocal { PlayerState() }
         setLocalProgress(PlaybackProgress())
         _sleepTimer.value = SleepTimerState()

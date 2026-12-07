@@ -44,6 +44,31 @@ public struct PlaybackClock: Hashable, Sendable {
     }
 }
 
+struct PlaybackDisplaySnapshot: Codable, Equatable {
+    let accountKey: String
+    let song: QueueSong
+    let position: Double
+    let duration: Double
+    let contextSongs: [QueueSong]
+    let contextIndex: Int
+    let source: AudioQueueSource?
+    let sourceName: String?
+    let userQueue: [QueueSong]
+    let inUserQueue: Bool
+    let shuffle: Bool
+    let repeatMode: AudioRepeatMode
+
+    var queue: AudioQueueSnapshot {
+        AudioQueueSnapshot(
+            contextSongs: contextSongs, currentIndex: contextIndex, sourceId: source, sourceName: sourceName,
+            userQueue: userQueue, originalContextSongs: [], originalUserSongs: [], shuffleHistory: [],
+            shuffleStartHistory: [], playedUserQueueHistory: [], isInUserQueue: inUserQueue,
+            isShuffleActive: shuffle, loopState: repeatMode, isPlaying: false, currentTime: position,
+            duration: duration, currentSongId: song.id, isRestored: true
+        )
+    }
+}
+
 /// What a controlled device is playing, as projected from its coordination
 /// snapshots.
 public struct RemoteNowPlaying: Hashable, Sendable {
@@ -161,6 +186,10 @@ public final class PlayerStore {
     @PerceptionIgnored private var corePlaybackState: PlaybackState?
     @PerceptionIgnored private var coreQueueRevision = 0
     @PerceptionIgnored private var coreQueueState: QueueAddToUserQueueSuccessState?
+    @PerceptionIgnored var displayPreferences: PreferencesService?
+    @PerceptionIgnored private(set) var displayAccountKey: String?
+    @PerceptionIgnored private var displaySnapshot: PlaybackDisplaySnapshot?
+    static let displayCacheKey = "playback.display.v1"
 
     public init(
         audio: AudioService,
@@ -263,6 +292,7 @@ public final class PlayerStore {
         enrichmentGeneration += 1
         enrichingSongIds.removeAll()
         if corePlayback != nil {
+            clearDisplayCache()
             if !coreObservations.isEmpty {
                 runCore { playback, _ in try await playback.clear() }
             }
@@ -1288,14 +1318,88 @@ public final class PlayerStore {
 }
 
 extension PlayerStore {
+    func scopeDisplay(to accountKey: String) {
+        displayAccountKey = accountKey
+    }
+
+    /// Hydrates the mini-player before the account's Core runtime is ready.
+    func restoreCached(accountKey: String) {
+        scopeDisplay(to: accountKey)
+        guard let snapshot = displayPreferences?.getJSON(Self.displayCacheKey, as: PlaybackDisplaySnapshot.self) else {
+            return
+        }
+        guard snapshot.accountKey == accountKey else {
+            clearDisplayCache()
+            return
+        }
+        displaySnapshot = snapshot
+        localSong = song(from: snapshot.song)
+        localQueue = Self.playerQueue(from: snapshot.queue)
+        localClock = PlaybackClock(position: snapshot.position, duration: snapshot.duration, rate: 0)
+        localIsPlaying = false
+        isBuffering = false
+        localShuffle = snapshot.shuffle
+        localRepeatMode = snapshot.repeatMode
+    }
+
+    private func clearDisplayCache() {
+        displaySnapshot = nil
+        displayPreferences?.remove(Self.displayCacheKey)
+    }
+
+    private func persistDisplay() {
+        guard let displayAccountKey, let displayPreferences, let playback = corePlaybackState else { return }
+        guard let song = playback.currentSong else {
+            if displaySnapshot != nil || displayPreferences.getString(Self.displayCacheKey) != nil {
+                clearDisplayCache()
+            }
+            return
+        }
+        // The queue and playback streams can arrive in either order.
+        guard let queue = coreQueueState, queue.currentSongId == song.id else { return }
+        let snapshot = PlaybackDisplaySnapshot(
+            accountKey: displayAccountKey, song: QueueSong(core: song, displayOnly: true),
+            position: playback.clockAnchor?.baseTimeSec ?? playback.positionSec, duration: playback.durationSec,
+            contextSongs: queue.contextQueue.songs.map { QueueSong(core: $0, displayOnly: true) },
+            contextIndex: Int(queue.contextQueue.currentIndex),
+            source: queue.contextQueue.sourceId.map(AudioQueueSource.init(core:)),
+            sourceName: queue.contextQueue.sourceName,
+            userQueue: queue.userQueue.map { QueueSong(core: $0, displayOnly: true) },
+            inUserQueue: queue.isInUserQueue, shuffle: queue.isShuffleActive,
+            repeatMode: .init(rawValue: queue.loopState.rawValue) ?? .off
+        )
+        guard snapshot != displaySnapshot else { return }
+        do {
+            try displayPreferences.setJSON(snapshot, for: Self.displayCacheKey)
+            displaySnapshot = snapshot
+        } catch {
+            // This mirror can be rebuilt from the next Core update.
+        }
+    }
+
     private func startCoreObservation(
         playback: @escaping @Sendable () async throws -> PlaybackClient,
         queue: @escaping @Sendable () async throws -> QueueClient
     ) {
         guard coreObservations.isEmpty else { return }
+        runCore { [audio, settings = settings.settings.replayGain] playback, _ in
+            let restored = try await playback.restorePersistedState()
+            if restored.currentSong == nil, let legacy = audio.legacyPlaybackForCore(),
+               let queue = legacy.queueForCore {
+                try await playback.importLegacyQueue(.init(positionSec: max(0, legacy.currentTime), queue: queue))
+                try Task.checkCancellation()
+                try audio.clearImportedPlaybackState()
+            }
+            try await playback.setReplayGainConfig(settings.coreSettings)
+        }
+        // The first live value should include the local restore, including a
+        // genuine idle state when there is no Core checkpoint.
+        let restore = coreCommand
         coreObservations = [
             Task { [weak self] in
                 do {
+                    await restore?.value
+                    try Task.checkCancellation()
                     let client = try await queue()
                     for try await state in client.watchState() {
                         guard !Task.isCancelled, let self else { break }
@@ -1312,6 +1416,8 @@ extension PlayerStore {
             },
             Task { [weak self] in
                 do {
+                    await restore?.value
+                    try Task.checkCancellation()
                     let client = try await playback()
                     for try await state in client.watchState() {
                         guard !Task.isCancelled, let self else { break }
@@ -1327,16 +1433,6 @@ extension PlayerStore {
                 }
             },
         ]
-        runCore { [audio, settings = settings.settings.replayGain] playback, _ in
-            let restored = try await playback.restorePersistedState()
-            if restored.currentSong == nil, let legacy = audio.legacyPlaybackForCore(),
-               let queue = legacy.queueForCore {
-                try await playback.importLegacyQueue(.init(positionSec: max(0, legacy.currentTime), queue: queue))
-                try Task.checkCancellation()
-                try audio.clearImportedPlaybackState()
-            }
-            try await playback.setReplayGainConfig(settings.coreSettings)
-        }
     }
 
     func stopCoreObservation() {
@@ -1345,6 +1441,7 @@ extension PlayerStore {
         coreCommands.values.forEach { $0.cancel() }
         coreCommands.removeAll()
         coreCommand = nil
+        displayAccountKey = nil
     }
 
     @discardableResult
@@ -1379,7 +1476,9 @@ extension PlayerStore {
     }
 
     private func projectCorePlayback() {
+        persistDisplay()
         guard radio == nil else { return }
+        let previousSongID = localSong?.id
         if let playback = corePlaybackState {
             localIsPlaying = [.playing, .loading, .buffering].contains(playback.status)
             isBuffering = [.loading, .buffering].contains(playback.status)
@@ -1406,7 +1505,14 @@ extension PlayerStore {
             }
             localSong = playback.currentSong.map { song(from: QueueSong(core: $0)) }
         }
-        guard let queue = coreQueueState else { return }
+        guard let queue = coreQueueState else {
+            if corePlaybackState != nil, localSong == nil || localSong?.id != previousSongID {
+                localQueue = .empty
+                localShuffle = false
+                localRepeatMode = .off
+            }
+            return
+        }
         let context = queue.contextQueue
         let snapshot = AudioQueueSnapshot(
             contextSongs: context.songs.map(QueueSong.init(core:)),
@@ -1633,8 +1739,13 @@ extension QueueSong {
     }
 
     init(core song: AonsokuCoreGenerated.QueueSong) {
+        self.init(core: song, displayOnly: false)
+    }
+
+    init(core song: AonsokuCoreGenerated.QueueSong, displayOnly: Bool) {
         self.init(id: song.id, title: song.title, artist: song.artist, artistId: song.artistId, album: song.album,
-                  albumId: song.albumId, duration: song.duration, coverArtId: song.coverArtId, streamUrl: song.streamUrl,
+                  albumId: song.albumId, duration: song.duration, coverArtId: song.coverArtId,
+                  streamUrl: displayOnly ? LibraryMediaReference(songID: song.id).urlString : song.streamUrl,
                   replayGain: song.replayGain.map {
                       .init(trackGain: $0.trackGain, trackPeak: $0.trackPeak, albumGain: $0.albumGain, albumPeak: $0.albumPeak)
                   })
