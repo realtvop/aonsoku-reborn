@@ -120,7 +120,7 @@ class CoreBridgeDeviceTest {
                 secure.secureDelete(HostSecureDeletePayload(key))
                 assertNull(secure.secureGet(get))
 
-                HostFileSystemAdapter.production(context).use { fs ->
+                HostFileSystemAdapter.forContext(context, AndroidCoreFiles).use { fs ->
                     val paths = fs.storagePaths()
                     val source = File(paths.tempDir, "track.wav").apply { writeText(value) }
                     val dest = File(paths.downloadsDir, "track.wav")
@@ -215,7 +215,7 @@ class CoreBridgeDeviceTest {
                         assertEquals(OfflineErrorKind.Network, rejected.errorKind)
                         assertNull(core.offline.getCachedSong(OfflineGetCachedSongPayload("xml")))
 
-                        HostFileSystemAdapter.production(context).use { fs ->
+                        HostFileSystemAdapter.forContext(context, AndroidCoreFiles).use { fs ->
                             val staging = File(fs.storagePaths().tempDir)
                             core.offline.enqueue(download("slow"))
                             withTimeout(10_000) {
