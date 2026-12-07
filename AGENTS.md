@@ -83,7 +83,6 @@ pnpm run electron:build              # Electron renderer/main/preload build
 pnpm run lint                        # Biome check (pre-commit runs this)
 pnpm run lint:fix                    # Biome auto-fix
 pnpm run test:unit                   # Vitest
-pnpm run test                        # Cypress component tests
 pnpm exec vitest run packages/core/src packages/rpc-codegen/src/codegen.test.ts
 pnpm --filter @aonsoku/core exec tsc --noEmit
 

@@ -26,8 +26,6 @@ dist-ssr
 *.sw?
 .claude/*
 
-cypress/screenshots
-cypress/videos
 
 # Docker env file
 env-config.js

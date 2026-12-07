@@ -20,7 +20,6 @@ pnpm run lint:format      # Format files
 
 # Tests
 pnpm run test:unit        # Vitest unit tests
-pnpm run test             # Cypress component tests
 
 # Unified core protocol
 # Install build dependencies from the repository root with Node 22.18+ and pnpm 10.

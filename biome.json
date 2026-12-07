@@ -12,8 +12,6 @@
       "!node_modules",
       "!.claude",
       "!**/node_modules",
-      "!cypress",
-      "!**/*.cy.{ts,tsx}",
       "!ios",
       "!android",
       "!capacitor-plugins/capacitor-native/.build",

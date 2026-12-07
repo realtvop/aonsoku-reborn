@@ -49,7 +49,6 @@ const config: ForgeConfig = {
       if (path.startsWith("/src")) return true;
       if (path.startsWith("/electron")) return true;
       if (path.startsWith("/public")) return true;
-      if (path.startsWith("/cypress")) return true;
       if (path.startsWith("/.vscode")) return true;
       if (path.startsWith("/.husky")) return true;
       if (path.startsWith("/build")) return true;

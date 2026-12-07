@@ -10,8 +10,7 @@
     "baseUrl": ".",
     "paths": {
       "@aonsoku/audio-contract": ["./packages/audio-contract/src/index.ts"],
-      "@/*": ["./src/*"],
-      "cy/*": ["./cypress/*"]
+      "@/*": ["./src/*"]
     },
     /* Bundler mode */
     "moduleResolution": "bundler",
@@ -30,11 +29,10 @@
       "./src/types",
       "./electron/preload/types.ts"
     ],
-    "types": ["cypress", "node"]
+    "types": ["node"]
   },
   "include": [
     "src",
-    "cypress",
     "electron/main/**/*",
     "electron/preload/**/*",
     "vite.config.ts",

@@ -69,7 +69,6 @@ export default defineConfig(({ mode }) => {
           "./packages/audio-contract/src",
         ),
         "@": path.resolve(__dirname, "./src"),
-        cy: path.resolve(__dirname, "./cypress"),
       },
     },
     build: {
