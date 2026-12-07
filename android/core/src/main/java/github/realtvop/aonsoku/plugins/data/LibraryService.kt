@@ -15,18 +15,10 @@ import github.realtvop.aonsoku.plugins.data.db.entity.PlaylistDetailEntity
 import github.realtvop.aonsoku.plugins.data.db.entity.PlaylistEntity
 import github.realtvop.aonsoku.plugins.data.db.entity.SongEntity
 import github.realtvop.aonsoku.plugins.data.image.ImageCacheManager
-import github.realtvop.aonsoku.plugins.data.sync.SyncEngine
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -73,8 +65,6 @@ data class LibrarySearchResult(
     val songs: List<SongEntity>,
 )
 
-data class LibrarySyncOptions(val mode: String = "full")
-
 data class LibrarySyncState(
     val phase: String,
     val tier: String?,
@@ -110,86 +100,30 @@ data class CoverCacheStats(val count: Int, val sizeBytes: Long)
  * Application-scoped owner of Android's local library and image cache.
  *
  * The service deliberately holds no Activity reference, so every native
- * screen and the playback service share one database and one sync job. There
- * is no close operation: the process/application owns the service for its
+ * screen and the playback service share one database. There is no close
+ * operation: the process/application owns the service for its
  * lifetime.
  */
 class LibraryService private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val database = AonsokuDatabase.getInstance(appContext)
     private val authenticationService = AuthenticationService.getInstance(appContext)
-    private val httpClient = authenticationService.httpClient
     private val imageCache = ImageCacheManager(
         appContext.cacheDir,
         database.cacheMetaDao(),
     )
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val syncEngine = SyncEngine(
-        httpClient = httpClient,
-        artistDao = database.artistDao(),
-        albumDao = database.albumDao(),
-        songDao = database.songDao(),
-        playlistDao = database.playlistDao(),
-        genreDao = database.genreDao(),
-        syncStateDao = database.syncStateDao(),
-    )
-    private val _syncState = MutableStateFlow(IDLE_SYNC_STATE)
     private val _dataChanges = MutableSharedFlow<LibraryDataChange>(
         extraBufferCapacity = 32,
     )
-    private var initialized = false
-    private var initializationJob: Job? = null
 
-    val syncState: StateFlow<LibrarySyncState> = _syncState.asStateFlow()
     val dataChanges: SharedFlow<LibraryDataChange> = _dataChanges.asSharedFlow()
 
-    init {
-        syncEngine.onSyncStateChanged = { state ->
-            _syncState.value = LibrarySyncState(
-                phase = state["phase"] as? String ?: "idle",
-                tier = state["tier"] as? String,
-                isSyncing = state["isSyncing"] as? Boolean ?: false,
-                progress = (state["progress"] as? Number)?.toInt() ?: 0,
-                processedItems = (state["processedItems"] as? Number)?.toInt() ?: 0,
-                totalItems = (state["totalItems"] as? Number)?.toInt() ?: 0,
-            )
-        }
-        syncEngine.onDataChanged = { tables ->
-            val tier = _syncState.value.tier ?: ""
-            _dataChanges.tryEmit(LibraryDataChange(tables, tier))
-        }
-    }
-
     suspend fun initialize(): LibraryInitialization {
-        initializationJob?.join()
-        if (!initialized) {
-            initializationJob = serviceScope.launch {
-                authenticationService.getCredentials()?.let(syncEngine::updateCredentials)
-                initialized = true
-            }
-            initializationJob?.join()
-        }
         val hasFullSync = withContext(Dispatchers.IO) {
             database.syncStateDao().get("full-sync") != null
         }
         return LibraryInitialization(needsMigration = !hasFullSync)
     }
-
-    suspend fun refreshCredentials() {
-        initialize()
-        authenticationService.getCredentials()?.let(syncEngine::updateCredentials)
-    }
-
-    fun syncAll(options: LibrarySyncOptions = LibrarySyncOptions()) {
-        serviceScope.launch {
-            refreshCredentials()
-            syncEngine.syncAll(options.mode)
-        }
-    }
-
-    fun syncIncremental() = syncAll(LibrarySyncOptions("incremental"))
-
-    fun cancelSync() = syncEngine.cancel()
 
     suspend fun getArtists(
         pagination: LibraryPagination,
@@ -498,7 +432,6 @@ class LibraryService private constructor(context: Context) {
 
     /** Drops the synced library (not the audio or cover files) and its sync markers. */
     suspend fun clearLibraryData() = withContext(Dispatchers.IO) {
-        syncEngine.cancelAndJoin()
         database.songDao().deleteAll()
         database.albumDao().deleteAll()
         database.artistDao().deleteAll()
@@ -507,7 +440,6 @@ class LibraryService private constructor(context: Context) {
         database.genreDao().deleteAll()
         database.lyricsDao().deleteAll()
         database.syncStateDao().deleteAll()
-        _syncState.value = IDLE_SYNC_STATE
         _dataChanges.tryEmit(
             LibraryDataChange(
                 listOf("songs", "albums", "artists", "playlists", "genres", "favorites"),
@@ -739,14 +671,6 @@ class LibraryService private constructor(context: Context) {
         private const val SQL_VARIABLE_CHUNK = 500
         private const val TYPE_COVER = "cover"
 
-        private val IDLE_SYNC_STATE = LibrarySyncState(
-            phase = "idle",
-            tier = null,
-            isSyncing = false,
-            progress = 0,
-            processedItems = 0,
-            totalItems = 0,
-        )
         @Volatile
         private var instance: LibraryService? = null
 
