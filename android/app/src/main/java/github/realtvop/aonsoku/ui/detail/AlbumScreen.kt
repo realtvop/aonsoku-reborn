@@ -89,7 +89,13 @@ class AlbumViewModel(private val graph: AppGraph, private val albumId: String) :
             }
         }
         viewModelScope.launch {
-            graph.library.changes.collect { if (it == LibraryChange.Library) source.reload() }
+            graph.library.changes.collect {
+                if (it != LibraryChange.Library) return@collect
+                source.reload()
+                // A page opened during a sync read the artist's albums before
+                // they were all stored; the artist ID itself does not change.
+                (source.value ?: _extras.value.summary)?.artistId?.let { artistId -> loadArtistAlbums(artistId) }
+            }
         }
         viewModelScope.launch {
             // Coming back online fills in what could not be loaded before.
