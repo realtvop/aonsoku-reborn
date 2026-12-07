@@ -47,6 +47,9 @@ resources/native-audio/*/
 native/sdk-swift/Sources/AonsokuCoreGenerated/Resources/aonsoku-core.bundle.js
 native/sdk-kotlin/src/main/assets/aonsoku-core.bundle.js
 native/fixtures/core-contract-vectors.json
+native/quickjs-ng/*
+!native/quickjs-ng/CMakeLists.txt
+!native/quickjs-ng/UPSTREAM.md
 packages/core/dist/
 
 # Cloudflare Workers local state and secrets

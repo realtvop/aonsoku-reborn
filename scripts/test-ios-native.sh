@@ -11,6 +11,7 @@ PACKAGE_ROOT="$REPOSITORY_ROOT/ios/AonsokuKit"
   node packages/core/scripts/sync-native-bundle.mjs
 )
 
+bash "$REPOSITORY_ROOT/scripts/fetch-quickjs-ng.sh"
 bash "$REPOSITORY_ROOT/scripts/build-ios-tailscale.sh"
 
 simulator_id="${IOS_SIMULATOR_ID:-}"

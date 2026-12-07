@@ -54,6 +54,15 @@ jobs:
       - name: Build QuickJS core bundle
         run: pnpm --filter @aonsoku/core run build:core
 
+      - name: Cache QuickJS-ng archive
+        uses: actions/cache@v4
+        with:
+          path: .build/quickjs-ng
+          key: quickjs-ng-${{ hashFiles('scripts/fetch-quickjs-ng.sh') }}
+
+      - name: Fetch QuickJS-ng sources
+        run: bash scripts/fetch-quickjs-ng.sh
+
       - name: Setup Go for embedded Tailscale
         uses: actions/setup-go@v5
         with:

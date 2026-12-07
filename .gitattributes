@@ -1,3 +1,2 @@
-native/quickjs-ng/** linguist-vendored=true
 *.generated.swift linguist-generated=true
 *.generated.kt linguist-generated=true

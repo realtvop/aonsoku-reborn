@@ -10,6 +10,7 @@ bundler=packages/core-protocol/scripts/build-bundle.mjs
 node "$bundler" packages/core/src/quickjs-entry.ts packages/core/dist/aonsoku-core.bundle.js
 node packages/core/scripts/sync-native-bundle.mjs
 node packages/core/scripts/build-contract-vectors.mjs
+bash scripts/fetch-quickjs-ng.sh
 
 node "$bundler" packages/core/src/phase0-entry.ts "$sdk_fixtures/phase0-entry.bundle.js"
 node "$bundler" native/sdk-swift/Tests/EffectRpcSDKTests/Fixtures/duplex.ts "$sdk_fixtures/duplex.bundle.js"

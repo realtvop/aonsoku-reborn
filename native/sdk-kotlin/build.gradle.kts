@@ -47,7 +47,34 @@ dependencies {
     androidTestImplementation(libs.kotlinx.coroutines.test)
 }
 
+abstract class FetchQuickJsNg @Inject constructor(private val execOperations: ExecOperations) : DefaultTask() {
+    @get:Internal
+    abstract val repository: DirectoryProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val fetchScript: RegularFileProperty
+
+    @get:OutputFile
+    abstract val marker: RegularFileProperty
+
+    @TaskAction
+    fun fetch() {
+        execOperations.exec {
+            workingDir(repository.get().asFile)
+            commandLine("bash", "scripts/fetch-quickjs-ng.sh")
+        }
+    }
+}
+
+val root = rootProject.layout.projectDirectory.dir("..")
 val quickJsSources = layout.projectDirectory.dir("../quickjs-ng")
+val fetchQuickJsNg = tasks.register<FetchQuickJsNg>("fetchQuickJsNg") {
+    repository.set(root)
+    fetchScript.set(root.file("scripts/fetch-quickjs-ng.sh"))
+    marker.set(quickJsSources.file(".quickjs-ng-revision"))
+}
+
 val jniSource = layout.projectDirectory.file("src/main/cpp/aonsoku_qjs_jni.c")
 val jdkIncludes = file("${System.getProperty("java.home")}/include")
 val hostOs = System.getProperty("os.name")
@@ -56,6 +83,7 @@ val jniPlatform = if (macHost) "darwin" else "linux"
 val hostLibrary = layout.buildDirectory.file("host-jni/${System.mapLibraryName("aonsoku_qjs")}")
 
 tasks.register<Exec>("buildHostQuickJSJni") {
+    dependsOn(fetchQuickJsNg)
     val quickJsFiles = listOf("dtoa.c", "libregexp.c", "libunicode.c", "quickjs.c")
         .map { quickJsSources.file(it).asFile }
     val output = hostLibrary.get().asFile
@@ -162,7 +190,6 @@ abstract class BuildContractVectors @Inject constructor(private val execOperatio
     }
 }
 
-val root = rootProject.layout.projectDirectory.dir("..")
 val buildCoreBundleAsset = tasks.register<BuildCoreBundleAsset>("buildCoreBundleAsset") {
     repository.set(root)
     bundleInputs.from(
@@ -188,6 +215,15 @@ tasks.withType<Test>().configureEach {
     dependsOn(buildContractVectors)
     inputs.file(contractVectors).withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("aonsoku.core.contractVectors", contractVectors.asFile.absolutePath)
+}
+
+tasks.matching {
+    it.name == "preBuild" ||
+        it.name.startsWith("configureCMake") ||
+        it.name.startsWith("buildCMake") ||
+        it.name.startsWith("externalNativeBuild")
+}.configureEach {
+    dependsOn(fetchQuickJsNg)
 }
 
 androidComponents.onVariants { variant ->

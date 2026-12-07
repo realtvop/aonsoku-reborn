@@ -7,6 +7,24 @@
       buildImplicitDependencies = "YES"
       buildArchitectures = "Automatic"
       runPostActionsOnFailure = "NO">
+      <PreActions>
+         <ExecutionAction
+            ActionType = "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
+            <ActionContent
+               title = "Fetch QuickJS-ng sources"
+               scriptText = "/bin/bash &quot;${PROJECT_DIR}/../scripts/fetch-quickjs-ng.sh&quot;&#10;">
+               <EnvironmentBuildable>
+                  <BuildableReference
+                     BuildableIdentifier = "primary"
+                     BlueprintIdentifier = "A40243D9D91C36940C6C3DCD"
+                     BuildableName = "CoreDeviceTestHost.app"
+                     BlueprintName = "CoreDeviceTestHost"
+                     ReferencedContainer = "container:AonsokuCoreDeviceTests.xcodeproj">
+                  </BuildableReference>
+               </EnvironmentBuildable>
+            </ActionContent>
+         </ExecutionAction>
+      </PreActions>
       <BuildActionEntries>
          <BuildActionEntry
             buildForTesting = "YES"

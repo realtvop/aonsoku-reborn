@@ -41,6 +41,7 @@ fi
 cd "$root"
 node packages/core-protocol/scripts/build-bundle.mjs packages/core/src/quickjs-entry.ts packages/core/dist/aonsoku-core.bundle.js
 node packages/core/scripts/sync-native-bundle.mjs
+bash "$root/scripts/fetch-quickjs-ng.sh"
 
 archive="$work/Aonsoku.xcarchive"
 xcodebuild -project ios/Aonsoku.xcodeproj -scheme AonsokuMac \

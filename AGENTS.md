@@ -58,6 +58,7 @@ pnpm --filter @aonsoku/core exec tsc --noEmit
 pnpm --filter @aonsoku/core build:phase0 # Writes the Phase 0 ESM bundle and source map to packages/core/dist
 pnpm --filter @aonsoku/core build:core # Prepare the SwiftPM resource before direct Xcode or swift test commands
 pnpm --filter @aonsoku/core build:vectors # Prepare the shared fixture before Swift SDK tests
+bash scripts/fetch-quickjs-ng.sh # Fetch and SHA256-verify QuickJS-ng v0.18.0 into native/quickjs-ng (automatic via Xcode schemes, Apple scripts, and Gradle)
 node --experimental-transform-types packages/rpc-codegen/src/cli.ts --contract packages/core/src/contract.ts \
   --group-by-prefix --kotlin-package github.realtvop.aonsoku.sdk.generated \
   --swift-out native/sdk-swift/Sources/AonsokuCoreGenerated \
@@ -145,6 +146,7 @@ IOS_TEST_RESULT_BUNDLE=/tmp/AonsokuNativeTests.xcresult ./scripts/test-ios-nativ
 # tests as above. The library the macOS app target links. A test process gets a
 # throwaway data layout, so this never reads or writes ~/Library/Application
 # Support/Aonsoku (the Electron app's folder) or ~/Documents.
+bash scripts/fetch-quickjs-ng.sh # Needed once before direct swift test; Xcode schemes and ./scripts/test-ios-native.sh run this automatically
 pnpm --filter @aonsoku/core run build:core
 cd ios/AonsokuKit && swift test
 # The Mac system integration only (storage layout, Electron migration and
@@ -156,6 +158,7 @@ cd ios/AonsokuKit && swift test --filter \
 # iOS SwiftUI app
 pnpm --filter @aonsoku/core run build:core # Also required before opening the Xcode project for a build
 bash scripts/build-ios-tailscale.sh # Once before Xcode/SPM; Go 1.27.1, cached device + Simulator runtime
+# Note: Xcode scheme build pre-actions fetch QuickJS-ng automatically via scripts/fetch-quickjs-ng.sh
 xcodebuild -project ios/Aonsoku.xcodeproj -scheme Aonsoku \
   -destination 'generic/platform=iOS Simulator' build
 node scripts/check-ios-strings.mjs # Every translation key the app uses exists

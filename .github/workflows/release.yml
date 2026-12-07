@@ -146,6 +146,15 @@ jobs:
         with:
           packages: platform-tools
 
+      - name: Cache QuickJS-ng archive
+        uses: actions/cache@v4
+        with:
+          path: .build/quickjs-ng
+          key: quickjs-ng-${{ hashFiles('scripts/fetch-quickjs-ng.sh') }}
+
+      - name: Fetch QuickJS-ng sources
+        run: bash scripts/fetch-quickjs-ng.sh
+
       - name: Restore Android release keystore
         env:
           ANDROID_RELEASE_KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_B64 }}

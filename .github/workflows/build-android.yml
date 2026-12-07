@@ -42,6 +42,15 @@ jobs:
         with:
           packages: platform-tools
 
+      - name: Cache QuickJS-ng archive
+        uses: actions/cache@v4
+        with:
+          path: .build/quickjs-ng
+          key: quickjs-ng-${{ hashFiles('scripts/fetch-quickjs-ng.sh') }}
+
+      - name: Fetch QuickJS-ng sources
+        run: bash scripts/fetch-quickjs-ng.sh
+
       - name: Run native unit tests
         working-directory: android
         run: ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest :app:testDebugUnitTest
