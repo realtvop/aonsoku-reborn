@@ -956,7 +956,9 @@ account observers and calls Playback.clear while the core account is still open.
   icon-only Shuffle and Repeat at the ends of the playback row. The wide
   queue opens at a stable row between History and the upcoming sections.
   Continue Playing is a native pinned section header, showing the source name
-  when available. A trailing spacer gives short queues room to reach the
+  when available. The wide queue has no top edge fade, which would fade
+  its pinned headers; their fill fades out over its last 18pt instead, so rows
+  fade in as they leave it. A trailing spacer gives short queues room to reach the
   opening position. That row is magnetic like the compact current track:
   `QueueHeaderTrackingReader` marks it, and a release within 44pt of it into
   History returns to it, while one further in settles with Continue Playing

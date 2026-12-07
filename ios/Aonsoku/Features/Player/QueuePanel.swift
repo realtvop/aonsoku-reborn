@@ -65,7 +65,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                     }
                                     .hoverEffect(.highlight)
                                 }
-                                .queuePinnedHeader(isVisible: rowsAreVisible)
+                                .queuePinnedHeader(isVisible: rowsAreVisible, fadesBelow: !showsCurrentTrack)
                             }
                         }
 
@@ -199,7 +199,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                     }
                                 }
                             }
-                            .queuePinnedHeader(isVisible: rowsAreVisible)
+                            .queuePinnedHeader(isVisible: rowsAreVisible, fadesBelow: !showsCurrentTrack)
                         }
                         if hasSeparateContinueSection {
                             Section {
@@ -210,7 +210,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
                                     title: t("fullscreen.queueContinue"),
                                     subtitle: sourceSubtitle
                                 ) { EmptyView() }
-                                    .queuePinnedHeader(isVisible: rowsAreVisible)
+                                    .queuePinnedHeader(isVisible: rowsAreVisible, fadesBelow: !showsCurrentTrack)
                             }
                         }
                     }
@@ -352,15 +352,19 @@ private extension View {
             .modifier(PlayerPageContent(isVisible: isVisible))
     }
 
-    func queuePinnedHeader(isVisible: Bool) -> some View {
+    /// The wide queue always has a header pinned at its top, so instead of an
+    /// edge fade there, rows fade in over the bottom of its fill as they leave it.
+    func queuePinnedHeader(isVisible: Bool, fadesBelow: Bool = false) -> some View {
         textCase(nil)
-            .padding(.vertical, 10)
+            .padding(.top, 10)
+            .padding(.bottom, fadesBelow ? 18 : 10)
             .foregroundStyle(.white)
             // The fill stays inside the header's bounds: headers draw above
             // cells, so any overhang covers the neighbouring rows' artwork.
             .background {
                 WithPerceptionTracking {
                     NowPlayingBackground()
+                        .mask(EdgeFade(top: 0, bottom: fadesBelow ? 18 : 0))
                 }
             }
             .listRowBackground(Color.clear)
