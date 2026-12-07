@@ -23,6 +23,7 @@ struct QueuePanel<CurrentMetadata: View>: View {
     @State private var viewportHeight: CGFloat = 0
     @State private var snapFeedback = 0
     @State private var historyTopPadding: CGFloat = 0
+    @State private var isUpcomingAnchored = false
     @State private var snapAnimation = QueueScrollSnapAnimation()
 
     private let currentID = "current-track"
@@ -123,7 +124,28 @@ struct QueuePanel<CurrentMetadata: View>: View {
                         } else {
                             // Target a native row just before the sticky header.
                             // The header itself can be pinned or offscreen.
+                            // Releasing within 44pt of it returns to the top;
+                            // further into History, the header leaves the viewport.
                             queueSpacer(height: 1)
+                                .background {
+                                    WithPerceptionTracking {
+                                        QueueHeaderTrackingReader(
+                                            isActive: isActive,
+                                            reduceMotion: reduceMotion,
+                                            restingInset: 0,
+                                            hasUpcomingAnchor: false,
+                                            hasHistory: hasHistory,
+                                            historyPadding: historyTopPadding,
+                                            snapAnimation: snapAnimation,
+                                            onHistoryPadding: { padding in historyTopPadding = padding },
+                                            onLayout: { _, _, _, anchored in
+                                                if isUpcomingAnchored != anchored { isUpcomingAnchored = anchored }
+                                            },
+                                            onSnap: { snapFeedback += 1 }
+                                        )
+                                        .allowsHitTesting(false)
+                                    }
+                                }
                                 .id(upcomingStartID)
                         }
 
@@ -219,7 +241,9 @@ struct QueuePanel<CurrentMetadata: View>: View {
                     .onAppear { registerPreparation(proxy) }
                     .appOnChange(of: currentHeaderHeight) { registerPreparation(proxy) }
                     .appOnChange(of: historyTopPadding) {
-                        if presentation.isQueueHeaderPinned { presentation.prepareQueueForPresentation?() }
+                        // Leading space changes above the resting row; keep it in place.
+                        let isAnchored = showsCurrentTrack ? presentation.isQueueHeaderPinned : isUpcomingAnchored
+                        if isAnchored { presentation.prepareQueueForPresentation?() }
                     }
                     .onDisappear {
                         snapAnimation.cancel()

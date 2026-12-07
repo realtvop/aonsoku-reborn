@@ -3,9 +3,13 @@ import UIKit
 
 /// A layout-only marker in the native List. Observe its pan without replacing
 /// UIKit's delegate, so native reordering, swipe actions and bounce stay intact.
+/// The compact queue marks its current-track row; the wide queue marks the
+/// 1pt row right above its upcoming section, which rests at the very top.
 struct QueueHeaderTrackingReader: UIViewRepresentable {
     let isActive: Bool
     let reduceMotion: Bool
+    var restingInset: CGFloat = 8
+    var hasUpcomingAnchor = true
     let hasHistory: Bool
     let historyPadding: CGFloat
     let snapAnimation: QueueScrollSnapAnimation
@@ -20,6 +24,8 @@ struct QueueHeaderTrackingReader: UIViewRepresentable {
     func updateUIView(_ view: MarkerView, context: Context) {
         view.isActive = isActive
         view.reduceMotion = reduceMotion
+        view.restingInset = restingInset
+        view.hasUpcomingAnchor = hasUpcomingAnchor
         view.hasHistory = hasHistory
         view.historyPadding = historyPadding
         view.snapAnimation = snapAnimation
@@ -47,6 +53,8 @@ struct QueueHeaderTrackingReader: UIViewRepresentable {
             }
         }
         var reduceMotion = false
+        var restingInset: CGFloat = 8
+        var hasUpcomingAnchor = true
         var hasHistory = false
         var historyPadding: CGFloat = 0
         weak var snapAnimation: QueueScrollSnapAnimation?
@@ -136,7 +144,7 @@ struct QueueHeaderTrackingReader: UIViewRepresentable {
             let contentFrame = convert(bounds, to: scrollView)
             let frame = contentFrame.offsetBy(dx: -scrollView.bounds.minX, dy: -scrollView.bounds.minY)
             let visible = frame.intersects(CGRect(origin: .zero, size: scrollView.bounds.size))
-            let pinned = abs(frame.minY - scrollView.adjustedContentInset.top - 8) <= 1
+            let pinned = abs(frame.minY - scrollView.adjustedContentInset.top - restingInset) <= 1
                 && !scrollView.isDragging && !scrollView.isDecelerating
                 && snapAnimation?.isAnimating != true
             if frame != lastFrame || visible != lastVisible || pinned != lastPinned {
@@ -205,7 +213,8 @@ struct QueueHeaderTrackingReader: UIViewRepresentable {
                 header: convert(bounds, to: scroll), viewportHeight: scroll.bounds.height,
                 contentHeight: scroll.contentSize.height,
                 topInset: scroll.adjustedContentInset.top, bottomInset: scroll.adjustedContentInset.bottom,
-                hasHistory: hasHistory, appliedHistoryPadding: historyPadding
+                hasHistory: hasHistory, appliedHistoryPadding: historyPadding,
+                restingInset: restingInset, hasUpcomingAnchor: hasUpcomingAnchor
             )
         }
 

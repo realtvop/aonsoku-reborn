@@ -951,7 +951,11 @@ account observers and calls Playback.clear while the core account is still open.
   queue opens at a stable row between History and the upcoming sections.
   Continue Playing is a native pinned section header, showing the source name
   when available. A trailing spacer gives short queues room to reach the
-  opening position. Compact queues keep the playback mode controls. Reduce
+  opening position. That row is magnetic like the compact current track:
+  `QueueHeaderTrackingReader` marks it, and a release within 44pt of it into
+  History returns to it, while one further in settles with Continue Playing
+  below the viewport. Upcoming rows scroll freely. Compact queues keep the
+  playback mode controls. Reduce
   Motion positions the column immediately and fades the right panel. On compact layouts,
   `PlayerContentLayout` positions the cover/lyrics metadata and both persistent artwork
   markers above those controls. The metadata layout slots stay mounted.
