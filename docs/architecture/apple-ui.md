@@ -1,0 +1,488 @@
+# Apple app UI (iOS / iPadOS)
+
+SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. The macOS target shares these screens (apple-mac.md); services live in AonsokuKit (apple-services.md).
+
+## App shell, navigation, pages and Now Playing
+
+- **Native iOS**: `ios/Aonsoku.xcodeproj` builds the iOS 16+ SwiftUI app and
+  links the local `ios/AonsokuKit` Swift package. The app does not load the
+  shared `src/` SPA or Capacitor. SwiftUI owns presentation; `AonsokuKit` owns
+  networking, persistence, playback, sync, downloads, coordination, settings,
+  and observable stores. See `docs/ios-native-app.md`. `AonsokuKit` also
+  compiles and tests natively on macOS 15 (see apple-services.md),
+  and the macOS app target shares the screens (see apple-mac.md).
+  Startup restores local settings and the session before the first SwiftUI
+  frame, opening Home directly for signed-in users or Login otherwise,
+  without a separate in-app splash screen. Home shows theme-colored featured
+  card and album-shelf skeletons for individual missing Home sections. Home
+  restores an account/server-scoped `home.snapshot.v1` preference before its
+  first frame, seeds missing results from the local library, then refreshes
+  sections independently online. Failed refreshes retain cached results and
+  offline launches retain the saved carousel/order. Only the carousel keeps a
+  24-hour selection: it samples up to ten albums through a local SQL random
+  query, contacting the server only when local metadata is unavailable. Manual
+  refresh rerolls it locally, including offline. All other sections, including
+  Explore and pinned items, display each successful server refresh immediately;
+  cached pin metadata is shown before its server refresh. Other refreshes do not
+  extend carousel expiry. Untimed snapshots/local seeds are adopted and persisted
+  without an initial reroll. Erasing account data removes the Home snapshot too.
+  `ios/Aonsoku/Compatibility` owns shared fallbacks for older-system materials,
+  buttons, haptics and scroll observation. On iOS 16/17, scroll observation uses
+  the existing UIScrollView's KVO and pan targets without replacing its delegate;
+  frame sampling uses CADisplayLink before iOS 18 and UIUpdateLink thereafter.
+  iOS 16 Home pages its featured carousel with native page tabs; shelves retain
+  ordinary horizontal scrolling before the iOS 17 aligned-scroll APIs.
+  Screens keep native interaction but follow the web's visual language:
+  every theme paints the `src/themes.css` palette (pages on
+  `--background-foreground`), and bundled Poppins sets headings only.
+  Playlist and artist pages share the web image header (`DetailHeader`).
+  Header text is white in dark mode and black in light mode, whatever the
+  cover. The cover band keeps at most 40% saturation and stays at most 30%
+  lightness in dark mode and at least 60% in light mode, so that text stays
+  clear on it.
+  Album pages retain the cover-average color band over the theme page and native
+  information layout: a 200pt cover on phones (220pt on iPad), system title,
+  regular 20pt tinted artist links, and genre/year badges. Artist and genre
+  navigation use plain buttons without disclosure arrows. The shared capsule
+  Liquid Glass playback row and its Shuffle/Favorite actions stay below.
+  On iOS 18+, album and playlist links open their page with UIKit's zoom
+  transition out of the tapped artwork (`DetailZoomTransition.swift`).
+  `detailZoomSource` and `detailZoomDestination` mark the two album artwork
+  slots. The live SwiftUI artwork surface (image, clipping, border and shadow)
+  moves into the detail slot for UIKit's zoom and back to the source slot after
+  a completed pop. It stays in detail on a cancelled swipe. Both slots provide
+  rendered artwork for UIKit's snapshots. Playlist artwork uses transparent
+  anchors. `Router.binding(for:)` records
+  each link push; `UINavigationController` push/`setViewControllers` hooks
+  attach `.zoom` to the hosting controller SwiftUI pushes, and its
+  `alignmentRectProvider` lines the page cover up with the artwork (the whole
+  page zooms when the cover is not half visible). A `UIWindow.sendEvent` hook
+  keeps the last touch to choose between tiles of the same album. Popping
+  zooms back into that artwork, or into the same item's artwork nearest its
+  old frame when a list recreated it. Playlist sources hide the artwork in
+  front of the anchor until the pop ends or the swipe back is cancelled.
+  SwiftUI clears the transition of pages it pushes, so a `preferredTransition`
+  setter hook keeps it on zoomed pages. Only horizontal interactive dismissal
+  (the swipe back) may begin;
+  vertical drags still scroll and pull to refresh. Menu and other
+  programmatic navigation pushes normally, as does iOS 16/17.
+  ThemeColor tokens resolve through environment-reading foreground/fill/background
+  modifiers on all systems; custom ShapeStyle conformance is limited to iOS 17+.
+  Keep new screens on the `ThemeColor`, `displayFont` and `ThemedForm`
+  tokens rather than system grays and fonts.
+  Album and playlist tracks use native plain `List` rows. On iOS and iPadOS,
+  `SongRow`'s leading swipe actions queue a song next or last, and a full
+  leading swipe queues it next. On iPadOS 26+,
+  `AppList` leaves one point of clearance at each horizontal safe-area edge
+  with an inset. This keeps SwiftUI's backing collection view inside the
+  content column beside a docked sidebar, so native `.swipeActions` reveal
+  the buttons next to the shifted row. Page backgrounds extend beneath the
+  translucent sidebar. Shared song rows show
+  theme-colored separators aligned with their titles and full-width lines at
+  each song list's start and end, which a list grouped by letter leaves out;
+  album headers, disc labels, loading states and recommendations hide their
+  separators.
+  `SongRowLayout.columns` puts the artist and the album in columns beside the
+  title. `SongRow` marks favorite songs with a heart in the iOS list margin or
+  beside the title on macOS and in horizontal shelves. The Favorite Songs
+  playlist and favorites-filtered iOS lists omit the redundant mark. Queue
+  and history rows use the same mark beside the title.
+  The album footer loads only other albums by the primary artist for its
+  recommendation shelf. Its localized title and adjacent chevron open the
+  artist detail page through the router, with the hit area limited to that label.
+  On iOS 26+, iPhone uses SwiftUI `TabView` with a search-role tab, scroll-down
+  minimization and the native bottom accessory. iPad uses
+  `PadTabBarController` in UIKit `.tabSidebar` mode with
+  `sidebar.preferredLayout = .overlap`, so tab content renders full-bleed
+  underneath the translucent Liquid Glass sidebar. In landscape, a view pinned
+  to UIKit's `contentLayoutGuide` reports its onscreen frame during the sidebar
+  transition. The selected SwiftUI host uses that frame for its horizontal safe
+  area on both open and close. A portrait window keeps the full content width
+  while the sidebar floats over it.
+  Before scene deactivation, the tab controller captures the selected page's
+  vertical scroll position. It corrects UIKit's inset-driven offset changes
+  synchronously through reactivation so the app switcher snapshot and the live
+  page show the same content position.
+  Home, Library and Search
+  stay in the top bar and in compact windows. In top-bar
+  mode, the active sidebar category or playlist appears immediately before
+  Search. A pushed page uses that slot for a temporary title tab with the
+  existing stack. A link, `dismiss()`, `navigate(to:)` or a tap on the stack's
+  own tab moves the stack between the two tabs before SwiftUI pushes or pops
+  (`Router.tabPathObserver`), so the bar changes along with the page. So do
+  the Back button, its menu and keys, which SwiftUI reports to the router
+  only once their pop is done: a `UINavigationController` pop hook
+  (`NavigationPops`) moves the stack just before it pops, unless a gesture
+  drives the pop. Only an active gesture in the page that goes, or a pan or
+  pinch elsewhere in the stack's view (its bar aside) or around it, counts:
+  the Back button's own touch, which its glass, SwiftUI's host and the window
+  follow too, never keeps the bar from going back as the page starts to move.
+  The bar keeps the page it goes back to while UIKit has yet to apply the pop,
+  which it can leave until its transaction commits, and an update SwiftUI
+  makes in the middle of the switch, as the pop lays it out, waits until the
+  switch is done instead of undoing it. A swipe back retitles the tab
+  once the finger lets the page go and moves the stack to its root's tab once
+  it is done, since moving it earlier would cancel the gesture.
+  The open sidebar starts with Search and Home, followed by Library categories
+  and Playlists, including Create Playlist, playlist context menus and swipe
+  actions for owned playlists. It hides the Library overview row. The sidebar's
+  Edit mode orders and hides Library categories (UIKit `allowsHiding` tabs in a
+  reorderable group on iOS 26+, an `EditButton` list before).
+  `ContentSettings.libraryOrder` and `hiddenLibraryCategories` store that layout
+  (Radio keeps `hideRadiosSection`);
+  the app's settings override UIKit's own saved customization, and the Library
+  overview follows them too. Opening the sidebar from the Library overview root
+  selects the last kept Library category, or the first one. A category shown
+  while a sheet dims the open sidebar appears once the sheet closes, so its row
+  gets the sidebar's monochrome styling. Opening it over a pushed Library page
+  preserves that page. Playlist tabs and hosts are cached by playlist ID.
+  On iOS 16–18, regular-width iPad uses `NavigationSplitView` with matching
+  sections, while iPhones and compact iPad windows use classic tabs with
+  layout-only mini-player insets.
+  Both iPad sidebars show playlist cover thumbnails from the shared artwork
+  cache, with a playlist symbol when artwork is unavailable. Top-level Library
+  links select the corresponding row.
+  Back from the destination root restores the source stack until manual tab
+  selection clears that history. Playlist links push onto the current stack
+  like album links, keeping the native Back button, the swipe back and the
+  top bar's inline navigation items; only the sidebar row itself opens a
+  playlist as its own tab. `Router` keeps a path per
+  tab and transfers the selected sidebar stack into Library at compact width.
+  At regular iPad width, manual tab selection resets both the previous and
+  newly selected tab paths to root.
+  Only the selected stack publishes the artwork destination. The search text
+  lives in `Router.searchText` (Return counts `searchSubmissions`); `SearchView`
+  owns the query and attaches the field through `appSearchField`, so no other
+  page gains one. Typing debounces and submitting searches immediately. Pages
+  that filter their own list use `appFilterField`: a navigation drawer that
+  collapses on scroll at compact iOS widths, the Search page's full-width
+  `FullWidthSearchBar` in a regular-width iPad window, where it stays below
+  the bar while the list scrolls
+  (`appPinnedTopBar`), and a field in a Mac window's toolbar.
+  `MainTabView` hosts `PadNavigationChromeState` outside the navigation stacks,
+  and `PadTabBarController` ignores SwiftUI safe-area insets with clear
+  container backgrounds so content fills the full viewport. On iPhone, compact
+  iPad, iPadOS sidebar mode, and Login, `AppTabStack` and Login use
+  `appStatusBarBlur` to hide the native top scroll edge and draw a fading blur
+  inside the window's top safe area when that inset is positive, using a native
+  `.soft` `UIScrollEdgeEffect` on iOS 26+ and system ultra-thin material on
+  earlier releases. On iPadOS 26+ in top-bar mode, `appStatusBarBlur` enables
+  the native `.soft` top scroll edge effect across the top bar and
+  `appSafeAreaBar(edge: .top)` uses `safeAreaBar(edge: .top)` so pinned bars
+  extend that blur instead of reserving unblurred space. The navigation controls
+  have a transparent bar background. On iPadOS 26+, top-bar Library lists align
+  their native navigation buttons with the tab bar and reclaim that vertical
+  space on the navigation stack's top view controller (`additionalSafeAreaInsets.top`).
+  Both follow the stack's own push or pop, not the router's path: the bar moves
+  along with the transition, following a swipe back as the finger moves (the
+  pop hook starts it), and only the page that comes gets the space.
+  The player retains its bottom scroll edge effect.
+  `DetailHeader` applies
+  `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
+  underneath the sidebar. Top-bar mode hides root and list
+  titles and subtitles while keeping `AccountButton` on root pages. Opening the
+  sidebar draws a leading Poppins heading over the existing navigation band
+  for Home and Library lists (`PadTabBarController` observes the active
+  `UINavigationBar` frame and normalizes transient top-bar offsets so the
+  heading aligns on first open). Large headings align visually with the
+  sidebar's top buttons. Each heading follows the scroll offset
+  out of view without changing the scroll layout when sidebar visibility changes.
+  `padSidebarPageHeading` leaves room for `trailingItems` groups of buttons. With
+  `keepsTitle`, as on every library list, a small centered title follows, over a
+  fade of the page color behind the title and its pinned field or picker.
+  A list opened from another page uses the small title from the start.
+  Library lists have a `libraryToolbar` (`DesignSystem/LibraryToolbar.swift`): a
+  menu with the page's layout (`CollectionLayoutPicker`), orders
+  (`SortMenuItem`, which turns the current order round when it is chosen again),
+  and favorites filter (`FavoritesFilterMenuItem`, highlighting the toolbar icon
+  when active), a `LibraryLink` beside it where a page has one and, at regular
+  width, Play and Shuffle for everything listed. At compact iOS widths, song and
+  album collections put equal-width Play and Shuffle capsules above the items so
+  they scroll away with the content. Play them with `PlayerStore.playList` and
+  `shuffleList`, which put at most 500 songs of a list into the queue.
+  Lists by name are grouped by first letter on iOS alone
+  (`AppMetrics.groupsByLetter`). They load in one page
+  (`LibraryRepository.wholeList`); `LetteredRows` (`DesignSystem/LetterIndex.swift`)
+  cuts them where `LibraryIndex.letter` changes, as `LibraryRepository` orders them,
+  and `letterIndex` puts the letters at the list's edge. Searches and other orders
+  are not grouped.
+  The pages of the library's, a genre's and an artist's songs show a
+  `SongCollectionView` (with a favorites filter toggle in its toolbar): lettered
+  `SongRow`s on iOS, with columns from 640 points, and a table on a Mac.
+  `Features/Library/SongListOrder.swift` has the orders they share
+  (`SongSortMenuItems`), the library's saved order (`SongListPreference`) and
+  `PlayerStore.playAll`, which also plays what a page has yet to load.
+  The pages of albums (`AppRoute.albums` with an `AlbumListQuery`) show an
+  `AlbumCollectionView` (with an independent favorites filter toggle in its
+  toolbar): tiles or rows, a choice they share (`library.albums.layout.v1`),
+  lettered on iOS when they go by name or artist.
+  `Features/Library/AlbumListOrder.swift` is to them what `SongListOrder.swift` is
+  to songs. `AlbumListPreference` keeps which way the order runs beside the web's
+  keys. Artists are rows (`PagedArtistList`), lettered on iOS and filterable to
+  starred artists via `libraryToolbar`.
+  Playlists are tiles or rows with an order of their own (`library.playlists.*.v1`),
+  never lettered. Favorite songs are surfaced as an auto-generated, pinned
+  client-side playlist (`Playlist.favoritesID = "__aonsoku_favorites__"`) with a
+  fixed localized title and heart artwork (`PlaylistArtwork`), appearing first in
+  `LibraryView`, `PlaylistsListView`, and iPad/Mac sidebars (excluded from
+  `AddToPlaylistView`, non-editable/non-deletable, and played with `source: nil`
+  for cross-device remote compatibility).
+  At regular iPad width, Search shows a full-width search field with no page
+  heading. On iPadOS 26+ on the Search root, the empty navigation bar stays
+  hidden in both sidebar and top-bar modes: with the sidebar open, the field
+  occupies the top navigation band centered vertically in the same row as the
+  sidebar buttons; in top-bar mode, it sits directly below the floating tab bar.
+  Account access moves to
+  `SidebarAccountBar` at the bottom of the sidebar (`sidebar.bottomBarView` on
+  iOS 26+ and a bottom inset on `NavigationSplitView`). The account name uses
+  the sidebar rows' body text size. The UIKit footer includes its actual bottom
+  safe-area inset in its fitting height and keeps the row above it. It uses
+  a native `UILabel` for the name so the sidebar list's system `.soft` bottom
+  scroll edge effect can blur scrolling menu text beneath it. The older
+  split-view sidebar uses a material behind the row.
+  Album, artist and
+  playlist detail bars show only navigation controls in both modes and keep a
+  header-aware toolbar color scheme.
+  On iOS 26+ in top-bar mode, Home root tracks continuous scroll distance
+  (`homeScrollOffset` clamped over `0...80pt`) and translates and fades the top
+  tab bar and Home navigation bar together (fading out over `64pt`) while
+  keeping the navigation bar in layout. Leaving Home root, opening the sidebar
+  or entering compact width animates both bars back, and coming back to a
+  scrolled Home root animates them away again.
+  On iPad in regular width (`MainTabView.usesPadBar`) the collapsed player is
+  `PadPlayerBar`, a floating Liquid Glass bar after Apple Music's iPad bar
+  rather than the accessory mini player: Shuffle/Previous/Play/Next/Repeat,
+  the song's artwork and metadata, then Favorite, More, Lyrics, Queue and
+  Devices (fewer actions in narrow bars). Play is a plain primary-colored
+  Play/Pause symbol and active modes carry the web player's dot. Lyrics and Queue open Now Playing
+  on that page. `PlayerTrackSwipe` drives horizontal song paging for the
+  mini player and for the artwork and metadata area of the iPad bar. Drag
+  left for the next queued song or right for the previous song in history.
+  The iOS song context menu uses the whole collapsed capsule as its source,
+  including the glass, shared artwork, and playback controls. Its preview is a
+  compact artwork and metadata card. The separately hosted card receives the
+  app environment explicitly so it can read playback data and cached artwork.
+  The iPad bar's More button (`PadPlayerMoreButton`, a UIKit `UIButton`)
+  opens the system menu. Its highlight and dismissal previews are a clear
+  sliver 12pt above the capsule, so the menu grows above the bar and the bar's
+  glass stays in place. On iPadOS, the presentation host dims the compact
+  artwork and shows a Now Playing expansion icon on mouse, trackpad or Apple
+  Pencil hover.
+  Each navigation stack overlays a layout-only `PadPlayerBarSlot` for
+  window-frame measurement only, while each page inside `NavigationStack` (tab root and pushed
+  destinations) applies `padPlayerBarInset()` (`safeAreaBar` on iOS 26+,
+  `safeAreaInset` earlier) so scroll views and lists keep full-bleed
+  scrolling, the `.soft` bottom scroll edge effect on iOS 26+, and bottom
+  clearance above the floating bar. Its `PadPlayerColumnProbe` measures the main content column in window coordinates (`UITabBarController.contentLayoutGuide`
+  on iOS 26+, `safeAreaLayoutGuide` earlier) so `PlayerAccessoryLayout` stays
+  centered inside the unobscured content column. The bar targets 85% of the
+  column when the sidebar is docked (660–900pt) and 64% when it is hidden
+  (600–900pt), with at least 16pt of clearance on each side. While a sidebar
+  floats over the page (portrait), the bar keeps the full window's content
+  width and is marked `isCovered`, dropping it below the window. On iOS 26+,
+  closing restores the frame from the full window even before UIKit resets
+  `contentLayoutGuide`. The sidebar animation completion resamples the frame
+  even if the slot's layout did not change. UIKit's sidebar delegate and the
+  legacy split view's column visibility report through `PadNavigationChromeState`.
+  On iOS 26 and later, `PadTabBarController` attaches a layout-only
+  `PlayerAccessoryMarkerView` directly in `UITabAccessory` in compact width
+  and removes the accessory in regular width, without adding non-tab child
+  `UIHostingController`s to `UITabBarController`; horizontal size-class and
+  sidebar-visibility transitions defer synchronization to a main-actor task.
+  The UIKit controller also publishes its current width layout through
+  `PadNavigationChromeState`, so page clearance follows the accessory switch.
+  The UIKit marker reads its placement from UIKit view traits and centers at
+  most 36pt of mini-player content inside the measured accessory frame.
+  `PadPlayerBarLayout`
+  is the bar's only geometry source: the bar and the presentation host's
+  compact artwork frame both read it, never a measured view.
+  `NowPlayingPresentation` keeps the full-screen player in the same view
+  tree as the tabs. One persistent container owns `MiniPlayer`,
+  `NowPlayingView`, their shared background and the sole `PlayerArtwork`.
+  Full-screen pages and pinned queue headers share one solid background rule:
+  the cover's RMS average color blended at the configured intensity over the
+  selected dark theme background, matching the web player's color treatment
+  while retaining the native player's light controls. `NowPlayingBackground`
+  blends these colors into one opaque fill shared by the surface and pinned
+  headers.
+  The full-screen background and page content (including opaque pinned headers)
+  composite together before fading toward the glass during dismissal, so headers
+  cannot remain as solid rectangles over a translucent player surface. The shared
+  artwork stays outside that fade group.
+  The queue hides system scroll-edge effects and uses a top/bottom
+  marquee-style edge fade gradient mask; its width matches the playback
+  scrubber, extending directly to the top of the progress bar. Palette changes animate
+  the fill without inserting or removing color layers.
+  The system accessory reserves space and reports native geometry only.
+  A scoped UIKit marker hides the immediate host of the public
+  `UITabAccessory.contentView`, leaving tab bar layout/minimization intact.
+  A passive `UIUpdateLink` samples the accessory's presentation-layer frame
+  during native minimization. The mini player, sole cover and glass follow
+  that frame; compact controls interpolate with its width instead of
+  switching layouts immediately or starting a separate animation.
+  The presentation container owns the sole Liquid Glass surface; its frame
+  and corners animate together with the player into the final pill, so no
+  stationary accessory glass remains underneath during a transition.
+  Interactive expansion/collapse changes only its Y offset at
+  the full viewport width. Downward pans start anywhere on the surface
+  except the progress/volume slider touch targets; horizontal pans do not
+  dismiss it. Lyrics scroll back to their top before dismissal; the queue
+  keeps its own history/upcoming scroll gestures, except that its current-track
+  row can start dismissal while settled at the top anchor.
+  Full-screen progress and volume use the app target's pinned
+  `realtvop/slidercontrol` Swift package (`SliderControlView`). Progress uses
+  `.progressLabels`, with elapsed/remaining labels and the quality badge in
+  its independently sized center slot, and seeks on release. Volume uses
+  `.volumeIcons`, including inertia and elastic limits, with coalesced store
+  updates and an exact trailing value.
+  `PlayerPresentationState` owns the interactive dismissal offset, while
+  `Router.isNowPlayingPresented` remains the presentation authority.
+  `MainTabView` retains that one state and passes it to the presentation host
+  and explicitly into the native bottom accessory. The system accessory's
+  separate hosting tree must not rely on environment injection from inside
+  the presentation modifier.
+  The presentation host captures the compact accessory layout before animating.
+  Opening and settled artwork both use the live expanded frame and clipping
+  viewport, so late layout measurements can retarget the animation.
+  Interrupted transitions invalidate older completion callbacks.
+  A queue cover that is already offscreen stays hidden throughout collapse
+  and reappears only in its settled mini slot.
+  While the finger is down, artwork keeps its expanded size and moves only
+  with the container. Only a committed release retargets it to the mini player.
+  A stationary full-viewport UIKit probe resolves the screen/window corner
+  radius through iOS 26's public concentric corner APIs. Earlier systems grow
+  the mask from 0 to 32pt during dismissal. iOS 16 observes an animatable progress
+  endpoint for transition completion, retaining revision checks when interrupted;
+  iOS 17+ retains native withAnimation completion callbacks. Rounded viewports
+  keep that radius throughout the Y slide; square viewports grow from 0 to
+  32pt over the first 96pt of downward movement. After release into a
+  committed dismissal, one animatable surface mask morphs into the pill's
+  bounds while the cover retargets its mini slot; a canceled drag restores
+  the whole expanded container. The same mask encloses background, controls
+  and artwork throughout, without recreating the image reader.
+  The same host renders one persistent `PlayerArtwork` at large resolution
+  in both compact and expanded states. The mini player and iPad bar reserve
+  its thumbnail space. The main player and lyrics header contain only
+  `PlayerArtworkSlot` layout markers; the queue uses `QueueHeaderTrackingReader`
+  for its native row.
+  The compact cover destination is derived directly from
+  the stationary native accessory. Keep its last valid frame while native
+  accessory hosts are recycled, so a closing player cannot lose its target.
+  Only the artwork shares geometry between layouts. Full and compact
+  controls have independent layouts anchored at the container's top;
+  the background fades with downward movement and becomes transparent in
+  the pill. Cover transitions use the container's zero-bounce timing.
+  The markers drive the image's position, size, corner radius and shadow,
+  including paused scaling and interactive collapse; never add separate
+  current-track images to them.
+  Full-screen layouts share one compact transport/slider layout
+  (`TransportControls(scale: 0.85)` with
+  6pt vertical transport padding) across all pages. On iOS and macOS,
+  `NowPlayingPresentation` stores the landscape panel in app preferences and
+  restores it if the first opening after launch is in landscape.
+  Regular-width landscape windows at least 900pt wide use `WideNowPlayingLayout`
+  to reserve both columns across all pages. The playback column keeps the same cover slot,
+  song metadata, scrubber, transport and volume. It slides horizontally
+  between centered and split positions. Its artwork slot reports its frame
+  within the column, and the presentation host applies the same horizontal offset and
+  spring to the shared cover. On iPad the player uses the attached UIKit
+  window's last active bounds and safe area when the overlay reports a
+  conflicting aspect ratio during scene restoration. Window relayout is
+  immediate. Opening or closing the side panel from the full-screen player's
+  controls animates the playback column. The grabber and bottom actions stay fixed; the
+  actions line up with the split columns' content (the playback title and
+  controls on the left, the queue rows on the right).
+  Switching between Lyrics and Queue only animates the right panel. Wide
+  lyrics scrolling keeps playback controls visible. The wide transport puts
+  icon-only Shuffle and Repeat at the ends of the playback row. The wide
+  queue opens at a stable row between History and the upcoming sections.
+  Continue Playing is a native pinned section header, showing the source name
+  when available. The wide queue has no top edge fade, which would fade
+  its pinned headers; their fill fades out over its last 18pt instead, so rows
+  fade in as they leave it. A trailing spacer gives short queues room to reach the
+  opening position. That row is magnetic like the compact current track:
+  `QueueHeaderTrackingReader` marks it, and a release within 44pt of it into
+  History returns to it, while one further in settles with Continue Playing
+  below the viewport. Upcoming rows scroll freely. Compact queues keep the
+  playback mode controls. Reduce
+  Motion positions the column immediately and fades the right panel. On compact layouts,
+  `PlayerContentLayout` positions the cover/lyrics metadata and both persistent artwork
+  markers above those controls. The metadata layout slots stay mounted.
+  Leaving the cover page moves its title/actions upward toward the compact
+  header, scales them to 0.85 and fades them out; returning reveals them
+  from 64pt below. Compact lyrics/queue metadata crossfades in place between
+  those pages and moves downward only when returning to the cover page.
+  Entering a panel from the cover delays its compact metadata by 160ms.
+  Compact lyrics, queue rows and section headers float up 24pt after a 140ms
+  delay, with a 380ms zero-bounce spring and fade; outgoing content fades
+  downward over 180ms. Queue effects apply to row/header rendering, leaving the List,
+  native current-song marker and viewport stationary. The content viewport
+  clips these effects above the fixed playback controls.
+  Page buttons animate their selection appearance while staying bottom-aligned.
+  The footer uses its intrinsic height directly, so cover metadata grows upward
+  without a measured-height feedback pass shifting the buttons during page changes.
+  `PlayerPresentationState.panel`
+  is the single page selection and derives the artwork destination synchronously.
+  Lyrics/queue panels mount before their first switch; lyrics preserve scrolling
+  and hidden lyrics stop their playback-following task. Hidden content loses
+  hit testing and accessibility immediately. Reduce Motion uses short linear
+  fades without content movement and a short linear artwork transition.
+  `PlayerPageReveal` explicitly interpolates render progress, and its content
+  descendants do not inherit an animation transaction. Never animate page
+  selection, native List layout/scroll resets or artwork markers through a
+  global transaction.
+  In compact layouts, manually scrolling down through synced or plain lyrics
+  collapses the footer (progress, transport, volume and bottom actions) and expands the lyrics
+  viewport. Scrolling back or tapping lyrics restores it, as do changing panels,
+  songs or fullscreen presentation. Playback-following scrolls and viewport
+  resize callbacks do not toggle the footer. The footer stays mounted to retain
+  slider state, with hit testing and accessibility disabled while collapsed.
+  Collapsed sliders also stop excluding touches from the player dismiss pan.
+  The compact queue is one native `List` matching the progress bar width and
+  extending directly to its top edge: history, a current-track metadata
+  row with an artwork layout marker, then the upcoming section with pinned
+  mode/title controls. Cover/lyrics metadata stays mounted but is invisible,
+  noninteractive and accessibility-hidden while the queue owns that row, so
+  native scrolling also starts on its buttons. The sole
+  artwork follows the marker's native scroll frame via a passive `UIUpdateLink`
+  during dragging and deceleration; no second current-track image is created.
+  A persistent animatable rectangular mask clips queue artwork to its viewport
+  vertically, while spanning the full player width so the cover's shadow can
+  extend into the page margins. It expands to the full surface on other pages;
+  never conditionally replace
+  the artwork's mask or let a scrolling cover paint over transport controls.
+  Every compact queue entry, including reopening fullscreen with Queue selected,
+  positions the current track at the top. The mounted queue registers a
+  preparation callback that resets its offset before selection and supplies
+  the artwork's top-row destination synchronously, before List layout catches
+  up. It also keeps sampling its marker while hidden.
+  `QueueHeaderTrackingReader` observes the existing pan without replacing its
+  delegate and retains native rubber banding, row moves and swipe deletion.
+  Slow/settled releases within 44pt snap to the current/upcoming boundary.
+  Moving more than 44pt into history instead settles with the entire current
+  row below the viewport; measured leading space makes this possible even
+  for short histories. Coming back out of History works the same way round:
+  `QueueScrollSnapAnimation.rest` keeps the side the queue last rested on, and
+  leaving it by more than 44pt reaches the current track. A panel-owned `UIUpdateLink` drives the offset with a
+  380ms cubic ease-in/out, keeping artwork and metadata in step even when
+  the row is recycled. New touches or leaving Queue cancel the animation;
+  Reduce Motion settles immediately. Fully hidden rows leave history free
+  to scroll normally. `QueueScrollAnchors` owns the measured destinations.
+  Snap/mode-button selection feedback uses the shared `haptic` modifier and
+  respects the playback haptics setting. Queue list pans stay within the list,
+  except downward pans starting on the current-track row while it is settled
+  at its top anchor. That row cancels the List pan and dismisses the player;
+  other rows continue to browse history. The grabber also dismisses the player.
+
+## Native iOS AMLL lyrics
+
+SyncedLyricsView.swift and the pure Swift LyricsMotion.swift implement native AMLL-style line springs, following and browsing. LyricsText.swift measures and draws unlimited wrapping UILabel text at an explicit width; transforms must not feed back into line geometry. Keep original text semibold to preserve wrapping. Run `bash scripts/test-ios-lyrics-motion.sh` and, with an iPhone Simulator, `bash scripts/test-ios-lyrics-layout.sh`.
+
+On iOS, the Now Playing layout sets the synced lyrics' base font size: 31.2pt
+in the stacked layout and 40pt in the wide two-column layout, before Dynamic
+Type scaling. The lyrics viewport width is used for wrapping and spacing.
+Synced lyrics also pause their frame updates while the iOS scene is in the background
+and snap to a fresh playback sample as their window enters the foreground.
+If the native scroll range needs another layout pass, the canvas temporarily
+compensates for the unapplied offset so the current lyrics remain visible.
+

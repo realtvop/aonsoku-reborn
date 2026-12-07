@@ -246,7 +246,7 @@ tables and no letter index.
 
 Not there yet: checks with a real pointer, keyboard and VoiceOver, since the app
 has so far been looked at through its DEBUG snapshot mode (`--snapshot-dir`, see
-`AGENTS.md`). Real sleep and wake, a real media key and Control Center session
+`docs/architecture/apple-mac.md`). Real sleep and wake, a real media key and Control Center session
 have not been observed either.
 
 ### Next to the Electron desktop app
@@ -284,8 +284,8 @@ once, when it has none itself, and never changes Electron's:
   directory), `AONSOKU_DESKTOP_DATA` (the desktop app's folder to look in; none
   with the first variable alone) and `AONSOKU_DESKTOP_KEY` (the password of its
   encrypted files), so snapshot and manual runs never touch the real folders or
-  the keychain. `AGENTS.md` ("Mac and Electron
-  on one Mac") has the details, including sleep/wake, the media keys and the
+  the keychain. `docs/architecture/apple-mac.md` ("Mac and
+  Electron on one Mac") has the details, including sleep/wake, the media keys and the
   playback position rules.
 
 | Folder | Target membership |

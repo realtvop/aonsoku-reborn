@@ -1,0 +1,374 @@
+# Web and Electron
+
+The shared React SPA in src/ (Web and Electron renderer) and the Electron main process. Playback stacks and libmpv are in playback.md; coordination is in coordination.md.
+
+## Build targets
+
+- **Web**: Vite (`vite.config.ts`) builds `src/` as a standard SPA.
+- **Electron**: `electron.vite.config.ts` builds `electron/main`,
+  `electron/preload`, and the renderer, which reuses `src/`. A second,
+  Electron-only renderer entry `electron/renderer/native-debug/index.html`
+  builds the native player debug window (see playback.md); it
+  is not part of the shared `src/` SPA, so web/Capacitor builds never bundle
+  it. `tailwind.config.js` scans `electron/renderer/**` for its utility
+  classes, and `tsconfig.electron-renderer.json` type-checks it.
+  Web and Electron persist the full-screen player's landscape side panel in
+  the player store. Portrait continues to use the router's player tab.
+  The full-screen queue (`src/app/components/fullscreen/queue-scroll.ts`)
+  snaps between History and the current song by the iOS rule: a settled
+  scroll within 44px of where it rested goes back, a longer one moves on, so
+  the current song is at the top or just below the queue.
+
+- Platform/runtime detection is centralized in `src/utils/capabilities.ts`,
+  with lower-level helpers in `src/utils/desktop.ts` and
+  `src/utils/platform.ts`.
+
+
+## State Management
+
+Two complementary systems:
+
+- **Zustand** (`src/store/`) — client state with `immer`, `persist`,
+  `devtools`, and `subscribeWithSelector` middleware. The player store is now
+  modularized under `src/store/player/`; `src/store/player.store.ts` is mainly
+  a compatibility export surface.
+- **TanStack React Query** (`src/queries/`) — server/native data reads,
+  caching, and invalidation. Query client configuration lives in
+  `src/lib/queryClient.ts` with refetch-on-window-focus disabled.
+
+Web/Electron Home queries use `useCachedHomeQuery` to restore per-section
+`home.snapshot.v1` entries from IndexedDB, keyed by primary server and username.
+Only the carousel keeps its selection for 24 hours; manual refresh/expiry
+samples up to ten local albums (also offline), falling back to the server when
+no owned metadata exists. The Web sync worker and main-thread fallback tag T2
+album rows with `libraryOwner` in the same transaction as replacing the table;
+reservoir sampling excludes foreign and unowned rows. Auth changes cancel an
+in-flight worker sync. Electron records the album snapshot's owner at sync and
+returns it through optional `PaginatedResult.libraryOwner`; its local random
+query uses Fisher-Yates shuffling. Configured primary/fallback addresses share
+the same account scope. Legacy unowned metadata needs a successful sync before
+local sampling, while existing Home snapshots remain reusable.
+Every other Home section, including Explore and pinned items, publishes a
+successful network response immediately, before its snapshot write completes.
+Explicit Web/Electron login and logout set a durable account-reset marker and
+reload the renderer after flushing native preference writes. Before importing
+stores, workers or the router, bootstrap removes the old resource databases,
+media CacheStorage, pins, history, queue and per-song lyrics choices; device
+appearance/playback preferences survive. Other open tabs reload on the marker.
+Failed cleanup retains the marker and prevents mounting the new account.
+Electron also clears native library/artwork/audio/queue/history before explicit
+login or logout, fencing old sync, image and audio download completions.
+Changing the primary server uses the same reset boundary on Web/Electron and
+Android, including coordination registration; fallback-only edits retain the
+declared account. Android waits for canceled metadata sync to finish before
+deleting its old library and restarts services after a successful address edit.
+Failures retain cached content, missing scoped data uses placeholders/empty
+offline results, and only carousel timestamps govern the 24-hour retention.
+
+
+Persistent browser-side library/cache data uses Dexie in `src/store/library-db.ts`
+and IndexedDB helpers in `src/store/idb.ts`. Offline-capable UI paths generally
+go through `src/lib/offlineQueryClient.ts`, which tries IDB/native data before
+network when an offline function is available.
+
+Playback state restore is owned by the runtime that owns playback. In the
+shared TypeScript app, when the native playback backend is active
+(`shouldUseNativePlaybackBackend()`, Electron with the desktop native-audio
+bridge), the native layer is the single source of
+truth for the restored queue and progress:
+`src/store/player/persistence.ts` skips the renderer-side IDB songlist rehydrate
+so `syncFromNative()` (`src/player/queue-controller/native-controller.ts`) sees an
+empty renderer songlist, takes the cold-start branch, sets
+`nativeDrivenTransition`, and the `AudioSrcChange` effect in
+`src/app/components/player/audio.tsx` skips re-issuing `load()`. The Electron
+main process restores position itself in
+`electron/main/native/audio/service.ts` `#restorePlaybackState()` (persisted via
+`playback-state.json`). libmpv receives restored/handoff progress through the
+per-file `loadfile` start option, because its asynchronous load command returns
+before the new source can accept a seek. Desktop writes are coordinated asynchronously outside
+the playback-command FIFO: full-state changes use a 500ms debounce, progress
+uses a 5s/meaningful-change throttle, and the store serializes atomic temporary
+file replacements so older writes cannot overwrite newer state. Clear cancels
+pending work before removing the file, while queue-transaction rollback and
+service/app shutdown flush the latest snapshot; persistence failures remain
+isolated from playback. The desktop singleton defers restore until
+`setupDesktopNativeAudioIpc()` installs its stream/download/artwork resolvers
+and calls the service's idempotent `ready()` lifecycle, so a restored uncached
+`aonsoku-media://stream` source is translated before libmpv loads it. The
+web/Electron-fallback path still rehydrates the songlist from IDB and drives
+`load()` + `pendingResumePosition` from the renderer. Native iOS restores its
+queue, paused state and progress directly in `AonsokuKit.AudioService`; the
+SwiftUI `PlayerStore` observes that authoritative snapshot.
+
+## Sync Architecture
+
+Metadata/library sync is runtime-specific:
+
+- **Web**: `src/service/cache/sync-worker-adapter.ts` creates
+  `src/service/cache/sync.worker.ts` and communicates with it via Comlink.
+  The worker owns its own Dexie instance, receives auth via
+  `initAuth`/`updateAuth`, and bridges sync state/query invalidation back to
+  the main thread.
+- **Worker fallback**: if Web Workers are unavailable, sync falls back to
+  `src/service/cache/metadata-sync.ts` on the main thread.
+- **Electron**: sync uses
+  `src/native/data/native-sync-adapter.ts` and the runtime's
+  `AonsokuNativeData` implementation. Electron implements the bridge in
+  `electron/main/native/data/`; it does not fall back to the browser
+  Worker/IndexedDB sync path.
+- **Android (native)**: `LibrarySyncCoordinator` schedules `Sync.run` on the
+  packaged QuickJS bridge. It projects stream progress onto the Compose
+  sync state and drains the run before account cleanup.
+- **Native iOS and macOS**: `LibrarySyncStore` schedules foreground metadata
+  sync and consumes the unified core's `Sync.run` stream over QuickJS.
+  Apple cover art downloads use the existing native cache and concurrency
+  settings. `AppModel` disables the legacy scheduler's foreground timer.
+  The native scheduler continues to handle iOS system background refresh.
+
+## Data Flow
+
+```text
+Subsonic/Navidrome server
+  -> src/api/httpClient.ts / src/api/nativeHttpClient.ts
+  -> src/service/*.ts or src/native/* facades
+  -> src/queries/*.ts and src/lib/offlineQueryClient.ts
+  -> React components
+```
+
+For native runtimes, album/song search and list queries may read through
+`AonsokuNativeData` instead of directly calling Subsonic services. When changing
+library data behavior, check the online service path, IDB/offline path, and
+native data facade.
+
+Electron follows the same renderer/native ownership boundary as Capacitor:
+
+- Renderer code calls the shared native bridge, data, audio, and coordination
+  facades. It must not open Subsonic/coordination HTTP or WebSocket connections.
+- `electron/main/native/bridge/` owns credentials, login, server probing, and
+  generic Subsonic requests.
+- `electron/main/native/data/` owns metadata sync, persistent library queries,
+  lyrics metadata, and cover/avatar downloads. Its `syncAll` and
+  `syncIncremental` paths honor `includeCoverArt`, `coverArtConcurrency`, and
+  `useAlbumCoverForSongs`, downloading the required cover IDs into the main
+  process `CoverCache`. Display misses, renderer auto-cache, and native sync
+  share the data service's per-ID/size download coordinator: a larger in-flight
+  request satisfies smaller callers, while a larger request queued behind a
+  smaller one upgrades after rechecking the cache. Cover files are published
+  through unique temporary files and atomic renames under a final size guard;
+  delete/clear generations prevent stale downloads from restoring invalidated
+  entries. Each publication carries a stable content revision and emits
+  `coverCacheChanged`; the renderer mirrors that revision into its cache index
+  so mounted images refresh after native sync or a cache upgrade.
+- `electron/main/native/preferences/` owns Electron desktop preference
+  persistence exposed through `AonsokuNativePreferences`; renderer-side
+  Zustand/UI preference stores should use `src/store/native-storage.ts` instead
+  of adding new Electron renderer `localStorage` persistence.
+- `electron/main/native/coordination/` owns coordination HTTP, token/config
+  persistence, and the realtime WebSocket.
+  Desktop credentials, coordination tokens and renderer preferences are
+  persisted through `ProtectedValue` with Electron `safeStorage`. Legacy
+  plaintext values migrate on read. Without secure OS encryption (including
+  Linux `basic_text`), new secrets stay in memory for the current process.
+  Web/Electron sign-out disconnects coordination locally and erases its tokens
+  and history outbox before changing credentials. Android keeps registration
+  only for its recorded primary-server/user identity; missing or mismatched
+  ownership drops tokens before reconnecting.
+- `electron/main/native/media-protocol.ts` resolves renderer-facing
+  `aonsoku-media://` cover/avatar/stream identifiers and injects credentials in
+  the main process. Renderer code must not construct authenticated server URLs.
+  The image proxy (`getCoverArt`/`getAvatar`) is bounded by a main-process
+  `AsyncLimiter` (`electron/main/native/concurrency.ts`, concurrency 6), serves
+  disk-cached covers first via `DesktopNativeDataService.readCoverWithMeta`
+  (skipping the network when the cached copy is at least the requested size),
+  and delegates misses to the data service's shared cache download. Its 15s
+  stall timeout and renderer cancellation stop only that display request's
+  wait, not the shared cache work. `stream` stays on Node's default global
+  `fetch` (no body timeout, so buffered-playout backpressure never aborts it);
+  it is separated from the image flood because images/metadata no longer use
+  the default agent. Bridge `downloadBinary`/`performRequest` and the
+  media protocol's startup fallback go through a dedicated undici `Agent`
+  (`electron/main/native/bridge/http-agent.ts`, 16 connections per origin,
+  `headersTimeout`/`bodyTimeout` set) via `subsonicFetch`, so image and
+  metadata traffic shares one raised connection ceiling instead of saturating
+  Node's default low-limit global pool and starving IPC handlers.
+
+
+## Routing
+
+React Router v6 uses hash routing (data router via `createHashRouter` in
+`src/routes/router.tsx`). Route constants live in
+`src/routes/routesList.ts`. Auth is enforced via loaders
+(`protectedLoader.ts`, `loginLoader.ts`) — always use named route constants from
+`ROUTES` rather than hardcoded strings.
+
+The base layout's page outlet (`src/app/layout/main.tsx`) uses
+`KeepAliveOutlet` (`src/app/layout/keep-alive-outlet.tsx`) instead of a plain
+`<Outlet />`. Previously-visited route subtrees are kept mounted but hidden
+(`display: none`) and toggled back to `display: contents` when revisited, so
+returning to a page (especially the pinned home page) instantly shows the
+already-loaded cover-art images and preserved component state instead of
+re-fetching/re-mounting. To keep cached pages correct while hidden, each cached
+subtree is re-wrapped in a frozen `UNSAFE_LocationContext.Provider` holding the
+location it had when last active; the per-route `RouteContext` (params/matches)
+is already embedded in the element returned by `useOutlet()`. Freezing only
+`LocationContext` is sufficient because no cached page subtree reads volatile
+global data-router state (`useMatches`/`useNavigation`/`useNavigationType` are
+only used outside the cached outlet, e.g. in the header). Scroll position is
+saved per cached route and restored on return; fresh pages scroll to the top
+(this replaces the old route-change `scrollPageToTop` effect in `main.tsx`).
+`KeepAliveOutlet` is configured with `exclude={["error"]}` and `pin={["home"]}`
+and an LRU cap; when adding new routes that must always remount, add their id to
+`exclude`, and avoid `useSearchParams`/`useLocation`/`useMatch` reading the live
+location from inside a cached subtree unless the freeze above is extended.
+
+## Component Patterns
+
+- Radix UI primitives + shadcn/ui copy-paste pattern (full ownership of
+  component code).
+- `src/app/components/` — reusable UI components.
+- `src/app/pages/` — route-level page components.
+- `src/app/tables/` — data table implementations.
+- Root observers live in `src/app/observers/` and are mounted in `App.tsx`.
+  They include theme/lang/media session, native auth/remote commands, Android
+  back button handling, metadata sync, coordination, network monitoring, and
+  smart downloads.
+
+
+## Styling
+
+Tailwind CSS uses CSS custom properties for layout dimensions
+(`--header-height`, `--sidebar-width`, `--player-height`, safe-area variables,
+etc.). Theme variables (HSL colors for dark/light) are in `src/themes.css`.
+Dark mode is class-based.
+
+## Web and Electron Favorites
+
+`src/service/favorites.ts` reads `getStarred2` into the account's Dexie library
+and synthesizes Favorite Songs with the shared reserved ID
+`__aonsoku_favorites__`. Its localized title comes from
+`favorites.playlistTitle` in `src/i18n/locales`. The fixed heart cover is drawn
+locally. `useDisplayedPlaylists` puts the playlist first in the sidebar, mobile
+Library, Playlists page, and playlist commands, including when it is empty.
+Playlist searches match its translated title. The shared Playlist detail
+supports playback, downloads and Home pins. Track order is most recently
+starred first. The real playlist service and editable playlist pickers keep
+server playlists separate. The old `/library/favorites` route redirects to
+the virtual playlist.
+
+Albums, Artists and Songs expose a Favorites switch in their Library
+toolbars. Search and ordering apply to the starred collection when the switch
+is on. The saved `starred` album order migrates to Recently Added with the
+switch enabled. Favorite Songs has a localized queue source name and a null
+source ID. Remote playback sends `play_at_index` with track IDs, and Handoff
+includes the actual context queue.
+
+## Web layout after iPad
+
+Web and Electron follow the native iPad layout where the platforms allow it
+(there is no Liquid Glass on the web).
+
+- The search page is `/search` (`ROUTES.SEARCH`, `src/app/pages/search.tsx`),
+  a phone's Search tab and the first row of the desktop sidebar, above Home.
+  With no query it browses genres (`BrowseGenres`; `GenreTile` takes its hue
+  from the name through `genreHue`). Results list artists first.
+- The Library categories come from `src/app/layout/sidebar-items.ts`
+  (`libraryItems`, `arrangeLibraryCategories`, `useLibraryCategories`), shared
+  by the sidebar, the mini sidebar, the phone Library page and the command
+  menu's pages. `app.store` keeps `libraryOrder` and `hiddenLibraryCategories`
+  (Radios keeps `hideRadiosSection`). The sidebar's Edit mode
+  (`src/app/components/sidebar/library-section.tsx`, opened from the Edit
+  button shown on hover or the Library header's context menu) reorders and
+  hides them. Sidebar playlists show their covers.
+- The open sidebar ends with `SidebarAccountBar`
+  (`src/app/components/header/user-dropdown.tsx`); the header shows the
+  account only while the sidebar is collapsed. `AccountDialogs`, mounted once
+  by the base layout, owns the shortcuts and About dialogs and their hotkeys,
+  which every account menu opens through `ui.store`'s `accountDialogs`.
+- Album pages switch between tiles and rows (`albumsPageViewType`,
+  `AlbumListRow`), and so do the playlists (`playlistsPageViewType`, null
+  until the user picks: tiles on a wide page, rows on a phone). The mobile
+  songs and albums pages put Play and Shuffle capsules above the list
+  (`LibraryPlaybackRow`), which queue at most `LIST_QUEUE_LIMIT` (500) songs
+  (`src/utils/list-playback.ts`).
+- From `md` up the player bar floats over the pages, centered in the content
+  column between the sidebar and an open right panel, after
+  `PadPlayerBarLayout`: 68px high, 12px above the window's bottom (4px above
+  the safe area), 64% of the column from 600 to 900px wide, or 85% from 660 to
+  900px while the full sidebar is open (`.w-player-bar`,
+  `.w-player-bar-docked` in `src/index.css`), at least 16px from each side.
+  Its order is the iPad's: transport, the song (48px artwork, title, artists
+  and the progress below them), then the actions. Container queries on
+  `.player-bar` leave out Favorite below 660px and the mini player button and
+  the progress's times below 760px. Devices stays, because its panel opens
+  from the button, and the volume is always a popover, with a mute button
+  beside its slider. `--player-height` (96px) remains the room pages keep
+  below their content; the sidebars and the right panel reach the bottom of
+  the window.
+- Toasts show one at a time with the iOS spring (`toast-container.tsx`),
+  tiles shrink to 0.97 while pressed, shelf tiles are sized so that the next
+  one peeks (`src/app/components/home/shelf.ts`), and detail header bands keep
+  the iOS color range (`src/utils/getAverageColor.ts`) behind 200px covers on
+  phones and 220px ones on wider windows.
+
+## Web full player after iOS
+
+The web full player (`src/app/components/fullscreen/`) follows the native iOS
+player's motion, without Liquid Glass.
+
+- The player bar's titles page through the songs
+  (`src/app/hooks/use-track-swipe.ts`): a touch or pen drag brings in the next
+  queued song or the previous one in history, and the artwork changes once it
+  is let go. It is off for radio and while another device is controlled. Going
+  back uses `playPrevSongNow`, which skips the three-second restart
+  (`skipToPrevious({ restart: false })` on the native queue controller).
+- The cover shrinks to 80% while paused, unless it is immersive. On a phone it
+  moves between the playing page and the 64px header of the queue and lyrics
+  pages (`page-transition.tsx`) while the other parts fade with their page; an
+  immersive cover fades instead.
+- Opening and closing fly a copy of the cover between the player bar and the
+  player for the drawer's 0.5s slide (`artwork-flight.ts`), except under
+  Reduce Motion, for an immersive cover, or when the cover is out of sight.
+- Pulled down (`pull-to-dismiss.ts`), the player closes past 100px (vaul's
+  `closeThreshold`, at most 25% of the window), rounds its top corners from 0
+  to 32px over the first 96px, and fades once it is 70% of the way down. The
+  desktop mouse drag (`use-mouse-drawer-drag.ts`) draws the same but keeps its
+  own thresholds. Places vaul does not drag from pull the player through
+  `PlayerPullContext` and `listenForTouchPull`.
+- Landscape windows at least 900px wide get two columns (`wide-layout.ts`,
+  `desktop-layout.tsx`). The playback column slides between centered and split
+  over 0.38s when the panel opens or closes, and lays out at once when the
+  window changes size; the panel fades over 240ms. Narrower windows use the
+  stacked layout.
+- The phone's queue (`queue.tsx`, `queue-scroll.ts`) rests with the current
+  song's cover 8px below the top, with what plays next at the top, or with the
+  current song just below the history; a scroll that ends within 44px of one
+  of them is drawn to it over 0.38s. Pulling down on the current song while it
+  rests at the top closes the player.
+- The song's format sits between the progress times
+  (`src/utils/songQuality.ts`), and the right-hand time counts down. The volume slider is a `Slider` with
+  `elastic` (`src/app/components/ui/slider-motion.ts`): under touch, its track
+  stretches up to 12px past an end, with the speaker at that end following, and
+  once let go it glides and springs back, committing its value when it stops.
+
+## Web fullscreen artwork
+
+Fullscreen ImmersiveArtwork renders optional leased silent video with mirrored content-region edges, feathering and root-level CSS atmosphere. Hosts may install `window.aonsokuDynamicCover` using src/native/artwork/types.ts. No native producer is included: absent/unsupported providers preserve static artwork and hide the opt-in setting. Demand and acquire are separate; release leases through their granting provider, including when disposed or superseded. Pause hidden/background/Reduced Motion content. Run the dynamic-cover unit tests, fullscreen Cypress components and `pnpm run build`. This does not embed Web UI into the native iOS app.
+
+## Code Splitting
+
+Normal Web (`pnpm run build`) and Electron renderer builds use
+`manual-chunks.ts` to preserve the established larger `pages`, `core-vendor`,
+and `heavy-vendor` bundles. The legacy mobile build uses `pnpm run build:mobile`
+(`vite --mode mobile`), which leaves chunk ownership to Rollup so lazy modules
+stay separate instead of collapsing every page and dependency into startup
+chunks. Native Android and iOS builds do not build or embed these assets;
+`build:mobile` remains available for the legacy shared Capacitor code.
+
+The HTML boot shell and its inline styles load without the application
+stylesheet; `src/main.tsx` restores native preferences before dynamically
+importing `src/render-app.tsx`, which owns the application styles and React
+tree. When adding large dependencies or moving substantial lazy-loaded feature
+areas, verify both build modes: the normal Web output should retain the named
+large chunks, while the mobile `dist/index.html` should not preload optional
+route chunks or application CSS.
+

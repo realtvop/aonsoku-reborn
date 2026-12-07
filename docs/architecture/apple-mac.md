@@ -1,0 +1,507 @@
+# Apple macOS target (AonsokuMac)
+
+The native Mac app: same project and shared screens as iOS, plus Mac-only shell, player counterparts, and the Mac's system integration and isolation from the Electron app.
+
+## Target, shell and player
+
+- **Native macOS**: `ios/Aonsoku.xcodeproj` also holds the `AonsokuMac` target
+  and scheme (macOS 15, sandboxed, `github.realtvop.aonsoku`). It links
+  `AonsokuKit` and Perception, but neither SliderControl nor the Tailscale
+  runtime: `TailscaleSupport.isAvailable` is false there, so the Tailscale links
+  in Login and Server settings are hidden. Build, Nightly and tag releases
+  use `.github/workflows/build-macos.yml` to package an arm64 and x86_64
+  universal DMG. Push and PR builds sign ad hoc. Manual builds can enable
+  Developer ID signing, and the main branch's Nightly and tag releases require
+  it. The workflow reuses the iOS `ASC_KEY_ID`, `ASC_ISSUER_ID`, and
+  `ASC_KEY_P8_B64` secrets for Xcode cloud signing and Apple notarization.
+  It staples the ticket to the app before packaging the DMG. Electron's
+  packaging matrix covers Linux and Windows.
+  The window is laid out as a landscape iPad: the same sidebar, the pages'
+  regular-width layouts, the same floating player bar, which opens
+  into the same full player over the whole window. Change those in the shared
+  files so that both follow.
+  Shared list rows install swipe menus through `appSwipeActions`, which
+  enables them on iOS and iPadOS only. On macOS, row actions are available
+  through menus and other desktop controls.
+  The app has one main `Window` scene (`MacWindowID.main`). `Router(style:
+  .sidebar)` keeps one stack per `SidebarSection` (Home, Search, the library's
+  categories, All Playlists and the user's playlists) in `sectionPaths`. `navigate(to:)` pushes
+  on the selected section and closes Now Playing. `select(section:)` opens a
+  section at its root, as the iPad's sidebar does. SwiftUI empties the new
+  section's path a moment after a sidebar's selection changed, so a page pushed in
+  the same update is lost. `sectionPath(for:)` takes changes for the selected
+  section only, since SwiftUI also empties the path of a stack it takes down.
+  `Mac/Shell/MacMainView` is a `NavigationSplitView` of
+  `MacSidebar` and the selected section's `NavigationStack` (system Back hidden
+  by `appStackPage`), under the shared `nowPlayingPresentation`. The toolbar
+  shows Back while the section has a previous page. Forward is available in
+  the View menu and via ⌘] while the section has pages Back left.
+  The sidebar stays open and users can resize it from 200 to 320 points. The
+  toolbar and View menu omit the sidebar toggle, and AppKit disallows collapse
+  by divider or window resize.
+  Featured album cards, album and artist rows and the shared tiles push through
+  `Router.navigate(to:)` on macOS so the toolbar sees their navigation history
+  (`AppNavigationLink`).
+  `MacBackSwipe` recognizes the detail column's phased trackpad scroll events,
+  accumulating motion across the initial samples to lock the gesture direction.
+  Horizontal scroll views keep their gestures away from the column's leading
+  edge. A few snapshots from before route pushes provide the interactive
+  preview. Releasing past the return threshold pops the current stack. Reduce
+  Motion skips the sliding preview. The size class is
+  forced to `.regular` and the Mac's own `PadNavigationChromeState` always reports
+  an iPad with its sidebar open, so shared pages take their iPad layouts. The
+  selected section is saved in `@AppStorage("mac.sidebar.section")`, the window
+  frame under the autosave name `AonsokuMainWindow`. `Router.openSettings` calls
+  `settingsWindowOpener` when the shell set one, so shared pages open the
+  Settings window instead of the account sheet.
+  `MacSidebar` has the iPad's rows: Search and Home, the Library categories
+  (`ContentSettings.libraryOrder` and `hiddenLibraryCategories`; they reorder by
+  dragging, and the Library header's context menu opens Edit mode for hiding
+  them), All Playlists (the page of every playlist, which the iPad's Library tab
+  links to), the playlists with their covers, and Create Playlist. Playlists
+  accept dropped `MacSongTransfer` songs (UTI `github.realtvop.aonsoku.songs`,
+  declared in the Mac `Info.plist`).
+  A click on the selected row, which the list does not report, takes its
+  section back to the root (`MacSidebarReclick`), as in Apple Music.
+  The bottom bar has the library sync's progress and `MacAccountBar`, the
+  account, whose menu has the server ping, Sync Now, Settings and Sign Out.
+  The window uses `.windowToolbarStyle(.unified)` and `fullSizeContentView` with
+  a hidden title, a transparent toolbar background, and no top scroll edge
+  effect or separator on either column. `MacSplitViewChrome` keeps a `52pt` top
+  safe area on both columns so rows scroll visibly underneath it. The unified
+  toolbar places AppKit's traffic lights in their concentric sidebar position
+  in a window. In native full screen the signed-in shell suppresses AppKit's
+  detached toolbar and shows three standard AppKit buttons at the same sidebar
+  offsets, centered in the same `52pt` strip. `MacTitlebarPassThrough` keeps
+  SwiftUI controls interactive outside the traffic lights in both modes. The
+  sidebar drag strip and Now Playing close button reserve `92pt` in both modes.
+  Login keeps its native toolbar, including the language menu.
+  `MacStackPage`, `MacPageToolbar`, and `MacFilterField` share a single unified
+  SwiftUI transparent top bar (`MacTopBarOverlay` + `MacWindowDragStrip`)
+  across windowed and full-screen modes, using `PreferenceKey` for leading
+  inline title and trailing width coordination. Only Home shows a large heading
+  below the safe area (rendered natively inside `HomeView`'s scroll view so it
+  scrolls smoothly through the transparent safe area); other pages and
+  scroll-revealed detail headers show left-aligned small titles beside Back (or
+  at the leading page margin) in the top bar. `appFilterField` is a capsule
+  at the top bar's trailing end, cleared by Esc; Search has the iPad's full-width
+  field over its page, also cleared by Esc, which ⌘F focuses (`Router.focusSearch`,
+  taken once through `takeSearchFocusRequest`). Its page sits in a stack under the
+  bar, or swapping the genres for the results would rebuild the field and drop
+  the cursor. Selected again, the page is built anew but searches the field's
+  text at once, showing the last results (`Router.lastSearch`) meanwhile.
+  Pages add their actions with `appPageAction` or `appPageToolbar`, whose
+  items step aside while Now Playing covers the page. Widths set with
+  `navigationSplitViewColumnWidth` only apply after `toolbar(removing:)`. The
+  top bar never gets a background of its own (`appToolbarColorScheme` does
+  nothing on a Mac), so pages and tinted headers scroll beneath its items.
+  Lists in sheets use `appResizableSheet`: an iPad sheet's 540×620 on a Mac, where
+  a sheet is otherwise as high as its content asks for, closed by Esc. Such a page
+  is an `AppSheetStack` with an `appSheetBar`, its title, close button and actions,
+  and perhaps an `appSearchableDrawer` below it. On iOS that is the navigation bar.
+  A Mac sheet leaves out the buttons of a navigation stack's bar or puts them below
+  the page, so `Mac/Shell/MacSheetChrome` draws the bar over the page; only the
+  editors, an `AppEditorStack`, have Cancel and Save below their forms, on the
+  theme's bar color rather than the sheet's material.
+  The library's songs, a genre's, an artist's and the favorite ones are a `Table`
+  (`Mac/Library/MacSongTable`, the Mac's `SongCollectionView`): titles with the
+  song's menu on hover, the download mark, duration, artist, album, genre, favorite and
+  plays. A header sorts by its column, as the toolbar's menu does; right-clicking
+  the header hides or shows columns (all but Title), and the columns' visibility,
+  widths and order are kept in `mac.songs.columns`. The whole list
+  loads at once and rows go by position. The table uses compact rows with
+  native alternating backgrounds. A hairline above the table keeps it and its
+  header below the toolbar and a page's pinned bar. The header of an empty last
+  section, in the page's color, is the player bar's room.
+  Other song lists are an `AppList` with a selection, which only a Mac uses, and rows
+  tagged by `SongRowTag` position. The `AppList` uses iPad-height song rows and
+  transparent unselected rows. Both inset their rounded selection highlights
+  from the page edges and use the system foreground for text and controls on
+  selected songs. A click selects. A double-click or Return plays from the first
+  selected row. The right-click menu is `SongSelectionMenuItems` (Play, then the song's own
+  menu for one song, or Play Next, Add to Queue, Add to Playlist, Like and
+  Download for several), all through `appSelectionMenu`. Delete removes the
+  selection from the user's own playlist, after the usual confirmation, unlikes
+  it in Favorite Songs, after asking too, or removes it from Downloads
+  (`appDeleteCommand`), and rows drag onto sidebar playlists
+  (`appDraggableSongs`). Inside such a list `SongRow` reads
+  `appRowsSelectable`: it leaves clicks and its menu to the list and shows a
+  play button and its menu button on hover. Outside a list, as in an artist's
+  popular songs, a Mac row plays on a click and shows them over a hover
+  highlight. Rows and buttons take
+  `AppMetrics` sizes (touch targets on iOS, denser Mac rows). On macOS,
+  selectable song rows use 40pt artwork and 6pt insets on all sides, with
+  thin dividers starting at the title. `MacPlaylistColumns` assigns the same
+  tracks to playlist headings and rows. By default, duration stays visible,
+  album and artist move from the subtitle into columns as the content widens,
+  and extra-wide lists also show plays and audio quality. Dragging the leading
+  edge of a metadata column resizes it. The playlist header intercepts mouse
+  presses on dividers before the list starts range selection. Right-clicking
+  the header opens the column visibility and reset menu. Widths and visibility
+  are shared across playlists via `mac.playlist.columns.v1`. Album, playlist
+  and artist detail headers use 184pt covers, centered details, 40pt page
+  insets and a cover
+  shadow contained inside the header. They keep the cover-tinted band shared
+  with iOS. Other library, search and playlist picker
+  rows use 34pt thumbnails. Album, playlist and artist tiles show a play
+  button on hover (`appHoverPlayButton`), and
+  horizontal shelves and Home's featured carousel get hover paging buttons
+  (`appShelfPaging`, `AppCarousel`), since a mouse wheel scrolls only vertically;
+  the carousel does not advance by itself while the pointer is over it. Shelves do not snap on a Mac (`appShelfSnapping`):
+  in macOS 27 one inside a `List` that snaps and was paged by code crashes when its
+  page goes away.
+  Home's featured carousel does snap (`AppCarousel`), but on a Mac its scroll view
+  has only a hairline of a leading inset: macOS 27 counts one twice, the sidebar's
+  safe area and content margins alike, when it aligns a snapping scroll view again
+  after a resize. Half of the margin is around the scroll view and half around each
+  card instead; the hairline keeps the card before in the lazy stack, where it shows
+  through the sidebar.
+  The Mac player shares its layouts with iPad. `nowPlayingPresentation` draws
+  `PadPlayerBar` in its floating glass pill (Liquid Glass on macOS 26, a material
+  on 15) and keeps one persistent `PlayerArtwork` that transitions between the
+  floating bar and the full-window `NowPlayingView`. Opening slides the
+  full-window surface up from the bottom while animating the expanded content in
+  and receding the floating bar (crossfading in place under Reduce Motion), and
+  closing reverses the transition back into the bar.
+  A landscape window at least 900 points wide gets `WideNowPlayingLayout`.
+  Other windows use the compact layout. In place of the iPad's
+  `PadPlayerBarSlot`, `Mac/Player/MacPlayerBarPlacement` publishes the bar's
+  `PlayerAccessoryLayout` from the window's frame and the detail column's leading
+  edge: centered in the column, 16 points above the window's bottom edge, in
+  85% of `PadPlayerBarLayout`'s docked-sidebar width and height. The
+  controls and artwork scale with the glass. A window that opens reports
+  the sidebar's width twice over for a moment, so no edge past
+  two narrow sidebars counts. The edge is reported while the split view lays out
+  and applied after that layout. Pages scroll in `AppPageScroll` or `AppList`
+  (plain SwiftUI ones on iOS), which on a Mac end with
+  `MacPlayerBarPlacement.pageRoom` of their own: AppKit takes a bottom inset for a
+  bar and passes no clicks on to the content there. The Mac `padPlayerBarInset()`
+  only keeps what a page centers above the bar. The window's toolbar stays above
+  the full player: it then has no background and shows only a light chevron that
+  closes it, and the covered page gives up the keyboard until it shows again.
+  Esc, ⌃⌘I and the grabber close it too; a Mac has no pull gesture.
+  For songs with a known duration, `MacMiniPlayerProgress` shows a thin
+  progress line under the artwork, metadata and song actions, using the
+  selected device's clock. Hovering that line animates the center of the bar
+  into a scrubber with elapsed and remaining times. Clicking or dragging it
+  seeks on release. Hovering the artwork shows the same expansion icon
+  as on iPadOS.
+  On macOS, `MacMarqueeLayer` renders overflowing player metadata into a reusable
+  image and translates it with Core Animation inside a fixed edge fade. Only
+  visible player metadata in an onscreen window animates.
+  The player's UIKit parts have Mac counterparts with the same names in
+  `Mac/Player`: `MacPlaybackSliders` (`PlaybackScrubber`, which seeks on release,
+  `VolumeSlider` and `AudioRoutePicker`; the bars widen under the pointer),
+  `MacPlayerViewport` (the viewport's corner reader and the dismiss gesture, which
+  do nothing), `MacQueuePanel` (`QueuePanel`), `MacLyricsText` (`LyricsText`,
+  measured and drawn with AppKit; `LyricsMetrics` sizes the lines) and
+  `MacRoutePicker` (an `AVRoutePickerView` labeled with the app's own string).
+  The volume, in the full player and the menus, is `PlayerStore.setVolume`, which
+  reaches `AppVolumeControl` (`audio.appVolume.v1`) locally or the controlled
+  device remotely. There are no haptics on a Mac. The pieces both players draw
+  (`PlayerArtwork`, `NowPlayingText`, `BufferingTrackStripes`,
+  `NowPlayingBackground` and the `nowPlayingPalette` environment value) live in
+  the shared `Features/Player/PlayerShared.swift`, the queue's headers and mode
+  buttons in `QueuePieces.swift`.
+  `MacQueuePanel` is one selectable `List` with the listening history, the user's
+  queue (both with Clear) and the rest of the album or playlist, opening at what
+  plays next and going back there when the song changes, except while the user
+  has scrolled it or selected rows (they keep their place; playing a row of it
+  still goes there); in a narrow window the playing song and the mode buttons
+  stay above it.
+  There a double-click or Return plays (a history song plays next, a queue row
+  is jumped to), Delete removes from the queue or the history, rows drag to a new
+  place in their section, and the right-click menu is the song's own menu for one
+  row or Play, Add to Playlist and Remove for several. `PlayerStore` applies the
+  iOS rules for asking before songs the user queued are replaced. The list is
+  only built while it is shown: a hidden table would take every queue change,
+  which AppKit reports as a reentrant table operation.
+  The menu bar is `Mac/Shell/MacCommands`: File (New Playlist ⌘N), Edit
+  (Search… ⌘F opens Search and focuses its field), View (Show/Hide Now Playing
+  ⌃⌘I, Lyrics ⌥⌘L, Queue ⌥⌘U, Go to Current Song ⌘L for its album, Back ⌘[ and
+  Forward ⌘], beside the system sidebar item), Playback (Play/Pause Space, Next
+  ⌘→, Previous ⌘←, ten seconds on or back ⌥⌘→/⌥⌘←, volume ⌘↑/⌘↓, Shuffle, Repeat
+  off/all/one through `PlayerStore.setRepeatMode`, Like, the sleep timer), Library
+  (Sync Now ⌘R, Cancel), Window (only the main window among the windows to
+  open) and Help (the repository, Native Player Debug…), titled
+  through the Localizer. SwiftUI
+  rebuilds `Commands` for an observed object but not for a Perceptible store
+  read inside a menu, so `MacCommandState` mirrors what titles and enablement
+  need under `withObservationTracking`. It also fills a submenu's items only
+  when that menu opens, so the Playback shortcuts (`MacPlaybackShortcut`, shared
+  with their menu items) and Go to Current Song, Back and Forward
+  (`MacNavigationShortcut`) are matched and performed by `MacKeyRouting`, a local
+  key monitor, rather than by possibly stale menu items. While a text view is
+  first responder the Playback keys go straight to its window instead, so Space
+  and Command-arrows edit the text; sheets and panels keep Space for their
+  buttons.
+  Settings (⌘,) is a `Settings` scene showing `Mac/Settings/MacSettingsView`: a
+  toolbar-tabbed window (`TabView`) with native system-styled grouped `Form`
+  panes (General, Appearance, Playback, Lyrics, and when signed in: Server,
+  Storage with its Cache Manager sheet, and Cross-Device). `MacSettingsSceneRoot`
+  applies the preferred color scheme and `ThemeContext` without overriding
+  `.tint`, keeping native macOS controls on `AccentColor`, and omits mobile-only
+  rows such as haptic feedback and the disabled iOS library-caching toggle.
+  `Router.openSettings` maps requested pages to tabs (and opens the Cache
+  Manager sheet for `.cacheManager`, or opens the standalone `MacAboutView`
+  window `MacWindowID.about` for `.about` and Aonsoku ▸ About Aonsoku). Help ▸
+  Native Player Debug… opens `Mac/Debug/MacDebugView` (window `MacWindowID.debug`), which
+  replaces iOS's shake gesture: Playback (what plays, transport, the queues),
+  Info (buffer, connection, memory, version) and Logs (level, source and text
+  filters, Copy and ⌘C, Clear), read every two seconds from `DebugDataProvider`
+  and `NativeLogger`. `MacAppDelegate` keeps the app and playback running when
+  the main window closes (`applicationShouldTerminateAfterLastWindowClosed` is
+  false), reopens the window from the Dock through the `openWindow` action the
+  window registered, gives the Dock menu what plays with Play/Pause, Next,
+  Previous and Like, and forwards activation to
+  `AppLifecycleService.didBecomeActive` and `AppModel.didBecomeActive`.
+  Resigning goes to `AppLifecycleService.didResignActive`, never to
+  `didEnterBackground`: a Mac app keeps playing and drawing behind other apps,
+  and the background transition would stop the coordination heartbeat and the
+  published playback state. Termination saves the playback state before it
+  returns (`AudioService.applicationWillTerminate()`).
+  The Mac's system integration (storage locations, the Electron desktop app's
+  downloads, Now Playing and the media keys, the coordination platform name,
+  sleep/wake and network changes, the playback position through reloads and
+  quitting) lives in `AonsokuKit` and is described with its seams in apple-services.md and under "Mac and Electron on one Mac" below.
+  Differences from the iPad: the window buttons and Back in the toolbar,
+  a permanently docked sidebar, library links that push instead of selecting a
+  row, no artwork zoom into album and playlist pages, an account menu and a
+  Settings window instead of the account sheet, shelves that do not snap, and the Mac's denser rows, hover
+  buttons, song tables, drag and drop and menus. Gaps of a finished Mac app:
+  clicks, hover, drags, real key presses in an active app and VoiceOver have not
+  been tried by hand: the snapshot mode drives the stores and synthesized events.
+  No real sleep/wake, headphone unplugging, media key or Control Center session
+  has been observed on a Mac either.
+  DEBUG builds have a snapshot mode for looking at the app without a screen:
+  `Aonsoku --snapshot-dir <dir> --snapshot-server <url>` (user/password `qa`
+  unless `--snapshot-user`/`--snapshot-password`, `--snapshot-scenes a,b` to
+  pick scenes, `--snapshot-activate` to draw windows as key,
+  `--snapshot-appearance dark` or `light` to draw them so) signs in, walks
+  `Mac/Debug/MacSnapshotScript`, writes each window as the window server draws it
+  (Liquid Glass included) to a PNG with an accessibility dump plus `menus.txt`
+  and `report.txt`, signs out and quits. A relative `<dir>` lands in the sandbox
+  container's `tmp`; the run keeps its credentials in a keychain item of its own
+  (`KeychainManager.debugServiceSuffix`), since an ad-hoc signature changes
+  with every build. Run it sandboxed (`CODE_SIGN_IDENTITY=-`) and with
+  `AONSOKU_DATA_ROOT` and `AONSOKU_DESKTOP_DATA` pointing at scratch folders: an
+  unsigned build is unsandboxed and keeps its data in
+  `~/Library/Application Support/github.realtvop.aonsoku`, and either build reads
+  the Electron app's real folder unless the variables say otherwise.
+  `App/`, `Compatibility/`, `DesignSystem/`, `Features/` and `Resources/` are
+  synchronized groups shared by both targets, so a file added to one compiles
+  for both. What must stay iOS-only is excluded from the Mac target by a
+  per-target `membershipExceptions` set in `project.pbxproj`: in `App/`,
+  `AonsokuApp`, `AppCommands`, `AppDelegate`, `MainTabView`,
+  `PadTabBarController`, `ShakeToDebug` and `SiriMediaIntentHandler`; in
+  `DesignSystem/`, `DetailZoomTransition` and `PadNavigationChrome`; in
+  `Features/Player/`, `LyricsText`, `PadPlayerBarSlot`, `PlaybackSliders`,
+  `PlayerAccessorySlot`, `PlayerDismissGesture`, `PlayerViewportCornerReader`,
+  `QueueHeaderTrackingReader` and `QueuePanel`; and in `Resources/`,
+  `CarPlaySceneDelegate`, the iOS `Info.plist`, entitlements and
+  `Assets.xcassets`. CarPlay, Siri media intents and the lock-screen artwork are
+  iOS-only.
+  A new iOS-only file in a shared folder breaks the Mac build until it gets
+  the same exception and, when shared code uses it, a Mac counterpart with the
+  same name; the player's layouts, presentation and platform-neutral pieces stay
+  shared. `Mac/Shell/MacSharedChrome.swift` provides page headings and soft
+  scroll edges. Shared artwork zoom and iPad pointer highlights are iOS-only.
+  Mac-only files live in `ios/Aonsoku/Mac/`, which only the Mac target
+  includes: `AonsokuMacApp` (entry point, `NSApplicationDelegateAdaptor`),
+  `Shell/` (window shell, sidebar, menu commands, desktop migration),
+  `Settings/` (toolbar-tabbed Settings tabs, Cache Manager sheet, and
+  `MacAboutView`), `Player/`
+  (the floating bar's place and the player's Mac counterparts), `Debug/` (the
+  Native Player Debug window, and the DEBUG-only snapshot mode), its own
+  `Info.plist` and `Aonsoku.entitlements` (app sandbox, outgoing network, and
+  read-only access to the Electron app's data folder and to a folder the user
+  picks), and an `Assets.xcassets` with the macOS app icon. The bundled Poppins is registered
+  at launch by `BrandFont.registerBundledFonts()`; iOS lists the fonts in
+  `UIAppFonts`. `RootView` is generic over the signed-in shell
+  (`RootView { MainTabView() }` on iOS, `RootView { MacMainView() }` on macOS), so
+  session, sign-in and account-switch handling stay shared.
+  Screens do not branch on the platform. API gaps are closed by `app`-prefixed
+  modifiers in `Compatibility/` (`ViewCompatibility`, `PlatformCompatibility`,
+  `ScrollCompatibility`): `AppBindable` (SwiftUI's `Bindable`, because
+  `Perception.Bindable` is obsolete from macOS 14), `appTitleDisplayMode`,
+  the `.appTrailing` toolbar placement, `AppSheetStack` and `appSheetBar`,
+  `appToolbarColorScheme`, `appURLField`, `appAutocapitalization`,
+  `appSearchableDrawer`, `appSearchField`, `appFilterField`, `appPageToolbar`,
+  `appResizableSheet`, `appShelfSnapping`, `AppCarousel`, `appSafeAreaBar`,
+  `appStackPage`, `appGroupedFormStyle` (`ThemedForm` draws grouped,
+  and a field in a labeled row hides its own title and ends at the row's
+  trailing edge, on a Mac),
+  `appFormFieldLabelHidden` (a field under a header that names it),
+  `appPageTabViewStyle`, `appAlwaysEditing`, `Image(platformImage:)` and
+  `AppDevice` (device name and platform, whether it is an iPad).
+  `appGlassButtonStyle(prominent:)` draws its own tinted capsule on a Mac, since
+  AppKit greys prominent buttons out in inactive windows. AppKit puts QuickDraw's
+  `RGBColor` next to `AonsokuKit.RGBColor`, so the app declares a typealias that
+  wins. Write `#available(iOS 26, macOS 26, *)` for iOS 26 APIs: with `iOS 26` alone
+  the `*` counts macOS 15 as new enough and the Mac build fails. `ToastOverlay`
+  shows toasts in a click-through floating `NSPanel` centered under the active
+  `NSApp.keyWindow` (or its `sheetParent`, falling back to the main window;
+  a `UIWindow` on iOS), so a toast stays above sheets and Settings windows; it hides while
+  the app is in the background. Scroll observation uses the iOS 18 / macOS 15
+  SwiftUI APIs on macOS; the UIKit observers exist only for iOS 16/17. Synced
+  lyrics drive the scroll view itself, as `AppScrollView` (`UIScrollView` or
+  `NSScrollView`) found by `LegacyScrollObserver`, on the frames of
+  `ViewUpdateLink`.
+
+## Mac and Electron on one Mac
+
+- **Mac and Electron on one Mac.** The native Mac app and the Electron desktop
+  app can be installed and running side by side against the same server, so the
+  Mac app is kept apart from the Electron app's data on purpose.
+  - *Storage.* `StorageLayout` is the only source of paths: every component
+    takes a layout (default `StorageLayout.current`) and tests inject one. iOS
+    keeps the paths every existing install uses, pinned by `StorageLayoutTests`:
+    `Application Support/Aonsoku/{Database,ImageCache,AudioCache,Tailscale}` and
+    downloads in `Documents/AudioCache` (playback looks in the legacy
+    `Application Support/Aonsoku/AudioCache` first, file management in
+    `Documents/AudioCache` first). The Mac keeps the database, the downloads
+    (`AudioCache`) and the Tailscale directory below
+    `Application Support/github.realtvop.aonsoku` and the purgeable cover/avatar
+    cache in `Caches/github.realtvop.aonsoku/ImageCache`, with the same
+    sub-paths inside the sandbox container or outside it (an unsigned build). It
+    never writes or clears `Application Support/Aonsoku`, which is the Electron
+    app's `userData`, or `~/Documents`, and reads the former only for the
+    migration and the downloads import below: `AudioService` resolves,
+    deletes and clears audio only in the layout's `audioManagedDirectories`, and
+    `NativeSourceResolver` searches only `audioLookupDirectories`. A process that
+    hosts XCTest gets a throwaway layout (`aonsoku-kit-data-<pid>` in the
+    temporary directory, removed at exit) in every configuration, so `swift test`
+    cannot reach the real folders; DEBUG builds also honor `AONSOKU_DATA_ROOT`
+    (everything below one directory), `AONSOKU_DESKTOP_DATA` (the desktop app's
+    folder to look in) and `AONSOKU_DESKTOP_KEY` (the password of that folder's
+    encrypted files, in place of the keychain's). Release builds read none of
+    them. The Mac never opens a WebView for Capacitor-era data
+    (`supportsLegacyWebImport` is false there).
+  - *Not shared with the Electron app, deliberately.* Each app keeps its own data
+    and nothing stays in step between them afterwards. Never carried over:
+    coordination tokens and `deviceId` (the Mac registers its own device), the
+    library JSON and database (the Mac syncs its own from the server),
+    `CoverCache` (covers are downloaded again), scrobbles Electron has yet to
+    submit, its volume (which it does not keep), and window state.
+  - *Migration from the Electron app* (macOS only, one way). When the Mac app
+    starts with nothing of its own (nobody signed in, no library owner or
+    completed sync, no pinned items, no play history) and Electron is signed in
+    on this Mac, `DesktopMigrationStore` asks whether to take its data over
+    (`Mac/Shell/MacDesktopMigration`, a sheet over the login screen). Not Now is
+    remembered (`desktop.migration.answered.v1`); a denied or failed attempt is
+    not, and the login screen keeps a "Migrate from Aonsoku Desktop…" row for as
+    long as there is something to offer. Detection (`DesktopAppDataReader.signIn`)
+    looks only at whether `store/native-credentials.json` holds a sign-in and
+    whether reading it and `store/native-preferences.json` takes a password; it
+    never reads the keychain. `DesktopAppDataReader.read` then takes the sign-in,
+    the renderer's zustand documents (the latter file) and the queue with its
+    position (`NativeAudio/playback-state.json`, or the renderer's `queueState`).
+    Both stores are encrypted with Electron's `safeStorage`: `ElectronSafeStorage`
+    reimplements it (PBKDF2-HMAC-SHA1 over the password of the keychain service
+    "Aonsoku Safe Storage", AES-128-CBC), and `ElectronKeychain` reads that
+    password, for which macOS asks for the login password. Files still in plain
+    text need none. `AppModel.adoptDesktopApp` puts it all to use without asking
+    the server: `SessionStore.adopt`, `SettingsMigration` over Electron's
+    documents (settings, pinned items, play history, lyrics choices),
+    `AudioService.adoptPlaybackState` (restored paused, with `aonsoku-media://`
+    references), and the normal start of the account's stores; a failure signs
+    out again and removes the account data it had stored. The downloads import
+    below follows in the background, and smart downloads wait for it. Adding
+    something to the migration means adding it to one of those steps and to
+    `DesktopAppDataReaderTests`/`DesktopMigrationTests`; neither may look at the
+    real Electron folder or keychain, so `AppModel` takes the desktop app to look
+    at as a parameter (nil by default for tests).
+  - *Downloads import* (Settings → Storage → "Import downloads from Aonsoku
+    Desktop…", macOS only). `DesktopImportSection` shows `DownloadsStore`'s
+    `DesktopImportState` and calls `refreshDesktopDownloads()` (the default
+    place), `chooseDesktopDownloads(at:)`, `rescanDesktopDownloads()` (the folder
+    used last, or the default place when there is none), `importDesktopDownloads()`
+    and `cancelDesktopImport()`; results carry a generation, so a scan or import
+    superseded by sign-out publishes nothing. `DesktopDownloadsImporter`
+    (`Migration/`) copies Electron's `AudioCache`, which holds
+    `<base64url(songId)>.<ext>` and `<base64url(songId)>.json`
+    (`electron/main/native/audio/cache.ts`), into this app's cache. The Electron
+    folder is strictly read-only: nothing is created, changed, moved or deleted
+    below it (a `chmod -R a-w` fixture stays byte-identical). An entry counts only
+    when its metadata decodes, `songId` encodes to the cache id in the file name,
+    and the audio file is a plain `<cacheId>.<ext>` sibling that is a non-empty
+    regular file (links, temporary files and interrupted downloads do not
+    count); the rest is reported as skipped. A copy is an APFS clone where
+    possible and chunked otherwise, into a temporary file in this app's cache,
+    checked against the source size and renamed into place, followed by the same
+    metadata JSON and a `cacheMeta` row of type `audio` and source `explicit`
+    (never evicted automatically). The import checks free space first (plus a
+    64 MiB reserve), is idempotent and resumable (a song already here is only
+    registered, and a streamed or smart copy is promoted to a download),
+    isolates a failing song from the others, stops cleanly on a full disk or a
+    cancel, refuses this app's own cache as a source, removes the temporaries of
+    an interrupted run, and uses no network. `DesktopDataLocator` finds the
+    folder through the real home directory (`getpwuid`, because
+    `NSHomeDirectory()` is the container when sandboxed). The sandbox lets the app
+    read that folder and no other
+    (`com.apple.security.temporary-exception.files.home-relative-path.read-only`,
+    which Developer ID allows and the Mac App Store asks to justify);
+    for one that is elsewhere the row asks the user to choose it (`FolderPicker`,
+    `com.apple.security.files.user-selected.read-only`). Access to a chosen folder
+    lasts for the session; no bookmark is stored. The strings
+    (`native.mac.desktopImport.*` in `ios/native-locales`) are translated for
+    Simplified Chinese and English placeholders in the other locales. Tests use a
+    fixture that
+    mimics Electron's `userData`, built from `cache.ts` in a temporary directory
+    (`ElectronUserDataFixture`); there are no real Electron-written audio files
+    on the development Mac, so playing an imported one has not been tried.
+  - *Now Playing and media keys.* Only `SystemMediaSession` touches the system's
+    media surface. A load creates the Now Playing entry; position and rate
+    refreshes only update an existing one, and late artwork republishes the
+    current elapsed time. While the app counts this device as buffering (its
+    last `bufferingChanged` event or a `.loading` state), the entry keeps the
+    playing state, and with it Pause, but has a rate of 0, so the system's clock
+    stands still with the app's; a recovery's stall republishes it although no
+    state changes. `playbackState` is set explicitly, and `.stopped` with
+    no entry is reported when nothing is loaded, so the app stops being the
+    target of the media keys. A restored, paused queue publishes nothing until
+    the first load or play, so launching does not take the keys from another
+    player. The system is given text, numbers and decoded artwork, never a URL or
+    credentials. While remote playback is projected, the commands (play, pause,
+    toggle, next, previous, change position, like) go to the controlled device.
+  - *Coordination.* iOS keeps registering as `capacitor-ios`; the Mac registers as
+    `macos`, a device apart from the Electron app's `electron`. None of the Rust
+    server (which stores the string), the Worker (any non-empty string of up to
+    128 characters) and the web (laptop icon for `mac`, checking `ios` first)
+    needed a change.
+  - *Sleep, wake and the network (Mac only).* A Mac app is never in the
+    background, so nothing else would notice the connections a sleep or a change
+    of network interface killed. `AppModel` observes `SystemPowerEvent`s and,
+    where `PlatformPower.reconnectsOnNetworkPathChange` is true, the path changes
+    `NetworkMonitor` reports (an interface change while online; the first path
+    and an offline-to-online step are not changes). Will-sleep goes to
+    `AppLifecycleService.systemWillSleep()`, which has
+    `AudioService.applicationWillSleep()` write the playback state before it
+    returns and send pending scrobbles. Wake and path changes go to
+    `connectionMayHaveChanged()`: a stalled stream's recovery retries now instead
+    of after its backoff (an attempt under way is made again, neither using up an
+    attempt); the coordination socket is replaced at once when it is missing or
+    still connecting, and one that only looks alive must answer a ping within
+    `connectionValidationTimeout` (5 s) or is dropped for a fresh ticket;
+    pending scrobbles are retried; and `LibrarySyncStore` reruns a sync that
+    failed or was interrupted, ignoring the five-minute throttle (offline,
+    metered and signed-out states still hold it back). A healthy stream, a local
+    file and playback that already gave up are left alone: only the user's play
+    restarts a stopped song, however late the network returns. Both calls are
+    ignored outside the active and foreground phases. Tests inject the events and
+    check the socket against a real WebSocket server on the loopback interface
+    (`LocalWebSocketServer`); nothing sleeps the machine.
+  - *Position through reloads and quitting.* A reload replaces the player's item,
+    and a player reports the time of the item it holds (zero until the saved
+    position has been sought), so `AudioService.currentTime` keeps reporting where
+    recovery will seek to while a recovery reload waits; a user seek still moves
+    it at once, and the player is trusted again after the seek. `shutdown()`
+    (called by `applicationWillTerminate()` after its flush) saves once through
+    `PlaybackStatePersistence.finish()` before the player is taken apart, and
+    writes nothing more until `start()` installs a state provider again: an
+    asynchronous save that ran while the player held no item would replace the
+    position with zero. A deinit only flushes asynchronously, since it cannot wait
+    on the persistence queue. `AudioServiceTerminationTests`,
+    `ReloadWindowPositionTests` (in `StreamRecoveryTests`) and
+    `AudioServiceSleepTests` pin this; one of them uses a probe player that acts
+    the moment its items are removed.
