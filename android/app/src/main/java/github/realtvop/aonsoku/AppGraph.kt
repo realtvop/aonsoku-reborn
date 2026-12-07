@@ -39,10 +39,14 @@ import github.realtvop.aonsoku.session.SessionState
 import github.realtvop.aonsoku.settings.SettingsRepository
 import github.realtvop.aonsoku.ui.components.Toaster
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.io.File
@@ -259,26 +263,41 @@ class AppGraph(
     /** Ends the session and drops everything tied to the signed-in account. */
     suspend fun signOut() = session.logout()
 
+    private var remoteMediaJob: Job? = null
+
     private suspend fun projectRemoteMedia(
         entry: DeviceSnapshot?,
         route: (HostSystemMediaCommand) -> Unit,
     ) {
-        val media = entry?.let {
-            val snapshot = it.snapshot
-            val song = player.state.value.current
-            HostNowPlayingInfo(
-                album = song?.album.orEmpty(), artist = song?.artist.orEmpty(),
-                artworkUrl = song?.coverArtId?.takeIf { it.isNotBlank() }?.let {
-                    "aonsoku-media://getCoverArt?id=${android.net.Uri.encode(it)}&size=800"
-                },
-                canNext = true, canPause = true, canPlay = true, canPrevious = true, canSeek = true,
-                durationSec = snapshot.durationSeconds, isPlaying = snapshot.isPlaying,
-                playbackRate = if (snapshot.isPlaying && !snapshot.isWaiting) 1.0 else 0.0,
-                positionSec = it.progressAt(SystemClock.elapsedRealtime()), songId = snapshot.songId,
-                title = song?.title.orEmpty(),
-            )
+        remoteMediaJob?.cancel()
+        remoteMediaJob = null
+        if (entry == null) {
+            services.projectCoreRemoteMedia(null, route)
+            return
         }
-        services.projectCoreRemoteMedia(media, route)
+        val snapshot = entry.snapshot
+        // The remote snapshot names the song by ID. Watch its metadata as
+        // the player resolves it from the library or server.
+        remoteMediaJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            player.state
+                .mapNotNull { state -> state.current?.takeIf { state.remoteDevice != null && it.id == snapshot.songId } }
+                .distinctUntilChanged()
+                .collect { song ->
+                    services.projectCoreRemoteMedia(
+                        HostNowPlayingInfo(
+                            album = song.album, artist = song.artist,
+                            artworkUrl = song.coverArtId?.takeIf { it.isNotBlank() }?.let {
+                                "aonsoku-media://getCoverArt?id=${android.net.Uri.encode(it)}&size=800"
+                            },
+                            canNext = true, canPause = true, canPlay = true, canPrevious = true, canSeek = true,
+                            durationSec = snapshot.durationSeconds, isPlaying = snapshot.isPlaying,
+                            playbackRate = if (snapshot.isPlaying && !snapshot.isWaiting) 1.0 else 0.0,
+                            positionSec = entry.progressAt(SystemClock.elapsedRealtime()), songId = snapshot.songId,
+                            title = song.title,
+                        ), route,
+                    )
+                }
+        }
     }
 
     private suspend fun importLegacyCoordination(runtime: CoreRuntimeBridge, account: AccountScope): CoordinationConnectInput? {

@@ -1,5 +1,6 @@
 package github.realtvop.aonsoku.plugins.core
 
+import github.realtvop.aonsoku.plugins.debug.NativeLogger
 import github.realtvop.aonsoku.sdk.generated.HostErrorKind
 import github.realtvop.aonsoku.sdk.generated.HostWebSocketEvent
 import github.realtvop.aonsoku.sdk.generated.HostWebSocketRequest
@@ -53,6 +54,7 @@ internal class HostWebSocketAdapter(client: OkHttpClient) {
                     sockets.remove(id, webSocket)
                     return
                 }
+                NativeLogger.info("WebSocket opened", "core-websocket")
                 sendEvent(HostWebSocketEvent.Open(id))
             }
 
@@ -69,13 +71,18 @@ internal class HostWebSocketAdapter(client: OkHttpClient) {
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                NativeLogger.info("WebSocket closed code=$code", "core-websocket")
                 sendEvent(HostWebSocketEvent.Closed(code.toLong(), reason))
                 close()
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 response?.body?.close()
-                sendEvent(HostWebSocketEvent.Error((t as? Exception)?.let { hostNetworkError(it) } ?: HostErrorKind.Other))
+                val kind = (t as? Exception)?.let { hostNetworkError(it) } ?: HostErrorKind.Other
+                if (active.get() && kind != HostErrorKind.Cancelled) {
+                    NativeLogger.warn("WebSocket failed kind=$kind", "core-websocket")
+                }
+                sendEvent(HostWebSocketEvent.Error(kind))
                 close()
             }
         })

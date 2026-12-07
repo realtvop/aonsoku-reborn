@@ -18,7 +18,11 @@ struct MacDebugView: View {
     @State private var memoryMB: Double = 0
     @State private var entries: [NativeLogger.Entry] = []
 
-    private let provider = DebugDataProvider()
+    private let provider: DebugDataProvider
+
+    init(app: AppModel) {
+        provider = DebugDataProvider(audioService: app.player.audio, player: app.player, session: app.session)
+    }
 
     private enum Tab: Hashable {
         case playback, info, logs
@@ -146,7 +150,7 @@ struct MacDebugView: View {
     private var info: some View {
         Form {
             Section(t("native.mac.debug.buffer")) {
-                LabeledContent(t("native.mac.debug.status"), value: bufferStatus)
+                LabeledContent(t("native.mac.debug.status"), value: "\(snapshot?.status ?? "idle") · \(bufferStatus)")
                 LabeledContent(t("native.mac.debug.buffered"), value: time(snapshot?.bufferedTime))
                 LabeledContent(t("native.mac.debug.recovery"), value: snapshot?.recoveryState ?? "idle")
             }
@@ -155,10 +159,10 @@ struct MacDebugView: View {
                     LabeledContent(t("settings.options.server"), value: connection.serverUrl)
                     LabeledContent(t("native.mac.debug.user"), value: connection.username)
                     LabeledContent(t("native.mac.debug.auth"), value: "\(connection.authType) · \(connection.protocolVersion)")
-                    LabeledContent(
-                        t("native.mac.debug.serverType"),
-                        value: connection.serverType + (connection.hasFallbackUrl ? " + fallback" : "")
-                    )
+                    LabeledContent(t("native.mac.debug.serverType"), value: connection.serverType)
+                    if let fallback = connection.fallbackUrl {
+                        LabeledContent(t("settings.server.fallbackUrl.label"), value: fallback)
+                    }
                 } else {
                     Text(t("native.mac.debug.noCredentials")).foregroundStyle(.secondary)
                 }

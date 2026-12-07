@@ -2085,6 +2085,7 @@ class PlaybackService : MediaSessionService(), AudioService {
     private var isForegroundStarted = false
     private var coreLocalPlayIntent = false
     private var coreMediaVisible = false
+    private var coreMediaRemote = false
     private var coreArtworkKey: Pair<String, String>? = null
     private var coreArtworkJob: Job? = null
     private var coreArtwork: Bitmap? = null
@@ -2096,8 +2097,26 @@ class PlaybackService : MediaSessionService(), AudioService {
         AppServices.current()?.currentCoreBridge()?.dispatchSystemMedia(command)
     }
 
-    internal fun showCoreMedia(info: HostNowPlayingInfo?, localPlayIntent: Boolean) {
+    var coreDebugState: (() -> Pair<AudioPlaybackSnapshot, AudioQueueSnapshot>?)? = null
+
+    internal fun debugCorePlayback(): Pair<AudioPlaybackSnapshot, AudioQueueSnapshot>? {
+        val (playback, queue) = coreDebugState?.invoke() ?: return null
+        val buffered = if (coreMediaRemote) null else AppServices.current()?.currentCoreBridge()?.debugBufferedPosition()
+        return playback.copy(
+            bufferedTimeSeconds = buffered ?: playback.bufferedTimeSeconds,
+            playWhenReady = playback.playWhenReady || coreLocalPlayIntent,
+        ) to queue
+    }
+
+    internal fun dispatchDebugCoreCommand(command: HostSystemMediaCommand): Boolean {
+        if (!coreMediaVisible && coreDebugState?.invoke() == null) return false
+        dispatchCoreMedia(command)
+        return true
+    }
+
+    internal fun showCoreMedia(info: HostNowPlayingInfo?, localPlayIntent: Boolean, remote: Boolean = false) {
         coreNowPlaying = info
+        coreMediaRemote = remote
         val key = info?.artworkUrl?.let { info.songId to it }
         if (key != coreArtworkKey) {
             coreArtworkKey = key
@@ -2189,12 +2208,12 @@ class PlaybackService : MediaSessionService(), AudioService {
                 if (key != coreArtworkKey || coreNowPlaying?.songId != key.first || !coreMediaVisible) return@withContext
                 coreArtwork = bitmap
                 coreArtworkData = data
-                showCoreMedia(coreNowPlaying, coreLocalPlayIntent)
+                showCoreMedia(coreNowPlaying, coreLocalPlayIntent, coreMediaRemote)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
-            // Text metadata is already visible while artwork is unavailable.
+        } catch (error: Exception) {
+            NativeLogger.warn("Core artwork failed: ${error.javaClass.simpleName}", "core-media")
         }
     }
 

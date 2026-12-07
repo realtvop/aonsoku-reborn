@@ -250,6 +250,7 @@ class PlayerController(
     private fun attach(bound: PlaybackService) {
         serviceJob?.cancel()
         service = bound
+        bound.coreDebugState = ::coreDebugState
         setLocalVolume(bound.getSystemVolume())
         serviceJob = scope.launch {
             launch { bound.playbackState.collect { if (radioCommand != null) onPlayback(it) } }
@@ -305,9 +306,43 @@ class PlayerController(
     internal suspend fun handoffSongs(snapshot: github.realtvop.aonsoku.sdk.generated.PlaybackSnapshot) = core.songs(snapshot)
     internal suspend fun <T> withPlayback(action: suspend (CoreRpcClient) -> T): T = core.withClient(action)
 
+    private fun coreDebugState(): Pair<AudioPlaybackSnapshot, AudioQueueSnapshot>? {
+        val remote = _remote.value
+        if (remote == null) {
+            if (radioCommand != null) return null
+            val playback = coreState ?: return null
+            return playback.toNative() to coreQueue.copy(currentSong = playback.currentSong?.toNative())
+        }
+        val snapshot = remote.snapshot.snapshot
+        val projected = _state.value
+        return AudioPlaybackSnapshot(
+            state = when {
+                snapshot.isWaiting -> "buffering"
+                snapshot.isPlaying -> "playing"
+                else -> "paused"
+            },
+            songId = snapshot.songId,
+            currentTimeSeconds = remote.snapshot.progressAt(SystemClock.elapsedRealtime()),
+            durationSeconds = snapshot.durationSeconds,
+            isPlaying = snapshot.isPlaying && !snapshot.isWaiting,
+            isBuffering = snapshot.isWaiting,
+            playWhenReady = snapshot.isPlaying,
+            volume = _volume.value,
+        ) to AudioQueueSnapshot(
+            contextSongs = projected.contextSongs,
+            currentIndex = projected.contextIndex,
+            userQueue = projected.userQueue,
+            isInUserQueue = projected.isInUserQueue,
+            isShuffleActive = projected.shuffle,
+            repeatMode = projected.repeat.value,
+            currentSong = projected.current,
+        )
+    }
+
     private fun detach() {
         serviceJob?.cancel()
         serviceJob = null
+        service?.coreDebugState = null
         service = null
         if (bindRequested && radioCommand == null && coreState != null) return
         updateLocal { PlayerState() }

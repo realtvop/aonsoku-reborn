@@ -26,7 +26,13 @@ public struct HostAudioPlayerAdapter: HostAudioPlayerService {
 
     public func load(_ payload: HostAudioLoadRequest) async throws {
         do { try await backend.load(payload) }
-        catch { throw HostAudioPlayerLoadError.hostError(kind: CoreHostFailure.kind(for: error)) }
+        catch {
+            let kind = CoreHostFailure.kind(for: error)
+            if kind != .cancelled {
+                NativeLogger.shared.warn("Load failed generation=\(payload.loadGeneration) kind=\(kind.rawValue)", source: "CoreAudio")
+            }
+            throw HostAudioPlayerLoadError.hostError(kind: kind)
+        }
     }
 
     public func preloadNext(_ payload: HostAudioPreloadRequest) async throws {
@@ -92,6 +98,8 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     private var endOfStreamTracker = QueueEndOfStreamTracker()
     private var waitingCheckTimer: DispatchSourceTimer?
     private var endedGeneration: Int64?
+    private var loggedErrorGeneration: Int64?
+    private var sourceKind: String?
     private var streams: [UUID: AsyncThrowingStream<HostAudioPlayerEvent, Error>.Continuation] = [:]
 
     nonisolated init(requiresTailscale: @escaping @Sendable (URL) -> Bool = { TailscaleRouting.shared.requiresTailscale($0) }) {
@@ -106,6 +114,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     }
 
     func load(_ request: HostAudioLoadRequest) async throws {
+        NativeLogger.shared.debug("Load generation=\(request.loadGeneration) autoplay=\(request.autoplay)", source: "CoreAudio")
         try await load(request, allowLegacy: true)
     }
 
@@ -119,7 +128,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         wantsPlayback = request.autoplay
         let generation = request.loadGeneration
         if allowLegacy, let cached = audio?.legacyCorePlayerItem(request.source) {
-            install(cached.item, generation: generation)
+            install(cached.item, generation: generation, isLocal: true)
             do {
                 try await finishLoading(cached.item, request: request)
                 legacyFile = (cached.url, request)
@@ -136,7 +145,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
             }
         }
         let item = try prepared ?? makeItem(request.source)
-        install(item, generation: generation)
+        install(item, generation: generation, isLocal: request.source.urlOrPath.hasPrefix("/"))
         observe(item, generation: generation)
         // A paused load must be ready before handoff can commit.
         if !request.autoplay || request.startTimeSec > 0 {
@@ -148,7 +157,9 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         publish()
     }
 
-    private func install(_ item: AVPlayerItem, generation: Int64) {
+    private func install(_ item: AVPlayerItem, generation: Int64, isLocal: Bool) {
+        sourceKind = isLocal ? "native-file" : "stream"
+        loggedErrorGeneration = nil
         clearObservers()
         endedGeneration = nil
         loadGeneration = generation
@@ -207,11 +218,13 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
             sessionActive = true
         }
         wantsPlayback = true
+        NativeLogger.shared.debug("Play", source: "CoreAudio")
         player.play()
         publish()
     }
 
     func pause() {
+        NativeLogger.shared.debug("Pause", source: "CoreAudio")
         wantsPlayback = false
         stopWaitingChecks()
         endOfStreamTracker.reset()
@@ -222,6 +235,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     func seek(_ request: HostAudioSeekRequest) async throws {
         guard let item = player.currentItem, request.positionSec.isFinite else { throw CoreHostFailure(.other) }
         let generation = loadGeneration
+        NativeLogger.shared.debug("Seek seconds=\(request.positionSec)", source: "CoreAudio")
         stopWaitingChecks()
         endOfStreamTracker.reset()
         await player.seek(to: CMTime(seconds: max(0, request.positionSec), preferredTimescale: 1_000))
@@ -365,6 +379,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
                     duration: duration,
                     bufferedEnd: Self.bufferedEnd(for: item)
                 ) {
+                    NativeLogger.shared.info("Finished stalled tail generation=\(generation)", source: "CoreAudio")
                     self.emitEndedOnce(generation: generation)
                 }
             }
@@ -415,6 +430,12 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
             position: position,
             duration: duration
         )
+    }
+
+    func debugBuffer() -> (end: Double, sourceKind: String?, isEmpty: Bool, likelyToKeepUp: Bool, recovering: Bool)? {
+        guard let item = player.currentItem else { return nil }
+        return (Self.bufferedEnd(for: item), sourceKind, item.isPlaybackBufferEmpty,
+                item.isPlaybackLikelyToKeepUp, recoveringLegacyFile)
     }
 
     private static func bufferedEnd(for item: AVPlayerItem) -> Double {
@@ -482,6 +503,10 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     }
 
     private func emit(_ event: HostAudioPlayerEvent) {
+        if case .error(let kind, let generation) = event, loggedErrorGeneration != generation {
+            loggedErrorGeneration = generation
+            NativeLogger.shared.warn("Player failed generation=\(generation) kind=\(kind.rawValue)", source: "CoreAudio")
+        }
         for stream in streams.values { stream.yield(event) }
     }
 

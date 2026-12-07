@@ -30,6 +30,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
     private let audioSession: PlaybackAudioSession
     let usesCorePlayback: Bool
     @MainActor weak var corePlayerStore: PlayerStore?
+    @MainActor weak var coreAudioPlayer: PlatformCoreAudioPlayer?
     private var coreNowPlaying: HostNowPlayingInfo?
     private weak var coreMediaSession: (any SystemMediaSession)?
     private let volumeControl: OutputVolumeControlling
@@ -115,8 +116,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
     private let artworkPreparationQueue = DispatchQueue(label: "com.aonsoku.artwork-preparation", qos: .utility)
     private var artworkPublishedStages: [String: Int] = [:]
     private let dynamicCoverRegistry = DynamicCoverRegistry<LockScreenArtworkAsset>()
-    private var publishedArtworkSource: String?
-    private var publishedArtworkOriginalReady = false
+    private var publishedArtworkSource: NowPlayingArtworkSource?
     private var artworkResourceObservers: [NSObjectProtocol] = []
     private var nowPlayingRevision = 0
     private var artworkTask: Task<Void, Never>?
@@ -1042,6 +1042,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
                 artist: displayMetadata.artist,
                 album: displayMetadata.album,
                 isPlaying: playbackState == .playing,
+                status: playbackState.rawValue,
                 currentTime: currentTime,
                 duration: duration,
                 bufferedTime: bufferedTime,
@@ -1840,7 +1841,9 @@ public final class AudioService: NSObject, @unchecked Sendable {
 
     @MainActor
     func corePlayerBackend() -> PlatformCoreAudioPlayer {
-        PlatformCoreAudioPlayer(audio: self, session: audioSession)
+        let executor = PlatformCoreAudioPlayer(audio: self, session: audioSession)
+        coreAudioPlayer = executor
+        return executor
     }
 
     @MainActor
@@ -3003,9 +3006,10 @@ public final class AudioService: NSObject, @unchecked Sendable {
     @MainActor
     func publishCoreNowPlaying(_ payload: HostNowPlayingInfo, on session: any SystemMediaSession) {
         let previous = coreNowPlaying
+        let changedSession = coreMediaSession !== session
         coreNowPlaying = payload
         coreMediaSession = session
-        if previous?.songId != payload.songId || previous?.artworkUrl != payload.artworkUrl ||
+        if changedSession || previous?.songId != payload.songId || previous?.artworkUrl != payload.artworkUrl ||
             previous?.title != payload.title || previous?.artist != payload.artist || previous?.album != payload.album {
             updateNowPlayingInfo()
         } else {
@@ -3025,7 +3029,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
         if let remoteProjection { return remoteProjection.metadata }
         if let coreNowPlaying {
             return AudioMetadata(title: coreNowPlaying.title, artist: coreNowPlaying.artist,
-                album: coreNowPlaying.album, duration: coreNowPlaying.durationSec, artworkUrl: coreNowPlaying.artworkUrl)
+                album: coreNowPlaying.album, duration: coreNowPlaying.durationSec, artworkUrl: coreNowPlaying.artworkUrl,
+                coverArtId: NowPlayingArtworkSource.coverArtId(in: coreNowPlaying.artworkUrl))
         }
         return metadata
     }
@@ -3035,19 +3040,23 @@ public final class AudioService: NSObject, @unchecked Sendable {
         let revision = nowPlayingRevision
         artworkGeneration.update(revision)
         artworkPublishedStages.removeAll()
-        dynamicCoverRegistry.begin(coverArtId: currentNowPlayingCoverArtId())
-        LockScreenArtworkDemand.shared.setCurrentCover(currentNowPlayingCoverArtId())
+        let coverArtId = currentNowPlayingCoverArtId()
+        dynamicCoverRegistry.begin(coverArtId: coverArtId)
+        LockScreenArtworkDemand.shared.setCurrentCover(coverArtId)
         artworkTask?.cancel()
         artworkTask = nil
 
         guard hasNowPlayingContent() else {
             // An entry without a song would be a blank card, and on a Mac the
             // app would still be what the media keys address.
+            publishedArtworkSource = nil
             publishNowPlaying(nil)
             return
         }
         // The same cover stays up while it is prepared again.
-        let keepsArtwork = publishedArtworkSource == displayedMetadata.artworkUrl
+        let artworkSource = displayedMetadata.artworkUrl.map { NowPlayingArtworkSource(url: $0, coverArtId: coverArtId) }
+        let keepsArtwork = publishedArtworkSource == artworkSource
+        if !keepsArtwork { publishedArtworkSource = nil }
         var info = SystemNowPlayingInfo(
             title: displayedMetadata.title,
             artist: displayedMetadata.artist,
@@ -3061,13 +3070,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
         applyNowPlayingPlaybackFields(to: &info)
         publishNowPlaying(info)
 
-        if let artworkUrl = displayedMetadata.artworkUrl {
-            loadNowPlayingArtwork(
-                artworkUrl,
-                coverArtId: displayedMetadata.coverArtId,
-                revision: revision
-            )
-        }
+        if let artworkSource { loadNowPlayingArtwork(artworkSource, revision: revision) }
     }
 
     /// Whether there is a song to show: the loaded one, the one a restored
@@ -3107,17 +3110,11 @@ public final class AudioService: NSObject, @unchecked Sendable {
         if let coverArtId = displayedMetadata.coverArtId, !coverArtId.isEmpty {
             return coverArtId
         }
-        guard let artworkUrl = displayedMetadata.artworkUrl,
-              let components = URLComponents(string: artworkUrl),
-              components.scheme == "aonsoku-media" else {
-            return nil
-        }
-        return components.queryItems?.first(where: { $0.name == "id" })?.value
+        return NowPlayingArtworkSource.coverArtId(in: displayedMetadata.artworkUrl)
     }
 
-    private func loadNowPlayingArtwork(
-        _ urlString: String, coverArtId: String?, revision: Int
-    ) {
+    private func loadNowPlayingArtwork(_ source: NowPlayingArtworkSource, revision: Int) {
+        let coverArtId = source.coverArtId
         let needsOriginal = LockScreenArtworkSettings.shared.value.immersiveEnabled || LockScreenArtworkDemand.shared.requested
         let cache = ImageCacheManager(db: databaseManager.dbPool, storage: storage)
         let publication = coverArtId.map { cache.publicationToken(for: $0) }
@@ -3126,7 +3123,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
             guard let self else { return }
             func publish(_ data: Data, original: Bool) {
                 guard !Task.isCancelled, let image = LockScreenArtworkRenderer.decode(data) else { return }
-                self.publishNowPlayingArtwork(image, data: data, source: urlString,
+                self.publishNowPlayingArtwork(image, data: data, source: source,
                     revision: revision, originalReady: original)
             }
             if let id = coverArtId, let cached = cache.readCoverImage(coverArtId: id) {
@@ -3140,7 +3137,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
                     if let cached = cache.readCoverImage(coverArtId: id) {
                         publish(cached.data, original: CoverImageQuality.isOriginal(cached.quality))
                     }
-                } else if let url = URL(string: urlString), ["https", "http"].contains(url.scheme) {
+                } else if let url = URL(string: source.url), ["https", "http"].contains(url.scheme) {
                     let (data, _) = try await client.data(from: needsOriginal ? CoverImageQuality.unrestrictedURL(url) : url)
                     publish(data, original: needsOriginal)
                 }
@@ -3156,7 +3153,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
             let info = self.nowPlaying
             NativeLogger.shared.info(
                 "diagnostics phase=\(phase) \(PlatformApplication.artworkDiagnostics) "
-                    + "supported=\(self.systemMedia.supportedAnimatedArtwork) "
+                    + "supported=\((self.coreMediaSession ?? self.systemMedia).supportedAnimatedArtwork) "
                     + "lowPower=\(ProcessInfo.processInfo.isLowPowerModeEnabled) "
                     + "thermal=\(ProcessInfo.processInfo.thermalState.rawValue) "
                     + "revision=\(self.nowPlayingRevision) staticInstalled=\(info?.artwork != nil) "
@@ -3167,7 +3164,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
     }
 
     private func publishNowPlayingArtwork(
-        _ image: CGImage, data: Data, source: String, revision: Int, originalReady: Bool
+        _ image: CGImage, data: Data, source: NowPlayingArtworkSource, revision: Int, originalReady: Bool
     ) {
         let sourceDimensions = CoverImageQuality.dimensions(data)
         let staticImage = PlatformImage.make(cgImage: image)
@@ -3178,7 +3175,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
             info.artwork = staticImage
             if !originalReady { info.animatedArtwork = [:] }
             self.publishedArtworkSource = source
-            self.publishedArtworkOriginalReady = originalReady
             // The entry went out before the artwork was at hand. Bring its
             // position and state up to date as well, or the system would jump
             // back to where the song was when the entry was published.
@@ -3196,7 +3192,7 @@ public final class AudioService: NSObject, @unchecked Sendable {
             let options = LockScreenArtworkSettings.shared.value
             guard options.immersiveEnabled || LockScreenArtworkDemand.shared.requested else { return }
             var variants: [(LockScreenArtworkFormat, SystemAnimatedArtwork.Shape?)] =
-                self.systemMedia.supportedAnimatedArtwork.map { ($0 == .tall ? .tall : .square, $0) }
+                (self.coreMediaSession ?? self.systemMedia).supportedAnimatedArtwork.map { ($0 == .tall ? .tall : .square, $0) }
             if variants.isEmpty && LockScreenArtworkDemand.shared.requested { variants = [(.square, nil)] }
             if !options.immersiveEnabled, let preferred = variants.first { variants = [preferred] }
             let observations = variants.map { format, shape in
@@ -3382,7 +3378,6 @@ public final class AudioService: NSObject, @unchecked Sendable {
         dynamicCoverRegistry.begin(coverArtId: nil)
         LockScreenArtworkDemand.shared.setCurrentCover(nil)
         publishedArtworkSource = nil
-        publishedArtworkOriginalReady = false
         nowPlayingRevision += 1
         artworkTask?.cancel()
         artworkTask = nil

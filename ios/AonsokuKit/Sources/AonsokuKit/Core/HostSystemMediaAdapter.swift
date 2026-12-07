@@ -1,9 +1,11 @@
 import AonsokuCoreGenerated
+import Foundation
 
 @MainActor
 public final class HostSystemMediaAdapter: HostSystemMediaService {
     private lazy var system = makeSession()
     private var hasPublished = false
+    private lazy var artworkProjection = SystemMediaArtworkProjection(session: system)
     private let audio: AudioService?
     private let makeSession: @MainActor @Sendable () -> any SystemMediaSession
 
@@ -27,13 +29,14 @@ public final class HostSystemMediaAdapter: HostSystemMediaService {
         if let audio {
             audio.publishCoreNowPlaying(payload, on: system)
         } else {
-            system.publish(
+            artworkProjection.publish(
                 .init(
                     title: payload.title, artist: payload.artist, album: payload.album,
                     duration: payload.durationSec, elapsed: payload.positionSec,
                     rate: payload.isPlaying ? payload.playbackRate : 0, artwork: nil
                 ),
-                state: payload.isPlaying ? .playing : .paused
+                state: payload.isPlaying ? .playing : .paused,
+                artworkURL: payload.artworkUrl
             )
         }
         system.setTransportAvailability(
@@ -45,7 +48,7 @@ public final class HostSystemMediaAdapter: HostSystemMediaService {
     public func clear() {
         guard hasPublished else { return }
         hasPublished = false
-        if let audio { audio.clearCoreNowPlaying() } else { system.publish(nil, state: .stopped) }
+        if let audio { audio.clearCoreNowPlaying() } else { artworkProjection.clear() }
     }
 
     func shutdown() { clear() }
@@ -88,6 +91,7 @@ final class RemoteSystemMediaProjection {
     private var observation: ObservationToken?
     private let session: any SystemMediaSession
     private var deviceId: String?
+    private lazy var artworkProjection = SystemMediaArtworkProjection(session: session)
 
     init(session: any SystemMediaSession = PlatformSystemMedia.makeSession(isCore: true, overridesPlayback: true)) {
         self.session = session
@@ -100,7 +104,7 @@ final class RemoteSystemMediaProjection {
         guard let remote else {
             guard deviceId != nil else { return }
             deviceId = nil
-            session.publish(nil, state: .stopped)
+            artworkProjection.clear()
             observation?.cancel()
             observation = nil
             return
@@ -125,11 +129,109 @@ final class RemoteSystemMediaProjection {
         }
         let song = remote.song ?? remote.queue.current?.song
         session.setTransportAvailability(play: true, pause: true, next: true, previous: true, seek: remote.clock.duration > 0)
-        session.publish(
+        artworkProjection.publish(
             .init(title: song?.title ?? remote.deviceName, artist: song?.artist, album: song?.album,
                   duration: remote.clock.duration, elapsed: remote.clock.position(),
                   rate: remote.isPlaying ? remote.clock.rate : 0, artwork: nil),
-            state: remote.isPlaying ? .playing : .paused
+            state: remote.isPlaying ? .playing : .paused,
+            artworkURL: song?.coverArt.flatMap { coverId -> String? in
+                guard !coverId.isEmpty else { return nil }
+                var url = URLComponents()
+                url.scheme = "aonsoku-media"
+                url.host = "getCoverArt"
+                url.queryItems = [URLQueryItem(name: "id", value: coverId)]
+                return url.string
+            }
         )
+    }
+}
+
+
+struct NowPlayingArtworkSource: Equatable, Sendable {
+    let url: String
+    let coverArtId: String?
+
+    static func coverArtId(in url: String?) -> String? {
+        guard let url, let components = URLComponents(string: url),
+              components.scheme == "aonsoku-media", components.host == "getCoverArt",
+              let id = components.queryItems?.first(where: { $0.name == "id" })?.value,
+              !id.isEmpty else { return nil }
+        return id
+    }
+}
+
+/// Static artwork for projections that have their own system session. Local
+/// AudioService playback uses its existing immersive artwork pipeline.
+@MainActor
+private final class SystemMediaArtworkProjection {
+    private let session: any SystemMediaSession
+    private var info: SystemNowPlayingInfo?
+    private var state: SystemPlaybackState = .stopped
+    private var source: String?
+    private var sampledAt = 0.0
+    private var task: Task<Void, Never>?
+
+    init(session: any SystemMediaSession) { self.session = session }
+
+    deinit { task?.cancel() }
+
+    func publish(_ info: SystemNowPlayingInfo, state: SystemPlaybackState, artworkURL: String?) {
+        var info = info
+        if source == artworkURL {
+            info.artwork = self.info?.artwork
+        } else {
+            source = artworkURL
+            task?.cancel()
+            task = artworkURL.map { loadArtwork($0) }
+        }
+        self.info = info
+        self.state = state
+        sampledAt = ProcessInfo.processInfo.systemUptime
+        session.publish(info, state: state)
+    }
+
+    func clear() {
+        task?.cancel()
+        task = nil
+        source = nil
+        info = nil
+        session.publish(nil, state: .stopped)
+    }
+
+    private func loadArtwork(_ urlString: String) -> Task<Void, Never> {
+        Task.detached { [weak self] in
+            do {
+                let data: Data
+                if let id = NowPlayingArtworkSource.coverArtId(in: urlString) {
+                    let cache = ImageCacheManager(db: DatabaseManager.shared.dbPool)
+                    if let cached = cache.readCoverImage(coverArtId: id) {
+                        data = cached.data
+                    } else {
+                        let url = try await cache.downloadCoverImage(coverArtId: id, size: "800")
+                        data = try Data(contentsOf: url)
+                    }
+                } else if let url = URL(string: urlString), ["https", "http"].contains(url.scheme) {
+                    (data, _) = try await NetworkService.shared.client(for: .artwork).data(from: url)
+                } else {
+                    return
+                }
+                guard !Task.isCancelled, let image = LockScreenArtworkRenderer.decode(data) else { return }
+                await self?.publishArtwork(PlatformImage.make(cgImage: image))
+            } catch {
+                guard !Task.isCancelled else { return }
+                NativeLogger.shared.warn("System media artwork failed: \(type(of: error))", source: "CoreMedia")
+            }
+        }
+    }
+
+    private func publishArtwork(_ image: PlatformImage) {
+        guard !Task.isCancelled, var info else { return }
+        info.artwork = image
+        self.info = info
+        if state == .playing, info.rate > 0 {
+            info.elapsed += max(0, ProcessInfo.processInfo.systemUptime - sampledAt) * info.rate
+            if let duration = info.duration, duration > 0 { info.elapsed = min(info.elapsed, duration) }
+        }
+        session.publish(info, state: state)
     }
 }

@@ -62,9 +62,16 @@ public struct HostHttpAdapter: Sendable {
                 body = data.base64EncodedString()
                 headers["content-transfer-encoding"] = "base64"
             }
+            if response.statusCode >= 400 {
+                NativeLogger.shared.warn("HTTP \(payload.method) status=\(response.statusCode)", source: "CoreHTTP")
+            }
             return HostHttpResponse(body: body, headers: headers, status: Int64(response.statusCode))
         } catch {
-            throw HostHttpRequestError.hostError(kind: CoreHostFailure.kind(for: error))
+            let kind = CoreHostFailure.kind(for: error)
+            if kind != .cancelled {
+                NativeLogger.shared.warn("HTTP \(payload.method) failed kind=\(kind.rawValue)", source: "CoreHTTP")
+            }
+            throw HostHttpRequestError.hostError(kind: kind)
         }
     }
 
@@ -84,17 +91,23 @@ public struct HostHttpAdapter: Sendable {
                 )
             }
             defer { downloads.remove(key) }
+            NativeLogger.shared.debug("Download started", source: "CoreHTTP")
             do {
                 try await Self.withDeadline(payload.request.timeoutMs) {
                     try await download(request, delegate: delegate, events: events, emit: emit)
                 }
+                NativeLogger.shared.debug("Download completed", source: "CoreHTTP")
             } catch {
                 delegate.cancel()
                 await delegate.waitUntilFinished()
                 throw error
             }
         } catch {
-            throw HostDownloadToFileError.hostError(kind: CoreHostFailure.kind(for: NetworkService.coreRouteError(error)))
+            let kind = CoreHostFailure.kind(for: NetworkService.coreRouteError(error))
+            if kind != .cancelled {
+                NativeLogger.shared.warn("Download failed kind=\(kind.rawValue)", source: "CoreHTTP")
+            }
+            throw HostDownloadToFileError.hostError(kind: kind)
         }
     }
 

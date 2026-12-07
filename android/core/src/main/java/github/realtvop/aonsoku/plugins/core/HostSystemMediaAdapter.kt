@@ -77,7 +77,7 @@ internal class AndroidCoreSystemMedia : CoreSystemMediaBackend {
     fun render() {
         if (closed.get()) return
         val service = AppServices.current()?.audioService() as? PlaybackService
-        service?.showCoreMedia(remote ?: local, remote == null && localPlayIntent)
+        service?.showCoreMedia(remote ?: local, remote == null && localPlayIntent, remote != null)
     }
 
     override suspend fun clear() = onSession {

@@ -54,7 +54,11 @@ public actor HostWebSocketAdapter: CoreWebSocketBackend {
             for try await event in events { try await emit([event]) }
             try Task.checkCancellation()
         } catch {
-            throw HostWsConnectError.hostError(kind: CoreHostFailure.kind(for: error))
+            let kind = CoreHostFailure.kind(for: error)
+            if kind != .cancelled {
+                NativeLogger.shared.warn("WebSocket connection failed kind=\(kind.rawValue)", source: "CoreWebSocket")
+            }
+            throw HostWsConnectError.hostError(kind: kind)
         }
     }
 
@@ -90,6 +94,7 @@ private final class CoreSocketDelegate: NSObject, URLSessionWebSocketDelegate {
     func urlSession(
         _ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?
     ) {
+        NativeLogger.shared.info("WebSocket opened", source: "CoreWebSocket")
         events.yield(.rpcOpen(connectionId: id))
         Task {
             do {
@@ -141,6 +146,13 @@ private final class CoreSocketDelegate: NSObject, URLSessionWebSocketDelegate {
         terminalLock.withLock {
             guard !isFinished else { return }
             isFinished = true
+            switch event {
+            case .closed(let code, _):
+                NativeLogger.shared.info("WebSocket closed code=\(code)", source: "CoreWebSocket")
+            case .error(let kind) where kind != .cancelled:
+                NativeLogger.shared.warn("WebSocket failed kind=\(kind.rawValue)", source: "CoreWebSocket")
+            default: break
+            }
             if let event, case .dropped = events.yield(event) {
                 events.finish(throwing: CoreHostFailure(.network))
             } else {

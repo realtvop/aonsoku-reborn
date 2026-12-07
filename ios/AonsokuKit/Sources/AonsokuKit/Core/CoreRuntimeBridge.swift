@@ -53,6 +53,7 @@ public final class CoreRuntimeBridge: @unchecked Sendable {
         self.hostServer = server
         self.client = client
         self.teardown = native?.makeTeardown()
+        NativeLogger.shared.info("Runtime started", source: "CoreBridge")
     }
 
     func stageLegacyLibrary(at path: String) async throws {
@@ -76,6 +77,7 @@ public final class CoreRuntimeBridge: @unchecked Sendable {
         let task = shutdownLock.withLock {
             if let shutdownTask { return shutdownTask }
             let task = Task { [client, hostServer, engine, teardown] in
+                NativeLogger.shared.info("Runtime shutting down", source: "CoreBridge")
                 let outcome: Result<Void, Error>
                 do {
                     try await client.session.shutdown()
@@ -86,6 +88,7 @@ public final class CoreRuntimeBridge: @unchecked Sendable {
                 await hostServer.shutdown()
                 await teardown?()
                 await engine.shutdown()
+                NativeLogger.shared.info("Runtime stopped", source: "CoreBridge")
                 try outcome.get()
             }
             shutdownTask = task

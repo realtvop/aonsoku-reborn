@@ -600,6 +600,43 @@ public final class PlayerStore {
         audio.addToUserQueue(songs: converted, position: position.rawValue)
     }
 
+    var usesCoreForDebug: Bool {
+        corePlayback != nil && coreQueue != nil && (radio == nil || remoteNowPlaying != nil)
+    }
+
+    func coreDebugSnapshot() -> AudioDebugSnapshot {
+        let remote = remoteNowPlaying
+        let playback = remote == nil ? corePlaybackState : nil
+        let buffer = remote == nil ? audio.coreAudioPlayer?.debugBuffer() : nil
+        let status = playback?.status.rawValue ?? (remote == nil
+            ? (localSong == nil ? "idle" : "paused")
+            : (isPlaying ? (clock.rate > 0 ? "playing" : "buffering") : "paused"))
+        let queue = queue
+        let current = queue.current
+        let context = queue.history + (current.flatMap { $0.tier == .context ? [$0] : nil } ?? []) + queue.upNext
+        let userQueue = (current.flatMap { $0.tier == .user ? [$0] : nil } ?? []) + queue.userQueue
+        func item(_ entry: QueueEntry) -> QueueItemInfo {
+            .init(id: entry.song.id, title: entry.song.title, artist: entry.song.artist,
+                  duration: Double(entry.song.duration), isCurrent: entry == current)
+        }
+        let sourceKind: String? = switch playback?.sourceMode {
+        case .localFile: "native-file"
+        case .remoteStream: "stream"
+        default: nil
+        }
+        return AudioDebugSnapshot(
+            title: currentSong?.title, artist: currentSong?.artist, album: currentSong?.album,
+            isPlaying: isPlaying, status: status, currentTime: clock.position(), duration: clock.duration,
+            bufferedTime: buffer?.end ?? playback?.bufferedSec ?? 0,
+            sourceKind: buffer?.sourceKind ?? sourceKind,
+            bufferEmpty: buffer?.isEmpty ?? true, likelyToKeepUp: buffer?.likelyToKeepUp ?? false,
+            recoveryState: buffer?.recovering == true ? "retrying stream" : "idle",
+            repeatMode: repeatMode.rawValue, shuffleEnabled: isShuffleActive,
+            queueIndex: current?.tier == .context ? current?.index ?? 0 : queue.history.last?.index ?? 0,
+            queueItemCount: context.count, queue: context.map(item), userQueue: userQueue.map(item)
+        )
+    }
+
     // MARK: Transport
 
     public func togglePlayPause() {

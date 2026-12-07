@@ -21,6 +21,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
+import github.realtvop.aonsoku.plugins.debug.NativeLogger
 import github.realtvop.aonsoku.sdk.generated.HostAudioGainRequest
 import github.realtvop.aonsoku.sdk.generated.HostAudioLoadRequest
 import github.realtvop.aonsoku.sdk.generated.HostAudioPlaybackStatus
@@ -83,6 +84,8 @@ interface CoreAudioPlayerBackend : Closeable {
 
 internal class HostAudioPlayerAdapter(private val backend: CoreAudioPlayerBackend) :
     HostAudioPlayerService, Closeable by backend {
+    fun debugBufferedPosition(): Double? = (backend as? ExoCoreAudioPlayer)?.debugBufferedPosition()
+
     override suspend fun load(payload: HostAudioLoadRequest) = hostPortCall(
         { HostAudioPlayerLoadErrorException(HostAudioPlayerLoadError.HostError(it)) },
     ) { backend.load(payload) }
@@ -155,13 +158,18 @@ internal class ExoCoreAudioPlayer(
     private var legacyRequest: HostAudioLoadRequest? = null
     private var waitingForReady = false
 
+    fun debugBufferedPosition(): Double? =
+        if (!closed.get() && player.isInitialized()) player.value.bufferedPosition.coerceAtLeast(0) / 1000.0 else null
+
     override suspend fun load(request: HostAudioLoadRequest) = withContext(Dispatchers.Main.immediate) {
         check(!closed.get())
+        NativeLogger.debug("Load generation=${request.loadGeneration} autoplay=${request.autoplay}", "core-audio")
         setPlayIntent(request.autoplay)
         try {
             loadOnMain(request)
         } catch (error: Exception) {
             setPlayIntent(false)
+            if (error !is CancellationException) NativeLogger.warn("Load failed: ${hostNetworkError(error)}", "core-audio")
             throw error
         }
     }
@@ -247,6 +255,7 @@ internal class ExoCoreAudioPlayer(
 
     override suspend fun play() = control {
         check(currentMediaItem != null)
+        NativeLogger.debug("Play", "core-audio")
         setPlayIntent(true)
         try {
             focus.acquire()
@@ -258,11 +267,13 @@ internal class ExoCoreAudioPlayer(
     }
 
     override suspend fun pause() = control {
+        NativeLogger.debug("Pause", "core-audio")
         pause()
         setPlayIntent(false)
     }
 
     override suspend fun seek(request: HostAudioSeekRequest) = control {
+        NativeLogger.debug("Seek seconds=${request.positionSec}", "core-audio")
         seekTo((request.positionSec.coerceAtLeast(0.0) * 1_000).toLong())
     }
 
@@ -342,7 +353,9 @@ internal class ExoCoreAudioPlayer(
                     return
                 }
                 if (generation == executor.currentMediaItem.generation) setPlayIntent(false)
-                trySend(HostAudioPlayerEvent.Error(hostNetworkError(error), generation))
+                val kind = hostNetworkError(error)
+                NativeLogger.warn("Player failed generation=$generation kind=$kind", "core-audio")
+                trySend(HostAudioPlayerEvent.Error(kind, generation))
             }
         }
         val finish: () -> Unit = { close(); Unit }

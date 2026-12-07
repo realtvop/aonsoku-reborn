@@ -4,6 +4,48 @@ import XCTest
 
 @MainActor
 final class DebugDataProviderTests: XCTestCase {
+    #if os(macOS)
+    func testCoreSnapshotAndTransportUseTheAdmittedPlayer() async throws {
+        let fixture = try await AppleCoreStoreFixture()
+        addTeardownBlock { try await fixture.shutdown() }
+        let player = fixture.app.player
+        let provider = DebugDataProvider(audioService: player.audio, player: player, session: fixture.app.session)
+        player.start()
+        player.play([Song(id: "song-one", title: "First"), Song(id: "song-two", title: "Second")])
+        let playing = await waitForPlayerStoreTest(timeout: .seconds(2)) {
+            provider.audioSnapshot()?.status == "playing" && provider.audioSnapshot()?.queue.count == 2
+        }
+        XCTAssertTrue(playing)
+        player.enqueue([Song(id: "manual", title: "Manual")], position: .next)
+        player.setRepeatMode(.all)
+        let projectedQueue = await waitForPlayerStoreTest(timeout: .seconds(2)) {
+            provider.audioSnapshot()?.repeatMode == "all" && provider.audioSnapshot()?.userQueue.first?.id == "manual"
+        }
+        XCTAssertTrue(projectedQueue)
+        let snapshot = try XCTUnwrap(provider.audioSnapshot())
+        XCTAssertEqual(snapshot.title, "First")
+        XCTAssertTrue(snapshot.isPlaying)
+        XCTAssertGreaterThan(snapshot.currentTime, 0)
+        XCTAssertEqual(snapshot.duration, 50)
+        XCTAssertEqual(snapshot.queue.map(\.id), ["song-one", "song-two"])
+        XCTAssertEqual(snapshot.queue.map(\.isCurrent), [true, false])
+        XCTAssertEqual(snapshot.sourceKind, "stream")
+        XCTAssertEqual(provider.connectionSnapshot()?.serverUrl, "https://music.test")
+        XCTAssertEqual(provider.connectionSnapshot()?.username, "fixture")
+
+        provider.playPause()
+        let paused = await waitForPlayerStoreTest(timeout: .seconds(2)) { provider.audioSnapshot()?.status == "paused" }
+        XCTAssertTrue(paused)
+        provider.skipNext()
+        let next = await waitForPlayerStoreTest(timeout: .seconds(2)) { provider.audioSnapshot()?.title == "Manual" }
+        XCTAssertTrue(next)
+        provider.skipPrevious()
+        let previous = await waitForPlayerStoreTest(timeout: .seconds(2)) { provider.audioSnapshot()?.title == "First" }
+        XCTAssertTrue(previous)
+        player.stopCoreObservation()
+    }
+    #endif
+
     func testIdleSnapshotReportsNoSourceAndEmptyBuffer() throws {
         let database = try TemporaryDatabase()
         let audio = AudioService(

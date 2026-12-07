@@ -1,5 +1,6 @@
 package github.realtvop.aonsoku.plugins.core
 
+import github.realtvop.aonsoku.plugins.debug.NativeLogger
 import github.realtvop.aonsoku.sdk.generated.HostCancelDownloadError
 import github.realtvop.aonsoku.sdk.generated.HostCancelDownloadErrorException
 import github.realtvop.aonsoku.sdk.generated.HostCancelDownloadPayload
@@ -137,7 +138,9 @@ internal class HostHttpAdapter(client: OkHttpClient) {
                                     headers["content-transfer-encoding"] = "base64"
                                     bytes.toByteString().base64()
                                 }
-                                HostHttpResponse(body, headers, (dispatch.responseCode ?: it.code).toLong())
+                                val status = dispatch.responseCode ?: it.code
+                                if (status >= 400) NativeLogger.warn("HTTP ${payload.method} status=$status", "core-http")
+                                HostHttpResponse(body, headers, status.toLong())
                             }
                         }
                         continuation.resumeWith(result)
@@ -147,7 +150,9 @@ internal class HostHttpAdapter(client: OkHttpClient) {
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            throw HostHttpRequestErrorException(HostHttpRequestError.HostError(hostNetworkError(error, dispatch.started.get())))
+            val kind = hostNetworkError(error, dispatch.started.get())
+            if (kind != HostErrorKind.Cancelled) NativeLogger.warn("HTTP ${payload.method} failed kind=$kind", "core-http")
+            throw HostHttpRequestErrorException(HostHttpRequestError.HostError(kind))
         }
     }
 
@@ -168,8 +173,10 @@ internal class HostHttpAdapter(client: OkHttpClient) {
                 Download(call, destination, fileSystem, key, payload.destPath).also { downloads[key] = it }
             }
             try {
+                NativeLogger.debug("Download started", "core-http")
                 download.start()
                 for (event in download.events) emit(listOf(event))
+                NativeLogger.debug("Download completed", "core-http")
             } finally {
                 download.cancel()
                 withContext(NonCancellable) { download.finished.await() }
@@ -180,6 +187,7 @@ internal class HostHttpAdapter(client: OkHttpClient) {
         } catch (error: Exception) {
             val kind = if (error is DownloadCancelled) HostErrorKind.Cancelled
                 else hostNetworkError(error, dispatch.started.get())
+            if (kind != HostErrorKind.Cancelled) NativeLogger.warn("Download failed kind=$kind", "core-http")
             throw HostDownloadToFileErrorException(HostDownloadToFileError.HostError(kind))
         }
     }

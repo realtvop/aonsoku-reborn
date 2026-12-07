@@ -372,6 +372,14 @@ error events carry a typed kind. The host event subscriptions replay current
 player and lifecycle state when opened. Playback reconnects after terminal
 host stream failures.
 
+Core Now Playing resolves cover IDs through the native caches and signed
+artwork clients. Apple uses the AudioService artwork pipeline for local Core
+songs and a separate static artwork projection for remote sessions. Android
+refreshes remote system media as the player resolves the remote song metadata.
+The native debug panels read the Core player and queue projections, use the
+native executor for local buffer details, and keep the legacy path for radio.
+Core bridge, audio, HTTP and WebSocket events feed the native log ring buffers.
+
 The Phase 3 offline domain in `packages/core/src/offline` persists cache metadata,
 the download queue, and policy by primary server and username. The first Offline
 call opens a four-slot scheduler in the signed-in session. It waits for the
@@ -1947,7 +1955,7 @@ account observers and calls Playback.clear while the core account is still open.
 
 ### iOS lock-screen artwork
 
-AonsokuKit Audio/LockScreenArtwork*.swift owns iOS 26 immersive static/animated artwork, DAV2 FP16/P8/P6 model downloads, resource policy and the leased video cache. Earlier systems retain normal artwork. ArtworkPreferences exposes SwiftUI model/video management; original-quality image publications must not be overwritten by thumbnails. AudioService remains the only system media owner. Run `node scripts/ios/test-lock-screen-artwork.mjs`, `node scripts/ios/test-dynamic-cover-interface.mjs`, `node scripts/check-ios-strings.mjs` and `bash scripts/test-ios-native.sh`. Model downloads are opt-in through `AONSOKU_TEST_MODEL_DOWNLOAD=1`.
+AonsokuKit Audio/LockScreenArtwork*.swift owns iOS 26 immersive static/animated artwork, DAV2 FP16/P8/P6 model downloads, resource policy and the leased video cache. Earlier systems retain normal artwork. ArtworkPreferences exposes SwiftUI model/video management; original-quality image publications must not be overwritten by thumbnails. AudioService prepares immersive artwork for local system media. Run `node scripts/ios/test-lock-screen-artwork.mjs`, `node scripts/ios/test-dynamic-cover-interface.mjs`, `node scripts/check-ios-strings.mjs` and `bash scripts/test-ios-native.sh`. Model downloads are opt-in through `AONSOKU_TEST_MODEL_DOWNLOAD=1`.
 
 ### State Management
 

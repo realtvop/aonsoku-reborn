@@ -2,6 +2,7 @@ package github.realtvop.aonsoku.plugins.core
 
 import android.content.Context
 import android.content.res.AssetManager
+import github.realtvop.aonsoku.plugins.debug.NativeLogger
 import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
 import github.realtvop.aonsoku.sdk.generated.HostLyricsService
 import github.realtvop.aonsoku.sdk.generated.HostRpcDispatcher
@@ -54,6 +55,7 @@ class CoreRuntimeBridge private constructor(
             sdk.host, host, native?.audioPlayer ?: ports.audioPlayer, native?.fileSystem ?: ports.fileSystem,
             native?.lifecycle ?: ports.lifecycle, hostLyrics, native?.systemMedia ?: ports.systemMedia,
         )
+        NativeLogger.info("Runtime started", "core-bridge")
     }
 
     /** Reports terminal Subsonic connectivity failures from Core account requests. */
@@ -105,6 +107,8 @@ class CoreRuntimeBridge private constructor(
         systemMedia?.projectRemote(info, route)
     }
 
+    internal fun debugBufferedPosition(): Double? = (host as? NativeCoreHost)?.audioPlayer?.debugBufferedPosition()
+
     internal fun refreshSystemMedia() = systemMedia?.render()
     internal fun dispatchSystemMedia(command: github.realtvop.aonsoku.sdk.generated.HostSystemMediaCommand) =
         systemMedia?.dispatch(command)
@@ -116,6 +120,7 @@ class CoreRuntimeBridge private constructor(
     suspend fun shutdown() {
         val (completion, started) = beginClose()
         if (started) {
+            NativeLogger.info("Runtime shutting down", "core-bridge")
             withContext(NonCancellable) {
                 completeClose(completion) {
                     try {
@@ -182,6 +187,7 @@ class CoreRuntimeBridge private constructor(
             sdk.close()
         } finally {
             ownedRuntime?.close()
+            NativeLogger.info("Runtime stopped", "core-bridge")
         }
     }
 

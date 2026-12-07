@@ -1349,12 +1349,12 @@ private final class CoreDownloadFixture: Sendable {
 
 #if os(macOS)
 @MainActor
-private final class AppleCoreStoreFixture {
+final class AppleCoreStoreFixture {
     let fixture: AppModelFixture
     let client: CoreRpcClient
-    let backend = RecordingCorePlayer()
-    let storage = TestCoreSecureStorage()
-    let unreachableHosts = LockedTestBox<Set<String>>([])
+    fileprivate let backend = RecordingCorePlayer()
+    fileprivate let storage = TestCoreSecureStorage()
+    fileprivate let unreachableHosts = LockedTestBox<Set<String>>([])
     private let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     var app: AppModel { fixture.model }
 
@@ -1401,7 +1401,7 @@ private final class AppleCoreStoreFixture {
     }
 }
 
-private actor ScriptedCoreSocket: CoreWebSocketBackend {
+actor ScriptedCoreSocket: CoreWebSocketBackend {
     private var continuation: AsyncStream<HostWebSocketEvent>.Continuation?
     private var frames: [String] = []
 
