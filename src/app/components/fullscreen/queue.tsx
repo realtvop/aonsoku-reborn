@@ -54,19 +54,24 @@ import { LoopState } from "@/types/playerContext";
 import type { ISong } from "@/types/responses/song";
 import { FULLSCREEN_QUEUE_BG_CLASS } from "./constants";
 import { QueueCurrentSong, QueueModeButtons } from "./queue-current-song";
+import { measureQueueSnapAnchors, queueSnapTarget } from "./queue-snap";
 
 function syncQueueCurrentSongPosition({
   container,
   el,
   spacer,
+  leadingSpacer,
+  hasHistory,
   behavior,
 }: {
   container: HTMLDivElement;
   el: HTMLDivElement;
   spacer: HTMLDivElement;
+  leadingSpacer: HTMLDivElement | null;
+  hasHistory: boolean;
   behavior?: ScrollBehavior;
-}) {
-  if (container.clientHeight === 0) return;
+}): number | null {
+  if (container.clientHeight === 0) return null;
 
   const distance = Math.abs(
     el.getBoundingClientRect().top - container.getBoundingClientRect().top,
@@ -74,11 +79,6 @@ function syncQueueCurrentSongPosition({
   const resolvedBehavior: ScrollBehavior =
     behavior ??
     (distance > container.clientHeight * 0.5 ? "instant" : "smooth");
-
-  const currentTop =
-    el.getBoundingClientRect().top -
-    container.getBoundingClientRect().top +
-    container.scrollTop;
 
   spacer.style.height = "0px";
 
@@ -98,11 +98,22 @@ function syncQueueCurrentSongPosition({
   const scrollPad = Math.max(0, container.clientHeight - contentBelowTop);
   spacer.style.height = `${scrollPad}px`;
 
+  // A short history gets leading space, so the current song can rest
+  // entirely below the viewport while History is browsed.
+  const { current: currentTop } = measureQueueSnapAnchors({
+    container,
+    el,
+    leadingSpacer,
+    hasHistory,
+    adjustPadding: true,
+  });
+
   if (resolvedBehavior === "instant") {
     container.scrollTop = currentTop;
   } else {
     container.scrollTo({ top: currentTop, behavior: "smooth" });
   }
+  return currentTop;
 }
 
 interface FullscreenSongQueueProps {
@@ -292,6 +303,12 @@ function UnifiedQueueView({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const currentSongRef = useRef<HTMLDivElement>(null);
   const spacerRef = useRef<HTMLDivElement>(null);
+  const leadingSpacerRef = useRef<HTMLDivElement>(null);
+  // Where the last scroll settled: a release returns there or moves on.
+  const restOffsetRef = useRef<number | null>(null);
+  const hasHistory = playHistory.length > 0;
+  const hasHistoryRef = useRef(hasHistory);
+  hasHistoryRef.current = hasHistory;
   const [dragOverlayBg, setDragOverlayBg] = useState<string>("");
 
   const sensors = useQueueDndSensors();
@@ -317,8 +334,14 @@ function UnifiedQueueView({
     const container = scrollContainerRef.current;
     const spacer = spacerRef.current;
     if (!el || !container || !spacer) return;
-    syncQueueCurrentSongPosition({ container, el, spacer });
-  }, [queueScrollKey, useVirtualization]);
+    restOffsetRef.current = syncQueueCurrentSongPosition({
+      container,
+      el,
+      spacer,
+      leadingSpacer: leadingSpacerRef.current,
+      hasHistory,
+    });
+  }, [queueScrollKey, useVirtualization, hasHistory]);
 
   useEffect(() => {
     if (useVirtualization) return;
@@ -330,10 +353,12 @@ function UnifiedQueueView({
         const container = scrollContainerRef.current;
         const spacer = spacerRef.current;
         if (!el || !container || !spacer) return;
-        syncQueueCurrentSongPosition({
+        restOffsetRef.current = syncQueueCurrentSongPosition({
           container,
           el,
           spacer,
+          leadingSpacer: leadingSpacerRef.current,
+          hasHistory: hasHistoryRef.current,
           behavior: "instant",
         });
       });
@@ -351,35 +376,26 @@ function UnifiedQueueView({
     useVirtualization ? null : scrollContainerRef.current, () => {
     const container = scrollContainerRef.current;
     const el = currentSongRef.current;
-    const spacer = spacerRef.current;
-    if (!el || !container || !spacer) return;
-    if (container.scrollTop <= 1) return;
-    const containerRect = container.getBoundingClientRect();
-    const historySection = container.querySelector<HTMLElement>(
-      "[data-history-section]",
+    if (!el || !container || container.clientHeight === 0) return;
+    const anchors = measureQueueSnapAnchors({
+      container,
+      el,
+      leadingSpacer: leadingSpacerRef.current,
+      hasHistory: hasHistoryRef.current,
+    });
+    const offset = container.scrollTop;
+    const target = queueSnapTarget(
+      anchors,
+      offset,
+      restOffsetRef.current ?? anchors.current,
     );
-    let visibleHistoryCount = 0;
-    if (historySection) {
-      const sectionRect = historySection.getBoundingClientRect();
-      const visibleTop = Math.max(sectionRect.top, containerRect.top);
-      const visibleBottom = Math.min(sectionRect.bottom, containerRect.bottom);
-      const visibleHeight = Math.max(0, visibleBottom - visibleTop);
-      const headerHeight = 32;
-      const itemHeight = 64;
-      const itemsVisibleHeight = visibleHeight - headerHeight;
-      if (itemsVisibleHeight > 0) {
-        visibleHistoryCount = Math.ceil(itemsVisibleHeight / itemHeight);
-      }
+    if (target === null) {
+      restOffsetRef.current = offset;
+      return;
     }
-    if (visibleHistoryCount >= 1 && visibleHistoryCount <= 3) {
-      syncQueueCurrentSongPosition({
-        container,
-        el,
-        spacer,
-        behavior: "smooth",
-      });
-      snapHaptic?.();
-    }
+    restOffsetRef.current = target;
+    container.scrollTo({ top: target, behavior: "smooth" });
+    snapHaptic?.();
   }, [useVirtualization, snapHaptic]);
 
   const contextPlayedCount = contextIndex + 1;
@@ -516,6 +532,7 @@ function UnifiedQueueView({
         data-vaul-no-drag
         ref={scrollContainerRef}
       >
+        <div ref={leadingSpacerRef} className="shrink-0" aria-hidden="true" />
         {playHistory.length > 0 && (
           <div data-history-section>
             <div
