@@ -20,7 +20,12 @@ enum AudioCoordinationBridge {
     // MARK: - State Retrieval
 
     static func getFullState() -> [String: Any]? {
-        AppServices.shared.audio.fullState().map(encodeFullState)
+        let audio = AppServices.shared.audio
+        guard var state = audio.fullState().map(encodeFullState) else { return nil }
+        // Meant to play but waiting for audio: a device controlling this one
+        // stops its clock meanwhile. Read on the main thread, as it is kept.
+        state["isWaiting"] = state["isPlaying"] as? Bool == true && audio.isWaitingForAudio
+        return state
     }
 
     static func pauseAndGetFullState() -> [String: Any]? {
@@ -49,6 +54,8 @@ enum AudioCoordinationBridge {
             AudioRemotePlaybackProjection(
                 metadata: metadata,
                 isPlaying: snapshot["isPlaying"] as? Bool ?? false,
+                isWaiting: snapshot["isPlaying"] as? Bool == true
+                    && snapshot["isWaiting"] as? Bool == true,
                 position: number(snapshot["progressSeconds"]) ?? 0,
                 duration: number(snapshot["durationSeconds"]) ?? metadata.duration ?? 0,
                 isShuffleActive: snapshot["shuffle"] as? Bool ?? false,

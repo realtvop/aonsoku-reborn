@@ -31,6 +31,7 @@ export const PlaybackSnapshot = Schema.Struct({
   progressSeconds: Schema.Finite,
   durationSeconds: Schema.Finite,
   isPlaying: Schema.Boolean,
+  isWaiting: Schema.optional(Schema.Boolean),
   sampledAt: Schema.Finite,
   contextQueue: Schema.Array(Schema.String),
   contextIndex: Schema.NullOr(Schema.Int),

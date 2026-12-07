@@ -269,7 +269,8 @@ class AppGraph(
                     "aonsoku-media://getCoverArt?id=${android.net.Uri.encode(it)}&size=800"
                 },
                 canNext = true, canPause = true, canPlay = true, canPrevious = true, canSeek = true,
-                durationSec = snapshot.durationSeconds, isPlaying = snapshot.isPlaying, playbackRate = 1.0,
+                durationSec = snapshot.durationSeconds, isPlaying = snapshot.isPlaying,
+                playbackRate = if (snapshot.isPlaying && !snapshot.isWaiting) 1.0 else 0.0,
                 positionSec = it.progressAt(SystemClock.elapsedRealtime()), songId = snapshot.songId,
                 title = song?.title.orEmpty(),
             )

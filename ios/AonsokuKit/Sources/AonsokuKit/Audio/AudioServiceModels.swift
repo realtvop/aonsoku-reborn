@@ -113,6 +113,8 @@ public struct AudioPlaybackSnapshot: Equatable, Sendable {
 public struct AudioRemotePlaybackProjection: Equatable, Sendable {
     public let metadata: AudioMetadata
     public let isPlaying: Bool
+    /// The controlled device waits for audio: its clock stands still.
+    public var isWaiting = false
     public let position: Double
     public let duration: Double
     public let isShuffleActive: Bool
@@ -234,6 +236,11 @@ enum PlaybackRecoverySeekValidation {
 }
 
 enum QueueEndOfStreamPolicy {
+    /// How far short of the end a stalled playhead may stop. Servers report
+    /// whole seconds, and a player that ran out of data stops a little before
+    /// the end of what it loaded, so an exact comparison may never hold.
+    static let tailTolerance: Double = 1
+
     static func hasExhaustedReportedTail(
         position: Double,
         metadataDuration: Double,
@@ -241,12 +248,13 @@ enum QueueEndOfStreamPolicy {
     ) -> Bool {
         // Metadata alone cannot end a song: longer media keeps playing while
         // there is buffered audio ahead. Only bypass recovery after consuming
-        // the entire reported buffer as well as the server's duration.
+        // the entire reported buffer as well as the server's duration, each
+        // within the tolerance.
         metadataDuration.isFinite && metadataDuration > 0 &&
             bufferedEnd.isFinite && bufferedEnd > 0 &&
-            bufferedEnd >= metadataDuration - 1 &&
+            bufferedEnd >= metadataDuration - tailTolerance &&
             position.isFinite && position > 5 &&
-            position >= max(metadataDuration, bufferedEnd)
+            position >= max(metadataDuration, bufferedEnd) - tailTolerance
     }
 }
 

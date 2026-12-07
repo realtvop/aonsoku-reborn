@@ -181,6 +181,15 @@ struct PlaylistSongRemoval: Equatable {
     let indexes: [Int]
 }
 
+#if os(iOS)
+/// Follows the tabs' stacks ahead of their NavigationStacks.
+@MainActor
+protocol TabPathObserver: AnyObject {
+    /// `tab`'s stack is now `path`. SwiftUI pushes or pops its pages next.
+    func tabPathDidChange(_ tab: AppTab, to path: [AppRoute])
+}
+#endif
+
 /// Navigation and presentation state for the signed-in interface.
 @MainActor
 @Perceptible
@@ -203,6 +212,12 @@ final class Router {
     var selectedTab: AppTab = .home
     private(set) var lastLibraryTab: AppTab = .albums
     var paths: [AppTab: [AppRoute]] = [:]
+    #if os(iOS)
+    /// Told when a link or `navigate(to:)` changes a tab's stack, before
+    /// SwiftUI pushes or pops its pages: the iPad's top bar moves the stack
+    /// to the tab that shows it first.
+    @PerceptionIgnored weak var tabPathObserver: (any TabPathObserver)?
+    #endif
     /// The destinations available in the current regular-width iPad sidebar.
     var sidebarDestinations: Set<AppTab> = []
     var isSidebarShown = false
@@ -261,6 +276,9 @@ final class Router {
                 DetailZoom.noteLinkPush(route)
             }
             self.paths[tab] = path
+            #if os(iOS)
+            if path != previous { self.tabPathObserver?.tabPathDidChange(tab, to: path) }
+            #endif
         })
     }
 
@@ -276,6 +294,9 @@ final class Router {
         case .tabs:
             if openSidebarDestination(sidebarDestination ?? route.sidebarDestination, from: selectedTab) { return }
             paths[selectedTab, default: []].append(route)
+            #if os(iOS)
+            tabPathObserver?.tabPathDidChange(selectedTab, to: currentPath)
+            #endif
         case .sidebar:
             let path = sectionPaths[section] ?? []
             // The page on top is only uncovered: pushed again, Back would

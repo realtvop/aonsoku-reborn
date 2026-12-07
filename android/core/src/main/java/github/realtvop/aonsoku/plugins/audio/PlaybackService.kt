@@ -126,6 +126,7 @@ class PlaybackService : MediaSessionService(), AudioService {
     private var remotePlaybackMetadata: MediaMetadata? = null
     private var remotePlaybackMediaItem: MediaItem? = null
     private var remotePlaybackIsPlaying = false
+    private var remotePlaybackIsWaiting = false
     private var remotePlaybackPositionSeconds = 0.0
     private var remotePlaybackDurationSeconds = 0.0
     private var remotePlaybackSongId: String? = null
@@ -612,6 +613,7 @@ class PlaybackService : MediaSessionService(), AudioService {
                     songId,
                     snapshot.targetDeviceId,
                     snapshot.expectedGeneration,
+                    isWaiting = snapshot.isPlaying && snapshot.isWaiting,
                 )
             }
         }
@@ -651,9 +653,19 @@ class PlaybackService : MediaSessionService(), AudioService {
         // isPlaying is false while it waits for audio it means to play. A
         // device controlling this one would otherwise show Play, and its
         // toggle would pause this one instead of starting it.
+        // While a controlled device is projected, the player reports it.
+        val waitingForAudio = if (isRemotePlaybackProjectionActive) {
+            remotePlaybackIsWaiting
+        } else {
+            isWaitingForAudio()
+        }
         val meansToPlay = currentPlayer?.isPlaying == true ||
-            (isWaitingForAudio() && currentPlayer?.playWhenReady == true)
+            (waitingForAudio && currentPlayer?.playWhenReady == true)
+        // Meant to play but waiting for audio: a device controlling this one
+        // stops its clock meanwhile.
+        val isWaiting = meansToPlay && currentPlayer?.isPlaying != true
         return queueEngine.getFullState(currentTime, duration, meansToPlay)
+            .put("isWaiting", isWaiting)
     }
 
     /** Waiting for audio, as the playback snapshot reports it to the app. */
@@ -1371,8 +1383,13 @@ class PlaybackService : MediaSessionService(), AudioService {
                 return super.getDuration()
             }
 
+            // A controlled device that waits for audio looks like ExoPlayer
+            // waiting here: still meant to play (Pause stays), not playing
+            // (the session's clock stands still), and buffering.
             override fun isPlaying(): Boolean {
-                if (isRemotePlaybackProjectionActive) return remotePlaybackIsPlaying
+                if (isRemotePlaybackProjectionActive) {
+                    return remotePlaybackIsPlaying && !remotePlaybackIsWaiting
+                }
                 return super.isPlaying()
             }
 
@@ -1382,7 +1399,9 @@ class PlaybackService : MediaSessionService(), AudioService {
             }
 
             override fun getPlaybackState(): Int {
-                if (isRemotePlaybackProjectionActive) return Player.STATE_READY
+                if (isRemotePlaybackProjectionActive) {
+                    return if (remotePlaybackIsWaiting) Player.STATE_BUFFERING else Player.STATE_READY
+                }
                 return super.getPlaybackState()
             }
 
@@ -2681,7 +2700,8 @@ class PlaybackService : MediaSessionService(), AudioService {
         coverArtId: String?,
         songId: String?,
         targetDeviceId: String?,
-        expectedGeneration: Int?
+        expectedGeneration: Int?,
+        isWaiting: Boolean = false,
     ) {
         val normalizedSongId = songId?.takeIf { it.isNotEmpty() }
         val previousSongId = remotePlaybackSongId
@@ -2700,6 +2720,7 @@ class PlaybackService : MediaSessionService(), AudioService {
             .setMediaMetadata(metadata)
             .build()
         remotePlaybackIsPlaying = isPlaying
+        remotePlaybackIsWaiting = isWaiting
         remotePlaybackSongId = normalizedSongId ?: remotePlaybackSongId
         remotePlaybackPositionSeconds = remoteProjectionProgressSeconds(
             normalizedSongId,
@@ -2773,6 +2794,7 @@ class PlaybackService : MediaSessionService(), AudioService {
         remotePlaybackMetadata = null
         remotePlaybackMediaItem = null
         remotePlaybackIsPlaying = false
+        remotePlaybackIsWaiting = false
         remotePlaybackPositionSeconds = 0.0
         remotePlaybackDurationSeconds = 0.0
         remotePlaybackSongId = null

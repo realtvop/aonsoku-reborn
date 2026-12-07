@@ -125,6 +125,7 @@ export function useRemotePlaybackProjection() {
         snapshot: null,
         song: null,
         isPlaying: false,
+        isWaiting: false,
         progress: 0,
         duration: 0,
         volume: null as number | null,
@@ -166,6 +167,7 @@ export function useRemotePlaybackProjection() {
       snapshot,
       song,
       isPlaying: snapshot.isPlaying,
+      isWaiting: snapshot.isPlaying && snapshot.isWaiting === true,
       progress,
       duration: snapshot.durationSeconds,
       volume:
@@ -196,11 +198,14 @@ export function useRemotePlaybackProjection() {
 export function useSmoothRemoteProgress({
   active,
   isPlaying,
+  isWaiting = false,
   progress,
   duration,
 }: {
   active: boolean;
   isPlaying: boolean;
+  /** The controlled device waits for audio: its clock stands still. */
+  isWaiting?: boolean;
   progress: number;
   duration: number;
 }) {
@@ -211,7 +216,7 @@ export function useSmoothRemoteProgress({
   }, [progress]);
 
   useEffect(() => {
-    if (!active || !isPlaying) return;
+    if (!active || !isPlaying || isWaiting) return;
 
     let lastTick = performance.now();
     const interval = window.setInterval(() => {
@@ -224,7 +229,7 @@ export function useSmoothRemoteProgress({
     }, 250);
 
     return () => window.clearInterval(interval);
-  }, [active, duration, isPlaying]);
+  }, [active, duration, isPlaying, isWaiting]);
 
   return displayProgress;
 }

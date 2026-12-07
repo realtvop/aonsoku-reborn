@@ -538,6 +538,11 @@ it("exports and applies handoff state and restores a credential-free debounced r
     yield* queue.addToUserQueue([song("manual")], "next");
     yield* playback.play();
     yield* until(() => host.scrobbles(false).length === 1);
+    yield* host.audio({ _tag: "buffering", isBuffering: true, bufferedSec: 5 });
+    yield* until(() => host.media.at(-1)?.isPlaying === false);
+    expect(yield* playback.exportHandoffSnapshot).toMatchObject({ isPlaying: true, isWaiting: true });
+    yield* host.audio({ _tag: "buffering", isBuffering: false, bufferedSec: 10 });
+    yield* until(() => host.media.at(-1)?.isPlaying === true);
     yield* host.audio({ _tag: "clockAnchor", anchor });
     yield* until(() => host.media.at(-1)?.positionSec === 20);
     yield* TestClock.adjust(10_000);
@@ -545,6 +550,7 @@ it("exports and applies handoff state and restores a credential-free debounced r
     expect(snapshot).toMatchObject({
       songId: "a", contextQueue: ["a", "b"], sourceId: "album:source:1",
       userQueue: ["manual"], progressSeconds: 30, accumulatedPlaySeconds: 10,
+      isPlaying: true, isWaiting: false,
       nowPlayingSent: true, scrobbleSent: false,
     });
     if (!snapshot) throw new Error("Missing handoff snapshot");
@@ -671,7 +677,7 @@ it("reacquires focus manually and resubscribes to all host event streams", () =>
     yield* until(() => host.media.at(-1)?.isPlaying === true);
     yield* host.lifecycleEvent({ _tag: "audioInterruption", phase: "lost", shouldResume: false });
     yield* until(() => host.media.at(-1)?.isPlaying === false);
-    expect(yield* playback.exportHandoffSnapshot).toMatchObject({ isPlaying: false });
+    expect(yield* playback.exportHandoffSnapshot).toMatchObject({ isPlaying: false, isWaiting: false });
     yield* host.lifecycleEvent({ _tag: "audioInterruption", phase: "ended", shouldResume: true });
     yield* playback.play();
     yield* until(() => host.media.at(-1)?.isPlaying === true);

@@ -590,6 +590,15 @@ describe("Subsonic authentication and contract", () => {
           },
         });
         yield* session.run(ping);
+        const [firstStreamUrl, secondStreamUrl] = yield* session.run(
+          SubsonicService.use((service) =>
+            Effect.all([
+              service.buildStreamUrl("7", { format: "mp3", maxBitRate: 320 }),
+              service.buildStreamUrl("7", { format: "mp3", maxBitRate: 320 }),
+            ]),
+          ),
+        );
+        expect(firstStreamUrl).toBe(secondStreamUrl);
         expect(host.requests).toHaveLength(3);
         expect(host.requests.every(({ url }) => url.startsWith(primary))).toBe(
           true,

@@ -489,7 +489,8 @@ public final class CoordinationStore: RemotePlaybackSource {
             clock: PlaybackClock(
                 position: snapshot.progressSeconds,
                 duration: snapshot.durationSeconds,
-                rate: snapshot.isPlaying ? 1 : 0,
+                // A device that waits for audio stands still until it reports.
+                rate: snapshot.isPlaying && !snapshot.isWaiting ? 1 : 0,
                 sampledAt: sampledAt
             ),
             isShuffleActive: snapshot.shuffle,
@@ -836,7 +837,8 @@ private extension CoordinationPlaybackSnapshot {
     init(core: PlaybackSnapshot) {
         self.init(sessionId: core.sessionId, logicalPlaybackSessionId: core.logicalPlaybackSessionId,
             mediaKind: core.mediaKind.rawValue, songId: core.songId, progressSeconds: core.progressSeconds,
-            durationSeconds: core.durationSeconds, isPlaying: core.isPlaying, sampledAt: core.sampledAt,
+            durationSeconds: core.durationSeconds, isPlaying: core.isPlaying,
+            isWaiting: core.isPlaying && core.isWaiting == true, sampledAt: core.sampledAt,
             contextQueue: core.contextQueue, contextIndex: core.contextIndex.map(Int.init), sourceId: core.sourceId,
             sourceName: core.sourceName, userQueue: core.userQueue, inUserQueue: core.inUserQueue,
             restorePrevious: core.restorePrevious, shuffle: core.shuffle,

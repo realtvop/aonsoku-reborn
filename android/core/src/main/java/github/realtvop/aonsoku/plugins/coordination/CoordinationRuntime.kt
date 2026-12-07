@@ -222,6 +222,7 @@ class CoordinationRuntime internal constructor(
             snapshot.put("progressSeconds", audioState.optDouble("currentTime", 0.0).coerceAtLeast(0.0))
             snapshot.put("durationSeconds", audioState.optDouble("duration", 0.0).coerceAtLeast(0.0))
             snapshot.put("isPlaying", audioState.optBoolean("isPlaying", false))
+            snapshot.put("isWaiting", audioState.optBoolean("isWaiting", false))
             snapshot.put("sampledAt", sampledAtSeconds)
             snapshot.put("contextQueue", songIds(contextQueue.optJSONArray("songs")))
             snapshot.put("contextIndex", contextQueue.optInt("currentIndex", 0).coerceAtLeast(0))
@@ -889,6 +890,7 @@ class CoordinationRuntime internal constructor(
         songId = optString("songId", "").takeIf { it.isNotEmpty() },
         sourceName = optString("sourceName", "").takeIf { it.isNotEmpty() },
         isPlaying = optBoolean("isPlaying", false),
+        isWaiting = optBoolean("isWaiting", false),
         progressSeconds = optDouble("progressSeconds", 0.0),
         durationSeconds = optDouble("durationSeconds", 0.0),
         isShuffleActive = optBoolean("shuffle", false),

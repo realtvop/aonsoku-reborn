@@ -834,6 +834,20 @@ final class CoreBridgeTests: XCTestCase {
         _ = try await pollCore { coordination.groups.live.first?.song?.id == "song-two" ? true : nil }
         coordination.control(deviceId: "peer")
         XCTAssertEqual(coordination.remoteNowPlaying?.song?.id, "song-two")
+        let waitingSnapshot: [String: Any] = [
+            "sessionId": "remote-session", "logicalPlaybackSessionId": "remote-episode", "mediaKind": "song",
+            "songId": "song-two", "progressSeconds": 7, "durationSeconds": 50, "isPlaying": true, "isWaiting": true,
+            "sampledAt": Date().timeIntervalSince1970, "contextQueue": ["song-two"], "contextIndex": 0,
+            "sourceId": NSNull(), "sourceName": NSNull(), "userQueue": [], "inUserQueue": false, "restorePrevious": [],
+            "shuffle": false, "repeat": "off", "volume": NSNull(), "accumulatedPlaySeconds": 2,
+            "historyWritten": false, "nowPlayingSent": false, "scrobbleSent": false,
+        ]
+        try await socket.push("snapshot_projection", fields: [
+            "deviceId": "peer", "sessionId": "remote-session", "generation": 3, "snapshotRevision": 5,
+            "isOnline": true, "lastConfirmedAt": seconds, "snapshot": waitingSnapshot,
+        ])
+        _ = try await pollCore { coordination.remoteNowPlaying?.clock.rate == 0 ? true : nil }
+        XCTAssertEqual(coordination.remoteNowPlaying?.clock.rate, 0)
         try await coordination.send(.pause)
         await coordination.continueHere(from: "peer")
         _ = try await pollCore { await socket.sent("handoff_candidate_request") ? true : nil }
@@ -1041,6 +1055,45 @@ final class CoreBridgeTests: XCTestCase {
         await host.setSecureReadFailure(false)
         let recovered = try await bridge.client.session.getState()
         XCTAssertEqual(recovered, .signedOut)
+    }
+
+    func testPlatformCoreAudioPlayerStalledTailPolicy() {
+        var tracker = QueueEndOfStreamTracker()
+        XCTAssertTrue(PlatformCoreAudioPlayer.shouldFinishStalledTail(
+            tracker: &tracker,
+            isWaiting: true,
+            bufferIsEmpty: true,
+            position: 179.2,
+            duration: 180,
+            bufferedEnd: 179.4
+        ))
+        XCTAssertFalse(PlatformCoreAudioPlayer.shouldFinishStalledTail(
+            tracker: &tracker,
+            isWaiting: true,
+            bufferIsEmpty: true,
+            position: 45,
+            duration: 180,
+            bufferedEnd: 50
+        ))
+        let start = Date()
+        XCTAssertFalse(PlatformCoreAudioPlayer.shouldFinishStalledTail(
+            tracker: &tracker,
+            now: start,
+            isWaiting: true,
+            bufferIsEmpty: true,
+            position: 179.2,
+            duration: 180,
+            bufferedEnd: 0
+        ))
+        XCTAssertTrue(PlatformCoreAudioPlayer.shouldFinishStalledTail(
+            tracker: &tracker,
+            now: start.addingTimeInterval(3),
+            isWaiting: true,
+            bufferIsEmpty: true,
+            position: 179.2,
+            duration: 180,
+            bufferedEnd: 0
+        ))
     }
 }
 

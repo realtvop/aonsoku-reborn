@@ -231,6 +231,7 @@ function buildStorePlaybackSnapshot(
       : Math.max(0, state.playerProgress.progress),
     durationSeconds: song.duration ?? 0,
     isPlaying,
+    isWaiting: isPlaying && state.playerState.isBuffering,
     sampledAt: Date.now() / 1000,
     contextQueue: state.songlist.contextQueue.songs.map((s) => s.id),
     contextIndex: state.songlist.contextQueue.currentIndex,
@@ -392,6 +393,16 @@ export function CoordinationObserver() {
     () =>
       usePlayerStore.subscribe(
         (state) => state.playerProgress.seekCount,
+        publishCurrentSnapshot,
+      ),
+    [publishCurrentSnapshot],
+  );
+
+  // A controlling device stops its clock while this one waits for audio.
+  useEffect(
+    () =>
+      usePlayerStore.subscribe(
+        (state) => state.playerState.isBuffering,
         publishCurrentSnapshot,
       ),
     [publishCurrentSnapshot],

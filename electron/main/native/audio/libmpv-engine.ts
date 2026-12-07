@@ -202,6 +202,7 @@ export class LibMpvAudioEngine implements DesktopAudioEngine {
       state: options.isPlaying ? "playing" : "paused",
       position: Math.max(0, options.position),
       duration: Math.max(0, options.duration),
+      waiting: options.isPlaying && options.isWaiting === true,
     });
   }
 

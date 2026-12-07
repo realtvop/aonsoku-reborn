@@ -71,6 +71,7 @@ export class DesktopCoordinationPlayback {
           "queueStateChanged",
           "queueContentsChanged",
           "systemVolumeChanged",
+          "bufferingChanged",
         ].includes(eventName)
       ) {
         this.schedulePublish();

@@ -39,6 +39,11 @@ export interface PlaybackSnapshot {
   progressSeconds: number;
   durationSeconds: number;
   isPlaying: boolean;
+  /**
+   * Meant to play but waiting for audio: a controller keeps Pause and stops
+   * its clock. Older clients leave it out.
+   */
+  isWaiting?: boolean;
   sampledAt: number;
   contextQueue: string[];
   contextIndex: number | null;

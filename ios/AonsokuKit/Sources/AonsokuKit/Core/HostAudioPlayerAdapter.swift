@@ -89,6 +89,9 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     private var recoveringLegacyFile = false
     private var wantsPlayback = false
     private var sessionActive = false
+    private var endOfStreamTracker = QueueEndOfStreamTracker()
+    private var waitingCheckTimer: DispatchSourceTimer?
+    private var endedGeneration: Int64?
     private var streams: [UUID: AsyncThrowingStream<HostAudioPlayerEvent, Error>.Continuation] = [:]
 
     nonisolated init(requiresTailscale: @escaping @Sendable (URL) -> Bool = { TailscaleRouting.shared.requiresTailscale($0) }) {
@@ -147,6 +150,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
 
     private func install(_ item: AVPlayerItem, generation: Int64) {
         clearObservers()
+        endedGeneration = nil
         loadGeneration = generation
         player.pause()
         player.replaceCurrentItem(with: item)
@@ -209,6 +213,8 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
 
     func pause() {
         wantsPlayback = false
+        stopWaitingChecks()
+        endOfStreamTracker.reset()
         player.pause()
         publish()
     }
@@ -216,8 +222,13 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     func seek(_ request: HostAudioSeekRequest) async throws {
         guard let item = player.currentItem, request.positionSec.isFinite else { throw CoreHostFailure(.other) }
         let generation = loadGeneration
+        stopWaitingChecks()
+        endOfStreamTracker.reset()
         await player.seek(to: CMTime(seconds: max(0, request.positionSec), preferredTimescale: 1_000))
         guard player.currentItem === item, loadGeneration == generation else { throw CancellationError() }
+        if let generation, player.timeControlStatus == .waitingToPlayAtSpecifiedRate {
+            startWaitingChecks(item: item, generation: generation)
+        }
         publish()
     }
 
@@ -225,6 +236,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         wantsPlayback = false
         legacyFile = nil
         recoveringLegacyFile = false
+        endedGeneration = nil
         player.pause()
         clearObservers()
         player.replaceCurrentItem(with: nil)
@@ -263,6 +275,12 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         playerObserver = player.observe(\.timeControlStatus, options: [.new]) { [weak self, weak item] _, _ in
             Task { @MainActor in
                 guard let self, let item, self.isCurrent(item, generation: generation) else { return }
+                if self.player.timeControlStatus == .waitingToPlayAtSpecifiedRate {
+                    self.startWaitingChecks(item: item, generation: generation)
+                } else {
+                    self.stopWaitingChecks()
+                    self.endOfStreamTracker.reset()
+                }
                 self.publish()
             }
         }
@@ -277,7 +295,7 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         ) { [weak self, weak item] _ in
             Task { @MainActor in
                 guard let self, let item, self.isCurrent(item, generation: generation) else { return }
-                self.emit(.ended(loadGeneration: generation))
+                self.emitEndedOnce(generation: generation)
             }
         }
         endObserver = ObservationToken { NotificationCenter.default.removeObserver(observer) }
@@ -311,6 +329,8 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
     }
 
     private func clearObservers() {
+        stopWaitingChecks()
+        endOfStreamTracker.reset()
         playerObserver = nil
         itemObserver = nil
         endObserver = nil
@@ -318,6 +338,91 @@ final class PlatformCoreAudioPlayer: CoreAudioPlayerBackend {
         if let clockObserver {
             player.removeTimeObserver(clockObserver)
             self.clockObserver = nil
+        }
+    }
+
+    private func startWaitingChecks(item: AVPlayerItem, generation: Int64) {
+        stopWaitingChecks()
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + 1, repeating: 1)
+        timer.setEventHandler { [weak self, weak item] in
+            Task { @MainActor in
+                guard let self else { return }
+                guard let item,
+                      self.isCurrent(item, generation: generation),
+                      self.wantsPlayback,
+                      self.player.timeControlStatus == .waitingToPlayAtSpecifiedRate else {
+                    self.stopWaitingChecks()
+                    self.endOfStreamTracker.reset()
+                    return
+                }
+                let duration = item.duration.seconds
+                if Self.shouldFinishStalledTail(
+                    tracker: &self.endOfStreamTracker,
+                    isWaiting: true,
+                    bufferIsEmpty: item.isPlaybackBufferEmpty,
+                    position: self.player.currentTime().seconds,
+                    duration: duration,
+                    bufferedEnd: Self.bufferedEnd(for: item)
+                ) {
+                    self.emitEndedOnce(generation: generation)
+                }
+            }
+        }
+        waitingCheckTimer = timer
+        timer.resume()
+    }
+
+    private func stopWaitingChecks() {
+        waitingCheckTimer?.cancel()
+        waitingCheckTimer = nil
+    }
+
+    private func emitEndedOnce(generation: Int64) {
+        guard endedGeneration != generation else { return }
+        endedGeneration = generation
+        stopWaitingChecks()
+        endOfStreamTracker.reset()
+        emit(.ended(loadGeneration: generation))
+    }
+
+    nonisolated static func shouldFinishStalledTail(
+        tracker: inout QueueEndOfStreamTracker,
+        now: Date = Date(),
+        isWaiting: Bool,
+        bufferIsEmpty: Bool,
+        position: Double,
+        duration: Double,
+        bufferedEnd: Double
+    ) -> Bool {
+        guard isWaiting, bufferIsEmpty else {
+            tracker.reset()
+            return false
+        }
+        if QueueEndOfStreamPolicy.hasExhaustedReportedTail(
+            position: position,
+            metadataDuration: duration,
+            bufferedEnd: bufferedEnd
+        ) {
+            tracker.reset()
+            return true
+        }
+        return tracker.shouldAdvanceQueue(
+            now: now,
+            isQueueActive: true,
+            isWaiting: true,
+            bufferIsEmpty: true,
+            position: position,
+            duration: duration
+        )
+    }
+
+    private static func bufferedEnd(for item: AVPlayerItem) -> Double {
+        item.loadedTimeRanges.reduce(0) { maxEnd, value in
+            let range = value.timeRangeValue
+            let end = range.start.seconds + range.duration.seconds
+            guard end.isFinite, end > maxEnd else { return maxEnd }
+            return end
         }
     }
 

@@ -301,6 +301,7 @@ class FakeCoordinationServer {
             index: Int = context.indexOf(songId).coerceAtLeast(0),
             progress: Double = 12.0,
             playing: Boolean = true,
+            waiting: Boolean = false,
             userQueue: List<String> = emptyList(),
             shuffle: Boolean = false,
             repeat: String = "off",
@@ -313,6 +314,7 @@ class FakeCoordinationServer {
             .put("progressSeconds", progress)
             .put("durationSeconds", 200.0)
             .put("isPlaying", playing)
+            .put("isWaiting", waiting)
             .put("sampledAt", System.currentTimeMillis() / 1000.0)
             .put("contextQueue", JSONArray(context))
             .put("contextIndex", index)

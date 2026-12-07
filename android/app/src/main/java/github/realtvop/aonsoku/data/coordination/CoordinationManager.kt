@@ -627,9 +627,24 @@ private fun <T> T.wireName(serializer: KSerializer<T>): String =
     (CoordinationJson.encodeToJsonElement(serializer, this) as JsonPrimitive).content
 
 private fun CoreSnapshot.toUi() = PlaybackSnapshot(
-    sessionId, mediaKind.name.lowercase(), songId, progressSeconds, durationSeconds, isPlaying, sampledAt,
-    contextQueue, contextIndex?.toInt(), sourceId, sourceName, userQueue, inUserQueue,
-    restorePrevious, shuffle, rpcRepeat.name.lowercase(), volume,
+    sessionId = sessionId,
+    mediaKind = mediaKind.name.lowercase(),
+    songId = songId,
+    progressSeconds = progressSeconds,
+    durationSeconds = durationSeconds,
+    isPlaying = isPlaying,
+    isWaiting = isPlaying && isWaiting == true,
+    sampledAt = sampledAt,
+    contextQueue = contextQueue,
+    contextIndex = contextIndex?.toInt(),
+    sourceId = sourceId,
+    sourceName = sourceName,
+    userQueue = userQueue,
+    inUserQueue = inUserQueue,
+    restorePrevious = restorePrevious,
+    shuffle = shuffle,
+    repeat = rpcRepeat.name.lowercase(),
+    volume = volume,
 )
 
 private fun RemoteCommand.toCore(): CoreCommand = when (this) {

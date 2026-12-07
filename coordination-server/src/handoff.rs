@@ -528,6 +528,7 @@ mod tests {
             progress_seconds: 10.0,
             duration_seconds: 180.0,
             is_playing: false,
+            is_waiting: false,
             sampled_at: 1_700_000_000.0,
             context_queue: vec!["song-1".into()],
             context_index: Some(0),

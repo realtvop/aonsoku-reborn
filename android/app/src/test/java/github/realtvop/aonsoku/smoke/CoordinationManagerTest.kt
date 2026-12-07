@@ -1,7 +1,12 @@
 package github.realtvop.aonsoku.smoke
 
 import android.app.Application
+import android.content.ComponentName
 import android.os.Looper
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import github.realtvop.aonsoku.plugins.audio.PlaybackService
 import github.realtvop.aonsoku.BuildConfig
 import github.realtvop.aonsoku.data.coordination.CoordinationManager
 import github.realtvop.aonsoku.data.coordination.DevicePlayback
@@ -505,6 +510,32 @@ class CoordinationManagerTest {
         assertEquals(FakeCoordinationServer.SELF_ID, state.deviceId)
     }
 
+    @Test
+    fun waitingRemoteSnapshotMapsThroughCoreAndFreezesMediaClock() {
+        connect()
+        addDesk(snapshot("so-al-1-2", progress = 12.0, playing = true, waiting = true))
+        val mapped = state.snapshots["device-desk"]!!
+        assertTrue(mapped.snapshot.isWaiting)
+        assertEquals(12.0, mapped.progressAt(android.os.SystemClock.elapsedRealtime() + 10_000), 0.0)
+
+        coordination.enterRemoteControl("device-desk")
+        val token = SessionToken(world.graph.application, ComponentName(world.graph.application, PlaybackService::class.java))
+        val future = MediaController.Builder(world.graph.application, token).buildAsync()
+        try {
+            world.waitUntil("Media3 connection") { future.isDone }
+            val controller = future.get()
+            world.waitUntil("remote waiting state in Media3") {
+                controller.currentMediaItem?.mediaId == "so-al-1-2" &&
+                    controller.playbackState == Player.STATE_BUFFERING &&
+                    controller.playWhenReady
+            }
+            assertEquals(Player.STATE_BUFFERING, controller.playbackState)
+            assertTrue(controller.playWhenReady)
+        } finally {
+            MediaController.releaseFuture(future)
+        }
+    }
+
     private fun connect() {
         world.signIn()
         world.await { coordination.connect(server.url, world.server.url, "Test Phone") }
@@ -534,12 +565,14 @@ class CoordinationManagerTest {
         songId: String,
         progress: Double = 12.0,
         playing: Boolean = true,
+        waiting: Boolean = false,
         userQueue: List<String> = emptyList(),
     ) = FakeCoordinationServer.snapshot(
         songId = songId,
         context = listOf("so-al-1-1", "so-al-1-2", "so-al-1-3", "so-al-1-4"),
         progress = progress,
         playing = playing,
+        waiting = waiting,
         userQueue = userQueue,
     )
 

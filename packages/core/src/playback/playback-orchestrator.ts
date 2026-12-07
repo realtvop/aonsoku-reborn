@@ -845,6 +845,7 @@ const makePlayback = Effect.gen(function* () {
             sessionId, generation, logicalPlaybackSessionId: tracking.id, mediaKind: "song",
             songId: current.currentSong.id, progressSeconds: yield* position,
             durationSeconds: current.durationSec, isPlaying: wantsPlay,
+            isWaiting: wantsPlay && (current.status === "loading" || current.status === "buffering"),
             sampledAt: (yield* Clock.currentTimeMillis) / 1000,
             contextQueue: context.songs.map(({ id }) => id),
             contextIndex: context.songs.length ? context.currentIndex : null,

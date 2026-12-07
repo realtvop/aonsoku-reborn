@@ -41,6 +41,8 @@ export interface NativeAudioMetadata {
 export interface NativeRemotePlaybackStateOptions {
   metadata: NativeAudioMetadata;
   isPlaying: boolean;
+  /** Meant to play but waiting for audio: its clock stands still. */
+  isWaiting?: boolean;
   position: number;
   duration: number;
   isShuffleActive?: boolean;
@@ -194,6 +196,8 @@ export interface NativeFullState {
   isShuffleActive: boolean;
   loopState: "off" | "one" | "all";
   isPlaying: boolean;
+  /** Meant to play but waiting for audio. */
+  isWaiting?: boolean;
   currentTime: number;
   duration: number;
   currentSongId: string | null;

@@ -184,6 +184,8 @@ data class PlaybackSnapshot(
     val inUserQueue: kotlin.Boolean,
     @SerialName("isPlaying")
     val isPlaying: kotlin.Boolean,
+    @SerialName("isWaiting")
+    val isWaiting: kotlin.Boolean? = null,
     @SerialName("logicalPlaybackSessionId")
     val logicalPlaybackSessionId: kotlin.String,
     @SerialName("mediaKind")

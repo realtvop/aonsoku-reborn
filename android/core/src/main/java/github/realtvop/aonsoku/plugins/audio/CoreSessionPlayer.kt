@@ -49,7 +49,8 @@ internal class CoreSessionPlayer(
             .setIsSeekable(current.canSeek)
             .setDurationUs((current.durationSec.coerceAtLeast(0.0) * 1_000_000).toLong())
             .build())
-        val buffering = localPlayIntent && !current.isPlaying
+        val buffering = (localPlayIntent && !current.isPlaying) ||
+            (current.isPlaying && current.playbackRate <= 0.0)
         return State.Builder()
             .setAvailableCommands(commands)
             .setPlaylist(playlist)

@@ -227,6 +227,7 @@ export interface PlaybackProgressAnchor {
     progressSeconds: number;
     durationSeconds: number;
     isPlaying: boolean;
+    isWaiting?: boolean;
   };
   serverTime: number;
   lastConfirmedAt: number;
@@ -239,7 +240,10 @@ export function projectPlaybackProgress(
 ): number {
   const duration = sanitizePlaybackSeconds(anchor.snapshot.durationSeconds);
   const progress = sanitizePlaybackSeconds(anchor.snapshot.progressSeconds);
-  if (!anchor.snapshot.isPlaying) return Math.min(progress, duration);
+  // A device waiting for audio stands still until its next snapshot.
+  if (!anchor.snapshot.isPlaying || anchor.snapshot.isWaiting) {
+    return Math.min(progress, duration);
+  }
 
   const snapshotAge = Math.max(
     0,
@@ -273,6 +277,7 @@ interface NativeSnapshotState {
   duration: number;
   currentTime: number;
   isPlaying: boolean;
+  isWaiting?: boolean;
   isInUserQueue: boolean;
   isShuffleActive: boolean;
   loopState: RepeatMode;
@@ -311,6 +316,7 @@ export function buildPlaybackSnapshotFromNativeFullState(
     progressSeconds: Math.max(0, state.currentTime),
     durationSeconds: Math.max(0, duration),
     isPlaying: state.isPlaying,
+    isWaiting: state.isPlaying && state.isWaiting === true,
     sampledAt: options.sampledAt ?? Date.now() / 1000,
     contextQueue: state.contextQueue.songs.map((song) => song.id),
     contextIndex:

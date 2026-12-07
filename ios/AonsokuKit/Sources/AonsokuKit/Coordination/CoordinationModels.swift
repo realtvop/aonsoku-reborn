@@ -135,6 +135,9 @@ public struct CoordinationPlaybackSnapshot: Codable, Equatable, Sendable {
     public var progressSeconds: Double
     public var durationSeconds: Double
     public var isPlaying: Bool
+    /// Meant to play but waiting for audio: a controlling device keeps Pause
+    /// and stops its clock meanwhile. Older clients leave it out.
+    public var isWaiting: Bool
     /// Seconds since the Unix epoch.
     public var sampledAt: Double
     public var contextQueue: [String]
@@ -161,6 +164,7 @@ public struct CoordinationPlaybackSnapshot: Codable, Equatable, Sendable {
         case progressSeconds
         case durationSeconds
         case isPlaying
+        case isWaiting
         case sampledAt
         case contextQueue
         case contextIndex
@@ -186,6 +190,7 @@ public struct CoordinationPlaybackSnapshot: Codable, Equatable, Sendable {
         progressSeconds: Double = 0,
         durationSeconds: Double = 0,
         isPlaying: Bool = false,
+        isWaiting: Bool = false,
         sampledAt: Double = Date().timeIntervalSince1970,
         contextQueue: [String] = [],
         contextIndex: Int? = nil,
@@ -209,6 +214,7 @@ public struct CoordinationPlaybackSnapshot: Codable, Equatable, Sendable {
         self.progressSeconds = progressSeconds
         self.durationSeconds = durationSeconds
         self.isPlaying = isPlaying
+        self.isWaiting = isWaiting
         self.sampledAt = sampledAt
         self.contextQueue = contextQueue
         self.contextIndex = contextIndex
@@ -238,6 +244,7 @@ public struct CoordinationPlaybackSnapshot: Codable, Equatable, Sendable {
         progressSeconds = try c.decodeIfPresent(Double.self, forKey: .progressSeconds) ?? 0
         durationSeconds = try c.decodeIfPresent(Double.self, forKey: .durationSeconds) ?? 0
         isPlaying = try c.decodeIfPresent(Bool.self, forKey: .isPlaying) ?? false
+        isWaiting = try c.decodeIfPresent(Bool.self, forKey: .isWaiting) ?? false
         sampledAt = try c.decodeIfPresent(Double.self, forKey: .sampledAt) ?? 0
         contextQueue = try c.decodeIfPresent([String].self, forKey: .contextQueue) ?? []
         contextIndex = try c.decodeIfPresent(Int.self, forKey: .contextIndex)
@@ -268,6 +275,7 @@ public struct CoordinationPlaybackSnapshot: Codable, Equatable, Sendable {
         try c.encode(progressSeconds, forKey: .progressSeconds)
         try c.encode(durationSeconds, forKey: .durationSeconds)
         try c.encode(isPlaying, forKey: .isPlaying)
+        try c.encode(isWaiting, forKey: .isWaiting)
         try c.encode(sampledAt, forKey: .sampledAt)
         try c.encode(contextQueue, forKey: .contextQueue)
         try c.encode(contextIndex, forKey: .contextIndex)
@@ -365,7 +373,7 @@ public struct CoordinationDeviceSnapshot: Equatable, Sendable {
         let clamp: (Double) -> Double = { value in
             duration > 0 ? min(max(value, 0), duration) : max(value, 0)
         }
-        guard snapshot.isPlaying else { return clamp(snapshot.progressSeconds) }
+        guard snapshot.isPlaying, !snapshot.isWaiting else { return clamp(snapshot.progressSeconds) }
         let serverLag = max(0, serverTime - lastConfirmedAt)
         let localElapsed = max(0, now - receivedAt)
         return clamp(snapshot.progressSeconds + serverLag + localElapsed)

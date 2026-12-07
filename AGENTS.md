@@ -649,7 +649,22 @@ account observers and calls Playback.clear while the core account is still open.
   stay in the top bar and in compact windows. In top-bar
   mode, the active sidebar category or playlist appears immediately before
   Search. A pushed page uses that slot for a temporary title tab with the
-  existing stack.
+  existing stack. A link, `dismiss()`, `navigate(to:)` or a tap on the stack's
+  own tab moves the stack between the two tabs before SwiftUI pushes or pops
+  (`Router.tabPathObserver`), so the bar changes along with the page. So do
+  the Back button, its menu and keys, which SwiftUI reports to the router
+  only once their pop is done: a `UINavigationController` pop hook
+  (`NavigationPops`) moves the stack just before it pops, unless a gesture
+  drives the pop. Only an active gesture in the page that goes, or a pan or
+  pinch elsewhere in the stack's view (its bar aside) or around it, counts:
+  the Back button's own touch, which its glass, SwiftUI's host and the window
+  follow too, never keeps the bar from going back as the page starts to move.
+  The bar keeps the page it goes back to while UIKit has yet to apply the pop,
+  which it can leave until its transaction commits, and an update SwiftUI
+  makes in the middle of the switch, as the pop lays it out, waits until the
+  switch is done instead of undoing it. A swipe back retitles the tab
+  once the finger lets the page go and moves the stack to its root's tab once
+  it is done, since moving it earlier would cancel the gesture.
   The open sidebar starts with Search and Home, followed by Library categories
   and Playlists, including Create Playlist, playlist context menus and swipe
   actions for owned playlists. It hides the Library overview row. The sidebar's
@@ -700,6 +715,9 @@ account observers and calls Playback.clear while the core account is still open.
   have a transparent bar background. On iPadOS 26+, top-bar Library lists align
   their native navigation buttons with the tab bar and reclaim that vertical
   space on the navigation stack's top view controller (`additionalSafeAreaInsets.top`).
+  Both follow the stack's own push or pop, not the router's path: the bar moves
+  along with the transition, following a swipe back as the finger moves (the
+  pop hook starts it), and only the page that comes gets the space.
   The player retains its bottom scroll edge effect.
   `DetailHeader` applies
   `backgroundExtensionEffect()` on iOS 26+ so scroll-hosted color bands extend
@@ -771,7 +789,8 @@ account observers and calls Playback.clear while the core account is still open.
   (`homeScrollOffset` clamped over `0...80pt`) and translates and fades the top
   tab bar and Home navigation bar together (fading out over `64pt`) while
   keeping the navigation bar in layout. Leaving Home root, opening the sidebar
-  or entering compact width animates both bars back.
+  or entering compact width animates both bars back, and coming back to a
+  scrolled Home root animates them away again.
   On iPad in regular width (`MainTabView.usesPadBar`) the collapsed player is
   `PadPlayerBar`, a floating Liquid Glass bar after Apple Music's iPad bar
   rather than the accessory mini player: Shuffle/Previous/Play/Next/Repeat,
@@ -1353,8 +1372,12 @@ account observers and calls Playback.clear while the core account is still open.
   port. The media session reports local buffering as Media3's
   `STATE_BUFFERING` with Pause, and the notification it builds itself follows
   the same intent (`Util.shouldShowPlayButton`): it keeps Pause while the
-  player waits for audio, and its button pauses then. The playback snapshot
-  carries that intent as `playWhenReady` beside ExoPlayer's `isPlaying`,
+  player waits for audio, and its button pauses then. From Android 13 the
+  system draws the notification's and the lock screen's media controls from
+  the session instead and shows its own loading spinner for
+  `STATE_BUFFERING`, which is kept as the platform's own look. The playback
+  snapshot carries that intent as `playWhenReady` beside ExoPlayer's
+  `isPlaying`,
   which is false while the player waits, and is published again when only
   the intent changes, as when the user pauses during a wait. The
   coordination snapshot's `isPlaying` is that intent too
@@ -1538,7 +1561,9 @@ account observers and calls Playback.clear while the core account is still open.
   the intended resume position across a pause even while a replacement item
   is unready. Resuming a stream with lost buffers, a failed item or a lost seek
   position enters reload recovery immediately instead of waiting for a new
-  stall notification. Reload keeps
+  stall notification. A reload request (a failed item, or a cached copy that
+  has just completed) replaces level-1 seeks still waiting or under way
+  instead of waiting for them to run out. Reload keeps
   the saved position and waits for the replacement item's `readyToPlay`
   status before seeking with a completion handler. Failed items retry, and
   never-ready items remain bounded by the recovery attempt's progress deadline;
@@ -1567,7 +1592,9 @@ account observers and calls Playback.clear while the core account is still open.
   Once queued playback has consumed both a positive server-reported duration
   and the end of all loaded ranges (which must reach that reported duration),
   a buffer mismatch, empty-buffer stall or failed ending finishes through the
-  normal queue/repeat/sleep path without seek/reload retries. Buffered audio
+  normal queue/repeat/sleep path without seek/reload retries. Both count as
+  consumed within a second: durations are whole seconds, and a player that
+  ran out of data stops a little short of what it loaded. Buffered audio
   beyond the reported duration continues playing; unknown durations, missing
   ranges and mid-track stalls retain recovery. A pending recovery also checks
   this tail condition before seeking or reloading, and finishing cancels it.
@@ -1581,9 +1608,14 @@ account observers and calls Playback.clear while the core account is still open.
   publishing cache files. Arbitrary local files are not deleted by recovery.
   Empty buffers and completed cache downloads do not
   imply end of track. The empty-buffer queue fallback requires a position
-  within one second of a known duration. It resolves and enqueues
+  within one second of a known duration. The player's clock, and with it the
+  periodic time observer, stands still while the player waits for data, so
+  `AudioService` runs these end checks on a timer of its own, once a second,
+  during such a wait. It resolves and enqueues
   the next deterministic `NativeQueueEngine` song one item ahead, then adopts
-  that buffered `AVPlayerItem` without recreating the player. Repeat-one
+  that buffered `AVPlayerItem` without recreating the player. It adopts the
+  item only when the song resolves to the same URL again, so
+  `NativeSourceResolver` sorts a stream URL's query parameters. Repeat-one
   transitions into, through, and back from the user queue are eligible for
   preloading. Replaying the current item seeks back to its start. Shuffled
   wraps, end-of-track sleep and unresolved sources skip preloading. Adding songs
@@ -2699,7 +2731,9 @@ draws the stripes on its canvas and runs their animation only while they
 show; with animations removed in the system settings they stand still.
 The system's media controls keep the playing state, and with it Pause, from
 the moment playback waits, but their clock stands still until audio plays
-again. The Media Session API refuses a rate of 0 and stops the clock only for
+again. Android 13 and later are the exception: the system draws a buffering
+session with its own loading spinner there, and that stays as the platform
+draws it. The Media Session API refuses a rate of 0 and stops the clock only for
 a declared "paused" state, so `MediaSessionObserver` reports a rate of 1e-6
 while the browser's audio waits. Electron's native audio passes `waiting` with
 the system media session while libmpv waits for audio it means to play
@@ -2712,8 +2746,14 @@ does not stay, its clock running, until `file-loaded`.
 Other devices see the same intent: a coordination snapshot reports
 `isPlaying` while its device waits for audio it means to play (on iOS
 `AudioService.makeQueueSnapshot` counts `.loading`), so a controlling device
-shows Pause and its toggle pauses. The controller's clock runs on through
-such a wait, and the device's next snapshot sets it right.
+shows Pause and its toggle pauses. The snapshot's `isWaiting` says that such
+a wait is under way (republished when it begins and ends; the Rust server and
+the Worker carry it, and older clients leave it out, which counts as false).
+While it is set, a controlling device's clock stands still: its progress and
+lyrics, and the system media session's clock of the projected remote. Android
+projects such a remote as buffering, which keeps Pause up to Android 12 and
+shows the system's loading spinner from Android 13; Electron passes `waiting`
+for it as for its own playback.
 
 Key files:
 

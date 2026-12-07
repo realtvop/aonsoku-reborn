@@ -290,6 +290,7 @@ public struct PlaybackSnapshot: Codable, Sendable, Equatable {
     public let historyWritten: Bool
     public let inUserQueue: Bool
     public let isPlaying: Bool
+    public let isWaiting: Bool?
     public let logicalPlaybackSessionId: String
     public let mediaKind: PlaybackSnapshotMediaKind
     public let nowPlayingSent: Bool
@@ -306,7 +307,7 @@ public struct PlaybackSnapshot: Codable, Sendable, Equatable {
     public let userQueue: [String]
     public let volume: Double?
 
-    public init(accumulatedPlaySeconds: Double, contextIndex: Int64?, contextQueue: [String], durationSeconds: Double, generation: Int64? = nil, historyWritten: Bool, inUserQueue: Bool, isPlaying: Bool, logicalPlaybackSessionId: String, mediaKind: PlaybackSnapshotMediaKind, nowPlayingSent: Bool, progressSeconds: Double, rpcRepeat: PlaybackSnapshotRepeat, restorePrevious: [String], sampledAt: Double, scrobbleSent: Bool, sessionId: String, shuffle: Bool, songId: String, sourceId: String?, sourceName: String?, userQueue: [String], volume: Double?) {
+    public init(accumulatedPlaySeconds: Double, contextIndex: Int64?, contextQueue: [String], durationSeconds: Double, generation: Int64? = nil, historyWritten: Bool, inUserQueue: Bool, isPlaying: Bool, isWaiting: Bool? = nil, logicalPlaybackSessionId: String, mediaKind: PlaybackSnapshotMediaKind, nowPlayingSent: Bool, progressSeconds: Double, rpcRepeat: PlaybackSnapshotRepeat, restorePrevious: [String], sampledAt: Double, scrobbleSent: Bool, sessionId: String, shuffle: Bool, songId: String, sourceId: String?, sourceName: String?, userQueue: [String], volume: Double?) {
         self.accumulatedPlaySeconds = accumulatedPlaySeconds
         self.contextIndex = contextIndex
         self.contextQueue = contextQueue
@@ -315,6 +316,7 @@ public struct PlaybackSnapshot: Codable, Sendable, Equatable {
         self.historyWritten = historyWritten
         self.inUserQueue = inUserQueue
         self.isPlaying = isPlaying
+        self.isWaiting = isWaiting
         self.logicalPlaybackSessionId = logicalPlaybackSessionId
         self.mediaKind = mediaKind
         self.nowPlayingSent = nowPlayingSent
@@ -341,21 +343,22 @@ public struct PlaybackSnapshot: Codable, Sendable, Equatable {
         case field5 = "historyWritten"
         case field6 = "inUserQueue"
         case field7 = "isPlaying"
-        case field8 = "logicalPlaybackSessionId"
-        case field9 = "mediaKind"
-        case field10 = "nowPlayingSent"
-        case field11 = "progressSeconds"
-        case field12 = "repeat"
-        case field13 = "restorePrevious"
-        case field14 = "sampledAt"
-        case field15 = "scrobbleSent"
-        case field16 = "sessionId"
-        case field17 = "shuffle"
-        case field18 = "songId"
-        case field19 = "sourceId"
-        case field20 = "sourceName"
-        case field21 = "userQueue"
-        case field22 = "volume"
+        case field8 = "isWaiting"
+        case field9 = "logicalPlaybackSessionId"
+        case field10 = "mediaKind"
+        case field11 = "nowPlayingSent"
+        case field12 = "progressSeconds"
+        case field13 = "repeat"
+        case field14 = "restorePrevious"
+        case field15 = "sampledAt"
+        case field16 = "scrobbleSent"
+        case field17 = "sessionId"
+        case field18 = "shuffle"
+        case field19 = "songId"
+        case field20 = "sourceId"
+        case field21 = "sourceName"
+        case field22 = "userQueue"
+        case field23 = "volume"
     }
 
     public init(from decoder: Decoder) throws {
@@ -368,21 +371,22 @@ public struct PlaybackSnapshot: Codable, Sendable, Equatable {
         self.historyWritten = try container.decode(Bool.self, forKey: .field5)
         self.inUserQueue = try container.decode(Bool.self, forKey: .field6)
         self.isPlaying = try container.decode(Bool.self, forKey: .field7)
-        self.logicalPlaybackSessionId = try container.decode(String.self, forKey: .field8)
-        self.mediaKind = try container.decode(PlaybackSnapshotMediaKind.self, forKey: .field9)
-        self.nowPlayingSent = try container.decode(Bool.self, forKey: .field10)
-        self.progressSeconds = try container.decode(Double.self, forKey: .field11)
-        self.rpcRepeat = try container.decode(PlaybackSnapshotRepeat.self, forKey: .field12)
-        self.restorePrevious = try container.decode([String].self, forKey: .field13)
-        self.sampledAt = try container.decode(Double.self, forKey: .field14)
-        self.scrobbleSent = try container.decode(Bool.self, forKey: .field15)
-        self.sessionId = try container.decode(String.self, forKey: .field16)
-        self.shuffle = try container.decode(Bool.self, forKey: .field17)
-        self.songId = try container.decode(String.self, forKey: .field18)
-        self.sourceId = try container.decode(String?.self, forKey: .field19)
-        self.sourceName = try container.decode(String?.self, forKey: .field20)
-        self.userQueue = try container.decode([String].self, forKey: .field21)
-        self.volume = try container.decode(Double?.self, forKey: .field22)
+        self.isWaiting = try container.decodeIfPresent(Bool.self, forKey: .field8)
+        self.logicalPlaybackSessionId = try container.decode(String.self, forKey: .field9)
+        self.mediaKind = try container.decode(PlaybackSnapshotMediaKind.self, forKey: .field10)
+        self.nowPlayingSent = try container.decode(Bool.self, forKey: .field11)
+        self.progressSeconds = try container.decode(Double.self, forKey: .field12)
+        self.rpcRepeat = try container.decode(PlaybackSnapshotRepeat.self, forKey: .field13)
+        self.restorePrevious = try container.decode([String].self, forKey: .field14)
+        self.sampledAt = try container.decode(Double.self, forKey: .field15)
+        self.scrobbleSent = try container.decode(Bool.self, forKey: .field16)
+        self.sessionId = try container.decode(String.self, forKey: .field17)
+        self.shuffle = try container.decode(Bool.self, forKey: .field18)
+        self.songId = try container.decode(String.self, forKey: .field19)
+        self.sourceId = try container.decode(String?.self, forKey: .field20)
+        self.sourceName = try container.decode(String?.self, forKey: .field21)
+        self.userQueue = try container.decode([String].self, forKey: .field22)
+        self.volume = try container.decode(Double?.self, forKey: .field23)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -395,21 +399,22 @@ public struct PlaybackSnapshot: Codable, Sendable, Equatable {
         try container.encode(self.historyWritten, forKey: .field5)
         try container.encode(self.inUserQueue, forKey: .field6)
         try container.encode(self.isPlaying, forKey: .field7)
-        try container.encode(self.logicalPlaybackSessionId, forKey: .field8)
-        try container.encode(self.mediaKind, forKey: .field9)
-        try container.encode(self.nowPlayingSent, forKey: .field10)
-        try container.encode(self.progressSeconds, forKey: .field11)
-        try container.encode(self.rpcRepeat, forKey: .field12)
-        try container.encode(self.restorePrevious, forKey: .field13)
-        try container.encode(self.sampledAt, forKey: .field14)
-        try container.encode(self.scrobbleSent, forKey: .field15)
-        try container.encode(self.sessionId, forKey: .field16)
-        try container.encode(self.shuffle, forKey: .field17)
-        try container.encode(self.songId, forKey: .field18)
-        try container.encode(self.sourceId, forKey: .field19)
-        try container.encode(self.sourceName, forKey: .field20)
-        try container.encode(self.userQueue, forKey: .field21)
-        try container.encode(self.volume, forKey: .field22)
+        try container.encodeIfPresent(self.isWaiting, forKey: .field8)
+        try container.encode(self.logicalPlaybackSessionId, forKey: .field9)
+        try container.encode(self.mediaKind, forKey: .field10)
+        try container.encode(self.nowPlayingSent, forKey: .field11)
+        try container.encode(self.progressSeconds, forKey: .field12)
+        try container.encode(self.rpcRepeat, forKey: .field13)
+        try container.encode(self.restorePrevious, forKey: .field14)
+        try container.encode(self.sampledAt, forKey: .field15)
+        try container.encode(self.scrobbleSent, forKey: .field16)
+        try container.encode(self.sessionId, forKey: .field17)
+        try container.encode(self.shuffle, forKey: .field18)
+        try container.encode(self.songId, forKey: .field19)
+        try container.encode(self.sourceId, forKey: .field20)
+        try container.encode(self.sourceName, forKey: .field21)
+        try container.encode(self.userQueue, forKey: .field22)
+        try container.encode(self.volume, forKey: .field23)
     }
 }
 
