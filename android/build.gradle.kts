@@ -19,8 +19,6 @@ subprojects {
     tasks.withType<Test>().configureEach {
         val quickJsTests = when (project.name) {
             "sdk-kotlin" -> "github.realtvop.aonsoku.sdk.quickjs.*"
-            "core" -> "github.realtvop.aonsoku.plugins.core.CoreBridgeTest"
-            "app" -> "github.realtvop.aonsoku.smoke.*"
             else -> null
         }
         if (quickJsTests != null) {

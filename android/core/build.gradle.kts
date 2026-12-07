@@ -47,9 +47,6 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
     testImplementation(libs.mockito.core)
-    testImplementation(libs.okhttp.mockwebserver)
-    testImplementation(libs.sqlite.jdbc)
-    testImplementation(libs.kotlinx.coroutines.test)
 
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)

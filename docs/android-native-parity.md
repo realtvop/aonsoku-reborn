@@ -3,9 +3,7 @@
 The native app in `android/` replaces the Capacitor Android host. It was built
 to the behavior of the web app as it ran inside that host, page by page and
 setting by setting. This note records where the native app deliberately
-differs, what it adds, and what can only be checked on a device. The JVM smoke
-journeys in `android/app/src/test/.../smoke/AppSmokeTest.kt` exercise every
-screen listed below against fake servers.
+differs, what it adds, and what can only be checked on a device.
 
 ## Covered
 

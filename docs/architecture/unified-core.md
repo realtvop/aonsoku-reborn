@@ -80,8 +80,7 @@ frame transport. Both hosts open a core-owned `unified-core.sqlite` and acquire
 an exclusive runtime lease. Android `AppServices` opens one lazy bridge in the
 app process, where credential preferences stay current. It drains the bridge
 before allowing it to reopen. The caller supplies account-scoped lyrics storage.
-Robolectric fixtures inject their process and filesystem primitives and use the
-host JNI library. The Android host always checks app-process ownership and its
+The Android host always checks app-process ownership and its
 default filesystem uses directory descriptors. The native
 ports cap buffered HTTP bodies and SQL replies and
 terminate pending RPCs on frame delivery failure. Android Core HTTP follows

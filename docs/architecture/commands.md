@@ -63,17 +63,11 @@ xcodebuild test -project ios/AonsokuCoreDeviceTests.xcodeproj -scheme AonsokuCor
   -only-testing:EffectRpcSDKTests/Phase0HarnessTests -only-testing:EffectRpcSDKTests/Phase1CoreTests \
   -only-testing:AonsokuKitTests/CoreBridgeTests -only-testing:AonsokuKitTests/PlatformBoundaryTests \
   DEVELOPMENT_TEAM=ZW372988NV
-(cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
-  ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest --tests '*CoreBridgeTest*')
 # Host QuickJS JNI (macOS/Linux, system C compiler and Gradle's JDK headers).
-# The app, core, and SDK unit tests build this automatically on macOS/Linux.
+# The SDK unit tests build this automatically on macOS/Linux.
 # Other hosts exclude the QuickJS-dependent suites and run the remaining JVM tests.
 (cd android && ./gradlew :sdk-kotlin:buildHostQuickJSJni)
 (cd android && ./gradlew :sdk-kotlin:testDebugUnitTest :core:testDebugUnitTest)
-(cd android && ./gradlew :app:testDebugUnitTest --tests '*Lyrics*' --tests '*AppSmokeTest*')
-(cd android && ./gradlew :app:testDebugUnitTest --tests '*CoreLibraryCutoverTest' --tests '*HomeCacheTest')
-(cd android && ./gradlew :app:testDebugUnitTest --tests '*CoreMediaCutoverTest' --tests '*CoordinationManagerTest' \
-  --tests '*OfflineManagerTest' --tests '*SleepTimerTest') # Packaged QuickJS and native Android ports under Robolectric
 # Physical Android QuickJS and native host verification. Gradle builds both QuickJS bundles.
 (cd android && JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home \
   ANDROID_SERIAL="${ANDROID_SERIAL:?Set ANDROID_SERIAL to the physical device serial}" \
@@ -101,9 +95,7 @@ pnpm --filter @aonsoku/coordination-worker deploy:raw # Direct Wrangler deployme
 # straight from the repository.
 cd android && ./gradlew :core:compileDebugKotlin     # Native services module
 cd android && ./gradlew :core:testDebugUnitTest      # Service unit tests
-cd android && ./gradlew :app:testDebugUnitTest       # App unit tests + JVM smoke tests (Robolectric)
-cd android && ./gradlew :app:testDebugUnitTest --tests '*AppSmokeTest*' \
-  -PsmokeScreenshots=/tmp/aonsoku-shots [-PsmokeTheme=dark]  # Save a PNG of every screen the smoke tests visit
+cd android && ./gradlew :app:testDebugUnitTest       # App unit tests
 cd android && ./gradlew :app:assembleDebug           # Debug APK
 node scripts/android/generate-theme-palettes.mjs     # Regenerate ThemePalettes.kt from src/themes.css
 

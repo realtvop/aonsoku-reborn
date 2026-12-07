@@ -255,8 +255,7 @@ and Apple (core + `AudioService`). Queue control: `web-controller` /
   forms and confirmations are `Overlay` subtypes shown through
   `LocalOverlays`, not page-local sheets.
 - Lazy list keys must be unique (index + id where songs can repeat).
-- New screens get a journey in `smoke/AppSmokeTest`; new process-wide `:core`
-  singletons go into `SmokeWorld.SINGLETONS`. Tests never reach the internet.
+- Tests never reach the internet.
 
 ## Tooling
 

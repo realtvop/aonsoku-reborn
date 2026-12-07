@@ -184,8 +184,7 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   resolves `CoverArt`/`AvatarArt` models to files in the native image cache
   (`ArtworkStore` → `LibraryService.resolveCoverImage`/`downloadCoverImage`,
   one 700px copy per cover id, bounded parallel downloads). The loader is
-  configured in one place, `artworkImageLoader`, used by `AonsokuApplication`
-  and by the smoke tests. Screens use `CoverImage`; never build authenticated
+  configured in one place, `artworkImageLoader`, used by `AonsokuApplication`. Screens use `CoverImage`; never build authenticated
   image URLs in UI code.
 - `data/lyrics/`: `LyricsRepository` (`AppGraph.lyrics`) resolves lyrics through
   the packaged core. OpenSubsonic structured lyrics
@@ -369,55 +368,13 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   item runs after the sheet has closed, so resolve what it acts on (a queue
   index, for example) at that moment rather than when the sheet opened.
 
-## Tests and smoke journeys
+## Tests
 
-App tests (`android/app/src/test`) are JVM unit tests. Besides the pure
-logic tests, `smoke/AppSmokeTest` runs the real app on Robolectric: the real
-`AppGraph`, native services, Room, DataStore, credential store, HTTP clients,
-and the Compose UI, against `smoke/FakeSubsonicServer` (an in-process
-MockWebServer with a fixed library). It signs in, lets the library sync, and
-walks through the pages, so a page that crashes while composing, loading, or
-navigating fails the build without a device. `smoke/SmokeWorld` builds that
-world per test: it installs `FakeAndroidKeyStore`, resets the process-wide
-`:core` singletons listed in `SmokeWorld.SINGLETONS` (add new ones there),
-runs the real `PlaybackService` in-process and hands its binder to
-`PlayerController`, and offers `waitUntil`, which runs main-thread and delayed
-work while background threads make progress. The shadowed audio output plays
-as fast as data arrives, so the fake server throttles `stream`: assert on the
-current song and the queue, not on `isPlaying`. Lazy pages only compose what
-is visible, so tests scroll to what they assert. Sheets and dialogs are
-windows with their own back dispatcher (`backInSheet`), and Robolectric's
-Compose never goes idle while a dialog window holds a `value`/`onValueChange`
-text field, so text fields in dialogs and sheets use the `TextFieldState`
-overloads. `smoke/FakeCoordinationServer` (`SmokeWorld.coordination`) is the
-coordination server's HTTP API and WebSocket on MockWebServer, used by the
-device journeys and `smoke/CoordinationManagerTest`. Add a journey there when
-adding a screen.
-
-The same journeys double as a way to look at the UI without a device:
-`snapshot("name")` calls in `AppSmokeTest` save a PNG per screen when the run
-passes `-PsmokeScreenshots=<directory>` (`smoke/SmokeScreenshots`, which draws
-sheets and dialogs over the activity they cover, centered and dimmed as the
-window manager would), and `-PsmokeTheme=dark`
-takes them in the dark theme. The fake server answers `getCoverArt` with a
-colored square per id, so artwork tinting shows up too, and it stands in for
-LRCLIB and a custom lyrics server (`SmokeWorld` passes its address to
-`AppGraph(lrcLibUrl = …)`; nothing a test does may reach the internet).
-`smoke/LyricsRepositoryTest` and `smoke/OfflineManagerTest` use the same
-world without a UI. The Robolectric test configuration shares the JNI classes across
-sandboxes, and cleanup shuts down the core before resetting singletons.
-For downloads the fake server has `throttleStreams`
-(switch it off, or a download takes as long as playing the song),
-`failStreams`, and `starredPlaylists`; `holdSongSync` keeps the first sync
-from finishing. `SmokeWorld.metered(...)` sets
-whether the shadow network is metered (unmetered unless a test says so;
-Robolectric's own default counts as metered, which holds smart downloads and
-automatic syncs back). Two things
-differ from a device there: the test image loader decodes with `BitmapFactory`
-and does not crossfade (Robolectric has no `ImageDecoder`, and a fade would be
-caught half-way), and the screen size is the one in the test's `@Config` (the
-journeys assume that phone size). Review layout changes this way before asking
-for a device run.
+Android tests (`android/app/src/test`, `android/core/src/test`) are plain JVM
+unit tests of stable logic only: queue planning and the native queue/shuffle
+engines, lyrics parsing, translations, replay gain, Subsonic auth, coordination
+dedup and the `NativeServiceBoundaryTest` rule. Screens, view models and
+service wiring change too often to be worth pinning; check them on a device.
 
 ## AudioService additions
 
