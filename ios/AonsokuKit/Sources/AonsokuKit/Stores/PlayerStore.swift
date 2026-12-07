@@ -714,13 +714,15 @@ public final class PlayerStore {
             if !runCore({ _, queue in _ = try await queue.setLoopState(.init(loopState: .init(rawValue: mode.rawValue) ?? .off)) }) { audio.setRepeatMode(mode) }
         }
     }
-    /// System volume 0...1 (local), or the controlled device's volume.
+    /// The system volume on iOS, the app's own volume on macOS (both 0...1),
+    /// or the controlled device's volume.
     public func setVolume(_ volume: Double) {
         let clamped = max(0, min(1, volume))
         if target.isRemote {
             sendRemote(.setVolume(clamped))
         } else {
-            if radio == nil, runCore({ playback, _ in try await playback.setVolume(.init(volume: clamped)) }) { return }
+            if radio == nil, !PlatformAudio.controlsSystemVolume,
+               runCore({ playback, _ in try await playback.setVolume(.init(volume: clamped)) }) { return }
             audio.setSystemVolume(clamped) { [weak self] result in
                 guard case .failure(let error) = result else { return }
                 Task { @MainActor [weak self] in
@@ -1530,7 +1532,7 @@ extension PlayerStore {
                 rate: rate,
                 sampledAt: min(now, stamp)
             )
-            localVolume = playback.volume
+            localVolume = PlatformAudio.controlsSystemVolume ? Double(audio.systemVolume) : playback.volume
             errorMessage = playback.errorMessage
             switch playback.sleepTimer {
             case .inactive: sleepTimer = .off
