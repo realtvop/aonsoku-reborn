@@ -2,179 +2,315 @@
 import AonsokuKit
 import Perception
 import SwiftUI
+import UIKit
 
-nonisolated enum PadPlayerMoreAnchor: PreferenceKey {
-    static let defaultValue: Anchor<CGRect>? = nil
-
-    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
-        value = nextValue() ?? value
-    }
-}
-
-/// Presented in the viewport above the bar, outside the player's surface mask.
-struct PadPlayerMoreMenu: View {
-    let viewportWidth: CGFloat
-    let barTop: CGFloat
-    let buttonCenterX: CGFloat
-    let insets: EdgeInsets
-    let dismiss: () -> Void
+/// The iPad bar's More button. It opens the system menu, Liquid Glass on
+/// iPadOS 26, from a point just above the bar's capsule instead of from the
+/// button itself, so the menu grows above the bar rather than over it and the
+/// bar's glass stays where it is.
+struct PadPlayerMoreButton: View {
+    let label: String
+    let isEnabled: Bool
 
     @Environment(PlayerStore.self) private var player
     @Environment(Router.self) private var router
     @Environment(FavoritesStore.self) private var favorites
     @Environment(DownloadsStore.self) private var downloads
     @Environment(Localizer.self) private var t
-    @Environment(\.layoutDirection) private var layoutDirection
-    @AccessibilityFocusState private var isMenuFocused: Bool
-    @State private var showsSleepTimer = false
 
     var body: some View {
-        let leftInset = layoutDirection == .leftToRight ? insets.leading : insets.trailing
-        let rightInset = layoutDirection == .leftToRight ? insets.trailing : insets.leading
-        let left = leftInset + 8
-        let right = viewportWidth - rightInset - 8
-        let top = insets.top + 8
-        let bottom = barTop - 8
-        let width = min(272, right - left)
-        let height = bottom - top
-
-        ZStack {
-            Button(action: dismiss) {
-                Color.clear.contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut(.cancelAction)
-            .accessibilityHidden(true)
-
-            if width > 0, height > 0 {
-                let centerX = min(max(buttonCenterX, left + width / 2), right - width / 2)
-                ViewThatFits(in: .vertical) {
-                    items.fixedSize(horizontal: false, vertical: true)
-                    ScrollView { items }
-                }
-                .id(showsSleepTimer)
-                .frame(width: width)
-                .appGlass(in: RoundedRectangle(cornerRadius: 22))
-                .background {
-                    Color.clear.contentShape(Rectangle()).onTapGesture {}
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityFocused($isMenuFocused)
-                .accessibilityAction(.escape, dismiss)
-                .onAppear { isMenuFocused = true }
-                .frame(height: height, alignment: .bottom)
-                .position(x: centerX, y: bottom - height / 2)
-            }
-        }
+        PadPlayerMoreButtonRepresentable(
+            label: label,
+            isEnabled: isEnabled,
+            menuElements: menuElements
+        )
+        .frame(width: PadPlayerBarLayout.actionWidth, height: 44)
     }
 
-    private var items: some View {
-        WithPerceptionTracking {
-            VStack(spacing: 0) {
-                if showsSleepTimer {
-                    Button {
-                        showsSleepTimer = false
-                    } label: {
-                        Label(t("player.sleepTimer.title"), systemImage: "chevron.backward")
-                    }
-                    .accessibilityLabel(t("navigation.back"))
-                    Divider()
-                    SleepTimerMenuItems(showsPresetTitle: false, dismiss: dismiss)
-                } else {
-                    if let song = player.currentSong {
-                        let isFavorite = favorites.isFavorite(.song, id: song.id)
-                        action(t(isFavorite ? "options.unlike" : "options.like"), isFavorite ? "heart.slash" : "heart") {
-                            Task { await favorites.toggle(.song, id: song.id) }
-                        }
-                        action(t("options.playlist.add"), "text.badge.plus") {
-                            router.present(.addToPlaylist([song]))
-                        }
-                        Divider()
-                    }
-                    Button {
-                        showsSleepTimer = true
-                    } label: {
-                        HStack {
-                            Label(t("player.sleepTimer.title"), systemImage: "moon.zzz")
-                            Spacer()
-                            Image(systemName: "chevron.forward")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    if let song = player.currentSong {
-                        action(t("fullscreen.selectLyrics"), "quote.bubble") {
-                            router.present(.lyricsSettings)
-                        }
-                        Divider()
-                        songDetails(song)
-                        Divider()
-                        downloadAction(song)
-                    }
-                }
-            }
-            .buttonStyle(PadPlayerMoreMenuRowStyle())
-            .padding(6)
+    private func menuElements() -> [UIMenuElement] {
+        guard let song = player.currentSong else {
+            return [UIMenu(options: .displayInline, children: [sleepTimerMenu()])]
         }
-    }
 
-    @ViewBuilder
-    private func songDetails(_ song: Song) -> some View {
+        let isFavorite = favorites.isFavorite(.song, id: song.id)
+        let quickActions = UIMenu(
+            options: .displayInline,
+            preferredElementSize: .medium,
+            children: [
+                UIAction(
+                    title: t(isFavorite ? "options.unlike" : "options.like"),
+                    image: UIImage(systemName: isFavorite ? "heart.slash" : "heart")
+                ) { _ in
+                    Task { await favorites.toggle(.song, id: song.id) }
+                },
+                UIAction(
+                    title: t("options.playlist.add"),
+                    image: UIImage(systemName: "text.badge.plus")
+                ) { _ in
+                    router.present(.addToPlaylist([song]))
+                },
+            ]
+        )
+
+        let playback = UIMenu(options: .displayInline, children: [
+            sleepTimerMenu(),
+            UIAction(
+                title: t("fullscreen.selectLyrics"),
+                image: UIImage(systemName: "quote.bubble")
+            ) { _ in
+                router.present(.lyricsSettings)
+            },
+        ])
+
+        var details: [UIMenuElement] = []
         if let albumId = song.albumId {
-            action(t("options.goto.album"), "square.stack") {
+            details.append(UIAction(
+                title: t("options.goto.album"),
+                image: UIImage(systemName: "square.stack")
+            ) { _ in
                 router.navigate(to: .album(id: albumId, preview: nil))
-            }
+            })
         }
         if let artistId = song.artistId {
-            action(t("options.goto.artist"), "music.mic") {
+            details.append(UIAction(
+                title: t("options.goto.artist"),
+                image: UIImage(systemName: "music.mic")
+            ) { _ in
                 router.navigate(to: .artist(id: artistId, name: song.artist))
-            }
+            })
         }
-        action(t("options.info"), "info.circle") {
+        details.append(UIAction(
+            title: t("options.info"),
+            image: UIImage(systemName: "info.circle")
+        ) { _ in
             router.present(.songInfo(song))
-        }
-    }
+        })
 
-    @ViewBuilder
-    private func downloadAction(_ song: Song) -> some View {
-        let _ = downloads.revision
+        let download: UIAction
         switch downloads.state(ofSong: song.id) {
         case .cached(.explicit, _), .downloading:
-            action(t("options.removeDownload"), "trash", role: .destructive) {
+            download = UIAction(
+                title: t("options.removeDownload"),
+                image: UIImage(systemName: "trash"),
+                attributes: .destructive
+            ) { _ in
                 Task { await downloads.remove(songIds: [song.id]) }
             }
         default:
-            action(t("options.download"), "arrow.down.circle") {
+            download = UIAction(
+                title: t("options.download"),
+                image: UIImage(systemName: "arrow.down.circle")
+            ) { _ in
                 Task { await downloads.download(songs: [song]) }
             }
         }
+
+        return [
+            quickActions,
+            playback,
+            UIMenu(options: .displayInline, children: details),
+            UIMenu(options: .displayInline, children: [download]),
+        ]
     }
 
-    private func action(
-        _ title: String, _ symbol: String, role: ButtonRole? = nil, perform: @escaping () -> Void
-    ) -> some View {
-        Button(role: role) {
-            dismiss()
-            perform()
-        } label: {
-            Label(title, systemImage: symbol)
+    private func sleepTimerMenu() -> UIMenu {
+        var children: [UIMenuElement] = []
+        if player.sleepTimer.isActive {
+            children.append(UIAction(
+                title: t("player.sleepTimer.cancel"),
+                image: UIImage(systemName: "xmark.circle"),
+                attributes: .destructive
+            ) { _ in
+                player.cancelSleepTimer()
+            })
+        }
+        var presets: [UIMenuElement] = SleepTimerState.presetMinutes.map { minutes in
+            UIAction(title: t("player.sleepTimer.minutes", ["count": String(minutes)])) { _ in
+                player.setSleepTimer(minutes: minutes)
+            }
+        }
+        presets.append(UIAction(
+            title: t("player.sleepTimer.endOfTrack"),
+            state: player.sleepTimer == .endOfTrack ? .on : .off
+        ) { _ in
+            player.setSleepTimerEndOfTrack()
+        })
+        children.append(UIMenu(
+            title: t("player.sleepTimer.title"),
+            options: .displayInline,
+            children: presets
+        ))
+        return UIMenu(
+            title: t("player.sleepTimer.title"),
+            image: UIImage(systemName: "moon.zzz"),
+            children: children
+        )
+    }
+}
+
+private struct PadPlayerMoreButtonRepresentable: UIViewRepresentable {
+    let label: String
+    let isEnabled: Bool
+    let menuElements: () -> [UIMenuElement]
+
+    func makeUIView(context: Context) -> PadPlayerMoreUIButton {
+        let button = PadPlayerMoreUIButton()
+        button.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        button.setContentHuggingPriority(.defaultLow, for: .vertical)
+        update(button)
+        return button
+    }
+
+    func updateUIView(_ button: PadPlayerMoreUIButton, context: Context) {
+        update(button)
+    }
+
+    private func update(_ button: PadPlayerMoreUIButton) {
+        button.menuElements = menuElements
+        button.toolTip = label
+        button.accessibilityLabel = label
+        if button.isEnabled != isEnabled {
+            button.isEnabled = isEnabled
+            button.updateAppearance(animated: false)
         }
     }
 }
 
-private struct PadPlayerMoreMenuRowStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body)
-            .foregroundStyle(configuration.role == .destructive ? Color.red : Color.primary)
-            .multilineTextAlignment(.leading)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(.primary.opacity(configuration.isPressed ? 0.1 : 0), in: .rect(cornerRadius: 12))
-            .contentShape(.hoverEffect, .rect(cornerRadius: 12))
-            .contentShape(.interaction, Rectangle())
-            .hoverEffect(.highlight)
+final class PadPlayerMoreUIButton: UIButton {
+    var menuElements: (() -> [UIMenuElement])?
+
+    private let icon: UIImageView = {
+        let configuration = UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
+        let view = UIImageView(image: UIImage(systemName: "ellipsis", withConfiguration: configuration))
+        view.tintColor = .label
+        view.contentMode = .center
+        view.isUserInteractionEnabled = false
+        return view
+    }()
+
+    private var isMenuOpen = false
+
+    /// How far above the capsule's top edge the menu starts.
+    private static let menuClearance: CGFloat = 12
+
+    init() {
+        super.init(frame: .zero)
+        backgroundColor = .clear
+        addSubview(icon)
+        showsMenuAsPrimaryAction = true
+        menu = UIMenu(children: [
+            UIDeferredMenuElement.uncached { [weak self] completion in
+                completion(self?.menuElements?() ?? [])
+            },
+        ])
+        isPointerInteractionEnabled = true
+        pointerStyleProvider = { button, _, _ in
+            let side = min(button.bounds.width, button.bounds.height)
+            let circle = CGRect(
+                x: button.bounds.midX - side / 2, y: button.bounds.midY - side / 2,
+                width: side, height: side
+            )
+            let parameters = UIPreviewParameters()
+            parameters.backgroundColor = .clear
+            parameters.visiblePath = UIBezierPath(ovalIn: circle)
+            return UIPointerStyle(effect: .highlight(UITargetedPreview(view: button, parameters: parameters)))
+        }
+        updateAppearance(animated: false)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        icon.frame = bounds
+    }
+
+    override var isHighlighted: Bool {
+        didSet {
+            if oldValue != isHighlighted { updateAppearance(animated: true) }
+        }
+    }
+
+    func updateAppearance(animated: Bool) {
+        let isPressed = isHighlighted || isMenuOpen
+        let alpha: CGFloat = isEnabled ? (isPressed ? 0.55 : 1) : 0.35
+        let transform = isPressed ? CGAffineTransform(scaleX: 0.88, y: 0.88) : .identity
+        let apply = {
+            self.icon.alpha = alpha
+            self.icon.transform = transform
+        }
+        guard animated else { return apply() }
+        UIView.animate(
+            withDuration: 0.25, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0,
+            options: [.beginFromCurrentState, .allowUserInteraction], animations: apply
+        )
+    }
+
+    // MARK: Menu placement
+
+    /// The point above the capsule, in this button's coordinates. The button
+    /// is centered vertically in the bar.
+    private var menuAnchor: CGPoint {
+        let barTop = bounds.midY - PadPlayerBarLayout.height / 2
+        return CGPoint(x: bounds.midX, y: barTop - Self.menuClearance)
+    }
+
+    @available(iOS 17.4, *)
+    override func menuAttachmentPoint(for configuration: UIContextMenuConfiguration) -> CGPoint {
+        menuAnchor
+    }
+
+    /// The menu grows out of, and shrinks back into, this preview: a clear
+    /// sliver above the capsule, so neither the button nor the bar's glass is
+    /// lifted into the menu.
+    private func anchorPreview() -> UITargetedPreview {
+        let sliver = UIView(frame: CGRect(x: 0, y: 0, width: bounds.width, height: 1))
+        sliver.backgroundColor = .clear
+        let parameters = UIPreviewParameters()
+        parameters.backgroundColor = .clear
+        parameters.shadowPath = UIBezierPath()
+        let anchor = menuAnchor
+        return UITargetedPreview(
+            view: sliver,
+            parameters: parameters,
+            target: UIPreviewTarget(container: self, center: CGPoint(x: anchor.x, y: anchor.y - 0.5))
+        )
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        configuration: UIContextMenuConfiguration,
+        highlightPreviewForItemWithIdentifier identifier: any NSCopying
+    ) -> UITargetedPreview? {
+        anchorPreview()
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        configuration: UIContextMenuConfiguration,
+        dismissalPreviewForItemWithIdentifier identifier: any NSCopying
+    ) -> UITargetedPreview? {
+        anchorPreview()
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willDisplayMenuFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
+        isMenuOpen = true
+        updateAppearance(animated: true)
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willEndFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+        isMenuOpen = false
+        updateAppearance(animated: true)
     }
 }
 #endif

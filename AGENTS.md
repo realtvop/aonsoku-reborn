@@ -821,10 +821,10 @@ account observers and calls Playback.clear while the core account is still open.
   including the glass, shared artwork, and playback controls. Its preview is a
   compact artwork and metadata card. The separately hosted card receives the
   app environment explicitly so it can read playback data and cached artwork.
-  The iPad bar's More button opens a menu in the `NowPlayingPresentation`
-  overlay. The button anchors its horizontal position and the capsule's top
-  edge sets its lower limit. The menu scrolls when its content exceeds the
-  space above the bar. On iPadOS, the presentation host dims the compact
+  The iPad bar's More button (`PadPlayerMoreButton`, a UIKit `UIButton`)
+  opens the system menu. Its highlight and dismissal previews are a clear
+  sliver 12pt above the capsule, so the menu grows above the bar and the bar's
+  glass stays in place. On iPadOS, the presentation host dims the compact
   artwork and shows a Now Playing expansion icon on mouse, trackpad or Apple
   Pencil hover.
   Each navigation stack overlays a layout-only `PadPlayerBarSlot` for

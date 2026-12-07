@@ -92,9 +92,6 @@ nonisolated struct PadPlayerBarLayout: Equatable {
 /// Tapping the song opens Now Playing; Lyrics and Queue open it on that page.
 struct PadPlayerBar: View {
     let layout: PadPlayerBarLayout
-    #if os(iOS)
-    let showMoreMenu: () -> Void
-    #endif
     #if os(macOS)
     let allowsHover: Bool
     @Binding var hover: PlayerBarHover
@@ -378,9 +375,7 @@ struct PadPlayerBar: View {
         .accessibilityLabel(optionsLabel)
         .help(optionsLabel)
         #else
-        PadBarButton(symbol: "ellipsis", label: optionsLabel, action: showMoreMenu)
-            .disabled(!player.hasMedia)
-            .anchorPreference(key: PadPlayerMoreAnchor.self, value: .bounds) { $0 }
+        PadPlayerMoreButton(label: optionsLabel, isEnabled: player.hasMedia)
         #endif
     }
 
