@@ -257,6 +257,14 @@ and Apple (core + `AudioService`). Queue control: `web-controller` /
 - Lazy list keys must be unique (index + id where songs can repeat).
 - Tests never reach the internet.
 
+## Tests
+
+Keep tests only for stable contracts and invariants: RPC codegen and contract
+vectors, the duplex transport, boundary rules (`PlatformBoundaryTests`,
+`NativeServiceBoundaryTest`), credential handling, queue semantics, and pure
+parsers and math. Do not add tests for UI, stores, view models, service wiring
+or other code that changes often; those are checked by hand.
+
 ## Tooling
 
 - pnpm only. Workspace: root app, `packages/*`, `capacitor-plugins/*`,
