@@ -56,7 +56,7 @@ export interface PluginManifest {
 
 /** Variables a plugin can never receive, whatever its manifest says. */
 const PRIVATE_ENV =
-  /^(COMPANION_TOKEN|NAVIDROME_|ALLOWED_IDENTITY_ORIGINS|DATA_DIR$|MUSIC_DIR$)/;
+  /^(COMPANION_TOKEN|NAVIDROME_|ALLOWED_IDENTITY_ORIGINS|GITHUB_TOKEN$|DATA_DIR$|MUSIC_DIR$)/;
 
 export function parseManifest(raw: unknown): PluginManifest {
   if (!raw || typeof raw !== "object")

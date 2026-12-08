@@ -31,4 +31,19 @@ describe("plugin template and schema", () => {
       }
     }
   });
+
+  test("server secrets are never passed to plugins", () => {
+    const manifest = parseManifest({
+      id: "x",
+      command: ["x"],
+      env: [
+        "YTDLP_BIN",
+        "COMPANION_TOKEN",
+        "GITHUB_TOKEN",
+        "NAVIDROME_PASSWORD",
+        "DATA_DIR",
+      ],
+    });
+    expect(manifest.env).toEqual(["YTDLP_BIN"]);
+  });
 });
