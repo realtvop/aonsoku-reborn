@@ -157,11 +157,14 @@ pnpm --filter @aonsoku/coordination-worker test
   Session, library, sync, Home, lyrics, offline, queue and song playback go
   through the core bridge; `PlaybackService` owns ExoPlayer, the Media3
   session, notification and radio; Room keeps lyrics, image and legacy cache
-  metadata.
+  metadata. There is no native Subsonic client; signed media URLs are built
+  host-side.
 - **iOS / macOS**: `AonsokuKit.AppServices` owns services; `AppModel` creates
   `@Perceptible` stores the SwiftUI views read. Core song playback goes through
   the Queue/Playback RPCs with an `AudioService`-backed executor; radio stays
   native. Metadata sync is `LibrarySyncStore` over the core's `Sync.run`.
+  The core is mandatory: there is no native Subsonic client or `core == nil`
+  fallback; signed media URLs are built host-side.
 
 ### Coordination
 

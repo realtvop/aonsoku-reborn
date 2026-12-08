@@ -70,9 +70,13 @@ platform host ports and lyrics storage.
 
 AonsokuKit and Android `:core` expose `CoreRuntimeBridge` factories through
 `AppServices`. Apple creates one process-scoped bridge lazily through
-`AppServices.shared` for session, library, Home, metadata sync, and lyrics.
-Custom services opt in with a factory. `shutdownCoreBridge()` drains and
-releases the runtime.
+`AppServices.shared` for every domain; the core is mandatory on both native
+hosts. Neither app keeps a native Subsonic, sync, lyrics, queue, scrobbling or
+coordination path. What stays native by design is host infrastructure: HTTP,
+WebSocket, storage and file ports, signed stream, cover-art and avatar URL
+builders (signed URLs never cross the contract), the cover cache, native radio,
+the audio executors and system media, and one-time imports of legacy data.
+`shutdownCoreBridge()` drains and releases the runtime.
 The production Apple host provides NetworkService HTTP,
 URLSession downloads and WebSockets, Keychain, and GRDB. Android provides
 OkHttp, Android Keystore and SupportSQLite, and can attach to a caller-owned
@@ -155,7 +159,7 @@ see committed migrations.
 Its AVPlayer uses the shared Tailscale resource loader for routed streams.
 A paused load acknowledges only after the current item is ready and any
 initial seek completes, so coordination can wait before committing a handoff.
-The core and legacy player share one Now Playing command coordinator.
+Core songs and native radio share one Now Playing command coordinator.
 Android uses ExoPlayer, MediaSession, and application, connectivity, audio route
 and focus callbacks. Its API 24+ file ports traverse core-owned roots
 using open directory descriptors, including for download publication. Pure JVM
@@ -194,7 +198,7 @@ artwork clients. Apple uses the AudioService artwork pipeline for local Core
 songs and a separate static artwork projection for remote sessions. Android
 refreshes remote system media as the player resolves the remote song metadata.
 The native debug panels read the Core player and queue projections, use the
-native executor for local buffer details, and keep the legacy path for radio.
+native executor for local buffer details, and read radio from the native player.
 Core bridge, audio, HTTP and WebSocket events feed the native log ring buffers.
 
 ## Offline domain
