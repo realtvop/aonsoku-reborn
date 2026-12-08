@@ -371,6 +371,10 @@ describe("client contract fixtures", () => {
   test("admin settings and plugins", async () => {
     check("admin-settings", await call("/v1/admin/settings"));
     check(
+      "plugin-github-releases",
+      await call("/v1/admin/plugins/github/releases?repo=acme/gh-echo"),
+    );
+    check(
       "plugin-install",
       await post("/v1/admin/plugins/github", {
         repo: "acme/gh-echo",

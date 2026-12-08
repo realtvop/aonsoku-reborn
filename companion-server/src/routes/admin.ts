@@ -191,6 +191,15 @@ export function adminRoutes(ctx: AppContext) {
     return c.json(await result(outcome), 201);
   });
 
+  app.get("/plugins/github/releases", async (c) =>
+    c.json(
+      await plugins.githubReleases(
+        c.req.query("repo") ?? "",
+        flag(c.req.query("refresh")),
+      ),
+    ),
+  );
+
   app.post("/plugins/rescan", async (c) => {
     const changed = await providers.rescan();
     return c.json({

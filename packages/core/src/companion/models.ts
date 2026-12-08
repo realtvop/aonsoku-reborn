@@ -314,6 +314,15 @@ export type CompanionCommitResult = typeof CompanionCommitResult.Type;
 
 export const CompanionLogStream = Schema.Literals(["stdout", "stderr"]);
 
+/** One line a run step printed. */
+export const CompanionLogLine = Schema.Struct({
+  stepId: Str,
+  stream: CompanionLogStream,
+  line: Str,
+  ts: Str,
+});
+export type CompanionLogLine = typeof CompanionLogLine.Type;
+
 /** One event of `/v1/runs/:id/events` (SSE) or `/events/ws` (WebSocket). */
 export const CompanionRunEvent = Schema.Union([
   Schema.Struct({
@@ -335,13 +344,7 @@ export const CompanionRunEvent = Schema.Union([
   }),
   Schema.Struct({
     type: Schema.Literal("step.log"),
-    data: Schema.Struct({
-      runId: Str,
-      stepId: Str,
-      stream: CompanionLogStream,
-      line: Str,
-      ts: Str,
-    }),
+    data: Schema.Struct({ runId: Str, ...CompanionLogLine.fields }),
   }),
   Schema.Struct({
     type: Schema.Literal("artifact.ready"),
@@ -626,6 +629,20 @@ export const CompanionPluginRelease = Schema.Struct({
   archive: Schema.Literals(["asset", "source"]),
 });
 export type CompanionPluginRelease = typeof CompanionPluginRelease.Type;
+
+/** A repository's releases, read before installing from it. */
+export const CompanionGitHubReleases = Schema.Struct({
+  /** `owner/name`. */
+  repository: Str,
+  /** The tag a release URL named, if one did. */
+  tag: NullStr,
+  /** The installed plugin linked to this repository, if any. */
+  pluginId: NullStr,
+  /** Newest first. */
+  releases: list(CompanionPluginRelease),
+  installAllowed: Bool,
+});
+export type CompanionGitHubReleases = typeof CompanionGitHubReleases.Type;
 
 export const CompanionPluginVersions = Schema.Struct({
   id: Str,

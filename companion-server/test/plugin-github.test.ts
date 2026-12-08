@@ -521,6 +521,30 @@ const hello = async () =>
   ).message;
 
 describe("installing from GitHub", () => {
+  test("lists a repository's releases before an install", async () => {
+    const repo = encodeURIComponent("https://github.com/acme/gh-echo");
+    const response = await call(
+      `/v1/admin/plugins/github/releases?repo=${repo}`,
+    );
+    expect(response.status).toBe(200);
+    const list = (await response.json()) as Json;
+    expect(list).toMatchObject({
+      repository: "acme/gh-echo",
+      tag: null,
+      pluginId: null,
+      installAllowed: true,
+    });
+    expect(
+      list.releases.map((r: Json) => [r.tag, r.prerelease, r.installed]),
+    ).toEqual([
+      ["v2.0.0-beta.1", true, false],
+      ["v1.1.0", false, false],
+      ["v1.0.0", false, false],
+    ]);
+    const bad = await call("/v1/admin/plugins/github/releases?repo=nope");
+    expect(bad.status).toBe(400);
+  });
+
   test("installs a chosen version and records where it came from", async () => {
     const response = await call(
       "/v1/admin/plugins/github",
@@ -579,6 +603,11 @@ describe("installing from GitHub", () => {
       "v1.0.0",
     ]);
     expect(versions.releases.find((r: Json) => r.installed).tag).toBe("v1.0.0");
+    const linked = (await (
+      await call("/v1/admin/plugins/github/releases?repo=acme/gh-echo")
+    ).json()) as Json;
+    expect(linked.pluginId).toBe("gh-echo");
+    expect(linked.releases.find((r: Json) => r.installed).tag).toBe("v1.0.0");
     const updates = (await (
       await call("/v1/admin/plugins/updates?refresh=true")
     ).json()) as Json;

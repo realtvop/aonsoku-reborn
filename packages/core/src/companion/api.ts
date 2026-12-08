@@ -10,6 +10,7 @@ import {
   CompanionErrorBody,
   CompanionFileMetadata,
   CompanionFileUpdateResult,
+  CompanionGitHubReleases,
   CompanionLibraryListing,
   CompanionMoveResult,
   CompanionPlugin,
@@ -288,6 +289,16 @@ export const companionApi = {
     send("POST", "/v1/admin/reload", { force }, CompanionReloadResult),
 
   plugins: () => get("/v1/admin/plugins", CompanionPluginList),
+  /** A repository's releases, before installing from it. */
+  githubReleases: (repo: string, refresh = false) =>
+    get(
+      `/v1/admin/plugins/github/releases${query({
+        repo,
+        refresh: refresh || null,
+      })}`,
+      CompanionGitHubReleases,
+      60_000,
+    ),
   installFromGitHub: (input: CompanionGitHubInstall) =>
     send(
       "POST",

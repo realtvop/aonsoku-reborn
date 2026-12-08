@@ -706,6 +706,52 @@ export class PluginManager {
     };
   }
 
+  /**
+   * `GET /v1/admin/plugins/github/releases?repo=`: a repository's releases,
+   * newest first, so a person can pick one before installing. A plugin
+   * already linked to the repository marks the release it runs.
+   */
+  async githubReleases(input: string, refresh: boolean) {
+    const repo = parseRepo(input);
+    if (!repo) {
+      throw invalidInput(
+        "Enter a GitHub repository as owner/name or https://github.com/owner/name",
+      );
+    }
+    const slug = repoSlug(repo);
+    const linked =
+      this.registry.plugins().find((record) => {
+        const other = record.repository ? parseRepo(record.repository) : null;
+        return other && repoSlug(other).toLowerCase() === slug.toLowerCase();
+      }) ?? null;
+    const list = await this.github.releases(repo, { refresh });
+    const releases = list
+      .filter((release) => !release.draft)
+      .sort(compareReleases)
+      .map((release) =>
+        linked
+          ? this.#releaseView(release, linked, linked.provenance?.tag ?? null)
+          : {
+              tag: release.tag_name,
+              version: versionFromTag(release.tag_name),
+              name: release.name,
+              publishedAt: release.published_at,
+              prerelease: release.prerelease,
+              notes: notes(release.body),
+              url: release.html_url,
+              installed: false,
+              archive: selectArchive(release, repo.name).kind,
+            },
+      );
+    return {
+      repository: slug,
+      tag: repo.tag,
+      pluginId: linked?.manifest.id ?? null,
+      releases,
+      installAllowed: this.installAllowed,
+    };
+  }
+
   #releaseView(
     release: GitHubRelease,
     record: PluginRecord,

@@ -1,0 +1,41 @@
+{
+  "repository": "acme/gh-echo",
+  "tag": null,
+  "pluginId": null,
+  "releases": [
+    {
+      "tag": "v1.2.0",
+      "version": "1.2.0",
+      "name": "Echo 1.2.0",
+      "publishedAt": "2026-11-03T00:00:00Z",
+      "prerelease": false,
+      "notes": "## 1.2.0\n\n- changes",
+      "url": "https://github.com/acme/gh-echo/releases/tag/v1.2.0",
+      "installed": false,
+      "archive": "asset"
+    },
+    {
+      "tag": "v1.1.0",
+      "version": "1.1.0",
+      "name": "Echo 1.1.0",
+      "publishedAt": "2026-11-02T00:00:00Z",
+      "prerelease": false,
+      "notes": "## 1.1.0\n\n- changes",
+      "url": "https://github.com/acme/gh-echo/releases/tag/v1.1.0",
+      "installed": false,
+      "archive": "asset"
+    },
+    {
+      "tag": "v1.0.0",
+      "version": "1.0.0",
+      "name": "Echo 1.0.0",
+      "publishedAt": "2026-11-01T00:00:00Z",
+      "prerelease": false,
+      "notes": "## 1.0.0\n\n- changes",
+      "url": "https://github.com/acme/gh-echo/releases/tag/v1.0.0",
+      "installed": false,
+      "archive": "asset"
+    }
+  ],
+  "installAllowed": true
+}
