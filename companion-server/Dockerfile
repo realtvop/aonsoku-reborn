@@ -19,6 +19,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json tsconfig.json ./
 COPY src ./src
 COPY presets ./presets
+COPY plugins ./plugins
 COPY scripts ./scripts
 COPY docker/entrypoint.sh /usr/local/bin/companion-entrypoint
 RUN chmod 0755 /usr/local/bin/companion-entrypoint

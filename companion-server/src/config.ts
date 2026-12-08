@@ -25,9 +25,17 @@ export interface Config {
   port: number;
   dataDir: string;
   runsDir: string;
+  /** Plugins installed by the operator or from the app. */
   pluginsDir: string;
+  /** Plugins shipped with the server (`companion-server/plugins/`). */
+  bundledPluginsDir: string;
+  /** Per-plugin data (`AONSOKU_PLUGIN_DATA_DIR`), outside the plugin code. */
+  pluginDataDir: string;
+  /** Per-plugin settings and setting files, owned by the server. */
+  pluginSettingsDir: string;
+  /** Settings changed from the app; they override `config.toml`. */
+  settingsFile: string;
   workflowsDir: string;
-  cookiesDir: string;
   presetsDir: string;
   scriptsDir: string;
   musicDir: string | null;
@@ -51,16 +59,18 @@ export interface Config {
   } | null;
   discovery: { searchTimeoutMs: number; previewCacheSeconds: number };
   providers: {
-    /** `extraArgs` are added to every yt-dlp call (e.g. `--js-runtimes bun`). */
-    ytDlp: { enabled: boolean; binary: string; extraArgs: string[] };
+    /** Lets the app upload plugins (`ALLOW_PLUGIN_INSTALL`). */
+    allowPluginInstall: boolean;
     pluginCallTimeoutMs: number;
     pluginDownloadTimeoutMs: number;
   };
   tools: { python: string; ffmpeg: string; ffprobe: string };
   services: ServiceConfig[];
+  /** The environment the config was read from; plugins pick from it. */
+  env: NodeJS.ProcessEnv;
 }
 
-type Table = Record<string, unknown>;
+export type Table = Record<string, unknown>;
 
 /** `DATA_DIR`, or `~/.aonsoku-companion` outside Docker. */
 export function resolveDataDir(env: NodeJS.ProcessEnv = process.env): string {
@@ -73,12 +83,22 @@ const PACKAGE_ROOT = path.resolve(import.meta.dir, "..");
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const configuredDataDir = resolveDataDir(env);
-  for (const dir of ["", "runs", "plugins", "workflows", "cookies"]) {
+  for (const dir of [
+    "",
+    "runs",
+    "plugins",
+    "plugin-data",
+    "plugin-settings",
+    "workflows",
+  ]) {
     mkdirSync(path.join(configuredDataDir, dir), { recursive: true });
   }
   // Canonical paths, so `realpath` checks and relative paths agree.
   const dataDir = realpathSync(configuredDataDir);
-  const file = readToml(path.join(dataDir, "config.toml"));
+  const file = mergeTables(
+    readToml(path.join(dataDir, "config.toml")),
+    readOverlay(path.join(dataDir, SETTINGS_FILE)),
+  );
 
   const server = table(file.server);
   const auth = table(file.auth);
@@ -88,7 +108,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const navidrome = table(file.navidrome);
   const discovery = table(file.discovery);
   const providers = table(file.providers);
-  const ytDlp = table(providers["yt-dlp"]);
   const plugins = table(providers.plugins);
   const tools = table(file.tools);
 
@@ -115,8 +134,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dataDir,
     runsDir: path.join(dataDir, "runs"),
     pluginsDir: path.join(dataDir, "plugins"),
+    bundledPluginsDir: path.join(PACKAGE_ROOT, "plugins"),
+    pluginDataDir: path.join(dataDir, "plugin-data"),
+    pluginSettingsDir: path.join(dataDir, "plugin-settings"),
+    settingsFile: path.join(dataDir, SETTINGS_FILE),
     workflowsDir: path.join(dataDir, "workflows"),
-    cookiesDir: path.join(dataDir, "cookies"),
     presetsDir: path.join(PACKAGE_ROOT, "presets"),
     scriptsDir: path.join(PACKAGE_ROOT, "scripts"),
     musicDir,
@@ -168,15 +190,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       previewCacheSeconds: int(discovery.preview_cache_seconds, 600),
     },
     providers: {
-      ytDlp: {
-        enabled: bool(ytDlp.enabled, true),
-        binary: env.YTDLP_BIN?.trim() || str(ytDlp.binary) || "yt-dlp",
-        extraArgs: env.YTDLP_ARGS?.trim()
-          ? env.YTDLP_ARGS.trim().split(/\s+/)
-          : list(ytDlp.extra_args).filter(
-              (v): v is string => typeof v === "string",
-            ),
-      },
+      allowPluginInstall: bool(
+        env.ALLOW_PLUGIN_INSTALL,
+        bool(plugins.allow_install, true),
+      ),
       pluginCallTimeoutMs: int(plugins.call_timeout_ms, 20_000),
       pluginDownloadTimeoutMs: int(plugins.download_timeout_ms, 30 * 60_000),
     },
@@ -186,6 +203,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       ffprobe: env.FFPROBE_BIN?.trim() || str(tools.ffprobe) || "ffprobe",
     },
     services: list(file.services).map((entry) => parseService(table(entry))),
+    env,
   };
 }
 
@@ -227,9 +245,39 @@ function parseService(entry: Table): ServiceConfig {
   };
 }
 
-function readToml(file: string): Table {
+export const SETTINGS_FILE = "settings.json";
+
+export function readToml(file: string): Table {
   if (!existsSync(file)) return {};
   return table(Bun.TOML.parse(readFileSync(file, "utf8")));
+}
+
+/**
+ * `${DATA_DIR}/settings.json`: settings saved from the app, in the same
+ * shape as `config.toml`. A broken file is ignored rather than fatal.
+ */
+export function readOverlay(file: string): Table {
+  if (!existsSync(file)) return {};
+  try {
+    return table(JSON.parse(readFileSync(file, "utf8")));
+  } catch {
+    return {};
+  }
+}
+
+/** Deep-merges tables; `overlay` wins, arrays are replaced. */
+export function mergeTables(base: Table, overlay: Table): Table {
+  const out: Table = { ...base };
+  for (const [key, value] of Object.entries(overlay)) {
+    const current = out[key];
+    out[key] =
+      isTable(value) && isTable(current) ? mergeTables(current, value) : value;
+  }
+  return out;
+}
+
+function isTable(value: unknown): value is Table {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
 function normalizeOrigin(value: string): string {

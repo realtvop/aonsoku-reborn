@@ -1,6 +1,6 @@
 # Copy to ${DATA_DIR}/config.toml. Environment variables (PORT, MUSIC_DIR,
 # COMPANION_TOKEN, NAVIDROME_*, ALLOWED_IDENTITY_ORIGINS, ALLOW_SHELL_STEPS,
-# LIBRARY_READ_ONLY, YTDLP_BIN, YTDLP_ARGS, PYTHON_BIN, FFMPEG_BIN) win over it.
+# LIBRARY_READ_ONLY, ALLOW_PLUGIN_INSTALL, YTDLP_BIN, YTDLP_ARGS, PYTHON_BIN, FFMPEG_BIN) win over it.
 
 [server]
 port = 4545
@@ -31,13 +31,15 @@ username = "admin"
 password = "secret"
 scan_debounce_ms = 10000
 
-[providers.yt-dlp]
-enabled = true
-# extra_args = ["--js-runtimes", "bun"]
-
+# yt-dlp is a bundled plugin (plugins/yt-dlp); turn it off and set its
+# sign-in cookies from the app. Its command and extra arguments come only
+# from YTDLP_BIN / YTDLP_ARGS.
 [providers.plugins]
 call_timeout_ms = 20000
 download_timeout_ms = 1800000
+# Lets the app upload plugin archives (.tar.gz). A plugin runs code on this
+# server, so turn this off if the token is shared. ALLOW_PLUGIN_INSTALL wins.
+allow_install = true
 
 # A warm service shared by workflow runs (sibling container or subprocess).
 # [[services]]
