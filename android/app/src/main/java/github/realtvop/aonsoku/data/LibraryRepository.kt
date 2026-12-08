@@ -4,7 +4,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.Mutex
 import github.realtvop.aonsoku.plugins.data.FAVORITES_PLAYLIST_ID
 import github.realtvop.aonsoku.data.api.ApiException
-import github.realtvop.aonsoku.data.api.SubsonicApi
 import github.realtvop.aonsoku.data.model.Album
 import github.realtvop.aonsoku.data.model.AlbumInfo
 import github.realtvop.aonsoku.data.model.AlbumPage
@@ -14,6 +13,7 @@ import github.realtvop.aonsoku.data.model.Genre
 import github.realtvop.aonsoku.data.model.Playlist
 import github.realtvop.aonsoku.data.model.Radio
 import github.realtvop.aonsoku.data.model.SearchResult
+import github.realtvop.aonsoku.data.model.ServerInfo
 import github.realtvop.aonsoku.data.model.Song
 import github.realtvop.aonsoku.settings.PinnedHomeItem
 import github.realtvop.aonsoku.sdk.generated.AlbumListOptions
@@ -38,6 +38,9 @@ import github.realtvop.aonsoku.sdk.generated.PlaylistQuery
 import github.realtvop.aonsoku.sdk.generated.PlaylistSongsQuery
 import github.realtvop.aonsoku.sdk.generated.PlaylistUpdate
 import github.realtvop.aonsoku.sdk.generated.SearchOptions
+import github.realtvop.aonsoku.sdk.generated.SubsonicGetAlbumInfoPayload
+import github.realtvop.aonsoku.sdk.generated.SubsonicGetArtistInfoPayload
+import github.realtvop.aonsoku.sdk.generated.SubsonicGetTopSongsPayload
 import github.realtvop.aonsoku.sdk.generated.SongQuery
 import github.realtvop.aonsoku.sdk.generated.SongQuerySort
 import github.realtvop.aonsoku.sdk.generated.StarTarget
@@ -166,7 +169,6 @@ sealed interface PinnedEntry {
 
 /** Library reads, refreshes and mutations for the admitted core account. */
 class LibraryRepository(
-    private val api: SubsonicApi,
     private val core: suspend () -> CoreRpcClient,
     private val hasSynced: () -> Boolean,
     private val network: NetworkMonitor,
@@ -589,7 +591,11 @@ class LibraryRepository(
     }
 
     suspend fun albumInfo(id: String): AlbumInfo? =
-        if (online) remote { api.getAlbumInfo(id) } else null
+        if (online) remote {
+            core().subsonic.getAlbumInfo(SubsonicGetAlbumInfoPayload(id)).let {
+                AlbumInfo(notes = it.notes, musicBrainzId = it.musicBrainzId, lastFmUrl = it.lastFmUrl)
+            }
+        } else null
 
     fun artist(id: String): Flow<Loadable<Artist>> = cachedThenFresh(
         cached = {
@@ -609,10 +615,28 @@ class LibraryRepository(
     )
 
     suspend fun artistInfo(id: String): ArtistInfo? =
-        if (online) remote { api.getArtistInfo(id) } else null
+        if (online) remote {
+            core().subsonic.getArtistInfo(SubsonicGetArtistInfoPayload(id)).let { info ->
+                ArtistInfo(
+                    biography = info.biography, musicBrainzId = info.musicBrainzId, lastFmUrl = info.lastFmUrl,
+                    smallImageUrl = info.smallImageUrl, mediumImageUrl = info.mediumImageUrl,
+                    largeImageUrl = info.largeImageUrl, similarArtist = info.similarArtists.map { it.toModel() },
+                )
+            }
+        } else null
 
     suspend fun topSongs(artistName: String): List<Song> =
-        if (online) remote { api.getTopSongs(artistName) }.orEmpty() else emptyList()
+        if (online) remote {
+            core().subsonic.getTopSongs(SubsonicGetTopSongsPayload(artistName)).map { it.toModel() }
+        }.orEmpty() else emptyList()
+
+    /** The server's type and version, as the about dialog shows them. */
+    suspend fun serverInfo(): ServerInfo = core().subsonic.ping().let {
+        ServerInfo(
+            status = "ok", version = it.protocolVersion, type = it.serverType,
+            serverVersion = it.serverVersion.orEmpty(), openSubsonic = it.openSubsonic,
+        )
+    }
 
     fun playlist(id: String): Flow<Loadable<Playlist>> {
         if (id == FAVORITES_PLAYLIST_ID) {

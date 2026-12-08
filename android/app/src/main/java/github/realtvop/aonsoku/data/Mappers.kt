@@ -1,7 +1,7 @@
 package github.realtvop.aonsoku.data
 
 import android.net.Uri
-import github.realtvop.aonsoku.data.api.SubsonicApi
+import github.realtvop.aonsoku.data.api.SubsonicJson
 import github.realtvop.aonsoku.data.model.Album
 import github.realtvop.aonsoku.data.model.Artist
 import github.realtvop.aonsoku.data.model.Genre
@@ -18,7 +18,7 @@ import github.realtvop.aonsoku.plugins.data.db.entity.PlaylistEntity
 import github.realtvop.aonsoku.plugins.data.db.entity.SongEntity
 import kotlinx.serialization.builtins.ListSerializer
 
-private val json get() = SubsonicApi.json
+private val json get() = SubsonicJson.json
 
 private val ISO_TIMESTAMP = Regex(
     """^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|[+-]\d{2}:?\d{2})?$""",

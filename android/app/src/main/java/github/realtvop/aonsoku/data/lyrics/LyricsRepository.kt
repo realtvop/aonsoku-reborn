@@ -271,6 +271,8 @@ class LyricsRepository(
     )
 
     companion object {
+        /** The public LRCLIB lookup the core queries through its host. */
+        const val LRCLIB_URL = "https://lrclib.net/api/get"
         const val MAX_CHOICES = 50
         const val OFFSET_MIN = -2.0
         const val OFFSET_MAX = 2.0

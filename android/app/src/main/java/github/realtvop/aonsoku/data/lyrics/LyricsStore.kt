@@ -1,6 +1,6 @@
 package github.realtvop.aonsoku.data.lyrics
 
-import github.realtvop.aonsoku.data.api.SubsonicApi
+import github.realtvop.aonsoku.data.api.SubsonicJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -54,7 +54,7 @@ class LyricsStore(private val choices: File, private val cache: File) {
 
     private suspend fun readCache(file: File): LyricsText? = withContext(Dispatchers.IO) {
         runCatching {
-            SubsonicApi.json.decodeFromString(LyricsText.serializer(), file.readText())
+            SubsonicJson.json.decodeFromString(LyricsText.serializer(), file.readText())
         }.getOrNull()?.takeIf { it.value.isNotBlank() }
     }
 
@@ -62,7 +62,7 @@ class LyricsStore(private val choices: File, private val cache: File) {
         withContext(Dispatchers.IO) {
             runCatching {
                 file.parentFile?.mkdirs()
-                file.writeText(SubsonicApi.json.encodeToString(LyricsText.serializer(), text))
+                file.writeText(SubsonicJson.json.encodeToString(LyricsText.serializer(), text))
             }
         }
     }

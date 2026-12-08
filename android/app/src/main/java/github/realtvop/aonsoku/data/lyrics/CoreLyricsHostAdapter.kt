@@ -1,6 +1,6 @@
 package github.realtvop.aonsoku.data.lyrics
 
-import github.realtvop.aonsoku.data.api.SubsonicApi
+import github.realtvop.aonsoku.data.api.SubsonicJson
 import github.realtvop.aonsoku.plugins.data.LibraryService
 import github.realtvop.aonsoku.sdk.generated.HostLyricsClearSongDataPayload
 import github.realtvop.aonsoku.sdk.generated.HostLyricsGetCachedTextPayload
@@ -44,7 +44,7 @@ class CoreLyricsHostAdapter(
 
     override suspend fun getStructured(payload: HostLyricsGetStructuredPayload): List<HostLyricsGetStructuredSuccessItem> = withOwner {
         library.getLyrics(payload.songId)?.let { row ->
-            SubsonicApi.decodeList<StructuredLyrics>(row.content).map { track ->
+            SubsonicJson.decodeList<StructuredLyrics>(row.content).map { track ->
                 HostLyricsGetStructuredSuccessItem(track.lang, track.line.map { line ->
                     val start = line.start?.let { start ->
                         if (track.offset == 0L) start.coerceIn(-MAX_MILLISECONDS, MAX_MILLISECONDS)
@@ -57,7 +57,7 @@ class CoreLyricsHostAdapter(
     }
 
     override suspend fun saveStructured(payload: HostLyricsSaveStructuredPayload) = withOwner {
-        val content = SubsonicApi.encodeList(payload.tracks)
+        val content = SubsonicJson.encodeList(payload.tracks)
         library.storeLyrics(payload.songId, content, payload.tracks.firstOrNull()?.synced == true)
     }
 

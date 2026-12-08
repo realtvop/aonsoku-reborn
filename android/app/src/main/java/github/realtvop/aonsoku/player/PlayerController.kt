@@ -9,7 +9,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.util.LruCache
 import github.realtvop.aonsoku.data.LibraryRepository
-import github.realtvop.aonsoku.data.api.SubsonicApi
+import github.realtvop.aonsoku.data.api.SubsonicJson
 import github.realtvop.aonsoku.data.coordination.PlaybackSnapshot
 import github.realtvop.aonsoku.data.coordination.RemoteCommand
 import github.realtvop.aonsoku.data.formatIsoTimestamp
@@ -953,7 +953,7 @@ class PlayerController(
     suspend fun playHistory(): List<Song> {
         val limit = settings.current.playHistoryMaxSize
         return preferences.getPlayHistory(limit).mapNotNull { raw ->
-            runCatching { SubsonicApi.json.decodeFromString(Song.serializer(), raw) }.getOrNull()
+            runCatching { SubsonicJson.json.decodeFromString(Song.serializer(), raw) }.getOrNull()
         }
     }
 
@@ -1019,7 +1019,7 @@ class PlayerController(
             previous?.join()
             runCatching {
                 preferences.addToPlayHistory(
-                    SubsonicApi.json.encodeToString(Song.serializer(), song),
+                    SubsonicJson.json.encodeToString(Song.serializer(), song),
                     maxSize,
                 )
             }

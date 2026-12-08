@@ -10,7 +10,6 @@ import github.realtvop.aonsoku.data.LibraryRepository
 import github.realtvop.aonsoku.data.LibrarySyncCoordinator
 import github.realtvop.aonsoku.data.NetworkMonitor
 import github.realtvop.aonsoku.data.api.ApiException
-import github.realtvop.aonsoku.data.api.SubsonicApi
 import github.realtvop.aonsoku.data.runSuspendCatching
 import github.realtvop.aonsoku.data.coordination.CoordinationManager
 import github.realtvop.aonsoku.data.coordination.DeviceSnapshot
@@ -18,7 +17,6 @@ import github.realtvop.aonsoku.data.coordination.COORDINATION_CAPABILITIES
 import github.realtvop.aonsoku.data.image.ArtworkStore
 import github.realtvop.aonsoku.data.lyrics.CoreLyricsHostAdapter
 import github.realtvop.aonsoku.data.lyrics.LyricsRepository
-import github.realtvop.aonsoku.data.lyrics.LyricsSources
 import github.realtvop.aonsoku.data.lyrics.LyricsStore
 import github.realtvop.aonsoku.data.offline.OfflineManager
 import github.realtvop.aonsoku.i18n.I18n
@@ -59,7 +57,7 @@ import java.util.concurrent.TimeUnit
 class AppGraph(
     val application: Application,
     /** Where LRCLIB is asked for lyrics; tests point it at a server of their own. */
-    lrcLibUrl: String = LyricsSources.LRCLIB_URL,
+    lrcLibUrl: String = LyricsRepository.LRCLIB_URL,
     private val corePlatform: CoreHostPlatform? = null,
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -120,15 +118,9 @@ class AppGraph(
     val network = NetworkMonitor(application, scope) {
         session.credentials != null && session.isServerReachable()
     }
-    val api = SubsonicApi(
-        credentials = { session.credentials },
-        client = httpClient,
-        onUnreachable = network::markServerUnreachable,
-        core = { accountClient().subsonic },
-    )
     val artwork = ArtworkStore(services.library, network, scope)
     val library = LibraryRepository(
-        api = api, core = ::accountClient, network = network,
+        core = ::accountClient, network = network,
         hasSynced = { settings.current.cache.lastSyncedAt != null },
         favoritePlaylistTitle = { strings().t("favorites.playlistTitle") },
     )

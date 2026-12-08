@@ -193,13 +193,5 @@ data class ServerInfo(
     val openSubsonic: Boolean = false,
 )
 
-@Serializable
-data class ScanStatus(
-    val scanning: Boolean = false,
-    val count: Long = 0,
-    val folderCount: Long? = null,
-    val lastScan: String? = null,
-)
-
 /** A page of albums plus the server-reported total (`x-total-count`, 0 if absent). */
 data class AlbumPage(val albums: List<Album>, val total: Int)

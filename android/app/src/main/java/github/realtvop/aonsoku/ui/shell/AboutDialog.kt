@@ -44,7 +44,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
     LaunchedEffect(online) {
         if (!online) return@LaunchedEffect
         loading = true
-        runSuspendCatching { graph.api.ping() }.onSuccess { server = it }
+        runSuspendCatching { graph.library.serverInfo() }.onSuccess { server = it }
         loading = false
     }
     AlertDialog(
