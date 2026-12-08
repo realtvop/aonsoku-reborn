@@ -453,7 +453,7 @@ function ArtifactRow({
         size="icon"
         variant="ghost"
         className="size-9 shrink-0 rounded-full"
-        aria-label={t("companion.discovery.preview")}
+        aria-label={t("companion.discover.preview")}
         onClick={() =>
           toggle({
             key,

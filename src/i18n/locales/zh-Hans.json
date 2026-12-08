@@ -1246,7 +1246,7 @@
   "companion": {
     "title": "Companion",
     "tabs": {
-      "discovery": "发现",
+      "discover": "发现",
       "runs": "任务",
       "files": "文件"
     },
@@ -1297,7 +1297,7 @@
       "ready": "就绪",
       "failed": "失败"
     },
-    "discovery": {
+    "discover": {
       "placeholder": "搜索或粘贴链接",
       "search": "搜索",
       "allProviders": "全部来源",
