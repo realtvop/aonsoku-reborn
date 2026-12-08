@@ -146,8 +146,8 @@ Identity comparison preserves the URL scheme and username case.
 | Service | Responsibility |
 | --- | --- |
 | `AudioService` | Native radio playback (long-lived AVQueuePlayer, recovery, sleep timer, remote commands), host of the core's AVPlayer executor (volume, ReplayGain, Now Playing and lock-screen artwork for core songs), downloads and the audio cache, CarPlay entry points, and the legacy-queue import source. Song queue, persistence and scrobbling belong to the core. |
-| `LibraryService` | GRDB library database, metadata sync and scheduling, typed library queries, lyrics cache, cover/avatar disk cache. |
-| `AuthenticationService` | Keychain credentials, login with token/password and primary/fallback probing, server info, authenticated Subsonic requests and URL building. |
+| `LibraryService` | Host side of the library: one-time import of a legacy GRDB library, lyrics host storage, cover/avatar disk cache, cache metadata, erase. Reads and sync run in the core. |
+| `AuthenticationService` | Keychain credentials, login with token/password and primary/fallback probing, and signed stream/cover URL building. Subsonic requests go through the core. |
 | `PreferencesService` | Key/value preferences in the library database, play history, change notifications. |
 | `AppLifecycleService` | App/scene lifecycle fan-out to audio and background URL sessions. |
 

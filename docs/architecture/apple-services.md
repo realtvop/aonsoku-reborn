@@ -172,10 +172,18 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   do not locate services through a bridge or open the database directly.
 ## Library, AppModel, lifecycle
 
-- `LibraryService` is the public iOS library boundary for native UI. It owns
-  GRDB repository access, metadata sync/scheduling, typed library queries, and
-  cover/avatar caching through `AppServices.library`; native UI must not open
-  `DatabaseManager` or construct repository types directly.
+- The unified core is mandatory on Apple: `AppServices` always builds the
+  `CoreRuntimeBridge` and stores read it through `coreLibrary`/`coreSubsonic`
+  accessors; there is no native Subsonic client (`SubsonicAPI`,
+  `SubsonicHTTPClient` and the Swift lyrics parser are gone) and no
+  `core == nil` fallback. Library reads, favorites, playlists, radios, server
+  info, user, scans and lyrics go through the core's Library, Subsonic, Session
+  and Lyrics RPCs; core failures map to `SubsonicAPIError`. `LibraryService`
+  keeps only host duties: the one-time import of an existing GRDB library
+  (`initialize()`, `HostSqlAdapter.stageLegacyLibrary`), the lyrics host
+  storage, the cover/avatar disk cache, cache metadata and account erase. The
+  GRDB read repositories and record-to-model mapping were removed; native UI
+  must not open `DatabaseManager` or construct repository types directly.
   User avatars load through `ArtworkProvider`: decoded memory first, then a
   sufficiently sized, decodable file in the shared image cache, then an
   authenticated avatar download. Existing files with unknown sizes are reusable.
@@ -336,8 +344,7 @@ suggestions, including the idle Now Playing controls.
 
 CarPlaySceneDelegate registers the system CarPlay scene. AonsokuKit/CarPlay
 uses the admitted account's Library and Offline queries for browsing and
-selection, with legacy GRDB reads for existing native downloads and unmigrated
-library data. AudioService and PlayerStore route selections to the shared
+selection, all through the core; before the first sync the lists are empty. AudioService and PlayerStore route selections to the shared
 playback queue. Queue rows carry occurrence indices and revisions. Selections
 have a 15-second deadline, and cancellation releases row completion
 immediately. Remote projection disables transport. Default signing uses
