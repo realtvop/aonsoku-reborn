@@ -50,7 +50,8 @@ enum WidgetMetrics {
         static let titleWeight: Font.Weight = .semibold
         static let subtitleSize: CGFloat = 14
         static let titleToSubtitle: CGFloat = 1
-        static let subtitleToButton: CGFloat = 6
+        /// Small enough that the slim button mirrors the state label above.
+        static let subtitleToButton: CGFloat = 4
         /// Keeps the text clear of the logo's column.
         static let textTrailingInset: CGFloat = 4
     }
@@ -88,7 +89,7 @@ enum WidgetMetrics {
             iconSize: 10, iconWeight: .bold,
             textSize: 13, textWeight: .medium,
             iconToText: 5,
-            horizontalPadding: 12, verticalPadding: 6
+            horizontalPadding: 12, verticalPadding: 3
         )
     }
 
