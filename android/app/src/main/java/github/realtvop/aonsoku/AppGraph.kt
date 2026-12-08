@@ -25,7 +25,7 @@ import github.realtvop.aonsoku.i18n.I18n
 import github.realtvop.aonsoku.i18n.Translations
 import github.realtvop.aonsoku.player.PlayerController
 import github.realtvop.aonsoku.plugins.AppServices
-import github.realtvop.aonsoku.plugins.coordination.CoordinationRuntime
+import github.realtvop.aonsoku.plugins.coordination.LegacyCoordinationRegistration
 import github.realtvop.aonsoku.sdk.generated.CoreRpcClient
 import github.realtvop.aonsoku.sdk.generated.AccountScope
 import github.realtvop.aonsoku.sdk.generated.CoordinationConnectInput
@@ -304,7 +304,7 @@ class AppGraph(
         val prefs = application.getSharedPreferences("coordination_account_owner", 0)
         val owner = "${account.primaryServerUrl.trimEnd('/')}\u001f${account.username}"
         if (prefs.getString("owner", null) != owner) return null
-        val legacy = CoordinationRuntime.getInstance(application)
+        val legacy = LegacyCoordinationRegistration(application)
         val config = legacy.loadConfig() ?: return null
         val tokens = legacy.loadTokens() ?: return null
         val server = CoordinationManager.canonicalAddress(config.first) ?: return null
@@ -332,9 +332,8 @@ class AppGraph(
 
     private fun clearLegacyCoordination() {
         val prefs = application.getSharedPreferences("coordination_account_owner", 0)
-        val legacy = CoordinationRuntime.getInstance(application)
-        legacy.clearTokens()
-        legacy.clearConfig()
+        val legacy = LegacyCoordinationRegistration(application)
+        legacy.clear()
         check(prefs.edit().remove("owner").commit())
     }
 

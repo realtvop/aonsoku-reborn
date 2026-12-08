@@ -1,8 +1,12 @@
 package github.realtvop.aonsoku.plugins.audio
 
-import org.json.JSONArray
 import org.json.JSONObject
 
+/**
+ * The queue the pre-core Android engine saved under the `queue_state`
+ * preference. It is only read once, to import it into the core on the first
+ * restore; nothing writes it any more.
+ */
 data class PlaybackPersistState(
     var contextSongs: List<QueueSong>,
     var currentIndex: Int,
@@ -20,25 +24,6 @@ data class PlaybackPersistState(
     var currentTime: Double
 ) {
     companion object {
-        fun from(engine: NativeQueueEngine, currentTime: Double): PlaybackPersistState {
-            return PlaybackPersistState(
-                contextSongs = engine.contextSongs,
-                currentIndex = engine.currentIndex,
-                userQueue = engine.userQueue,
-                originalContextSongs = engine.originalContextSongs,
-                originalUserSongs = engine.originalUserSongs,
-                isShuffleActive = engine.isShuffleActive,
-                shuffleHistory = engine.shuffleHistory,
-                shuffleStartHistory = engine.shuffleStartHistory,
-                loopState = engine.loopState.value,
-                isInUserQueue = engine.isInUserQueue,
-                playedUserQueueHistory = engine.playedUserQueueHistory,
-                sourceId = engine.sourceId,
-                sourceName = engine.sourceName,
-                currentTime = currentTime
-            )
-        }
-
         fun fromJson(json: JSONObject): PlaybackPersistState {
             val contextSongsArray = json.optJSONArray("contextSongs")
             val contextSongs = mutableListOf<QueueSong>()
@@ -118,48 +103,14 @@ data class PlaybackPersistState(
             )
         }
     }
+}
 
-    fun toJson(): JSONObject {
-        val json = JSONObject()
-        val contextArray = JSONArray()
-        contextSongs.forEach { contextArray.put(it.toDict()) }
-        json.put("contextSongs", contextArray)
+/** Leftovers of the pre-core engine that sign-out still erases. */
+object LegacyPlaybackFiles {
+    private const val SCROBBLE_FILE_NAME = "aonsoku_scrobble_buffer.json"
 
-        json.put("currentIndex", currentIndex)
-
-        val userArray = JSONArray()
-        userQueue.forEach { userArray.put(it.toDict()) }
-        json.put("userQueue", userArray)
-
-        val origContextArray = JSONArray()
-        originalContextSongs.forEach { origContextArray.put(it.toDict()) }
-        json.put("originalContextSongs", origContextArray)
-
-        val origUserArray = JSONArray()
-        originalUserSongs.forEach { origUserArray.put(it.toDict()) }
-        json.put("originalUserSongs", origUserArray)
-
-        json.put("isShuffleActive", isShuffleActive)
-
-        val shuffleHistArray = JSONArray()
-        shuffleHistory.forEach { shuffleHistArray.put(it) }
-        json.put("shuffleHistory", shuffleHistArray)
-
-        val shuffleStartHistArray = JSONArray()
-        shuffleStartHistory.forEach { shuffleStartHistArray.put(it) }
-        json.put("shuffleStartHistory", shuffleStartHistArray)
-
-        json.put("loopState", loopState)
-        json.put("isInUserQueue", isInUserQueue)
-
-        val playedUserArray = JSONArray()
-        playedUserQueueHistory.forEach { playedUserArray.put(it.toDict()) }
-        json.put("playedUserQueueHistory", playedUserArray)
-
-        sourceId?.let { json.put("sourceId", it.toDict()) }
-        sourceName?.let { json.put("sourceName", it) }
-        json.put("currentTime", currentTime)
-
-        return json
+    /** Deletes scrobbles the old engine had not submitted yet. */
+    fun deletePendingScrobbles(context: android.content.Context) {
+        java.io.File(context.filesDir, SCROBBLE_FILE_NAME).delete()
     }
 }

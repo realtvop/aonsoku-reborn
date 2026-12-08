@@ -5,7 +5,6 @@ import android.content.res.AssetManager
 import github.realtvop.aonsoku.plugins.audio.AudioCacheService
 import github.realtvop.aonsoku.plugins.audio.AudioService
 import github.realtvop.aonsoku.plugins.bridge.AuthenticationService
-import github.realtvop.aonsoku.plugins.coordination.CoordinationService
 import github.realtvop.aonsoku.plugins.core.CoreAudioPlayerBackend
 import github.realtvop.aonsoku.plugins.core.CoreRuntimeBridge
 import github.realtvop.aonsoku.plugins.core.CoreHostPlatform
@@ -43,7 +42,6 @@ class AppServices internal constructor(
     )
 
     private val audio = AtomicReference<AudioService?>(null)
-    private val coordination = AtomicReference<CoordinationService?>(null)
     private val coreBridgeLock = Mutex()
     @Volatile private var bridge: CoreRuntimeBridge? = null
 
@@ -100,22 +98,12 @@ class AppServices internal constructor(
 
     fun audioService(): AudioService? = audio.get()
 
-    fun coordinationService(): CoordinationService? = coordination.get()
-
     fun registerAudioService(service: AudioService) {
         audio.set(service)
     }
 
     fun unregisterAudioService(service: AudioService) {
         audio.compareAndSet(service, null)
-    }
-
-    fun registerCoordinationService(service: CoordinationService) {
-        coordination.set(service)
-    }
-
-    fun unregisterCoordinationService(service: CoordinationService) {
-        coordination.compareAndSet(service, null)
     }
 
     companion object {

@@ -333,11 +333,10 @@ class DebugActivity : AppCompatActivity() {
         val (modeCard, modeContent) = createCard("PLAYBACK MODE")
         val kind = when {
             core != null -> "Core"
-            service?.isQueueEngineActive == true -> "Queue Engine"
             else -> "Single Track"
         }
-        val repeatMode = coreQueue?.repeatMode ?: service?.queueEngine?.loopState?.value ?: "off"
-        val shuffle = if (coreQueue?.isShuffleActive ?: (service?.queueEngine?.isShuffleActive == true)) "On" else "Off"
+        val repeatMode = coreQueue?.repeatMode ?: "off"
+        val shuffle = if (coreQueue?.isShuffleActive == true) "On" else "Off"
         
         modeContent.addView(kvRow("Type", kind))
         modeContent.addView(kvRow("Repeat", repeatMode.replaceFirstChar { it.uppercase() }))
@@ -345,9 +344,9 @@ class DebugActivity : AppCompatActivity() {
         playbackContainer.addView(modeCard)
 
         // Queue
-        val contextSongs = coreQueue?.contextSongs ?: service?.queueEngine?.contextSongs ?: emptyList()
-        val currentIndex = coreQueue?.currentIndex ?: service?.queueEngine?.currentIndex ?: 0
-        val isInUserQueue = coreQueue?.isInUserQueue ?: service?.queueEngine?.isInUserQueue ?: false
+        val contextSongs = coreQueue?.contextSongs ?: emptyList()
+        val currentIndex = coreQueue?.currentIndex ?: 0
+        val isInUserQueue = coreQueue?.isInUserQueue ?: false
 
         val (queueCard, queueContent) = createCard("QUEUE (${contextSongs.size})")
         if (contextSongs.isEmpty()) {
@@ -360,7 +359,7 @@ class DebugActivity : AppCompatActivity() {
         }
         playbackContainer.addView(queueCard)
         
-        val userQueue = coreQueue?.userQueue ?: service?.queueEngine?.userQueue ?: emptyList()
+        val userQueue = coreQueue?.userQueue ?: emptyList()
         if (userQueue.isNotEmpty()) {
             val (uQueueCard, uQueueContent) = createCard("USER QUEUE (${userQueue.size})")
             userQueue.forEachIndexed { i, song ->
@@ -388,12 +387,7 @@ class DebugActivity : AppCompatActivity() {
             insetBottom = 0
             setOnClickListener {
                 val service = playbackService
-                if (service?.dispatchDebugCoreCommand(HostSystemMediaCommand.Previous) == true) return@setOnClickListener
-                if (service != null && service.isQueueEngineActive) {
-                    val player = service.getPlayer()
-                    val currentTime = if (player != null) player.currentPosition / 1000.0 else 0.0
-                    service.queueEngine.skipToPrevious(currentTime)
-                }
+                service?.dispatchDebugCoreCommand(HostSystemMediaCommand.Previous)
             }
         }
         row.addView(prevBtn)
@@ -427,10 +421,7 @@ class DebugActivity : AppCompatActivity() {
             insetBottom = 0
             setOnClickListener {
                 val service = playbackService
-                if (service?.dispatchDebugCoreCommand(HostSystemMediaCommand.Next) == true) return@setOnClickListener
-                if (service != null && service.isQueueEngineActive) {
-                    service.queueEngine.skipToNext()
-                }
+                service?.dispatchDebugCoreCommand(HostSystemMediaCommand.Next)
             }
         }
         row.addView(nextBtn)

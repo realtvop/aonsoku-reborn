@@ -236,7 +236,7 @@ class PlayerController(
         coreQueue = AudioQueueSnapshot()
         coreState = null
         preferences.setQueueState("")
-        github.realtvop.aonsoku.plugins.audio.ScrobbleFileStore(context).save(emptyList())
+        github.realtvop.aonsoku.plugins.audio.LegacyPlaybackFiles.deletePendingScrobbles(context)
         knownSongs.evictAll()
         historyWrite?.join()
         if (bindRequested) {
@@ -414,7 +414,7 @@ class PlayerController(
     /**
      * The queue can be replaced from outside this controller (handoff, remote
      * commands, restore). When that happens the remembered source no longer
-     * describes it, so fall back to what the engine reports.
+     * describes it, so fall back to what the core reports.
      */
     private fun reconcileSourceSongs(queue: AudioQueueSnapshot) {
         if (queue.contextSongs.isEmpty()) {
@@ -460,11 +460,9 @@ class PlayerController(
 
     /**
      * Commands from the notification, lock screen, or headset that the
-     * service cannot complete on its own. While another device is projected
-     * the service forwards them there instead.
+     * service cannot complete on its own.
      */
     private fun onSystemCommand(command: String) {
-        if (service?.isRemotePlaybackProjectionActive == true) return
         when (command) {
             "like" -> toggleCurrentLike()
             "shuffle" -> toggleShuffle()

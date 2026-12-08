@@ -67,22 +67,3 @@ data class QueueSourceId(
         return dict
     }
 }
-
-enum class LoopState(val value: String) {
-    OFF("off"),
-    ONE("one"),
-    ALL("all");
-
-    companion object {
-        fun fromValue(value: String): LoopState {
-            return entries.firstOrNull { it.value == value } ?: OFF
-        }
-    }
-}
-
-enum class QueueAdvanceReason(val value: String) {
-    NEXT("next"),
-    PREVIOUS("previous"),
-    ENDED("ended"),
-    SKIP("skip")
-}

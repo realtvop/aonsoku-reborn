@@ -1,41 +1,29 @@
 package github.realtvop.aonsoku.player
 
-import github.realtvop.aonsoku.plugins.audio.NativeShuffleEngine
+import kotlin.random.Random
 import github.realtvop.aonsoku.plugins.audio.QueueSong
 
 /**
- * Pure queue arithmetic shared by the player controller. It reproduces the
- * queue model of the web player: the context queue always starts at the song
- * that is playing, followed by what comes next.
+ * Pure arithmetic the player controller needs before it talks to the core.
+ * The queue itself, its shuffle order and its history belong to the core
+ * queue RPCs; this only picks where a shuffled start begins and decides
+ * whether starting something new must ask first.
  */
 object QueuePlanner {
-    private val shuffler = NativeShuffleEngine()
-
-    /**
-     * Playback order for starting [songs] at [index]. With repeat-all the
-     * earlier songs are rotated to the end; otherwise they are dropped. With
-     * [shuffle] the upcoming songs are shuffled and the start song stays first.
-     */
-    fun build(
-        songs: List<QueueSong>,
-        index: Int,
-        repeatAll: Boolean,
-        shuffle: Boolean,
-    ): List<QueueSong> {
-        if (songs.isEmpty()) return emptyList()
-        val start = index.coerceIn(0, songs.lastIndex)
-        val ordered = if (repeatAll) songs.drop(start) + songs.take(start) else songs.drop(start)
-        if (!shuffle || ordered.size <= 1) return ordered
-        return listOf(ordered.first()) +
-            shuffler.shuffleWithGapAvoidance(ordered.drop(1), emptyList())
+    /** Random start for a shuffled list that avoids recently used starts. */
+    fun pickStartIndex(songs: List<QueueSong>, startHistory: List<String>): Int {
+        val count = songs.size
+        if (count <= 0) return 0
+        val recent = startHistory.toSet()
+        repeat(minOf(count, startHistory.size + 10)) {
+            val index = Random.nextInt(count)
+            if (songs[index].id !in recent) return index
+        }
+        return songs.indexOfFirst { it.id !in recent }.takeIf { it >= 0 } ?: Random.nextInt(count)
     }
 
-    /** Random start for a shuffled list that avoids recently used starts. */
-    fun pickStartIndex(songs: List<QueueSong>, startHistory: List<String>): Int =
-        shuffler.pickRandomStartIndex(songs.size, startHistory) { songs[it].id }
-
     fun pushStartHistory(history: List<String>, id: String, queueSize: Int): List<String> =
-        shuffler.pushToHistory(history, id, maxOf(10, minOf(queueSize / 4, 50)))
+        (history.filter { it != id } + id).takeLast(maxOf(10, minOf(queueSize / 4, 50)))
 
     /**
      * Starting something new asks first when it would discard songs the user
@@ -53,7 +41,7 @@ object QueuePlanner {
     /** Songs to enqueue when the user picks "play after this song" instead. */
     fun replacementPlayNext(songs: List<QueueSong>, index: Int, shuffle: Boolean): List<QueueSong> {
         if (songs.isEmpty()) return emptyList()
-        if (shuffle) return shuffler.shuffleWithGapAvoidance(songs, emptyList())
+        if (shuffle) return songs.shuffled()
         return songs.drop(index.coerceIn(0, songs.lastIndex))
     }
 

@@ -26,53 +26,6 @@ class QueuePlannerTest {
     private fun List<QueueSong>.ids() = map { it.id }
 
     @Test
-    fun `queue starts at the selected song and drops earlier ones`() {
-        val queue = QueuePlanner.build(songs("a", "b", "c", "d"), 2, repeatAll = false, shuffle = false)
-
-        assertEquals(listOf("c", "d"), queue.ids())
-    }
-
-    @Test
-    fun `repeat all rotates earlier songs to the end`() {
-        val queue = QueuePlanner.build(songs("a", "b", "c", "d"), 2, repeatAll = true, shuffle = false)
-
-        assertEquals(listOf("c", "d", "a", "b"), queue.ids())
-    }
-
-    @Test
-    fun `out of range start index is clamped`() {
-        assertEquals(
-            listOf("c"),
-            QueuePlanner.build(songs("a", "b", "c"), 9, repeatAll = false, shuffle = false).ids(),
-        )
-        assertEquals(
-            listOf("a", "b", "c"),
-            QueuePlanner.build(songs("a", "b", "c"), -3, repeatAll = false, shuffle = false).ids(),
-        )
-        assertTrue(QueuePlanner.build(emptyList(), 0, repeatAll = true, shuffle = true).isEmpty())
-    }
-
-    @Test
-    fun `shuffle keeps the start song first and every other song once`() {
-        val source = songs("a", "b", "c", "d", "e", "f", "g", "h")
-
-        repeat(20) {
-            val queue = QueuePlanner.build(source, 3, repeatAll = true, shuffle = true)
-
-            assertEquals("d", queue.first().id)
-            assertEquals(source.ids().sorted(), queue.ids().sorted())
-        }
-    }
-
-    @Test
-    fun `shuffle without repeat only covers the songs from the start`() {
-        val queue = QueuePlanner.build(songs("a", "b", "c", "d"), 2, repeatAll = false, shuffle = true)
-
-        assertEquals("c", queue.first().id)
-        assertEquals(listOf("c", "d"), queue.ids().sorted())
-    }
-
-    @Test
     fun `replacement asks only while playing with manually queued songs left`() {
         assertTrue(QueuePlanner.shouldConfirmReplacement(true, userQueueSize = 2, isInUserQueue = false))
         assertTrue(QueuePlanner.shouldConfirmReplacement(true, userQueueSize = 2, isInUserQueue = true))
