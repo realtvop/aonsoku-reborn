@@ -13,7 +13,7 @@ export interface CompanionProvider {
   supportsDownload: boolean;
   requiresServices: string[];
   status: CompanionProviderStatus;
-  kind?: "builtin" | "plugin";
+  kind?: "builtin" | "bundled" | "plugin";
   message?: string | null;
   recommendedWorkflowId?: string | null;
 }
@@ -219,4 +219,106 @@ export interface LibraryFileMetadata {
   hasCover: boolean;
   coverUrl: string | null;
   streamUrl: string;
+}
+
+/* Admin API (`/v1/admin/*`). */
+
+export type CompanionSettingType =
+  | "boolean"
+  | "number"
+  | "string"
+  | "secret"
+  | "path";
+
+export type CompanionSettingValue = boolean | number | string | null;
+
+export interface CompanionSettingState {
+  key: string;
+  type: CompanionSettingType;
+  group:
+    | "modules"
+    | "library"
+    | "workflows"
+    | "navidrome"
+    | "discovery"
+    | "plugins";
+  /** Secrets are never returned; `isSet` says whether one is stored. */
+  value: CompanionSettingValue;
+  isSet: boolean;
+  source: "env" | "app" | "file" | "default";
+  locked: boolean;
+  env: string | null;
+  default: CompanionSettingValue;
+  min: number | null;
+  max: number | null;
+}
+
+export interface CompanionAdminSettings {
+  settings: CompanionSettingState[];
+  fixed: {
+    allowShellSteps: boolean;
+    allowPluginInstall: boolean;
+    corsOrigins: string[];
+    identityOrigins: string[];
+    host: string;
+    port: number;
+    dataDir: string;
+  };
+  activeRuns: number;
+  canReload: boolean;
+  reloadRequired?: boolean;
+}
+
+export type PluginSettingType =
+  | "string"
+  | "secret"
+  | "text"
+  | "boolean"
+  | "number"
+  | "select"
+  | "file";
+
+export interface PluginSettingSpec {
+  key: string;
+  type: PluginSettingType;
+  label: string;
+  description: string | null;
+  default: string | number | boolean | null;
+  options: string[];
+  placeholder: string | null;
+  maxBytes: number;
+}
+
+/** Secrets and files come back as `{ isSet }` only. */
+export type PluginSettingView =
+  | string
+  | number
+  | boolean
+  | null
+  | { isSet: boolean; sizeBytes?: number; updatedAt?: string };
+
+export interface CompanionPlugin {
+  id: string;
+  name: string;
+  version: string | null;
+  description: string | null;
+  homepage: string | null;
+  source: "bundled" | "installed";
+  overridesBundled: boolean;
+  removable: boolean;
+  enabled: boolean;
+  status: CompanionProviderStatus | null;
+  message: string | null;
+  capabilities: { search: boolean; instantPreview: boolean; download: boolean };
+  requiresServices: string[];
+  settings: PluginSettingSpec[];
+  values: Record<string, PluginSettingView>;
+  actions: { id: string; label: string; description: string | null }[];
+}
+
+export interface CompanionPluginList {
+  plugins: CompanionPlugin[];
+  errors: { dir: string; error: string }[];
+  installAllowed: boolean;
+  maxArchiveBytes: number;
 }

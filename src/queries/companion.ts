@@ -8,8 +8,12 @@ import { companionRequest } from "@/companion/client";
 import {
   ACTIVE_RUN_STATUSES,
   type CommitResult,
+  type CompanionAdminSettings,
   type CompanionCapabilities,
+  type CompanionPlugin,
+  type CompanionPluginList,
   type CompanionServiceInfo,
+  type CompanionSettingValue,
   type DiscoverySearchResponse,
   type DiscoveryType,
   type DuplicatePolicy,
@@ -281,5 +285,129 @@ export function useCompanionMutations() {
     deleteLibraryFile,
     scanLibrary,
     warmupService,
+  };
+}
+
+export function useCompanionAdminSettings(enabled = true) {
+  const { url, base } = useCompanionKey();
+  return useQuery({
+    queryKey: [...base, "admin-settings"],
+    queryFn: () =>
+      companionRequest<CompanionAdminSettings>("/v1/admin/settings"),
+    enabled: Boolean(url) && enabled,
+  });
+}
+
+export function useCompanionPlugins(enabled = true) {
+  const { url, base } = useCompanionKey();
+  return useQuery({
+    queryKey: [...base, "admin-plugins"],
+    queryFn: () => companionRequest<CompanionPluginList>("/v1/admin/plugins"),
+    enabled: Boolean(url) && enabled,
+  });
+}
+
+/** Server settings and plugin management (`/v1/admin/*`). */
+export function useCompanionAdminMutations() {
+  const queryClient = useQueryClient();
+  const { base } = useCompanionKey();
+  const invalidate = (...parts: unknown[]) =>
+    queryClient.invalidateQueries({ queryKey: [...base, ...parts] });
+  const pluginsChanged = () => {
+    invalidate("admin-plugins");
+    invalidate("capabilities");
+  };
+  const plugin = (id: string) => `/v1/admin/plugins/${encodeURIComponent(id)}`;
+
+  const saveSettings = useMutation({
+    mutationFn: (values: Record<string, CompanionSettingValue>) =>
+      companionRequest<CompanionAdminSettings>("/v1/admin/settings", {
+        method: "PATCH",
+        json: { values },
+      }),
+    onSuccess: (data) =>
+      queryClient.setQueryData([...base, "admin-settings"], data),
+  });
+
+  // The server rebuilds itself in place; everything is read again after.
+  const reload = useMutation({
+    mutationFn: async (force: boolean) => {
+      await companionRequest<{ reloading: boolean }>("/v1/admin/reload", {
+        method: "POST",
+        json: { force },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: base }),
+  });
+
+  const installPlugin = useMutation({
+    mutationFn: ({ file, replace }: { file: File; replace: boolean }) => {
+      const form = new FormData();
+      form.set("file", file, file.name);
+      return companionRequest<CompanionPlugin>(
+        `/v1/admin/plugins${replace ? "?replace=true" : ""}`,
+        { method: "POST", body: form },
+      );
+    },
+    onSuccess: pluginsChanged,
+  });
+
+  const setPluginEnabled = useMutation({
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
+      companionRequest<CompanionPlugin>(plugin(id), {
+        method: "PATCH",
+        json: { enabled },
+      }),
+    onSuccess: pluginsChanged,
+  });
+
+  const savePluginSettings = useMutation({
+    mutationFn: ({
+      id,
+      values,
+    }: {
+      id: string;
+      values: Record<string, unknown>;
+    }) =>
+      companionRequest<CompanionPlugin>(`${plugin(id)}/settings`, {
+        method: "PUT",
+        json: { values },
+      }),
+    onSuccess: pluginsChanged,
+  });
+
+  const restartPlugin = useMutation({
+    mutationFn: (id: string) =>
+      companionRequest<CompanionPlugin>(`${plugin(id)}/restart`, {
+        method: "POST",
+      }),
+    onSuccess: pluginsChanged,
+  });
+
+  const runPluginAction = useMutation({
+    mutationFn: ({ id, action }: { id: string; action: string }) =>
+      companionRequest<{ ok: boolean; message: string }>(
+        `${plugin(id)}/actions/${encodeURIComponent(action)}`,
+        { method: "POST" },
+      ),
+    onSuccess: pluginsChanged,
+  });
+
+  const removePlugin = useMutation({
+    mutationFn: (id: string) =>
+      companionRequest<{ removed: boolean }>(plugin(id), { method: "DELETE" }),
+    onSuccess: pluginsChanged,
+  });
+
+  return {
+    saveSettings,
+    reload,
+    installPlugin,
+    setPluginEnabled,
+    savePluginSettings,
+    restartPlugin,
+    runPluginAction,
+    removePlugin,
   };
 }
