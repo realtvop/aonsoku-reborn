@@ -1,0 +1,7 @@
+{
+  "id": "fake",
+  "name": "Fake Provider",
+  "command": ["bun", "index.ts"],
+  "capabilities": { "search": true, "instantPreview": true, "download": true },
+  "recommendedWorkflowId": "fake-download"
+}
