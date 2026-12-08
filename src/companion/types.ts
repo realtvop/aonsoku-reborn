@@ -181,7 +181,11 @@ export type DuplicatePolicy = "skip" | "overwrite" | "rename";
 
 export interface CommitResult {
   imported: { artifactId: string; relativePath: string }[];
-  skipped?: { artifactId: string; relativePath: string | null; reason: string }[];
+  skipped?: {
+    artifactId: string;
+    relativePath: string | null;
+    reason: string;
+  }[];
   scanTriggered: boolean;
 }
 
