@@ -12,6 +12,7 @@ import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -34,6 +35,7 @@ import github.realtvop.aonsoku.theme.LikedColor
 import github.realtvop.aonsoku.ui.components.ActionDivider
 import github.realtvop.aonsoku.ui.components.ActionItem
 import github.realtvop.aonsoku.ui.components.ActionSheet
+import github.realtvop.aonsoku.ui.components.CheckActionItem
 import github.realtvop.aonsoku.ui.components.CoverKind
 import github.realtvop.aonsoku.ui.components.SheetHeader
 import github.realtvop.aonsoku.ui.components.humanDuration
@@ -196,6 +198,8 @@ fun AlbumMenuSheet(overlay: Overlay.AlbumMenu, controller: OverlayController) {
     val userQueueEmpty = rememberUserQueueEmpty()
     val pin = PinnedHomeItem(album.id, "album")
     val pinned = rememberPinned(pin)
+    val settings by graph.settings.state.collectAsStateWithLifecycle()
+    val trackCoverAlbumIds by graph.trackCovers.albumIds.collectAsStateWithLifecycle()
 
     ActionSheet(
         onDismiss = controller::dismiss,
@@ -246,6 +250,16 @@ fun AlbumMenuSheet(overlay: Overlay.AlbumMenu, controller: OverlayController) {
             label = t(if (pinned) "options.unpin" else "options.pin"),
             onClick = { graph.actions.togglePin(pin) },
         )
+        // Only means something while songs show their album's cover.
+        if (settings.useAlbumCoverForSongs) {
+            val useTrackCovers = album.id in trackCoverAlbumIds
+            CheckActionItem(
+                icon = Icons.Rounded.Image,
+                label = t("options.alwaysUseTrackCovers"),
+                checked = useTrackCovers,
+                onToggle = { graph.trackCovers.set(album.id, !useTrackCovers) },
+            )
+        }
     }
 }
 

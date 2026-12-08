@@ -4,6 +4,7 @@ import android.app.Application
 import android.os.SystemClock
 import androidx.compose.runtime.staticCompositionLocalOf
 import github.realtvop.aonsoku.actions.LibraryActions
+import github.realtvop.aonsoku.data.AlbumTrackCovers
 import github.realtvop.aonsoku.data.HomeCache
 import github.realtvop.aonsoku.data.LibraryChange
 import github.realtvop.aonsoku.data.LibraryRepository
@@ -119,6 +120,9 @@ class AppGraph(
         session.credentials != null && session.isServerReachable()
     }
     val artwork = ArtworkStore(services.library, network, scope)
+
+    /** Albums of the account whose songs keep their own covers. */
+    val trackCovers = AlbumTrackCovers(client = ::accountClient, scope = scope)
     val library = LibraryRepository(
         core = ::accountClient, network = network,
         hasSynced = { settings.current.cache.lastSyncedAt != null },
@@ -140,6 +144,7 @@ class AppGraph(
         library = services.library,
         repository = library,
         settings = settings,
+        trackCoverAlbumIds = trackCovers.albumIds,
         network = network,
         artwork = artwork,
         lyrics = lyrics,
@@ -167,6 +172,7 @@ class AppGraph(
         toaster = toaster,
         strings = ::strings,
         client = ::accountClient,
+        trackCoverAlbumIds = trackCovers.albumIds,
     )
     val actions = LibraryActions(
         scope = scope,
@@ -228,6 +234,7 @@ class AppGraph(
         network.start()
         network.scheduleCheck(0)
         sync.onSessionStarted()
+        trackCovers.start()
         offline.start()
         player.connect()
         coordination.start()
@@ -334,6 +341,7 @@ class AppGraph(
         lyrics.stopAccount()
         sync.onSessionEnded()
         coordination.end()
+        trackCovers.stop()
         offline.stop()
         player.shutdown()
     }

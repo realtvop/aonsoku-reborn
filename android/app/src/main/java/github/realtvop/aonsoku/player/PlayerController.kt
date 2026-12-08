@@ -39,6 +39,7 @@ import github.realtvop.aonsoku.plugins.preferences.PreferencesService
 import github.realtvop.aonsoku.settings.ReplayGainSettings
 import github.realtvop.aonsoku.settings.ReplayGainType
 import github.realtvop.aonsoku.settings.SettingsRepository
+import github.realtvop.aonsoku.settings.usesAlbumCover
 import github.realtvop.aonsoku.ui.components.Toaster
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -72,6 +73,8 @@ class PlayerController(
     private val toaster: Toaster,
     private val strings: () -> Translations,
     private val client: suspend () -> CoreRpcClient,
+    /** Albums of the account whose songs keep their own covers. */
+    private val trackCoverAlbumIds: StateFlow<Set<String>>,
 ) {
     // What the playback service reports.
     private val _local = MutableStateFlow(PlayerState())
@@ -107,7 +110,7 @@ class PlayerController(
     private var bindRequested = false
     private var coreJob: Job? = null
     private var restored = false
-    private val core = CorePlayback(client, library, { settings.current.useAlbumCoverForSongs },
+    private val core = CorePlayback(client, library, { usesAlbumCover(it) },
         { knownSongs.get(it) }, { leaveRadio() })
     private var radioCommand: AudioCommand.PlayRadio? = null
     private var coreState: PlaybackState? = null
@@ -556,8 +559,7 @@ class PlayerController(
     ) {
         if (songs.isEmpty()) return
         remember(songs)
-        val useAlbumCover = settings.current.useAlbumCoverForSongs
-        val queueSongs = songs.map { it.toQueueSong(useAlbumCover) }
+        val queueSongs = songs.map { it.toQueueSong(usesAlbumCover(it.albumId)) }
         val start = when {
             index != null -> index
             shuffle -> QueuePlanner.pickStartIndex(queueSongs, shuffleStartHistory)
@@ -600,7 +602,7 @@ class PlayerController(
                 return
             }
             val request = ReplacementRequest(
-                songs = listOf(song.toQueueSong(settings.current.useAlbumCoverForSongs)),
+                songs = listOf(song.toQueueSong(usesAlbumCover(song.albumId))),
                 index = 0,
                 shuffle = false,
                 source = null,
@@ -766,7 +768,7 @@ class PlayerController(
             return
         }
         remember(listOf(song))
-        val queueSong = song.toQueueSong(settings.current.useAlbumCoverForSongs)
+        val queueSong = song.toQueueSong(usesAlbumCover(song.albumId))
         scope.launch(coreJob ?: return) {
             if (execute(AudioCommand.AddToUserQueue(listOf(queueSong), "next"))) {
                 val index = if (_local.value.isInUserQueue) 1 else 0
@@ -793,8 +795,7 @@ class PlayerController(
             playSongs(songs, 0, bypassConfirmation = true)
             return
         }
-        val useAlbumCover = settings.current.useAlbumCoverForSongs
-        enqueue(songs.map { it.toQueueSong(useAlbumCover) }, position)
+        enqueue(songs.map { it.toQueueSong(usesAlbumCover(it.albumId)) }, position)
     }
 
     private fun enqueue(songs: List<QueueSong>, position: String) {
@@ -948,6 +949,10 @@ class PlayerController(
     fun remember(songs: List<Song>) {
         for (song in songs) knownSongs.put(song.id, song)
     }
+
+    /** Whether a song of [albumId] is queued with the album cover. */
+    private fun usesAlbumCover(albumId: String?): Boolean =
+        settings.current.usesAlbumCover(albumId, trackCoverAlbumIds.value)
 
     /** Songs played for at least ten seconds, newest first. */
     suspend fun playHistory(): List<Song> {
@@ -1136,10 +1141,9 @@ class PlayerController(
     private fun publishRemote() {
         val remote = _remote.value ?: return
         val snapshot = remote.snapshot.snapshot
-        val useAlbumCover = settings.current.useAlbumCoverForSongs
         val songs = HashMap<String, QueueSong>()
         fun song(id: String): QueueSong = songs.getOrPut(id) {
-            remoteSongs[id]?.toQueueSong(useAlbumCover) ?: unknownSong(
+            remoteSongs[id]?.let { it.toQueueSong(usesAlbumCover(it.albumId)) } ?: unknownSong(
                 id = id,
                 duration = if (id == snapshot.songId) snapshot.durationSeconds else 0.0,
                 looking = id !in unknownRemoteSongs,

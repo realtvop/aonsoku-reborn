@@ -160,3 +160,11 @@ data class AppSettings(
     val albumList: AlbumListPreferences = AlbumListPreferences(),
     val songSort: String = "lastAdded",
 )
+
+/**
+ * Whether a song of [albumId] shows the album cover instead of its own: the
+ * "always use album covers" setting is on and the album is not one of the
+ * account's [trackCoverAlbumIds] ("always use track covers").
+ */
+fun AppSettings.usesAlbumCover(albumId: String?, trackCoverAlbumIds: Set<String>): Boolean =
+    useAlbumCoverForSongs && !albumId.isNullOrEmpty() && albumId !in trackCoverAlbumIds
