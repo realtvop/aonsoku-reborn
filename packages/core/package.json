@@ -4,6 +4,7 @@
   "type": "module",
   "private": true,
   "exports": {
+    "./companion-shared": "./src/companion/shared.ts",
     "./coordination": "./src/coordination/index.ts",
     "./coordination-shared": "./src/coordination/shared.ts",
     "./host": "./src/host/index.ts",
