@@ -13,7 +13,12 @@ interface ISidebar {
   width: number;
   setWidth: (width: number) => void;
   resetWidth: () => void;
+  /** The sidebar sections the user folded away. */
+  collapsedSections: Record<SidebarSectionId, boolean>;
+  toggleSection: (section: SidebarSectionId) => void;
 }
+
+export type SidebarSectionId = "library" | "playlists";
 
 interface IRightPanel {
   width: number;
