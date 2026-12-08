@@ -126,7 +126,7 @@ private struct NowPlayingPresentation: ViewModifier {
     #endif
     @Environment(Router.self) private var router
     @Environment(PlayerStore.self) private var player
-    @Environment(SettingsStore.self) private var settings
+    @Environment(AlbumTrackCoverStore.self) private var trackCovers
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let presentation: PlayerPresentationState
     @AppStorage("player.landscapePanel") private var storedLandscapePanel = ""
@@ -457,7 +457,7 @@ private struct NowPlayingPresentation: ViewModifier {
     #endif
 
     private var coverArtId: String? {
-        player.currentSong?.coverArtId(preferAlbum: settings.settings.playback.useAlbumCoverForSongs)
+        player.currentSong?.coverArtId(trackCovers.policy)
     }
 
     private var presentationAnimation: Animation {

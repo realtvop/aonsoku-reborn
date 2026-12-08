@@ -437,7 +437,11 @@ public final class LibraryRepository: @unchecked Sendable {
         )
     }
 
-    func coreCoverArtIDs(useAlbumCoverForSongs: Bool) async throws -> [String] {
+    /// Covers to cache. With `useAlbumCoverForSongs` song covers are
+    /// skipped, except those of `trackCoverAlbumIds`' songs.
+    func coreCoverArtIDs(
+        useAlbumCoverForSongs: Bool, trackCoverAlbumIds: Set<String> = []
+    ) async throws -> [String] {
         let client = try await coreLibrary()
         let artists = try await corePages { offset, limit in
             try await client.queryArtists(.init(limit: limit, offset: offset))
@@ -452,6 +456,12 @@ public final class LibraryRepository: @unchecked Sendable {
         if serverType()?.lowercased() != "lms" { ids += artists.map(\.id) }
         if useAlbumCoverForSongs {
             ids += albums.map(\.id)
+            for albumId in trackCoverAlbumIds.sorted() where !albumId.isEmpty {
+                let songs = try await corePages { offset, limit in
+                    try await client.querySongs(.init(albumId: albumId, limit: limit, offset: offset))
+                }
+                ids += songs.compactMap(\.coverArt)
+            }
         } else {
             let songs = try await corePages { offset, limit in
                 try await client.querySongs(.init(limit: limit, offset: offset))

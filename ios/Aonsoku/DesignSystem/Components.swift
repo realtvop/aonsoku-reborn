@@ -1078,34 +1078,24 @@ struct SongRowTag: Hashable {
     let position: Int
 }
 
-/// A song's cover, or its album's when the setting asks for it.
+/// A song's cover, or its album's when the setting asks for it and the
+/// album is not set to track covers.
 struct SongArtwork: View {
     let song: Song
     var size: ArtworkSize = .small
     /// Nil follows `Layout.artworkRadius(side:)`.
     var cornerRadius: CGFloat?
 
-    @Environment(SettingsStore.self) private var settings
+    @Environment(AlbumTrackCoverStore.self) private var trackCovers
 
     var body: some View {
         WithPerceptionTracking {
             ArtworkImage(
-                id: song.coverArtId(preferAlbum: settings.settings.playback.useAlbumCoverForSongs),
+                id: song.coverArtId(trackCovers.policy),
                 size: size,
                 cornerRadius: cornerRadius
             )
         }
-    }
-}
-
-extension Song {
-    /// The cover to show: the album's when `preferAlbum` is set and the song
-    /// has an album, like the web `getSongCoverArtId`.
-    func coverArtId(preferAlbum: Bool) -> String? {
-        if preferAlbum, let albumId, !albumId.isEmpty {
-            return albumId
-        }
-        return coverArt
     }
 }
 

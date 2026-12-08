@@ -56,6 +56,9 @@ public final class LibrarySyncStore {
     @PerceptionIgnored private let coreSync: @Sendable () async throws -> SyncClient
     @PerceptionIgnored private let coreSyncDate: @Sendable () async throws -> Date?
     @PerceptionIgnored private let coverArtRepository: LibraryRepository
+    /// The account's track-cover albums, whose song covers are cached too.
+    /// Set by the app model.
+    @PerceptionIgnored weak var trackCovers: AlbumTrackCoverStore?
     @PerceptionIgnored private var coreTask: Task<Void, Never>?
     @PerceptionIgnored private var coreMode: SyncRunPayloadMode = .full
     @PerceptionIgnored private let now: @Sendable () -> Date
@@ -209,7 +212,10 @@ public final class LibrarySyncStore {
 
     private func syncCoreCoverArt() async throws {
         guard let options = options().coverArt else { return }
-        let ids = try await coverArtRepository.coreCoverArtIDs(useAlbumCoverForSongs: options.useAlbumCoverForSongs)
+        let ids = try await coverArtRepository.coreCoverArtIDs(
+            useAlbumCoverForSongs: options.useAlbumCoverForSongs,
+            trackCoverAlbumIds: options.trackCoverAlbumIds
+        )
         try await Self.downloadCoverArt(
             ids, options: options, cachedCoverSize: { [library] in library.coverSize(id: $0)?.coverSize },
             download: { [library] id, size in _ = try await library.downloadCover(id: id, size: size) }
@@ -323,7 +329,8 @@ public final class LibrarySyncStore {
             coverArt: cache.syncCoverArt
                 ? LibrarySyncOptions.CoverArt(
                     concurrency: cache.coverArtConcurrency,
-                    useAlbumCoverForSongs: settings.settings.playback.useAlbumCoverForSongs
+                    useAlbumCoverForSongs: settings.settings.playback.useAlbumCoverForSongs,
+                    trackCoverAlbumIds: trackCovers?.albumIds ?? []
                 )
                 : nil
         )

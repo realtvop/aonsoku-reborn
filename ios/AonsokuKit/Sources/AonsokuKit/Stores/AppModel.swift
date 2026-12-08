@@ -33,6 +33,7 @@ public final class AppModel {
     @PerceptionIgnored public let sync: LibrarySyncStore
     @PerceptionIgnored public let home: HomeStore
     @PerceptionIgnored public let pinned: PinnedHomeStore
+    @PerceptionIgnored public let trackCovers: AlbumTrackCoverStore
     @PerceptionIgnored public let favorites: FavoritesStore
     @PerceptionIgnored public let playlists: PlaylistsStore
     @PerceptionIgnored public let radios: RadioStore
@@ -124,6 +125,11 @@ public final class AppModel {
         )
         home = HomeStore(repository: repository, preferences: services.preferences, coreLibrary: coreLibrary)
         pinned = PinnedHomeStore(preferences: services.preferences, repository: repository)
+        trackCovers = AlbumTrackCoverStore(
+            settings: settings,
+            toasts: toasts,
+            coreCoordination: session.afterCoreStartup(services.coreCoordination)
+        )
         favorites = FavoritesStore(repository: repository)
         playlists = PlaylistsStore(repository: repository)
         radios = RadioStore(repository: repository)
@@ -164,7 +170,13 @@ public final class AppModel {
         services.audio.corePlayerStore = player
         let coreOffline = session.afterCoreStartup(services.coreOffline)
         downloads.coreOffline = coreOffline
-        services.audio.carPlayLibrary.useCore(repository: repository, offline: coreOffline)
+        let trackCoverSnapshot = trackCovers.snapshot
+        services.audio.carPlayLibrary.useCore(
+            repository: repository, offline: coreOffline,
+            trackCoverAlbumIds: { trackCoverSnapshot.albumIds }
+        )
+        player.trackCovers = trackCovers
+        sync.trackCovers = trackCovers
         coordination.coreCoordination = session.afterCoreStartup(services.coreCoordination)
         coordination.corePlayback = session.afterCoreStartup(services.corePlayback)
         coordination.coreSession = session.afterCoreStartup(services.coreSession)
@@ -471,6 +483,7 @@ public final class AppModel {
             player.scopeDisplay(to: Self.playbackDisplayAccountKey(for: account))
         }
         pinned.load()
+        trackCovers.start()
         history.load()
         player.start()
         observePlayback()
@@ -720,6 +733,7 @@ public final class AppModel {
     private func resetAccountStores() {
         home.reset()
         pinned.reset()
+        trackCovers.reset()
         favorites.reset()
         playlists.reset()
         radios.reset()

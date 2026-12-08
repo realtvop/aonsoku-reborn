@@ -158,6 +158,9 @@ public final class PlayerStore {
     /// Toggles the current song's favorite (lock screen Like and the player
     /// heart). Set by the app model.
     @PerceptionIgnored public weak var favorites: FavoritesStore?
+    /// The account's track-cover albums; queue items bake the cover it picks.
+    /// Set by the app model.
+    @PerceptionIgnored public weak var trackCovers: AlbumTrackCoverStore?
 
     @PerceptionIgnored public let audio: AudioService
     @PerceptionIgnored public let repository: LibraryRepository
@@ -1029,6 +1032,12 @@ public final class PlayerStore {
         )
     }
 
+    /// The cover rule queue items are built with.
+    private var coverPolicy: SongCoverPolicy {
+        trackCovers?.policy
+            ?? SongCoverPolicy(useAlbumCover: settings.settings.playback.useAlbumCoverForSongs)
+    }
+
     private func queueSongs(from songs: [Song]) -> [QueueSong] {
         songs.compactMap(queueSong(from:))
     }
@@ -1036,9 +1045,7 @@ public final class PlayerStore {
     private func queueSong(from song: Song) -> QueueSong? {
         guard !song.id.isEmpty else { return nil }
         songCache[song.id] = song
-        return QueueSong(
-            song: song, useAlbumCover: settings.settings.playback.useAlbumCoverForSongs
-        )
+        return QueueSong(song: song, coverPolicy: coverPolicy)
     }
 
     private func startLocalPlayback(
@@ -1578,9 +1585,10 @@ extension PlayerStore {
         let resolved = try await repository.songs(ids: Array(missing))
         try Task.checkCancellation()
         for song in resolved { songCache[song.id] = song }
+        let policy = coverPolicy
         return try ids.map {
             guard let song = songCache[$0] else { throw CoreHostFailure(.other) }
-            return QueueSong(song: song, useAlbumCover: settings.settings.playback.useAlbumCoverForSongs).coreSong
+            return QueueSong(song: song, coverPolicy: policy).coreSong
         }
     }
 }

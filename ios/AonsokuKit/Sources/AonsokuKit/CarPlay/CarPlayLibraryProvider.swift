@@ -14,6 +14,8 @@ public final class CarPlayLibraryProvider {
     private let queryQueue = DispatchQueue(label: "com.aonsoku.carplay.library", qos: .userInitiated)
     @MainActor private var repository: LibraryRepository?
     @MainActor private var offline: (@Sendable () async throws -> OfflineClient)?
+    /// The account's track-cover albums, safe to read off the main actor.
+    @MainActor private var trackCoverAlbumIds: @Sendable () -> Set<String> = { [] }
 
     init(db: DatabasePool, credentials: @escaping () -> ServerCredentials?) {
         self.db = db
@@ -22,10 +24,12 @@ public final class CarPlayLibraryProvider {
 
     @MainActor
     func useCore(
-        repository: LibraryRepository, offline: @escaping @Sendable () async throws -> OfflineClient
+        repository: LibraryRepository, offline: @escaping @Sendable () async throws -> OfflineClient,
+        trackCoverAlbumIds: @escaping @Sendable () -> Set<String>
     ) {
         self.repository = repository
         self.offline = offline
+        self.trackCoverAlbumIds = trackCoverAlbumIds
     }
 
     @MainActor
@@ -75,7 +79,8 @@ public final class CarPlayLibraryProvider {
         let albumCover = try await read { self.useAlbumCoverForSongs() }
         try Task.checkCancellation()
         guard sameAccount(identity) else { throw CancellationError() }
-        return songs.map { QueueSong(song: $0, useAlbumCover: albumCover) }
+        let policy = SongCoverPolicy(useAlbumCover: albumCover, trackCoverAlbumIds: trackCoverAlbumIds())
+        return songs.map { QueueSong(song: $0, coverPolicy: policy) }
     }
 
     private func useAlbumCoverForSongs() -> Bool {

@@ -294,6 +294,7 @@ struct AlbumMenuItems: View {
     @Environment(Router.self) private var router
     @Environment(PlayerStore.self) private var player
     @Environment(PinnedHomeStore.self) private var pinned
+    @Environment(AlbumTrackCoverStore.self) private var trackCovers
     @Environment(DownloadsStore.self) private var downloads
     @Environment(ToastCenter.self) private var toasts
     @Environment(Localizer.self) private var t
@@ -348,9 +349,25 @@ struct AlbumMenuItems: View {
                         Label(t("options.goto.artist"), systemImage: "music.mic")
                     }
                 }
+                if trackCovers.policy.useAlbumCover {
+                    Section {
+                        Toggle(isOn: usesTrackCovers) {
+                            Label(t("options.alwaysUseTrackCovers"), systemImage: "photo.on.rectangle")
+                        }
+                    }
+                }
             }
             .mediaMenuAppearance()
         }
+    }
+
+    /// Whether the album's songs keep their own covers while songs use
+    /// album covers.
+    private var usesTrackCovers: Binding<Bool> {
+        Binding(
+            get: { trackCovers.usesTrackCovers(albumId: album.id) },
+            set: { trackCovers.setUsesTrackCovers($0, albumId: album.id) }
+        )
     }
 
     @ViewBuilder

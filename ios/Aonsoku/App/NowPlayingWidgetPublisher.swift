@@ -90,13 +90,14 @@ final class NowPlayingWidgetPublisher {
             next.artist = song.displayArtist ?? song.artist
             next.album = song.album
             next.isPlaying = player.isPlaying
-            let coverChanged = next.artworkKey != song.coverArt
+            let coverArtId = song.coverArtId(app.trackCovers.policy)
+            let coverChanged = next.artworkKey != coverArtId
             if coverChanged {
-                next.artworkKey = song.coverArt
+                next.artworkKey = coverArtId
                 next.hasArtwork = false
             }
-            if coverKey != song.coverArt {
-                loadCover(song.coverArt, app: app)
+            if coverKey != coverArtId {
+                loadCover(coverArtId, app: app)
             }
             // After a relaunch the saved color stays until the cover's
             // colors are loaded again.

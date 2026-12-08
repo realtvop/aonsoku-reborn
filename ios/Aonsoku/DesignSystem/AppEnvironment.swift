@@ -26,6 +26,7 @@ extension View {
             .environment(app.sync)
             .environment(app.home)
             .environment(app.pinned)
+            .environment(app.trackCovers)
             .environment(app.favorites)
             .environment(app.playlists)
             .environment(app.radios)
