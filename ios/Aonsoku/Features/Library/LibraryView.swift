@@ -12,6 +12,7 @@ struct LibraryView: View {
     @Environment(SettingsStore.self) private var settings
     @Environment(NetworkMonitor.self) private var network
     @Environment(LibrarySyncStore.self) private var sync
+    @Environment(CompanionStore.self) private var companion
     @Environment(Localizer.self) private var t
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -36,6 +37,18 @@ struct LibraryView: View {
                                 }
                                 .buttonStyle(RowHighlightStyle())
                             }
+                        }
+                        // Discovery has no tab of its own on phones; it joins
+                        // the rows once a Companion Server is set up.
+                        if companion.isConfigured {
+                            Button {
+                                router.navigate(to: .companion)
+                            } label: {
+                                LibraryRow(title: t("companion.title")) {
+                                    IconTile(systemImage: CompanionSymbols.discovery)
+                                }
+                            }
+                            .buttonStyle(RowHighlightStyle())
                         }
                     }
                     .padding(.horizontal, rowInset)

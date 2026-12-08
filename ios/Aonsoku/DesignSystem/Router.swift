@@ -12,6 +12,8 @@ enum AppTab: Hashable {
     case genres
     case radios
     case downloads
+    /// The Companion Server's pages, after Home while one is set up.
+    case discovery
     case playlist(id: String)
 
     var isSidebarOnly: Bool {
@@ -27,6 +29,7 @@ enum AppTab: Hashable {
         case .genres: .genres
         case .radios: .radios
         case .downloads: .downloads
+        case .discovery: .companion
         case let .playlist(id): .playlist(id: id)
         }
     }
@@ -52,6 +55,8 @@ enum SidebarSection: Hashable {
     case genres
     case radios
     case downloads
+    /// The Companion Server's pages, after Home while one is set up.
+    case discovery
     /// The page of every playlist, first in the sidebar's playlist list.
     case playlists
     /// One of the user's playlists, from the sidebar's playlist list.
@@ -68,6 +73,7 @@ enum SidebarSection: Hashable {
         case .genres: "genres"
         case .radios: "radios"
         case .downloads: "downloads"
+        case .discovery: "discovery"
         case .playlists: "playlists"
         case let .playlist(id): "playlist:\(id)"
         }
@@ -85,6 +91,7 @@ enum SidebarSection: Hashable {
         case "genres": self = .genres
         case "radios": self = .radios
         case "downloads": self = .downloads
+        case "discovery": self = .discovery
         case "playlists": self = .playlists
         case "playlist" where parts.count == 2: self = .playlist(id: parts[1])
         default: return nil
@@ -105,6 +112,9 @@ enum AppRoute: Hashable {
     case genres
     case radios
     case downloads
+    /// The Companion Server: search, runs and library files.
+    case companion
+    case companionRun(id: String)
 
     static func album(_ album: Album) -> AppRoute {
         .album(id: album.id, preview: album)
@@ -119,6 +129,7 @@ enum AppRoute: Hashable {
         case .genres: .genres
         case .radios: .radios
         case .downloads: .downloads
+        case .companion: .discovery
         default: nil
         }
     }
@@ -171,6 +182,7 @@ enum SettingsPage: Hashable {
     case storage
     case cacheManager
     case crossDevice
+    case companion
     case about
 }
 
@@ -602,6 +614,10 @@ struct RouteView: View {
                 RadiosView()
             case .downloads:
                 DownloadsView()
+            case .companion:
+                CompanionView()
+            case let .companionRun(id):
+                CompanionRunView(runId: id)
             }
         }
     }

@@ -35,6 +35,8 @@ extension View {
             .environment(app.downloads)
             .environment(app.coordination)
             .environment(app.desktopMigration)
+            .environment(app.companion)
+            .environment(app.companionPreview)
             .environment(\.locale, app.localizer.locale)
     }
 }

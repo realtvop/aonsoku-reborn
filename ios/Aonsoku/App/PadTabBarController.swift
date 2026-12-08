@@ -20,6 +20,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
     /// Edit changes.
     let libraryLayout: ContentSettings
     let playlists: [Playlist]
+    /// A Companion Server is set up, so Discovery follows Home.
+    let showsDiscovery: Bool
     let language: AppLanguage
 
     func makeCoordinator() -> Coordinator {
@@ -193,6 +195,11 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 let library = tab(
                     .library, identifier: "library", title: t("sidebar.library"), symbol: "books.vertical.fill"
                 )
+                let discovery = tab(
+                    .discovery, identifier: "discovery", title: t("companion.title"),
+                    symbol: CompanionSymbols.discovery
+                )
+                discovery.isHidden = !configuration.showsDiscovery
                 let search = UISearchTab { [weak self] _ in
                     self?.host(for: .search).container ?? UIViewController()
                 }
@@ -201,7 +208,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 search.userInfo = AppTab.search
                 tabs[.search] = search
                 controller.compactTabIdentifiers = [home.identifier, library.identifier, search.identifier]
-                controller.tabs = [search, home, library, libraryGroup, playlistsGroup, currentPageTab]
+                controller.tabs = [search, home, discovery, library, libraryGroup, playlistsGroup, currentPageTab]
 
                 let accountHost = makeHost(SidebarAccountBar())
                 accountHost.sizingOptions = .intrinsicContentSize
@@ -260,6 +267,10 @@ struct PadTabBarController: UIViewControllerRepresentable {
                 tabs[.home]?.title = t("sidebar.home")
                 tabs[.library]?.title = t("sidebar.library")
                 tabs[.search]?.title = t("sidebar.miniSearch")
+                tabs[.discovery]?.title = t("companion.title")
+            }
+            if let discovery = tabs[.discovery], discovery.isHidden == configuration.showsDiscovery {
+                discovery.isHidden = !configuration.showsDiscovery
             }
 
             // Every category stays a child. The layout hides and orders them.
@@ -1141,7 +1152,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             guard index <= path.count else { return false }
             switch path[index - 1] {
             case .albums, .songs, .artists, .playlists, .genres, .radios, .downloads: return true
-            case .album, .artist, .playlist: return false
+            case .album, .artist, .playlist, .companion, .companionRun: return false
             }
         }
 

@@ -12,10 +12,11 @@ enum MacSettingsTab: String, Hashable, CaseIterable {
     case server
     case storage
     case crossDevice
+    case companion
 
     var requiresAccount: Bool {
         switch self {
-        case .server, .storage, .crossDevice: true
+        case .server, .storage, .crossDevice, .companion: true
         case .general, .appearance, .playback, .lyrics: false
         }
     }
@@ -59,6 +60,10 @@ struct MacSettingsView: View {
                     Tab(t("settings.options.cross-device"), systemImage: "hifispeaker.and.homepod", value: MacSettingsTab.crossDevice) {
                         MacCrossDeviceSettingsTab()
                     }
+                    Tab(t("companion.settings.title"), systemImage: "externaldrive.connected.to.line.below", value: MacSettingsTab.companion) {
+                        // Server settings and plugins open as pages within the tab.
+                        NavigationStack { CompanionSettingsView() }
+                    }
                 }
             }
             .frame(minWidth: 600, idealWidth: 640, maxWidth: 760, minHeight: 460, idealHeight: 560)
@@ -84,6 +89,7 @@ struct MacSettingsView: View {
         case .server: .server
         case .storage, .cacheManager: .storage
         case .crossDevice: .crossDevice
+        case .companion: .companion
         }
         selectedTab = (target.requiresAccount && !session.isSignedIn) ? .general : target
         if page == .cacheManager, session.isSignedIn {

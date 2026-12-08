@@ -16,6 +16,7 @@ struct MainTabView: View {
     @Environment(FavoritesStore.self) private var favorites
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(SettingsStore.self) private var settings
+    @Environment(CompanionStore.self) private var companion
     @Environment(Localizer.self) private var t
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -32,7 +33,7 @@ struct MainTabView: View {
                             homeScrollOffset: padChrome.homeScrollOffset,
                             usesPadBar: usesPadBar, windowState: windowState,
                             libraryLayout: settings.settings.content, playlists: sidebarPlaylists,
-                            language: t.language
+                            showsDiscovery: companion.isConfigured, language: t.language
                         )
                         .ignoresSafeArea()
                     } else {
@@ -56,6 +57,10 @@ struct MainTabView: View {
             .padNavigationChromeHost(padChrome)
             .nowPlayingPresentation(presentation)
             .task { await playlists.loadIfNeeded() }
+            // Discovery leaves the sidebar with its server.
+            .appOnChange(of: companion.isConfigured) { _, isConfigured in
+                if !isConfigured, router.selectedTab == .discovery { router.select(.home) }
+            }
             .appOnChange(of: sidebarDestinations, initial: true) { _, destinations in
                 router.sidebarDestinations = destinations
             }
@@ -131,7 +136,9 @@ struct MainTabView: View {
     /// and categories the user hid push onto the current stack instead.
     private var sidebarDestinations: Set<AppTab> {
         guard usesPadBar else { return [] }
-        return Set(settings.settings.content.visibleLibraryCategories.map(\.tab))
+        var destinations = Set(settings.settings.content.visibleLibraryCategories.map(\.tab))
+        if companion.isConfigured { destinations.insert(.discovery) }
+        return destinations
     }
 
     private var sidebarPlaylists: [Playlist] {
@@ -160,6 +167,7 @@ struct MainTabView: View {
 /// categories and hides them, like the UIKit sidebar on iOS 26.
 private struct LegacyPadSidebar: View {
     @Environment(Router.self) private var router
+    @Environment(CompanionStore.self) private var companion
     @Environment(FavoritesStore.self) private var favorites
     @Environment(PlaylistsStore.self) private var playlists
     @Environment(SettingsStore.self) private var settings
@@ -172,6 +180,9 @@ private struct LegacyPadSidebar: View {
             List(selection: isEditing ? nil : selection) {
                 Label(t("sidebar.miniSearch"), systemImage: "magnifyingglass").tag(AppTab.search)
                 Label(t("sidebar.home"), systemImage: "house.fill").tag(AppTab.home)
+                if companion.isConfigured {
+                    Label(t("companion.title"), systemImage: CompanionSymbols.discovery).tag(AppTab.discovery)
+                }
                 Section(t("sidebar.library")) {
                     if isEditing {
                         editableCategories

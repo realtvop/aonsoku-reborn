@@ -371,6 +371,7 @@ private struct MacSectionRoot: View {
         case .genres: GenresView()
         case .radios: RadiosView()
         case .downloads: DownloadsView()
+        case .discovery: CompanionView()
         case .playlists: PlaylistsListView()
         case let .playlist(id): PlaylistDetailView(playlistId: id)
         }

@@ -261,6 +261,15 @@ extension View {
         #endif
     }
 
+    /// A whole number: the number pad where there is no keyboard.
+    func appNumberField() -> some View {
+        #if os(macOS)
+        self
+        #else
+        keyboardType(.numberPad)
+        #endif
+    }
+
     /// The URL keyboard alone, for fields that set the rest themselves.
     func appURLKeyboard() -> some View {
         #if os(macOS)

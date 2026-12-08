@@ -38,6 +38,7 @@ struct AccountView: View {
                                 row(.server, t("settings.options.server"), systemImage: "server.rack")
                                 row(.storage, t("settings.options.storage"), systemImage: "internaldrive")
                                 row(.crossDevice, t("settings.options.cross-device"), systemImage: "hifispeaker.and.homepod")
+                                CompanionSettingsRow()
                             }
                             Section {
                                 row(.about, t("menu.about"), systemImage: "info.circle")
@@ -237,6 +238,7 @@ struct SettingsPageView: View {
             case .storage: StorageSettingsView()
             case .cacheManager: CacheManagerView()
             case .crossDevice: CrossDeviceSettingsView()
+            case .companion: CompanionSettingsView()
             case .about: AboutView()
             }
         }

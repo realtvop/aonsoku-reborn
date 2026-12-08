@@ -75,6 +75,8 @@ extension AppRoute {
         case .genres: t("table.columns.genres")
         case .radios: t("sidebar.radios")
         case .downloads: t("offline.badge.downloaded")
+        case .companion: t("companion.title")
+        case .companionRun: t("companion.tabs.runs")
         }
     }
 }
