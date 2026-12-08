@@ -41,6 +41,8 @@ export interface ConnectionCallbacks {
   onHandoffCommitted: (env: Envelope) => void;
   onHandoffFailed: (env: Envelope) => void;
   onSessionSuperseded: (env: Envelope) => void;
+  /** `preferences_changed`: another device wrote account preferences. */
+  onPreferencesChanged?: (env: Envelope) => void;
   onError: (code: string, reason: string) => void;
 }
 
@@ -500,6 +502,9 @@ export class CoordinationWsClient implements CoordinationClient {
         break;
       case "session_superseded":
         this.callbacks.onSessionSuperseded(env);
+        break;
+      case "preferences_changed":
+        this.callbacks.onPreferencesChanged?.(env);
         break;
       case "error":
         this.callbacks.onError(env.code, env.reason);
