@@ -91,6 +91,8 @@ const RELAYED_HEADERS = [
  * relaying the partial-content headers, so the browser can seek without
  * touching the upstream origin (no CORS).
  */
+const UPSTREAM_HEADERS_TIMEOUT_MS = 20_000;
+
 export async function proxyMedia(
   request: Request,
   upstreamUrl: string,
@@ -100,18 +102,36 @@ export async function proxyMedia(
   const headers = new Headers(upstreamHeaders);
   const range = request.headers.get("range");
   if (range) headers.set("Range", range);
+  // The upstream must start answering within 20 s; the body itself may
+  // stream for as long as the client listens.
+  const controller = new AbortController();
+  const onAbort = () => controller.abort();
+  request.signal.addEventListener("abort", onAbort, { once: true });
+  const timer = setTimeout(
+    () => controller.abort(new DOMException("timeout", "TimeoutError")),
+    UPSTREAM_HEADERS_TIMEOUT_MS,
+  );
   let upstream: Response;
   try {
     upstream = await fetch(upstreamUrl, {
       method: request.method === "HEAD" ? "HEAD" : "GET",
       headers,
       redirect: "follow",
-      signal: request.signal,
+      signal: controller.signal,
     });
   } catch (error) {
-    throw new ApiError(502, "UPSTREAM_ERROR", "Upstream media request failed", {
-      reason: String(error),
-    });
+    request.signal.removeEventListener("abort", onAbort);
+    const timedOut = controller.signal.reason?.name === "TimeoutError";
+    throw new ApiError(
+      timedOut ? 504 : 502,
+      timedOut ? "TIMEOUT" : "UPSTREAM_ERROR",
+      timedOut
+        ? "The media source did not answer in time"
+        : "Upstream media request failed",
+      { reason: String(error) },
+    );
+  } finally {
+    clearTimeout(timer);
   }
   if (!upstream.ok && upstream.status !== 206 && upstream.status !== 416) {
     throw new ApiError(502, "UPSTREAM_ERROR", "Upstream media request failed", {

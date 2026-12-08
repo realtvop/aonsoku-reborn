@@ -35,7 +35,7 @@ let ready: Promise<Running> = Promise.resolve(current);
 async function reload() {
   const previous = current;
   ready = (async () => {
-    previous.ctx.dispose();
+    await previous.ctx.shutdown();
     try {
       current = await build();
       log.info("settings reloaded");
@@ -64,11 +64,31 @@ log.info(
 );
 log.info(`data: ${config.dataDir}`);
 
-const shutdown = () => {
-  log.info("shutting down");
-  current.ctx.dispose();
-  server.stop();
+/**
+ * SIGTERM / SIGINT: stop listening, cancel active runs (they end as
+ * `cancelled`), stop plugins and services, close the database and exit,
+ * within about 10 s even if something hangs.
+ */
+let stopping = false;
+async function shutdown(signal: string) {
+  if (stopping) return;
+  stopping = true;
+  log.info(`shutting down (${signal})`);
+  const deadline = setTimeout(() => {
+    log.warn("shutdown took too long; exiting");
+    process.exit(1);
+  }, 10_000);
+  try {
+    server.stop();
+    const running = await ready;
+    await running.ctx.shutdown(7000);
+  } catch (error) {
+    log.error(`shutdown: ${errorMessage(error)}`);
+  }
+  // Closes what is still open, such as run event streams.
+  server.stop(true);
+  clearTimeout(deadline);
   process.exit(0);
-};
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+}
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
