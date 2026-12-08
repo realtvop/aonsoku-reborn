@@ -1,0 +1,13 @@
+{
+  "ok": false,
+  "error": {
+    "message": "YAML Parse error: Unexpected token",
+    "line": 4,
+    "column": null
+  },
+  "warnings": [],
+  "id": null,
+  "name": null,
+  "document": null,
+  "yaml": "id: mine\nsteps:\n  - id: a\n   uses: builtin/replaygain\n"
+}

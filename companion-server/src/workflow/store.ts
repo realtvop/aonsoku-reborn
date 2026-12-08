@@ -137,6 +137,35 @@ export class RunStore {
     })();
   }
 
+  /**
+   * Gives a run the steps (all pending) and name of a workflow that changed
+   * since the run was created; a retry then starts it over.
+   */
+  replaceSteps(
+    runId: string,
+    workflowName: string,
+    steps: { id: string; name: string }[],
+  ) {
+    this.db.transaction(() => {
+      this.db
+        .query("UPDATE runs SET workflow_name = ? WHERE id = ?")
+        .run(workflowName, runId);
+      this.db.query("DELETE FROM steps WHERE run_id = ?").run(runId);
+      const insert = this.db.query(
+        `INSERT INTO steps (run_id, position, id, name, status) VALUES (?, ?, ?, ?, 'pending')`,
+      );
+      steps.forEach((step, position) => {
+        insert.run(runId, position, step.id, step.name);
+      });
+    })();
+    for (const step of steps) {
+      this.emit(runId, {
+        type: "step.updated",
+        data: { runId, stepId: step.id, status: "pending", progress: null },
+      });
+    }
+  }
+
   setRunStatus(
     runId: string,
     status: RunStatus,

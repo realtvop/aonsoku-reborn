@@ -1,11 +1,9 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { errorMessage, invalidInput } from "../http/errors";
-import { logger } from "../log";
 import { hasExpression, validateTemplates } from "./expr";
 import type { InputSpec, StepSpec, WorkflowDefinition } from "./types";
 
-const log = logger("workflows");
 const ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 export const BUILTIN_ACTIONS = [
@@ -18,8 +16,27 @@ export const BUILTIN_ACTIONS = [
 
 export type BuiltinAction = (typeof BUILTIN_ACTIONS)[number];
 
-function fail(source: string, message: string): never {
-  throw new Error(`${source}: ${message}`);
+/** Where a validation error is, so editors can point at the line. */
+interface WorkflowLocation {
+  /** A top-level key. */
+  key?: string;
+  step?: string;
+  input?: string;
+}
+
+/** A definition that does not validate. `reason` leaves out the file. */
+export class WorkflowError extends Error {
+  constructor(
+    source: string,
+    readonly reason: string,
+    readonly at: WorkflowLocation = {},
+  ) {
+    super(`${source}: ${reason}`);
+  }
+}
+
+function fail(source: string, message: string, at?: WorkflowLocation): never {
+  throw new WorkflowError(source, message, at);
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -29,8 +46,9 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 function parseInput(source: string, name: string, raw: unknown): InputSpec {
+  const at = { input: name };
   if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(name)) {
-    fail(source, `invalid input name ${name}`);
+    fail(source, `invalid input name ${name}`, at);
   }
   const value = record(raw);
   const type = value.type ?? "string";
@@ -40,7 +58,7 @@ function parseInput(source: string, name: string, raw: unknown): InputSpec {
     type !== "boolean" &&
     type !== "number"
   ) {
-    fail(source, `input ${name} has unknown type ${String(type)}`);
+    fail(source, `input ${name} has unknown type ${String(type)}`, at);
   }
   const spec: InputSpec = {
     type,
@@ -53,13 +71,13 @@ function parseInput(source: string, name: string, raw: unknown): InputSpec {
     try {
       new RegExp(value.pattern);
     } catch {
-      fail(source, `input ${name} has an invalid pattern`);
+      fail(source, `input ${name} has an invalid pattern`, at);
     }
     spec.pattern = value.pattern;
   }
   if (type === "select") {
     if (!Array.isArray(value.options) || value.options.length === 0) {
-      fail(source, `select input ${name} needs options`);
+      fail(source, `select input ${name} needs options`, at);
     }
     spec.options = value.options.map(String);
   }
@@ -70,7 +88,7 @@ function parseInput(source: string, name: string, raw: unknown): InputSpec {
       typeof def !== "number" &&
       typeof def !== "boolean"
     ) {
-      fail(source, `input ${name} has an invalid default`);
+      fail(source, `input ${name} has an invalid default`, at);
     }
     spec.default = def;
   }
@@ -80,24 +98,25 @@ function parseInput(source: string, name: string, raw: unknown): InputSpec {
 function parseStep(source: string, raw: unknown, index: number): StepSpec {
   const value = record(raw);
   const id = typeof value.id === "string" ? value.id : `step-${index + 1}`;
-  if (!ID.test(id)) fail(source, `invalid step id ${id}`);
+  const at = { step: id };
+  if (!ID.test(id)) fail(source, `invalid step id ${id}`, at);
   const uses = typeof value.uses === "string" ? value.uses.trim() : undefined;
   const run = typeof value.run === "string" ? value.run : undefined;
   if ((uses === undefined) === (run === undefined)) {
-    fail(source, `step ${id} needs exactly one of uses or run`);
+    fail(source, `step ${id} needs exactly one of uses or run`, at);
   }
   if (uses !== undefined) {
     const [kind, name] = uses.split("/", 2);
     if (kind === "builtin") {
       if (!BUILTIN_ACTIONS.includes(name as BuiltinAction)) {
-        fail(source, `step ${id} uses unknown builtin ${name}`);
+        fail(source, `step ${id} uses unknown builtin ${name}`, at);
       }
     } else if (
       kind !== "provider" ||
       !name ||
       !/^[a-z0-9][a-z0-9-]*$/.test(name)
     ) {
-      fail(source, `step ${id} has an invalid uses: ${uses}`);
+      fail(source, `step ${id} has an invalid uses: ${uses}`, at);
     }
   }
   if (run !== undefined && hasExpression(run)) {
@@ -105,6 +124,7 @@ function parseStep(source: string, raw: unknown, index: number): StepSpec {
     fail(
       source,
       `step ${id}: run commands must not contain \${{ }} expressions`,
+      at,
     );
   }
   const withValue = record(value.with);
@@ -120,7 +140,7 @@ function parseStep(source: string, raw: unknown, index: number): StepSpec {
       validateTemplates(inner ? value.if : `\${{ ${value.if} }}`);
     }
   } catch (error) {
-    fail(source, `step ${id}: ${errorMessage(error)}`);
+    fail(source, `step ${id}: ${errorMessage(error)}`, at);
   }
   const timeout = Number(value.timeout_minutes);
   return {
@@ -143,9 +163,9 @@ export function parseWorkflow(
   const value = record(raw);
   const id = value.id;
   if (typeof id !== "string" || !ID.test(id))
-    fail(source, "invalid or missing id");
+    fail(source, "invalid or missing id", { key: "id" });
   if (!Array.isArray(value.steps) || value.steps.length === 0) {
-    fail(source, "steps must be a non-empty list");
+    fail(source, "steps must be a non-empty list", { key: "steps" });
   }
   const inputs: Record<string, InputSpec> = {};
   for (const [name, spec] of Object.entries(record(value.inputs))) {
@@ -156,7 +176,9 @@ export function parseWorkflow(
   );
   const stepIds = new Set<string>();
   for (const step of steps) {
-    if (stepIds.has(step.id)) fail(source, `duplicate step id ${step.id}`);
+    if (stepIds.has(step.id)) {
+      fail(source, `duplicate step id ${step.id}`, { step: step.id });
+    }
     stepIds.add(step.id);
   }
   const requires = record(value.requires);
@@ -183,9 +205,239 @@ export function parseWorkflow(
   };
 }
 
+// --- Workflow files -------------------------------------------------------
+
+/** Why a workflow file is not used; `line` is 1-based, null when unknown. */
+export interface WorkflowProblem {
+  message: string;
+  line: number | null;
+  column: number | null;
+}
+
+/** One workflow file as read from disk. */
+export interface WorkflowFile {
+  file: string;
+  source: "preset" | "custom";
+  text: string;
+  /** The YAML as plain JSON; null when it does not parse. */
+  document: unknown;
+  /** Null when the file is broken (see `problem`). */
+  definition: WorkflowDefinition | null;
+  problem: WorkflowProblem | null;
+}
+
+/** Workflow files are YAML; anything else in the folders is ignored. */
+export const WORKFLOW_FILE = /\.ya?ml$/i;
+
+/** Aliases can repeat a node many times; a document stays this small. */
+const MAX_DOCUMENT_NODES = 20_000;
+const MAX_DOCUMENT_DEPTH = 64;
+
 /**
- * Loads built-in presets, then `${DATA_DIR}/workflows/*.yml`. A custom
- * workflow with a preset's id replaces it. Broken files are skipped.
+ * Copies a parsed YAML value into plain JSON: aliases expanded within a
+ * budget, non-finite numbers as null, `__proto__` kept as an ordinary key.
+ */
+export function plainDocument(value: unknown): unknown {
+  let budget = MAX_DOCUMENT_NODES;
+  const visit = (item: unknown, depth: number): unknown => {
+    budget -= 1;
+    if (budget < 0 || depth > MAX_DOCUMENT_DEPTH) {
+      throw new Error("The workflow is too large or too deeply nested");
+    }
+    if (item === null || item === undefined) return null;
+    if (typeof item === "number") return Number.isFinite(item) ? item : null;
+    if (typeof item === "string" || typeof item === "boolean") return item;
+    if (typeof item === "bigint") return Number(item);
+    if (Array.isArray(item))
+      return item.map((entry) => visit(entry, depth + 1));
+    if (item instanceof Date) return item.toISOString();
+    if (typeof item === "object") {
+      const out: Record<string, unknown> = {};
+      for (const [key, entry] of Object.entries(item)) {
+        Object.defineProperty(out, key, {
+          value: visit(entry, depth + 1),
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
+      }
+      return out;
+    }
+    return String(item);
+  };
+  return visit(value, 0);
+}
+
+/**
+ * A document as YAML: block style, two spaces, no trailing blanks, empty
+ * maps and lists on their key's line. Scalars never span lines (strings
+ * with line breaks are quoted), so the clean-up cannot reach into one.
+ */
+export function workflowYaml(document: unknown): string {
+  const text = Bun.YAML.stringify(document, null, 2)
+    .replace(/[ \t]+$/gm, "")
+    .replace(/:\n[ \t]+(\{\}|\[\])$/gm, ": $1");
+  return text.endsWith("\n") ? text : `${text}\n`;
+}
+
+/** A failure that is not only a document ending too early. */
+const syntaxError = (error: unknown) => !/EOF/i.test(errorMessage(error));
+
+/**
+ * The line of a YAML syntax error. Bun's parser does not report one, so
+ * this finds the shortest run of leading lines that already fails (a
+ * prefix that only ends too early, "Unexpected EOF", does not count).
+ */
+function yamlErrorLine(text: string): number | null {
+  const lines = text.split("\n");
+  const fails = (count: number) => {
+    try {
+      Bun.YAML.parse(lines.slice(0, count).join("\n"));
+      return false;
+    } catch (error) {
+      return syntaxError(error);
+    }
+  };
+  if (!fails(lines.length)) return null;
+  let low = 1;
+  let high = lines.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (fails(middle)) high = middle;
+    else low = middle + 1;
+  }
+  return low;
+}
+
+const escapeRegExp = (value: string) =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The line a validation error points at, found by its key in the text. */
+function locate(text: string, at: WorkflowLocation): number | null {
+  const lines = text.split("\n");
+  let pattern: RegExp | null = null;
+  let from = 0;
+  if (at.step !== undefined) {
+    // `- id: fetch` or an indented `id: fetch`, never the top-level id.
+    pattern = new RegExp(
+      `^(?:\\s+(?:-\\s+)?|-\\s+)id\\s*:\\s*(["']?)${escapeRegExp(at.step)}\\1\\s*(?:#.*)?$`,
+    );
+  } else if (at.input !== undefined) {
+    from = Math.max(
+      0,
+      lines.findIndex((line) => /^inputs\s*:/.test(line)),
+    );
+    pattern = new RegExp(`^\\s+(["']?)${escapeRegExp(at.input)}\\1\\s*:`);
+  } else if (at.key !== undefined) {
+    pattern = new RegExp(`^${escapeRegExp(at.key)}\\s*:`);
+  }
+  if (!pattern) return null;
+  for (let index = from; index < lines.length; index++) {
+    if (pattern.test(lines[index].replace(/\r$/, ""))) return index + 1;
+  }
+  return null;
+}
+
+/** Validates a parsed document with the same rules the engine uses. */
+export function checkWorkflow(
+  document: unknown,
+  source: string,
+  origin: "preset" | "custom",
+  text: string | null,
+): { definition: WorkflowDefinition | null; problem: WorkflowProblem | null } {
+  try {
+    return {
+      definition: parseWorkflow(document, source, origin),
+      problem: null,
+    };
+  } catch (error) {
+    if (error instanceof WorkflowError) {
+      return {
+        definition: null,
+        problem: {
+          message: error.reason,
+          line: text === null ? null : locate(text, error.at),
+          column: null,
+        },
+      };
+    }
+    return {
+      definition: null,
+      problem: { message: errorMessage(error), line: null, column: null },
+    };
+  }
+}
+
+/** Parses and validates a workflow's YAML text. */
+export function readWorkflowText(
+  text: string,
+  source: string,
+  origin: "preset" | "custom",
+): Omit<WorkflowFile, "file" | "source" | "text"> {
+  let document: unknown;
+  try {
+    document = plainDocument(Bun.YAML.parse(text));
+  } catch (error) {
+    return {
+      document: null,
+      definition: null,
+      problem: {
+        message: errorMessage(error),
+        line: yamlErrorLine(text),
+        column: null,
+      },
+    };
+  }
+  return { document, ...checkWorkflow(document, source, origin, text) };
+}
+
+/** `file: message (line n)`, as `GET /v1/workflows` lists broken files. */
+export function describeProblem(file: string, problem: WorkflowProblem) {
+  const line = problem.line === null ? "" : ` (line ${problem.line})`;
+  return `${file}: ${problem.message}${line}`;
+}
+
+async function readWorkflowDir(
+  dir: string,
+  origin: "preset" | "custom",
+): Promise<WorkflowFile[]> {
+  let names: string[];
+  try {
+    names = (await readdir(dir)).filter((f) => WORKFLOW_FILE.test(f)).sort();
+  } catch {
+    return [];
+  }
+  const files: WorkflowFile[] = [];
+  for (const file of names) {
+    let text: string;
+    try {
+      text = await readFile(path.join(dir, file), "utf8");
+    } catch (error) {
+      files.push({
+        file,
+        source: origin,
+        text: "",
+        document: null,
+        definition: null,
+        problem: { message: errorMessage(error), line: null, column: null },
+      });
+      continue;
+    }
+    files.push({
+      file,
+      source: origin,
+      text,
+      ...readWorkflowText(text, file, origin),
+    });
+  }
+  return files;
+}
+
+/**
+ * Reads built-in presets, then `${DATA_DIR}/workflows/*.yml`. A custom
+ * workflow with a preset's id replaces it; of two custom files with one
+ * id the later one (by name) is used and the other reported. Broken files
+ * are skipped and listed in `errors`.
  */
 export async function loadWorkflows(
   presetsDir: string,
@@ -193,31 +445,45 @@ export async function loadWorkflows(
 ): Promise<{
   workflows: Map<string, WorkflowDefinition>;
   errors: { file: string; error: string }[];
+  files: WorkflowFile[];
 }> {
-  const workflows = new Map<string, WorkflowDefinition>();
-  const errors: { file: string; error: string }[] = [];
-  for (const [dir, origin] of [
-    [presetsDir, "preset"],
-    [customDir, "custom"],
-  ] as const) {
-    let files: string[] = [];
-    try {
-      files = (await readdir(dir)).filter((f) => /\.ya?ml$/i.test(f)).sort();
-    } catch {
-      continue;
-    }
-    for (const file of files) {
-      try {
-        const text = await readFile(path.join(dir, file), "utf8");
-        const workflow = parseWorkflow(Bun.YAML.parse(text), file, origin);
-        workflows.set(workflow.id, workflow);
-      } catch (error) {
-        errors.push({ file, error: errorMessage(error) });
-        log.warn(`skipping workflow ${file}: ${errorMessage(error)}`);
-      }
+  const files = [
+    ...(await readWorkflowDir(presetsDir, "preset")),
+    ...(await readWorkflowDir(customDir, "custom")),
+  ];
+  const lastCustom = new Map<string, string>();
+  for (const entry of files) {
+    if (entry.source === "custom" && entry.definition) {
+      lastCustom.set(entry.definition.id, entry.file);
     }
   }
-  return { workflows, errors };
+  const workflows = new Map<string, WorkflowDefinition>();
+  const errors: { file: string; error: string }[] = [];
+  for (const entry of files) {
+    const id = entry.definition?.id;
+    const winner = id === undefined ? undefined : lastCustom.get(id);
+    if (
+      entry.source === "custom" &&
+      id !== undefined &&
+      winner !== entry.file
+    ) {
+      entry.definition = null;
+      entry.problem = {
+        message: `duplicate id ${id}: ${winner} defines it too and is used`,
+        line: locate(entry.text, { key: "id" }),
+        column: null,
+      };
+    }
+    if (entry.definition) {
+      workflows.set(entry.definition.id, entry.definition);
+    } else if (entry.problem) {
+      errors.push({
+        file: entry.file,
+        error: describeProblem(entry.file, entry.problem),
+      });
+    }
+  }
+  return { workflows, errors, files };
 }
 
 /** Validates and coerces trigger inputs against a workflow's schema. */

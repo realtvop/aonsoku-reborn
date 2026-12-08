@@ -25,7 +25,11 @@ import {
   CompanionSearchResponse,
   CompanionServiceList,
   CompanionUpdateAll,
+  CompanionWorkflowDocument,
+  CompanionWorkflowFileList,
   CompanionWorkflowList,
+  CompanionWorkflowRemoved,
+  CompanionWorkflowValidation,
   canCommitRun,
   canRollbackPlugin,
   canUpdatePlugin,
@@ -79,6 +83,12 @@ describe("the server's responses decode", () => {
     ["plugin-action", CompanionActionResult],
     ["plugin-rescan", CompanionPluginRescan],
     ["run-events", Schema.Array(CompanionRunEvent)],
+    ["workflow-files", CompanionWorkflowFileList],
+    ["workflow-file", CompanionWorkflowDocument],
+    ["workflow-save", CompanionWorkflowDocument],
+    ["workflow-validate", CompanionWorkflowValidation],
+    ["workflow-invalid", CompanionWorkflowValidation],
+    ["workflow-delete", CompanionWorkflowRemoved],
   ];
   it.each(cases)("%s", (name, schema) => {
     expect(() => decode(schema, name)).not.toThrow();

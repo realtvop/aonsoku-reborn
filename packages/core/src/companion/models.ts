@@ -174,12 +174,16 @@ export const CompanionWorkflowStep = Schema.Struct({
   shell: Bool,
 });
 
+/** A built-in preset, or a file in the server's workflows folder. */
+export const CompanionWorkflowSource = Schema.Literals(["preset", "custom"]);
+export type CompanionWorkflowSource = typeof CompanionWorkflowSource.Type;
+
 export const CompanionWorkflow = Schema.Struct({
   id: Str,
   name: Str,
   description: Str,
   version: Int,
-  source: Schema.Literals(["preset", "custom"]),
+  source: CompanionWorkflowSource,
   /** In the order the form shows them. */
   inputs: Schema.Record(Str, CompanionWorkflowInput),
   requires: Schema.Struct({ services: list(Str) }),
@@ -463,6 +467,93 @@ export const CompanionAdminSettings = Schema.Struct({
 export type CompanionAdminSettings = typeof CompanionAdminSettings.Type;
 
 export const CompanionReloadResult = Schema.Struct({ reloading: Bool });
+
+// --- Admin: workflow files ----------------------------------------------
+
+/** Why a workflow does not validate; `line` is 1-based when known. */
+export const CompanionWorkflowProblem = Schema.Struct({
+  message: Str,
+  line: NullInt,
+  column: NullInt,
+});
+export type CompanionWorkflowProblem = typeof CompanionWorkflowProblem.Type;
+
+/** A preset or custom workflow file (`GET /v1/admin/workflows`). */
+export const CompanionWorkflowFile = Schema.Struct({
+  file: Str,
+  source: CompanionWorkflowSource,
+  /** Null when the file does not say (or does not parse). */
+  id: NullStr,
+  name: NullStr,
+  description: NullStr,
+  /** Its definition is the one in effect for its id. */
+  active: Bool,
+  /** A custom file whose id is a preset's. */
+  replacesPreset: Bool,
+  /** Set for a broken file, which is not used. */
+  error: Schema.NullOr(CompanionWorkflowProblem),
+  /** What parses but will not work (shell steps off, unknown keys…). */
+  warnings: list(Str),
+});
+export type CompanionWorkflowFile = typeof CompanionWorkflowFile.Type;
+
+export const CompanionWorkflowStepKind = Schema.Literals([
+  "builtin",
+  "provider",
+]);
+
+/** A value `uses:` accepts, for the editors. */
+export const CompanionWorkflowStepType = Schema.Struct({
+  /** `builtin/<name>` or `provider/<id>`. */
+  uses: Str,
+  kind: CompanionWorkflowStepKind,
+  name: Str,
+  /** The `with:` keys it reads; empty when a provider does not say. */
+  withKeys: list(Str),
+});
+export type CompanionWorkflowStepType = typeof CompanionWorkflowStepType.Type;
+
+export const CompanionWorkflowFileList = Schema.Struct({
+  /** Presets first, then custom files, each by file name. */
+  files: list(CompanionWorkflowFile),
+  allowShellSteps: Bool,
+  /** Built-in actions, then providers that can download. */
+  stepTypes: list(CompanionWorkflowStepType),
+});
+export type CompanionWorkflowFileList = typeof CompanionWorkflowFileList.Type;
+
+/**
+ * One file with its text and the parsed YAML (`document`, keys as in the
+ * file; null when it does not parse). Answers reads and saves.
+ */
+export const CompanionWorkflowDocument = Schema.Struct({
+  ...CompanionWorkflowFile.fields,
+  yaml: Str,
+  document: Schema.Unknown,
+});
+export type CompanionWorkflowDocument = typeof CompanionWorkflowDocument.Type;
+
+/** `POST /v1/admin/workflows/validate`: the check and both forms. */
+export const CompanionWorkflowValidation = Schema.Struct({
+  ok: Bool,
+  error: Schema.NullOr(CompanionWorkflowProblem),
+  warnings: list(Str),
+  id: NullStr,
+  name: NullStr,
+  /** The YAML as JSON; null when it does not parse. */
+  document: Schema.Unknown,
+  /** The YAML sent, or canonical YAML for a document. */
+  yaml: Str,
+});
+export type CompanionWorkflowValidation =
+  typeof CompanionWorkflowValidation.Type;
+
+export const CompanionWorkflowRemoved = Schema.Struct({
+  removed: Bool,
+  /** A preset the file replaced is in effect again. */
+  presetRestored: Bool,
+});
+export type CompanionWorkflowRemoved = typeof CompanionWorkflowRemoved.Type;
 
 // --- Admin: plugins -----------------------------------------------------
 

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { MAX_ARCHIVE_BYTES } from "../admin/plugins";
 import { describeSettings, updateSettings } from "../admin/settings";
+import { WorkflowEditor } from "../admin/workflows";
 import type { AppContext } from "../app";
 import { ApiError, conflict, errorMessage, invalidInput } from "../http/errors";
 import { logger } from "../log";
@@ -28,10 +29,10 @@ async function jsonBody(
 const flag = (value: unknown) => value === true || value === "true";
 
 /**
- * `/v1/admin/*`: server settings and plugin management for the app. Same
- * authentication as the rest of the API; what could widen access (tokens,
- * shell steps, plugin install itself, CORS, the GitHub token) stays in
- * config.toml / env.
+ * `/v1/admin/*`: server settings, workflow files and plugin management for
+ * the app. Same authentication as the rest of the API; what could widen
+ * access (tokens, shell steps, plugin install itself, CORS, the GitHub
+ * token) stays in config.toml / env.
  */
 export function adminRoutes(ctx: AppContext) {
   const app = new Hono();
@@ -87,6 +88,43 @@ export function adminRoutes(ctx: AppContext) {
       );
     }, 50);
     return c.json({ reloading: true }, 202);
+  });
+
+  // Workflow files: presets are read-only, custom files live in
+  // ${DATA_DIR}/workflows. Changes reload the workflow list at once.
+  const workflows = new WorkflowEditor(ctx);
+
+  app.get("/workflows", async (c) => c.json(await workflows.list()));
+
+  // { yaml } or { document }, and the edited custom file's name, if any.
+  app.post("/workflows/validate", async (c) =>
+    c.json(workflows.validate(await jsonBody(c.req.raw))),
+  );
+
+  app.get("/workflows/:source/:file", async (c) =>
+    c.json(await workflows.detail(c.req.param("source"), c.req.param("file"))),
+  );
+
+  // { yaml } or { document }, and { force } to go ahead of queued or
+  // running runs of the workflow.
+  app.put("/workflows/custom/:file", async (c) =>
+    c.json(
+      await workflows.save(c.req.param("file"), await jsonBody(c.req.raw)),
+    ),
+  );
+
+  app.delete("/workflows/custom/:file", async (c) =>
+    c.json(
+      await workflows.remove(c.req.param("file"), flag(c.req.query("force"))),
+    ),
+  );
+
+  app.on(["PUT", "DELETE"], "/workflows/preset/:file", () => {
+    throw new ApiError(
+      403,
+      "READ_ONLY",
+      "Built-in presets cannot be changed; a custom workflow with the same id replaces one",
+    );
   });
 
   const view = async (record: PluginRecord) => {

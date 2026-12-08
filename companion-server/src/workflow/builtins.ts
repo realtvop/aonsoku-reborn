@@ -28,6 +28,15 @@ export interface BuiltinDeps {
   tags: TagService;
 }
 
+/** The `with:` keys each builtin reads (workflow editors offer them). */
+export const BUILTIN_WITH_KEYS: Record<BuiltinAction, string[]> = {
+  "ffmpeg-transcode": ["input", "format", "bitrate"],
+  "metadata-normalize": ["input", "album", "album_artist", "embed_artwork"],
+  "lyrics-fetch": ["input", "overwrite"],
+  replaygain: ["input", "reference_lufs"],
+  "navidrome-import": ["input", "on_duplicate"],
+};
+
 const TRANSCODE: Record<string, { ext: string; args: string[] }> = {
   flac: { ext: ".flac", args: ["-c:a", "flac"] },
   alac: { ext: ".m4a", args: ["-c:a", "alac"] },

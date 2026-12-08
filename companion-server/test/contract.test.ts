@@ -395,4 +395,47 @@ describe("client contract fixtures", () => {
     check("plugin-rescan", await post("/v1/admin/plugins/rescan"));
     check("plugin-update-all", await post("/v1/admin/plugins/updates"));
   });
+
+  test("admin workflows", async () => {
+    const steps = [
+      { id: "fetch", uses: "provider/fake", with: { title: "x" } },
+      { id: "tidy", uses: "builtin/metadata-normalize", with: { albm: "x" } },
+    ];
+    check(
+      "workflow-validate",
+      await post("/v1/admin/workflows/validate", {
+        document: { id: "yt-dlp-playlist", name: "Mine", steps },
+      }),
+    );
+    check(
+      "workflow-invalid",
+      await post("/v1/admin/workflows/validate", {
+        yaml: "id: mine\nsteps:\n  - id: a\n   uses: builtin/replaygain\n",
+      }),
+    );
+    const yaml = [
+      "# Replaces the preset",
+      "id: yt-dlp-playlist",
+      "name: Mine",
+      "steps:",
+      "  - id: fetch",
+      "    uses: provider/fake",
+      "    with:",
+      "      title: x",
+      "",
+    ].join("\n");
+    check(
+      "workflow-save",
+      await call("/v1/admin/workflows/custom/mine.yml", {
+        method: "PUT",
+        body: JSON.stringify({ yaml }),
+      }),
+    );
+    check("workflow-files", await call("/v1/admin/workflows"));
+    check("workflow-file", await call("/v1/admin/workflows/custom/mine.yml"));
+    check(
+      "workflow-delete",
+      await call("/v1/admin/workflows/custom/mine.yml", { method: "DELETE" }),
+    );
+  });
 });

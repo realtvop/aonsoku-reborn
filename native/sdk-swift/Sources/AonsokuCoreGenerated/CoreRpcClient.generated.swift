@@ -37,6 +37,14 @@ public struct CompanionClient: Sendable {
         return try await client.callUnary(tag: "Companion.adminSettings", payload: RpcVoid(), errorType: CompanionAdminSettingsError.self)
     }
 
+    public func adminWorkflow(_ payload: CompanionAdminWorkflowPayload) async throws -> CompanionWorkflowText {
+        return try await client.callUnary(tag: "Companion.adminWorkflow", payload: payload, errorType: CompanionAdminWorkflowError.self)
+    }
+
+    public func adminWorkflows() async throws -> CompanionWorkflowFileList {
+        return try await client.callUnary(tag: "Companion.adminWorkflows", payload: RpcVoid(), errorType: CompanionAdminWorkflowsError.self)
+    }
+
     public func cancelRun(_ payload: CompanionCancelRunPayload) async throws -> CompanionRun {
         return try await client.callUnary(tag: "Companion.cancelRun", payload: payload, errorType: CompanionCancelRunError.self)
     }
@@ -59,6 +67,10 @@ public struct CompanionClient: Sendable {
 
     public func deleteRun(_ payload: CompanionDeleteRunPayload) async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Companion.deleteRun", payload: payload, errorType: CompanionDeleteRunError.self)
+    }
+
+    public func deleteWorkflow(_ payload: CompanionDeleteWorkflowPayload) async throws -> CompanionWorkflowRemoved {
+        return try await client.callUnary(tag: "Companion.deleteWorkflow", payload: payload, errorType: CompanionDeleteWorkflowError.self)
     }
 
     public func fileMetadata(_ payload: CompanionFileMetadataPayload) async throws -> CompanionFileMetadata {
@@ -141,6 +153,10 @@ public struct CompanionClient: Sendable {
         return try await client.callUnary(tag: "Companion.saveSettings", payload: payload, errorType: CompanionSaveSettingsError.self)
     }
 
+    public func saveWorkflow(_ payload: CompanionSaveWorkflowPayload) async throws -> CompanionWorkflowText {
+        return try await client.callUnary(tag: "Companion.saveWorkflow", payload: payload, errorType: CompanionSaveWorkflowError.self)
+    }
+
     public func scanLibrary() async throws -> CompanionScanResult {
         return try await client.callUnary(tag: "Companion.scanLibrary", payload: RpcVoid(), errorType: CompanionScanLibraryError.self)
     }
@@ -183,6 +199,10 @@ public struct CompanionClient: Sendable {
 
     public func updatePlugin(_ payload: CompanionUpdatePluginPayload) async throws -> CompanionPluginInstall {
         return try await client.callUnary(tag: "Companion.updatePlugin", payload: payload, errorType: CompanionUpdatePluginError.self)
+    }
+
+    public func validateWorkflow(_ payload: CompanionValidateWorkflowPayload) async throws -> CompanionWorkflowCheck {
+        return try await client.callUnary(tag: "Companion.validateWorkflow", payload: payload, errorType: CompanionValidateWorkflowError.self)
     }
 
     public func warmupService(_ payload: CompanionWarmupServicePayload) async throws -> CompanionServiceInfo {
