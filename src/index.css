@@ -838,11 +838,6 @@ html {
   max-width: clamp(280px, 85vw, 480px);
 }
 
-/* The wide layout's playback column already keeps within 85vw. */
-.fullscreen-desktop-playing .fullscreen-content-width {
-  max-width: none;
-}
-
 /* Appearance: Use pointer cursors settings overrides */
 .no-pointer-cursors [class*="cursor-pointer"],
 .no-pointer-cursors button,
