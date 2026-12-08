@@ -321,14 +321,15 @@ AonsokuKit Audio/LockScreenArtwork*.swift owns iOS 26 immersive static/animated 
 
 ## Native iOS System Media Suggestions
 
-When local playback starts on a different album, `AudioService` uses
+When core playback starts playing a song from a different album,
+`PlayerStore` asks `AudioService.donateSiriAlbum(for:)`, which uses
 `Platform/SiriAlbumSuggestions.swift` to donate a SiriKit Play Media interaction
-on iOS. The macOS implementation reports the feature unavailable. The iOS
+on iOS. The donation takes the album name and artist from the playing song. The macOS implementation reports the feature unavailable. The iOS
 implementation uses the shared artwork cache and scopes the album identifier
 to the signed-in server and user.
 `MediaSuggestions.intentdefinition` enables container-only suggestions.
-`SiriMediaIntentHandler` plays a selected album from the local library or
-the server if it is missing locally. iOS decides when and where it shows
+`SiriMediaIntentHandler` plays a selected album, search results, the
+restored queue or favorite songs through `PlayerStore` and the core library. iOS decides when and where it shows
 suggestions, including the idle Now Playing controls.
 
 ## Native iOS CarPlay
