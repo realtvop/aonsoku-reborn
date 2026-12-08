@@ -1,0 +1,608 @@
+import { mkdir, readdir, readFile, realpath } from "node:fs/promises";
+import path from "node:path";
+import type { Subprocess } from "bun";
+import { ApiError, errorMessage } from "../http/errors";
+import { logger } from "../log";
+import { assertInside, isInside } from "../util/paths";
+import { baseChildEnv, killProcessGroup } from "../util/process";
+import type {
+  DownloadContext,
+  DownloadedFile,
+  MediaLocation,
+  Provider,
+  ProviderInfo,
+  ProviderStatus,
+  SearchItem,
+  SearchType,
+} from "./types";
+
+const log = logger("plugins");
+
+/** `plugin.json` inside `${DATA_DIR}/plugins/<dir>/`. */
+export interface PluginManifest {
+  id: string;
+  name: string;
+  /** Argument array, run with the plugin directory as cwd. */
+  command: string[];
+  capabilities: { search: boolean; instantPreview: boolean; download: boolean };
+  requiresServices: string[];
+  recommendedWorkflowId: string | null;
+  callTimeoutMs: number | null;
+}
+
+export function parseManifest(raw: unknown): PluginManifest {
+  if (!raw || typeof raw !== "object")
+    throw new Error("manifest is not an object");
+  const value = raw as Record<string, unknown>;
+  const id = value.id;
+  if (typeof id !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) {
+    throw new Error("manifest.id must match ^[a-z0-9][a-z0-9-]*$");
+  }
+  const command = value.command;
+  if (
+    !Array.isArray(command) ||
+    command.length === 0 ||
+    !command.every((part) => typeof part === "string" && part.length > 0)
+  ) {
+    throw new Error("manifest.command must be a non-empty string array");
+  }
+  const caps = (value.capabilities ?? {}) as Record<string, unknown>;
+  const services = Array.isArray(value.requiresServices)
+    ? value.requiresServices.filter((s): s is string => typeof s === "string")
+    : [];
+  return {
+    id,
+    name: typeof value.name === "string" ? value.name : id,
+    command: command as string[],
+    capabilities: {
+      search: caps.search === true,
+      instantPreview: caps.instantPreview === true,
+      download: caps.download === true,
+    },
+    requiresServices: services,
+    recommendedWorkflowId:
+      typeof value.recommendedWorkflowId === "string"
+        ? value.recommendedWorkflowId
+        : null,
+    callTimeoutMs:
+      typeof value.callTimeoutMs === "number" ? value.callTimeoutMs : null,
+  };
+}
+
+interface Pending {
+  resolve: (value: unknown) => void;
+  reject: (error: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+  onLog?: (stream: "stdout" | "stderr", line: string) => void;
+  onProgress?: (percent: number) => void;
+}
+
+export interface PluginHostOptions {
+  callTimeoutMs: number;
+  downloadTimeoutMs: number;
+  serviceUrls: () => Record<string, { url: string }>;
+  /** Consecutive failures before the circuit opens. */
+  failureThreshold?: number;
+  cooldownMs?: number;
+}
+
+/**
+ * Runs an external provider plugin in its own process and talks to it with
+ * newline-delimited JSON-RPC over stdio. A crash, hang or malformed output
+ * only affects that plugin: calls time out, the process is restarted on the
+ * next call, and repeated failures open a circuit breaker for a cooldown.
+ */
+export class PluginProvider implements Provider {
+  readonly id: string;
+  readonly recommendedWorkflowId: string | null;
+  #child: Subprocess<"pipe", "pipe", "pipe"> | null = null;
+  #starting: Promise<void> | null = null;
+  #nextId = 1;
+  #pending = new Map<number, Pending>();
+  #status: ProviderStatus = "degraded";
+  #message: string | null = "Not started";
+  #failures = 0;
+  #openUntil = 0;
+  #disposed = false;
+
+  constructor(
+    readonly manifest: PluginManifest,
+    readonly dir: string,
+    private readonly options: PluginHostOptions,
+  ) {
+    this.id = manifest.id;
+    this.recommendedWorkflowId = manifest.recommendedWorkflowId;
+  }
+
+  get dataDir() {
+    return path.join(this.dir, "data");
+  }
+
+  info(): ProviderInfo {
+    return {
+      id: this.id,
+      name: this.manifest.name,
+      supportsSearch: this.manifest.capabilities.search,
+      supportsInstantPreview: this.manifest.capabilities.instantPreview,
+      supportsDownload: this.manifest.capabilities.download,
+      requiresServices: this.manifest.requiresServices,
+      status: Date.now() < this.#openUntil ? "unavailable" : this.#status,
+      kind: "plugin",
+      message: this.#message,
+    };
+  }
+
+  async refreshHealth() {
+    try {
+      const result = (await this.call("health", {}, { timeoutMs: 10_000 })) as {
+        status?: string;
+        message?: string;
+      } | null;
+      const status = result?.status;
+      this.#status =
+        status === "degraded" || status === "unavailable" ? status : "healthy";
+      this.#message =
+        typeof result?.message === "string" ? result.message : null;
+    } catch (error) {
+      this.#message = errorMessage(error);
+    }
+  }
+
+  async #start() {
+    if (this.#child) return;
+    if (this.#starting) return this.#starting;
+    this.#starting = (async () => {
+      await mkdir(this.dataDir, { recursive: true });
+      const child = Bun.spawn({
+        cmd: this.manifest.command,
+        cwd: this.dir,
+        env: baseChildEnv({
+          AONSOKU_PLUGIN_ID: this.id,
+          AONSOKU_PLUGIN_DATA_DIR: this.dataDir,
+        }),
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "pipe",
+        detached: true,
+      });
+      this.#child = child;
+      this.#readStdout(child);
+      this.#readStderr(child);
+      child.exited.then((code) => {
+        if (this.#child !== child) return;
+        this.#child = null;
+        this.#message = `Plugin process exited with code ${code}`;
+        this.#status = "degraded";
+        if (!this.#disposed) log.warn(`${this.id}: ${this.#message}`);
+        for (const [id, pending] of this.#pending) {
+          clearTimeout(pending.timer);
+          pending.reject(new Error(this.#message));
+          this.#pending.delete(id);
+        }
+      });
+      await this.#send({
+        id: 0,
+        method: "initialize",
+        params: { protocolVersion: 1, dataDir: this.dataDir },
+      });
+    })().finally(() => {
+      this.#starting = null;
+    });
+    return this.#starting;
+  }
+
+  async #send(message: unknown) {
+    const child = this.#child;
+    if (!child) throw new Error("Plugin is not running");
+    child.stdin.write(`${JSON.stringify(message)}\n`);
+    await child.stdin.flush();
+  }
+
+  async #readStdout(child: Subprocess<"pipe", "pipe", "pipe">) {
+    const decoder = new TextDecoder();
+    let buffer = "";
+    try {
+      for await (const chunk of child.stdout) {
+        buffer += decoder.decode(chunk, { stream: true });
+        if (buffer.length > 16 * 1024 * 1024) {
+          log.warn(`${this.id}: oversized output, restarting plugin`);
+          this.#kill();
+          return;
+        }
+        let newline = buffer.indexOf("\n");
+        while (newline >= 0) {
+          const line = buffer.slice(0, newline).trim();
+          buffer = buffer.slice(newline + 1);
+          if (line) this.#handleLine(line);
+          newline = buffer.indexOf("\n");
+        }
+      }
+    } catch (error) {
+      log.debug(`${this.id}: stdout closed (${errorMessage(error)})`);
+    }
+  }
+
+  async #readStderr(child: Subprocess<"pipe", "pipe", "pipe">) {
+    const decoder = new TextDecoder();
+    try {
+      for await (const chunk of child.stderr) {
+        for (const line of decoder
+          .decode(chunk, { stream: true })
+          .split("\n")) {
+          if (line.trim()) log.info(`${this.id}: ${line.slice(0, 1000)}`);
+        }
+      }
+    } catch {
+      // Process ended.
+    }
+  }
+
+  #handleLine(line: string) {
+    let message: Record<string, unknown>;
+    try {
+      message = JSON.parse(line);
+    } catch {
+      log.warn(`${this.id}: ignoring non-JSON output`);
+      return;
+    }
+    if (typeof message.method === "string") {
+      const params = (message.params ?? {}) as Record<string, unknown>;
+      const pending = this.#pending.get(Number(params.callId));
+      if (!pending) return;
+      if (message.method === "log" && typeof params.line === "string") {
+        pending.onLog?.(
+          params.stream === "stderr" ? "stderr" : "stdout",
+          params.line,
+        );
+      } else if (
+        message.method === "progress" &&
+        typeof params.progress === "number"
+      ) {
+        pending.onProgress?.(params.progress);
+      }
+      return;
+    }
+    const id = Number(message.id);
+    const pending = this.#pending.get(id);
+    if (!pending) return;
+    this.#pending.delete(id);
+    clearTimeout(pending.timer);
+    if (message.error) {
+      const error = message.error as { code?: string; message?: string };
+      pending.reject(
+        new PluginCallError(
+          error.code ?? "PLUGIN_ERROR",
+          error.message ?? "Plugin error",
+        ),
+      );
+    } else {
+      pending.resolve(message.result ?? null);
+    }
+  }
+
+  #kill() {
+    const child = this.#child;
+    if (child) killProcessGroup(child.pid);
+  }
+
+  /** Sends one request; enforces the circuit breaker and timeouts. */
+  async call(
+    method: string,
+    params: Record<string, unknown>,
+    options: {
+      timeoutMs?: number;
+      signal?: AbortSignal;
+      onLog?: Pending["onLog"];
+      onProgress?: Pending["onProgress"];
+    } = {},
+  ): Promise<unknown> {
+    if (this.#disposed) throw new Error("Plugin host disposed");
+    if (Date.now() < this.#openUntil) {
+      throw new ApiError(
+        503,
+        "PROVIDER_UNAVAILABLE",
+        `${this.manifest.name} is cooling down after repeated failures`,
+      );
+    }
+    try {
+      await this.#start();
+      const result = await this.#request(method, params, options);
+      this.#failures = 0;
+      if (this.#status !== "healthy" && method !== "health")
+        this.#status = "healthy";
+      return result;
+    } catch (error) {
+      if (error instanceof PluginCallError) {
+        // A clean error reply means the plugin itself is fine.
+        throw new ApiError(502, "UPSTREAM_ERROR", error.message, {
+          code: error.code,
+        });
+      }
+      if (options.signal?.aborted) throw error;
+      this.#failures += 1;
+      this.#status = "degraded";
+      this.#message = errorMessage(error);
+      if (this.#failures >= (this.options.failureThreshold ?? 3)) {
+        this.#openUntil = Date.now() + (this.options.cooldownMs ?? 60_000);
+        this.#failures = 0;
+        log.warn(`${this.id}: circuit open after repeated failures`);
+        this.#kill();
+      }
+      throw new ApiError(
+        503,
+        "PROVIDER_UNAVAILABLE",
+        `${this.manifest.name}: ${this.#message}`,
+      );
+    }
+  }
+
+  #request(
+    method: string,
+    params: Record<string, unknown>,
+    options: {
+      timeoutMs?: number;
+      signal?: AbortSignal;
+      onLog?: Pending["onLog"];
+      onProgress?: Pending["onProgress"];
+    },
+  ): Promise<unknown> {
+    const id = this.#nextId++;
+    const timeoutMs =
+      options.timeoutMs ??
+      this.manifest.callTimeoutMs ??
+      this.options.callTimeoutMs;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.#pending.delete(id);
+        reject(new Error(`${method} timed out after ${timeoutMs}ms`));
+        // A hung plugin is restarted on the next call.
+        this.#kill();
+      }, timeoutMs);
+      const onAbort = () => {
+        if (!this.#pending.has(id)) return;
+        this.#pending.delete(id);
+        clearTimeout(timer);
+        this.#send({
+          id: this.#nextId++,
+          method: "cancel",
+          params: { callId: id },
+        }).catch(() => {});
+        reject(new Error("cancelled"));
+      };
+      options.signal?.addEventListener("abort", onAbort, { once: true });
+      this.#pending.set(id, {
+        resolve: (value) => {
+          options.signal?.removeEventListener("abort", onAbort);
+          resolve(value);
+        },
+        reject: (error) => {
+          options.signal?.removeEventListener("abort", onAbort);
+          reject(error);
+        },
+        timer,
+        onLog: options.onLog,
+        onProgress: options.onProgress,
+      });
+      this.#send({ id, method, params }).catch((error) => {
+        this.#pending.delete(id);
+        clearTimeout(timer);
+        reject(error);
+      });
+    });
+  }
+
+  async search(
+    query: string,
+    options: { type: SearchType; limit: number; signal: AbortSignal },
+  ): Promise<SearchItem[]> {
+    const result = await this.call(
+      "search",
+      {
+        query,
+        type: options.type,
+        limit: options.limit,
+        services: this.options.serviceUrls(),
+      },
+      { signal: options.signal },
+    );
+    const items = Array.isArray((result as { items?: unknown })?.items)
+      ? (result as { items: unknown[] }).items
+      : Array.isArray(result)
+        ? result
+        : [];
+    return items.flatMap((item) => {
+      const parsed = toSearchItem(item, options.type);
+      return parsed ? [parsed] : [];
+    });
+  }
+
+  async preview(
+    externalId: string,
+    signal: AbortSignal,
+  ): Promise<MediaLocation> {
+    const result = await this.call(
+      "preview",
+      { externalId, services: this.options.serviceUrls() },
+      { signal },
+    );
+    const location = await this.#location(result);
+    if (!location) throw new ApiError(404, "NOT_FOUND", "No preview available");
+    return location;
+  }
+
+  async artwork(
+    externalId: string,
+    signal: AbortSignal,
+  ): Promise<MediaLocation | null> {
+    const result = await this.call(
+      "artwork",
+      { externalId, services: this.options.serviceUrls() },
+      { signal },
+    );
+    return this.#location(result);
+  }
+
+  /** Local paths returned by a plugin must stay inside its own directory. */
+  async #location(result: unknown): Promise<MediaLocation | null> {
+    if (!result || typeof result !== "object") return null;
+    const value = result as Record<string, unknown>;
+    const mimeType =
+      typeof value.mimeType === "string" ? value.mimeType : undefined;
+    if (typeof value.url === "string" && /^https?:\/\//i.test(value.url)) {
+      const headers: Record<string, string> = {};
+      for (const [key, header] of Object.entries(
+        (value.headers ?? {}) as Record<string, unknown>,
+      )) {
+        if (typeof header === "string") headers[key] = header;
+      }
+      return { url: value.url, headers, mimeType };
+    }
+    if (typeof value.path === "string") {
+      const resolved = path.resolve(this.dir, value.path);
+      return { path: await assertInside(this.dir, resolved), mimeType };
+    }
+    return null;
+  }
+
+  async download(context: DownloadContext): Promise<DownloadedFile[]> {
+    if (!this.manifest.capabilities.download) {
+      throw new ApiError(
+        400,
+        "INVALID_INPUT",
+        `${this.manifest.name} cannot download`,
+      );
+    }
+    const result = await this.call(
+      "download",
+      {
+        params: context.params,
+        workDir: context.workDir,
+        services: context.services,
+      },
+      {
+        timeoutMs: this.options.downloadTimeoutMs,
+        signal: context.signal,
+        onLog: context.log,
+        onProgress: context.progress,
+      },
+    );
+    const files = Array.isArray((result as { files?: unknown })?.files)
+      ? (result as { files: unknown[] }).files
+      : [];
+    const out: DownloadedFile[] = [];
+    const workReal = await realpath(context.workDir);
+    for (const file of files) {
+      if (!file || typeof file !== "object") continue;
+      const entry = file as Record<string, unknown>;
+      if (typeof entry.path !== "string") continue;
+      const resolved = path.resolve(context.workDir, entry.path);
+      const real = await realpath(resolved).catch(() => null);
+      if (!real || !isInside(workReal, real)) {
+        throw new Error(
+          `Plugin returned a file outside its work directory: ${path.basename(entry.path)}`,
+        );
+      }
+      out.push({
+        path: real,
+        metadata: (entry.metadata ?? undefined) as DownloadedFile["metadata"],
+        externalId:
+          typeof entry.externalId === "string" ? entry.externalId : undefined,
+        sourceUrl:
+          typeof entry.sourceUrl === "string" ? entry.sourceUrl : undefined,
+        artworkUrl:
+          typeof entry.artworkUrl === "string" ? entry.artworkUrl : undefined,
+      });
+    }
+    if (out.length === 0) throw new Error("Plugin produced no files");
+    return out;
+  }
+
+  dispose() {
+    this.#disposed = true;
+    for (const pending of this.#pending.values()) clearTimeout(pending.timer);
+    this.#pending.clear();
+    this.#kill();
+    this.#child = null;
+  }
+}
+
+class PluginCallError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+function toSearchItem(
+  raw: unknown,
+  fallbackType: SearchType,
+): SearchItem | null {
+  if (!raw || typeof raw !== "object") return null;
+  const value = raw as Record<string, unknown>;
+  if (typeof value.externalId !== "string" || typeof value.title !== "string")
+    return null;
+  const text = (key: string) =>
+    typeof value[key] === "string" ? (value[key] as string) : null;
+  const type =
+    value.type === "album" || value.type === "playlist"
+      ? value.type
+      : fallbackType;
+  return {
+    externalId: value.externalId,
+    type,
+    title: value.title,
+    artist: text("artist"),
+    album: text("album"),
+    durationSec:
+      typeof value.durationSec === "number" ? value.durationSec : null,
+    artworkUrl: text("artworkUrl"),
+    sourceUrl: text("sourceUrl"),
+    qualityHint: text("qualityHint"),
+    supportsInstantPreview: value.supportsInstantPreview !== false,
+  };
+}
+
+/**
+ * Loads every `${pluginsDir}/<dir>/plugin.json`. A broken manifest skips that
+ * plugin only; ids that clash with built-ins or each other are rejected.
+ */
+export async function loadPlugins(
+  pluginsDir: string,
+  reservedIds: Set<string>,
+  options: PluginHostOptions,
+): Promise<{
+  plugins: PluginProvider[];
+  errors: { dir: string; error: string }[];
+}> {
+  const plugins: PluginProvider[] = [];
+  const errors: { dir: string; error: string }[] = [];
+  let entries: string[] = [];
+  try {
+    entries = (await readdir(pluginsDir, { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+      .map((entry) => entry.name)
+      .sort();
+  } catch {
+    return { plugins, errors };
+  }
+  const seen = new Set(reservedIds);
+  for (const name of entries) {
+    const dir = path.join(pluginsDir, name);
+    try {
+      const manifest = parseManifest(
+        JSON.parse(await readFile(path.join(dir, "plugin.json"), "utf8")),
+      );
+      if (seen.has(manifest.id))
+        throw new Error(`duplicate provider id ${manifest.id}`);
+      seen.add(manifest.id);
+      plugins.push(new PluginProvider(manifest, await realpath(dir), options));
+      log.info(`loaded plugin ${manifest.id} from ${name}/`);
+    } catch (error) {
+      errors.push({ dir: name, error: errorMessage(error) });
+      log.warn(`skipping plugin ${name}/: ${errorMessage(error)}`);
+    }
+  }
+  return { plugins, errors };
+}
