@@ -26,13 +26,13 @@ import { toast } from "react-toastify";
 import {
   conflictingPlugin,
   GitHubInstallDialog,
-} from "@/app/components/settings/pages/companion/github-install-dialog";
-import { usePluginBusyGuard } from "@/app/components/settings/pages/companion/plugin-busy";
-import { PluginSettingsForm } from "@/app/components/settings/pages/companion/plugin-settings-form";
+} from "@/app/components/companion/settings/github-install-dialog";
+import { usePluginBusyGuard } from "@/app/components/companion/settings/plugin-busy";
+import { PluginSettingsForm } from "@/app/components/companion/settings/plugin-settings-form";
 import {
   PluginUpdateDialog,
   PluginVersionsDialog,
-} from "@/app/components/settings/pages/companion/plugin-versions";
+} from "@/app/components/companion/settings/plugin-versions";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import {

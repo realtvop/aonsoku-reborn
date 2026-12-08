@@ -2,11 +2,11 @@ import { ChevronDown, ExternalLink, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
-import { usePluginBusyGuard } from "@/app/components/settings/pages/companion/plugin-busy";
+import { usePluginBusyGuard } from "@/app/components/companion/settings/plugin-busy";
 import {
   ReleaseNotes,
   releaseDate,
-} from "@/app/components/settings/pages/companion/release-notes";
+} from "@/app/components/companion/settings/release-notes";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import {

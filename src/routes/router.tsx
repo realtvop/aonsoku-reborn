@@ -1,5 +1,10 @@
 import { lazy, Suspense } from "react";
-import { createHashRouter, Navigate } from "react-router-dom";
+import {
+  createHashRouter,
+  type LoaderFunctionArgs,
+  Navigate,
+  replace,
+} from "react-router-dom";
 import {
   AlbumFallback,
   AlbumsFallback,
@@ -16,6 +21,7 @@ import {
   PlaylistsListFallback,
   RadiosListFallback,
 } from "@/app/components/fallbacks/song-fallbacks";
+import { settingsLinkRoute } from "@/app/components/settings/links";
 import { loginLoader } from "@/routes/loginLoader";
 import { protectedLoader } from "@/routes/protectedLoader";
 import { ROUTES } from "@/routes/routesList";
@@ -41,6 +47,17 @@ const CompanionDiscover = lazy(() => import("@/app/pages/companion/discover"));
 const CompanionRuns = lazy(() => import("@/app/pages/companion/runs"));
 const CompanionRun = lazy(() => import("@/app/pages/companion/run"));
 const CompanionFiles = lazy(() => import("@/app/pages/companion/files"));
+const CompanionSettings = lazy(() => import("@/app/pages/companion/settings"));
+
+/**
+ * `?page=` opens a page of the phone's settings. An entry that has become a
+ * link (the Companion settings, now in Discovery) sends old links there.
+ */
+function mobileSettingsLoader({ request }: LoaderFunctionArgs) {
+  const page = new URL(request.url).searchParams.get("page");
+  const route = settingsLinkRoute(page);
+  return route ? replace(route) : null;
+}
 
 export const router = createHashRouter([
   {
@@ -170,6 +187,7 @@ export const router = createHashRouter([
       {
         id: "mobile-settings",
         path: ROUTES.MOBILE.SETTINGS,
+        loader: mobileSettingsLoader,
         errorElement: <ErrorPage />,
         element: (
           <Suspense>
@@ -214,6 +232,16 @@ export const router = createHashRouter([
         element: (
           <Suspense>
             <CompanionFiles />
+          </Suspense>
+        ),
+      },
+      {
+        id: "companion-settings",
+        path: ROUTES.COMPANION.SETTINGS,
+        errorElement: <ErrorPage />,
+        element: (
+          <Suspense>
+            <CompanionSettings />
           </Suspense>
         ),
       },

@@ -1,21 +1,21 @@
 import { AlertCircle, Loader2, ServerCog } from "lucide-react";
 import { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { CompanionUpdatesBadge } from "@/app/components/companion/updates-badge";
 import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
 import { Button } from "@/app/components/ui/button";
-import { useIsMobile } from "@/app/hooks/use-mobile";
 import { companionErrorMessage } from "@/companion/errors";
 import type { CompanionCapabilities } from "@/companion/types";
 import { cn } from "@/lib/utils";
 import { useCompanionCapabilities, useCompanionKey } from "@/queries/companion";
 import { ROUTES } from "@/routes/routesList";
-import { useAppSettings } from "@/store/app.store";
 
-export type CompanionTab = "discover" | "runs" | "files";
+/** The tabs a server module provides; each needs a working connection. */
+export type CompanionModuleTab = "discover" | "runs" | "files";
 
-const TABS: {
-  id: CompanionTab;
+const MODULE_TABS: {
+  id: CompanionModuleTab;
   route: string;
   enabled: (c: CompanionCapabilities) => boolean;
 }[] = [
@@ -35,21 +35,6 @@ const TABS: {
     enabled: (c) => c.modules.library.enabled,
   },
 ];
-
-/** Opens Companion settings: the dialog on wide windows, a page on phones. */
-export function useOpenCompanionSettings() {
-  const isMobile = useIsMobile();
-  const navigate = useNavigate();
-  const { setOpenDialog, setCurrentPage } = useAppSettings();
-  return () => {
-    if (isMobile) {
-      navigate(`${ROUTES.MOBILE.SETTINGS}?page=companion`);
-    } else {
-      setCurrentPage("companion");
-      setOpenDialog(true);
-    }
-  };
-}
 
 function EmptyState({
   icon: Icon,
@@ -74,42 +59,65 @@ function EmptyState({
   );
 }
 
-interface CompanionShellProps {
-  tab: CompanionTab;
-  /** Header actions on the right of the tabs. */
-  actions?: ReactNode;
-  children: (capabilities: CompanionCapabilities) => ReactNode;
+/** The gates' way to the Settings tab, where the connection is fixed. */
+function OpenSettingsButton() {
+  const { t } = useTranslation();
+  return (
+    <Button asChild>
+      <Link to={ROUTES.COMPANION.SETTINGS}>
+        {t("companion.notConfigured.action")}
+      </Link>
+    </Button>
+  );
 }
+
+type CompanionShellProps =
+  | {
+      tab: CompanionModuleTab;
+      /** Header actions on the right of the tabs, with the content only. */
+      actions?: ReactNode;
+      /** Shown once the server answers and the tab's module is on. */
+      children: (capabilities: CompanionCapabilities) => ReactNode;
+    }
+  | {
+      tab: "settings";
+      /** Never gated: this is where the connection is set up and fixed. */
+      children: ReactNode;
+    };
 
 /**
  * Header, tabs and connection gate shared by the Companion pages. Each tab
  * is its own route, so `KeepAliveOutlet` keeps their state apart; the active
  * tab comes from the page, never from the live location.
+ *
+ * The module tabs follow the server's capabilities. Settings is always the
+ * last tab once a server is configured, also while it cannot be reached or
+ * rejects the token, so the connection can be fixed. Without a server the
+ * tabs are hidden and only the Settings page has something to show: the
+ * form that connects one.
  */
-export function CompanionShell({
-  tab,
-  actions,
-  children,
-}: CompanionShellProps) {
+export function CompanionShell(props: CompanionShellProps) {
+  const { tab } = props;
   const { t } = useTranslation();
   const { url } = useCompanionKey();
   const capabilities = useCompanionCapabilities();
-  const openSettings = useOpenCompanionSettings();
   const data = capabilities.data;
-  const tabs = data ? TABS.filter((item) => item.enabled(data)) : [];
+  const moduleTabs = data
+    ? MODULE_TABS.filter((item) => item.enabled(data))
+    : [];
 
   let body: ReactNode;
-  if (!url) {
+  // The page's actions only make sense beside its own content.
+  let actions: ReactNode = null;
+  if (props.tab === "settings") {
+    body = props.children;
+  } else if (!url) {
     body = (
       <EmptyState
         icon={ServerCog}
         title={t("companion.notConfigured.title")}
         description={t("companion.notConfigured.description")}
-        action={
-          <Button onClick={openSettings}>
-            {t("companion.notConfigured.action")}
-          </Button>
-        }
+        action={<OpenSettingsButton />}
       />
     );
   } else if (capabilities.isPending) {
@@ -132,19 +140,18 @@ export function CompanionShell({
             <Button variant="outline" onClick={() => capabilities.refetch()}>
               {t("companion.settings.test")}
             </Button>
-            <Button onClick={openSettings}>
-              {t("companion.notConfigured.action")}
-            </Button>
+            <OpenSettingsButton />
           </div>
         }
       />
     );
-  } else if (!TABS.find((item) => item.id === tab)?.enabled(data)) {
+  } else if (!moduleTabs.some((item) => item.id === props.tab)) {
     body = (
       <EmptyState icon={AlertCircle} title={t("companion.moduleDisabled")} />
     );
   } else {
-    body = children(data);
+    body = props.children(data);
+    actions = props.actions;
   }
 
   return (
@@ -158,29 +165,54 @@ export function CompanionShell({
         <h1 className="hidden text-2xl font-bold tracking-tight md:block">
           {t("companion.title")}
         </h1>
-        {tabs.length > 0 && (
+        {url && (
           <div className="mt-2 flex flex-wrap items-center gap-2 md:mt-4">
-            <nav className="flex gap-1 rounded-full bg-muted p-1">
-              {tabs.map((item) => (
-                <Link
-                  key={item.id}
-                  to={item.route}
-                  className={cn(
-                    "rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
-                    item.id === tab
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover-supported:text-foreground",
-                  )}
-                >
+            <nav className="no-scrollbar flex max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-1">
+              {moduleTabs.map((item) => (
+                <TabLink key={item.id} to={item.route} active={item.id === tab}>
                   {t(`companion.tabs.${item.id}`)}
-                </Link>
+                </TabLink>
               ))}
+              <TabLink
+                to={ROUTES.COMPANION.SETTINGS}
+                active={tab === "settings"}
+              >
+                {t("companion.tabs.settings")}
+                <CompanionUpdatesBadge className="ml-1.5" />
+              </TabLink>
             </nav>
-            <div className="ml-auto flex items-center gap-2">{actions}</div>
+            {actions && (
+              <div className="ml-auto flex items-center gap-2">{actions}</div>
+            )}
           </div>
         )}
       </div>
       <div className="px-content-area pb-8 pt-4">{body}</div>
     </div>
+  );
+}
+
+function TabLink({
+  to,
+  active,
+  children,
+}: {
+  to: string;
+  active: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      to={to}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex shrink-0 items-center whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
+        active
+          ? "bg-background text-foreground shadow-sm"
+          : "text-muted-foreground hover-supported:text-foreground",
+      )}
+    >
+      {children}
+    </Link>
   );
 }

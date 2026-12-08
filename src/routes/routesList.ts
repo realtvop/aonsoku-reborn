@@ -71,6 +71,8 @@ const COMPANION = {
     PATH: "/companion/runs/:runId",
   },
   FILES: "/companion/files",
+  /** The connection, server settings and plugins: Discovery's last tab. */
+  SETTINGS: "/companion/settings",
 };
 
 /** The search page: a phone's Search tab and a wide window's sidebar row. */

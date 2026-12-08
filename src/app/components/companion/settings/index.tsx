@@ -3,8 +3,8 @@ import { Loader2, Unplug } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
-import { CompanionPlugins } from "@/app/components/settings/pages/companion/plugins";
-import { CompanionServerSettings } from "@/app/components/settings/pages/companion/server-settings";
+import { CompanionPlugins } from "@/app/components/companion/settings/plugins";
+import { CompanionServerSettings } from "@/app/components/companion/settings/server-settings";
 import {
   Content,
   ContentItem,
@@ -19,6 +19,7 @@ import {
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
+import { useKeepAliveActive } from "@/app/layout/keep-alive-outlet";
 import { companionErrorMessage } from "@/companion/errors";
 import type {
   CompanionCapabilities,
@@ -225,7 +226,8 @@ function ConnectionStatus({
 /** Managed services (shared warm daemons) with their warm-up button. */
 function CompanionServices() {
   const { t } = useTranslation();
-  const services = useCompanionServices();
+  // Polls only while this tab shows, not from the hidden cached page.
+  const services = useCompanionServices(useKeepAliveActive());
   const { warmupService } = useCompanionMutations();
   if ((services.data?.services.length ?? 0) === 0) return null;
   return (

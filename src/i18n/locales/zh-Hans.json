@@ -1248,11 +1248,12 @@
     "tabs": {
       "discover": "搜索",
       "runs": "任务",
-      "files": "文件"
+      "files": "文件",
+      "settings": "设置"
     },
     "notConfigured": {
       "title": "尚未连接 Companion 服务器",
-      "description": "在设置中添加 Companion Server 后，即可搜索其他来源、通过工作流下载并管理音乐文件夹。",
+      "description": "连接 Companion 服务器后，即可搜索其他来源、通过工作流下载并管理音乐文件夹。",
       "action": "打开设置"
     },
     "unauthorized": "Companion 服务器拒绝了此设备的令牌。",
@@ -1277,7 +1278,8 @@
       "services": "常驻服务",
       "warmup": "预热",
       "saved": "已保存 Companion 服务器",
-      "mixedContent": "当前页面通过 HTTPS 提供，浏览器可能会阻止 http:// 的 Companion 服务器。"
+      "mixedContent": "当前页面通过 HTTPS 提供，浏览器可能会阻止 http:// 的 Companion 服务器。",
+      "open": "在“发现”中打开"
     },
     "module": {
       "discovery": "发现",

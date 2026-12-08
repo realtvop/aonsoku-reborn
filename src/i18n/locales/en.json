@@ -1257,11 +1257,12 @@
     "tabs": {
       "discover": "Search",
       "runs": "Runs",
-      "files": "Files"
+      "files": "Files",
+      "settings": "Settings"
     },
     "notConfigured": {
       "title": "Companion server not connected",
-      "description": "Add a Companion Server in Settings to search other sources, download through workflows and manage your music folder.",
+      "description": "Connect a Companion Server to search other sources, download through workflows and manage your music folder.",
       "action": "Open settings"
     },
     "unauthorized": "The Companion Server rejected this device's token.",
@@ -1286,7 +1287,8 @@
       "services": "Services",
       "warmup": "Warm up",
       "saved": "Companion Server saved",
-      "mixedContent": "This page is served over HTTPS, so the browser may block an http:// Companion Server."
+      "mixedContent": "This page is served over HTTPS, so the browser may block an http:// Companion Server.",
+      "open": "Open in Discovery"
     },
     "module": {
       "discovery": "Discovery",

@@ -1,9 +1,10 @@
 import {
+  createContext,
+  type ReactNode,
   useContext,
   useEffect,
   useLayoutEffect,
   useRef,
-  type ReactNode,
 } from "react";
 import {
   UNSAFE_LocationContext,
@@ -67,6 +68,17 @@ type LocationContextValue = NonNullable<
 >;
 
 const DEFAULT_MAX = 10;
+
+const KeepAliveActiveContext = createContext(true);
+
+/**
+ * False while the page calling it is cached but hidden, so it can pause
+ * work only the visible page needs, such as polling. Always true outside
+ * the outlet and on routes that are not cached.
+ */
+export function useKeepAliveActive() {
+  return useContext(KeepAliveActiveContext);
+}
 
 export function KeepAliveOutlet({
   exclude = [],
@@ -153,12 +165,14 @@ export function KeepAliveOutlet({
         const active = entry.id === currentId;
         return (
           <UNSAFE_LocationContext.Provider key={entry.id} value={entry.locCtx}>
-            <div
-              style={active ? { display: "contents" } : { display: "none" }}
-              aria-hidden={!active}
-            >
-              {entry.element}
-            </div>
+            <KeepAliveActiveContext.Provider value={active}>
+              <div
+                style={active ? { display: "contents" } : { display: "none" }}
+                aria-hidden={!active}
+              >
+                {entry.element}
+              </div>
+            </KeepAliveActiveContext.Provider>
           </UNSAFE_LocationContext.Provider>
         );
       })}
