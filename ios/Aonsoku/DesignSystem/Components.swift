@@ -217,6 +217,33 @@ struct AppNavigationLink<Label: View>: View {
     }
 }
 
+/// A form row opening a page, with its disclosure chevron. On a Mac it
+/// pushes through the router as `AppNavigationLink` does, drawn as a row of
+/// the form rather than as a push button.
+struct AppFormLink<Label: View>: View {
+    let route: AppRoute
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        #if os(macOS)
+        AppNavigationLink(route: route) {
+            HStack(spacing: 8) {
+                label()
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .themeForeground(.mutedForeground)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        #else
+        NavigationLink(value: route, label: label)
+        #endif
+    }
+}
+
 /// Tile text sizes. iOS text styles render about 2pt smaller on macOS, so the
 /// Mac uses one step up for titles and captions.
 extension Font {

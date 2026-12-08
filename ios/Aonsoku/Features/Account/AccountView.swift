@@ -238,7 +238,6 @@ struct SettingsPageView: View {
             case .storage: StorageSettingsView()
             case .cacheManager: CacheManagerView()
             case .crossDevice: CrossDeviceSettingsView()
-            case .companion: CompanionSettingsView()
             case .about: AboutView()
             }
         }

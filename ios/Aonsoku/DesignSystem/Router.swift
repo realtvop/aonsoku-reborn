@@ -112,9 +112,14 @@ enum AppRoute: Hashable {
     case genres
     case radios
     case downloads
-    /// The Companion Server: search, runs and library files.
+    /// The Companion Server: search, runs, library files and its settings,
+    /// at `Router.companionPage`.
     case companion
     case companionRun(id: String)
+    /// The settings saved on the Companion Server.
+    case companionServerSettings
+    case companionPlugins
+    case companionPlugin(id: String)
 
     static func album(_ album: Album) -> AppRoute {
         .album(id: album.id, preview: album)
@@ -142,6 +147,26 @@ enum AppRoute: Hashable {
         default: self == other
         }
     }
+
+    /// Pages that show what the Companion Server holds, which close when
+    /// the device leaves it. Discovery itself stays, to connect again.
+    var needsCompanionServer: Bool {
+        switch self {
+        case .companionRun, .companionServerSettings, .companionPlugins, .companionPlugin: true
+        default: false
+        }
+    }
+}
+
+/// The pages of Discovery, the Companion Server's hub.
+enum CompanionPage: String, CaseIterable, Identifiable {
+    case discover
+    case runs
+    case files
+    /// The connection, what the server offers, and its administration.
+    case settings
+
+    var id: String { rawValue }
 }
 
 /// Sheets any screen can present. They appear over whatever is on top,
@@ -182,7 +207,6 @@ enum SettingsPage: Hashable {
     case storage
     case cacheManager
     case crossDevice
-    case companion
     case about
 }
 
@@ -248,6 +272,8 @@ final class Router {
     /// Counts requests to put the cursor in the search field (Find).
     private(set) var searchFocusRequests = 0
     @PerceptionIgnored private var takenSearchFocusRequests = 0
+    /// The page Discovery shows, here so that a link can open it at one.
+    var companionPage = CompanionPage.discover
 
     // Sidebar navigation (`style == .sidebar`).
     var section: SidebarSection = .home
@@ -257,6 +283,9 @@ final class Router {
     #if os(macOS)
     @PerceptionIgnored weak var sidebarPushObserver: (any MacSidebarPushObserver)?
     #endif
+    /// The sidebar lists Discovery, as it does while a Companion Server is
+    /// set up.
+    @PerceptionIgnored var showsDiscoverySection = false
     /// The settings page a Settings window shows when opened for a specific page.
     var settingsPage: SettingsPage?
     /// Incremented each time `openSettings(_:)` targets a specific page.
@@ -329,6 +358,51 @@ final class Router {
             if let top = path.last, top.showsSamePage(as: route) { return }
             setSectionPath(path + [route], for: section)
         }
+    }
+
+    /// Opens Discovery at `page`, closing what is presented over it: its
+    /// sidebar tab or section at its root where the sidebar lists it,
+    /// otherwise its page on the selected tab or section, uncovered when
+    /// that stack already holds it. This is how a device that has no
+    /// Companion Server yet reaches the form that connects one.
+    func openCompanion(_ page: CompanionPage) {
+        companionPage = page
+        sheet = nil
+        isAccountPresented = false
+        isNowPlayingPresented = false
+        switch style {
+        case .tabs:
+            if sidebarDestinations.contains(.discovery) {
+                if selectedTab == .discovery {
+                    setPath([], for: .discovery)
+                } else {
+                    _ = openSidebarDestination(.discovery, from: selectedTab)
+                }
+            } else if let index = currentPath.lastIndex(of: .companion) {
+                setPath(Array(currentPath[...index]), for: selectedTab)
+            } else {
+                navigate(to: .companion)
+            }
+        case .sidebar:
+            let path = sectionPaths[section] ?? []
+            if showsDiscoverySection {
+                // Selecting the selected section returns it to its root.
+                select(section: .discovery)
+            } else if let index = path.lastIndex(of: .companion) {
+                setSectionPath(Array(path[...index]), for: section)
+            } else {
+                navigate(to: .companion)
+            }
+        }
+    }
+
+    /// Replaces `tab`'s stack, for a change no link or Back button made.
+    private func setPath(_ path: [AppRoute], for tab: AppTab) {
+        guard path != self.path(for: tab) else { return }
+        paths[tab] = path
+        #if os(iOS)
+        tabPathObserver?.tabPathDidChange(tab, to: path)
+        #endif
     }
 
     private struct SidebarReturnOrigin {
@@ -562,6 +636,7 @@ final class Router {
         lastLibraryTab = .albums
         searchText = ""
         lastSearch = nil
+        companionPage = .discover
         sectionPaths.removeAll()
         sectionForwardPaths.removeAll()
         section = .home
@@ -618,6 +693,12 @@ struct RouteView: View {
                 CompanionView()
             case let .companionRun(id):
                 CompanionRunView(runId: id)
+            case .companionServerSettings:
+                CompanionServerSettingsView()
+            case .companionPlugins:
+                CompanionPluginsView()
+            case let .companionPlugin(id):
+                CompanionPluginDetailView(pluginId: id)
             }
         }
     }

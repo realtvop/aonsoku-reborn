@@ -80,6 +80,10 @@ struct MacSidebar: View {
             .appOnChange(of: companion.isConfigured) { _, isConfigured in
                 if !isConfigured, router.section == .discovery { router.select(section: .home) }
             }
+            // Links to Discovery select its row while there is one.
+            .appOnChange(of: companion.isConfigured, initial: true) { _, isConfigured in
+                router.showsDiscoverySection = isConfigured
+            }
             .appOnChange(of: showsHiddenCategory, initial: true) { _, isHidden in
                 guard isHidden else { return }
                 router.select(section: content.visibleLibraryCategories.first?.section ?? .home)

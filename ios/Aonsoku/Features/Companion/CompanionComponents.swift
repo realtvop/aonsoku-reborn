@@ -197,39 +197,68 @@ struct CompanionPreviewBar: View {
     }
 }
 
-/// The Companion Server row of the settings list, with how many plugin
-/// updates wait.
-struct CompanionSettingsRow: View {
-    @Environment(CompanionStore.self) private var companion
+/// How many plugin updates wait, as a count in a capsule. Nothing while
+/// there are none.
+struct CompanionUpdateBadge: View {
+    let count: Int
+    var isSmall = false
+
     @Environment(Localizer.self) private var t
 
     var body: some View {
         WithPerceptionTracking {
-            NavigationLink(value: SettingsPage.companion) {
-                Label {
-                    HStack {
-                        Text(t("companion.settings.title"))
-                        Spacer()
-                        if companion.pluginUpdateCount > 0 {
-                            Text(String(companion.pluginUpdateCount))
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
-                                .background(Color.accentColor, in: Capsule())
-                                .accessibilityLabel(t("companion.plugins.updatesFound", count: companion.pluginUpdateCount))
-                        }
-                    }
-                } icon: {
-                    SettingsIcon(systemImage: "externaldrive.connected.to.line.below")
-                }
+            if count > 0 {
+                Text(count > 99 ? "99+" : String(count))
+                    .font((isSmall ? Font.caption2 : .caption).weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, isSmall ? 5 : 7)
+                    .padding(.vertical, isSmall ? 1 : 2)
+                    .frame(minWidth: isSmall ? 18 : 22)
+                    .background(Color.accentColor, in: Capsule())
+                    .fixedSize()
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(t("companion.plugins.updatesFound", count: count))
             }
         }
     }
 }
 
-/// Shown where the Companion pages would be while no server is set up, or
-/// while it cannot be reached.
+/// The Companion Server row of the app's settings: it opens Discovery's
+/// Settings page, where the server is set up and managed, with how many
+/// plugin updates wait.
+struct CompanionSettingsRow: View {
+    @Environment(CompanionStore.self) private var companion
+    @Environment(Router.self) private var router
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            Button {
+                router.openCompanion(.settings)
+            } label: {
+                HStack(spacing: 8) {
+                    Label {
+                        Text(t("companion.settings.title"))
+                            .foregroundStyle(Color.primary)
+                    } icon: {
+                        SettingsIcon(systemImage: "externaldrive.connected.to.line.below")
+                    }
+                    Spacer(minLength: 0)
+                    CompanionUpdateBadge(count: companion.pluginUpdateCount)
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.weight(.semibold))
+                        .themeForeground(.mutedForeground, opacity: 0.7)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .accessibilityHint(t("companion.settings.open"))
+        }
+    }
+}
+
+/// Shown in place of Discovery's Search, Runs and Files while the server is
+/// being checked or cannot be reached. Its settings are one page away.
 struct CompanionUnavailableView: View {
     @Environment(CompanionStore.self) private var companion
     @Environment(Router.self) private var router
@@ -243,7 +272,7 @@ struct CompanionUnavailableView: View {
                     title: t("companion.notConfigured.title"), systemImage: CompanionSymbols.discovery,
                     description: t("companion.notConfigured.description")
                 ) {
-                    Button(t("companion.notConfigured.action")) { router.openSettings(.companion) }
+                    Button(t("companion.notConfigured.action")) { router.companionPage = .settings }
                         .appGlassButtonStyle(prominent: true)
                 }
             case .checking:
@@ -256,7 +285,7 @@ struct CompanionUnavailableView: View {
                     HStack {
                         Button(t("native.generic.retry")) { Task { await companion.refresh() } }
                             .appGlassButtonStyle(prominent: true)
-                        Button(t("companion.notConfigured.action")) { router.openSettings(.companion) }
+                        Button(t("companion.notConfigured.action")) { router.companionPage = .settings }
                             .appGlassButtonStyle()
                     }
                 }

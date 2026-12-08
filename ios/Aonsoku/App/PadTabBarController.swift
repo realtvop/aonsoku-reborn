@@ -1152,7 +1152,9 @@ struct PadTabBarController: UIViewControllerRepresentable {
             guard index <= path.count else { return false }
             switch path[index - 1] {
             case .albums, .songs, .artists, .playlists, .genres, .radios, .downloads: return true
-            case .album, .artist, .playlist, .companion, .companionRun: return false
+            case .album, .artist, .playlist, .companion, .companionRun, .companionServerSettings, .companionPlugins,
+                 .companionPlugin:
+                return false
             }
         }
 

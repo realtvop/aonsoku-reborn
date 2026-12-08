@@ -110,9 +110,7 @@ struct CompanionPluginsView: View {
                                     .themeForeground(.mutedForeground)
                             }
                             ForEach(list.plugins, id: \.id) { plugin in
-                                NavigationLink {
-                                    CompanionPluginDetailView(pluginId: plugin.id)
-                                } label: {
+                                AppFormLink(route: .companionPlugin(id: plugin.id)) {
                                     CompanionPluginRow(plugin: plugin)
                                 }
                             }
@@ -126,11 +124,9 @@ struct CompanionPluginsView: View {
             } empty: {
                 EmptyView()
             }
-            .navigationTitle(t("companion.plugins.title"))
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    WithPerceptionTracking { addMenu(list) }
-                }
+            .padListNavigationChrome(t("companion.plugins.title"), displayMode: .inline)
+            .appPageAction {
+                WithPerceptionTracking { addMenu(companion.plugins.value) }
             }
             .task { await companion.loadPlugins() }
             .refreshable { await companion.loadPlugins() }
@@ -326,7 +322,8 @@ struct CompanionPluginSourceBadge: View {
 // MARK: - Plugin
 
 /// One plugin: on or off, its update, settings, actions, versions, pin,
-/// restart and removal.
+/// restart and removal. It finds the plugin by its id in the server's list,
+/// and closes when a reload of that list no longer has it.
 struct CompanionPluginDetailView: View {
     let pluginId: String
 
@@ -336,9 +333,9 @@ struct CompanionPluginDetailView: View {
     @State private var isWorking = false
 
     @Environment(CompanionStore.self) private var companion
+    @Environment(Router.self) private var router
     @Environment(ToastCenter.self) private var toasts
     @Environment(Localizer.self) private var t
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         WithPerceptionTracking {
@@ -373,7 +370,18 @@ struct CompanionPluginDetailView: View {
                 }
             }
             .disabled(isWorking)
-            .navigationTitle(plugin?.rpcName ?? t("companion.plugins.title"))
+            .loadStates(companion.plugins.phase(t), isEmpty: plugin == nil) {
+                Task { await companion.loadPlugins() }
+            } empty: {
+                EmptyView()
+            }
+            .padListNavigationChrome(plugin?.rpcName ?? t("companion.plugins.title"), displayMode: .inline)
+            .padPageTitle(plugin?.rpcName)
+            // Opened again from Back and Forward after the list was dropped.
+            .task { if companion.plugins.value == nil { await companion.loadPlugins() } }
+            .appOnChange(of: companion.plugins.value?.plugins.map(\.id)) { _, ids in
+                if let ids, !ids.contains(pluginId) { close() }
+            }
             .sheet(isPresented: $isUpdating) {
                 if let plugin { CompanionPluginUpdateSheet(plugin: plugin) }
             }
@@ -502,8 +510,14 @@ struct CompanionPluginDetailView: View {
         perform {
             try await companion.removePlugin(plugin.id)
             toasts.success("companion.plugins.removed", ["name": plugin.rpcName])
-            if !plugin.overridesBundled { dismiss() }
+            // Removing an override brings the bundled plugin back under its id.
+            if !plugin.overridesBundled { close() }
         }
+    }
+
+    /// Leaves the page wherever it is open, and Forward no longer reaches it.
+    private func close() {
+        router.dismissRoutes { $0 == .companionPlugin(id: pluginId) }
     }
 }
 

@@ -3,9 +3,10 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
-/// The Companion Server this device uses: its address and token, what it
-/// offers, and, for its admin, its settings and plugins. The connection
-/// belongs to the device, not to an account.
+/// The Companion Server this device uses, as Discovery's Settings page: its
+/// address and token, what it offers, and, for its admin, links to its
+/// settings and plugins. The connection belongs to the device, not to an
+/// account. The page has no title of its own: Discovery's stays.
 struct CompanionSettingsView: View {
     @State private var url = ""
     @State private var token = ""
@@ -14,6 +15,7 @@ struct CompanionSettingsView: View {
     @State private var isConfirmingDisconnect = false
 
     @Environment(CompanionStore.self) private var companion
+    @Environment(Router.self) private var router
     @Environment(ToastCenter.self) private var toasts
     @Environment(Localizer.self) private var t
 
@@ -29,30 +31,19 @@ struct CompanionSettingsView: View {
                         modules(capabilities)
                         CompanionServicesSection()
                         Section {
-                            NavigationLink {
-                                CompanionServerSettingsView()
-                            } label: {
+                            AppFormLink(route: .companionServerSettings) {
                                 Label {
                                     Text(t("companion.admin.title"))
                                 } icon: {
                                     SettingsIcon(systemImage: "slider.horizontal.3")
                                 }
                             }
-                            NavigationLink {
-                                CompanionPluginsView()
-                            } label: {
+                            AppFormLink(route: .companionPlugins) {
                                 Label {
                                     HStack {
                                         Text(t("companion.plugins.title"))
                                         Spacer()
-                                        if companion.pluginUpdateCount > 0 {
-                                            Text(String(companion.pluginUpdateCount))
-                                                .font(.caption.weight(.semibold))
-                                                .foregroundStyle(.white)
-                                                .padding(.horizontal, 7)
-                                                .padding(.vertical, 2)
-                                                .background(Color.accentColor, in: Capsule())
-                                        }
+                                        CompanionUpdateBadge(count: companion.pluginUpdateCount)
                                     }
                                 } icon: {
                                     SettingsIcon(systemImage: "puzzlepiece.extension")
@@ -64,19 +55,9 @@ struct CompanionSettingsView: View {
                     }
                 }
             }
-            .navigationTitle(t("companion.settings.title"))
             .disabled(isConnecting)
             .onAppear(perform: prefill)
             .appOnChange(of: companion.connection?.url) { prefill(force: true) }
-            .task {
-                if case .failed = companion.status { await companion.refresh() }
-            }
-            .confirmationDialog(
-                t("companion.settings.disconnect"), isPresented: $isConfirmingDisconnect, titleVisibility: .visible
-            ) {
-                Button(t("companion.settings.disconnect"), role: .destructive, action: disconnect)
-                Button(t("generic.cancel"), role: .cancel) {}
-            }
         }
     }
 
@@ -143,6 +124,13 @@ struct CompanionSettingsView: View {
             .disabled(companion.status == .checking)
             Button(t("companion.settings.disconnect"), role: .destructive) {
                 isConfirmingDisconnect = true
+            }
+            // On the button, so that an iPad's popover points at it.
+            .confirmationDialog(
+                t("companion.settings.disconnect"), isPresented: $isConfirmingDisconnect, titleVisibility: .visible
+            ) {
+                Button(t("companion.settings.disconnect"), role: .destructive, action: disconnect)
+                Button(t("generic.cancel"), role: .cancel) {}
             }
         }
     }
@@ -214,6 +202,9 @@ struct CompanionSettingsView: View {
                 try await companion.disconnect()
                 url = ""
                 token = ""
+                // Runs, server settings and plugins left open on other
+                // stacks belong to the server this device just left.
+                router.dismissRoutes(where: \.needsCompanionServer)
             } catch {
                 toasts.show(companion: error, t)
             }
@@ -355,7 +346,7 @@ struct CompanionServerSettingsView: View {
             } empty: {
                 EmptyView()
             }
-            .navigationTitle(t("companion.admin.title"))
+            .padListNavigationChrome(t("companion.admin.title"), displayMode: .inline)
             .task { await companion.loadAdminSettings() }
             .appOnChange(of: companion.adminSettings.value) { if let value = companion.adminSettings.value { reset(value) } }
             .onAppear { if let settings { reset(settings) } }

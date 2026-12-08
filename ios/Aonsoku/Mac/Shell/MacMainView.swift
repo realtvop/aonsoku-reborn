@@ -15,7 +15,10 @@ struct MacMainView: View {
     @Environment(\.openSettings) private var openSettings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @AppStorage("mac.sidebar.section") private var storedSection = SidebarSection.home.storageKey
+    /// Where the selected section is saved, restored as the window opens.
+    static let sectionStorageKey = "mac.sidebar.section"
+
+    @AppStorage(MacMainView.sectionStorageKey) private var storedSection = SidebarSection.home.storageKey
     @State private var chrome = PadNavigationChromeState()
     @State private var placement = MacPlayerBarPlacement()
 

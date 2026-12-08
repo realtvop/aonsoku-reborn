@@ -3,56 +3,50 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
-/// The Companion Server's pages: search across its providers, the runs of
-/// its workflows and the music folder's files, as the web Discovery page.
+/// The Companion Server's pages, as the web Discovery page: search across
+/// its providers, the runs of its workflows, the music folder's files and
+/// the server's settings. Until a server is set up it is only the form that
+/// connects one.
 struct CompanionView: View {
-    enum Page: String, CaseIterable, Identifiable {
-        case discover
-        case runs
-        case files
-
-        var id: String { rawValue }
-    }
-
-    @State private var page = Page.discover
     // Kept here so switching pages keeps the search and the folder.
     @State private var search = CompanionDiscoverView.Search()
     @State private var folder = CompanionFilesView.Folder()
 
     @Environment(CompanionStore.self) private var companion
     @Environment(CompanionPreviewPlayer.self) private var preview
+    @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
 
     var body: some View {
         WithPerceptionTracking {
+            let page = companion.isConfigured ? router.companionPage : .settings
             Group {
-                if companion.isConnected {
-                    switch page {
-                    case .discover: CompanionDiscoverView(state: $search)
-                    case .runs: CompanionRunsView()
-                    case .files: CompanionFilesView(folder: $folder)
-                    }
-                } else {
+                switch page {
+                case .settings:
+                    CompanionSettingsView()
+                case .discover where companion.isConnected:
+                    CompanionDiscoverView(state: $search)
+                case .runs where companion.isConnected:
+                    CompanionRunsView()
+                case .files where companion.isConnected:
+                    CompanionFilesView(folder: $folder)
+                case .discover, .runs, .files:
                     CompanionUnavailableView()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
-                if companion.isConnected {
+                if companion.isConfigured || preview.item != nil {
                     VStack(spacing: 0) {
-                        Picker(t("companion.title"), selection: $page) {
-                            ForEach(Page.allCases) { page in
-                                Text(t("companion.tabs.\(page.rawValue)")).tag(page)
-                            }
+                        if companion.isConfigured {
+                            picker
                         }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .pageMargins()
-                        .padding(.vertical, 8)
                         CompanionPreviewBar()
                     }
                     .animation(.smooth, value: preview.item?.id)
-                    .themedBackground()
+                    // The band continues the page under it: the settings
+                    // form is grouped.
+                    .themedBackground(grouped: page == .settings)
                 }
             }
             .themedBackground()
@@ -62,6 +56,29 @@ struct CompanionView: View {
             }
             .onDisappear { preview.stop() }
         }
+    }
+
+    private var picker: some View {
+        Picker(t("companion.title"), selection: pageSelection) {
+            ForEach(CompanionPage.allCases) { page in
+                Text(t("companion.tabs.\(page.rawValue)")).tag(page)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        // Settings is the last segment, so the picker's corner is its own.
+        .overlay(alignment: .topTrailing) {
+            CompanionUpdateBadge(count: companion.pluginUpdateCount, isSmall: true)
+                .alignmentGuide(.top) { $0.height * 0.45 }
+                .alignmentGuide(.trailing) { $0.width * 0.6 }
+                .allowsHitTesting(false)
+        }
+        .pageMargins()
+        .padding(.vertical, 8)
+    }
+
+    private var pageSelection: Binding<CompanionPage> {
+        Binding(get: { router.companionPage }, set: { router.companionPage = $0 })
     }
 }
 

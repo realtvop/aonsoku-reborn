@@ -77,6 +77,8 @@ extension AppRoute {
         case .downloads: t("offline.badge.downloaded")
         case .companion: t("companion.title")
         case .companionRun: t("companion.tabs.runs")
+        case .companionServerSettings: t("companion.admin.title")
+        case .companionPlugins, .companionPlugin: t("companion.plugins.title")
         }
     }
 }

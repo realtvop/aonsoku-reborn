@@ -61,8 +61,7 @@ struct MacSettingsView: View {
                         MacCrossDeviceSettingsTab()
                     }
                     Tab(t("companion.settings.title"), systemImage: "externaldrive.connected.to.line.below", value: MacSettingsTab.companion) {
-                        // Server settings and plugins open as pages within the tab.
-                        NavigationStack { CompanionSettingsView() }
+                        MacCompanionSettingsTab()
                     }
                 }
             }
@@ -89,7 +88,6 @@ struct MacSettingsView: View {
         case .server: .server
         case .storage, .cacheManager: .storage
         case .crossDevice: .crossDevice
-        case .companion: .companion
         }
         selectedTab = (target.requiresAccount && !session.isSignedIn) ? .general : target
         if page == .cacheManager, session.isSignedIn {
