@@ -1,0 +1,40 @@
+# Aonsoku Companion Server beside Navidrome.
+#   docker compose -f docker-compose.companion.yml --profile companion up -d
+# The access token is written to ./data/token on first start (or set
+# COMPANION_TOKEN). Use the `companion-lite` profile for the image without
+# ffmpeg, Python and yt-dlp.
+x-companion: &companion
+  restart: unless-stopped
+  ports:
+    - "4545:4545"
+  environment:
+    PUID: "${PUID:-1000}"
+    PGID: "${PGID:-1000}"
+    COMPANION_TOKEN: "${COMPANION_TOKEN:-}"
+    NAVIDROME_URL: "${NAVIDROME_URL:-http://navidrome:4533}"
+    NAVIDROME_USERNAME: "${NAVIDROME_USERNAME:-}"
+    NAVIDROME_PASSWORD: "${NAVIDROME_PASSWORD:-}"
+    ALLOWED_IDENTITY_ORIGINS: "${ALLOWED_IDENTITY_ORIGINS:-}"
+  volumes:
+    # One data directory: databases, config.toml, workflows/, plugins/,
+    # cookies/ and the staged runs/. Staged files are moved into /music on
+    # commit; across volumes the move falls back to copy + atomic rename.
+    - "${COMPANION_DATA_DIR:-./data}:/data"
+    - "${MUSIC_DIR:-./music}:/music"
+
+services:
+  companion:
+    <<: *companion
+    profiles: ["companion"]
+    build:
+      context: .
+      target: full
+    image: aonsoku-companion:full
+
+  companion-lite:
+    <<: *companion
+    profiles: ["companion-lite"]
+    build:
+      context: .
+      target: lite
+    image: aonsoku-companion:lite
