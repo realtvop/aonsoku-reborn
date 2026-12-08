@@ -1593,6 +1593,13 @@
         "rollback": "回滚",
         "rollbackPins": "回滚后插件会被固定，自动更新不会再把新版本装回来。"
       }
+    },
+    "notify": {
+      "review": "{{name}} 已可审阅",
+      "reviewAction": "审阅",
+      "completed": "{{name}} 已完成",
+      "failed": "{{name}} 失败：{{message}}",
+      "open": "打开"
     }
   }
 }

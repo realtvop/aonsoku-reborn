@@ -1610,6 +1610,13 @@
         "rollback": "Roll back",
         "rollbackPins": "Rolling back pins the plugin, so automatic updates don't bring the newer version back."
       }
+    },
+    "notify": {
+      "review": "{{name}} is ready for review",
+      "reviewAction": "Review",
+      "completed": "{{name}} finished",
+      "failed": "{{name}} failed: {{message}}",
+      "open": "Open"
     }
   }
 }

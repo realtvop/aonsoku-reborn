@@ -15,6 +15,7 @@ import {
 } from "@tanstack/react-query";
 import { companionFetch } from "@/companion/client";
 import type { DiscoveryType } from "@/companion/types";
+import { useWatchedRuns } from "@/companion/watched-runs";
 import { useCompanionConnection } from "@/store/companion.store";
 
 /** Every Companion query key starts with the connection it belongs to. */
@@ -136,7 +137,8 @@ export function useLibraryFileMetadata(path: string | null) {
 /** Mutations; each refreshes the queries it affects. */
 export function useCompanionMutations() {
   const queryClient = useQueryClient();
-  const { base } = useCompanionKey();
+  const { url, base } = useCompanionKey();
+  const watch = useWatchedRuns((state) => state.watch);
   const invalidate = (...parts: unknown[]) =>
     queryClient.invalidateQueries({ queryKey: [...base, ...parts] });
 
@@ -146,7 +148,10 @@ export function useCompanionMutations() {
       inputs: Record<string, unknown>;
     }) =>
       companionFetch(companionApi.triggerRun(input.workflowId, input.inputs)),
-    onSuccess: () => invalidate("runs"),
+    onSuccess: (run) => {
+      watch(run.id, url);
+      invalidate("runs");
+    },
   });
 
   const runAction = useMutation({
@@ -167,7 +172,8 @@ export function useCompanionMutations() {
           : companionApi.retryRun(runId),
       );
     },
-    onSuccess: (_data, { runId }) => {
+    onSuccess: (_data, { runId, action }) => {
+      if (action === "retry") watch(runId, url);
       invalidate("runs");
       invalidate("run", runId);
     },

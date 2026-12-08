@@ -235,8 +235,8 @@ preview player and settings are described in
 - `src/app/tables/` — data table implementations.
 - Root observers live in `src/app/observers/` and are mounted in `App.tsx`.
   They include theme/lang/media session, native auth/remote commands, Android
-  back button handling, metadata sync, coordination, network monitoring, and
-  smart downloads.
+  back button handling, metadata sync, coordination, network monitoring,
+  smart downloads, and Companion run notifications.
 
 
 ## Styling
