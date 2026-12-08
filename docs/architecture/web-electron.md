@@ -337,6 +337,11 @@ player's motion, without Liquid Glass.
 - Opening and closing fly a copy of the cover between the player bar and the
   player for the drawer's 0.5s slide (`artwork-flight.ts`), except under
   Reduce Motion, for an immersive cover, or when the cover is out of sight.
+  An opening flight runs on the clock of vaul's own slide animation, which
+  starts only with the first frame that draws the player, not when it
+  opens. The copy hands over only once the cover is under it and its image
+  has faded in, waiting at most 400ms; otherwise the cover shows twice, or
+  flashes empty, as the drawer settles.
 - Pulled down (`pull-to-dismiss.ts`), the player closes past 100px (vaul's
   `closeThreshold`, at most 25% of the window), rounds its top corners from 0
   to 32px over the first 96px, and fades once it is 70% of the way down. The

@@ -13,8 +13,13 @@ const FLIGHT_EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
 const MIN_FLIGHT_MS = 250;
 /** How many frames an opening waits for the full player's cover to mount. */
 const MAX_WAIT_FRAMES = 8;
-/** How long a landing waits for the full player's cover to load. */
-const MAX_LOAD_WAIT_MS = 400;
+/**
+ * How long a landing waits for the cover it hands over to: to come to rest
+ * under the copy, and for its image to load and fade in.
+ */
+const MAX_LANDING_WAIT_MS = 400;
+/** How far, in pixels, the copy and the cover may be apart at a handover. */
+const LANDING_SLOP = 1;
 /** The flying cover fades as the one it covers shows again. */
 const LANDING_FADE_MS = 120;
 
@@ -116,11 +121,74 @@ function loadedImage(artwork: Element | null) {
   return image?.complete && image.naturalWidth > 0 ? image : null;
 }
 
+/**
+ * Whether a cover's image is drawn in full: loaded, and done fading in.
+ * CachedImage shows a loaded image over 300ms, so a copy that fades out as
+ * soon as the image is loaded leaves the place nearly empty for a moment.
+ */
+function isImageShown(artwork: Element) {
+  const image = loadedImage(artwork);
+  for (
+    let element: Element | null = image;
+    element;
+    element = element === artwork ? null : element.parentElement
+  ) {
+    if (Number.parseFloat(getComputedStyle(element).opacity) < 0.99) {
+      return false;
+    }
+  }
+  return !!image;
+}
+
+function isSameBox(a: DOMRect, b: DOMRect) {
+  return (
+    Math.abs(a.left - b.left) <= LANDING_SLOP &&
+    Math.abs(a.top - b.top) <= LANDING_SLOP &&
+    Math.abs(a.width - b.width) <= LANDING_SLOP &&
+    Math.abs(a.height - b.height) <= LANDING_SLOP
+  );
+}
+
 /** How far the drawer is from where it comes to rest. */
 function drawerOffset(drawer: Element) {
   const { transform } = getComputedStyle(drawer);
   if (!transform || transform === "none") return 0;
   return new DOMMatrixReadOnly(transform).m42;
+}
+
+/** vaul's slide that brings the drawer up, while it runs. */
+function drawerSlide(drawer: Element) {
+  return (
+    drawer
+      .getAnimations?.()
+      .find(
+        (animation) =>
+          "animationName" in animation &&
+          String(animation.animationName).startsWith("slideFrom"),
+      ) ?? null
+  );
+}
+
+function durationOf(animation: Animation) {
+  const duration = animation.effect?.getComputedTiming().duration;
+  return typeof duration === "number" ? duration : FLIGHT_MS;
+}
+
+/**
+ * Runs a flight on the clock of the drawer's slide. The slide only starts
+ * with the first frame that draws the full player, which mounting the
+ * player can hold back by a few hundred milliseconds; a flight timed from
+ * the moment the player opened would land while the drawer, and the cover
+ * in it, are still a few pixels short of where they rest.
+ */
+function keepPace(flight: Animation, slide: Animation) {
+  const sync = () => {
+    if (flight.playState === "running" && slide.startTime !== null) {
+      flight.startTime = slide.startTime;
+    }
+  };
+  if (slide.startTime !== null) sync();
+  else slide.ready.then(sync, () => {});
 }
 
 function createFlyer(source: HTMLImageElement) {
@@ -179,14 +247,24 @@ export function useArtworkFlight(
       const landedAt = performance.now();
       const reveal = () => {
         if (flightRef.current !== flight) return;
-        // The full player's cover may still be loading.
+        const connected = target.isConnected;
+        // Shown before it is under the copy, the cover would be seen twice;
+        // shown before its image is drawn, it would flash empty.
         if (
-          target.isConnected &&
-          !loadedImage(target) &&
-          performance.now() - landedAt < MAX_LOAD_WAIT_MS
+          connected &&
+          performance.now() - landedAt < MAX_LANDING_WAIT_MS &&
+          (!isSameBox(
+            target.getBoundingClientRect(),
+            flight.flyer.getBoundingClientRect(),
+          ) ||
+            !isImageShown(target))
         ) {
           flight.frame = requestAnimationFrame(reveal);
           return;
+        }
+        // Whatever has moved since, the copy fades exactly over the cover.
+        if (connected) {
+          Object.assign(flight.flyer.style, keyframe(boxOf(target)));
         }
         document.documentElement.removeAttribute(FLIGHT_ATTRIBUTE);
         const fade = flight.flyer.animate([{ opacity: 1 }, { opacity: 0 }], {
@@ -211,6 +289,8 @@ export function useArtworkFlight(
       source: HTMLImageElement | null,
       target: Element,
       duration: number,
+      // The drawer's slide, which the flight keeps time with.
+      pace: Animation | null = null,
     ) => {
       let flight = flightRef.current;
       let start = from;
@@ -234,6 +314,7 @@ export function useArtworkFlight(
         easing: FLIGHT_EASING,
       });
       flight.animation = animation;
+      if (pace) keepPace(animation, pace);
       const current = flight;
       animation.onfinish = () => {
         if (flightRef.current === current && current.animation === animation) {
@@ -286,12 +367,16 @@ export function useArtworkFlight(
         return;
       }
       const bar = flightRef.current ? null : findBarArtwork();
+      const slide = drawerSlide(drawer);
       fly(
         bar && boxOf(bar),
         boxOf(slot, drawerOffset(drawer)),
         loadedImage(slot) ?? loadedImage(bar),
         slot,
-        Math.max(FLIGHT_MS - (performance.now() - openedAt), MIN_FLIGHT_MS),
+        slide
+          ? durationOf(slide)
+          : Math.max(FLIGHT_MS - (performance.now() - openedAt), MIN_FLIGHT_MS),
+        slide,
       );
     };
     frame = requestAnimationFrame(start);
