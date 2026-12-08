@@ -614,7 +614,11 @@ export class PluginProvider implements Provider {
 
   dispose() {
     this.#disposed = true;
-    for (const pending of this.#pending.values()) clearTimeout(pending.timer);
+    // Calls in flight fail now rather than waiting forever.
+    for (const pending of this.#pending.values()) {
+      clearTimeout(pending.timer);
+      pending.reject(new Error("Plugin stopped"));
+    }
     this.#pending.clear();
     this.#kill();
     this.#child = null;
