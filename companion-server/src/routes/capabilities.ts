@@ -1,0 +1,47 @@
+import { Hono } from "hono";
+import type { AppContext } from "../app";
+import { SERVER_VERSION } from "../app";
+import { isAuthenticated } from "../http/auth";
+
+/**
+ * Public discovery of what this server offers. Unauthenticated callers get
+ * the module switches only; `authenticated` lets a client check its token.
+ */
+export function capabilityRoutes(ctx: AppContext) {
+  const app = new Hono();
+  app.get("/capabilities", async (c) => {
+    const { config } = ctx;
+    const authenticated = await isAuthenticated(
+      c.req.raw,
+      config.auth.tokens,
+      ctx.identity,
+    );
+    const modes = ["bearer", ...(ctx.identity.enabled ? ["navidrome"] : [])];
+    return c.json({
+      serverVersion: SERVER_VERSION,
+      auth: { required: true, modes, authenticated },
+      modules: {
+        discovery: { enabled: config.modules.discovery },
+        workflow: {
+          enabled: config.modules.workflow,
+          allowShellSteps: config.workflows.allowShellSteps,
+        },
+        library: {
+          enabled: config.modules.library && config.musicDir !== null,
+          readOnly: config.library.readOnly,
+          tagEditing: authenticated ? await ctx.tags.available() : undefined,
+        },
+        coordination: { enabled: false, protocolVersion: 1 },
+      },
+      navidrome: { scanConfigured: ctx.scanner.configured },
+      providers: authenticated
+        ? ctx.providers.list().map((provider) => ({
+            ...provider,
+            recommendedWorkflowId: ctx.providers.get(provider.id)
+              .recommendedWorkflowId,
+          }))
+        : [],
+    });
+  });
+  return app;
+}

@@ -1,0 +1,51 @@
+# Copy to ${DATA_DIR}/config.toml. Environment variables (PORT, MUSIC_DIR,
+# COMPANION_TOKEN, NAVIDROME_*, ALLOWED_IDENTITY_ORIGINS, ALLOW_SHELL_STEPS,
+# LIBRARY_READ_ONLY, YTDLP_BIN, YTDLP_ARGS, PYTHON_BIN, FFMPEG_BIN) win over it.
+
+[server]
+port = 4545
+# cors_origins = ["https://music.example.com"]   # default: any origin (token auth, no cookies)
+
+[auth]
+# tokens = ["long-random-string"]                # default: generated into ${DATA_DIR}/token
+# allowed_identity_origins = ["https://navidrome.example.com"]  # Navidrome admins may sign in
+
+[modules]
+discovery = true
+workflow = true
+library = true
+
+[workflows]
+allow_shell_steps = false   # `run:` steps are admin-only
+max_parallel_runs = 2
+retention_hours = 48        # staged runs are deleted after this
+
+[library]
+music_dir = "/music"
+read_only = false
+naming_template = "{albumArtist}/{album}/{disc}{track} - {title}"
+
+[navidrome]
+url = "http://navidrome:4533"
+username = "admin"
+password = "secret"
+scan_debounce_ms = 10000
+
+[providers.yt-dlp]
+enabled = true
+# extra_args = ["--js-runtimes", "bun"]
+
+[providers.plugins]
+call_timeout_ms = 20000
+download_timeout_ms = 1800000
+
+# A warm service shared by workflow runs (sibling container or subprocess).
+# [[services]]
+# id = "my-wrapper"
+# name = "My wrapper"
+# type = "external"          # or "process" with command = ["…"]
+# url = "http://my-wrapper:8080"
+# health_url = "http://my-wrapper:8080/health"
+# startup = "lazy"           # or "eager"
+# max_concurrent_jobs = 2
+# idle_ttl_seconds = 600     # process services only
