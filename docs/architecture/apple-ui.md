@@ -496,20 +496,27 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   cancel, retry and delete. Files: breadcrumbs, a name filter, previews, tags
   with lyrics and the `.lrc` sidecar, move or rename, move to trash, and a
   Navidrome scan; writes hide when the folder is read-only.
-- Settings (`CompanionSettingsView`, no title of its own): connection,
-  status, modules, providers and services, then links to Server settings
-  (`AppRoute.companionServerSettings`: env-locked rows read-only, save then
-  apply, with a confirmation while runs are in progress) and Plugins
-  (`AppRoute.companionPlugins`, each plugin `AppRoute.companionPlugin(id:)`,
-  found by id and closed wherever it is open once the list no longer has
-  it; the rows push with `AppFormLink`, which goes through the router on the
-  Mac like `AppNavigationLink`). Plugins: list, on/off, every setting type with
+- Settings (`CompanionSettingsView`, no title of its own): without a
+  server only the connection form; with one, a list of pages pushed with
+  `AppFormLink` (through the router on the Mac, like `AppNavigationLink`):
+  General (`AppRoute.companionGeneral`: status and version, modules,
+  providers, services with warm-up), Connection
+  (`AppRoute.companionConnection`: address, token, test, disconnect),
+  Server settings (`AppRoute.companionServerSettings`: env-locked rows
+  read-only, save then apply, with a confirmation while runs are in
+  progress), then a Plugins section with a row per installed plugin
+  (`AppRoute.companionPlugin(id:)`, found by id and closed wherever it is
+  open once the list no longer has it) and Manage plugins
+  (`AppRoute.companionPlugins`). While the server is checked or cannot be
+  reached, Server settings and the plugin rows are disabled. Plugins: list,
+  on/off, every setting type with
   `fileImporter` for `file` settings, which sends the text content, actions,
   restart, remove, GitHub installs with releases and notes, archive upload
   through `fileImporter`, updates, versions, rollback and pin). A change the
   server refuses while the plugin downloads for runs asks before retrying
-  with force (`companionGuard`). Disconnecting closes the run, server
-  settings and plugin pages on every stack (`AppRoute.needsCompanionServer`).
+  with force (`companionGuard`). Disconnecting closes the settings, run and
+  plugin pages on every stack (`AppRoute.needsCompanionServer`), so the
+  Settings page is the connection form again.
 - The account sheet keeps one Companion Server row (with the update count)
   that calls `Router.openCompanion(.settings)`: it closes the sheet and
   selects Discovery where the sidebar lists it, otherwise uncovers or pushes
