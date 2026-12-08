@@ -115,6 +115,10 @@ enum AppRoute: Hashable {
     /// The Companion Server: search, runs, library files and its settings,
     /// at `Router.companionPage`.
     case companion
+    /// Discovery's settings pages once a server is set up: whether it answers
+    /// and what it offers, and the address and token that reach it.
+    case companionGeneral
+    case companionConnection
     case companionRun(id: String)
     /// The settings saved on the Companion Server.
     case companionServerSettings
@@ -148,11 +152,14 @@ enum AppRoute: Hashable {
         }
     }
 
-    /// Pages that show what the Companion Server holds, which close when
-    /// the device leaves it. Discovery itself stays, to connect again.
+    /// Pages of the Companion Server this device uses, its connection
+    /// included, which close when the device leaves it. Discovery itself
+    /// stays: its Settings page is then the form that connects one again.
     var needsCompanionServer: Bool {
         switch self {
-        case .companionRun, .companionServerSettings, .companionPlugins, .companionPlugin: true
+        case .companionGeneral, .companionConnection, .companionRun, .companionServerSettings, .companionPlugins,
+             .companionPlugin:
+            true
         default: false
         }
     }
@@ -691,6 +698,10 @@ struct RouteView: View {
                 DownloadsView()
             case .companion:
                 CompanionView()
+            case .companionGeneral:
+                CompanionGeneralView()
+            case .companionConnection:
+                CompanionConnectionView()
             case let .companionRun(id):
                 CompanionRunView(runId: id)
             case .companionServerSettings:

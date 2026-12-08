@@ -3,11 +3,285 @@ import AonsokuKit
 import Perception
 import SwiftUI
 
-/// The Companion Server this device uses, as Discovery's Settings page: its
-/// address and token, what it offers, and, for its admin, links to its
-/// settings and plugins. The connection belongs to the device, not to an
+/// The Companion Server this device uses, as Discovery's Settings page. Until
+/// one is set up it is only the form that connects one; then it lists the
+/// settings' pages: General, Connection, Server settings, and the plugins
+/// installed on the server. The connection belongs to the device, not to an
 /// account. The page has no title of its own: Discovery's stays.
 struct CompanionSettingsView: View {
+    @Environment(CompanionStore.self) private var companion
+
+    var body: some View {
+        WithPerceptionTracking {
+            if companion.isConfigured {
+                CompanionSettingsMenu()
+            } else {
+                CompanionConnectionForm()
+            }
+        }
+    }
+}
+
+/// The settings' pages, once a server is set up. Those that read the server
+/// wait until it answers; General and Connection say why it does not.
+private struct CompanionSettingsMenu: View {
+    @Environment(CompanionStore.self) private var companion
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            let isConnected = companion.isConnected
+            ThemedForm {
+                WithPerceptionTracking {
+                    Section {
+                        AppFormLink(route: .companionGeneral) {
+                            CompanionMenuRow(title: t("companion.settings.sections.general"), systemImage: "info.circle") {
+                                CompanionStatusLabel()
+                                    .lineLimit(1)
+                            }
+                        }
+                        AppFormLink(route: .companionConnection) {
+                            CompanionMenuRow(title: t("companion.settings.sections.connection"), systemImage: "network") {
+                                Text(address)
+                                    .themeForeground(.mutedForeground)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
+                        }
+                    } footer: {
+                        if case let .failed(failure) = companion.status {
+                            Text(failure.message(t))
+                                .foregroundStyle(.red)
+                        }
+                    }
+                    Section {
+                        AppFormLink(route: .companionServerSettings) {
+                            CompanionMenuRow(title: t("companion.admin.title"), systemImage: "slider.horizontal.3") {
+                                EmptyView()
+                            }
+                        }
+                        .disabled(!isConnected)
+                    } footer: {
+                        if isConnected {
+                            Text(t("companion.admin.description"))
+                        } else if isUnreachable {
+                            Text(t("companion.settings.needsConnection"))
+                        }
+                    }
+                    Section {
+                        ForEach(companion.plugins.value?.plugins ?? [], id: \.id) { plugin in
+                            AppFormLink(route: .companionPlugin(id: plugin.id)) {
+                                CompanionPluginMenuRow(plugin: plugin)
+                            }
+                        }
+                        .disabled(!isConnected)
+                        AppFormLink(route: .companionPlugins) {
+                            CompanionMenuRow(title: t("companion.plugins.manage"), systemImage: "wrench.and.screwdriver") {
+                                CompanionUpdateBadge(count: companion.pluginUpdateCount)
+                            }
+                        }
+                        .disabled(!isConnected)
+                    } header: {
+                        Text(t("companion.plugins.title"))
+                    } footer: {
+                        if isUnreachable {
+                            Text(t("companion.settings.needsConnection"))
+                        }
+                    }
+                }
+            }
+            // Each plugin is a row here, so the list loads with the page and
+            // again once the server answers.
+            .task(id: isConnected) {
+                guard isConnected else { return }
+                await companion.loadPlugins()
+            }
+        }
+    }
+
+    /// Set up but not answering. While it is being checked the pages wait
+    /// without saying why.
+    private var isUnreachable: Bool {
+        if case .failed = companion.status { return true }
+        return false
+    }
+
+    /// The server's host and port, as the Connection row's summary.
+    private var address: String {
+        guard let url = companion.connection?.url else { return "" }
+        guard let components = URLComponents(string: url), let host = components.host else { return url }
+        return components.port.map { "\(host):\($0)" } ?? host
+    }
+}
+
+/// A row of the settings' pages: an icon, a title, and what the page holds
+/// at its end.
+private struct CompanionMenuRow<Detail: View>: View {
+    let title: String
+    let systemImage: String
+    @ViewBuilder let detail: () -> Detail
+
+    var body: some View {
+        WithPerceptionTracking {
+            Label {
+                HStack(spacing: 8) {
+                    Text(title)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    detail()
+                }
+            } icon: {
+                SettingsIcon(systemImage: systemImage)
+            }
+        }
+    }
+}
+
+/// A plugin as a row of the settings' pages: its name, its state and
+/// whether an update waits.
+private struct CompanionPluginMenuRow: View {
+    let plugin: CompanionPlugin
+
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            CompanionMenuRow(title: plugin.rpcName, systemImage: "puzzlepiece.extension") {
+                Group {
+                    if !plugin.enabled {
+                        Text(t("companion.status.disabled"))
+                            .themeForeground(.mutedForeground)
+                    } else if let status = plugin.status {
+                        Text(t("companion.status.\(status.rawValue)"))
+                            .foregroundStyle(status.tint)
+                    }
+                }
+                .lineLimit(1)
+                CompanionUpdateBadge(count: plugin.canUpdate ? 1 : 0)
+            }
+        }
+    }
+}
+
+/// Whether the server answers: connected with its version, being checked,
+/// or not connected.
+private struct CompanionStatusLabel: View {
+    @Environment(CompanionStore.self) private var companion
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            switch companion.status {
+            case .connected:
+                Label(
+                    t("companion.settings.connected", ["version": companion.capabilities?.serverVersion ?? ""]),
+                    systemImage: "checkmark.circle.fill"
+                )
+                .foregroundStyle(.green)
+            case .checking:
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text(t("companion.settings.checking"))
+                }
+            case .failed, .notConfigured:
+                Label(t("companion.settings.failed"), systemImage: "xmark.circle.fill")
+                    .foregroundStyle(.red)
+            }
+        }
+    }
+}
+
+// MARK: - General
+
+/// Whether the server answers, and what it offers: its modules, its
+/// providers with their health, and the helper processes it runs.
+struct CompanionGeneralView: View {
+    @Environment(CompanionStore.self) private var companion
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            ThemedForm {
+                WithPerceptionTracking {
+                    Section {
+                        LabeledContent(t("companion.settings.status")) {
+                            CompanionStatusLabel()
+                        }
+                        if case let .failed(failure) = companion.status {
+                            Text(failure.message(t))
+                                .font(.callout)
+                                .foregroundStyle(.red)
+                        }
+                    }
+                    if let capabilities = companion.capabilities, companion.isConnected {
+                        modules(capabilities)
+                        CompanionServicesSection()
+                    }
+                }
+            }
+            .padListNavigationChrome(t("companion.settings.sections.general"), displayMode: .inline)
+            .refreshable {
+                await companion.refresh()
+                if companion.isConnected { await companion.loadServices() }
+            }
+        }
+    }
+
+    private func modules(_ capabilities: CompanionCapabilities) -> some View {
+        Group {
+            Section(t("companion.settings.modules")) {
+                moduleRow("companion.module.discovery", on: capabilities.modules.discovery.enabled)
+                moduleRow("companion.module.workflow", on: capabilities.modules.workflow.enabled)
+                LabeledContent(t("companion.module.library")) {
+                    Text(t(!capabilities.modules.library.enabled ? "companion.status.disabled"
+                        : capabilities.modules.library.readOnly ? "companion.status.readOnly" : "companion.status.enabled"))
+                }
+                moduleRow("companion.module.coordination", on: capabilities.modules.coordination.enabled)
+            }
+            if !capabilities.providers.isEmpty {
+                Section(t("companion.settings.providers")) {
+                    ForEach(capabilities.providers, id: \.id) { provider in
+                        LabeledContent {
+                            Text(t("companion.status.\(provider.status.rawValue)"))
+                                .foregroundStyle(provider.status.tint)
+                        } label: {
+                            Text(provider.rpcName)
+                            if let message = provider.message, provider.status != .healthy {
+                                Text(message)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func moduleRow(_ key: String, on: Bool) -> some View {
+        LabeledContent(t(key)) {
+            Text(t(on ? "companion.status.enabled" : "companion.status.disabled"))
+        }
+    }
+}
+
+// MARK: - Connection
+
+/// The address and token this device reaches the server with, its status,
+/// a test and a way to leave it.
+struct CompanionConnectionView: View {
+    @Environment(Localizer.self) private var t
+
+    var body: some View {
+        WithPerceptionTracking {
+            CompanionConnectionForm()
+                .padListNavigationChrome(t("companion.settings.sections.connection"), displayMode: .inline)
+        }
+    }
+}
+
+/// The form that connects a server: the first connection on Discovery's
+/// Settings page, and the Connection page, which adds the status with Test
+/// and Disconnect once a server is set up.
+private struct CompanionConnectionForm: View {
     @State private var url = ""
     @State private var token = ""
     @State private var didPrefill = false
@@ -26,32 +300,6 @@ struct CompanionSettingsView: View {
                     connection
                     if companion.isConfigured {
                         status
-                    }
-                    if let capabilities = companion.capabilities, companion.isConnected {
-                        modules(capabilities)
-                        CompanionServicesSection()
-                        Section {
-                            AppFormLink(route: .companionServerSettings) {
-                                Label {
-                                    Text(t("companion.admin.title"))
-                                } icon: {
-                                    SettingsIcon(systemImage: "slider.horizontal.3")
-                                }
-                            }
-                            AppFormLink(route: .companionPlugins) {
-                                Label {
-                                    HStack {
-                                        Text(t("companion.plugins.title"))
-                                        Spacer()
-                                        CompanionUpdateBadge(count: companion.pluginUpdateCount)
-                                    }
-                                } icon: {
-                                    SettingsIcon(systemImage: "puzzlepiece.extension")
-                                }
-                            }
-                        } footer: {
-                            Text(t("companion.admin.description"))
-                        }
                     }
                 }
             }
@@ -96,22 +344,7 @@ struct CompanionSettingsView: View {
     private var status: some View {
         Section {
             LabeledContent(t("companion.settings.status")) {
-                switch companion.status {
-                case .connected:
-                    Label(
-                        t("companion.settings.connected", ["version": companion.capabilities?.serverVersion ?? ""]),
-                        systemImage: "checkmark.circle.fill"
-                    )
-                    .foregroundStyle(.green)
-                case .checking:
-                    HStack(spacing: 6) {
-                        ProgressView().controlSize(.small)
-                        Text(t("companion.settings.checking"))
-                    }
-                case .failed, .notConfigured:
-                    Label(t("companion.settings.failed"), systemImage: "xmark.circle.fill")
-                        .foregroundStyle(.red)
-                }
+                CompanionStatusLabel()
             }
             if case let .failed(failure) = companion.status {
                 Text(failure.message(t))
@@ -135,41 +368,6 @@ struct CompanionSettingsView: View {
         }
     }
 
-    private func modules(_ capabilities: CompanionCapabilities) -> some View {
-        Group {
-            Section(t("companion.settings.modules")) {
-                moduleRow("companion.module.discovery", on: capabilities.modules.discovery.enabled)
-                moduleRow("companion.module.workflow", on: capabilities.modules.workflow.enabled)
-                LabeledContent(t("companion.module.library")) {
-                    Text(t(!capabilities.modules.library.enabled ? "companion.status.disabled"
-                        : capabilities.modules.library.readOnly ? "companion.status.readOnly" : "companion.status.enabled"))
-                }
-                moduleRow("companion.module.coordination", on: capabilities.modules.coordination.enabled)
-            }
-            if !capabilities.providers.isEmpty {
-                Section(t("companion.settings.providers")) {
-                    ForEach(capabilities.providers, id: \.id) { provider in
-                        LabeledContent {
-                            Text(t("companion.status.\(provider.status.rawValue)"))
-                                .foregroundStyle(provider.status.tint)
-                        } label: {
-                            Text(provider.rpcName)
-                            if let message = provider.message, provider.status != .healthy {
-                                Text(message)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private func moduleRow(_ key: String, on: Bool) -> some View {
-        LabeledContent(t(key)) {
-            Text(t(on ? "companion.status.enabled" : "companion.status.disabled"))
-        }
-    }
-
     private func prefill() { prefill(force: false) }
 
     private func prefill(force: Bool) {
@@ -184,6 +382,11 @@ struct CompanionSettingsView: View {
         guard !address.isEmpty, !isConnecting else { return }
         let secret = token.trimmingCharacters(in: .whitespacesAndNewlines)
         isConnecting = true
+        // A first connection swaps this form for the settings' pages before
+        // the server answers, so the task keeps the stores it reports to.
+        let companion = companion
+        let toasts = toasts
+        let t = t
         Task {
             defer { isConnecting = false }
             do {
@@ -197,13 +400,18 @@ struct CompanionSettingsView: View {
     }
 
     private func disconnect() {
+        let companion = companion
+        let router = router
+        let toasts = toasts
+        let t = t
         Task {
             do {
                 try await companion.disconnect()
                 url = ""
                 token = ""
-                // Runs, server settings and plugins left open on other
-                // stacks belong to the server this device just left.
+                // This page, runs, server settings and plugins left open on
+                // any stack belong to the server this device just left;
+                // Discovery's Settings page is the connect form again.
                 router.dismissRoutes(where: \.needsCompanionServer)
             } catch {
                 toasts.show(companion: error, t)
