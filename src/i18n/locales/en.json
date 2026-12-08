@@ -1255,7 +1255,7 @@
   "companion": {
     "title": "Companion",
     "tabs": {
-      "discover": "Discover",
+      "discovery": "Discovery",
       "runs": "Runs",
       "files": "Files"
     },
@@ -1306,7 +1306,7 @@
       "ready": "Ready",
       "failed": "Failed"
     },
-    "discover": {
+    "discovery": {
       "placeholder": "Search or paste a link",
       "search": "Search",
       "allProviders": "All providers",

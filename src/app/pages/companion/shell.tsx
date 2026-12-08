@@ -12,7 +12,7 @@ import { useCompanionCapabilities, useCompanionKey } from "@/queries/companion";
 import { ROUTES } from "@/routes/routesList";
 import { useAppSettings } from "@/store/app.store";
 
-export type CompanionTab = "discover" | "runs" | "files";
+export type CompanionTab = "discovery" | "runs" | "files";
 
 const TABS: {
   id: CompanionTab;
@@ -20,8 +20,8 @@ const TABS: {
   enabled: (c: CompanionCapabilities) => boolean;
 }[] = [
   {
-    id: "discover",
-    route: ROUTES.COMPANION.DISCOVER,
+    id: "discovery",
+    route: ROUTES.COMPANION.DISCOVERY,
     enabled: (c) => c.modules.discovery.enabled,
   },
   {

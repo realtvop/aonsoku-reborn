@@ -52,7 +52,7 @@ export const mainMenuItems = [
 const companionMenuItem = {
   id: SidebarItems.Companion,
   title: "sidebar.companion",
-  route: ROUTES.COMPANION.DISCOVER,
+  route: ROUTES.COMPANION.DISCOVERY,
   icon: ServerCog,
 };
 

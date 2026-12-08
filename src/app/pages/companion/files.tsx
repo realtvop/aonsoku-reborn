@@ -320,7 +320,7 @@ function EntryRow({
           size="icon"
           variant="ghost"
           className="size-8 shrink-0 rounded-full"
-          aria-label={t("companion.discover.preview")}
+          aria-label={t("companion.discovery.preview")}
           onClick={() =>
             toggle({
               key,

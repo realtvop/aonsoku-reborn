@@ -28,15 +28,15 @@ import { convertSecondsToTime } from "@/utils/convertSecondsToTime";
 
 const TYPES: DiscoveryType[] = ["track", "album", "playlist"];
 
-export default function CompanionDiscoverPage() {
+export default function CompanionDiscoveryPage() {
   return (
-    <CompanionShell tab="discover">
-      {(capabilities) => <Discover capabilities={capabilities} />}
+    <CompanionShell tab="discovery">
+      {(capabilities) => <Discovery capabilities={capabilities} />}
     </CompanionShell>
   );
 }
 
-function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
+function Discovery({ capabilities }: { capabilities: CompanionCapabilities }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
@@ -74,7 +74,7 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
           <Input
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder={t("companion.discover.placeholder")}
+            placeholder={t("companion.discovery.placeholder")}
             className="pl-9"
             autoCorrect="off"
             autoCapitalize="off"
@@ -85,7 +85,7 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
           {search.isFetching ? (
             <Loader2 className="size-4 animate-spin" />
           ) : (
-            t("companion.discover.search")
+            t("companion.discovery.search")
           )}
         </Button>
       </form>
@@ -93,7 +93,7 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
       <div className="flex flex-wrap items-center gap-2">
         {TYPES.map((item) => (
           <Chip key={item} active={type === item} onClick={() => setType(item)}>
-            {t(`companion.discover.type.${item}`)}
+            {t(`companion.discovery.type.${item}`)}
           </Chip>
         ))}
         {searchable.length > 1 && (
@@ -103,7 +103,7 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
               active={providers.length === 0}
               onClick={() => setProviders([])}
             >
-              {t("companion.discover.allProviders")}
+              {t("companion.discovery.allProviders")}
             </Chip>
             {searchable.map((provider) => (
               <Chip
@@ -125,7 +125,7 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
           className="flex items-center gap-2 text-xs text-muted-foreground"
         >
           <AlertTriangle className="size-3.5 text-amber-500" />
-          {t("companion.discover.providerError", {
+          {t("companion.discovery.providerError", {
             provider:
               capabilities.providers.find((p) => p.id === error.provider)
                 ?.name ?? error.provider,
@@ -136,7 +136,7 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
 
       {!query ? (
         <p className="py-16 text-center text-sm text-muted-foreground">
-          {t("companion.discover.empty")}
+          {t("companion.discovery.empty")}
         </p>
       ) : search.error ? (
         <p className="py-16 text-center text-sm text-destructive">
@@ -148,7 +148,7 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
         </div>
       ) : search.data && search.data.results.length === 0 ? (
         <p className="py-16 text-center text-sm text-muted-foreground">
-          {t("companion.discover.noResults")}
+          {t("companion.discovery.noResults")}
         </p>
       ) : (
         <ul
@@ -276,7 +276,7 @@ function ResultRow({
           {result.inLibrary && (
             <span className="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="size-3" />
-              {t("companion.discover.inLibrary")}
+              {t("companion.discovery.inLibrary")}
             </span>
           )}
         </div>
@@ -287,8 +287,8 @@ function ResultRow({
           variant="ghost"
           className="size-9 shrink-0 rounded-full"
           onClick={preview}
-          aria-label={t("companion.discover.preview")}
-          title={t("companion.discover.preview")}
+          aria-label={t("companion.discovery.preview")}
+          title={t("companion.discovery.preview")}
         >
           {playing ? (
             <Pause className="size-4 fill-current" />
@@ -303,8 +303,8 @@ function ResultRow({
           variant="ghost"
           className="size-9 shrink-0 rounded-full"
           onClick={onDownload}
-          aria-label={t("companion.discover.download")}
-          title={t("companion.discover.download")}
+          aria-label={t("companion.discovery.download")}
+          title={t("companion.discovery.download")}
         >
           <Download className="size-4" />
         </Button>

@@ -64,7 +64,7 @@ const MOBILE = {
 
 /** Optional Companion Server pages (docs/architecture/companion-server.md). */
 const COMPANION = {
-  DISCOVER: "/companion",
+  DISCOVERY: "/companion/discovery",
   RUNS: "/companion/runs",
   RUN: {
     PAGE: (runId: string) => `/companion/runs/${runId}`,
