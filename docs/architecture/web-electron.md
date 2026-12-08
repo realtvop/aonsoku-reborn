@@ -284,11 +284,10 @@ Web and Electron follow the native iPad layout where the platforms allow it
   (`src/app/components/sidebar/library-section.tsx`, opened from the Edit
   button shown on hover or the Library header's context menu) reorders and
   hides them. Sidebar playlists show their covers.
-- The open sidebar ends with `SidebarAccountBar`
-  (`src/app/components/header/user-dropdown.tsx`); the header shows the
-  account only while the sidebar is collapsed. `AccountDialogs`, mounted once
-  by the base layout, owns the shortcuts and About dialogs and their hotkeys,
-  which every account menu opens through `ui.store`'s `accountDialogs`.
+- The desktop header shows the account menu at the top right with the sidebar
+  expanded or collapsed. `AccountDialogs`, mounted once by the base layout,
+  owns the shortcuts and About dialogs and their hotkeys, which every account
+  menu opens through `ui.store`'s `accountDialogs`.
 - Album pages switch between tiles and rows (`albumsPageViewType`,
   `AlbumListRow`), and so do the playlists (`playlistsPageViewType`, null
   until the user picks: tiles on a wide page, rows on a phone). The mobile

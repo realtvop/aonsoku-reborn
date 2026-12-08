@@ -1,6 +1,5 @@
 import { memo } from "react";
 
-import { SidebarAccountBar } from "@/app/components/header/user-dropdown";
 import { CreatePlaylistDialog } from "@/app/components/playlist/form-dialog";
 import {
   SidebarPlaylists,
@@ -54,7 +53,6 @@ export function Sidebar({ className }: SidebarProps) {
         </div>
 
         <SidebarPlaylists />
-        <SidebarAccountBar />
         <ResizeHandle
           side="right"
           onMouseDown={handleMouseDown}
