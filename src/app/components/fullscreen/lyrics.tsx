@@ -453,6 +453,23 @@ function SyncedLyrics({ lyricLines, offsetMs, hasRomaji }: SyncedLyricsProps) {
     scheduleTouchScrollBlurRestore();
   }, [setTouchScrolling, scheduleTouchScrollBlurRestore]);
 
+  // AMLL scrolls the lines itself on `wheel` but leaves the event's default,
+  // so the page under the right panel scrolled along. React's wheel listener
+  // is passive and cannot cancel it. Pinch and Ctrl+wheel still zoom.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const keepScrollInLyrics = (event: WheelEvent) => {
+      if (!event.ctrlKey) event.preventDefault();
+    };
+
+    container.addEventListener("wheel", keepScrollInLyrics, {
+      passive: false,
+    });
+    return () => container.removeEventListener("wheel", keepScrollInLyrics);
+  }, []);
+
   const seekToLyricLine = useCallback(
     (lineIndex: number) => {
       const lyricLine = lyricLines[lineIndex];
@@ -725,7 +742,7 @@ function UnsyncedLyrics({ lines, translationLines }: UnsyncedLyricsProps) {
   return (
     <ScrollArea
       type="always"
-      className="w-full h-full overflow-y-auto text-left font-semibold text-xl 2xl:text-2xl px-2 scroll-smooth"
+      className="w-full h-full overflow-y-auto overscroll-contain text-left font-semibold text-xl 2xl:text-2xl px-2 scroll-smooth [&_[data-radix-scroll-area-viewport]]:overscroll-contain"
       thumbClassName="secondary-thumb-bar"
       ref={lyricsBoxRef}
       data-vaul-no-drag
