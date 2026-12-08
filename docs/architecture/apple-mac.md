@@ -24,8 +24,9 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   enables them on iOS and iPadOS only. On macOS, row actions are available
   through menus and other desktop controls.
   The app has one main `Window` scene (`MacWindowID.main`). `Router(style:
-  .sidebar)` keeps one stack per `SidebarSection` (Home, Search, the library's
-  categories, All Playlists and the user's playlists) in `sectionPaths`. `navigate(to:)` pushes
+  .sidebar)` keeps one stack per `SidebarSection` (Home, Search, Discovery
+  while a Companion Server is set up, the library's categories, All
+  Playlists and the user's playlists) in `sectionPaths`. `navigate(to:)` pushes
   on the selected section and closes Now Playing. `select(section:)` opens a
   section at its root, as the iPad's sidebar does. SwiftUI empties the new
   section's path a moment after a sidebar's selection changed, so a page pushed in
@@ -53,8 +54,12 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   selected section is saved in `@AppStorage("mac.sidebar.section")`, the window
   frame under the autosave name `AonsokuMainWindow`. `Router.openSettings` calls
   `settingsWindowOpener` when the shell set one, so shared pages open the
-  Settings window instead of the account sheet.
-  `MacSidebar` has the iPad's rows: Search and Home, the Library categories
+  Settings window instead of the account sheet. The Settings window has a
+  Companion Server tab (`MacSettingsTab.companion`, shown with an account),
+  which hosts the shared `CompanionSettingsView` in a `NavigationStack` so
+  Server settings and Plugins open as pages within it.
+  `MacSidebar` has the iPad's rows: Search, Home and Discovery (when
+  configured), the Library categories
   (`ContentSettings.libraryOrder` and `hiddenLibraryCategories`; they reorder by
   dragging, and the Library header's context menu opens Edit mode for hiding
   them), All Playlists (the page of every playlist, which the iPad's Library tab

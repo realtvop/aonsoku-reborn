@@ -475,6 +475,41 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   at its top anchor. That row cancels the List pan and dismisses the player;
   other rows continue to browse history. The grabber also dismisses the player.
 
+## Companion Server screens
+
+- `Features/Companion/` holds the screens over `CompanionStore` and
+  `CompanionPreviewPlayer`, shared by iOS and the Mac. `CompanionView` is
+  the Discovery page: a segmented Search / Runs / Files picker that keeps
+  each page's search and folder while switching, the preview bar, and
+  `CompanionUnavailableView` (not configured, unreachable or unauthorized)
+  in place of the pages. A preview stops when the page goes away and when
+  local playback starts.
+- Search: type and provider chips, results with artwork, previews and a
+  download that opens `CompanionTriggerSheet` (the workflow's inputs as a
+  form, the result's link prefilled; the new run's page opens on success).
+  Runs: newest first with paging; `CompanionRunView` (`AppRoute.companionRun`)
+  follows the run live with its steps, logs and staged tracks to select, tag
+  (`CompanionTagEditor`), preview and import with a duplicate policy, plus
+  cancel, retry and delete. Files: breadcrumbs, a name filter, previews, tags
+  with lyrics and the `.lrc` sidecar, move or rename, move to trash, and a
+  Navidrome scan; writes hide when the folder is read-only.
+- Settings → Companion Server (`SettingsPage.companion`,
+  `CompanionSettingsView`, with the plugin update count on its row):
+  connection, status, modules, providers and services, then Server settings
+  (env-locked rows read-only, save then apply, with a confirmation while
+  runs are in progress) and Plugins (list, on/off, every setting type with
+  `fileImporter` for `file` settings, which sends the text content, actions,
+  restart, remove, GitHub installs with releases and notes, archive upload
+  through `fileImporter`, updates, versions, rollback and pin). A change the
+  server refuses while the plugin downloads for runs asks before retrying
+  with force (`companionGuard`).
+- Navigation: `AppTab.discovery` / `SidebarSection.discovery` follow Home in
+  the iPad sidebar (a UIKit tab hidden while no server is set up, or a row
+  in the pre-iOS 26 sidebar) and the Mac sidebar, opening `AppRoute.companion`.
+  On iPhone it is a row after the Library categories, as on the web's phone
+  layout. When the server is removed while Discovery is selected, Home is
+  selected instead.
+
 ## Native iOS AMLL lyrics
 
 SyncedLyricsView.swift and the pure Swift LyricsMotion.swift implement native AMLL-style line springs, following and browsing. LyricsText.swift measures and draws unlimited wrapping UILabel text at an explicit width; transforms must not feed back into line geometry. Keep original text semibold to preserve wrapping.

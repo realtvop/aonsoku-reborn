@@ -92,8 +92,15 @@ cd companion-server && bun install --frozen-lockfile
 cd companion-server && bun test            # unit + API tests; no network, Python or ffmpeg needed
 cd companion-server && bunx tsc --noEmit
 cd companion-server && bun run dev         # DATA_DIR defaults to ~/.aonsoku-companion
+cd companion-server && bun run plugin:new my-plugin            # copies plugins/_template into ${DATA_DIR}/plugins (--dir elsewhere)
+cd companion-server && bun run plugin:pack plugins/my-plugin   # <id>-<version>.tar.gz + SHA256SUMS (--out <folder>)
+cd companion-server && bun run plugin:run plugins/yt-dlp health  # initialize + one call; [params-json] [--settings <json>]
+cd companion-server && UPDATE_CONTRACT_FIXTURES=1 bun test test/contract.test.ts  # rewrite the core's Companion fixtures
 cd companion-server && docker build --target full -t aonsoku-companion:full .
 cd companion-server && docker compose -f docker-compose.companion.yml --profile companion up -d
+# CI: .github/workflows/companion-server.yml runs bun test, tsc and Biome, then
+# builds the lite and full images (not pushed) and waits for each one's health
+# check and for the bundled yt-dlp plugin in /v1/capabilities.
 
 # Android native app (Gradle 9 wrapper, JDK 21; install Node dependencies as above).
 # The build reads package.json (version), src/i18n/locales and public/fonts

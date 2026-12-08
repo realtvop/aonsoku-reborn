@@ -402,7 +402,8 @@ server's answers, error mapping and pure run and plugin helpers.
 - **Uploads.** Plugin archives go through the optional `HostUpload` port: the
   host streams a file it copied into its own temporary folder as multipart
   form data. Without the port, `installPluginArchive` fails with
-  `UNSUPPORTED`.
+  `UNSUPPORTED`. Apple mounts it (`HostUploadAdapter`); Android does not
+  yet.
 - **Native shapes.** Values that can be any JSON scalar (workflow inputs and
   defaults, settings, plugin values) travel as JSON text, and string-keyed
   maps whose order matters become lists. Edits that must say "clear" send a

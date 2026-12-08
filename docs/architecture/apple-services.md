@@ -228,6 +228,46 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   release workflow calls it to attach the unsigned native iOS IPA.
   The build and TestFlight workflows select the latest stable Xcode installed
   on GitHub's `xcode-27` runner before running native scripts or archiving.
+## Companion Server
+
+- `CompanionStore` (`Companion/CompanionStore.swift`, `@Perceptible`,
+  created by `AppModel`) is the app's only way to the optional Companion
+  Server, over the core's `Companion.*` RPCs (`AppServices.coreCompanion`;
+  the codegen names the client `rpcCompanion`). There is no Swift HTTP client
+  for its API. It holds the connection, capabilities and status, search,
+  workflows, runs (and the runs open on screen, followed with
+  `Companion.watchRun`, with their last 2,000 log lines), library files,
+  services, server settings and plugins. Its answers are guarded by a
+  generation counter, so a late answer for an old connection is dropped.
+  `AppModel` starts it after coordination when an account activates and
+  resets it on sign-out; the connection itself belongs to the device and
+  stays in the core's secure storage. Runs started or retried here are
+  watched until they settle and announced through `ToastCenter` (review,
+  finished, failed) unless their page is open.
+- `CompanionFailure` turns any generated `Companion.*` error into code,
+  message, status and details, and maps the codes a person can act on to
+  the web's translations (`message(_:)`); `CompanionJSON` reads and writes the
+  JSON text fields of the native shapes.
+- Media URLs are built on the device: `mediaURL(_:)` reads `{ url, token }`
+  from secure storage under the key `Companion.connection` names and adds
+  `?token=` only on the server's own origin. They never leave the Companion
+  screens and the preview player. `artworkData(_:)` loads cover art over
+  `NetworkService`'s artwork client (Tailscale included) into a memory cache.
+- `HostUploadAdapter` (`Core/`) serves the opt-in `HostUpload` port: it sends
+  only a regular file inside the app's temporary folder (no symlinks, at most
+  512 MiB), writes the multipart body to a temporary file, and uploads it
+  through `NetworkService.streamingSession` with the core's redirect policy
+  (none followed) and deadline. `CompanionStore.installArchive` copies the
+  picked file there first and deletes the copy afterwards.
+  `HostUploadAdapterTests` pins the folder rule.
+- `CompanionPreviewPlayer` (`@Perceptible`) has its own `AVPlayer`, like
+  radio: it plays a preview through the Tailscale resource loader when the
+  server needs it, pauses local playback (`AppModel` sets
+  `pauseMainPlayback`, which leaves remote control alone), and stops on end,
+  `stop()` and sign-out; on an error it stops but keeps the item, so the bar
+  can say the preview failed. It never touches the queue, scrobbling,
+  history, Now Playing, the remote command center or coordination.
+
 ## macOS support and platform seams (Platform/)
 
 - `AonsokuKit` builds and passes its tests natively on macOS 15 (`cd

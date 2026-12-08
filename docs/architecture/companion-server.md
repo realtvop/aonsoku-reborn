@@ -1,7 +1,7 @@
 # Aonsoku Companion Server — Architecture & API Contract
 
-> **Shared Source of Truth** for both Backend (`companion-server/`) and Frontend (`src/`) implementation tracks.
-> Both tracks MUST adhere strictly to the endpoints, JSON schemas, SSE event formats, and security boundaries defined in this document.
+> **Shared Source of Truth** for the server (`companion-server/`) and its clients: Web and Electron (`src/`), the shared core's Companion domain (`packages/core/src/companion`, see `unified-core.md`) and the iOS/macOS app (`ios/`).
+> They MUST adhere strictly to the endpoints, JSON schemas, event formats, and security boundaries defined in this document.
 
 ---
 
@@ -11,7 +11,7 @@ The **Aonsoku Companion Server** is an optional, modular sidecar service built w
 
 | Module ID | Optional | Responsibility |
 |---|---|---|
-| `discovery` | Yes | Multi-provider public music search, instant stream preview proxy, and provider registry |
+| `discovery` | Yes | Multi-provider public music search, instant stream preview proxy, and provider registry (every provider is a plugin, §8) |
 | `workflow` | Yes | GitHub Actions-style declarative YAML workflow engine, run workspace, live SSE logs, staged artifact preview, and commit-to-library pipeline |
 | `library` | Yes | Local music directory browsing, tag/cover/lyrics editing, safe soft-delete (`.trash/`), and debounced Navidrome `startScan` |
 | `coordination` | Yes | Optional drop-in replacement for `coordination-server` / `coordination-worker` implementing the exact `/v1/*` HTTP + WebSocket v1 protocol. **Not implemented yet**: `/v1/capabilities` always reports `modules.coordination.enabled = false`, and clients keep using their configured coordination server. |
@@ -141,7 +141,7 @@ Standard error envelope:
 ### 5.1 Health & Capability Discovery
 
 #### `GET /v1/capabilities` *(Public or lightweight auth)*
-Returns enabled modules, providers, and UI feature flags. Without valid credentials it still answers, with `auth.authenticated: false` and an empty `providers` list, so clients can check a token. Implementation extras: `auth.authenticated`, `modules.library.tagEditing` (Python + mutagen present), `navidrome.scanConfigured`, and per provider `kind` (`builtin` | `plugin`), `message` and `recommendedWorkflowId`. `modules.coordination.enabled` is always `false` in this release.
+Returns enabled modules, providers, and UI feature flags. Without valid credentials it still answers, with `auth.authenticated: false` and an empty `providers` list, so clients can check a token. Implementation extras: `auth.authenticated`, `modules.library.tagEditing` (Python + mutagen present), `navidrome.scanConfigured`, `admin.pluginUpdates` (how many installed plugins have an update, from the last check; authenticated callers only), and per provider `kind` (`bundled` | `plugin`; `builtin` for providers registered in code, which only tests do), `message` and `recommendedWorkflowId`. `modules.coordination.enabled` is always `false` in this release.
 ```json
 {
   "serverVersion": "0.1.0",
@@ -318,6 +318,9 @@ Event types:
 - `step.log` — `{ runId, stepId, stream: "stdout" | "stderr", line, ts }`
 - `artifact.ready` — `{ runId, artifact }`
 
+#### `GET /v1/runs/:runId/events/ws` *(WebSocket)*
+The same snapshot and events for clients that cannot read SSE, such as the shared core on iOS and Android: one JSON text frame each, `{ "type": "run.updated", "data": { … } }`, and `{ "type": "keep-alive" }` after silence. A request without `Upgrade: websocket` gets 426. Authentication as for every route (bearer header, or `?token=`). The socket closes with 1000 when the run is deleted and 1001 when the server shuts down.
+
 #### `GET /v1/runs/:runId/artifacts/:artifactId/stream`
 Serves staged artifact audio with full HTTP `Range` support (`Accept-Ranges: bytes`, `206 Partial Content`) for lossless/full-track preview before import.
 
@@ -357,16 +360,48 @@ Discards a staged/completed run and deletes its temporary workspace immediately.
 ### 5.6 Optional Coordination Module (`coordination` module)
 When enabled, mounts the exact existing `/v1/*` HTTP and WebSocket v1 endpoints defined in `coordination-worker/src/protocol.ts` and `docs/architecture/coordination.md` so existing Aonsoku clients (Web, Electron, Android, iOS/macOS) work without protocol changes.
 
+### 5.7 Admin (`/v1/admin/*`)
+
+Server settings and plugin management for the apps (`src/routes/admin.ts`). Same authentication as the rest of the API. What could widen access stays in `config.toml` or the environment and is only reported: tokens, shell steps, plugin install itself, CORS, identity origins and the GitHub token. Plugin changes run one at a time through the registry's lock.
+
+**Settings**
+- `GET /settings` → `{ settings: [{ key, type, group, value, default, source, locked, env, isSet, options?, min?, max? }], fixed: { allowShellSteps, allowPluginInstall, githubToken, corsOrigins, identityOrigins, host, port, dataDir }, activeRuns, canReload }`. `type` is `boolean | number | string | secret | path | select`; `source` is `env | app | file | default`; `locked` is true when an environment variable sets the value. Secrets never come back: only `isSet`.
+- `PATCH /settings` `{ values: { "<dotted.key>": value | null } }` → the same body plus `reloadRequired: true`. Only the allowlist in `src/admin/settings.ts` is accepted (modules, `library.*`, `workflows.max_parallel_runs` / `retention_hours`, `navidrome.*`, `discovery.*`, `providers.plugins.call_timeout_ms` / `download_timeout_ms` / `auto_update`); locked keys are refused, `null` removes the app's value.
+- `POST /reload` `{ force? }` → 202 `{ reloading: true }`. Rebuilds the server in the same process with the saved settings; requests wait for the new context. With runs in progress it answers 409 `CONFLICT` `{ reason: "RUNS_ACTIVE", activeRuns }` unless `force`. Without an in-process reload (`canReload: false`) it answers 409 and the server must be restarted.
+
+**Plugins** — a plugin view is `{ id, name, version, description, homepage, source: bundled | github | upload | manual, location: bundled | installed, repository, installedTag, sha256, installedAt, pinned, overridesBundled, removable, enabled, status, message, capabilities, requiresServices, engines, settings, values, actions, update, updateError, previousVersions: [{ version, savedAt }], busy: { calls, runs: [{ id, workflowName }] } }`. `values` maps each setting key to its stored value (or default); a secret is `{ isSet }` and a file `{ isSet, sizeBytes?, updatedAt? }`, never their content. (The core turns this map into a list for native clients.) Install, update and rollback answers add `warnings: string[]`.
+- `GET /plugins` → `{ plugins, errors: [{ dir, error }], installAllowed, maxArchiveBytes, updatesCheckedAt, autoUpdate, githubToken }`.
+- `POST /plugins?replace=&force=` — a `.tar.gz` (or `.tar`) archive as multipart field `file` or as the raw body, at most 100 MB → 201 plugin view.
+- `POST /plugins/github` `{ repo, version?, prerelease?, subdir?, replace?, force? }` → 201 plugin view. `repo` is `owner/name`, a `github.com` URL or a release URL; `version` is a tag (default: the newest release).
+- `GET /plugins/github/releases?repo=&refresh=` → `{ repository, tag, pluginId, installAllowed, releases: [{ tag, version, name, prerelease, publishedAt, notes, url, archive: asset | source, installed }] }`, newest first. `tag` is the one a release URL named; `pluginId` the installed plugin linked to that repository.
+- `POST /plugins/rescan` → `{ changed: [id], plugins, errors }`.
+- `GET /plugins/updates?refresh=` → `{ checkedAt, updates: [{ id, name, current, pinned, update }], errors: [{ id, message }] }`, where `update` is `{ latest, tag, name, notes, url, publishedAt, prerelease, kind: patch | minor | major | prerelease | null }`.
+- `POST /plugins/updates` `{ force? }` ("update all": every update that is not pinned) → `{ results: [{ id, ok, version?, error?: { code, message } }], ...updates }`.
+- `GET /plugins/:id/versions?refresh=` → `{ id, repository, installAllowed, installed: { version, tag }, releases, previous: [{ version, savedAt, source, tag }] }`.
+- `POST /plugins/:id/update` `{ version?, force? }` and `POST /plugins/:id/rollback` `{ version, force? }` → plugin view. A rollback pins the plugin.
+- `PATCH /plugins/:id` `{ enabled?, pinned? }`, `PUT /plugins/:id/settings` `{ values }` (then restarts the plugin), `POST /plugins/:id/restart` → plugin view. A `file` setting takes `{ content }` (text, at most its `maxBytes`), `null` clears a secret or file.
+- `POST /plugins/:id/actions/:actionId` → `{ ok, message }`.
+- `DELETE /plugins/:id` → `{ removed: true }`. Only installed plugins; a removed override brings the bundled plugin back.
+
+A change that would restart a plugin while it downloads for runs answers 409 `PLUGIN_BUSY` with `details.runs: [{ id, workflowName }]`; the same request with `force` stops those downloads. An install whose plugin id is already taken by another source answers 409 `CONFLICT` with `details.id` unless `replace`.
+
+### 5.8 Errors
+
+Every error is `{ "error": { "code", "message", "details"? } }` (`src/http/errors.ts`). Codes: `INVALID_INPUT`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `MODULE_DISABLED`, `READ_ONLY`, `PROVIDER_UNAVAILABLE`, `SERVICE_UNAVAILABLE`, `SHELL_STEPS_DISABLED`, `TAGS_UNAVAILABLE`, `UPSTREAM_ERROR`, `RANGE_NOT_SATISFIABLE`, `TIMEOUT`, `RATE_LIMITED` (GitHub; `details.resetAt`), `PAYLOAD_TOO_LARGE`, `INCOMPATIBLE_PLUGIN`, `INTEGRITY_MISMATCH`, `PLUGIN_BUSY`, `INSTALL_DISABLED`, `SHUTTING_DOWN` (a reload or stop is in progress) and `INTERNAL`. Clients translate the codes a person can act on and show the server's message otherwise.
+
+The answers the clients decode are pinned by `companion-server/test/contract.test.ts`: each live answer must keep the shape of its fixture in `packages/core/src/companion/fixtures/`, which the core's tests decode with the shared schemas. After a deliberate API change, rewrite them with `UPDATE_CONTRACT_FIXTURES=1 bun test test/contract.test.ts`, format them with `npx biome check --write packages/core/src/companion/fixtures`, and update the core's schemas.
+
 ---
 
 ## 6. Docker & Deployment Layout
 
-- **Base Image**: `oven/bun:1.3.13-slim` (Debian glibc, avoiding Alpine musl issues with `yt-dlp`/`ffmpeg`), with `tini` as PID 1.
+- **Base Image**: `oven/bun:1.3.13-slim` (Debian glibc, avoiding Alpine musl issues with `yt-dlp`/`ffmpeg`), with `tini` as PID 1. The image copies `src/`, `presets/`, `scripts/` and the bundled `plugins/` (yt-dlp and the template).
 - **Build Targets** (`companion-server/Dockerfile`):
-  - `lite`: Pure Bun runtime (plugins and external wrappers; yt-dlp reports `unavailable`).
-  - `full`: Adds `ffmpeg`, Python 3 in `/opt/venv` with `yt-dlp[default]` and `mutagen`; `YTDLP_ARGS="--js-runtimes bun"` lets yt-dlp solve YouTube challenges with the bundled Bun.
+  - `lite`: Pure Bun runtime (plugins and external wrappers; the bundled yt-dlp plugin reports `unavailable`).
+  - `full`: Adds `ffmpeg`, Python 3 in `/opt/venv` with `yt-dlp[default]` and `mutagen`; `YTDLP_ARGS="--js-runtimes bun"` lets yt-dlp solve YouTube challenges with the bundled Bun, and reaches the plugin through its manifest's `env`.
+- **Health check**: `HEALTHCHECK` fetches `/health` every 30 s (5 s timeout, 10 s start period). Compose sets `restart: unless-stopped`: a reload that fails on bad settings from the app exits on purpose so the error shows at startup, and the restart policy brings the server back.
 - **Volumes** — a single data directory, no separate staging volume:
-  - `/data` (`DATA_DIR`, bind-mounted from the host): `companion.db`, `config.toml`, `token`, `workflows/*.yml`, `plugins/`, `cookies/` (`yt-dlp.txt`), and the staged `runs/`.
+  - `/data` (`DATA_DIR`, bind-mounted from the host): `companion.db`, `config.toml`, `settings.json` (saved from the app), `token`, `workflows/*.yml`, `plugins/` (installed or dropped in by hand), `plugin-sources.json` (where each came from), `plugin-data/<id>/`, `plugin-settings/` (values, and files such as yt-dlp's `cookies.txt`), `plugin-versions/<id>/` (replaced versions for rollback), and the staged `runs/`.
   - `/music` (`MUSIC_DIR`): the shared Navidrome library (optional; without it the library module and commits are off).
   - Commits from `/data/runs` into `/music` fall back to copy + atomic rename when they are on different volumes.
 - **Outside Docker**, `DATA_DIR` defaults to `~/.aonsoku-companion`, created on start.
@@ -375,31 +410,50 @@ When enabled, mounts the exact existing `/v1/*` HTTP and WebSocket v1 endpoints 
 
 ## 7. Configuration
 
-`${DATA_DIR}/config.toml` (see `companion-server/config.example.toml`); environment variables win: `PORT` (4545), `HOST`, `DATA_DIR`, `MUSIC_DIR`, `COMPANION_TOKEN` (comma-separated), `ALLOWED_IDENTITY_ORIGINS`, `CORS_ORIGINS`, `NAVIDROME_URL` / `NAVIDROME_USERNAME` / `NAVIDROME_PASSWORD`, `ALLOW_SHELL_STEPS`, `LIBRARY_READ_ONLY`, `MODULE_DISCOVERY` / `MODULE_WORKFLOW` / `MODULE_LIBRARY`, `YTDLP_BIN`, `YTDLP_ARGS`, `PYTHON_BIN`, `FFMPEG_BIN`, `LOG_LEVEL`. Managed services are `[[services]]` tables (`id`, `name`, `type`, `url`, `health_url`, `command`, `startup`, `max_concurrent_jobs`, `idle_ttl_seconds`, `warmup_timeout_seconds`, `health_interval_seconds`). A `process` service that keeps exiting is restarted with exponential backoff (1 s → 60 s) and marked `failed` after five attempts; the next job that needs it tries again.
+`${DATA_DIR}/config.toml` (see `companion-server/config.example.toml`), overlaid by `${DATA_DIR}/settings.json`, which the apps write through `PATCH /v1/admin/settings` (same shape, mode 0600, a broken file is ignored). Precedence: environment variable, then `settings.json`, then `config.toml`, then the default; a value an environment variable sets is locked in the apps. Environment variables: `PORT` (4545), `HOST`, `DATA_DIR`, `MUSIC_DIR`, `COMPANION_TOKEN` (comma-separated), `ALLOWED_IDENTITY_ORIGINS`, `CORS_ORIGINS`, `TRUST_PROXY`, `NAVIDROME_URL` / `NAVIDROME_USERNAME` / `NAVIDROME_PASSWORD`, `ALLOW_SHELL_STEPS`, `LIBRARY_READ_ONLY`, `MODULE_DISCOVERY` / `MODULE_WORKFLOW` / `MODULE_LIBRARY`, `ALLOW_PLUGIN_INSTALL` (default on; off refuses uploads, GitHub installs, updates and rollbacks with 403 `INSTALL_DISABLED`, and auto-update stops), `GITHUB_TOKEN` (raises GitHub's rate limit and allows private plugin repositories; only ever sent to `api.github.com`), `PYTHON_BIN`, `FFMPEG_BIN`, `FFPROBE_BIN`, `LOG_LEVEL`. `YTDLP_BIN` and `YTDLP_ARGS` belong to the yt-dlp plugin, which asks for them in its manifest. `[providers.plugins]` holds `allow_install`, `call_timeout_ms`, `download_timeout_ms`, `github_token` and `auto_update` (`off`, `patch` or `minor`: which updates install themselves; checks run a minute after start and every six hours). The old `[providers.yt-dlp]` table and `cookies/` folder are gone: yt-dlp's settings, its cookies file among them, are plugin settings. Managed services are `[[services]]` tables (`id`, `name`, `type`, `url`, `health_url`, `command`, `startup`, `max_concurrent_jobs`, `idle_ttl_seconds`, `warmup_timeout_seconds`, `health_interval_seconds`). A `process` service that keeps exiting is restarted with exponential backoff (1 s → 60 s) and marked `failed` after five attempts; the next job that needs it tries again.
 
 ## 8. Providers & Plugins
 
-Only `yt-dlp` is built in (`providers/yt-dlp.ts`: `ytsearch` or a direct URL for search, `-J` for previews, cached for `discovery.preview_cache_seconds`, `-x --embed-metadata --embed-thumbnail` downloads). Every other provider is an external plugin in `${DATA_DIR}/plugins/<dir>/`:
+No provider is built in: every provider is a plugin. `yt-dlp` is a bundled plugin (`companion-server/plugins/yt-dlp/`: `ytsearch` or a direct URL for search, `-J` for previews, cached for `discovery.preview_cache_seconds`, `-x --embed-metadata --embed-thumbnail` downloads; settings `cookies` (file), `proxy` (secret) and `sponsorblock`; action `check_sign_in`) and the reference example; `src/protocol.ts` there is a dependency-free runtime authors can copy.
 
-```json
-{
-  "id": "apple-music",
-  "name": "Apple Music",
-  "command": ["bun", "index.ts"],
-  "capabilities": { "search": true, "instantPreview": true, "download": true },
-  "requiresServices": ["apple-music-wrapper"],
-  "recommendedWorkflowId": "apple-music-lossless",
-  "callTimeoutMs": 20000
-}
-```
+- **Sources.** Bundled plugins ship in `companion-server/plugins/`; installed ones live in `${DATA_DIR}/plugins/<id>/` and replace a bundled plugin with the same id (`overridesBundled`; removing the override brings the bundled one back with the same settings). An installed plugin is `github`, `upload` or `manual` (a folder dropped in by hand), recorded with its tag, asset, sha256 and pin in `${DATA_DIR}/plugin-sources.json`, outside the folder an update replaces. Disabled plugins are listed but never started.
+- **Manifest** (`plugin.json`, JSON schema in `companion-server/plugin.schema.json`):
 
-- The plugin runs as its own process (cwd = its folder, env `AONSOKU_PLUGIN_ID`, `AONSOKU_PLUGIN_DATA_DIR`, no server secrets) and speaks newline-delimited JSON over stdio. Requests `{ "id", "method", "params" }`, replies `{ "id", "result" }` or `{ "id", "error": { "code", "message" } }`. Methods: `initialize` (no reply needed), `health` → `{ status, message }`, `search { query, type, limit, services }` → `{ items: [...] }`, `preview { externalId, services }` / `artwork { … }` → `{ url, headers?, mimeType? }` or `{ path }`, `download { params, workDir, services }` → `{ files: [{ path, metadata?, externalId?, sourceUrl?, artworkUrl? }] }`, and the notification `cancel { callId }`. During a call the plugin may send `{ "method": "log", "params": { callId, stream, line } }` and `{ "method": "progress", "params": { callId, progress } }`. Stderr goes to the server log.
-- Fault isolation: a manifest error skips that plugin only; ids clashing with `yt-dlp` or each other are rejected; lines that are not JSON are ignored; a call times out (`callTimeoutMs`, downloads `providers.plugins.download_timeout_ms`) and kills the hung process; an exit fails the pending calls and the next call restarts the process; three consecutive failures open a circuit for 60 s (`status: "unavailable"`). A clean error reply does not count as a failure. Discovery fans out with a per-provider timeout and reports failures in `providerErrors` without failing the search.
+  ```json
+  {
+    "$schema": "https://raw.githubusercontent.com/realtvop/aonsoku-reborn/main/companion-server/plugin.schema.json",
+    "id": "apple-music",
+    "name": "Apple Music",
+    "version": "1.2.0",
+    "description": "…",
+    "homepage": "https://…",
+    "repository": "owner/apple-music-plugin",
+    "engines": { "companion": ">=0.2.0" },
+    "protocolVersion": 1,
+    "command": ["bun", "src/main.ts"],
+    "capabilities": { "search": true, "instantPreview": true, "download": true },
+    "requiresServices": ["apple-music-wrapper"],
+    "recommendedWorkflowId": "apple-music-lossless",
+    "callTimeoutMs": 20000,
+    "env": ["MY_TOOL_BIN"],
+    "settings": [{ "key": "region", "type": "select", "label": "Region", "options": ["us", "jp"], "default": "us" }],
+    "actions": [{ "id": "check_sign_in", "label": "Check sign-in" }]
+  }
+  ```
+
+  Setting types: `string`, `text`, `number`, `boolean`, `select`, `secret` and `file` (text content up to `maxBytes`, at most 8 MiB, delivered to the plugin as a file path). A folder whose `engines.companion` range or `protocolVersion` the server does not satisfy is skipped and listed in `errors`; installing or rolling back to such a version is refused with 422 `INCOMPATIBLE_PLUGIN`. `env` names host variables passed through to the plugin.
+- **GitHub installs and versions** (`src/admin/github.ts`, `src/admin/plugins.ts`). A release's `.tar.gz`/`.tgz` asset is preferred (one named after the plugin first), else GitHub's source tarball; `plugin.json` may sit at the archive root, in its single top-level folder, or below `subdir` for monorepos. Downloads follow redirects only to GitHub's HTTPS hosts, stop past 100 MB, and are checked against GitHub's asset digest or a `.sha256` / `SHA256SUMS` file when one exists (`INTEGRITY_MISMATCH` otherwise installs nothing). Archives are unpacked into a hidden staging folder with no links, `..` or absolute names, at most 5,000 files and 256 MB, and checked before anything changes. The running version is then moved to `${DATA_DIR}/plugin-versions/<id>/` (the last two are kept) and the new one swapped in; if it does not start, the old one is put back, so a failed update leaves the old version running. Release lists are cached for an hour and revalidated with `If-None-Match`. Updates compare semver tags (`patch`, `minor`, `major`, `prerelease`); a pinned plugin is never updated by "update all" or `auto_update`, and a rollback pins it.
+- **Busy plugins.** A plugin downloading for runs is not restarted by an install, update, rollback or "update all" unless forced (`PLUGIN_BUSY`); short calls (search, preview) are waited for before a swap.
+- **Rescan and watch.** The registry watches `${DATA_DIR}/plugins` and each `plugin.json`, so a folder dropped in appears within seconds and an edited manifest reloads; `POST /v1/admin/plugins/rescan` does the same where the filesystem cannot be watched. Only plugins whose folder or manifest changed restart.
+- **Template and scripts** (run from `companion-server/`): `bun run plugin:new <id> [--dir <folder>]` copies `plugins/_template` (into the running server's plugins folder unless `--dir` is given); `bun run plugin:pack <dir> [--out <folder>]` writes `<id>-<version>.tar.gz` with `plugin.json` at its root and its sha256 in `SHA256SUMS`; `bun run plugin:run <dir> <method> [params-json] [--settings <json>]` starts a plugin, sends `initialize` and one call, and prints what it answers.
+
+- The plugin runs as its own process (cwd = its folder, env `AONSOKU_PLUGIN_ID`, `AONSOKU_PLUGIN_DATA_DIR` (`${DATA_DIR}/plugin-data/<id>`), the variables its manifest names in `env`, no server secrets) and speaks newline-delimited JSON over stdio. Requests `{ "id", "method", "params" }`, replies `{ "id", "result" }` or `{ "id", "error": { "code", "message" } }`. Methods: `initialize { protocolVersion, dataDir, settings }` (no reply needed; settings changes restart the plugin), `health` → `{ status, message }`, `action { action, services }` → `{ ok, message }`, `search { query, type, limit, services }` → `{ items: [...] }`, `preview { externalId, services }` / `artwork { … }` → `{ url, headers?, mimeType? }` or `{ path }`, `download { params, workDir, services }` → `{ files: [{ path, metadata?, externalId?, sourceUrl?, artworkUrl? }] }`, and the notification `cancel { callId }`. During a call the plugin may send `{ "method": "log", "params": { callId, stream, line } }` and `{ "method": "progress", "params": { callId, progress } }`. Stderr goes to the server log.
+- Fault isolation: a manifest error skips that plugin only and is listed in `errors` (the apps show it); ids clashing with each other are rejected; lines that are not JSON are ignored; a call times out (`callTimeoutMs`, downloads `providers.plugins.download_timeout_ms`) and kills the hung process; an exit fails the pending calls and the next call restarts the process; three consecutive failures open a circuit for 60 s (`status: "unavailable"`). A clean error reply does not count as a failure. Discovery fans out with a per-provider timeout and reports failures in `providerErrors` without failing the search.
 
 
 ## 9. Web & Electron Client
 
-The Companion UI is in the shared React app (`src/`), so Web and Electron get it together. Android and Apple have no Companion UI yet.
+The Companion UI is in the shared React app (`src/`), so Web and Electron get it together. iOS and macOS have their own (§10); Android has none yet.
 
 - **Connection**: `src/store/companion.store.ts` keeps the base URL and token, persisted through `createNativeStorage` (`companion_store`), so Electron keeps them in the main process preference store rather than `localStorage`. The Companion token is the Companion's own; Subsonic credentials never go to the Companion. Settings → Companion Server (`src/app/components/settings/pages/companion/`) saves, tests and clears it, lists modules, providers and services, and warns when an HTTPS page would load an `http://` server (mixed content).
 - **API**: the web client is a thin layer over `@aonsoku/core/companion-shared` (see `unified-core.md`, Companion domain): request builders (`companionApi`), schemas that decode every answer, error mapping and run and plugin helpers. `src/companion/client.ts` adds the saved connection (`companionFetch`, `Authorization: Bearer`); `companionMediaUrl()` adds `?token=` for `<audio>`, `<img>` and `EventSource` URLs, and only to the Companion's own origin (provider artwork stays untouched). Those URLs are built only inside the Companion pages and the preview player, and never reach the main queue, persisted state, coordination snapshots or logs. `src/companion/types.ts` keeps the web's type names as aliases; `src/companion/errors.ts` turns error codes into translated messages a person can act on (rate limits with their reset time, busy plugins, read-only folders, timeouts). Queries live in `src/queries/companion.ts`; every key starts with `["companion", url, token]`, so changing the server drops the old data. Run lists poll quickly while a run is active, and the run page follows `GET /v1/runs/:runId/events` (`src/app/hooks/use-companion-run-events.ts`), which refreshes the run query and keeps the last 2000 log lines in memory.
@@ -407,3 +461,13 @@ The Companion UI is in the shared React app (`src/`), so Web and Electron get it
 - **Run notifications**: runs started or retried on this device are kept in memory (`src/companion/watched-runs.ts`, with the server they run on). `CompanionRunObserver` (`src/app/observers/`) polls each one through the run page's own query key and shows a toast with an Open/Review button when it needs review, finishes or fails, unless the user is on that run's page. Cancelled and expired runs end quietly; changing the server drops the list.
 - **Preview player**: `src/companion/preview-store.ts` plus `CompanionPreviewPlayer` (mounted in `src/app/layout/base.tsx`) own one separate `<audio>` element. Starting a preview pauses main playback; previews never touch `PlaybackBackend`, the queue, scrobbling, the system media session or coordination. A preview stops when it ends, on an error, or when the user closes it.
 - **Review and import**: the run page selects staged tracks, edits their tags (`MetadataDialog`), picks the duplicate policy and calls `POST /v1/runs/:runId/commit`. The Files page browses `MUSIC_DIR`, previews files, edits tags and `.lrc` sidecars, moves files, moves them to `.trash`, and triggers a Navidrome scan. Write actions are hidden when `modules.library.readOnly` is set, and tag editing is hidden when `tagEditing` is false.
+
+## 10. iOS & macOS Client
+
+The Apple app reaches the Companion Server only through the shared core's `Companion.*` RPCs (`unified-core.md`); it has no Companion HTTP client of its own. Details are in `apple-services.md` (store, upload adapter, media URLs, preview player) and `apple-ui.md` (screens and navigation).
+
+- **Connection.** One per device, kept by the core in the Keychain; `CompanionStore.connect` saves it (an empty token keeps the saved one) and checks `/v1/capabilities`. It survives sign-out and account switches; only the loaded data is dropped.
+- **Requests and live runs.** Every call is a core RPC; a run page follows `Companion.watchRun` (the WebSocket route) and keeps the last 2,000 log lines. Runs started or retried on the device are watched in the background and announced with a toast when they need review, finish or fail, unless their page is open.
+- **Media.** Preview, artifact, library and artwork paths become URLs on the device, with `?token=` added only on the server's own origin; they stay in the Companion screens and the preview player. Artwork loads over the app's network route, Tailscale included.
+- **Uploads.** Plugin archives are copied into the app's temporary folder and sent by the `HostUpload` port (`HostUploadAdapter`), which refuses any other file.
+- **Preview player.** Its own `AVPlayer`; it pauses local playback and never touches the queue, scrobbling, Now Playing or coordination.

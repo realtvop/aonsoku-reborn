@@ -222,8 +222,10 @@ location from inside a cached subtree unless the freeze above is extended.
 
 The optional Companion Server pages (`ROUTES.COMPANION`) are ordinary cached
 routes, except the run detail page (`companion-run`), which is in `exclude` so
-that its SSE stream closes when the user leaves it. Their client, isolated
-preview player and settings are described in
+that its SSE stream closes when the user leaves it. Their client is a thin
+wrapper over `@aonsoku/core/companion-shared` (request builders, schemas,
+error mapping), the same code the native core runs. The client, the isolated
+preview player and the settings are described in
 `docs/architecture/companion-server.md` §9.
 
 ## Component Patterns

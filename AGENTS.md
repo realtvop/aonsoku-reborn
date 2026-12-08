@@ -43,14 +43,15 @@ Android and Apple, and is imported directly by Web and Electron.
   plus `:sdk-kotlin` from `native/`.
 - `ios/` — `Aonsoku.xcodeproj` (targets `Aonsoku`, `AonsokuMac` and the
   iOS `AonsokuWidget` extension), `Aonsoku/` (app sources; `Mac/` is
-  Mac-only), `AonsokuWidget/` and `AonsokuWidgetShared/` (widget sources and
+  Mac-only; `Features/Companion/` the Companion screens), `AonsokuWidget/` and `AonsokuWidgetShared/` (widget sources and
   what the app and widget share), `AonsokuKit/` (services,
   stores, `Platform/` seams), `AonsokuCoreDeviceTests.xcodeproj`,
   `native-locales/` (native Apple strings).
 - `coordination-server/` (Rust) and `coordination-worker/` (Cloudflare
   Durable Object, Node 22) — two interchangeable coordination servers.
 - `companion-server/` — optional Bun + Hono sidecar (discovery, workflows,
-  library file manager); its own `bun.lock`, outside the pnpm workspace.
+  library file manager, plugin admin); its own `bun.lock`, outside the pnpm
+  workspace. `plugins/` holds the bundled plugins (yt-dlp, `_template`).
 - `capacitor-plugins/capacitor-native/` — shared TypeScript bridge type
   definitions only; no Capacitor runtime ships.
 - `docs/` — architecture documents (below), plus
@@ -71,7 +72,7 @@ Android and Apple, and is imported directly by Web and Electron.
 | `AonsokuMac` target, `ios/Aonsoku/Mac/`, Mac storage, Electron→Mac migration, sleep/wake | `docs/architecture/apple-mac.md` |
 | `ios/AonsokuKit` services (network, Tailscale, AudioService, library, lifecycle, `Platform/`, CarPlay, Siri, lock-screen artwork) | `docs/architecture/apple-services.md` |
 | Coordination servers, remote control, handoff | `docs/architecture/coordination.md` |
-| Companion server (Discovery, Workflows, Managed Services, Library Manager, optional Coordination) | `docs/architecture/companion-server.md` |
+| Companion server (Discovery, Workflows, Managed Services, Library Manager, plugins, admin API, optional Coordination) and its clients | `docs/architecture/companion-server.md` |
 
 ## Everyday commands
 
