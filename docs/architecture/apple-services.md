@@ -340,6 +340,40 @@ to the signed-in server and user.
 restored queue or favorite songs through `PlayerStore` and the core library. iOS decides when and where it shows
 suggestions, including the idle Now Playing controls.
 
+## Native iOS Now Playing widget
+
+The `AonsokuWidget` app extension (iOS only, bundle
+`github.realtvop.aonsoku.widget`) shows the current or last played song in
+small, medium and Lock Screen rectangular sizes. It does not link
+AonsokuKit: the app and the widget share only `AonsokuWidgetShared/`
+(compiled into both targets) and the App Group
+`group.github.realtvop.aonsoku`, which both entitlements files and
+`AonsokuWidget.entitlements` declare. `NowPlayingWidgetPublisher` (app,
+excluded from the Mac target) observes `PlayerStore.currentSong`,
+`isPlaying`, the signed-in account and the app language, writes
+`now-playing-widget.json` plus a 300 px JPEG cover into the group container
+and reloads both widget kinds. The snapshot carries the widget's strings
+(`native.widget.*`) in the app's language, because the extension cannot read
+the translation files. Signing out clears it; radio leaves the last song,
+paused.
+
+- iOS 17+ shows `NowPlayingWidget` (`AppIntentConfiguration` with the
+  option-less `NowPlayingWidgetIntent`) with a play/pause button. The button
+  runs `ToggleNowPlayingIntent`, an `AudioPlaybackIntent`, so the system
+  performs it in the app process (launching it in the background when
+  needed) and the app never comes to the front. `NowPlayingWidgetControl`
+  exists once per target: the app's version waits up to five seconds for the
+  app model and the core's restored queue, then pauses or resumes through
+  `PlayerStore`; the extension's version is empty.
+- iOS 16 gets `NowPlayingLegacyWidget` (`StaticConfiguration`, no button,
+  a Recently Played / Now Playing label). On iOS 17+ it lists no families, so
+  only the interactive widget appears in the gallery.
+- Smart Stack: each timeline entry carries a `TimelineEntryRelevance`
+  (1 while playing for up to an hour, 0.4 for 15 minutes after a pause, then
+  0), and the app donates `NowPlayingWidgetIntent` through
+  `IntentDonationManager` when playback starts, at most every ten minutes.
+  The system decides whether to rotate the widget forward.
+
 ## Native iOS CarPlay
 
 CarPlaySceneDelegate registers the system CarPlay scene. AonsokuKit/CarPlay

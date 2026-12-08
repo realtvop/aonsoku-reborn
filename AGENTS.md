@@ -41,8 +41,10 @@ Android and Apple, and is imported directly by Web and Electron.
 - `android/` — `:core` (namespace `github.realtvop.aonsoku.plugins`,
   long-lived services), `:app` (namespace `github.realtvop.aonsoku`, Compose UI),
   plus `:sdk-kotlin` from `native/`.
-- `ios/` — `Aonsoku.xcodeproj` (targets `Aonsoku` and `AonsokuMac`),
-  `Aonsoku/` (app sources; `Mac/` is Mac-only), `AonsokuKit/` (services,
+- `ios/` — `Aonsoku.xcodeproj` (targets `Aonsoku`, `AonsokuMac` and the
+  iOS `AonsokuWidget` extension), `Aonsoku/` (app sources; `Mac/` is
+  Mac-only), `AonsokuWidget/` and `AonsokuWidgetShared/` (widget sources and
+  what the app and widget share), `AonsokuKit/` (services,
   stores, `Platform/` seams), `AonsokuCoreDeviceTests.xcodeproj`,
   `native-locales/` (native Apple strings).
 - `coordination-server/` (Rust) and `coordination-worker/` (Cloudflare

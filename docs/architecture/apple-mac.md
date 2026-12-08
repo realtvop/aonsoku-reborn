@@ -292,8 +292,8 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   for both. What must stay iOS-only is excluded from the Mac target by a
   per-target `membershipExceptions` set in `project.pbxproj`: in `App/`,
   `AonsokuApp`, `AppCommands`, `AppDelegate`, `MainTabView`,
-  `PadTabBarController`, `ShakeToDebug` and `SiriMediaIntentHandler`; in
-  `DesignSystem/`, `DetailZoomTransition` and `PadNavigationChrome`; in
+  `PadTabBarController`, `ShakeToDebug`, `NowPlayingWidgetPublisher` and
+  `SiriMediaIntentHandler`; in `DesignSystem/`, `DetailZoomTransition` and `PadNavigationChrome`; in
   `Features/Player/`, `LyricsText`, `PadPlayerBarSlot`, `PlaybackSliders`,
   `PlayerAccessorySlot`, `PlayerDismissGesture`, `PlayerViewportCornerReader`,
   `QueueHeaderTrackingReader` and `QueuePanel`; and in `Resources/`,

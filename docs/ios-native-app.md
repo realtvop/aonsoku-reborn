@@ -294,7 +294,8 @@ once, when it has none itself, and never changes Electron's:
 What stays iOS-only is excluded from the Mac target with per-target
 `membershipExceptions` in `project.pbxproj`: in `App/`, `AonsokuApp`,
 `AppCommands`, `AppDelegate`, `MainTabView`, `PadTabBarController`,
-`ShakeToDebug` and `SiriMediaIntentHandler`; in `DesignSystem/`,
+`ShakeToDebug`, `NowPlayingWidgetPublisher` and `SiriMediaIntentHandler`; in
+`DesignSystem/`,
 `DetailZoomTransition` and `PadNavigationChrome`; in `Features/Player/`,
 `LyricsText`, `PadPlayerBarSlot`, `PlaybackSliders`, `PlayerAccessorySlot`,
 `PlayerDismissGesture`, `PlayerViewportCornerReader`, `QueueHeaderTrackingReader`
