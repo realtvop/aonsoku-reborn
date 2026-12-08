@@ -109,13 +109,14 @@ const LONG_TIMEOUT = 5 * 60_000;
 
 const enc = encodeURIComponent;
 
+// The native hosts run this in QuickJS, which has encodeURIComponent but no
+// URL or URLSearchParams globals. Spaces become "+", as in a form.
 function query(params: Record<string, string | number | boolean | null>) {
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== null && value !== "") search.set(key, String(value));
-  }
-  const text = search.toString();
-  return text ? `?${text}` : "";
+  const form = (text: string) => enc(text).replaceAll("%20", "+");
+  const fields = Object.entries(params)
+    .filter(([, value]) => value !== null && value !== "")
+    .map(([key, value]) => `${form(key)}=${form(String(value))}`);
+  return fields.length ? `?${fields.join("&")}` : "";
 }
 
 const get = <A>(
@@ -412,13 +413,24 @@ export function normalizeCompanionUrl(raw: string): string {
   const withScheme = /^https?:\/\//i.test(trimmed)
     ? trimmed
     : `http://${trimmed}`;
-  try {
-    const url = new URL(withScheme);
-    if (url.search || url.hash || url.username || url.password) return "";
-    return `${url.protocol}//${url.host}${url.pathname}`.replace(/\/+$/, "");
-  } catch {
-    return "";
-  }
+  // Parsed by hand: QuickJS has no URL global. A query, fragment or user
+  // info is refused, as is anything that is not host[:port][/path].
+  const parts = /^(https?):\/\/([^/?#@\s]+)([^?#@\s]*)$/i.exec(withScheme);
+  if (!parts) return "";
+  const [, scheme, authority, path] = parts;
+  const hostPort = /^(\[[0-9a-f:.]+\]|[^:[\]]+)(?::(\d{1,5}))?$/i.exec(
+    authority,
+  );
+  if (!hostPort) return "";
+  const protocol = scheme.toLowerCase();
+  const port = hostPort[2] === undefined ? null : Number(hostPort[2]);
+  if (port !== null && port > 65535) return "";
+  const defaultPort = protocol === "https" ? 443 : 80;
+  const portText = port === null || port === defaultPort ? "" : `:${port}`;
+  return `${protocol}://${hostPort[1].toLowerCase()}${portText}${path}`.replace(
+    /\/+$/,
+    "",
+  );
 }
 
 export function companionUrl(base: string, path: string): string {
