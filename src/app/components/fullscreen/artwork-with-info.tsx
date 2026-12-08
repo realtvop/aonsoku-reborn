@@ -122,10 +122,17 @@ export const ArtworkWithInfo = memo(function ArtworkWithInfo({
         <div
           className={clsx(
             "flex min-h-0 w-full items-center justify-center [container-type:size]",
-            preferCompactLayout ? "flex-[0_1_min(480px,100cqw)]" : "flex-1",
+            preferCompactLayout ? "flex-[0_1_100cqw]" : "flex-1",
           )}
         >
-          <div className="aspect-square flex-none w-[min(100cqw,100cqh,clamp(280px,85vw,480px))]">
+          <div
+            className={clsx(
+              "aspect-square flex-none",
+              preferCompactLayout
+                ? "w-[min(100cqw,100cqh)]"
+                : "w-[min(100cqw,100cqh,clamp(280px,85vw,480px))]",
+            )}
+          >
             <FullscreenSongArtwork
               showTouchDragSurface={showTouchDragSurface}
             />
