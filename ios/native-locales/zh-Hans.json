@@ -292,7 +292,9 @@
       "description": "显示最近播放的歌曲，并可直接播放或暂停。"
     },
     "companion": {
-      "unsupported": "此设备无法上传插件压缩包。请从 GitHub 安装，或在网页版中上传。"
+      "unsupported": "此设备无法上传插件压缩包。请从 GitHub 安装，或在网页版中上传。",
+      "workflowId": "工作流 ID",
+      "workflowFileTaken": "已有同名的工作流文件。"
     }
   }
 }

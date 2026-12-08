@@ -244,7 +244,9 @@
       "description": "最後に再生した曲を表示し、再生や一時停止ができます。"
     },
     "companion": {
-      "unsupported": "This device can't upload plugin archives. Install from GitHub, or upload from the web app."
+      "unsupported": "This device can't upload plugin archives. Install from GitHub, or upload from the web app.",
+      "workflowId": "Workflow ID",
+      "workflowFileTaken": "A workflow file with this name already exists."
     }
   }
 }

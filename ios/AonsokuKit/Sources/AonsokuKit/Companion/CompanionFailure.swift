@@ -75,6 +75,24 @@ public struct CompanionFailure: Error, Equatable, Sendable, LocalizedError {
         return details["id"] as? String
     }
 
+    /// How many waiting or running runs a workflow change would affect, from
+    /// a `WORKFLOW_BUSY` answer; nil for any other failure.
+    public var workflowBusyRuns: Int? {
+        guard code == "WORKFLOW_BUSY" else { return nil }
+        return (details["runs"] as? [Any])?.count ?? 0
+    }
+
+    /// Where the YAML a save sent does not validate, from an
+    /// `INVALID_WORKFLOW` answer: its message, line and column.
+    public var workflowProblem: CompanionWorkflowProblem? {
+        guard code == "INVALID_WORKFLOW" else { return nil }
+        return CompanionWorkflowProblem(
+            column: (details["column"] as? NSNumber)?.int64Value,
+            line: (details["line"] as? NSNumber)?.int64Value,
+            message: message
+        )
+    }
+
     /// A message a person can act on: translated for the codes they can do
     /// something about, otherwise the server's own.
     @MainActor
@@ -94,6 +112,7 @@ public struct CompanionFailure: Error, Equatable, Sendable, LocalizedError {
             "INTEGRITY_MISMATCH": "companion.error.integrity",
             "SHELL_STEPS_DISABLED": "companion.error.shellSteps",
             "TAGS_UNAVAILABLE": "companion.error.tagsUnavailable",
+            "WORKFLOW_ID_TAKEN": "companion.error.workflowIdTaken",
             "UNSUPPORTED": "native.companion.unsupported",
         ]
         if let key = keys[code] { return t.t(key) }
@@ -109,6 +128,12 @@ public struct CompanionFailure: Error, Equatable, Sendable, LocalizedError {
             return count > 0 ? t.t("companion.error.pluginBusyRuns", count: count) : t.t("companion.error.pluginBusy")
         case "INCOMPATIBLE_PLUGIN":
             return t.t("companion.error.incompatible", ["reason": message])
+        case "INVALID_WORKFLOW":
+            let text = t.t("companion.error.invalidWorkflow", ["message": message])
+            return workflowProblem?.position(t).map { "\(text) (\($0))" } ?? text
+        case "WORKFLOW_BUSY":
+            let count = workflowBusyRuns ?? 0
+            return count > 0 ? t.t("companion.workflows.inUse", count: count) : t.t("companion.error.workflowBusy")
         case "CONFLICT" where details["reason"] as? String == "RUNS_ACTIVE":
             let count = (details["activeRuns"] as? NSNumber)?.intValue ?? 1
             return t.t("companion.error.runsActive", count: max(count, 1))
@@ -205,6 +230,32 @@ public extension CompanionRun {
             return url
         }
         return workflowName
+    }
+}
+
+public extension CompanionWorkflowFile {
+    /// Unique in the list: a custom file may share a preset's name.
+    var key: String { "\(source.rawValue)/\(file)" }
+    var displayName: String { rpcName?.isEmpty == false ? rpcName ?? file : file }
+}
+
+public extension CompanionWorkflowProblem {
+    /// "Line 4" or "Line 4, column 2"; nil without a line.
+    @MainActor
+    func position(_ t: Localizer) -> String? {
+        guard let line else { return nil }
+        guard let column else { return t.t("companion.workflows.line", ["line": String(line)]) }
+        return t.t("companion.workflows.lineColumn", ["line": String(line), "column": String(column)])
+    }
+}
+
+public extension CompanionWorkflowText {
+    /// The file as the list shows it, without its text.
+    var fileView: CompanionWorkflowFile {
+        CompanionWorkflowFile(
+            active: active, rpcDescription: rpcDescription, error: error, file: file, id: id, rpcName: rpcName,
+            replacesPreset: replacesPreset, source: source, warnings: warnings
+        )
     }
 }
 

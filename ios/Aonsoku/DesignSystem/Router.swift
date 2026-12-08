@@ -1,3 +1,4 @@
+import AonsokuCoreGenerated
 import AonsokuKit
 import Perception
 import SwiftUI
@@ -124,6 +125,8 @@ enum AppRoute: Hashable {
     case companionServerSettings
     case companionPlugins
     case companionPlugin(id: String)
+    /// A workflow file on the Companion Server, with its YAML.
+    case companionWorkflow(source: CompanionWorkflowSource, file: String)
 
     static func album(_ album: Album) -> AppRoute {
         .album(id: album.id, preview: album)
@@ -158,7 +161,7 @@ enum AppRoute: Hashable {
     var needsCompanionServer: Bool {
         switch self {
         case .companionGeneral, .companionConnection, .companionRun, .companionServerSettings, .companionPlugins,
-             .companionPlugin:
+             .companionPlugin, .companionWorkflow:
             true
         default: false
         }
@@ -710,6 +713,8 @@ struct RouteView: View {
                 CompanionPluginsView()
             case let .companionPlugin(id):
                 CompanionPluginDetailView(pluginId: id)
+            case let .companionWorkflow(source, file):
+                CompanionWorkflowView(source: source, file: file)
             }
         }
     }

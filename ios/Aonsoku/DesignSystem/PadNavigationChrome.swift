@@ -81,6 +81,7 @@ extension AppRoute {
         case .companionRun: t("companion.tabs.runs")
         case .companionServerSettings: t("companion.admin.title")
         case .companionPlugins, .companionPlugin: t("companion.plugins.title")
+        case .companionWorkflow: t("companion.workflows.title")
         }
     }
 }

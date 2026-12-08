@@ -22,9 +22,10 @@ public struct CompanionLogLine: Identifiable, Equatable, Sendable {
 
 /// The Companion Server, over the core's `Companion.*` RPCs: the connection,
 /// what the server offers, discovery, runs (followed live with `watchRun`),
-/// library files and the admin pages. The core owns every request and the
-/// token; this store only builds media URLs from the token the core keeps in
-/// the Keychain, for the Companion screens and the preview player.
+/// library files and the admin pages (server settings, workflow files and
+/// plugins). The core owns every request and the token; this store only
+/// builds media URLs from the token the core keeps in the Keychain, for the
+/// Companion screens and the preview player.
 ///
 /// The connection belongs to the device, not to the signed-in account.
 @MainActor
@@ -53,6 +54,8 @@ public final class CompanionStore {
     public private(set) var services = CompanionLoad<[CompanionServiceInfo]>()
     public private(set) var adminSettings = CompanionLoad<CompanionAdminSettings>()
     public private(set) var plugins = CompanionLoad<CompanionPluginList>()
+    /// The workflow files on the server, presets first, for the admin pages.
+    public private(set) var workflowFiles = CompanionLoad<CompanionWorkflowFileList>()
 
     /// A server address is saved on this device.
     public var isConfigured: Bool { connection?.url != nil }
@@ -173,6 +176,7 @@ public final class CompanionStore {
         services = .init()
         adminSettings = .init()
         plugins = .init()
+        workflowFiles = .init()
         artwork.removeAllObjects()
     }
 
@@ -480,6 +484,45 @@ public final class CompanionStore {
         try await call { try await $0.reload(.init(force: force)) }
         await loadAdminSettings()
         await refresh()
+    }
+
+    // MARK: Workflow files
+
+    public func loadWorkflowFiles() async {
+        await load(\.workflowFiles) { try await $0.adminWorkflows() }
+    }
+
+    /// One file with its text.
+    public func workflowFile(source: CompanionWorkflowSource, file: String) async throws -> CompanionWorkflowText {
+        try await call { try await $0.adminWorkflow(.init(file: file, source: source)) }
+    }
+
+    /// Checks YAML without saving it. `file` is the custom file it belongs
+    /// to, so that file's own id is not reported as taken.
+    public func validateWorkflow(yaml: String, file: String?) async throws -> CompanionWorkflowCheck {
+        try await call { try await $0.validateWorkflow(.init(file: file, yaml: yaml)) }
+    }
+
+    /// Writes a custom file exactly as typed, creating it when it is new.
+    /// Without `force` the server refuses (`WORKFLOW_BUSY`) while runs of a
+    /// workflow it changes are waiting or running.
+    public func saveWorkflow(file: String, yaml: String, force: Bool) async throws -> CompanionWorkflowText {
+        let saved = try await call { try await $0.saveWorkflow(.init(file: file, force: force, yaml: yaml)) }
+        await workflowFilesChanged()
+        return saved
+    }
+
+    /// Removes a custom file; a preset it replaced is in effect again.
+    public func deleteWorkflow(file: String, force: Bool) async throws -> CompanionWorkflowRemoved {
+        let removed = try await call { try await $0.deleteWorkflow(.init(file: file, force: force)) }
+        await workflowFilesChanged()
+        return removed
+    }
+
+    /// The files, and the workflows runs start from once they were loaded.
+    private func workflowFilesChanged() async {
+        await loadWorkflowFiles()
+        if workflows.value != nil { await loadWorkflows() }
     }
 
     // MARK: Plugins

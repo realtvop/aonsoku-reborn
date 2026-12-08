@@ -247,7 +247,9 @@
       "description": "Visar låten du spelade senast och spelar eller pausar den."
     },
     "companion": {
-      "unsupported": "This device can't upload plugin archives. Install from GitHub, or upload from the web app."
+      "unsupported": "This device can't upload plugin archives. Install from GitHub, or upload from the web app.",
+      "workflowId": "Workflow ID",
+      "workflowFileTaken": "A workflow file with this name already exists."
     }
   }
 }

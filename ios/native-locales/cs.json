@@ -250,7 +250,9 @@
       "description": "Zobrazuje naposledy přehrávanou skladbu a umožňuje ji přehrát nebo pozastavit."
     },
     "companion": {
-      "unsupported": "This device can't upload plugin archives. Install from GitHub, or upload from the web app."
+      "unsupported": "This device can't upload plugin archives. Install from GitHub, or upload from the web app.",
+      "workflowId": "Workflow ID",
+      "workflowFileTaken": "A workflow file with this name already exists."
     }
   }
 }

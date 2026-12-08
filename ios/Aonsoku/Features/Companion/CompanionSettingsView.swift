@@ -5,9 +5,10 @@ import SwiftUI
 
 /// The Companion Server this device uses, as Discovery's Settings page. Until
 /// one is set up it is only the form that connects one; then it lists the
-/// settings' pages: General, Connection, Server settings, and the plugins
-/// installed on the server. The connection belongs to the device, not to an
-/// account. The page has no title of its own: Discovery's stays.
+/// settings' pages: General, Connection, Server settings, the workflow files
+/// and the plugins installed on the server. The connection belongs to the
+/// device, not to an account. The page has no title of its own: Discovery's
+/// stays.
 struct CompanionSettingsView: View {
     @Environment(CompanionStore.self) private var companion
 
@@ -25,6 +26,8 @@ struct CompanionSettingsView: View {
 /// The settings' pages, once a server is set up. Those that read the server
 /// wait until it answers; General and Connection say why it does not.
 private struct CompanionSettingsMenu: View {
+    @State private var isCreatingWorkflow = false
+
     @Environment(CompanionStore.self) private var companion
     @Environment(Localizer.self) private var t
 
@@ -69,6 +72,18 @@ private struct CompanionSettingsMenu: View {
                         }
                     }
                     Section {
+                        ForEach(companion.workflowFiles.value?.files ?? [], id: \.key) { file in
+                            AppFormLink(route: .companionWorkflow(source: file.source, file: file.file)) {
+                                CompanionWorkflowMenuRow(file: file)
+                            }
+                        }
+                        .disabled(!isConnected)
+                        Button(t("companion.workflows.new"), systemImage: "plus") { isCreatingWorkflow = true }
+                            .disabled(!isConnected)
+                    } header: {
+                        Text(t("companion.workflows.title"))
+                    }
+                    Section {
                         ForEach(companion.plugins.value?.plugins ?? [], id: \.id) { plugin in
                             AppFormLink(route: .companionPlugin(id: plugin.id)) {
                                 CompanionPluginMenuRow(plugin: plugin)
@@ -90,11 +105,16 @@ private struct CompanionSettingsMenu: View {
                     }
                 }
             }
-            // Each plugin is a row here, so the list loads with the page and
-            // again once the server answers.
+            // Each workflow file and plugin is a row here, so the lists load
+            // with the page and again once the server answers.
             .task(id: isConnected) {
                 guard isConnected else { return }
-                await companion.loadPlugins()
+                async let workflowFiles: Void = companion.loadWorkflowFiles()
+                async let plugins: Void = companion.loadPlugins()
+                _ = await (workflowFiles, plugins)
+            }
+            .sheet(isPresented: $isCreatingWorkflow) {
+                CompanionWorkflowNameSheet(purpose: .new)
             }
         }
     }
@@ -132,6 +152,27 @@ private struct CompanionMenuRow<Detail: View>: View {
                 }
             } icon: {
                 SettingsIcon(systemImage: systemImage)
+            }
+        }
+    }
+}
+
+/// A workflow file as a row of the settings' pages: its name, where it comes
+/// from and whether it is broken or replaced.
+private struct CompanionWorkflowMenuRow: View {
+    let file: CompanionWorkflowFile
+
+    var body: some View {
+        WithPerceptionTracking {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(file.displayName)
+                        .lineLimit(1)
+                    CompanionWorkflowStatus(file: file)
+                        .font(.caption)
+                }
+            } icon: {
+                SettingsIcon(systemImage: file.error == nil ? "flowchart" : "exclamationmark.triangle")
             }
         }
     }
