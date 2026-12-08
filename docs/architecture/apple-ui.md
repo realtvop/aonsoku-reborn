@@ -507,8 +507,13 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   progress), then a Plugins section with a row per installed plugin
   (`AppRoute.companionPlugin(id:)`, found by id and closed wherever it is
   open once the list no longer has it) and Manage plugins
-  (`AppRoute.companionPlugins`). While the server is checked or cannot be
-  reached, Server settings and the plugin rows are disabled. Plugins: list,
+  (`AppRoute.companionPlugins`), and a Workflows section with a row per
+  workflow file (`AppRoute.companionWorkflow(source:file:)`,
+  `CompanionWorkflowsView.swift`: a YAML editor in `AppCodeEditor`, which
+  turns off smart quotes and dashes that would break YAML; Check, Save,
+  Duplicate, Customize for presets, which open read-only, and Delete) and
+  New workflow. While the server is checked or cannot be reached, Server
+  settings and the plugin and workflow rows are disabled. Plugins: list,
   on/off, every setting type with
   `fileImporter` for `file` settings, which sends the text content, actions,
   restart, remove, GitHub installs with releases and notes, archive upload

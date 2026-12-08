@@ -245,7 +245,8 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   for its API. It holds the connection, capabilities and status, search,
   workflows, runs (and the runs open on screen, followed with
   `Companion.watchRun`, with their last 2,000 log lines), library files,
-  services, server settings and plugins. Its answers are guarded by a
+  services, server settings, plugins and workflow files (list, read,
+  validate, save and delete as YAML). Its answers are guarded by a
   generation counter, so a late answer for an old connection is dropped.
   `AppModel` starts it after coordination when an account activates and
   resets it on sign-out; the connection itself belongs to the device and
