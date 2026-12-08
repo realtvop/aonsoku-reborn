@@ -72,16 +72,6 @@ enum NetworkDiagnostics {
             default: return "subsonicAPIError"
             }
         }
-        if let error = error as? SubsonicHTTPError {
-            switch error {
-            case .httpError(let status, _): return "http\(status)"
-            case .authFailed: return "authenticationFailed"
-            case .parseError: return "invalidSubsonicResponse"
-            case .protocolIncompatible: return "protocolIncompatible"
-            case .networkUnreachable: return "subsonicTransportError"
-            case .serverError: return "subsonicServerError"
-            }
-        }
         return "error"
     }
 }

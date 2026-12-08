@@ -199,9 +199,7 @@ public final class FavoritesStore {
     /// Increments after every change, for lists that should reload.
     public private(set) var revision = 0
 
-    @PerceptionIgnored public let api: any SubsonicAPI
-    @PerceptionIgnored public let library: LibraryService
-    @PerceptionIgnored var repository: LibraryRepository?
+    @PerceptionIgnored let repository: LibraryRepository
     @PerceptionIgnored public weak var toasts: ToastCenter?
     @PerceptionIgnored private var requests: [FavoriteRequestKey: FavoriteRequest] = [:]
     @PerceptionIgnored private var requestTasks: [FavoriteRequestKey: Task<Void, Never>] = [:]
@@ -209,22 +207,17 @@ public final class FavoritesStore {
     @PerceptionIgnored private var accountGeneration: UInt64 = 0
     @PerceptionIgnored private var loadGeneration: UInt64 = 0
 
-    public init(api: any SubsonicAPI, library: LibraryService, toasts: ToastCenter? = nil) {
-        self.api = api
-        self.library = library
+    init(repository: LibraryRepository, toasts: ToastCenter? = nil) {
+        self.repository = repository
         self.toasts = toasts
     }
 
-    /// Loads starred ids from the local library, then from `getStarred2`
-    /// when online.
+    /// Loads starred ids from the core's library, then from the server's
+    /// starred list when online.
     public func load() async {
         loadGeneration &+= 1
         let generation = loadGeneration
-        let local = if let repository {
-            try? await repository.coreStarredIds()
-        } else {
-            try? library.starredIds()
-        }
+        let local = try? await repository.coreStarredIds()
         guard generation == loadGeneration, !Task.isCancelled else { return }
         if let local {
             replace(
@@ -235,7 +228,7 @@ public final class FavoritesStore {
             )
         }
         do {
-            let remote = try await api.starred()
+            let remote = try await repository.starred()
             guard generation == loadGeneration else { return }
             replace(
                 songs: Set(remote.songs.map(\.id)),
@@ -330,23 +323,12 @@ public final class FavoritesStore {
             toasts?.show(error: error)
             return
         }
-        do {
-            if repository == nil { try library.setStarred(songIds: changedIds, starred: isFavorite) }
-            revision += 1
-        } catch {
-            toasts?.show(error: error)
-        }
+        revision += 1
     }
 
     private func sendFavorite(_ target: StarTarget, starred: Bool) async throws {
-        if let repository {
-            if starred { try await repository.star(target) }
-            else { try await repository.unstar(target) }
-        } else if starred {
-            try await api.star(target)
-        } else {
-            try await api.unstar(target)
-        }
+        if starred { try await repository.star(target) }
+        else { try await repository.unstar(target) }
     }
 
     private func drainRequest(_ key: FavoriteRequestKey) async {
@@ -358,19 +340,7 @@ public final class FavoritesStore {
                 guard !Task.isCancelled, var current = requests[key] else { return }
                 current.confirmed = wanted
                 requests[key] = current
-                do {
-                    if repository == nil {
-                        try library.setStarred(
-                            songIds: key.kind == .song ? [key.id] : [],
-                            albumIds: key.kind == .album ? [key.id] : [],
-                            artistIds: key.kind == .artist ? [key.id] : [],
-                            starred: wanted
-                        )
-                    }
-                    revision += 1
-                } catch {
-                    toasts?.show(error: error)
-                }
+                revision += 1
                 if current.wanted == wanted {
                     requests[key] = nil
                     break
@@ -494,12 +464,10 @@ public final class PlaylistsStore {
     public private(set) var revision = 0
 
     @PerceptionIgnored public let repository: LibraryRepository
-    @PerceptionIgnored public let api: any SubsonicAPI
     @PerceptionIgnored private var loadGeneration: UInt64 = 0
 
-    public init(repository: LibraryRepository, api: any SubsonicAPI) {
+    public init(repository: LibraryRepository) {
         self.repository = repository
-        self.api = api
     }
 
     public func loadIfNeeded() async {
@@ -574,7 +542,6 @@ public final class PlaylistsStore {
     public func delete(_ playlistId: String) async throws {
         guard playlistId != Playlist.favoritesID else { throw SubsonicAPIError.unsupported }
         try await repository.deletePlaylist(id: playlistId)
-        if repository.coreLibrary == nil { try repository.library.removePlaylist(id: playlistId) }
         playlists.removeAll { $0.id == playlistId }
         revision += 1
     }
@@ -627,11 +594,11 @@ public final class RadioStore {
     public private(set) var stations: [RadioStation] = []
     public private(set) var phase: LoadPhase = .idle
 
-    @PerceptionIgnored public let api: any SubsonicAPI
+    @PerceptionIgnored public let repository: LibraryRepository
     @PerceptionIgnored private var loadGeneration: UInt64 = 0
 
-    public init(api: any SubsonicAPI) {
-        self.api = api
+    public init(repository: LibraryRepository) {
+        self.repository = repository
     }
 
     public func load() async {
@@ -639,7 +606,7 @@ public final class RadioStore {
         let generation = loadGeneration
         if stations.isEmpty { phase = .loading }
         do {
-            let values = try await api.radioStations()
+            let values = try await repository.radioStations()
             guard generation == loadGeneration else { return }
             stations = values
             phase = .loaded
@@ -656,7 +623,7 @@ public final class RadioStore {
     }
 
     public func create(name: String, streamUrl: String, homePageUrl: String?) async throws {
-        try await api.createRadioStation(
+        try await repository.createRadioStation(
             name: name,
             streamUrl: streamUrl,
             homePageUrl: homePageUrl
@@ -665,12 +632,12 @@ public final class RadioStore {
     }
 
     public func update(_ station: RadioStation) async throws {
-        try await api.updateRadioStation(station)
+        try await repository.updateRadioStation(station)
         await load()
     }
 
     public func delete(_ stationId: String) async throws {
-        try await api.deleteRadioStation(id: stationId)
+        try await repository.deleteRadioStation(id: stationId)
         await load()
     }
 }
@@ -707,7 +674,7 @@ public final class ListeningHistoryStore {
                   let dictionary = object as? [String: Any] else {
                 return nil
             }
-            return SubsonicJSON.song(dictionary)
+            return Song(historyObject: dictionary)
         }
     }
 

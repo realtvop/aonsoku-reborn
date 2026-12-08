@@ -22,7 +22,6 @@ public final class AppModel {
     public var isAwaitingAccountDecision: Bool { pendingAccountSwitch != nil }
 
     @PerceptionIgnored public let services: AppServices
-    @PerceptionIgnored public let api: any SubsonicAPI
     @PerceptionIgnored public let repository: LibraryRepository
     @PerceptionIgnored public let artwork: ArtworkProvider
 
@@ -59,17 +58,10 @@ public final class AppModel {
     static let pendingAccountSwitchStorageKey = "session.pending-account-switch.v1"
 
     public convenience init(services: AppServices = .shared, bundle: Bundle = .main) {
-        let api = LiveSubsonicAPI(
-            transport: AuthenticatedSubsonicTransport(
-                authentication: services.authentication
-            )
-        )
         self.init(
             services: services,
             bundle: bundle,
             network: NetworkMonitor(),
-            api: api,
-            sessionAuthenticationClient: nil,
             desktopApp: .current()
         )
     }
@@ -85,9 +77,7 @@ public final class AppModel {
         services: AppServices,
         bundle: Bundle,
         network: NetworkMonitor,
-        api: any SubsonicAPI,
-        sessionAuthenticationClient: SessionAuthenticationClient?,
-        desktopApp: DesktopAppDataReader? = nil,
+        desktopApp: DesktopAppDataReader?,
         powerEvents: any SystemPowerEventSource = PlatformPower.makeSource(),
         reconnectsOnNetworkPathChange: Bool = PlatformPower.reconnectsOnNetworkPathChange
     ) {
@@ -101,27 +91,14 @@ public final class AppModel {
         let favoritesTitleBox = FavoritesTitleBox(localizer.t("native.favorites.playlistTitle"))
         self.favoritesTitleBox = favoritesTitleBox
         settings = SettingsStore(preferences: services.preferences)
-        self.api = api
-        if let sessionAuthenticationClient {
-            session = SessionStore(
-                authentication: services.authentication,
-                authenticationClient: sessionAuthenticationClient,
-                preferences: services.preferences,
-                api: api
-            )
-        } else {
-            session = SessionStore(
-                authentication: services.authentication,
-                preferences: services.preferences,
-                api: api
-            )
-        }
-        session.coreServices = services.usesCore ? services : nil
+        session = SessionStore(
+            authentication: services.authentication,
+            preferences: services.preferences,
+            services: services
+        )
         let coreLibrary = session.afterCoreStartup(services.coreLibrary)
         let coreSubsonic = session.afterCoreStartup(services.coreSubsonic)
         repository = LibraryRepository(
-            api: api,
-            library: services.library,
             connectivity: network.connectivity,
             serverType: { [authentication = services.authentication] in
                 authentication.getCredentials()?.serverType
@@ -140,13 +117,13 @@ public final class AppModel {
             connectivity: network.connectivity,
             coreSync: services.coreSync,
             coreSyncDate: services.coreLibrarySyncDate,
-            coverArtRepository: services.usesCore ? repository : nil
+            coverArtRepository: repository
         )
         home = HomeStore(repository: repository, preferences: services.preferences, coreLibrary: coreLibrary)
         pinned = PinnedHomeStore(preferences: services.preferences, repository: repository)
-        favorites = FavoritesStore(api: api, library: services.library)
-        playlists = PlaylistsStore(repository: repository, api: api)
-        radios = RadioStore(api: api)
+        favorites = FavoritesStore(repository: repository)
+        playlists = PlaylistsStore(repository: repository)
+        radios = RadioStore(repository: repository)
         history = ListeningHistoryStore(preferences: services.preferences)
         player = PlayerStore(
             audio: services.audio,
@@ -155,7 +132,6 @@ public final class AppModel {
             authentication: services.authentication
         )
         lyrics = LyricsStore(
-            api: api,
             library: services.library,
             settings: settings,
             preferences: services.preferences
@@ -175,19 +151,16 @@ public final class AppModel {
 
         player.corePlayback = session.afterCoreStartup(services.corePlayback)
         player.coreQueue = session.afterCoreStartup(services.coreQueue)
-        if services.usesCore { player.displayPreferences = services.preferences }
-        if services.usesCore { services.audio.corePlayerStore = player }
+        player.displayPreferences = services.preferences
+        services.audio.corePlayerStore = player
         let coreOffline = session.afterCoreStartup(services.coreOffline)
         downloads.coreOffline = coreOffline
-        if services.usesCore {
-            services.audio.carPlayLibrary.useCore(repository: repository, offline: coreOffline, syncDate: services.coreLibrarySyncDate)
-        }
+        services.audio.carPlayLibrary.useCore(repository: repository, offline: coreOffline)
         coordination.coreCoordination = session.afterCoreStartup(services.coreCoordination)
         coordination.corePlayback = session.afterCoreStartup(services.corePlayback)
         coordination.coreSession = session.afterCoreStartup(services.coreSession)
         coordination.player = player
-        coordination.preferences = services.usesCore ? services.preferences : nil
-        favorites.repository = services.usesCore ? repository : nil
+        coordination.preferences = services.preferences
         favorites.toasts = toasts
         downloads.favorites = favorites
         downloads.toasts = toasts
@@ -238,22 +211,7 @@ public final class AppModel {
         observeConnectionChanges()
         session.restore()
         isStarted = true
-        if services.usesCore {
-            restoreCoreAccount()
-            return
-        }
-        guard let account = session.account else {
-            services.preferences.remove(Self.pendingAccountSwitchStorageKey)
-            if !hasAccountData { desktopMigration.look() }
-            return
-        }
-        do {
-            try admit(account, explicitLogin: false)
-        } catch {
-            resetAccountStores()
-            session.signOut()
-            toasts.show(error: error)
-        }
+        restoreCoreAccount()
     }
 
     /// Signs in. The account's stores start right away when the library on
@@ -266,30 +224,24 @@ public final class AppModel {
         username: String,
         password: String
     ) async throws {
-        if services.usesCore, !isStarted { start() }
+        if !isStarted { start() }
         _ = await accountTransition?.result
         try Task.checkCancellation()
         if session.isSignedIn {
             signOut()
         }
-        if services.usesCore {
-            // This also drains a preceding sign-out before a new scope can open.
-            try await session.prepareCoreSignIn(username: username,
-                hasUnownedLibrary: libraryOwner() == nil && services.library.availability().available)
-        }
+        // This also drains a preceding sign-out before a new scope can open.
+        try await session.prepareCoreSignIn(username: username,
+            hasUnownedLibrary: libraryOwner() == nil && services.library.availability().available)
         try await session.signIn(
             serverUrl: serverUrl,
             fallbackUrl: fallbackUrl,
             username: username,
             password: password
         )
-        guard let account = session.account else { return }
+        guard session.account != nil else { return }
         do {
-            if services.usesCore {
-                try admitCoreState(session.coreState)
-            } else {
-                try admit(account, explicitLogin: true)
-            }
+            try admitCoreState(session.coreState)
         } catch {
             session.signOut()
             throw error
@@ -326,15 +278,11 @@ public final class AppModel {
             let queue = data.playback.flatMap { state in
                 services.audio.adoptPlaybackState(state) ? state : nil
             }
-            if services.usesCore {
-                restoreHome(for: account)
-                pinned.load()
-                history.load()
-                performAccountTransition(reportError: true) { try await $0.session.restoreDesktopCore() }
-                session.coreStartup = accountTransition
-            } else {
-                try admit(account, explicitLogin: true)
-            }
+            restoreHome(for: account)
+            pinned.load()
+            history.load()
+            performAccountTransition(reportError: true) { try await $0.session.restoreDesktopCore() }
+            session.coreStartup = accountTransition
             return DesktopMigrationSummary(
                 username: account.username,
                 serverUrl: account.primaryUrl,
@@ -356,16 +304,9 @@ public final class AppModel {
     public func confirmAccountSwitch() throws {
         guard let request = pendingAccountSwitch else { return }
         guard accountTransition == nil else { throw AccountSwitchError.decisionPending }
-        guard let account = account(for: request) else { return }
+        guard account(for: request) != nil else { return }
         try eraseAccountData()
-        if services.usesCore {
-            performAccountTransition { try await $0.session.resolveCoreSwitch(.erase) }
-            return
-        }
-        try recordLibraryOwner(LibraryAccountIdentity(account: account))
-        clearPendingAccountSwitch()
-        resetAccountStores()
-        activate()
+        performAccountTransition { try await $0.session.resolveCoreSwitch(.erase) }
     }
 
     /// Keeps the library on this device, records the pending account as its
@@ -380,15 +321,8 @@ public final class AppModel {
             throw AccountSwitchError.libraryBelongsToAnotherAccount
         }
         guard accountTransition == nil else { throw AccountSwitchError.decisionPending }
-        guard let account = account(for: request) else { return }
-        if services.usesCore {
-            performAccountTransition { try await $0.session.resolveCoreSwitch(.keep) }
-            return
-        }
-        try recordLibraryOwner(LibraryAccountIdentity(account: account))
-        clearPendingAccountSwitch()
-        resetAccountStores()
-        activate()
+        guard account(for: request) != nil else { return }
+        performAccountTransition { try await $0.session.resolveCoreSwitch(.keep) }
     }
 
     /// Signs the pending account out. Nothing is erased and the recorded
@@ -420,11 +354,7 @@ public final class AppModel {
         }
         deactivateAccountStores()
         LegacyCoordinationRegistration.clearTokens()
-        if services.usesCore {
-            try admitCoreState(session.coreState)
-        } else {
-            try admit(account, explicitLogin: true)
-        }
+        try admitCoreState(session.coreState)
     }
 
     /// Stops playback and coordination and removes the credentials. The
@@ -462,7 +392,7 @@ public final class AppModel {
     }
 
     private func resetAccountPlayer() {
-        if services.usesCore { player.stopCoreObservation() }
+        player.stopCoreObservation()
         player.clearAll()
     }
 
@@ -523,7 +453,7 @@ public final class AppModel {
         services.library.initialize()
         if let account = session.account {
             restoreHome(for: account)
-            if services.usesCore { player.scopeDisplay(to: Self.playbackDisplayAccountKey(for: account)) }
+            player.scopeDisplay(to: Self.playbackDisplayAccountKey(for: account))
         }
         pinned.load()
         history.load()
@@ -667,47 +597,6 @@ public final class AppModel {
             let request = AccountSwitchRequest(id: restored?.id ?? UUID(), reason: reason,
                                                serverUrl: next.serverUrl, username: next.username)
             try services.preferences.setJSON(PendingAccountSwitchRecord(request), for: Self.pendingAccountSwitchStorageKey)
-            pendingAccountSwitch = request
-        }
-    }
-
-    /// Applies `accountSwitchDecision` to the signed-in account: records it
-    /// as the library's owner and starts its stores, or leaves it pending
-    /// for the user's decision. Never erases anything and records the owner
-    /// only once the account may use the library.
-    private func admit(_ account: ServerAccount, explicitLogin: Bool) throws {
-        let identity = LibraryAccountIdentity(account: account)
-        let owner = libraryOwner()
-        if let owner, !owner.isSameAccount(as: identity) {
-            LegacyCoordinationRegistration.clearTokens()
-        }
-        resetAccountStores()
-        if !explicitLogin,
-           let restored = restoredPendingRequest(for: identity, owner: owner) {
-            pendingAccountSwitch = restored
-            return
-        }
-        pendingAccountSwitch = nil
-        services.preferences.remove(Self.pendingAccountSwitchStorageKey)
-        switch Self.accountSwitchDecision(
-            previous: owner,
-            next: identity,
-            hasLibraryData: services.library.availability().available,
-            explicitLogin: explicitLogin
-        ) {
-        case .adopt:
-            try recordLibraryOwner(identity)
-            activate()
-        case .confirm(let reason):
-            let request = AccountSwitchRequest(
-                reason: reason,
-                serverUrl: identity.serverUrl,
-                username: identity.username
-            )
-            try services.preferences.setJSON(
-                PendingAccountSwitchRecord(request),
-                for: Self.pendingAccountSwitchStorageKey
-            )
             pendingAccountSwitch = request
         }
     }
@@ -875,9 +764,7 @@ public final class AppModel {
     private func librarySyncCompleted() {
         downloads.reloadAfterLibrarySync()
         scheduleSmartDownloads(refreshFavorites: true)
-        if services.usesCore {
-            NotificationCenter.default.post(name: .aonsokuNativeLibraryChanged, object: nil)
-        }
+        NotificationCenter.default.post(name: .aonsokuNativeLibraryChanged, object: nil)
     }
 
     private func applySmartDownloadsIfReady() {
@@ -915,7 +802,7 @@ public final class AppModel {
     }
 
     private func applyReplayGain(_ replayGain: ReplayGainSettings) {
-        if services.usesCore, isActive {
+        if isActive {
             player.setCoreReplayGain(replayGain)
         }
         services.audio.setReplayGain(

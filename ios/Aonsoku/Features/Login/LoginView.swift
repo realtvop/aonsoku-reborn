@@ -311,18 +311,10 @@ struct LoginView: View {
         isConnecting = true
         Task {
             if !force {
-                let primaryCompatibility = await session.compatibility(
-                    serverUrl: serverUrl,
-                    username: username,
-                    password: password
-                )
+                let primaryCompatibility = await session.compatibility(serverUrl: serverUrl)
                 var fallbackCompatibility: ServerCompatibility?
                 if primaryCompatibility == .unknown, !fallback.isEmpty {
-                    fallbackCompatibility = await session.compatibility(
-                        serverUrl: fallback,
-                        username: username,
-                        password: password
-                    )
+                    fallbackCompatibility = await session.compatibility(serverUrl: fallback)
                 }
                 if ServerCompatibility.requiresOverride(
                     primary: primaryCompatibility,

@@ -176,8 +176,8 @@ public final class PlayerStore {
     /// value belongs to the previous account and must not touch the cache.
     @PerceptionIgnored private var enrichmentGeneration = 0
 
-    @PerceptionIgnored var corePlayback: (@Sendable () async throws -> PlaybackClient)?
-    @PerceptionIgnored var coreQueue: (@Sendable () async throws -> QueueClient)?
+    @PerceptionIgnored var corePlayback: @Sendable () async throws -> PlaybackClient = { throw CarPlayError.unavailable }
+    @PerceptionIgnored var coreQueue: @Sendable () async throws -> QueueClient = { throw CarPlayError.unavailable }
     @PerceptionIgnored private var coreObservations: [Task<Void, Never>] = []
     @PerceptionIgnored private var coreCommand: Task<Void, Never>?
     @PerceptionIgnored private var coreCommands: [UUID: Task<Void, Never>] = [:]
@@ -254,7 +254,6 @@ public final class PlayerStore {
                 }
             }
         }
-        guard let corePlayback, let coreQueue else { return }
         startCoreObservation(playback: corePlayback, queue: coreQueue)
     }
 
@@ -263,14 +262,12 @@ public final class PlayerStore {
         selectionGeneration += 1
         enrichmentGeneration += 1
         enrichingSongIds.removeAll()
-        if corePlayback != nil {
-            clearDisplayCache()
-            if !coreObservations.isEmpty {
-                runCore { playback, _ in try await playback.clear() }
-            }
-            corePlaybackState = nil
-            coreQueueState = nil
+        clearDisplayCache()
+        if !coreObservations.isEmpty {
+            runCore { playback, _ in try await playback.clear() }
         }
+        corePlaybackState = nil
+        coreQueueState = nil
         if radio != nil {
             audio.stop()
             audio.cancelSleepTimer()
@@ -486,11 +483,10 @@ public final class PlayerStore {
         errorMessage = nil
         if countStart { playbackStarts += 1 }
         let generation = selectionGeneration
-        if runCore({ playback, _ in try await playback.stop() }, after: { [weak self] in
+        runCore({ playback, _ in try await playback.stop() }, after: { [weak self] in
             guard let self, generation == selectionGeneration, radio?.current?.id == station.id else { return }
             self.loadNativeRadio(request)
-        }) { return }
-        loadNativeRadio(request)
+        })
     }
 
     private func loadNativeRadio(_ request: AudioLoadRequest) {
@@ -582,7 +578,7 @@ public final class PlayerStore {
     }
 
     var usesCoreForDebug: Bool {
-        corePlayback != nil && coreQueue != nil && (radio == nil || remoteNowPlaying != nil)
+        radio == nil || remoteNowPlaying != nil
     }
 
     func coreDebugSnapshot() -> AudioDebugSnapshot {
@@ -623,8 +619,8 @@ public final class PlayerStore {
     public func togglePlayPause() {
         if target.isRemote {
             sendRemote(.togglePlayPause)
-        } else if radio == nil, runCore({ playback, _ in try await playback.togglePlayPause() }) {
-            return
+        } else if radio == nil {
+            runCore { playback, _ in try await playback.togglePlayPause() }
         } else if localIsPlaying {
             pause()
         } else {
@@ -704,8 +700,10 @@ public final class PlayerStore {
         if target.isRemote {
             sendRemote(.setVolume(clamped))
         } else {
-            if radio == nil, !PlatformAudio.controlsSystemVolume,
-               runCore({ playback, _ in try await playback.setVolume(.init(volume: clamped)) }) { return }
+            if radio == nil, !PlatformAudio.controlsSystemVolume {
+                runCore { playback, _ in try await playback.setVolume(.init(volume: clamped)) }
+                return
+            }
             audio.setSystemVolume(clamped) { [weak self] result in
                 guard case .failure(let error) = result else { return }
                 Task { @MainActor [weak self] in
@@ -806,21 +804,30 @@ public final class PlayerStore {
             cancelSleepTimer()
             return
         }
-        if radio == nil, runCore({ playback, _ in
-            try await playback.setSleepTimer(.init(timer: .duration(durationMs: Int64(seconds * 1000))))
-        }) { return }
+        if radio == nil {
+            runCore { playback, _ in
+                try await playback.setSleepTimer(.init(timer: .duration(durationMs: Int64(seconds * 1000))))
+            }
+            return
+        }
         sleepTimer = .countdown(endsAt: Date().addingTimeInterval(seconds))
         audio.setSleepTimer(seconds: seconds, mode: "duration")
     }
 
     public func setSleepTimerEndOfTrack() {
-        if radio == nil, runCore({ playback, _ in try await playback.setSleepTimer(.init(timer: .endOfTrack)) }) { return }
+        if radio == nil {
+            runCore { playback, _ in try await playback.setSleepTimer(.init(timer: .endOfTrack)) }
+            return
+        }
         sleepTimer = .endOfTrack
         audio.setSleepTimer(seconds: 0, mode: "endOfTrack")
     }
 
     public func cancelSleepTimer() {
-        if radio == nil, runCore({ playback, _ in try await playback.clearSleepTimer() }) { return }
+        if radio == nil {
+            runCore { playback, _ in try await playback.clearSleepTimer() }
+            return
+        }
         sleepTimer = .off
         audio.cancelSleepTimer()
     }
@@ -1288,12 +1295,12 @@ extension PlayerStore {
         displayAccountKey = nil
     }
 
-    @discardableResult
     private func runCore(
         _ action: @escaping @MainActor (PlaybackClient, QueueClient) async throws -> Void,
         after: (@MainActor () -> Void)? = nil
-    ) -> Bool {
-        guard let corePlayback, let coreQueue else { return false }
+    ) {
+        let corePlayback = corePlayback
+        let coreQueue = coreQueue
         let previous = coreCommand
         let generation = enrichmentGeneration
         let id = UUID()
@@ -1316,7 +1323,6 @@ extension PlayerStore {
         }
         coreCommands[id] = task
         coreCommand = task
-        return true
     }
 
     private func projectCorePlayback() {
@@ -1482,7 +1488,6 @@ extension PlayerStore {
     }
 
     func executeCoreRemote(_ command: RemoteCommand, playback: PlaybackClient) async throws {
-        guard let coreQueue else { throw CoreHostFailure(.other) }
         let queue = try await coreQueue()
         try Task.checkCancellation()
         switch command {
@@ -1659,7 +1664,6 @@ extension PlayerStore {
             completion(.success(()))
             return
         }
-        guard let coreQueue, let corePlayback else { completion(.failure(CarPlayError.unavailable)); return }
         audio.cancelCarPlayRequests()
         Task {
             do {
@@ -1685,7 +1689,7 @@ extension PlayerStore {
     }
 
     func playCoreCarPlayLibrary(_ songs: [QueueSong], index: Int, source: AudioQueueSource?, name: String) async throws {
-        guard !target.isRemote, let corePlayback, let coreQueue else { throw CarPlayError.unavailable }
+        guard !target.isRemote else { throw CarPlayError.unavailable }
         let playback = try await corePlayback()
         let queue = try await coreQueue()
         try Task.checkCancellation()

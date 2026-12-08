@@ -99,40 +99,24 @@ public final class SessionStore {
 
     @PerceptionIgnored public let authentication: AuthenticationService
     @PerceptionIgnored public let preferences: PreferencesService
-    @PerceptionIgnored public let api: any SubsonicAPI
-    @PerceptionIgnored private let authenticationClient: SessionAuthenticationClient
+    @PerceptionIgnored let services: AppServices
     @PerceptionIgnored private var connectionRevision: UInt64 = 0
     @PerceptionIgnored private var serverURLObserver: NSObjectProtocol?
 
     @PerceptionIgnored private(set) var coreState: AonsokuCoreGenerated.SessionState = .signedOut
     @PerceptionIgnored var coreStartup: Task<Void, Error>?
-    @PerceptionIgnored var coreServices: AppServices?
     @PerceptionIgnored private var coreSignOut: Task<Void, Error>?
     @PerceptionIgnored private var coreWatch: Task<Void, Never>?
     @PerceptionIgnored private var coreRevision: UInt64 = 0
 
-    public init(
-        authentication: AuthenticationService,
-        preferences: PreferencesService,
-        api: any SubsonicAPI
-    ) {
-        self.authentication = authentication
-        self.preferences = preferences
-        self.api = api
-        self.authenticationClient = .live(authentication)
-        observeServerURLChanges()
-    }
-
     init(
         authentication: AuthenticationService = .shared,
-        authenticationClient: SessionAuthenticationClient,
         preferences: PreferencesService,
-        api: any SubsonicAPI
+        services: AppServices
     ) {
         self.authentication = authentication
-        self.authenticationClient = authenticationClient
         self.preferences = preferences
-        self.api = api
+        self.services = services
         observeServerURLChanges()
     }
 
@@ -147,7 +131,7 @@ public final class SessionStore {
         ) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self, var account = self.account,
-                      let credentials = self.authenticationClient.getCredentials(),
+                      let credentials = self.authentication.getCredentials(),
                       credentials.username == account.username,
                       [account.primaryUrl, account.fallbackUrl].contains(credentials.serverUrl)
                 else { return }
@@ -181,7 +165,7 @@ public final class SessionStore {
             return
         }
 
-        guard let credentials = authenticationClient.getCredentials() else {
+        guard let credentials = authentication.getCredentials() else {
             state = .signedOut
             return
         }
@@ -209,67 +193,23 @@ public final class SessionStore {
     ) async throws {
         let primary = try normalizedServerURL(serverUrl)
         let fallback = try normalizedOptionalServerURL(fallbackUrl)
-        if let coreServices {
-            try await finishCoreSignOut()
-            let revision = beginCoreTransition()
-            state = .signedOut
-            user = nil
-            let bridge = try await coreServices.coreBridge()
-            try checkCoreTransition(revision)
-            let result = try await coreRequest {
-                try await bridge.client.session.signIn(.init(
-                    fallbackUrl: fallback, password: password, primaryServerUrl: primary, username: username
-                ))
-            }
-            do {
-                try await applyCoreState(result, bridge: bridge, revision: revision)
-            } catch {
-                if revision == coreRevision { signOut() }
-                throw error
-            }
-            return
-        }
+        try await finishCoreSignOut()
+        let revision = beginCoreTransition()
         state = .signedOut
         user = nil
-
-        let result = await authenticationClient.login(
-            primary,
-            fallback,
-            username,
-            password
-        )
-        guard result.success,
-              let activeUrl = result.activeUrl,
-              let storedPassword = result.password,
-              let authType = result.authType else {
-            throw Self.loginError(result.error)
+        let bridge = try await services.coreBridge()
+        try checkCoreTransition(revision)
+        let result = try await coreRequest {
+            try await bridge.client.session.signIn(.init(
+                fallbackUrl: fallback, password: password, primaryServerUrl: primary, username: username
+            ))
         }
-
-        let account = ServerAccount(
-            primaryUrl: primary,
-            fallbackUrl: fallback,
-            activeUrl: activeUrl,
-            username: username,
-            serverType: result.serverType ?? "subsonic",
-            protocolVersion: result.protocolVersion ?? SubsonicAuthBuilder.defaultVersion,
-            authType: authType
-        )
-        let credentials = ServerCredentials(
-            serverUrl: activeUrl,
-            username: username,
-            password: storedPassword,
-            authType: authType,
-            protocolVersion: account.protocolVersion,
-            serverType: account.serverType,
-            fallbackUrl: fallback
-        )
         do {
-            try authenticationClient.storeCredentials(credentials)
-            try preferences.setJSON(account, for: Self.accountStorageKey)
+            try await applyCoreState(result, bridge: bridge, revision: revision)
         } catch {
-            throw SubsonicAPIError.invalidResponse(error.localizedDescription)
+            if revision == coreRevision { signOut() }
+            throw error
         }
-        state = .signedIn(account)
     }
 
     /// Signs in with the account another app on this device is signed in to:
@@ -288,7 +228,7 @@ public final class SessionStore {
             protocolVersion: credentials.protocolVersion,
             authType: credentials.authType
         )
-        try authenticationClient.storeCredentials(ServerCredentials(
+        try authentication.storeCredentials(ServerCredentials(
             serverUrl: active,
             username: credentials.username,
             password: credentials.password,
@@ -300,7 +240,7 @@ public final class SessionStore {
         do {
             try preferences.setJSON(account, for: Self.accountStorageKey)
         } catch {
-            authenticationClient.clearCredentials()
+            authentication.clearCredentials()
             throw error
         }
         user = nil
@@ -311,140 +251,62 @@ public final class SessionStore {
     /// checks before saving. A server that does not answer counts as
     /// compatible, so the sign-in itself reports the failure.
     public func isCompatible(serverUrl: String) async -> Bool {
-        let info = await authenticationClient.queryServerInfo(serverUrl)
-        return ServerCompatibility(protocolVersion: info.protocolVersion) != .incompatible
+        await compatibility(serverUrl: serverUrl) != .incompatible
     }
 
-    public func compatibility(
-        serverUrl: String,
-        username: String,
-        password: String
-    ) async -> ServerCompatibility {
-        await authenticationClient.probeCompatibility(
-            serverUrl,
-            username,
-            password
-        )
+    /// The protocol compatibility the server reports to an unauthenticated
+    /// probe through the core; `.unknown` when it does not answer.
+    public func compatibility(serverUrl: String) async -> ServerCompatibility {
+        guard let info = try? await coreRequest({
+            try await services.coreBridge().client.subsonic.probeServer(.init(url: serverUrl))
+        }) else { return .unknown }
+        return ServerCompatibility(protocolVersion: info.protocolVersion)
     }
 
     /// Reloads `user`; keeps the previous value on failure.
     public func refreshUser() async {
         guard let account else { return }
-        if let refreshed = try? await api.user(username: account.username) {
+        if let refreshed = try? await coreRequest({
+            try await services.coreBridge().client.subsonic.getUser(.init(username: account.username))
+        }) {
             guard self.account == account else { return }
-            user = refreshed
+            user = refreshed.mediaValue
         }
     }
 
     /// Saves new server addresses (web `saveServerUrls`): the primary is
     /// tried first, then the fallback, with the stored credentials, and the
-    /// one that answers becomes active. Throws when neither answers and
-    /// keeps the previous addresses.
+    /// one that answers becomes active. A different primary address of the
+    /// same account becomes a pending switch the user resolves. Throws when
+    /// neither answers and keeps the previous addresses.
     public func updateServerUrls(primaryUrl: String, fallbackUrl: String?) async throws {
-        if let coreServices, let account {
-            let next = LibraryAccountIdentity(serverUrl: try normalizedServerURL(primaryUrl), username: account.username)
-            if LibraryAccountIdentity(account: account).isSameAccount(as: next) {
-                let fallback = try normalizedOptionalServerURL(fallbackUrl)
-                let revision = coreRevision
-                let bridge = try await coreServices.coreBridge()
-                try checkCoreTransition(revision)
-                let result = try await coreRequest {
-                    try await bridge.client.session.updateFallbackUrl(.init(fallbackUrl: fallback))
-                }
-                try checkCoreTransition(revision)
-                try await applyCoreState(result, bridge: bridge, revision: beginCoreTransition())
-                return
-            }
-        }
-        let (updated, updatedCredentials) = try await validateServerUrls(primaryUrl: primaryUrl, fallbackUrl: fallbackUrl)
-        if let coreServices {
-            let revision = beginCoreTransition()
-            // The Keychain holds a signing secret, so a server edit must use
-            // the authenticated probe above rather than rehash it as a password.
-            let owner = account.map { LibraryAccountIdentity(account: $0).coreAccount }
-            let bridge = try await replaceCoreRecord(
-                .init(owner: owner, credentials: .init(updatedCredentials, account: updated)),
-                services: coreServices, revision: revision
-            )
-            let result = try await coreRequest { try await bridge.client.session.getState() }
-            try await applyCoreState(result, bridge: bridge, revision: revision)
-            return
-        }
-        let previous = account
-        try save(updated, credentials: updatedCredentials)
-        if previous?.primaryUrl != updated.primaryUrl { user = nil }
-    }
-
-    private func validateServerUrls(primaryUrl: String, fallbackUrl: String?) async throws -> (ServerAccount, ServerCredentials) {
-        guard let previous = account,
-              let credentials = authenticationClient.getCredentials() else {
-            throw SubsonicAPIError.notSignedIn
-        }
+        guard let account else { throw SubsonicAPIError.notSignedIn }
         let primary = try normalizedServerURL(primaryUrl)
         let fallback = try normalizedOptionalServerURL(fallbackUrl)
-
-        var failures: [String] = []
-        var activeUrl: String?
-        let primaryResult = await authenticationClient.ping(
-            primary,
-            credentials.username,
-            credentials.password,
-            credentials.authType
-        )
-        if primaryResult.reachable {
-            activeUrl = primary
-        } else if let error = primaryResult.error {
-            failures.append(error)
-        }
-
-        if activeUrl == nil, let fallback {
-            let fallbackResult = await authenticationClient.ping(
-                fallback,
-                credentials.username,
-                credentials.password,
-                credentials.authType
-            )
-            if fallbackResult.reachable {
-                activeUrl = fallback
-            } else if let error = fallbackResult.error {
-                failures.append(error)
+        let next = LibraryAccountIdentity(serverUrl: primary, username: account.username)
+        let revision = coreRevision
+        let bridge = try await services.coreBridge()
+        try checkCoreTransition(revision)
+        let result: AonsokuCoreGenerated.SessionState
+        if LibraryAccountIdentity(account: account).isSameAccount(as: next) {
+            result = try await coreRequest {
+                try await bridge.client.session.updateFallbackUrl(.init(fallbackUrl: fallback))
+            }
+        } else {
+            result = try await coreRequest {
+                try await bridge.client.session.changeServer(.init(fallbackUrl: fallback, primaryServerUrl: primary))
             }
         }
-
-        guard let activeUrl else {
-            throw Self.loginError(
-                failures.contains("auth_failed") ? "auth_failed" : "network_unreachable"
-            )
-        }
-        let info = try await authenticationClient.queryAuthenticatedServerInfo(
-            activeUrl,
-            credentials
-        )
-        let updated = ServerAccount(
-            primaryUrl: primary,
-            fallbackUrl: fallback,
-            activeUrl: activeUrl,
-            username: previous.username,
-            serverType: info.serverType,
-            protocolVersion: info.protocolVersion,
-            authType: credentials.authType
-        )
-        let updatedCredentials = ServerCredentials(
-            serverUrl: activeUrl,
-            username: credentials.username,
-            password: credentials.password,
-            authType: credentials.authType,
-            protocolVersion: info.protocolVersion,
-            serverType: info.serverType,
-            fallbackUrl: fallback
-        )
-        guard account == previous else { throw CancellationError() }
-        return (updated, updatedCredentials)
+        try checkCoreTransition(revision)
+        try await applyCoreState(result, bridge: bridge, revision: beginCoreTransition())
     }
 
     /// Pings the active server for its type and versions; nil when it does
     /// not answer.
-    public func serverInfo() async -> ServerInfo? { try? await api.ping() }
+    public func serverInfo() async -> ServerInfo? {
+        guard let info = try? await coreRequest({ try await services.coreBridge().client.subsonic.ping() }) else { return nil }
+        return info.mediaValue
+    }
 
     /// The avatar sheet checks the active server through the same authenticated
     /// transport as browsing. A network path alone is never a successful check.
@@ -454,7 +316,7 @@ public final class SessionStore {
         let revision = connectionRevision
         serverConnection = .checking
         do {
-            _ = try await api.ping()
+            _ = try await coreRequest { try await services.coreBridge().client.subsonic.ping() }
             try Task.checkCancellation()
             guard revision == connectionRevision, self.account == account else { return }
             serverConnection = .available
@@ -475,7 +337,7 @@ public final class SessionStore {
 
     func signOut(clearPlayback: Bool) {
         _ = beginCoreTransition()
-        if coreServices != nil, coreSignOut == nil,
+        if coreSignOut == nil,
            preferences.getString(Self.coreSignOutKey) == nil || clearPlayback {
             preferences.setString(clearPlayback ? Self.clearPlaybackOnSignOut : "1", for: Self.coreSignOutKey)
         }
@@ -484,42 +346,41 @@ public final class SessionStore {
     }
 
     private func startCoreSignOut() {
-        guard coreSignOut == nil, let coreServices,
+        guard coreSignOut == nil,
               let pending = preferences.getString(Self.coreSignOutKey) else { return }
         coreSignOut = Task { [weak self, preferences] in
             defer { self?.coreSignOut = nil }
             do {
-                let bridge = try await coreServices.coreBridge()
+                let bridge = try await services.coreBridge()
                 let client = bridge.client.session
                 if pending == Self.clearPlaybackOnSignOut,
                    case .signedIn = try await coreRequest({ try await client.getState() }) {
                     try await bridge.client.playback.clear()
-                    try coreServices.audio.clearImportedPlaybackState()
+                    try services.audio.clearImportedPlaybackState()
                     preferences.setString("1", for: Self.coreSignOutKey)
                 }
                 try await coreRequest { try await client.signOut() }
             } catch {
-                _ = try? await coreServices.shutdownCoreBridge()
+                _ = try? await services.shutdownCoreBridge()
                 throw error
             }
             preferences.remove(Self.coreSignOutKey)
-            try await coreServices.shutdownCoreBridge()
+            try await services.shutdownCoreBridge()
         }
     }
 
     private func clearNativeSession() {
         coreState = .signedOut
-        authenticationClient.clearCredentials()
+        authentication.clearCredentials()
         preferences.remove(Self.accountStorageKey)
         user = nil
         state = .signedOut
     }
 
     func afterCoreStartup<Client: Sendable>(
-        _ client: (@Sendable () async throws -> Client)?
-    ) -> (@Sendable () async throws -> Client)? {
-        guard let client else { return nil }
-        return { [weak self] in
+        _ client: @escaping @Sendable () async throws -> Client
+    ) -> @Sendable () async throws -> Client {
+        { [weak self] in
             try await self?.coreStartup?.value
             try Task.checkCancellation()
             guard await self?.isSignedIn == true else { throw SubsonicAPIError.notSignedIn }
@@ -548,18 +409,17 @@ public final class SessionStore {
     }
 
     func restoreCore(owner: LibraryAccountIdentity?, pending: AccountSwitchRequest?) async throws -> AonsokuCoreGenerated.SessionState {
-        guard let coreServices else { return .signedOut }
         try await finishCoreSignOut()
         let revision = beginCoreTransition()
-        let bridge = try await coreServices.coreBridge()
+        let bridge = try await services.coreBridge()
         if try await CoreSessionRecord.read(from: bridge.sessionStorage) == nil {
-            if account != nil || owner != nil || coreServices.library.availability().available {
-                try await bridge.stageLegacyLibrary(at: coreServices.library.databasePath)
+            if account != nil || owner != nil || services.library.availability().available {
+                try await bridge.stageLegacyLibrary(at: services.library.databasePath)
             }
             try checkCoreTransition(revision)
             let previous = owner?.coreAccount
             if let account {
-                guard let credentials = authenticationClient.getCredentials(),
+                guard let credentials = authentication.getCredentials(),
                       credentials.username == account.username else {
                     throw SubsonicAPIError.invalidResponse("Unable to restore the stored credentials")
                 }
@@ -584,10 +444,9 @@ public final class SessionStore {
     }
 
     func prepareCoreSignIn(username: String, hasUnownedLibrary: Bool) async throws {
-        guard let coreServices else { return }
         try await finishCoreSignOut()
         let revision = beginCoreTransition()
-        let bridge = try await coreServices.coreBridge()
+        let bridge = try await services.coreBridge()
         let record = try await CoreSessionRecord.read(from: bridge.sessionStorage)
         guard record == nil || record?.tag == .signedOut else { return }
         let owner = record?.owner
@@ -597,17 +456,17 @@ public final class SessionStore {
                     username: username.trimmingCharacters(in: .whitespacesAndNewlines))
             : nil
         guard owner != unknownOwner else { return }
-        _ = try await replaceCoreRecord(.init(owner: unknownOwner), services: coreServices, revision: revision)
+        _ = try await replaceCoreRecord(.init(owner: unknownOwner), services: services, revision: revision)
     }
 
     func restoreDesktopCore() async throws -> AonsokuCoreGenerated.SessionState {
-        guard let coreServices, let account, let credentials = authenticationClient.getCredentials() else {
+        guard let account, let credentials = authentication.getCredentials() else {
             throw SubsonicAPIError.notSignedIn
         }
         let revision = beginCoreTransition()
         let bridge = try await replaceCoreRecord(
             .init(owner: nil, credentials: .init(credentials, account: account)),
-            services: coreServices, revision: revision
+            services: services, revision: revision
         )
         let result = try await coreRequest { try await bridge.client.session.getState() }
         try await applyCoreState(result, bridge: bridge, revision: revision)
@@ -615,10 +474,9 @@ public final class SessionStore {
     }
 
     func resolveCoreSwitch(_ decision: SessionResolveAccountSwitchPayloadDecision) async throws -> AonsokuCoreGenerated.SessionState {
-        guard let coreServices else { return .signedOut }
         try await finishCoreSignOut()
         let revision = beginCoreTransition()
-        let bridge = try await coreServices.coreBridge()
+        let bridge = try await services.coreBridge()
         try checkCoreTransition(revision)
         let result = try await coreRequest {
             try await bridge.client.session.resolveAccountSwitch(.init(decision: decision))
@@ -697,8 +555,8 @@ public final class SessionStore {
 
     private func save(_ account: ServerAccount, credentials: ServerCredentials) throws {
         do {
-            if authenticationClient.getCredentials() != credentials {
-                try authenticationClient.storeCredentials(credentials)
+            if authentication.getCredentials() != credentials {
+                try authentication.storeCredentials(credentials)
             }
             try preferences.setJSON(account, for: Self.accountStorageKey)
         } catch {
@@ -735,43 +593,5 @@ public final class SessionStore {
         var value = value.trimmingCharacters(in: .whitespacesAndNewlines)
         while value.count > 1, value.hasSuffix("/") { value.removeLast() }
         return value
-    }
-
-    private static func loginError(_ error: String?) -> SubsonicAPIError {
-        switch error {
-        case "auth_failed":
-            .authenticationFailed(message: "Authentication failed")
-        case "network_unreachable", "server_error", nil:
-            .offline
-        default:
-            .invalidResponse(error ?? "Login failed")
-        }
-    }
-}
-
-struct SessionAuthenticationClient: @unchecked Sendable {
-    var getCredentials: () -> ServerCredentials?
-    var storeCredentials: (ServerCredentials) throws -> Void
-    var clearCredentials: () -> Void
-    var login: (String, String?, String, String) async -> LoginResult
-    var ping: (String, String, String, String) async -> (reachable: Bool, error: String?)
-    var queryServerInfo: (String) async -> (protocolVersion: String, serverType: String)
-    var queryAuthenticatedServerInfo: (
-        String,
-        ServerCredentials
-    ) async throws -> (protocolVersion: String, serverType: String)
-    var probeCompatibility: (String, String, String) async -> ServerCompatibility
-
-    static func live(_ service: AuthenticationService) -> Self {
-        Self(
-            getCredentials: service.getCredentials,
-            storeCredentials: service.storeCredentials,
-            clearCredentials: service.clearCredentials,
-            login: service.login,
-            ping: service.ping,
-            queryServerInfo: service.queryServerInfo,
-            queryAuthenticatedServerInfo: service.queryAuthenticatedServerInfo,
-            probeCompatibility: service.probeServerCompatibility
-        )
     }
 }

@@ -11,28 +11,25 @@ public final class AppServices: @unchecked Sendable {
     public let preferences: PreferencesService
     public let network: NetworkService
 
-    private let makeBridge: (@Sendable () throws -> CoreRuntimeBridge)?
+    private let makeBridge: @Sendable () throws -> CoreRuntimeBridge
     private let coreBridgeLock = NSLock()
     private var bridge: CoreRuntimeBridge?
     private var bridgeShutdown: Task<Void, Error>?
 
-    var usesCore: Bool { makeBridge != nil }
-
-    var coreLyrics: (@Sendable () async throws -> LyricsClient)? { coreClient(\.lyrics) }
-    var coreLibrary: (@Sendable () async throws -> LibraryClient)? { coreClient(\.library) }
-    var coreSubsonic: (@Sendable () async throws -> SubsonicClient)? { coreClient(\.subsonic) }
-    var coreSync: (@Sendable () async throws -> SyncClient)? { coreClient(\.sync) }
-    var coreCoordination: (@Sendable () async throws -> CoordinationClient)? { coreClient(\.coordination) }
-    var coreOffline: (@Sendable () async throws -> OfflineClient)? { coreClient(\.offline) }
-    var corePlayback: (@Sendable () async throws -> PlaybackClient)? { coreClient(\.playback) }
-    var coreSession: (@Sendable () async throws -> SessionClient)? { coreClient(\.session) }
-    var coreQueue: (@Sendable () async throws -> QueueClient)? { coreClient(\.queue) }
+    var coreLyrics: @Sendable () async throws -> LyricsClient { coreClient(\.lyrics) }
+    var coreLibrary: @Sendable () async throws -> LibraryClient { coreClient(\.library) }
+    var coreSubsonic: @Sendable () async throws -> SubsonicClient { coreClient(\.subsonic) }
+    var coreSync: @Sendable () async throws -> SyncClient { coreClient(\.sync) }
+    var coreCoordination: @Sendable () async throws -> CoordinationClient { coreClient(\.coordination) }
+    var coreOffline: @Sendable () async throws -> OfflineClient { coreClient(\.offline) }
+    var corePlayback: @Sendable () async throws -> PlaybackClient { coreClient(\.playback) }
+    var coreSession: @Sendable () async throws -> SessionClient { coreClient(\.session) }
+    var coreQueue: @Sendable () async throws -> QueueClient { coreClient(\.queue) }
 
     private func coreClient<Client: Sendable>(
         _ keyPath: KeyPath<CoreRpcClient, Client> & Sendable
-    ) -> (@Sendable () async throws -> Client)? {
-        guard usesCore else { return nil }
-        return { try await self.coreBridge().client[keyPath: keyPath] }
+    ) -> @Sendable () async throws -> Client {
+        { try await self.coreBridge().client[keyPath: keyPath] }
     }
 
     @MainActor
@@ -63,9 +60,8 @@ public final class AppServices: @unchecked Sendable {
                      platform: PlatformDevice.coordinationPlatform, serverUrl: server)
     }
 
-    var coreLibrarySyncDate: (@Sendable () async throws -> Date?)? {
-        guard usesCore else { return nil }
-        return { try await self.coreBridge().librarySyncDate() }
+    var coreLibrarySyncDate: @Sendable () async throws -> Date? {
+        { try await self.coreBridge().librarySyncDate() }
     }
 
     /// Creates the shared bridge on first use and waits for any preceding shutdown.
@@ -75,7 +71,6 @@ public final class AppServices: @unchecked Sendable {
                 () throws -> (CoreRuntimeBridge?, Task<Void, Error>?) in
                 if let bridgeShutdown { return (nil, bridgeShutdown) }
                 if let bridge { return (bridge, nil) }
-                guard let makeBridge else { throw CoreRuntimeBridgeError.runtimeNotConfigured }
                 let opened = try makeBridge()
                 bridge = opened
                 return (opened, nil)
@@ -146,7 +141,7 @@ public final class AppServices: @unchecked Sendable {
         lifecycleFactory: (AudioService) -> AppLifecycleService = {
             AppLifecycleService(audio: $0)
         },
-        makeBridge: (@Sendable () throws -> CoreRuntimeBridge)? = nil
+        makeBridge: @escaping @Sendable () throws -> CoreRuntimeBridge
     ) {
         self.audio = audio
         self.library = library

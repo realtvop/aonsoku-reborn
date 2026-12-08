@@ -1,7 +1,93 @@
 import Foundation
 
 extension Song {
-    /// Encodes the same Subsonic song shape that `SubsonicJSON.song` reads.
+    /// Reads a song saved by `playHistoryJSON()`.
+    init?(historyObject object: [String: Any]) {
+        func string(_ key: String) -> String? {
+            if let text = object[key] as? String { return text.isEmpty ? nil : text }
+            if let number = object[key] as? NSNumber { return number.stringValue }
+            return nil
+        }
+        func number(_ key: String) -> NSNumber? {
+            if let number = object[key] as? NSNumber { return number }
+            if let text = object[key] as? String, let value = Double(text) { return NSNumber(value: value) }
+            return nil
+        }
+        func int(_ key: String) -> Int? { number(key)?.intValue }
+        func date(_ key: String) -> Date? { string(key).flatMap(SubsonicDate.parse) }
+        func credit(_ value: [String: Any]) -> ArtistCredit? {
+            guard let name = (value["name"] as? String) ?? (value["artist"] as? String), !name.isEmpty else { return nil }
+            return ArtistCredit(id: value["id"] as? String, name: name)
+        }
+        func credits(_ key: String) -> [ArtistCredit] {
+            (object[key] as? [[String: Any]] ?? []).compactMap(credit)
+        }
+        guard let id = string("id") else { return nil }
+        let contributors = (object["contributors"] as? [[String: Any]] ?? []).compactMap { value -> Contributor? in
+            guard let role = value["role"] as? String, !role.isEmpty,
+                  let artist = (value["artist"] as? [String: Any]).flatMap(credit) else { return nil }
+            return Contributor(role: role, subRole: value["subRole"] as? String, artist: artist)
+        }
+        let genres = (object["genres"] as? [[String: Any]] ?? []).compactMap { value -> String? in
+            ((value["name"] as? String) ?? (value["value"] as? String)).flatMap { $0.isEmpty ? nil : $0 }
+        }
+        let gain = object["replayGain"] as? [String: Any]
+        func gainValue(_ key: String) -> Double? {
+            (gain?[key] as? NSNumber)?.doubleValue ?? (gain?[key] as? String).flatMap(Double.init)
+        }
+        let replayGain: ReplayGainInfo? = {
+            let values = ["trackGain", "trackPeak", "albumGain", "albumPeak", "baseGain", "fallbackGain"].map(gainValue)
+            guard values.contains(where: { $0 != nil }) else { return nil }
+            return ReplayGainInfo(
+                trackGain: values[0], trackPeak: values[1], albumGain: values[2],
+                albumPeak: values[3], baseGain: values[4], fallbackGain: values[5]
+            )
+        }()
+        self.init(
+            id: id,
+            parent: string("parent"),
+            title: string("title") ?? "",
+            album: string("album") ?? "",
+            albumId: string("albumId"),
+            artist: string("artist") ?? "",
+            artistId: string("artistId"),
+            artists: credits("artists"),
+            displayArtist: string("displayArtist"),
+            albumArtists: credits("albumArtists"),
+            displayAlbumArtist: string("displayAlbumArtist"),
+            displayComposer: string("displayComposer"),
+            contributors: contributors,
+            track: int("track"),
+            discNumber: int("discNumber"),
+            year: int("year"),
+            genre: string("genre"),
+            genres: genres,
+            coverArt: string("coverArt"),
+            duration: int("duration") ?? 0,
+            bitRate: int("bitRate"),
+            bitDepth: int("bitDepth"),
+            samplingRate: int("samplingRate"),
+            channelCount: int("channelCount"),
+            size: number("size")?.int64Value,
+            suffix: string("suffix"),
+            contentType: string("contentType"),
+            path: string("path"),
+            playCount: int("playCount"),
+            played: date("played"),
+            created: date("created"),
+            starred: date("starred"),
+            userRating: int("userRating"),
+            bpm: int("bpm"),
+            comment: string("comment"),
+            musicBrainzId: string("musicBrainzId"),
+            replayGain: replayGain,
+            explicitStatus: string("explicitStatus").flatMap(ExplicitStatus.init(rawValue:)),
+            mediaType: string("mediaType"),
+            sortName: string("sortName")
+        )
+    }
+
+    /// Encodes the Subsonic song shape that `init(historyObject:)` reads.
     func playHistoryJSON() throws -> String {
         var object: [String: Any] = [
             "id": id,

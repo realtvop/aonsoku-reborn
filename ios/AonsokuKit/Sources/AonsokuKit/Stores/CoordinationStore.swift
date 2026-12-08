@@ -81,7 +81,7 @@ public final class CoordinationStore: RemotePlaybackSource {
     public private(set) var handoffStatus = HandoffStatus.idle
     public private(set) var remoteNowPlaying: RemoteNowPlaying? {
         didSet {
-            guard coreCoordination != nil, oldValue != remoteNowPlaying else { return }
+            guard oldValue != remoteNowPlaying else { return }
             remoteSystemMedia.update(remoteNowPlaying) { [weak self] id, command in
                 guard let self, remoteNowPlaying?.deviceId == id else { return }
                 do { try await send(command) }
@@ -92,9 +92,9 @@ public final class CoordinationStore: RemotePlaybackSource {
 
     @PerceptionIgnored public let repository: LibraryRepository
     @PerceptionIgnored public weak var toasts: ToastCenter?
-    @PerceptionIgnored var coreCoordination: (@Sendable () async throws -> CoordinationClient)?
-    @PerceptionIgnored var corePlayback: (@Sendable () async throws -> PlaybackClient)?
-    @PerceptionIgnored var coreSession: (@Sendable () async throws -> SessionClient)?
+    @PerceptionIgnored var coreCoordination: @Sendable () async throws -> CoordinationClient = { throw coordinationCoreUnavailable }
+    @PerceptionIgnored var corePlayback: @Sendable () async throws -> PlaybackClient = { throw coordinationCoreUnavailable }
+    @PerceptionIgnored var coreSession: @Sendable () async throws -> SessionClient = { throw coordinationCoreUnavailable }
     @PerceptionIgnored var importLegacyConfig: (@MainActor (AccountScope) async throws -> CoordinationConnectInput?)?
     @PerceptionIgnored private var coreConfigKey: String?
     @PerceptionIgnored private var coreControlTask: Task<Void, Never>?
@@ -134,7 +134,7 @@ public final class CoordinationStore: RemotePlaybackSource {
     /// Observes the core and connects when this device is registered.
     /// Call after sign-in.
     public func start() {
-        guard coreTasks.isEmpty, let coreCoordination, let corePlayback else { return }
+        guard coreTasks.isEmpty else { return }
         startCore(coordination: coreCoordination, playback: corePlayback)
     }
 
@@ -168,7 +168,6 @@ public final class CoordinationStore: RemotePlaybackSource {
 
     /// Registers this device with the coordination server and connects.
     public func connect(serverUrl: String, identityUrl: String, deviceName: String) async throws {
-        guard let coreCoordination else { throw CoordinationError(code: "not_connected", reason: "The core is not running") }
         let input = CoordinationConnectInput(deviceName: deviceName, identityUrl: identityUrl,
                                              platform: PlatformDevice.coordinationPlatform, serverUrl: serverUrl)
         let generation = observationGeneration
@@ -187,7 +186,6 @@ public final class CoordinationStore: RemotePlaybackSource {
         stopControlling(showToast: false)
         // A handoff cannot finish once the connection is gone.
         handoffStatus = .idle
-        guard let coreCoordination else { return }
         coreConnectionTask?.cancel()
         let id = transactionId
         coreConnectionTask = Task {
@@ -198,7 +196,7 @@ public final class CoordinationStore: RemotePlaybackSource {
     }
 
     public func reconnect() async {
-        guard let coreCoordination, let coreInput else { return }
+        guard let coreInput else { return }
         await coreConnectionTask?.value
         try? await coreCoordination().connect(coreInput)
     }
@@ -206,7 +204,6 @@ public final class CoordinationStore: RemotePlaybackSource {
     /// Unregisters this device and clears its tokens.
     public func forgetDevice() async {
         stopControlling(showToast: false)
-        guard let coreCoordination else { return }
         do {
             try await coreCoordination().forgetDevice()
             forgetCoreConfig()
@@ -216,7 +213,6 @@ public final class CoordinationStore: RemotePlaybackSource {
     /// Deletes the coordination account and all its devices.
     public func deleteAccount() async throws {
         stopControlling(showToast: false)
-        guard let coreCoordination else { throw Self.coreUnavailable }
         try await coreCoordination().deleteAccount()
         forgetCoreConfig()
     }
@@ -224,18 +220,15 @@ public final class CoordinationStore: RemotePlaybackSource {
     // MARK: Devices
 
     public func refreshDevices() async throws {
-        guard let coreCoordination else { throw Self.coreUnavailable }
         try await coreCoordination().refreshDevices()
         state.lastSyncAt = Date()
     }
 
     public func rename(deviceId: String, name: String) async throws {
-        guard let coreCoordination else { throw Self.coreUnavailable }
         try await coreCoordination().renameDevice(.init(deviceId: deviceId, rpcName: name))
     }
 
     public func revoke(deviceId: String) async throws {
-        guard let coreCoordination else { throw Self.coreUnavailable }
         try await coreCoordination().revokeDevice(.init(deviceId: deviceId))
         if deviceId == state.deviceId { forgetCoreConfig() }
     }
@@ -248,7 +241,6 @@ public final class CoordinationStore: RemotePlaybackSource {
               let device = state.devices.first(where: { $0.id == deviceId }),
               device.revokedAt == nil,
               state.deviceSnapshots[deviceId]?.isOnline == true else { return }
-        guard coreCoordination != nil else { return }
         var next = state
         next.controlledDeviceId = deviceId
         apply(next)
@@ -264,7 +256,6 @@ public final class CoordinationStore: RemotePlaybackSource {
     }
 
     public func send(_ command: CoordinationRemoteCommand) async throws {
-        guard let coreCoordination else { throw Self.coreUnavailable }
         guard let id = controlledDeviceId, let snapshot = state.deviceSnapshots[id], snapshot.isOnline else {
             throw CoordinationError(code: "not_connected", reason: "The controlled device is offline")
         }
@@ -275,9 +266,7 @@ public final class CoordinationStore: RemotePlaybackSource {
             expectedGeneration: Int64(snapshot.generation), targetDeviceId: id))
     }
 
-    private static var coreUnavailable: CoordinationError {
-        CoordinationError(code: "not_connected", reason: "The core is not running")
-    }
+    fileprivate static var coreUnavailable: CoordinationError { coordinationCoreUnavailable }
 
     // MARK: Handoff
 
@@ -287,7 +276,6 @@ public final class CoordinationStore: RemotePlaybackSource {
         handoffStatus = .inProgress(deviceName: deviceName)
         toasts?.show(.key("settings.crossDevice.toast.preparingRelay"))
         do {
-            guard let coreCoordination else { throw Self.coreUnavailable }
             guard let snapshot = state.deviceSnapshots[deviceId] else {
                 throw CoordinationError(code: "not_found", reason: "No playback snapshot")
             }
@@ -564,7 +552,7 @@ extension CoordinationStore {
             deviceSnapshots: projections, controlledDeviceId: connected ? previous.controlledDeviceId : nil,
             lastSyncAt: devices != previous.devices ? Date() : previous.lastSyncAt,
             lastError: value.lastError.map { CoordinationError(code: $0.rawValue, reason: $0.rawValue) }))
-        if connected, !previous.isConnected, let corePlayback, let coreCoordination {
+        if connected, !previous.isConnected {
             coreSnapshotTask?.cancel()
             coreSnapshotTask = Task { [weak self] in
                 guard let self, let playback = try? await corePlayback(),
@@ -702,7 +690,7 @@ extension CoordinationStore {
     }
 
     private func coreAccount() async throws -> AccountScope? {
-        guard let coreSession, case .signedIn(let session) = try await coreSession().getState() else { return nil }
+        guard case .signedIn(let session) = try await coreSession().getState() else { return nil }
         return session.account
     }
 
@@ -812,3 +800,5 @@ private extension CoordinationRemoteCommand {
         }
     }
 }
+
+private let coordinationCoreUnavailable = CoordinationError(code: "not_connected", reason: "The core is not running")

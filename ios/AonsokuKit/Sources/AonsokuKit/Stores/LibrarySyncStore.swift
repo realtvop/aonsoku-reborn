@@ -53,18 +53,18 @@ public final class LibrarySyncStore {
     /// `resumeAfterConnectionChange()`): if it fails, it is run once more.
     @PerceptionIgnored private var retriesAfterFailure = false
     @PerceptionIgnored private var syncCompleted: (@MainActor () -> Void)?
-    @PerceptionIgnored private let coreSync: (@Sendable () async throws -> SyncClient)?
-    @PerceptionIgnored private let coreSyncDate: (@Sendable () async throws -> Date?)?
-    @PerceptionIgnored private let coverArtRepository: LibraryRepository?
+    @PerceptionIgnored private let coreSync: @Sendable () async throws -> SyncClient
+    @PerceptionIgnored private let coreSyncDate: @Sendable () async throws -> Date?
+    @PerceptionIgnored private let coverArtRepository: LibraryRepository
     @PerceptionIgnored private var coreTask: Task<Void, Never>?
     @PerceptionIgnored private var coreMode: SyncRunPayloadMode = .full
     @PerceptionIgnored private let now: @Sendable () -> Date
 
     public init(
         library: LibraryService, settings: SettingsStore, connectivity: any Connectivity,
-        coreSync: (@Sendable () async throws -> SyncClient)? = nil,
-        coreSyncDate: (@Sendable () async throws -> Date?)? = nil,
-        coverArtRepository: LibraryRepository? = nil
+        coreSync: @escaping @Sendable () async throws -> SyncClient,
+        coreSyncDate: @escaping @Sendable () async throws -> Date?,
+        coverArtRepository: LibraryRepository
     ) {
         self.library = library
         self.settings = settings
@@ -166,7 +166,6 @@ public final class LibrarySyncStore {
     }
 
     private func runCoreSync(_ requestedMode: SyncRunPayloadMode?) {
-        guard let coreSync else { return }
         coreTask?.cancel()
         let canSync = requestedMode != nil || (connectivity.isOnline && !connectivity.isMetered)
         if canSync {
@@ -179,7 +178,7 @@ public final class LibrarySyncStore {
                 if let requestedMode {
                     mode = requestedMode
                 } else {
-                    let date = try await coreSyncDate?()
+                    let date = try await coreSyncDate()
                     try Task.checkCancellation()
                     self?.lastSyncedAt = date
                     guard canSync else { return }
@@ -209,7 +208,7 @@ public final class LibrarySyncStore {
     }
 
     private func syncCoreCoverArt() async throws {
-        guard let coverArtRepository, let options = options().coverArt else { return }
+        guard let options = options().coverArt else { return }
         let ids = try await coverArtRepository.coreCoverArtIDs(useAlbumCoverForSongs: options.useAlbumCoverForSongs)
         try await Self.downloadCoverArt(
             ids, options: options, cachedCoverSize: { [library] in library.coverSize(id: $0)?.coverSize },

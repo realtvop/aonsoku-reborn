@@ -141,7 +141,7 @@ public struct LibraryLyricsHostAdapter: HostLyricsService {
     }
 
     private static func encode(_ cached: LyricsStore.CachedLyricsEnvelope) throws -> (String, Bool) {
-        let synced = cached.isSynced || cached.coreTexts?.values.contains { LyricsParser.isSynced($0.text.value) } == true
+        let synced = cached.isSynced || cached.coreTexts?.values.contains { LyricsTimestamps.isSynced($0.text.value) } == true
         return (String(decoding: try JSONEncoder().encode(cached), as: UTF8.self), synced)
     }
 

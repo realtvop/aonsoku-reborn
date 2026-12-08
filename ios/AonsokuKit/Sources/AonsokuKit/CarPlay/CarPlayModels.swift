@@ -69,10 +69,10 @@ public enum CarPlayError: LocalizedError {
 public enum CarPlayText {
     public static func describe(_ error: Error) -> String {
         if let error = error as? CarPlayError { return error.localizedDescription }
-        if let error = error as? SubsonicHTTPError {
+        if let error = error as? SubsonicAPIError {
             switch error {
-            case .authFailed: return text("login")
-            case .networkUnreachable: return text("network")
+            case .authenticationFailed: return text("login")
+            case .offline, .timedOut: return text("network")
             default: return text("unavailable")
             }
         }

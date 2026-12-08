@@ -117,8 +117,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
         self.audioSession = audioSession
         self.volumeControl = volumeControl
         self.systemMedia = systemMedia
-        self.carPlayLibrary = carPlayLibrary ?? CarPlayLibraryProvider(db: databaseManager.dbPool,
-            credentials: { KeychainManager.retrieve() }, cacheDirectories: sourceResolver.cacheDirectories)
+        self.carPlayLibrary = carPlayLibrary ?? CarPlayLibraryProvider(
+            db: databaseManager.dbPool, credentials: { KeychainManager.retrieve() })
         self.databaseManager = databaseManager
         self.storage = storage
         self.sourceResolver = sourceResolver
@@ -2131,7 +2131,6 @@ extension AudioService: NativeDownloadManagerDelegate {
         contentType: String,
         sizeBytes: Int64
     ) {
-        CarPlayLibraryProvider.recordCached(songId: songId, size: Int(sizeBytes), database: databaseManager.dbPool)
         let file = CachedAudioFile(
             songId: songId,
             uri: fileUrl.absoluteString,
