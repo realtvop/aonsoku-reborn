@@ -559,6 +559,7 @@ mod tests {
             account_id,
             tx,
             last_seq: 0,
+            negotiated: crate::protocol::CapabilitySet::NONE,
         });
         rx
     }

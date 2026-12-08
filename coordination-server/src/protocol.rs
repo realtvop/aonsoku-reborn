@@ -24,6 +24,8 @@ impl CapabilitySet {
     pub const OBSERVE: Self = Self(1 << 1);
     pub const CONTROL: Self = Self(1 << 2);
     pub const HANDOFF: Self = Self(1 << 3);
+    /// Account preferences over `/v1/preferences` and `preferences_changed`.
+    pub const PREFERENCES: Self = Self(1 << 4);
 
     pub fn has(self, other: Self) -> bool {
         (self.0 & other.0) == other.0
@@ -565,6 +567,13 @@ pub enum Payload {
     /// just connected receive the live playback states of already-connected
     /// peers without waiting for their next periodic publish.
     RequestSnapshots,
+    /// Server → client: another device of the account wrote preferences
+    /// through `POST /v1/preferences`. Sent only on connections that
+    /// negotiated [`CapabilitySet::PREFERENCES`]; clients pull to catch up.
+    PreferencesChanged {
+        latest_revision: Revision,
+        namespaces: Vec<String>,
+    },
 }
 
 /// Result returned by command execution.

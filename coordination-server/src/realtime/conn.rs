@@ -77,6 +77,7 @@ async fn run_ws(socket: WebSocket, state: AppState, ticket: String) {
         account_id,
         tx,
         last_seq: 0,
+        negotiated: CapabilitySet::NONE,
     };
     {
         let _ownership = state.handoff.serial.lock().await;
@@ -285,8 +286,12 @@ async fn handle_inbound(
             let server_caps = CapabilitySet::HISTORY
                 .union(CapabilitySet::OBSERVE)
                 .union(CapabilitySet::CONTROL)
-                .union(CapabilitySet::HANDOFF);
+                .union(CapabilitySet::HANDOFF)
+                .union(CapabilitySet::PREFERENCES);
             let negotiated = server_caps.intersect(*capabilities);
+            // Remembered so HTTP handlers can address only the connections
+            // that understand a capability's messages.
+            registry.set_negotiated(device_id, connection_id, negotiated);
 
             let confirmed_device = hello_device_id.unwrap_or(device_id);
             let response = Envelope {
@@ -1613,6 +1618,7 @@ mod tests {
             account_id,
             tx,
             last_seq: 0,
+            negotiated: CapabilitySet::NONE,
         });
         rx
     }

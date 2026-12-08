@@ -173,3 +173,75 @@ pub struct DevicePresence {
     pub last_seen_at: Option<DateTime<Utc>>,
     pub last_seq: i64,
 }
+
+/// One synced account preference: a last-writer-wins JSON value per
+/// (account, namespace, key). A `Null` value is a tombstone; tombstones are
+/// kept so removals reach every device.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AccountPreference {
+    pub namespace: String,
+    pub key: String,
+    pub value: serde_json::Value,
+    /// Milliseconds since the Unix epoch, as written (future clocks clamped).
+    pub updated_at: i64,
+    pub operation_id: String,
+    /// Account-wide revision shared by every namespace.
+    pub revision: i64,
+}
+
+/// A validated preference write, `updated_at` already clamped by the server.
+#[derive(Debug, Clone)]
+pub struct PreferenceWrite {
+    pub operation_id: String,
+    pub namespace: String,
+    pub key: String,
+    pub value: serde_json::Value,
+    pub updated_at: i64,
+}
+
+/// Why a preference write was not applied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PreferenceRejection {
+    /// The stored entry is newer (or the same moment with a greater
+    /// operation id).
+    Stale,
+    /// The account already holds the maximum number of entries.
+    LimitExceeded,
+}
+
+impl PreferenceRejection {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PreferenceRejection::Stale => "stale",
+            PreferenceRejection::LimitExceeded => "limit_exceeded",
+        }
+    }
+}
+
+/// Outcome of one write, in request order.
+#[derive(Debug, Clone)]
+pub struct PreferenceWriteResult {
+    pub operation_id: String,
+    pub accepted: bool,
+    pub rejection: Option<PreferenceRejection>,
+    /// The entry the server now holds for the key, if any.
+    pub entry: Option<AccountPreference>,
+}
+
+/// Outcome of a batch of writes applied in one transaction.
+#[derive(Debug, Clone)]
+pub struct PreferenceApplyOutcome {
+    pub results: Vec<PreferenceWriteResult>,
+    pub latest_revision: i64,
+    /// Distinct namespaces that received a new row version, in write order.
+    pub written_namespaces: Vec<String>,
+}
+
+/// One page of an incremental preference pull.
+#[derive(Debug, Clone)]
+pub struct PreferencePage {
+    pub entries: Vec<AccountPreference>,
+    /// The account's latest revision over every namespace (0 when none).
+    pub latest_revision: i64,
+    pub has_more: bool,
+}

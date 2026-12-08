@@ -9,6 +9,7 @@
 mod account;
 mod device;
 mod history;
+mod preferences;
 mod presence;
 mod session;
 mod ticket;
@@ -17,6 +18,7 @@ pub use account::SqliteAccountRepository;
 pub use challenge::SqliteChallengeRepository;
 pub use device::SqliteDeviceRepository;
 pub use history::SqliteHistoryRepository;
+pub use preferences::SqlitePreferenceRepository;
 pub use presence::SqlitePresenceRepository;
 pub use session::SqliteSessionRepository;
 pub use ticket::SqliteTicketRepository;
@@ -29,14 +31,15 @@ pub use challenge::SqliteChallengeRepository as _SqliteChallengeRepository;
 use crate::storage::inmemory::{InMemoryChallengeRepository, InMemoryTicketRepository};
 use sqlx::SqlitePool;
 
-/// Bundle of all repositories. Account/device/session/history/presence are
-/// SQLite-backed; challenges and tickets are in-memory.
+/// Bundle of all repositories. Account/device/session/history/preferences/
+/// presence are SQLite-backed; challenges and tickets are in-memory.
 #[derive(Clone)]
 pub struct SqliteRepositories {
     pub accounts: SqliteAccountRepository,
     pub devices: SqliteDeviceRepository,
     pub sessions: SqliteSessionRepository,
     pub history: SqliteHistoryRepository,
+    pub preferences: SqlitePreferenceRepository,
     pub presence: SqlitePresenceRepository,
     pub challenges: InMemoryChallengeRepository,
     pub tickets: InMemoryTicketRepository,
@@ -49,6 +52,7 @@ impl SqliteRepositories {
             devices: SqliteDeviceRepository::new(pool.clone()),
             sessions: SqliteSessionRepository::new(pool.clone()),
             history: SqliteHistoryRepository::new(pool.clone()),
+            preferences: SqlitePreferenceRepository::new(pool.clone()),
             presence: SqlitePresenceRepository::new(pool),
             challenges: InMemoryChallengeRepository::new(),
             tickets: InMemoryTicketRepository::new(),
