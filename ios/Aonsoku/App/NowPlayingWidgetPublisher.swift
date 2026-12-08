@@ -2,6 +2,7 @@ import AonsokuKit
 import AppIntents
 import Foundation
 import Perception
+import SwiftUI
 import UIKit
 import WidgetKit
 
@@ -37,16 +38,19 @@ enum NowPlayingWidgetControl {
 }
 
 /// Writes the song the widget shows into the App Group and reloads the
-/// widget whenever the song, play state, account or language changes. While
-/// something plays it also donates the widget's intent so the Smart Stack
-/// learns when to bring the widget forward.
+/// widget whenever the song, play state, account, language or player color
+/// settings change. While something plays it also donates the widget's
+/// intent so the Smart Stack learns when to bring the widget forward.
 @MainActor
 final class NowPlayingWidgetPublisher {
     static let shared = NowPlayingWidgetPublisher()
 
     private weak var app: AppModel?
     private var current: NowPlayingWidgetSnapshot?
-    private var artworkTask: Task<Void, Never>?
+    /// The cover whose image and colors are loading or loaded.
+    private var coverKey: String?
+    private var coverTask: Task<Void, Never>?
+    private var coverPalette: ArtworkPalette?
     private var lastDonation: Date?
     private var wasPlaying = false
 
@@ -72,7 +76,9 @@ final class NowPlayingWidgetPublisher {
         next.strings = strings(app.localizer)
 
         if !app.session.isSignedIn {
-            artworkTask?.cancel()
+            coverTask?.cancel()
+            coverKey = nil
+            coverPalette = nil
             if let url = NowPlayingWidgetShared.artworkURL {
                 try? FileManager.default.removeItem(at: url)
             }
@@ -84,10 +90,18 @@ final class NowPlayingWidgetPublisher {
             next.artist = song.displayArtist ?? song.artist
             next.album = song.album
             next.isPlaying = player.isPlaying
-            if next.artworkKey != song.coverArt || !next.hasArtwork {
-                if next.artworkKey != song.coverArt { next.hasArtwork = false }
+            let coverChanged = next.artworkKey != song.coverArt
+            if coverChanged {
                 next.artworkKey = song.coverArt
-                loadArtwork(song.coverArt, app: app)
+                next.hasArtwork = false
+            }
+            if coverKey != song.coverArt {
+                loadCover(song.coverArt, app: app)
+            }
+            // After a relaunch the saved color stays until the cover's
+            // colors are loaded again.
+            if coverChanged || coverPalette != nil || next.background == nil {
+                next.background = background(app)
             }
         } else {
             // Radio or nothing loaded: keep the last song, paused.
@@ -111,30 +125,67 @@ final class NowPlayingWidgetPublisher {
         WidgetCenter.shared.reloadTimelines(ofKind: NowPlayingWidgetShared.legacyKind)
     }
 
-    private func loadArtwork(_ coverArtId: String?, app: AppModel) {
-        artworkTask?.cancel()
+    /// Loads the cover image for the widget and its colors for the
+    /// background, then publishes both.
+    private func loadCover(_ coverArtId: String?, app: AppModel) {
+        coverTask?.cancel()
+        coverKey = coverArtId
+        coverPalette = nil
         guard let coverArtId, let url = NowPlayingWidgetShared.artworkURL else {
-            artworkTask = nil
+            coverTask = nil
             return
         }
-        artworkTask = Task { @MainActor [weak self, weak app] in
+        coverTask = Task { @MainActor [weak self, weak app] in
             guard let app,
                   let image = await app.artwork.image(for: coverArtId, size: .medium),
                   !Task.isCancelled else { return }
             let data = await Task.detached(priority: .utility) {
                 image.jpegData(compressionQuality: 0.85)
             }.value
-            guard let data, !Task.isCancelled,
-                  let self, var next = self.current,
+            let palette = await app.artwork.palette(for: coverArtId)
+            guard let self, !Task.isCancelled,
+                  self.coverKey == coverArtId,
+                  var next = self.current,
                   next.artworkKey == coverArtId else { return }
-            do {
-                try data.write(to: url, options: .atomic)
-            } catch {
-                return
+            if let data, (try? data.write(to: url, options: .atomic)) != nil {
+                next.hasArtwork = true
             }
-            next.hasArtwork = true
+            self.coverPalette = palette
+            next.background = self.background(app)
             self.commit(next)
         }
+    }
+
+    /// The full-screen player's background (`NowPlayingBackground`): the
+    /// dark theme's background mixed with the cover's average color at the
+    /// user's intensity.
+    private func background(_ app: AppModel) -> NowPlayingWidgetColor? {
+        let appearance = app.settings.settings.appearance
+        let base = appearance.darkTheme.palette.background
+        guard let palette = coverPalette,
+              let rgb = palette.average ?? palette.colors.first else {
+            return components(of: base)
+        }
+        let intensity = min(max(appearance.nowPlayingColorIntensity, 0), 1)
+        return components(of: base.appMix(with: Color(rgb), by: intensity))
+    }
+
+    private func components(of color: Color) -> NowPlayingWidgetColor? {
+        if #available(iOS 17.0, *) {
+            let resolved = color.resolve(in: EnvironmentValues())
+            return NowPlayingWidgetColor(
+                red: Double(resolved.red),
+                green: Double(resolved.green),
+                blue: Double(resolved.blue)
+            )
+        }
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        guard UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: &alpha) else {
+            return nil
+        }
+        return NowPlayingWidgetColor(
+            red: Double(red), green: Double(green), blue: Double(blue)
+        )
     }
 
     private func donate() {

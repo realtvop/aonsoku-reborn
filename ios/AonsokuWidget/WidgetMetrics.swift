@@ -1,0 +1,103 @@
+import SwiftUI
+
+/// Every size, spacing and color the Now Playing widget uses, in one place.
+/// Change a value here and the previews in `NowPlayingWidgetPreviews.swift`
+/// update in Xcode's canvas.
+enum WidgetMetrics {
+    enum Colors {
+        static let background = Color(red: 0.11, green: 0.11, blue: 0.118)
+        /// Aonsoku's green, lifted a little to read on the dark background.
+        static let accent = Color(red: 0.204, green: 0.78, blue: 0.435)
+        static let title = Color.white
+        static let secondary = Color.white.opacity(0.55)
+        static let buttonFill = Color.white.opacity(0.12)
+        static let buttonText = Color.white
+        static let artworkStroke = Color.white.opacity(0.08)
+        static let artworkPlaceholder = Color.white.opacity(0.08)
+        static let artworkPlaceholderLogo = Color.white.opacity(0.35)
+    }
+
+    /// "Now Playing" / "Recently Played".
+    enum StateLabel {
+        static let fontSize: CGFloat = 11
+        static let weight: Font.Weight = .semibold
+        static let kerning: CGFloat = 0.2
+        static let uppercase = true
+    }
+
+    enum Small {
+        static let artworkSize: CGFloat = 50
+        static let artworkCornerRadius: CGFloat = 7
+        static let logoSize: CGFloat = 18
+        /// Least space between the artwork row and the text.
+        static let artworkToText: CGFloat = 6
+        /// iOS 16 only: space under the state label.
+        static let labelToTitle: CGFloat = 2
+        static let titleSize: CGFloat = 13
+        static let titleWeight: Font.Weight = .semibold
+        static let artistSize: CGFloat = 12
+        static let titleToArtist: CGFloat = 1
+        static let artistToButton: CGFloat = 8
+    }
+
+    enum Medium {
+        static let artworkCornerRadius: CGFloat = 9
+        static let artworkToText: CGFloat = 14
+        static let logoSize: CGFloat = 18
+        static let labelToTitle: CGFloat = 3
+        static let titleSize: CGFloat = 15
+        static let titleWeight: Font.Weight = .semibold
+        static let subtitleSize: CGFloat = 14
+        static let titleToSubtitle: CGFloat = 1
+        static let subtitleToButton: CGFloat = 10
+        /// Keeps the text clear of the logo's column.
+        static let textTrailingInset: CGFloat = 4
+    }
+
+    /// The Lock Screen rectangular widget.
+    enum Rectangular {
+        static let artworkSize: CGFloat = 38
+        static let artworkCornerRadius: CGFloat = 5
+        static let spacing: CGFloat = 8
+        static let titleSize: CGFloat = 14
+        static let titleWeight: Font.Weight = .semibold
+        static let artistSize: CGFloat = 12
+        static let iconSize: CGFloat = 16
+        static let iconWeight: Font.Weight = .medium
+        static let buttonWidth: CGFloat = 28
+    }
+
+    /// The play/pause capsule. `compact` is the small widget's.
+    struct Button {
+        let iconSize: CGFloat
+        let iconWeight: Font.Weight
+        let textSize: CGFloat
+        let textWeight: Font.Weight
+        let iconToText: CGFloat
+        let horizontalPadding: CGFloat
+        let verticalPadding: CGFloat
+
+        static let compact = Button(
+            iconSize: 9, iconWeight: .bold,
+            textSize: 12, textWeight: .medium,
+            iconToText: 4,
+            horizontalPadding: 10, verticalPadding: 5
+        )
+        static let regular = Button(
+            iconSize: 10, iconWeight: .bold,
+            textSize: 13, textWeight: .medium,
+            iconToText: 5,
+            horizontalPadding: 12, verticalPadding: 6
+        )
+    }
+
+    enum Empty {
+        static let logoSize: CGFloat = 22
+        static let titleSize: CGFloat = 13
+        static let messageSize: CGFloat = 12
+        static let rectangularLogoSize: CGFloat = 22
+    }
+
+    /// iOS 16 has no system content margins, so the widget pads itself.
+    static let legacyPadding: CGFloat = 16
+}

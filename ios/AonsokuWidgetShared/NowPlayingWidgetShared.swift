@@ -37,6 +37,10 @@ nonisolated struct NowPlayingWidgetSnapshot: Codable, Equatable, Sendable {
     /// cover is not written again.
     var artworkKey: String?
     var hasArtwork: Bool
+    /// The full-screen player's background for this song: the dark theme's
+    /// background mixed with the cover's color at the user's intensity.
+    /// nil before the cover's colors are known.
+    var background: NowPlayingWidgetColor?
     var updatedAt: Date
     var strings: NowPlayingWidgetStrings
 
@@ -47,6 +51,7 @@ nonisolated struct NowPlayingWidgetSnapshot: Codable, Equatable, Sendable {
         isPlaying: false,
         artworkKey: nil,
         hasArtwork: false,
+        background: nil,
         updatedAt: .distantPast,
         strings: .english
     )
@@ -68,6 +73,13 @@ nonisolated struct NowPlayingWidgetSnapshot: Codable, Equatable, Sendable {
         guard let data = try? encoder.encode(self) else { return }
         try? data.write(to: url, options: .atomic)
     }
+}
+
+/// An sRGB color, 0...1 per component.
+nonisolated struct NowPlayingWidgetColor: Codable, Equatable, Sendable {
+    var red: Double
+    var green: Double
+    var blue: Double
 }
 
 /// Widget text in the language the app uses. The extension cannot load the

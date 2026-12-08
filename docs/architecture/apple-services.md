@@ -355,7 +355,13 @@ excluded from the Mac target) observes `PlayerStore.currentSong`,
 and reloads both widget kinds. The snapshot carries the widget's strings
 (`native.widget.*`) in the app's language, because the extension cannot read
 the translation files. Signing out clears it; radio leaves the last song,
-paused.
+paused. The widget's background is the full-screen player's
+(`NowPlayingBackground`): the publisher mixes the dark theme's background
+with the cover palette's average at `nowPlayingColorIntensity` and stores the
+resulting sRGB color in the snapshot, so changing that setting recolors the
+widget too. Every widget size, spacing and color lives in
+`AonsokuWidget/WidgetMetrics.swift`; `NowPlayingWidgetPreviews.swift` shows
+each size playing, paused, without artwork and empty in Xcode's canvas.
 
 - iOS 17+ shows `NowPlayingWidget` (`AppIntentConfiguration` with the
   option-less `NowPlayingWidgetIntent`) with a play/pause button. The button
