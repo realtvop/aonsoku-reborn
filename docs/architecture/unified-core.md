@@ -292,6 +292,14 @@ Phase 2 contract remains available to tests.
 Keeping data across a primary address change requires authenticated requests
 directly to both primary URLs and matching stable metadata across the song catalog.
 Android probes the proposed address before enabling Keep and rechecks it at save.
+The Subsonic group also serves every read the native apps still need beyond
+the Library domain: `getAlbumInfo`, `getArtistInfo` (`getArtistInfo2`, similar
+artists as ID3 artists), `getTopSongs`, `getRandomSongs`, `getSongsByGenre`,
+`getStarred`, `getPlaylists`, `getUser`, `getScanStatus` and `startScan` (the
+only non-idempotent one). They return cover art IDs and plain metadata, never
+signed URLs. Playlist writes go through `Library.createPlaylist`,
+`updatePlaylist` and `deletePlaylist`, scrobbles through Playback, and lyrics
+(including classic `getLyrics`) through `Lyrics.load`.
 
 ## Library domain
 
