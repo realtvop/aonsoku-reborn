@@ -360,8 +360,7 @@ paused. The widget's background is the full-screen player's
 with the cover palette's average at `nowPlayingColorIntensity` and stores the
 resulting sRGB color in the snapshot, so changing that setting recolors the
 widget too. Every widget size, spacing and color lives in
-`AonsokuWidget/WidgetMetrics.swift`; `NowPlayingWidgetPreviews.swift` shows
-each size playing, paused, without artwork and empty in Xcode's canvas.
+`AonsokuWidget/WidgetMetrics.swift`.
 
 - iOS 17+ shows `NowPlayingWidget` (`AppIntentConfiguration` with the
   option-less `NowPlayingWidgetIntent`) with a play/pause button. The button

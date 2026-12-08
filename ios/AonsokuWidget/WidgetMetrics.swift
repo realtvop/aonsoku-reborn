@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// Every size, spacing and color the Now Playing widget uses, in one place.
-/// Change a value here and the previews in `NowPlayingWidgetPreviews.swift`
-/// update in Xcode's canvas.
+/// Change a value here to tune the layout.
 enum WidgetMetrics {
     enum Colors {
         static let background = Color(red: 0.11, green: 0.11, blue: 0.118)
