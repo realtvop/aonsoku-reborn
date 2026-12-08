@@ -13,6 +13,10 @@ struct ArtworkSettingsView: View {
     private func bool(_ key: String, default value: Bool = false) -> Binding<Bool> {
         Binding(get: { options[key] as? Bool ?? value }, set: { update([key: $0]) })
     }
+    /// Nothing generates artwork while immersive is off, so its tuning has no effect.
+    private var immersiveOn: Bool {
+        snapshot["supported"] as? Bool == true && options["immersiveEnabled"] as? Bool ?? false
+    }
     private func number(_ key: String, default value: Double = 1) -> Binding<Double> {
         Binding(get: { options[key] as? Double ?? value }, set: { update([key: $0]) })
     }
@@ -32,10 +36,13 @@ struct ArtworkSettingsView: View {
                         Toggle(t(prefix + "immersive"), isOn: bool("immersiveEnabled"))
                     } else { Text(t(prefix + "unsupported")).font(.footnote) }
                     Toggle(t(prefix + "dynamic"), isOn: bool("dynamicEnabled"))
+                        .disabled(!immersiveOn)
+                    // Also governs the manual model downloads below.
                     Toggle(t(prefix + "wifiOnly"), isOn: bool("wifiOnly", default: true))
                     Toggle(t(prefix + "disableProtection"), isOn: Binding(
                         get: { !(options["resourceProtectionEnabled"] as? Bool ?? true) },
                         set: { update(["resourceProtectionEnabled": !$0]) }))
+                        .disabled(!immersiveOn)
                 } footer: { Text(t(prefix + "disableProtectionInfo")) }
                 Section {
                     Picker(t(prefix + "quality"), selection: Binding(
@@ -50,6 +57,7 @@ struct ArtworkSettingsView: View {
                         ForEach([0.5, 0.75, 1, 1.5, 2], id: \.self) { Text("\($0, specifier: "%g")×").tag($0) }
                     }
                 } footer: { Text(t(prefix + "qualityInfo")) }
+                .disabled(!immersiveOn)
                 Section {
                     ForEach(snapshot["models"] as? [[String: Any]] ?? [], id: \.tierID) { model in
                         let tier = model["tier"] as? String ?? "p6"
