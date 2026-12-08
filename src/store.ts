@@ -14,6 +14,8 @@ export interface Meta {
   historyLimit: number;
   historyGeneration: number;
   historyRevision: number;
+  /** Account preference revision; absent until the first preference write. */
+  preferenceRevision?: number;
 }
 export interface Session {
   id: string;
@@ -89,6 +91,31 @@ export class Store {
       )
       .toArray()
       .map((row) => ({ key: row.key, value: JSON.parse(row.value) as T }));
+  }
+  count(prefix: string): number {
+    return (
+      this.storage.sql
+        .exec<{ count: number }>(
+          "SELECT COUNT(*) AS count FROM records WHERE key >= ? AND key < ?",
+          prefix,
+          `${prefix}\uffff`,
+        )
+        .toArray()[0]?.count ?? 0
+    );
+  }
+  // Records under `prefix` whose JSON `revision` exceeds `after`, oldest
+  // first. Filtering in SQLite avoids parsing a whole prefix per page.
+  afterRevision<T>(prefix: string, after: number, limit: number): T[] {
+    return this.storage.sql
+      .exec<{ value: string }>(
+        "SELECT value FROM records WHERE key >= ? AND key < ? AND json_extract(value, '$.revision') > ? ORDER BY json_extract(value, '$.revision') LIMIT ?",
+        prefix,
+        `${prefix}\uffff`,
+        after,
+        limit,
+      )
+      .toArray()
+      .map((row) => JSON.parse(row.value) as T);
   }
   transaction<T>(callback: () => T): T {
     return this.storage.transactionSync(callback);

@@ -25,8 +25,9 @@ manage their own listener, so this service has no `PORT` setting.
 
 Each account has one SQLite-backed `AccountCoordinator` Durable Object. Its
 SQLite records own devices, hashed refresh credentials, one-time challenges and
-WebSocket tickets, history operations/tombstones, playback snapshots, command
-acknowledgement routes and handoff transactions. There is no D1/KV/R2 dependency.
+WebSocket tickets, history operations/tombstones, account preferences, playback
+snapshots, command acknowledgement routes and handoff transactions. There is no
+D1/KV/R2 dependency.
 
 The Worker derives an opaque deterministic account UUID from HMAC-SHA256 of the
 normalized identity URL and canonical username. Signed refresh credentials and
@@ -54,6 +55,9 @@ command, 100 devices/account, 1,000 history entries/account, 1,000 operations or
 legacy items per request. Operation IDs, tombstones and superseded-session guards
 are retained for 30 days, 30 days and 7 days respectively. Clients offline beyond
 the tombstone retention window should reset their history cursor and resync.
+Account preferences (`/v1/preferences`, capability bit 16) hold at most 10,000
+rows per account, tombstones included, with keys of up to 256 bytes and values
+of up to 4 KiB; their rows and tombstones never expire.
 
 ## Identity verification policy
 
