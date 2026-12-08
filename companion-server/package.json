@@ -7,7 +7,10 @@
     "start": "bun run src/index.ts",
     "dev": "bun --watch run src/index.ts",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "plugin:new": "bun scripts/plugin.ts new",
+    "plugin:pack": "bun scripts/plugin.ts pack",
+    "plugin:run": "bun scripts/plugin.ts run"
   },
   "dependencies": {
     "hono": "4.13.24"

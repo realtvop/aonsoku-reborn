@@ -1,0 +1,32 @@
+{
+  "$schema": "https://raw.githubusercontent.com/realtvop/aonsoku-reborn/main/companion-server/plugin.schema.json",
+  "id": "example",
+  "name": "Example",
+  "version": "0.1.0",
+  "description": "A starting point for an Aonsoku Companion plugin.",
+  "repository": "your-name/aonsoku-plugin-example",
+  "engines": { "companion": ">=0.2.0" },
+  "protocolVersion": 1,
+  "command": ["bun", "src/main.ts"],
+  "capabilities": {
+    "search": true,
+    "instantPreview": false,
+    "download": true
+  },
+  "settings": [
+    {
+      "key": "greeting",
+      "type": "string",
+      "label": "Greeting",
+      "description": "Shown in search results, to see settings arrive.",
+      "default": "Hello"
+    }
+  ],
+  "actions": [
+    {
+      "id": "check",
+      "label": "Check connection",
+      "description": "Runs the plugin's action handler."
+    }
+  ]
+}

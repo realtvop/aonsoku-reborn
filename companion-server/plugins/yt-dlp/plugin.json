@@ -1,9 +1,12 @@
 {
+  "$schema": "../../plugin.schema.json",
   "id": "yt-dlp",
   "name": "YouTube / Universal",
   "version": "1.0.0",
   "description": "Search, preview and download audio from YouTube and the other sites yt-dlp supports. Bundled with the server and the reference plugin.",
   "homepage": "https://github.com/yt-dlp/yt-dlp",
+  "engines": { "companion": ">=0.2.0" },
+  "protocolVersion": 1,
   "command": ["bun", "src/main.ts"],
   "capabilities": {
     "search": true,
