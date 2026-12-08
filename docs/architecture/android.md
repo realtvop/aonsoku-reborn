@@ -191,7 +191,12 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   (`ArtworkStore` → `LibraryService.resolveCoverImage`/`downloadCoverImage`,
   one 700px copy per cover id, bounded parallel downloads). The loader is
   configured in one place, `artworkImageLoader`, used by `AonsokuApplication`. Screens use `CoverImage`; never build authenticated
-  image URLs in UI code.
+  image URLs in UI code. Song covers go through
+  `AppSettings.usesAlbumCover(albumId, trackCoverAlbumIds)`; the set is
+  `AppGraph.trackCovers` (`data/AlbumTrackCovers.kt`), a mirror of the
+  core's `watchAlbumTrackCovers` for the session, toggled from the album
+  menu. Queued songs bake the decision into `QueueSong.coverArtId`, and
+  offline cover downloads include the track covers of those albums.
 - `data/lyrics/`: `LyricsRepository` (`AppGraph.lyrics`) resolves lyrics through
   the packaged core. OpenSubsonic structured lyrics
   (`getLyricsBySongId`) come from the Room `lyrics` table or the server and

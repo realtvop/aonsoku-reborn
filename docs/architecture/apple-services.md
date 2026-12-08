@@ -228,6 +228,14 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   release workflow calls it to attach the unsigned native iOS IPA.
   The build and TestFlight workflows select the latest stable Xcode installed
   on GitHub's `xcode-27` runner before running native scripts or archiving.
+- Song covers have one rule, `SongCoverPolicy` (with
+  `AlbumTrackCoverStore`, `Stores/AlbumTrackCoverStore.swift`): the album
+  cover when "Always use album covers" is on and the album is not one of
+  the account's track-cover albums, which the store mirrors from the core's
+  `watchAlbumTrackCovers` (started in `activate()`, reset with the account
+  stores). `SongArtwork`, the player palette, queued songs (`QueueSong`),
+  CarPlay (through an `AlbumTrackCoverSnapshot`), the Now Playing widget and
+  cover pre-caching use it; items already queued keep their baked cover id.
 ## Companion Server
 
 - `CompanionStore` (`Companion/CompanionStore.swift`, `@Perceptible`,

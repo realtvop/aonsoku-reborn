@@ -379,6 +379,17 @@ explicit forget. Android acknowledges commands
 after the Android playback adapter executes them. Before sign-out, Android stops
 account observers and calls Playback.clear while the core account is still open.
 
+`Coordination.setAlbumTrackCover`, `getAlbumTrackCovers` and the
+`watchAlbumTrackCovers` stream serve the account's "Always use track covers"
+albums whether or not coordination is configured. The document is one
+`kv_snapshots` row (`coordination.preferences.albumTrackCovers.v1`, see
+`preference-store.ts`); it moves with kept account data and is erased with
+the account. The service always adds `PREFERENCES` to `hello`, decodes
+`welcome.negotiated` and `preferences_changed`, and runs one preference
+sync at a time in the account scope (coordination.md, "Account
+preferences"); a 404/405 marks the connection unsupported until the next
+welcome, other failures retry on the heartbeat tick.
+
 ## Companion domain
 
 `packages/core/src/companion` serves the optional Companion Server to native

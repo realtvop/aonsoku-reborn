@@ -124,6 +124,17 @@ Metadata/library sync is runtime-specific:
   Apple cover art downloads use the existing native cache and concurrency
   settings. There is no native sync engine or system background refresh.
 
+Song covers follow one rule on every client: a song uses its album's cover
+when "Always use album covers" is on, it has an album, and the album is not
+one of the account's track-cover albums (album menu "Always use track
+covers", synced as described in coordination.md). On Web/Electron the rule
+is `songUsesAlbumCover` in `src/utils/coverArt.ts`, the set lives in
+`src/store/album-track-covers.store.ts` (an account preference cleared by
+account reset), and `CachedImage` derives its cache keys from the per-album
+answer so mounted covers switch at once. Cover warmup (worker, main-thread
+fallback and Electron main) also caches the own covers of those albums'
+songs, falling back to `getAlbum` when the songs are not stored locally.
+
 ## Data Flow
 
 ```text
@@ -147,8 +158,9 @@ Electron follows the same renderer/native ownership boundary as Capacitor:
   generic Subsonic requests.
 - `electron/main/native/data/` owns metadata sync, persistent library queries,
   lyrics metadata, and cover/avatar downloads. Its `syncAll` and
-  `syncIncremental` paths honor `includeCoverArt`, `coverArtConcurrency`, and
-  `useAlbumCoverForSongs`, downloading the required cover IDs into the main
+  `syncIncremental` paths honor `includeCoverArt`, `useAlbumCoverForSongs`
+  and `trackCoverAlbumIds` (the renderer does not send
+  `coverArtConcurrency`), downloading the required cover IDs into the main
   process `CoverCache`. Display misses, renderer auto-cache, and native sync
   share the data service's per-ID/size download coordinator: a larger in-flight
   request satisfies smaller callers, while a larger request queued behind a
