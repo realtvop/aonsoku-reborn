@@ -20,7 +20,7 @@ import { type CSSProperties, memo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
-  SectionTitle,
+  CollapsibleSectionTitle,
   SidebarSection,
 } from "@/app/components/playlist/sidebar-list";
 import { SidebarGenerator } from "@/app/components/sidebar/sidebar-generator";
@@ -37,6 +37,7 @@ import {
 } from "@/app/layout/sidebar-items";
 import { cn } from "@/lib/utils";
 import { ROUTES } from "@/routes/routesList";
+import { useSidebar } from "@/store/ui.store";
 
 const MemoSidebarGenerator = memo(SidebarGenerator);
 
@@ -52,6 +53,8 @@ export function SidebarLibrarySection() {
   const navigate = useNavigate();
   const [isEditing, setIsEditing] = useState(false);
   const { all, visible, isHidden, setHidden, arrange } = useLibraryCategories();
+  const { collapsedSections, toggleSection } = useSidebar();
+  const isCollapsed = collapsedSections.library;
 
   function finishEditing() {
     setIsEditing(false);
@@ -68,6 +71,8 @@ export function SidebarLibrarySection() {
     if (isEditing) {
       finishEditing();
     } else {
+      // Editing a folded section unfolds it, so the user sees what changes.
+      if (isCollapsed) toggleSection("library");
       setIsEditing(true);
     }
   }
@@ -79,7 +84,9 @@ export function SidebarLibrarySection() {
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <div className="group/library mb-2 flex items-center justify-between">
-            <SectionTitle className="mb-0">{t("sidebar.library")}</SectionTitle>
+            <CollapsibleSectionTitle section="library" className="mb-0">
+              {t("sidebar.library")}
+            </CollapsibleSectionTitle>
             <Button
               variant="ghost"
               size="sm"
@@ -103,18 +110,20 @@ export function SidebarLibrarySection() {
         </ContextMenuContent>
       </ContextMenu>
 
-      <div>
-        {isEditing ? (
-          <EditableLibraryCategories
-            items={all}
-            isHidden={isHidden}
-            onToggle={setHidden}
-            onArrange={arrange}
-          />
-        ) : (
-          <MemoSidebarGenerator list={visible} />
-        )}
-      </div>
+      {isEditing ? (
+        <EditableLibraryCategories
+          items={all}
+          isHidden={isHidden}
+          onToggle={setHidden}
+          onArrange={arrange}
+        />
+      ) : (
+        !isCollapsed && (
+          <div>
+            <MemoSidebarGenerator list={visible} />
+          </div>
+        )
+      )}
     </SidebarSection>
   );
 }
