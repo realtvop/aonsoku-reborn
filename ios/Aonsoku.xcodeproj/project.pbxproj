@@ -16,13 +16,39 @@
 		4E5A00000000000000001102 /* locales in Resources */ = {isa = PBXBuildFile; fileRef = 4E5A00000000000000000202 /* locales */; };
 		4E5A00000000000000001103 /* native-locales in Resources */ = {isa = PBXBuildFile; fileRef = 4E5A00000000000000000203 /* native-locales */; };
 		4E5A00000000000000001105 /* Perception in Frameworks */ = {isa = PBXBuildFile; productRef = 4E5A00000000000000001903 /* Perception */; };
+		4E5A00000000000000002101 /* AonsokuWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4E5A00000000000000002201 /* AonsokuWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		4E5A00000000000000002601 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4E5A00000000000000000601 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4E5A00000000000000002501;
+			remoteInfo = AonsokuWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		4E5A00000000000000002404 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				4E5A00000000000000002101 /* AonsokuWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		4E5A00000000000000000201 /* Aonsoku.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Aonsoku.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4E5A00000000000000000202 /* locales */ = {isa = PBXFileReference; lastKnownFileType = folder; name = locales; path = ../src/i18n/locales; sourceTree = "<group>"; };
 		4E5A00000000000000000203 /* native-locales */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "native-locales"; sourceTree = "<group>"; };
 		4E5A00000000000000001201 /* Aonsoku.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Aonsoku.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4E5A00000000000000002201 /* AonsokuWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AonsokuWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -42,6 +68,7 @@
 				MainTabView.swift,
 				PadTabBarController.swift,
 				ShakeToDebug.swift,
+				NowPlayingWidgetPublisher.swift,
 				SiriMediaIntentHandler.swift,
 			);
 			target = 4E5A00000000000000001501 /* AonsokuMac */;
@@ -84,6 +111,14 @@
 				PadNavigationChrome.swift,
 			);
 			target = 4E5A00000000000000001501 /* AonsokuMac */;
+		};
+		4E5A00000000000000002311 /* Exceptions for "AonsokuWidget" folder in "AonsokuWidget" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				AonsokuWidget.entitlements,
+				Info.plist,
+			);
+			target = 4E5A00000000000000002501 /* AonsokuWidget */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -134,6 +169,19 @@
 			path = Mac;
 			sourceTree = "<group>";
 		};
+		4E5A00000000000000002301 /* AonsokuWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				4E5A00000000000000002311 /* Exceptions for "AonsokuWidget" folder in "AonsokuWidget" target */,
+			);
+			path = AonsokuWidget;
+			sourceTree = "<group>";
+		};
+		4E5A00000000000000002302 /* AonsokuWidgetShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AonsokuWidgetShared;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -156,6 +204,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4E5A00000000000000002401 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -163,6 +218,8 @@
 			isa = PBXGroup;
 			children = (
 				4E5A00000000000000000301 /* Aonsoku */,
+				4E5A00000000000000002301 /* AonsokuWidget */,
+				4E5A00000000000000002302 /* AonsokuWidgetShared */,
 				4E5A00000000000000000202 /* locales */,
 				4E5A00000000000000000203 /* native-locales */,
 				4E5A00000000000000000002 /* Products */,
@@ -174,6 +231,7 @@
 			children = (
 				4E5A00000000000000000201 /* Aonsoku.app */,
 				4E5A00000000000000001201 /* Aonsoku.app */,
+				4E5A00000000000000002201 /* AonsokuWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -201,10 +259,12 @@
 				4E5A00000000000000000402 /* Sources */,
 				4E5A00000000000000000401 /* Frameworks */,
 				4E5A00000000000000000403 /* Resources */,
+				4E5A00000000000000002404 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				4E5A00000000000000002602 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				4E5A00000000000000001301 /* App */,
@@ -212,6 +272,7 @@
 				4E5A00000000000000001303 /* DesignSystem */,
 				4E5A00000000000000001304 /* Features */,
 				4E5A00000000000000001305 /* Resources */,
+				4E5A00000000000000002302 /* AonsokuWidgetShared */,
 			);
 			name = Aonsoku;
 			packageProductDependencies = (
@@ -252,6 +313,29 @@
 			productReference = 4E5A00000000000000001201 /* Aonsoku.app */;
 			productType = "com.apple.product-type.application";
 		};
+		4E5A00000000000000002501 /* AonsokuWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4E5A00000000000000002702 /* Build configuration list for PBXNativeTarget "AonsokuWidget" */;
+			buildPhases = (
+				4E5A00000000000000002402 /* Sources */,
+				4E5A00000000000000002401 /* Frameworks */,
+				4E5A00000000000000002403 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				4E5A00000000000000002301 /* AonsokuWidget */,
+				4E5A00000000000000002302 /* AonsokuWidgetShared */,
+			);
+			name = AonsokuWidget;
+			packageProductDependencies = (
+			);
+			productName = AonsokuWidget;
+			productReference = 4E5A00000000000000002201 /* AonsokuWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -266,6 +350,9 @@
 						CreatedOnToolsVersion = 26.3;
 					};
 					4E5A00000000000000001501 = {
+						CreatedOnToolsVersion = 26.3;
+					};
+					4E5A00000000000000002501 = {
 						CreatedOnToolsVersion = 26.3;
 					};
 				};
@@ -291,6 +378,7 @@
 			targets = (
 				4E5A00000000000000000501 /* Aonsoku */,
 				4E5A00000000000000001501 /* AonsokuMac */,
+				4E5A00000000000000002501 /* AonsokuWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -314,6 +402,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4E5A00000000000000002403 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -331,7 +426,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4E5A00000000000000002402 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		4E5A00000000000000002602 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4E5A00000000000000002501 /* AonsokuWidget */;
+			targetProxy = 4E5A00000000000000002601 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		4E5A00000000000000000711 /* Debug */ = {
@@ -609,6 +719,66 @@
 			};
 			name = Release;
 		};
+		4E5A00000000000000002721 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = AonsokuWidget/AonsokuWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = ZW372988NV;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AonsokuWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Aonsoku;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.30.0;
+				PRODUCT_BUNDLE_IDENTIFIER = github.realtvop.aonsoku.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		4E5A00000000000000002722 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = AonsokuWidget/AonsokuWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = ZW372988NV;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = AonsokuWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Aonsoku;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.30.0;
+				PRODUCT_BUNDLE_IDENTIFIER = github.realtvop.aonsoku.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -635,6 +805,15 @@
 			buildConfigurations = (
 				4E5A00000000000000001721 /* Debug */,
 				4E5A00000000000000001722 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4E5A00000000000000002702 /* Build configuration list for PBXNativeTarget "AonsokuWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4E5A00000000000000002721 /* Debug */,
+				4E5A00000000000000002722 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
