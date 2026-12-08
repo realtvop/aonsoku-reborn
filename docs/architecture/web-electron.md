@@ -219,6 +219,8 @@ saved per cached route and restored on return; fresh pages scroll to the top
 and an LRU cap; when adding new routes that must always remount, add their id to
 `exclude`, and avoid `useSearchParams`/`useLocation`/`useMatch` reading the live
 location from inside a cached subtree unless the freeze above is extended.
+`useKeepAliveActive()` is false while the calling page is cached but hidden,
+so a page can pause work only its visible state needs, such as polling.
 
 The optional Companion Server pages (`ROUTES.COMPANION`) are ordinary cached
 routes, except the run detail page (`companion-run`), which is in `exclude` so

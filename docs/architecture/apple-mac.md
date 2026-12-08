@@ -56,8 +56,14 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   `settingsWindowOpener` when the shell set one, so shared pages open the
   Settings window instead of the account sheet. The Settings window has a
   Companion Server tab (`MacSettingsTab.companion`, shown with an account),
-  which hosts the shared `CompanionSettingsView` in a `NavigationStack` so
-  Server settings and Plugins open as pages within it.
+  the counterpart of the account sheet's row: one row whose Open in
+  Discovery button calls `Router.openCompanion(.settings)`, saves the
+  section for a main window that reopens, and brings the main window
+  forward (`MacAppDelegate.openMainWindow`). The server is set up and
+  managed on Discovery's Settings page in the main window.
+  `Router.showsDiscoverySection`, kept by `MacSidebar`, tells
+  `openCompanion` whether to select the Discovery section or push
+  `AppRoute.companion` on the current one.
   `MacSidebar` has the iPad's rows: Search, Home and Discovery (when
   configured), the Library categories
   (`ContentSettings.libraryOrder` and `hiddenLibraryCategories`; they reorder by
