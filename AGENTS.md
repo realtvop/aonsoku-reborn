@@ -49,6 +49,8 @@ Android and Apple, and is imported directly by Web and Electron.
   `native-locales/` (native Apple strings).
 - `coordination-server/` (Rust) and `coordination-worker/` (Cloudflare
   Durable Object, Node 22) — two interchangeable coordination servers.
+- `companion-server/` — optional Bun + Hono sidecar (discovery, workflows,
+  library file manager); its own `bun.lock`, outside the pnpm workspace.
 - `capacitor-plugins/capacitor-native/` — shared TypeScript bridge type
   definitions only; no Capacitor runtime ships.
 - `docs/` — architecture documents (below), plus
@@ -117,6 +119,9 @@ node --experimental-transform-types packages/rpc-codegen/src/cli.ts \
 (cd coordination-server && cargo fmt --all && cargo clippy --all-targets -- -D warnings && cargo test)
 pnpm --filter @aonsoku/coordination-worker check
 pnpm --filter @aonsoku/coordination-worker test
+
+# Companion server (Bun)
+(cd companion-server && bun install --frozen-lockfile && bun test && bunx tsc --noEmit)
 ```
 
 ## Architecture in brief

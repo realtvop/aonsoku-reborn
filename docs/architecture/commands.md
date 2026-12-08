@@ -86,6 +86,15 @@ pnpm --filter @aonsoku/coordination-worker deploy:ci # Workers Builds deployment
 pnpm coordination:deploy # Guided login/configuration/key creation/deployment; reuses saved choices
 pnpm --filter @aonsoku/coordination-worker deploy:raw # Direct Wrangler deployment for operators/CI
 
+# Companion server (Bun 1.3; separate bun.lock, not part of the pnpm workspace).
+# Root `pnpm run lint` also lints it with the root biome.json.
+cd companion-server && bun install --frozen-lockfile
+cd companion-server && bun test            # unit + API tests; no network, Python or ffmpeg needed
+cd companion-server && bunx tsc --noEmit
+cd companion-server && bun run dev         # DATA_DIR defaults to ~/.aonsoku-companion
+cd companion-server && docker build --target full -t aonsoku-companion:full .
+cd companion-server && docker compose -f docker-compose.companion.yml --profile companion up -d
+
 # Android native app (Gradle 9 wrapper, JDK 21; install Node dependencies as above).
 # The build reads package.json (version), src/i18n/locales and public/fonts
 # straight from the repository.

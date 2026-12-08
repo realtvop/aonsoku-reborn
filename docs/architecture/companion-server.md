@@ -14,7 +14,7 @@ The **Aonsoku Companion Server** is an optional, modular sidecar service built w
 | `discovery` | Yes | Multi-provider public music search, instant stream preview proxy, and provider registry |
 | `workflow` | Yes | GitHub Actions-style declarative YAML workflow engine, run workspace, live SSE logs, staged artifact preview, and commit-to-library pipeline |
 | `library` | Yes | Local music directory browsing, tag/cover/lyrics editing, safe soft-delete (`.trash/`), and debounced Navidrome `startScan` |
-| `coordination` | Yes | Optional drop-in replacement for `coordination-server` / `coordination-worker` implementing the exact `/v1/*` HTTP + WebSocket v1 protocol |
+| `coordination` | Yes | Optional drop-in replacement for `coordination-server` / `coordination-worker` implementing the exact `/v1/*` HTTP + WebSocket v1 protocol. **Not implemented yet**: `/v1/capabilities` always reports `modules.coordination.enabled = false`, and clients keep using their configured coordination server. |
 
 In addition, a core **Managed Services Pool** (`services/`) manages long-lived, warm-up-required daemons or companion containers (such as an Apple Music decryption wrapper or headless browser) shared across multiple concurrent workflow runs.
 
@@ -23,13 +23,13 @@ In addition, a core **Managed Services Pool** (`services/`) manages long-lived, 
 ## 2. Core Architectural Principles
 
 1. **Zero Impact When Disabled**: Aonsoku clients operate normally with Navidrome alone. When no Companion URL is configured (or a module is disabled in `/v1/capabilities`), the corresponding UI entry points remain hidden or gracefully degraded.
-2. **Workspace Isolation**: `companion-server/` uses Bun (`bun.lock`) and MUST remain outside the root `pnpm-workspace.yaml` so it does not affect the main repository's Node 22 + pnpm 10 toolchain.
-3. **Two-Stage Preview & Commit**: Tracks fetched or processed by workflows do NOT immediately enter Navidrome's `MUSIC_DIR` unless explicitly requested (`auto_import: true`). By default, outputs land in a staged preview area (`/data/runs/<run_id>/artifacts/`), can be streamed and inspected in full quality in the UI, and are only atomically moved into `MUSIC_DIR` upon explicit user confirmation (`POST /v1/runs/:runId/commit`).
+2. **Workspace Isolation**: `companion-server/` uses Bun (`bun.lock`) and MUST remain outside the root `pnpm-workspace.yaml` so it does not affect the main repository's Node 22 + pnpm 10 toolchain. Stack: Bun 1.3, Hono (HTTP + SSE), `bun:sqlite` (WAL), `Bun.YAML`/`Bun.TOML`, and Python `mutagen` for tags (`scripts/tags.py`). The root `biome.json` applies (root `pnpm run lint` covers it); its own `tsconfig.json` and `bun test` live in the package.
+3. **Two-Stage Preview & Commit**: Tracks fetched or processed by workflows do NOT immediately enter Navidrome's `MUSIC_DIR` unless explicitly requested (`auto_import: true`). By default, outputs land in a staged preview area (`${DATA_DIR}/runs/<run_id>/artifacts/`), can be streamed and inspected in full quality in the UI, and are only atomically moved into `MUSIC_DIR` upon explicit user confirmation (`POST /v1/runs/:runId/commit`). The move is a `rename()`; across volumes (`EXDEV`) it copies to a hidden temporary file in the destination folder and renames that over the target, so Navidrome never sees a partial file. Staged runs expire after `workflows.retention_hours` (48 h); a sweeper deletes the workspace and marks the run `expired`.
 4. **Isolated Preview Playback**: Frontend preview playback MUST NOT enter Aonsoku's main `PlaybackBackend` queue, scrobbling history, or Cross-Device Coordination snapshots.
 5. **Security & Privilege Separation**:
-   - File-writing and workflow-triggering endpoints require authentication (`Authorization: Bearer <token>` or verified Navidrome admin session against `ALLOWED_IDENTITY_ORIGINS`).
-   - All filesystem paths MUST be resolved via `realpath` and verified to stay strictly within `MUSIC_DIR` or `RUNS_DIR`.
-   - Workflow parameter interpolation (`${{ inputs.* }}`) MUST NEVER be interpolated into raw shell strings; pass inputs via environment variables or `Bun.spawn` argument arrays.
+   - Every `/v1/*` route except `GET /v1/capabilities` (and `/health`) requires authentication: `Authorization: Bearer <token>`, or the same token as a `?token=` query parameter, which `<audio>`, `<img>` and `EventSource` need for media, artwork and SSE URLs. Request logs redact `token`, `t`, `s`, `p` and `password` query values and bearer headers. Tokens come from `COMPANION_TOKEN` / `auth.tokens`; without one the server generates `${DATA_DIR}/token` (mode 0600) on first start, so the API is never open. Optional Navidrome mode: `X-Navidrome-Origin` + `X-Navidrome-Auth: u=…&t=…&s=…` is accepted when the origin is in `ALLOWED_IDENTITY_ORIGINS` and `getUser` reports `adminRole` (cached 5 min). CORS allows any origin by default (token auth, no cookies); `CORS_ORIGINS` narrows it.
+   - All filesystem paths MUST be resolved via `realpath` and verified to stay strictly within `MUSIC_DIR` or `RUNS_DIR` (`util/paths.ts`: absolute paths, NUL bytes, `..` and symlink escapes are rejected). Files a provider or plugin returns must lie in that step's work directory, and local preview paths in the plugin's own directory. Library file names come from the naming template with every token sanitized, so tags cannot add path separators.
+   - Workflow parameter interpolation (`${{ inputs.* }}`) MUST NEVER be interpolated into raw shell strings; pass inputs via environment variables or `Bun.spawn` argument arrays. A `run:` command containing `${{` is rejected when the workflow loads. Expressions are evaluated by a small parser (`workflow/expr.ts`: paths, literals, `==`, `!=`, `&&`, `||`, `!`), never `eval`, and only reach own properties. Child processes get a minimal environment (no server secrets) and their own process group, which cancellation kills.
    - `coordination` MUST use its own dedicated SQLite database (`/data/coordination.db`) separate from `/data/companion.db` to prevent write-lock contention.
 
 ---
@@ -51,7 +51,7 @@ Certain platforms (e.g., Apple Music wrapper, browser-based extractors) require 
 
 ## 4. Declarative Workflow YAML Specification
 
-Workflow definitions live in `/data/workflows/*.yml` (plus built-in presets shipped with the server).
+Workflow definitions live in `${DATA_DIR}/workflows/*.yml` (plus built-in presets shipped in `companion-server/presets/`: `yt-dlp-standard`, `yt-dlp-playlist`). A custom file with a preset's id replaces the preset; a broken file is skipped and listed in `GET /v1/workflows` → `errors`. Other keys per step: `if`, `continue_on_error`, `timeout_minutes`.
 
 ```yaml
 id: apple-music-lossless
@@ -107,18 +107,20 @@ steps:
 ```
 
 ### 4.1 Step Action Types
-- `uses: provider/<provider-id>` — invokes a registered Discovery Provider's download/fetch handler.
+- `uses: provider/<provider-id>` — invokes a registered Discovery Provider's download/fetch handler with the interpolated `with:` values in a per-step work directory. Each returned file becomes a staged artifact (`artifact.ready`). Outputs: `audio_path` (first file), `audio_paths` (newline-separated), `count`.
 - `uses: builtin/<action-id>` — built-in deterministic media actions:
   - `builtin/ffmpeg-transcode`
   - `builtin/metadata-normalize`
   - `builtin/lyrics-fetch`
   - `builtin/replaygain`
   - `builtin/navidrome-import`
-- `run: <command>` *(admin-only, opt-in via config `workflows.allow_shell_steps = true`)* — executes with `inputs` exposed as `INPUT_<NAME>` env vars and `WORKSPACE_DIR` set to `/data/runs/<run_id>`.
+  Builtins act on every uncommitted artifact of the run, or only on those whose paths are listed (newline-separated) in `with.input`. `metadata-normalize` fills title/artist from the file name, trims values, sets `albumArtist`, optional `with.album`/`album_artist`, writes tags and embeds artwork; `ffmpeg-transcode` takes `format` (`flac`, `alac`, `mp3`, `aac`, `opus`, `vorbis`) and `bitrate`; `lyrics-fetch` queries LRCLIB (synced first, `overwrite`); `replaygain` measures EBU R128 against `reference_lufs` (−18) and writes track gain/peak; `navidrome-import` commits with `on_duplicate` (switching the run to `importing`) and schedules the debounced scan.
+- `run: <command>` *(admin-only, opt-in via config `workflows.allow_shell_steps = true`)* — executes through `/bin/sh -c` with `inputs` exposed as `INPUT_<NAME>`, `with:` values as `WITH_<NAME>`, `WORKSPACE_DIR` set to `${DATA_DIR}/runs/<run_id>` and `ARTIFACTS_DIR`; new files it leaves in `ARTIFACTS_DIR` become artifacts. Workflows with `run:` steps are listed as unavailable while shell steps are off.
 
 ### 4.2 Run & Step States
 - **Run status**: `queued` | `waiting_service` | `running` | `awaiting_review` | `importing` | `completed` | `failed` | `cancelled` | `expired`
 - **Step status**: `pending` | `running` | `succeeded` | `failed` | `skipped` | `cancelled`
+- Scheduling: at most `workflows.max_parallel_runs` (2) runs at once, and `concurrency.max_parallel` per group. A run that needs services waits in `waiting_service` while they warm and holds one slot of each service's semaphore until it ends. A run left active by a restart is marked `failed` (`INTERRUPTED`) at startup; retry resumes from the first step that did not succeed while the workspace exists, otherwise from the start.
 
 ---
 
@@ -139,7 +141,7 @@ Standard error envelope:
 ### 5.1 Health & Capability Discovery
 
 #### `GET /v1/capabilities` *(Public or lightweight auth)*
-Returns enabled modules, providers, and UI feature flags.
+Returns enabled modules, providers, and UI feature flags. Without valid credentials it still answers, with `auth.authenticated: false` and an empty `providers` list, so clients can check a token. Implementation extras: `auth.authenticated`, `modules.library.tagEditing` (Python + mutagen present), `navidrome.scanConfigured`, and per provider `kind` (`builtin` | `plugin`), `message` and `recommendedWorkflowId`. `modules.coordination.enabled` is always `false` in this release.
 ```json
 {
   "serverVersion": "0.1.0",
@@ -253,7 +255,7 @@ Request:
 Response (`202 Accepted`): returns `WorkflowRun` object.
 
 #### `GET /v1/runs?status=<optional>&limit=50&cursor=<optional>`
-Lists recent runs (newest first).
+Lists recent runs (newest first): `{ "runs": WorkflowRun[], "nextCursor": string | null }`. `status` accepts a comma-separated list.
 
 #### `GET /v1/runs/:runId`
 Returns full `WorkflowRun` detail including `steps[]`, `artifacts[]`, `expiresAt`, and `error`.
@@ -309,6 +311,7 @@ Returns full `WorkflowRun` detail including `steps[]`, `artifacts[]`, `expiresAt
 
 #### `GET /v1/runs/:runId/events` *(SSE `text/event-stream`)*
 Streams real-time run updates, step progress, and stdout/stderr logs.
+On connect the stream first replays a snapshot (current `run.updated`, every `step.updated`, stored logs as `step.log`, and every `artifact.ready`), then live events; a `: keep-alive` comment follows 15 s of silence. Logs are kept in SQLite (at most 20,000 lines per run, 4,000 characters per line).
 Event types:
 - `run.updated` — `{ runId, status, updatedAt }`
 - `step.updated` — `{ runId, stepId, status, progress }`
@@ -319,7 +322,7 @@ Event types:
 Serves staged artifact audio with full HTTP `Range` support (`Accept-Ranges: bytes`, `206 Partial Content`) for lossless/full-track preview before import.
 
 #### `PATCH /v1/runs/:runId/artifacts/:artifactId/metadata`
-Allows editing staged track tags/lyrics prior to importing into Navidrome.
+Allows editing staged track tags/lyrics prior to importing into Navidrome. Body: a `TrackMetadata` subset (`title`, `artist`, `album`, `albumArtist`, `trackNumber`, `discNumber`, `year`, `genre`, `lyrics`; `null` clears). Writes the file's tags immediately (503 `TAGS_UNAVAILABLE` without mutagen) and returns the updated artifact. Artifacts also carry `source` (`provider`, `externalId`, `sourceUrl`) and `committedPath`; `inLibraryMatch` is set when the naming template's target already exists in `MUSIC_DIR`.
 
 #### `POST /v1/runs/:runId/commit`
 Commits one or all staged artifacts into `MUSIC_DIR` using the configured naming template (atomic rename + debounced Navidrome `startScan`).
@@ -330,7 +333,7 @@ Request:
   "onDuplicate": "skip"
 }
 ```
-Response: `{ "imported": [{ "artifactId": "art_01", "relativePath": "Daft Punk/Random Access Memories/05 - Instant Crush.m4a" }], "scanTriggered": true }`
+Response: `{ "imported": [{ "artifactId": "art_01", "relativePath": "Daft Punk/Random Access Memories/05 - Instant Crush.m4a" }], "skipped": [{ "artifactId": "…", "relativePath": "…", "reason": "exists" }], "scanTriggered": true }`. `artifactIds` omitted or `null` commits all; `onDuplicate` is `skip` (default), `rename` (`name (2).ext`) or `overwrite`. Only `awaiting_review` runs can be committed; the run becomes `completed` once nothing is left staged. Default naming template: `{albumArtist}/{album}/{disc}{track} - {title}` (`{disc}` is `2-` from the second disc on). Synced lyrics are also written as an `.lrc` sidecar. `(provider, externalId)` of imported tracks is remembered, which drives `inLibrary` in search results.
 
 #### `POST /v1/runs/:runId/cancel`
 Cancels an active run and terminates child process groups.
@@ -349,6 +352,7 @@ Discards a staged/completed run and deletes its temporary workspace immediately.
 - `POST /v1/library/files/move` — rename or reorganize a file within `MUSIC_DIR`.
 - `DELETE /v1/library/files` — soft-delete by moving into `MUSIC_DIR/.trash/<timestamp>/` and triggering Navidrome scan.
 - `POST /v1/library/scan` — manually trigger Navidrome `startScan`.
+- Implementation extras: `GET /v1/library/files/stream?path=` (Range) and `GET /v1/library/files/cover?path=` (embedded cover). Bodies: `PATCH …/metadata` `{ path, tags, lyrics?, lrc? }` (`lrc` writes or, when empty, removes the sidecar); `move` `{ from, to }` (no overwrite, sidecar follows); `DELETE` takes `?path=` or `{ path }`. `.trash/` and hidden entries are never listed. `library.read_only` returns 403 `READ_ONLY` on writes.
 
 ### 5.6 Optional Coordination Module (`coordination` module)
 When enabled, mounts the exact existing `/v1/*` HTTP and WebSocket v1 endpoints defined in `coordination-worker/src/protocol.ts` and `docs/architecture/coordination.md` so existing Aonsoku clients (Web, Electron, Android, iOS/macOS) work without protocol changes.
@@ -357,13 +361,38 @@ When enabled, mounts the exact existing `/v1/*` HTTP and WebSocket v1 endpoints 
 
 ## 6. Docker & Deployment Layout
 
-- **Base Image**: `oven/bun:1-slim` (Debian glibc, avoiding Alpine musl issues with `yt-dlp`/`ffmpeg`).
-- **Build Targets**:
-  - `lite`: Pure Bun runtime (ideal for `coordination` + external wrappers).
-  - `full`: Includes `ffmpeg`, `yt-dlp`, Python 3, and tag/metadata utilities.
-- **Volumes**:
-  - `/data`: SQLite DBs (`companion.db`, `coordination.db`), `config.toml`, custom `workflows/*.yml`, provider cookies.
-  - `/music`: Shared Navidrome music library (optional; omit when only running `coordination`).
-  - `/music/.aonsoku-staging` (or same-volume `/staging`): Ensures atomic `rename()` on commit.
-- **Permissions**: Entrypoint honors `PUID` / `PGID` (via `gosu`) so files written to `/music` match Navidrome's UID/GID.
-- **Compose Profiles**: `docker-compose.companion.yml` exposes optional profiles (`companion`, `apple-music-wrapper`, etc.).
+- **Base Image**: `oven/bun:1.3.13-slim` (Debian glibc, avoiding Alpine musl issues with `yt-dlp`/`ffmpeg`), with `tini` as PID 1.
+- **Build Targets** (`companion-server/Dockerfile`):
+  - `lite`: Pure Bun runtime (plugins and external wrappers; yt-dlp reports `unavailable`).
+  - `full`: Adds `ffmpeg`, Python 3 in `/opt/venv` with `yt-dlp[default]` and `mutagen`; `YTDLP_ARGS="--js-runtimes bun"` lets yt-dlp solve YouTube challenges with the bundled Bun.
+- **Volumes** — a single data directory, no separate staging volume:
+  - `/data` (`DATA_DIR`, bind-mounted from the host): `companion.db`, `config.toml`, `token`, `workflows/*.yml`, `plugins/`, `cookies/` (`yt-dlp.txt`), and the staged `runs/`.
+  - `/music` (`MUSIC_DIR`): the shared Navidrome library (optional; without it the library module and commits are off).
+  - Commits from `/data/runs` into `/music` fall back to copy + atomic rename when they are on different volumes.
+- **Outside Docker**, `DATA_DIR` defaults to `~/.aonsoku-companion`, created on start.
+- **Permissions**: the entrypoint creates a user for `PUID` / `PGID` (default 1000), chowns only `/data`, and runs the server through `gosu`, so files written to `/music` match Navidrome's UID/GID.
+- **Compose Profiles**: `docker-compose.companion.yml` exposes `companion` (full) and `companion-lite`. Heavy wrappers run as sibling containers and are declared as `external` services in `config.toml`.
+
+## 7. Configuration
+
+`${DATA_DIR}/config.toml` (see `companion-server/config.example.toml`); environment variables win: `PORT` (4545), `HOST`, `DATA_DIR`, `MUSIC_DIR`, `COMPANION_TOKEN` (comma-separated), `ALLOWED_IDENTITY_ORIGINS`, `CORS_ORIGINS`, `NAVIDROME_URL` / `NAVIDROME_USERNAME` / `NAVIDROME_PASSWORD`, `ALLOW_SHELL_STEPS`, `LIBRARY_READ_ONLY`, `MODULE_DISCOVERY` / `MODULE_WORKFLOW` / `MODULE_LIBRARY`, `YTDLP_BIN`, `YTDLP_ARGS`, `PYTHON_BIN`, `FFMPEG_BIN`, `LOG_LEVEL`. Managed services are `[[services]]` tables (`id`, `name`, `type`, `url`, `health_url`, `command`, `startup`, `max_concurrent_jobs`, `idle_ttl_seconds`, `warmup_timeout_seconds`, `health_interval_seconds`). A `process` service that keeps exiting is restarted with exponential backoff (1 s → 60 s) and marked `failed` after five attempts; the next job that needs it tries again.
+
+## 8. Providers & Plugins
+
+Only `yt-dlp` is built in (`providers/yt-dlp.ts`: `ytsearch` or a direct URL for search, `-J` for previews, cached for `discovery.preview_cache_seconds`, `-x --embed-metadata --embed-thumbnail` downloads). Every other provider is an external plugin in `${DATA_DIR}/plugins/<dir>/`:
+
+```json
+{
+  "id": "apple-music",
+  "name": "Apple Music",
+  "command": ["bun", "index.ts"],
+  "capabilities": { "search": true, "instantPreview": true, "download": true },
+  "requiresServices": ["apple-music-wrapper"],
+  "recommendedWorkflowId": "apple-music-lossless",
+  "callTimeoutMs": 20000
+}
+```
+
+- The plugin runs as its own process (cwd = its folder, env `AONSOKU_PLUGIN_ID`, `AONSOKU_PLUGIN_DATA_DIR`, no server secrets) and speaks newline-delimited JSON over stdio. Requests `{ "id", "method", "params" }`, replies `{ "id", "result" }` or `{ "id", "error": { "code", "message" } }`. Methods: `initialize` (no reply needed), `health` → `{ status, message }`, `search { query, type, limit, services }` → `{ items: [...] }`, `preview { externalId, services }` / `artwork { … }` → `{ url, headers?, mimeType? }` or `{ path }`, `download { params, workDir, services }` → `{ files: [{ path, metadata?, externalId?, sourceUrl?, artworkUrl? }] }`, and the notification `cancel { callId }`. During a call the plugin may send `{ "method": "log", "params": { callId, stream, line } }` and `{ "method": "progress", "params": { callId, progress } }`. Stderr goes to the server log.
+- Fault isolation: a manifest error skips that plugin only; ids clashing with `yt-dlp` or each other are rejected; lines that are not JSON are ignored; a call times out (`callTimeoutMs`, downloads `providers.plugins.download_timeout_ms`) and kills the hung process; an exit fails the pending calls and the next call restarts the process; three consecutive failures open a circuit for 60 s (`status: "unavailable"`). A clean error reply does not count as a failure. Discovery fans out with a per-provider timeout and reports failures in `providerErrors` without failing the search.
+
