@@ -45,12 +45,12 @@ enum WidgetMetrics {
         static let logoSize: CGFloat = 18
         /// The title and subtitle stay centered vertically; the state label
         /// sits this far above them and the button `subtitleToButton` below.
-        static let labelToTitle: CGFloat = 3
+        static let labelToTitle: CGFloat = 2
         static let titleSize: CGFloat = 15
         static let titleWeight: Font.Weight = .semibold
         static let subtitleSize: CGFloat = 14
         static let titleToSubtitle: CGFloat = 1
-        static let subtitleToButton: CGFloat = 10
+        static let subtitleToButton: CGFloat = 6
         /// Keeps the text clear of the logo's column.
         static let textTrailingInset: CGFloat = 4
     }
