@@ -14,11 +14,12 @@ import { libraryRoutes } from "./routes/library";
 import { runRoutes } from "./routes/runs";
 import { serviceRoutes } from "./routes/services";
 import type { ServicePool } from "./services/pool";
+import { SERVER_VERSION } from "./version";
 import type { ArtifactManager } from "./workflow/artifacts";
 import type { RunManager } from "./workflow/engine";
 import type { RunStore } from "./workflow/store";
 
-export const SERVER_VERSION = "0.1.0";
+export { SERVER_VERSION };
 
 export interface AppContext {
   config: Config;

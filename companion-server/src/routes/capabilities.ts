@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { AppContext } from "../app";
-import { SERVER_VERSION } from "../app";
 import { isAuthenticated } from "../http/auth";
+import { SERVER_VERSION } from "../version";
 
 /**
  * Public discovery of what this server offers. Unauthenticated callers get
