@@ -1088,7 +1088,7 @@
     "radios": "电台",
     "search": "搜索…",
     "songs": "歌曲",
-    "companion": "Companion"
+    "companion": "发现"
   },
   "songInfo": {
     "error": "不能获取歌曲信息，请稍候重试。",
@@ -1244,9 +1244,9 @@
     "noResults": "未找到结果"
   },
   "companion": {
-    "title": "Companion",
+    "title": "发现",
     "tabs": {
-      "discover": "发现",
+      "discover": "搜索",
       "runs": "任务",
       "files": "文件"
     },

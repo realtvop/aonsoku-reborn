@@ -22,7 +22,7 @@
     "emptyPlaylist": "No playlists created yet",
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
-    "companion": "Companion"
+    "companion": "Discovery"
   },
   "menu": {
     "language": "Language",
@@ -1253,9 +1253,9 @@
     "noResults": "No results found"
   },
   "companion": {
-    "title": "Companion",
+    "title": "Discovery",
     "tabs": {
-      "discover": "Discover",
+      "discover": "Search",
       "runs": "Runs",
       "files": "Files"
     },

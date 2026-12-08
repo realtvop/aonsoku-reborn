@@ -1,4 +1,5 @@
 import {
+  CompassIcon,
   DiscAlbumIcon,
   HomeIcon,
   ListMusicIcon,
@@ -6,7 +7,6 @@ import {
   Music2Icon,
   RadioIcon,
   SearchIcon,
-  ServerCogIcon,
 } from "lucide-react";
 import { memo, useCallback, useMemo } from "react";
 import { ROUTES } from "@/routes/routesList";
@@ -20,7 +20,7 @@ const Radio = memo(RadioIcon);
 const DiscAlbum = memo(DiscAlbumIcon);
 const Home = memo(HomeIcon);
 const Search = memo(SearchIcon);
-const ServerCog = memo(ServerCogIcon);
+const Compass = memo(CompassIcon);
 
 export enum SidebarItems {
   Search = "search",
@@ -53,7 +53,7 @@ const companionMenuItem = {
   id: SidebarItems.Companion,
   title: "sidebar.companion",
   route: ROUTES.COMPANION.DISCOVER,
-  icon: ServerCog,
+  icon: Compass,
 };
 
 /**
