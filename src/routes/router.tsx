@@ -37,6 +37,10 @@ const MobileLibrary = lazy(() => import("@/app/pages/mobile/library"));
 const SearchPage = lazy(() => import("@/app/pages/search"));
 const MobileSettings = lazy(() => import("@/app/pages/mobile/settings"));
 const MiniPlayerPage = lazy(() => import("@/app/pages/mini-player"));
+const CompanionDiscover = lazy(() => import("@/app/pages/companion/discover"));
+const CompanionRuns = lazy(() => import("@/app/pages/companion/runs"));
+const CompanionRun = lazy(() => import("@/app/pages/companion/run"));
+const CompanionFiles = lazy(() => import("@/app/pages/companion/files"));
 
 export const router = createHashRouter([
   {
@@ -170,6 +174,46 @@ export const router = createHashRouter([
         element: (
           <Suspense>
             <MobileSettings />
+          </Suspense>
+        ),
+      },
+      {
+        id: "companion-discover",
+        path: ROUTES.COMPANION.DISCOVER,
+        errorElement: <ErrorPage />,
+        element: (
+          <Suspense>
+            <CompanionDiscover />
+          </Suspense>
+        ),
+      },
+      {
+        id: "companion-runs",
+        path: ROUTES.COMPANION.RUNS,
+        errorElement: <ErrorPage />,
+        element: (
+          <Suspense>
+            <CompanionRuns />
+          </Suspense>
+        ),
+      },
+      {
+        id: "companion-run",
+        path: ROUTES.COMPANION.RUN.PATH,
+        errorElement: <ErrorPage />,
+        element: (
+          <Suspense>
+            <CompanionRun />
+          </Suspense>
+        ),
+      },
+      {
+        id: "companion-files",
+        path: ROUTES.COMPANION.FILES,
+        errorElement: <ErrorPage />,
+        element: (
+          <Suspense>
+            <CompanionFiles />
           </Suspense>
         ),
       },
