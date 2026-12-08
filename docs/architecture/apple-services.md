@@ -324,7 +324,7 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
 
 ## iOS lock-screen artwork
 
-AonsokuKit Audio/LockScreenArtwork*.swift owns iOS 26 immersive static/animated artwork, DAV2 FP16/P8/P6 model downloads, resource policy and the leased video cache. Earlier systems retain normal artwork. ArtworkPreferences exposes SwiftUI model/video management; original-quality image publications must not be overwritten by thumbnails. AudioService prepares immersive artwork for local system media. Run `node scripts/check-ios-strings.mjs`.
+AonsokuKit Audio/LockScreenArtwork*.swift owns iOS 26 immersive static/animated artwork (off by default; `immersiveEnabled` opts in), DAV2 FP16/P8/P6 model downloads, resource policy and the leased video cache. Earlier systems retain normal artwork. ArtworkPreferences exposes SwiftUI model/video management; original-quality image publications must not be overwritten by thumbnails. AudioService prepares immersive artwork for local system media. Run `node scripts/check-ios-strings.mjs`.
 
 
 ## Native iOS System Media Suggestions

@@ -29,7 +29,7 @@ struct ArtworkSettingsView: View {
             ThemedForm {
                 Section {
                     if snapshot["supported"] as? Bool == true {
-                        Toggle(t(prefix + "immersive"), isOn: bool("immersiveEnabled", default: true))
+                        Toggle(t(prefix + "immersive"), isOn: bool("immersiveEnabled"))
                     } else { Text(t(prefix + "unsupported")).font(.footnote) }
                     Toggle(t(prefix + "dynamic"), isOn: bool("dynamicEnabled"))
                     Toggle(t(prefix + "wifiOnly"), isOn: bool("wifiOnly", default: true))

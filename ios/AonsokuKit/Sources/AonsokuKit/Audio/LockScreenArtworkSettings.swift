@@ -32,7 +32,7 @@ enum LockScreenArtworkTier: String, CaseIterable, Codable {
 }
 
 struct LockScreenArtworkOptions: Codable {
-  var immersiveEnabled = true
+  var immersiveEnabled = false
   // Opt in before fetching any optional model or generating motion.
   var dynamicEnabled = false
   var quality = "auto"
@@ -50,7 +50,7 @@ struct LockScreenArtworkOptions: Codable {
   }
   init(from decoder: Decoder) throws {
     let values = try decoder.container(keyedBy: CodingKeys.self)
-    immersiveEnabled = try values.decodeIfPresent(Bool.self, forKey: .immersiveEnabled) ?? true
+    immersiveEnabled = try values.decodeIfPresent(Bool.self, forKey: .immersiveEnabled) ?? false
     dynamicEnabled = try values.decodeIfPresent(Bool.self, forKey: .dynamicEnabled) ?? false
     quality = try values.decodeIfPresent(String.self, forKey: .quality) ?? "auto"
     wifiOnly = try values.decodeIfPresent(Bool.self, forKey: .wifiOnly) ?? true
