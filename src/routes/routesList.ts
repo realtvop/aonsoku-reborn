@@ -62,6 +62,17 @@ const MOBILE = {
   SETTINGS: "/mobile/settings",
 };
 
+/** Optional Companion Server pages (docs/architecture/companion-server.md). */
+const COMPANION = {
+  DISCOVER: "/companion",
+  RUNS: "/companion/runs",
+  RUN: {
+    PAGE: (runId: string) => `/companion/runs/${runId}`,
+    PATH: "/companion/runs/:runId",
+  },
+  FILES: "/companion/files",
+};
+
 /** The search page: a phone's Search tab and a wide window's sidebar row. */
 const SEARCH = "/search";
 
@@ -79,4 +90,5 @@ export const ROUTES = {
   PLAYLIST,
   SERVER_CONFIG,
   MINI_PLAYER,
+  COMPANION,
 };
