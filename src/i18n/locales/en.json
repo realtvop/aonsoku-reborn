@@ -1311,7 +1311,7 @@
       "search": "Search",
       "allProviders": "All providers",
       "empty": "Search across the providers on your Companion Server.",
-      "noResults": "No results",
+      "noResults": "No results. Try other words, another type, or all providers.",
       "inLibrary": "In library",
       "preview": "Preview",
       "download": "Download",
@@ -1385,7 +1385,7 @@
       "invalid": "Doesn't match the expected format",
       "unavailable": "Unavailable: {{reason}}",
       "started": "Workflow started",
-      "noWorkflows": "No workflows available"
+      "noWorkflows": "The server has no workflows. Add a workflow file to its workflows folder."
     },
     "metadata": {
       "title": "Title",
@@ -1416,7 +1416,8 @@
       "deleteTitle": "Move to trash?",
       "deleteDescription": "{{name}} moves to .trash in your music folder. Navidrome rescans afterwards.",
       "deleted": "Moved to trash",
-      "readOnly": "The music folder is read-only."
+      "readOnly": "The music folder is read-only.",
+      "noMatches": "No files match “{{query}}”"
     },
     "preview": {
       "label": "Preview",
@@ -1504,7 +1505,7 @@
       "installHint": "Install from a GitHub repository or a .tar.gz with plugin.json at its root, or drop a folder into the server's plugins folder and rescan.",
       "installOff": "Installing plugins is turned off on this server (ALLOW_PLUGIN_INSTALL).",
       "installed": "{{name}} installed",
-      "empty": "No plugins",
+      "empty": "No plugins yet. Add one from GitHub, an archive or the plugins folder.",
       "loadError": "{{dir}}: {{error}}",
       "warning": "A plugin runs its own code on the server. Only install plugins you trust.",
       "replaceTitle": "Replace the installed plugin?",

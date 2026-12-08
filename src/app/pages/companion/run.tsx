@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
+import { CompanionListSkeleton } from "@/app/components/companion/list-skeleton";
 import { MetadataDialog } from "@/app/components/companion/metadata-dialog";
 import {
   RunStatusBadge,
@@ -30,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/app/components/ui/select";
+import { Skeleton } from "@/app/components/ui/skeleton";
 import { useCompanionRunEvents } from "@/app/hooks/use-companion-run-events";
 import { CompanionShell } from "@/app/pages/companion/shell";
 import { companionMediaUrl } from "@/companion/client";
@@ -66,8 +68,10 @@ function RunDetail({ runId }: { runId: string }) {
 
   if (run.isPending) {
     return (
-      <div className="flex justify-center py-16">
-        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      <div className="flex flex-col gap-4" aria-busy="true">
+        <Skeleton className="h-7 w-2/3" />
+        <Skeleton className="h-4 w-1/3" />
+        <CompanionListSkeleton rows={4} />
       </div>
     );
   }
@@ -156,7 +160,9 @@ function RunDetail({ runId }: { runId: string }) {
             <li key={step.id} className="flex flex-col gap-1">
               <div className="flex items-center gap-2 text-sm">
                 <StepStatusIcon status={step.status} />
-                <span className="flex-1 truncate">{step.name}</span>
+                <span className="flex-1 truncate" title={step.name}>
+                  {step.name}
+                </span>
                 <span className="text-xs text-muted-foreground">
                   {t(`companion.runs.stepStatus.${step.status}`)}
                 </span>
@@ -426,25 +432,44 @@ function ArtifactRow({
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{title}</p>
+        <p className="truncate text-sm font-medium" title={title}>
+          {title}
+        </p>
         {subtitle && (
-          <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+          <p
+            className="truncate text-xs text-muted-foreground"
+            title={subtitle}
+          >
+            {subtitle}
+          </p>
         )}
         <p className="truncate text-[11px] text-muted-foreground">
           {technical.join(" · ")}
         </p>
         {committed ? (
-          <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-emerald-600 dark:text-emerald-400">
+          <p
+            className="mt-0.5 flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400"
+            title={artifact.committedPath ?? undefined}
+          >
             <CheckCircle2 className="size-3 shrink-0" />
-            {t("companion.runs.committedTo", { path: artifact.committedPath })}
+            <span className="truncate">
+              {t("companion.runs.committedTo", {
+                path: artifact.committedPath,
+              })}
+            </span>
           </p>
         ) : (
           artifact.inLibraryMatch && (
-            <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-amber-600 dark:text-amber-400">
+            <p
+              className="mt-0.5 flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400"
+              title={artifact.inLibraryMatch.relativePath}
+            >
               <AlertTriangle className="size-3 shrink-0" />
-              {t("companion.runs.exists", {
-                path: artifact.inLibraryMatch.relativePath,
-              })}
+              <span className="truncate">
+                {t("companion.runs.exists", {
+                  path: artifact.inLibraryMatch.relativePath,
+                })}
+              </span>
             </p>
           )
         )}

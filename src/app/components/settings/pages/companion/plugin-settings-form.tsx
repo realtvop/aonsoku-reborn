@@ -91,7 +91,13 @@ export function PluginSettingsForm({ plugin }: { plugin: CompanionPlugin }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (dirty && !savePluginSettings.isPending) save();
+      }}
+    >
       {plugin.settings.map((spec) => (
         <div key={spec.key} className="flex flex-col gap-1.5">
           <span className="text-sm font-medium">{spec.label}</span>
@@ -109,6 +115,7 @@ export function PluginSettingsForm({ plugin }: { plugin: CompanionPlugin }) {
       <div className="flex justify-end gap-2">
         {dirty && (
           <Button
+            type="button"
             size="sm"
             variant="ghost"
             onClick={() => setDraft(initialDraft(plugin))}
@@ -117,9 +124,9 @@ export function PluginSettingsForm({ plugin }: { plugin: CompanionPlugin }) {
           </Button>
         )}
         <Button
+          type="submit"
           size="sm"
           disabled={!dirty || savePluginSettings.isPending}
-          onClick={save}
         >
           {savePluginSettings.isPending && (
             <Loader2 className="mr-2 size-4 animate-spin" />
@@ -127,7 +134,7 @@ export function PluginSettingsForm({ plugin }: { plugin: CompanionPlugin }) {
           {t("companion.plugins.saveSettings")}
         </Button>
       </div>
-    </div>
+    </form>
   );
 }
 
@@ -214,6 +221,7 @@ function SettingControl({
           />
           {stored && value !== null && (
             <Button
+              type="button"
               size="sm"
               variant="ghost"
               className="h-8 shrink-0"
@@ -260,6 +268,7 @@ function SettingControl({
             }}
           />
           <Button
+            type="button"
             size="sm"
             variant="outline"
             onClick={() => input.current?.click()}
@@ -273,6 +282,7 @@ function SettingControl({
           </Button>
           {(info || change) && change !== "clear" && (
             <Button
+              type="button"
               size="sm"
               variant="ghost"
               onClick={() => onChange(change ? undefined : "clear")}

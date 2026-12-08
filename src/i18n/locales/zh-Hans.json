@@ -1302,7 +1302,7 @@
       "search": "搜索",
       "allProviders": "全部来源",
       "empty": "在 Companion 服务器上的各个来源中搜索。",
-      "noResults": "没有结果",
+      "noResults": "没有结果。试试其他关键词、其他类型或所有来源。",
       "inLibrary": "已在资料库",
       "preview": "试听",
       "download": "下载",
@@ -1376,7 +1376,7 @@
       "invalid": "格式不正确",
       "unavailable": "不可用：{{reason}}",
       "started": "工作流已开始",
-      "noWorkflows": "没有可用的工作流"
+      "noWorkflows": "服务器上没有工作流。请在服务器的 workflows 文件夹中添加工作流文件。"
     },
     "metadata": {
       "title": "标题",
@@ -1407,7 +1407,8 @@
       "deleteTitle": "移到回收站？",
       "deleteDescription": "{{name}} 将移到音乐文件夹的 .trash 中，随后 Navidrome 会重新扫描。",
       "deleted": "已移到回收站",
-      "readOnly": "音乐文件夹为只读。"
+      "readOnly": "音乐文件夹为只读。",
+      "noMatches": "没有与“{{query}}”匹配的文件"
     },
     "preview": {
       "label": "试听",
@@ -1493,7 +1494,7 @@
       "installHint": "可从 GitHub 仓库或根目录含 plugin.json 的 .tar.gz 安装，也可将文件夹放入服务器的插件目录后重新扫描。",
       "installOff": "这台服务器关闭了插件安装（ALLOW_PLUGIN_INSTALL）。",
       "installed": "已安装 {{name}}",
-      "empty": "没有插件",
+      "empty": "还没有插件。可从 GitHub、压缩包或插件文件夹添加。",
       "loadError": "{{dir}}：{{error}}",
       "warning": "插件会在服务器上运行自己的代码，只安装你信任的插件。",
       "replaceTitle": "替换已安装的插件？",

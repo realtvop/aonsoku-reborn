@@ -130,7 +130,13 @@ export function CompanionServerSettings() {
     setDraft((current) => ({ ...current, [key]: null }));
 
   return (
-    <div className="flex flex-col gap-4">
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (dirty && !saveSettings.isPending) save();
+      }}
+    >
       {GROUPS.map((group) => {
         const rows = data.settings.filter((s) => s.group === group);
         if (rows.length === 0) return null;
@@ -183,6 +189,7 @@ export function CompanionServerSettings() {
         )}
         {dirty && (
           <Button
+            type="button"
             size="sm"
             variant="ghost"
             onClick={() => setDraft(initialDraft(data.settings))}
@@ -191,10 +198,10 @@ export function CompanionServerSettings() {
           </Button>
         )}
         <Button
+          type="submit"
           size="sm"
           variant="outline"
           disabled={!dirty || saveSettings.isPending}
-          onClick={save}
         >
           {saveSettings.isPending && (
             <Loader2 className="mr-2 size-4 animate-spin" />
@@ -203,6 +210,7 @@ export function CompanionServerSettings() {
         </Button>
         {data.canReload && (
           <Button
+            type="button"
             size="sm"
             disabled={dirty || reload.isPending}
             onClick={() => apply(false)}
@@ -230,7 +238,7 @@ export function CompanionServerSettings() {
           apply(true);
         }}
       />
-    </div>
+    </form>
   );
 }
 
@@ -338,6 +346,7 @@ function SettingRow({
           />
           {!disabled && setting.source === "app" && (
             <Button
+              type="button"
               size="sm"
               variant="ghost"
               className="h-8 shrink-0"

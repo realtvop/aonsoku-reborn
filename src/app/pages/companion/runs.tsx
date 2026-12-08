@@ -1,7 +1,8 @@
-import { ChevronRight, Loader2, Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { CompanionListSkeleton } from "@/app/components/companion/list-skeleton";
 import { RunStatusBadge } from "@/app/components/companion/run-status";
 import { RunTriggerDialog } from "@/app/components/companion/run-trigger-dialog";
 import { Button } from "@/app/components/ui/button";
@@ -52,13 +53,7 @@ function RunList() {
   const { t } = useTranslation();
   const runs = useRuns();
 
-  if (runs.isPending) {
-    return (
-      <div className="flex justify-center py-16">
-        <Loader2 className="size-6 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
+  if (runs.isPending) return <CompanionListSkeleton />;
   if (runs.error) {
     return (
       <p className="py-16 text-center text-sm text-destructive">
@@ -90,7 +85,9 @@ function RunList() {
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <p className="truncate text-sm font-medium">{title}</p>
+                  <p className="truncate text-sm font-medium" title={title}>
+                    {title}
+                  </p>
                   <RunStatusBadge status={run.status} />
                 </div>
                 <p className="mt-0.5 truncate text-xs text-muted-foreground">
@@ -102,7 +99,10 @@ function RunList() {
                   <Progress value={runProgress(run)} className="mt-2 h-1" />
                 )}
                 {run.status === "failed" && run.error && (
-                  <p className="mt-1 truncate text-xs text-destructive">
+                  <p
+                    className="mt-1 truncate text-xs text-destructive"
+                    title={run.error.message}
+                  >
                     {run.error.message}
                   </p>
                 )}

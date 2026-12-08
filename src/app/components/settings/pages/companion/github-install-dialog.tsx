@@ -311,7 +311,10 @@ function ReleaseList({
         >
           <span className="font-medium">{release.version}</span>
           {release.name && release.name !== release.tag && (
-            <span className="min-w-0 truncate text-xs text-muted-foreground">
+            <span
+              className="min-w-0 truncate text-xs text-muted-foreground"
+              title={release.name}
+            >
               {release.name}
             </span>
           )}

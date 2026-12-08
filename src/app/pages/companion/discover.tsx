@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { FormEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { CompanionListSkeleton } from "@/app/components/companion/list-skeleton";
 import { RunTriggerDialog } from "@/app/components/companion/run-trigger-dialog";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
@@ -143,9 +144,7 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
           {companionErrorMessage(search.error, t)}
         </p>
       ) : search.isPending ? (
-        <div className="flex justify-center py-16">
-          <Loader2 className="size-6 animate-spin text-muted-foreground" />
-        </div>
+        <CompanionListSkeleton thumbnail="artwork" />
       ) : search.data && search.data.results.length === 0 ? (
         <p className="py-16 text-center text-sm text-muted-foreground">
           {t("companion.discover.noResults")}
@@ -255,8 +254,13 @@ function ResultRow({
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{result.title}</p>
-        <p className="truncate text-xs text-muted-foreground">
+        <p className="truncate text-sm font-medium" title={result.title}>
+          {result.title}
+        </p>
+        <p
+          className="truncate text-xs text-muted-foreground"
+          title={subtitle || result.sourceUrl || undefined}
+        >
           {subtitle || result.sourceUrl}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-1.5">

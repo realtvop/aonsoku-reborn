@@ -13,6 +13,7 @@ import {
 import { FormEvent, Fragment, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
+import { CompanionListSkeleton } from "@/app/components/companion/list-skeleton";
 import { MetadataDialog } from "@/app/components/companion/metadata-dialog";
 import {
   Breadcrumb,
@@ -145,13 +146,14 @@ function Files({ capabilities }: { capabilities: CompanionCapabilities }) {
                   <BreadcrumbSeparator />
                   <BreadcrumbItem className="min-w-0">
                     {last ? (
-                      <BreadcrumbPage className="truncate">
+                      <BreadcrumbPage className="truncate" title={segment}>
                         {segment}
                       </BreadcrumbPage>
                     ) : (
                       <button
                         type="button"
                         className="truncate hover-supported:text-foreground"
+                        title={segment}
                         onClick={() => open(target)}
                       >
                         {segment}
@@ -204,16 +206,16 @@ function Files({ capabilities }: { capabilities: CompanionCapabilities }) {
       )}
 
       {listing.isPending ? (
-        <div className="flex justify-center py-16">
-          <Loader2 className="size-6 animate-spin text-muted-foreground" />
-        </div>
+        <CompanionListSkeleton thumbnail="icon" />
       ) : listing.error ? (
         <p className="py-16 text-center text-sm text-destructive">
           {companionErrorMessage(listing.error, t)}
         </p>
       ) : listing.data.entries.length === 0 ? (
         <p className="py-16 text-center text-sm text-muted-foreground">
-          {t("companion.files.empty")}
+          {query
+            ? t("companion.files.noMatches", { query })
+            : t("companion.files.empty")}
         </p>
       ) : (
         <ul
@@ -296,7 +298,9 @@ function EntryRow({
         )}
       />
       <div className="min-w-0 flex-1 text-left">
-        <p className="truncate text-sm">{entry.name}</p>
+        <p className="truncate text-sm" title={entry.name}>
+          {entry.name}
+        </p>
         <p className="truncate text-[11px] text-muted-foreground">
           {details.join(" · ")}
         </p>
@@ -406,7 +410,9 @@ function TagEditor({ path, onClose }: { path: string; onClose: () => void }) {
       <Dialog open onOpenChange={(value) => !value && onClose()}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="truncate">{name}</DialogTitle>
+            <DialogTitle className="truncate" title={name}>
+              {name}
+            </DialogTitle>
           </DialogHeader>
           <div className="flex justify-center py-8">
             <Loader2 className="size-6 animate-spin text-muted-foreground" />
