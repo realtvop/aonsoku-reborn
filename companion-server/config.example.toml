@@ -1,9 +1,13 @@
-# Copy to ${DATA_DIR}/config.toml. Environment variables (PORT, MUSIC_DIR,
-# COMPANION_TOKEN, NAVIDROME_*, ALLOWED_IDENTITY_ORIGINS, ALLOW_SHELL_STEPS,
-# LIBRARY_READ_ONLY, ALLOW_PLUGIN_INSTALL, YTDLP_BIN, YTDLP_ARGS, PYTHON_BIN, FFMPEG_BIN) win over it.
+# Copy to ${DATA_DIR}/config.toml. Settings saved from the app go to
+# ${DATA_DIR}/settings.json, which wins over this file; environment variables
+# (PORT, HOST, MUSIC_DIR, COMPANION_TOKEN, NAVIDROME_*, ALLOWED_IDENTITY_ORIGINS,
+# CORS_ORIGINS, TRUST_PROXY, ALLOW_SHELL_STEPS, LIBRARY_READ_ONLY,
+# ALLOW_PLUGIN_INSTALL, GITHUB_TOKEN, YTDLP_BIN, YTDLP_ARGS, PYTHON_BIN,
+# FFMPEG_BIN) win over both.
 
 [server]
 port = 4545
+# trust_proxy = true   # behind a reverse proxy: client address from X-Forwarded-For (TRUST_PROXY)
 # cors_origins = ["https://music.example.com"]   # default: any origin (token auth, no cookies)
 
 [auth]
@@ -37,9 +41,16 @@ scan_debounce_ms = 10000
 [providers.plugins]
 call_timeout_ms = 20000
 download_timeout_ms = 1800000
-# Lets the app upload plugin archives (.tar.gz). A plugin runs code on this
-# server, so turn this off if the token is shared. ALLOW_PLUGIN_INSTALL wins.
+# Lets the app install plugins (upload, GitHub, update, rollback). A plugin
+# runs code on this server, so turn this off if the token is shared.
+# ALLOW_PLUGIN_INSTALL wins.
 allow_install = true
+# For GitHub's API: a higher rate limit and private plugin repositories.
+# GITHUB_TOKEN wins; the app can never read or change it.
+# github_token = "github_pat_…"
+# Updates that install on their own after the six-hourly check: "off",
+# "patch" or "minor". Pinned plugins never do. The app can change this.
+auto_update = "off"
 
 # A warm service shared by workflow runs (sibling container or subprocess).
 # [[services]]
