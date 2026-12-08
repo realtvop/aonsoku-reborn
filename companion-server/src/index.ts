@@ -14,9 +14,8 @@ type Running = {
 
 async function build(): Promise<Running> {
   const config = loadConfig();
+  // Broken workflow files are logged by the engine when it loads them.
   const ctx = await createContext(config, { reload });
-  for (const error of ctx.runs.workflowErrors)
-    log.warn(`workflow ${error.file}: ${error.error}`);
   log.info(
     `music: ${config.musicDir ?? "(not configured: library and import disabled)"}`,
   );

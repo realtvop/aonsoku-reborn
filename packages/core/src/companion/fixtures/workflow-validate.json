@@ -1,0 +1,31 @@
+{
+  "ok": true,
+  "error": null,
+  "warnings": [
+    "Step tidy: builtin/metadata-normalize does not read albm",
+    "Replaces the built-in preset yt-dlp-playlist"
+  ],
+  "id": "yt-dlp-playlist",
+  "name": "Mine",
+  "document": {
+    "id": "yt-dlp-playlist",
+    "name": "Mine",
+    "steps": [
+      {
+        "id": "fetch",
+        "uses": "provider/fake",
+        "with": {
+          "title": "x"
+        }
+      },
+      {
+        "id": "tidy",
+        "uses": "builtin/metadata-normalize",
+        "with": {
+          "albm": "x"
+        }
+      }
+    ]
+  },
+  "yaml": "id: yt-dlp-playlist\nname: Mine\nsteps:\n  - id: fetch\n    uses: provider/fake\n    with:\n      title: x\n  - id: tidy\n    uses: builtin/metadata-normalize\n    with:\n      albm: x\n"
+}

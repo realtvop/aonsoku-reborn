@@ -13,7 +13,7 @@ import type { ArtifactManager } from "./artifacts";
 import { artifactsDir, runDir } from "./artifacts";
 import { runBuiltin } from "./builtins";
 import { evaluateCondition, interpolateDeep } from "./expr";
-import type { BuiltinAction } from "./schema";
+import type { BuiltinAction, WorkflowFile } from "./schema";
 import { loadWorkflows, resolveInputs } from "./schema";
 import type { ArtifactRow, RunStore } from "./store";
 import type {
@@ -26,6 +26,7 @@ import type {
 import { ACTIVE_RUN_STATUSES } from "./types";
 
 const log = logger("runs");
+const workflowLog = logger("workflows");
 
 interface ActiveRun {
   id: string;
@@ -41,6 +42,14 @@ interface ActiveRun {
 export class RunManager {
   #workflows = new Map<string, WorkflowDefinition>();
   workflowErrors: { file: string; error: string }[] = [];
+  #files: WorkflowFile[] = [];
+  /** Serializes reading and changing the workflow files. */
+  #workflowLock: Promise<unknown> = Promise.resolve();
+  /**
+   * The definition each queued run was created with, so a workflow edited
+   * or removed meanwhile does not change what the run will do.
+   */
+  readonly #queued = new Map<string, WorkflowDefinition>();
   readonly #active = new Map<string, ActiveRun>();
   #sweeper: ReturnType<typeof setInterval> | null = null;
   #scheduling = false;
@@ -55,13 +64,65 @@ export class RunManager {
     private readonly tags: TagService,
   ) {}
 
-  async load() {
-    const { workflows, errors } = await loadWorkflows(
+  /** Reads the workflow files again; new runs use what it finds. */
+  load(): Promise<WorkflowFile[]> {
+    return this.exclusiveWorkflows(() => this.loadNow());
+  }
+
+  /**
+   * Runs `task` while no other workflow file change or reload does. Inside
+   * it, reload with `loadNow`, not `load`.
+   */
+  exclusiveWorkflows<T>(task: () => Promise<T>): Promise<T> {
+    const next = this.#workflowLock.then(task);
+    this.#workflowLock = next.catch(() => {});
+    return next;
+  }
+
+  async loadNow(): Promise<WorkflowFile[]> {
+    const { workflows, errors, files } = await loadWorkflows(
       this.config.presetsDir,
       this.config.workflowsDir,
     );
+    // Loads repeat (every change, every admin list): report each new error once.
+    const known = new Set(this.workflowErrors.map((entry) => entry.error));
+    for (const entry of errors) {
+      if (!known.has(entry.error)) {
+        workflowLog.warn(`skipping workflow ${entry.error}`);
+      }
+    }
     this.#workflows = workflows;
     this.workflowErrors = errors;
+    this.#files = files;
+    return files;
+  }
+
+  /** The files of the last load, presets first. */
+  get workflowFiles(): readonly WorkflowFile[] {
+    return this.#files;
+  }
+
+  /** Whether this file's definition is the one in effect for its id. */
+  isInEffect(file: WorkflowFile): boolean {
+    return (
+      file.definition !== null &&
+      this.#workflows.get(file.definition.id) === file.definition
+    );
+  }
+
+  /** Queued or active runs of these workflows. */
+  runsOf(workflowIds: Iterable<string>) {
+    const ids = new Set(workflowIds);
+    if (ids.size === 0) return [];
+    return this.store
+      .listRuns({ status: ACTIVE_RUN_STATUSES.join(","), limit: 10_000 })
+      .filter((row) => ids.has(row.workflow_id))
+      .map((row) => ({
+        id: row.id,
+        workflowId: row.workflow_id,
+        workflowName: row.workflow_name,
+        status: row.status,
+      }));
   }
 
   /** Runs interrupted by a restart cannot resume their processes. */
@@ -196,6 +257,7 @@ export class RunManager {
       inputs,
       steps: workflow.steps.map((step) => ({ id: step.id, name: step.name })),
     });
+    this.#queued.set(id, workflow);
     log.info(`queued ${id} (${workflow.id})`);
     this.#schedule();
     return this.get(id);
@@ -249,6 +311,7 @@ export class RunManager {
   }
 
   #finishCancelled(runId: string) {
+    this.#queued.delete(runId);
     for (const step of this.store.steps(runId)) {
       if (step.status === "pending" || step.status === "running") {
         this.store.setStep(runId, step.id, {
@@ -271,19 +334,31 @@ export class RunManager {
         `Only failed or cancelled runs can be retried (run is ${row.status})`,
       );
     }
-    this.workflow(row.workflow_id);
+    // A retry runs the workflow as it is now: resumed from the first step
+    // that did not succeed while its steps are the same, otherwise anew.
+    const workflow = this.workflow(row.workflow_id);
     const workspaceKept = await exists(runDir(this.config, runId));
     const steps = this.store.steps(runId);
+    const sameSteps =
+      steps.length === workflow.steps.length &&
+      steps.every((step, index) => step.id === workflow.steps[index].id);
     const firstBad = steps.findIndex(
       (step) => step.status !== "succeeded" && step.status !== "skipped",
     );
-    const from = workspaceKept && firstBad >= 0 ? firstBad : 0;
+    const from = workspaceKept && sameSteps && firstBad >= 0 ? firstBad : 0;
     if (from === 0) {
       await this.artifacts.removeRunFiles(runId);
       this.store.db.query("DELETE FROM artifacts WHERE run_id = ?").run(runId);
     }
+    if (!sameSteps) {
+      this.store.replaceSteps(
+        runId,
+        workflow.name,
+        workflow.steps.map((step) => ({ id: step.id, name: step.name })),
+      );
+    }
     steps.forEach((step, index) => {
-      if (index >= from) {
+      if (sameSteps && index >= from) {
         this.store.setStep(runId, step.id, {
           status: "pending",
           startedAt: null,
@@ -299,6 +374,7 @@ export class RunManager {
       expiresAt: null,
       error: null,
     });
+    this.#queued.set(runId, workflow);
     this.#schedule();
     return this.get(runId);
   }
@@ -313,6 +389,7 @@ export class RunManager {
       for (let i = 0; i < 50 && this.#active.has(runId); i++)
         await Bun.sleep(100);
     }
+    this.#queued.delete(runId);
     await this.artifacts.removeRunFiles(runId);
     this.store.deleteRun(runId);
   }
@@ -334,7 +411,8 @@ export class RunManager {
       for (const row of queued) {
         if (this.#active.size >= this.config.workflows.maxParallelRuns) break;
         if (this.#active.has(row.id)) continue;
-        const workflow = this.#workflows.get(row.workflow_id);
+        const workflow =
+          this.#queued.get(row.id) ?? this.#workflows.get(row.workflow_id);
         if (!workflow) {
           this.store.setRunStatus(row.id, "failed", {
             finishedAt: nowIso(),
@@ -350,6 +428,7 @@ export class RunManager {
           ).length;
           if (running >= workflow.concurrency.maxParallel) continue;
         }
+        this.#queued.delete(row.id);
         const active: ActiveRun = {
           id: row.id,
           workflow,
