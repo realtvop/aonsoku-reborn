@@ -1,0 +1,69 @@
+name: companion server
+
+on:
+  push:
+    paths:
+      - "companion-server/**"
+      - "biome.json"
+      - ".github/workflows/companion-server.yml"
+  pull_request:
+    paths:
+      - "companion-server/**"
+      - "biome.json"
+      - ".github/workflows/companion-server.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: companion-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.13
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Tests
+        run: bun test
+      - name: Type check
+        run: bunx tsc --noEmit
+      - name: Biome
+        working-directory: .
+        run: bunx @biomejs/biome@2.0.6 check companion-server
+
+  docker:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target: [lite, full]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build ${{ matrix.target }} (not pushed)
+        uses: docker/build-push-action@v6
+        with:
+          context: companion-server
+          target: ${{ matrix.target }}
+          push: false
+          load: true
+          tags: aonsoku-companion:${{ matrix.target }}
+          cache-from: type=gha,scope=companion-${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=companion-${{ matrix.target }}
+      - name: Health check
+        run: |
+          docker run -d --name companion -e COMPANION_TOKEN=ci-token \
+            aonsoku-companion:${{ matrix.target }}
+          for i in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' companion)
+            [ "$status" = "healthy" ] && break
+            sleep 2
+          done
+          docker logs companion
+          [ "$(docker inspect -f '{{.State.Health.Status}}' companion)" = "healthy" ]
+          docker exec companion bun -e "fetch('http://127.0.0.1:4545/v1/capabilities',{headers:{Authorization:'Bearer ci-token'}}).then(r=>r.json()).then(b=>{console.log(JSON.stringify(b.providers));process.exit(b.providers.some(p=>p.id==='yt-dlp')?0:1)})"
