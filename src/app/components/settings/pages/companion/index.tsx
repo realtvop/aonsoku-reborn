@@ -3,6 +3,8 @@ import { Loader2, Unplug } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
+import { CompanionPlugins } from "@/app/components/settings/pages/companion/plugins";
+import { CompanionServerSettings } from "@/app/components/settings/pages/companion/server-settings";
 import {
   Content,
   ContentItem,
@@ -60,6 +62,9 @@ export function CompanionSettings() {
   const [draftUrl, setDraftUrl] = useState(url);
   const [draftToken, setDraftToken] = useState(token);
   const capabilities = useCompanionCapabilities();
+  const authenticated = Boolean(
+    capabilities.data && capabilities.data.auth.authenticated !== false,
+  );
 
   useEffect(() => {
     setDraftUrl(url);
@@ -161,11 +166,28 @@ export function CompanionSettings() {
                 />
               </ContentItemForm>
             </ContentItem>
-            {capabilities.data?.auth.authenticated !== false &&
-              capabilities.data && (
-                <CompanionDetails capabilities={capabilities.data} />
-              )}
+            {authenticated && <CompanionServices />}
           </Content>
+          {authenticated && (
+            <>
+              <ContentSeparator />
+              <Header>
+                <HeaderTitle>{t("companion.admin.title")}</HeaderTitle>
+                <HeaderDescription>
+                  {t("companion.admin.description")}
+                </HeaderDescription>
+              </Header>
+              <CompanionServerSettings />
+              <ContentSeparator />
+              <Header>
+                <HeaderTitle>{t("companion.plugins.title")}</HeaderTitle>
+                <HeaderDescription>
+                  {t("companion.plugins.description")}
+                </HeaderDescription>
+              </Header>
+              <CompanionPlugins />
+            </>
+          )}
         </>
       )}
     </Root>
@@ -213,102 +235,42 @@ function ConnectionStatus({
   );
 }
 
-function CompanionDetails({
-  capabilities,
-}: {
-  capabilities: CompanionCapabilities;
-}) {
+/** Managed services (shared warm daemons) with their warm-up button. */
+function CompanionServices() {
   const { t } = useTranslation();
   const services = useCompanionServices();
   const { warmupService } = useCompanionMutations();
-  const modules = capabilities.modules;
-  const moduleRows: { id: string; on: boolean; extra?: string }[] = [
-    { id: "discovery", on: modules.discovery.enabled },
-    { id: "workflow", on: modules.workflow.enabled },
-    {
-      id: "library",
-      on: modules.library.enabled,
-      extra: modules.library.readOnly
-        ? t("companion.status.readOnly")
-        : undefined,
-    },
-    { id: "coordination", on: modules.coordination.enabled },
-  ];
-
+  if ((services.data?.services.length ?? 0) === 0) return null;
   return (
-    <>
-      <ContentItem className="items-start">
-        <ContentItemTitle>{t("companion.settings.modules")}</ContentItemTitle>
-        <ContentItemForm className="max-w-none flex flex-wrap justify-end gap-1.5">
-          {moduleRows.map((row) => (
-            <Badge key={row.id} variant={row.on ? "secondary" : "outline"}>
-              {t(`companion.module.${row.id}`)} ·{" "}
-              {row.extra ??
-                t(
-                  row.on
-                    ? "companion.status.enabled"
-                    : "companion.status.disabled",
-                )}
+    <ContentItem className="items-start">
+      <ContentItemTitle>{t("companion.settings.services")}</ContentItemTitle>
+      <ContentItemForm className="max-w-none flex flex-col items-end gap-1.5">
+        {services.data?.services.map((service) => (
+          <div
+            key={service.id}
+            className="flex items-center gap-2 text-sm"
+            title={service.message ?? undefined}
+          >
+            <span>
+              {service.name} ({service.activeJobs}/{service.maxConcurrentJobs})
+            </span>
+            <Badge variant={statusVariant(service.status)}>
+              {t(`companion.status.${service.status}`)}
             </Badge>
-          ))}
-        </ContentItemForm>
-      </ContentItem>
-      {capabilities.providers.length > 0 && (
-        <ContentItem className="items-start">
-          <ContentItemTitle>
-            {t("companion.settings.providers")}
-          </ContentItemTitle>
-          <ContentItemForm className="max-w-none flex flex-col items-end gap-1.5">
-            {capabilities.providers.map((provider) => (
-              <div
-                key={provider.id}
-                className="flex items-center gap-2 text-sm"
-                title={provider.message ?? undefined}
+            {service.status !== "ready" && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7"
+                disabled={warmupService.isPending}
+                onClick={() => warmupService.mutate(service.id)}
               >
-                <span>{provider.name}</span>
-                <Badge variant={statusVariant(provider.status)}>
-                  {t(`companion.status.${provider.status}`)}
-                </Badge>
-              </div>
-            ))}
-          </ContentItemForm>
-        </ContentItem>
-      )}
-      {(services.data?.services.length ?? 0) > 0 && (
-        <ContentItem className="items-start">
-          <ContentItemTitle>
-            {t("companion.settings.services")}
-          </ContentItemTitle>
-          <ContentItemForm className="max-w-none flex flex-col items-end gap-1.5">
-            {services.data?.services.map((service) => (
-              <div
-                key={service.id}
-                className="flex items-center gap-2 text-sm"
-                title={service.message ?? undefined}
-              >
-                <span>
-                  {service.name} ({service.activeJobs}/
-                  {service.maxConcurrentJobs})
-                </span>
-                <Badge variant={statusVariant(service.status)}>
-                  {t(`companion.status.${service.status}`)}
-                </Badge>
-                {service.status !== "ready" && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7"
-                    disabled={warmupService.isPending}
-                    onClick={() => warmupService.mutate(service.id)}
-                  >
-                    {t("companion.settings.warmup")}
-                  </Button>
-                )}
-              </div>
-            ))}
-          </ContentItemForm>
-        </ContentItem>
-      )}
-    </>
+                {t("companion.settings.warmup")}
+              </Button>
+            )}
+          </div>
+        ))}
+      </ContentItemForm>
+    </ContentItem>
   );
 }
