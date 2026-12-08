@@ -8,112 +8,85 @@ to `PlaybackService.LocalBinder`; services never hold an `Activity`.
 
 `AppServices.getInstance(context)` is the application-scoped graph. It owns
 the shared `AuthenticationService`, `PreferencesService`, `LibraryService`,
-and `AudioCacheService` instances, and registers the currently running
-`AudioService` and `CoordinationService` ports. Registration is replace-safe:
-service recreation replaces the old port, and unregistering an old instance
-cannot clear a newer one.
+and `AudioCacheService` instances, the core runtime bridge, and registers the
+currently running `AudioService` port. Registration is replace-safe: service
+recreation replaces the old port, and unregistering an old instance cannot
+clear a newer one.
 
-`PlaybackService` owns ExoPlayer, MediaSession, foreground playback, audio
-focus, persistence, scrobble buffering, queue state, and system media
-resources. Its binder exposes both `getService()` for the existing
-adapter and `getAudioService()` for native clients. `playbackState` and
-`queueState` are independent `StateFlow`s; `events` is a shared event stream.
-The service serializes player mutations on the Android main dispatcher.
+`PlaybackService` owns the Media3 session, the foreground notification, the
+ExoPlayer that plays internet radio, audio-route and system-volume resources.
+It does not play songs: the core plays them through its own audio-player host
+adapter and projects what is playing (or what a controlled device plays) into
+this service's session and notification (`showCoreMedia`). There is no queue,
+scrobbling or playback persistence here. Its binder exposes `getService()` and
+`getAudioService()`. `playbackState` is a `StateFlow`; `events` is a shared
+event stream. The service serializes player mutations on the Android main
+dispatcher.
 
-`LibraryService.getInstance(context)` owns Room, the image/cover cache, typed
-queries, lyrics, and data-change notifications. Metadata sync runs in the core
-(`LibrarySyncCoordinator`); Room's library tables remain only for the one-time
-import into the core database. Its methods are suspend functions where
-database or network work is involved.
+`LibraryService.getInstance(context)` owns Room, the image/cover cache, lyrics
+rows, and the cache index. Metadata sync and every library query run in the
+core; Room's library tables remain only for the one-time import into the core
+database and for erasure, and their DAOs offer nothing but `deleteAll`.
 
-`AudioCacheService.getInstance(context)` owns the audio kept for offline
-playback. It outlives `PlaybackService`, so a download does not depend on
-anything playing.
+`AudioCacheService.getInstance(context)` holds the audio the earlier Android
+versions kept for offline playback. Nothing downloads into it any more: the
+core's Offline domain does. It stays so those files remain playable, listed,
+removable and erased with the account.
 
 - **Files** live in `filesDir/AudioCache/<cacheId>.<ext>` (`cacheId` is the
   URL-safe base64 of the song id, see `AudioCacheUtils`), next to a small
-  metadata file with the content type. A file only appears there once its
-  transfer is complete.
-- **Index**: one `cacheMeta` row of type `audio` per file, with the source
-  that decides when the file may go: `explicit` (the user asked; only the
-  user removes it), `smart` (a smart-download rule matched; removed by
-  `syncSmartDownloads` once no rule does), or `lru` (kept while listening;
-  the least recently played go when the pool exceeds `setLruQuota`). Rows of
-  type `album` and `playlist` note which collections were downloaded as a
-  whole. `initialize()` reconciles rows and files: a row without a file is
-  dropped, and a file without a row is adopted as `explicit`.
-- **Queue**: `request(songId, source, triggers)` (or the fire-and-forget
-  `download`) queues a transfer unless the song is cached or already on its
-  way; a higher-ranked request takes the file or the pending transfer over
-  (`explicit` > `smart` > `lru`). Four transfers run at a time; a free place
-  goes to `lru` (what plays now) first, then `explicit`, then `smart`.
-- **Failures**: `AudioUnavailableException` from `NativeDownloadManager.fetch`
-  (HTTP 4xx other than 408/429, or a non-audio body such as a Subsonic error
-  document) is final. Anything else is passing: an `explicit` transfer stays
-  owed (`pending-downloads.json`) and runs again on `resume()` or at the next
-  start, the others are dropped and asked for again when they matter. The
-  transfer is an OkHttp call that is cancelled with its coroutine, which also
-  ends a read waiting on the network.
-- **Observation**: `cached` and `downloads` are `StateFlow`s keyed by song
-  id; `events` reports `Downloaded`, `Failed`, and `Removed`.
+  metadata file with the content type.
+- **Index**: one `cacheMeta` row of type `audio` per file, with the source it
+  was kept for: `explicit` (the user asked; only the user removes it),
+  `smart` or `lru` (the least recently played go when the pool exceeds
+  `setLruQuota`). Rows of type `album` and `playlist` note which collections
+  were downloaded as a whole. `initializeLegacy()` reconciles rows and files: a
+  row without a file is dropped, and a file without a row is adopted as
+  `explicit`. It also returns the song ids of `pending-downloads.json`, which
+  `OfflineManager` queues in the core before `finishLegacyPending()` deletes
+  the file.
+- **Playback and cleanup**: `HostAudioPlayerAdapter` plays a file through
+  `legacyPlaybackFile` and removes one it cannot play; `remove`, `clear(source)`
+  and `clearAll` delete files and rows.
+- **Observation**: `cached` is a `StateFlow` keyed by song id.
 
-`PlaybackService` requests an `lru` copy of every song it streams and calls
-`touch` when it plays a cached file. Deciding what to download (the user's
-requests, smart-download rules, quotas from settings) is the app's
-`data/offline/OfflineManager`, not a `:core` concern.
+Deciding what to download (the user's requests, smart-download rules, quotas
+from settings) is the app's `data/offline/OfflineManager` talking to the core's
+Offline RPCs, not a `:core` concern.
 
-`AuthenticationService.getInstance(context)` owns encrypted credentials,
-login/fallback probing, server discovery, and typed Subsonic requests.
+`AuthenticationService.getInstance(context)` holds the encrypted credentials
+the host needs to sign stream, cover-art and avatar URLs. Sign-in, probing and
+every Subsonic request belong to the core's Session and Subsonic domains.
 `PreferencesService.getInstance(context)` owns the DataStore wrapper and
-preference change flow. Both services use `applicationContext` and remain
-alive when a Capacitor plugin is destroyed.
+preference change flow. Both services use `applicationContext` and stay alive
+when an activity is destroyed.
 
 ## Native UI examples
 
 ```kotlin
 val services = AppServices.getInstance(applicationContext)
-val library = services.library
-val page = library.getSongs(
-    LibraryPagination(limit = 50, offset = 0),
-    SongFilter(search = query),
-)
-
 val authentication = services.authentication
 val credentials = authentication.getCredentials()
 
 val audio = services.audioService()
-audio?.events?.collect { event -> /* update native UI */ }
-audio?.execute(AudioCommand.Play)
+audio?.events?.collect { event -> /* radio and notification events */ }
+audio?.execute(AudioCommand.Pause)
 ```
 
 For playback service binding, retain the `ServiceConnection` only for the
-screen lifecycle. The service itself is not released when the screen or
-Capacitor WebView goes away. Each caller must collect and cancel its own flow
-job; subscribing or cancelling one client does not replace other clients.
+screen lifecycle. The service itself is not released when the screen goes
+away. Each caller must collect and cancel its own flow job; subscribing or
+cancelling one client does not replace other clients.
 
-## Coordination runtime
+## Coordination
 
-`CoordinationRuntime.getInstance(context)` is the application-scoped owner of
-the coordination WebSocket. It registers itself as the `CoordinationService`
-port in `AppServices`, handles heartbeats, de-duplication, sequence tracking,
-remote commands, snapshot publication, remote projection, and both sides of a
-handoff directly against the `AudioService` port, and persists tokens/config
-through `CoordinationTokenStore` and the `aonsoku_coordination` preferences.
-
-Clients observe `socketState` (a `StateFlow`) and `events`
-(`CoordinationRuntimeEvent`: unconsumed envelopes, acks for tracked commands,
-and reconnect requests). Tickets are one-time and short-lived, so the runtime
-never reconnects by itself: it emits `ReconnectNeeded` and its owner fetches a
-fresh ticket and calls `connect()` again. `session_superseded` is forwarded
-after the runtime has paused local playback, so the owner can tell the user
-where playback went. A close the server starts is answered at once, so a
-dropped connection is noticed without waiting for a timeout.
-
-In the native app that owner is `data/coordination/CoordinationManager`: it
-registers the device through the core's Coordination RPCs, fetches the tickets,
-reconnects with a backoff capped at 30 seconds, keeps the device list and the
-projected snapshots, and runs remote control and the handoffs the user
-starts. Commands for a controlled device go out through
-`sendActiveControlCommand`; a handoff to this device starts with
-`requestHandoffCandidateFromCache` or `requestHandoffCandidate`, and the
-runtime prepares the queue it receives before it answers `target_ready`.
+The coordination socket, registration, heartbeats, de-duplication, remote
+control and handoff all run in the core (Coordination, Queue and Playback
+RPCs). The app owner is `data/coordination/CoordinationManager`: it registers
+the device, fetches the tickets, reconnects with a backoff capped at 30
+seconds, keeps the device list and the projected snapshots, and runs remote
+control and the handoffs the user starts. `LegacyCoordinationRegistration`
+only reads the registration the pre-core runtime saved (the
+`aonsoku_coordination` preferences plus Keystore-wrapped tokens) for a
+one-time import, and erases it when the import is done or the account is
+forgotten.

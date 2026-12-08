@@ -44,10 +44,15 @@ differs, what it adds, and what can only be checked on a device.
 - **Clearing a cache** asks first.
 - **Downloads** run in the app process without a foreground service. They stop
   with the process, and the user's own downloads resume at the next start.
-- **Library caching** cannot be switched off: every list reads the Room
+- **Library caching** cannot be switched off: every list reads the core's
   library.
-- **Audio files the Capacitor app left without an index row** are adopted as
-  explicit downloads, the one kind that is never removed automatically.
+- **Audio files the earlier native versions kept** (in the legacy audio cache,
+  including those the Capacitor app left without an index row, adopted as
+  explicit downloads) stay playable, listed and removable, but nothing new is
+  downloaded into them; new downloads are the core's, and the user's unfinished
+  legacy downloads are queued there on the first start.
+- **Scrobbles** the old engine had not submitted when the app was updated are
+  dropped; the core scrobbles from then on.
 - **Settings without meaning on a phone** are left out: automatic fullscreen,
   pointer cursors, and browser picture-in-picture.
 - **History sync** over the coordination server is not implemented. The web
@@ -98,6 +103,11 @@ cross-device use.
   another one that waits, its notification and lock screen show the same as
   for its own waiting.
 - Downloads and smart downloads against a real server, on Wi-Fi and on a
-  metered connection.
+  metered connection, and that files downloaded by an earlier version still
+  play offline, show in the cache manager and can be removed.
+- Updating over a build that has a saved queue: it comes back once through the
+  core, a saved cross-device registration is imported once, and radio, the
+  notification and the lock screen controls still work for songs, radio and a
+  controlled device.
 - Cross-device playback with a coordination server and a second client.
 - A release build, which is shrunk with R8.

@@ -10,7 +10,9 @@ Kotlin + Jetpack Compose app under android/. It does not use Capacitor, a WebVie
   bundle. The app itself is described below.
   - `android/core` (`:core`, namespace `github.realtvop.aonsoku.plugins`) holds
     the long-lived native services: authentication, preferences, library/Room,
-    playback, downloads, scrobbling, and the coordination socket runtime.
+    the Media3 playback service (radio and system media), the legacy audio
+    cache, and the core host adapters. Queue, scrobbling, downloads and the
+    coordination socket run in the shared core.
   - `android/app` (`:app`, namespace `github.realtvop.aonsoku`) is the Jetpack
     Compose / Material 3 Expressive UI.
   - `native/sdk-kotlin` (`:sdk-kotlin`) builds QuickJS-ng and packages the
@@ -27,19 +29,29 @@ Kotlin + Jetpack Compose app under android/. It does not use Capacitor, a WebVie
   Successful section updates preserve carousel age, and sign-out clears both
   snapshots.
 - Android `LibraryService`
-  (`github.realtvop.aonsoku.plugins.data.LibraryService`) remains the native
-  Room adapter for lyrics, image and download metadata, and legacy library
-  migration. Compose library queries and sync use the core client in
+  (`github.realtvop.aonsoku.plugins.data.LibraryService`) is the Room adapter
+  for lyrics rows, the cover/avatar image cache and its index, and the legacy
+  library tables. Those tables (`artist`, `album`, `song`, `playlist`,
+  `playlistDetail`, `genre`, `syncState`) are never read or written by the app
+  any more: the entities stay so that an existing `aonsoku_library.db` (schema
+  version 1) opens unchanged, `HostSqlAdapter.stageLegacyLibrary` can import
+  it into the core once, and sign-out can empty it. Their DAOs only have
+  `deleteAll`. Compose library queries and sync use the core client in
   `AppGraph`.
-- `PlaybackService` implements the typed Android `AudioService` contract in
-  `audio/AudioService.kt`. Its `StateFlow` playback/queue snapshots and
-  independent `SharedFlow` event stream are available from
-  `PlaybackService.LocalBinder.getAudioService()`; player, MediaSession,
-  foreground-service, audio-route, and system-volume resources remain owned by
-  `PlaybackService`. It also maps ExoPlayer errors to `AudioEvent.Error`,
-  publishes coordination snapshots on playback/queue changes, and forwards
-  system-media commands issued during remote projection to the coordination
-  port. The media session reports local buffering as Media3's
+- `PlaybackService` is the single Media3 service and foreground notification.
+  It implements the small typed `AudioService` contract in
+  `audio/AudioService.kt`: a `playbackState` `StateFlow`, an `events`
+  `SharedFlow`, and commands for radio (`PlayRadio`, `Play`, `Pause`,
+  `TogglePlayPause`, `Stop`, `ClearPlayback`), the system volume and the sleep
+  timer while radio plays. Radio is the only thing it plays itself, with its
+  own ExoPlayer. Songs, the queue, shuffle, ReplayGain, scrobbling, handoff,
+  remote projection and playback persistence belong to the core: the core's
+  audio-player and system-media host adapters (`HostAudioPlayerAdapter`,
+  `HostSystemMediaAdapter`) put what the core plays, or what a controlled device
+  plays, into the same session through `showCoreMedia` and `CoreSessionPlayer`.
+  Notification and session actions that the service cannot complete (like,
+  shuffle, next/previous for radio) become `AudioEvent.RemoteCommand`s for
+  `PlayerController`. The media session reports local buffering as Media3's
   `STATE_BUFFERING` with Pause, and the notification it builds itself follows
   the same intent (`Util.shouldShowPlayButton`): it keeps Pause while the
   player waits for audio, and its button pauses then. From Android 13 the
@@ -47,43 +59,34 @@ Kotlin + Jetpack Compose app under android/. It does not use Capacitor, a WebVie
   the session instead and shows its own loading spinner for
   `STATE_BUFFERING`, which is kept as the platform's own look. The playback
   snapshot carries that intent as `playWhenReady` beside ExoPlayer's
-  `isPlaying`,
-  which is false while the player waits, and is published again when only
-  the intent changes, as when the user pauses during a wait. The
-  coordination snapshot's `isPlaying` is that intent too
-  (`getFullStateOnMain`), and such a change republishes it.
-- Android queue resolution by song/album/playlist ID, queue edits, handoff
-  preparation/rollback, and sleep timers are `AudioService` commands executed
-  by `PlaybackService`. Queue commands resolve local songs from the admitted
-  unified library, preserve the existing context/user/shuffle/history order,
-  and return `AudioCommandResult` errors for missing local data or failed
-  handoffs. Playback persistence and scrobble buffering are also owned by
-  `PlaybackService`.
-- Android offline audio is owned by the application-scoped
-  `audio/AudioCacheService` (`AppServices.audioCache`), not by
-  `PlaybackService`: the files in the audio cache directories, their index
-  (rows of type `audio` in the Room `cacheMeta` table, carrying the source
-  `explicit`, `smart`, or `lru` and the smart-download triggers), and the one
-  download queue (four at a time; what plays now before the user's downloads
-  before smart downloads; a song is never fetched twice at once). It publishes
-  `cached` and `downloads` as `StateFlow`s plus `AudioCacheEvent`s. A request
-  for a song that is already kept fetches nothing and only changes the owner
-  when it outranks what the file was kept for. The user's downloads are
-  written to `pending-downloads.json` until they succeed and run again on
-  `resume()` after a passing failure; `AudioUnavailableException` (the server
-  refused, or sent a Subsonic error document instead of audio) drops them.
-  Files without an index row (the Capacitor app kept its index in the
-  WebView) are adopted as explicit downloads, the one kind that is never
-  removed automatically. `NativeDownloadManager` is only the transfer of one
-  song into the cache (an OkHttp call, cancelled together with its
-  coroutine). `PlaybackService` asks for an `lru` copy of what it
-  streams and touches the cached file it plays; it has no download state of
-  its own.
-- Android authentication and Subsonic HTTP access are owned by the
-  application-scoped `bridge/AuthenticationService`. It owns the encrypted
-  credential store, login/fallback probing, server discovery, and typed
-  requests. `LibraryService`, `PlaybackService`, download/source resolution,
-  and native scrobbling use the same authentication service.
+  `isPlaying`.
+- The old native song engine is gone (`NativeQueueEngine`, shuffle engine,
+  native scrobble buffer and submitter, persisted engine state, native source
+  resolver). The one thing left of it is the reader of the saved `queue_state`
+  (`PlaybackPersistState.fromJson`), which `PlayerController` hands to the
+  core's `importLegacyQueue` once on the first restore. `QueuePlanner` keeps
+  only pure arithmetic needed before an RPC: a shuffled start index that avoids
+  recent starts, the replacement-confirmation predicate and removal of one
+  context song; the core owns the queue, its shuffle order and history.
+- The legacy audio cache (`audio/AudioCacheService`, `AppServices.audioCache`)
+  no longer downloads anything. The Offline domain of the core downloads and
+  keeps audio; the service only keeps what the earlier Android versions
+  already stored: the files in the legacy cache directories, their `cacheMeta`
+  index rows of type `audio` (source `explicit`, `smart` or `lru`), notes of
+  downloaded albums and playlists, and `pending-downloads.json`. Those files
+  stay playable through `HostAudioPlayerAdapter.legacyPlaybackFile`, are listed
+  by `OfflineManager`, can be removed one by one or by pool, are trimmed to the
+  LRU quota, and go with the account (`clearAll`, guarded by the legacy owner
+  admission). On start `initializeLegacy` returns the downloads the user still
+  owed so `OfflineManager` can queue them in the core, then
+  `finishLegacyPending` forgets them. The core cannot import these files, so
+  the service stays as long as such files can exist.
+- Android keeps only the encrypted signing credentials in
+  `bridge/AuthenticationService`: the Session domain of the core signs in and
+  talks to the server, while the host needs the stored credentials to sign
+  stream, cover-art and avatar URLs, which never cross the core contract
+  (`SubsonicAuthBuilder`, `ImageCacheManager`, `HostHttpAdapter`). There is no
+  native Subsonic request code left.
 - Android preferences are owned by the application-scoped
   `preferences/PreferencesService`, which wraps `NativePreferencesStore` and
   preserves the `pref.` keys, queue-state key, play-history codec, and existing
@@ -92,14 +95,16 @@ Kotlin + Jetpack Compose app under android/. It does not use Capacitor, a WebVie
   library assets, and legacy audio cache. `PlaybackService` registers its
   `AudioService` for radio and foreground media surfaces. The app's
   `CoordinationManager` watches its account's core socket and dispatches
-  remote commands and handoffs through the playback RPCs. The old
-  `CoordinationRuntime` remains available to legacy consumers and provides
-  the saved registration for migration.
+  remote commands and handoffs through the playback RPCs. The pre-core
+  coordination runtime is gone: `LegacyCoordinationRegistration` only reads
+  the saved registration (`aonsoku_coordination` preferences and the
+  Keystore-wrapped tokens) once for the import in `AppGraph`, and erases it
+  when the import is done or the account is forgotten.
 - Service boundaries and binding/lifecycle rules are documented in
   `docs/android-native-services.md`.
-  Android sign-out awaits playback clearing, invalidates scrobble submissions,
-  drops pending scrobbles and listening history, and clears remembered song
-  metadata before credentials can change.
+  Android sign-out awaits playback clearing, deletes scrobbles the old engine
+  had not submitted (`LegacyPlaybackFiles`), drops listening history, and
+  clears remembered song metadata before credentials can change.
   Sign-out also removes selected lyrics bodies and their per-song choice,
   disabled and offset metadata, in addition to ordinary lyrics caches.
   Artwork requests carry a publication generation; clearing the image cache
@@ -176,8 +181,9 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   is empty. `FAVORITES_PLAYLIST_ID` is `__aonsoku_favorites__` across clients.
   Playback keeps the localized source name and leaves the source ID null, so
   remote playback uses `play_at_index` and Handoff carries the context queue.
-  `api/SubsonicApi` provides supplemental detail endpoints, scans and artwork
-  URLs for native consumers. `NetworkMonitor` uses the core's authenticated
+  Album info, artist info, top songs and the server version (about dialog)
+  come from the core's Subsonic RPCs; `data/api` only keeps `ApiException`
+  and the lenient `SubsonicJson` for stored media models. `NetworkMonitor` uses the core's authenticated
   ping, and `LibrarySyncCoordinator` applies metered policy and the throttled
   foreground incremental sync.
 - `data/image/`: artwork is loaded by Coil through `CoverArtFetcher`, which
@@ -194,7 +200,8 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
   `LyricsSettings.sourcePriority`: the music server (`getLyrics`), LRCLIB
   (off when `lrcLibEnabled` is false, single artist for
   LMS), and a custom lyrics server (JSON entries or plain text, optional
-  `Authorization` value). `CoreLyricsHostAdapter` keeps cacheable answers in
+  `Authorization` value); the core's Lyrics domain makes those requests, the
+  app has no LRCLIB or custom-server HTTP code. `CoreLyricsHostAdapter` keeps cacheable answers in
   `LyricsStore` under the cache directory. The core remembers misses for five
   minutes. The player renders the core's parsed result, including LRC offsets,
   translations, and romanization. Older text cache entries remain readable
@@ -371,19 +378,19 @@ App module layout (`android/app/src/main/java/github/realtvop/aonsoku/`):
 ## Tests
 
 Android tests (`android/app/src/test`, `android/core/src/test`) are plain JVM
-unit tests of stable logic only: queue planning and the native queue/shuffle
-engines, lyrics parsing, translations, replay gain, Subsonic auth, coordination
-dedup and the `NativeServiceBoundaryTest` rule. Screens, view models and
+unit tests of stable logic only: queue planning arithmetic, lyrics parsing,
+translations, Subsonic URL signing, cache file naming and the
+`NativeServiceBoundaryTest` rule. Screens, view models and
 service wiring change too often to be worth pinning; check them on a device.
 
-## AudioService additions
+## AudioService contract
 
-`AudioService` additions made for the native UI (all executed by
-`PlaybackService`): `PlayRadio` (internet radio as a queue-less live stream;
-`AudioPlaybackSnapshot.radioId` marks it), `ClearPlayback`, `PlayUserQueueAt`
-and `ReorderUserQueue`, `setLikeActive`, `getSleepTimerMode`, and
-`setReplayGain` (`ReplayGainCalculator` turns the song's stored ReplayGain
-tags into a player volume). Queue snapshots are now also published when the
-context queue, repeat mode, or shuffle flag changes, and an ExoPlayer failure
+`AudioService` is what the app needs from the Media3 service, all executed by
+`PlaybackService`: `PlayRadio` (internet radio as a queue-less live stream;
+`AudioPlaybackSnapshot.radioId` marks it), `Play`, `Pause`, `TogglePlayPause`,
+`Stop`, `ClearPlayback`, `SetVolume`, the sleep timer commands,
+`setLikeActive`, `getSleepTimerMode` and the system volume. Song commands in
+`AudioCommand` (`SetContextQueue`, `PlayAtIndex`, user-queue edits and so on)
+are the app's own vocabulary for `PlayerController`; `CorePlayback` turns them
+into Queue and Playback RPCs and the service rejects them. An ExoPlayer failure
 is reported as `AudioEvent.Error` with state `failed`.
-
