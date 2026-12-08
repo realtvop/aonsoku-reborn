@@ -21,7 +21,8 @@
     "radios": "Radios",
     "emptyPlaylist": "No playlists created yet",
     "collapse": "Collapse sidebar",
-    "expand": "Expand sidebar"
+    "expand": "Expand sidebar",
+    "companion": "Companion"
   },
   "menu": {
     "language": "Language",
@@ -633,7 +634,8 @@
       "server": "Server",
       "privacy": "Privacy & Security",
       "storage": "Offline Experience",
-      "cross-device": "Cross-Device"
+      "cross-device": "Cross-Device",
+      "companion": "Companion Server"
     },
     "crossDevice": {
       "title": "Cross-Device",
@@ -1249,5 +1251,181 @@
   },
   "common": {
     "noResults": "No results found"
+  },
+  "companion": {
+    "title": "Companion",
+    "tabs": {
+      "discover": "Discover",
+      "runs": "Runs",
+      "files": "Files"
+    },
+    "notConfigured": {
+      "title": "Companion server not connected",
+      "description": "Add a Companion Server in Settings to search other sources, download through workflows and manage your music folder.",
+      "action": "Open settings"
+    },
+    "unauthorized": "The Companion Server rejected this device's token.",
+    "unreachable": "Can't reach the Companion Server.",
+    "moduleDisabled": "This part of the Companion Server is turned off.",
+    "settings": {
+      "title": "Companion Server",
+      "description": "An optional server beside Navidrome for discovery, download workflows and file management. Aonsoku works the same without it.",
+      "url": "Server address",
+      "urlInfo": "For example http://192.168.1.10:4545",
+      "token": "Access token",
+      "tokenInfo": "COMPANION_TOKEN, or the token file in the server's data directory.",
+      "save": "Connect",
+      "disconnect": "Disconnect",
+      "test": "Test",
+      "status": "Status",
+      "connected": "Connected (v{{version}})",
+      "checking": "Checking…",
+      "failed": "Not connected",
+      "modules": "Modules",
+      "providers": "Providers",
+      "services": "Services",
+      "warmup": "Warm up",
+      "saved": "Companion Server saved",
+      "mixedContent": "This page is served over HTTPS, so the browser may block an http:// Companion Server."
+    },
+    "module": {
+      "discovery": "Discovery",
+      "workflow": "Workflows",
+      "library": "Library files",
+      "coordination": "Coordination"
+    },
+    "status": {
+      "healthy": "Healthy",
+      "degraded": "Degraded",
+      "unavailable": "Unavailable",
+      "enabled": "On",
+      "disabled": "Off",
+      "readOnly": "Read-only",
+      "stopped": "Stopped",
+      "warming": "Warming up",
+      "ready": "Ready",
+      "failed": "Failed"
+    },
+    "discover": {
+      "placeholder": "Search or paste a link",
+      "search": "Search",
+      "allProviders": "All providers",
+      "empty": "Search across the providers on your Companion Server.",
+      "noResults": "No results",
+      "inLibrary": "In library",
+      "preview": "Preview",
+      "download": "Download",
+      "providerError": "{{provider}}: {{message}}",
+      "type": {
+        "track": "Tracks",
+        "album": "Albums",
+        "playlist": "Playlists"
+      }
+    },
+    "runs": {
+      "new": "New run",
+      "empty": "No runs yet. Start one from Discover or with New run.",
+      "artifacts_one": "{{count}} track",
+      "artifacts_other": "{{count}} tracks",
+      "expires": "Deleted {{time}}",
+      "back": "Runs",
+      "steps": "Steps",
+      "logs": "Logs",
+      "noLogs": "No output yet",
+      "staged": "Staged tracks",
+      "noArtifacts": "No tracks yet",
+      "cancel": "Cancel run",
+      "retry": "Retry",
+      "delete": "Delete run",
+      "deleteTitle": "Delete this run?",
+      "deleteDescription": "Its staged files are deleted. Tracks already imported stay in your library.",
+      "import": "Import",
+      "importSelected_one": "Import {{count}} track",
+      "importSelected_other": "Import {{count}} tracks",
+      "onDuplicate": "If the file exists",
+      "duplicate": {
+        "skip": "Skip",
+        "rename": "Keep both",
+        "overwrite": "Replace"
+      },
+      "imported_one": "Imported {{count}} track",
+      "imported_other": "Imported {{count}} tracks",
+      "skipped_one": "{{count}} skipped",
+      "skipped_other": "{{count}} skipped",
+      "scanScheduled": "Navidrome will rescan shortly.",
+      "exists": "Already in library: {{path}}",
+      "committedTo": "Imported to {{path}}",
+      "editMetadata": "Edit tags",
+      "selectAll": "Select all",
+      "status": {
+        "queued": "Queued",
+        "waiting_service": "Waiting for service",
+        "running": "Running",
+        "awaiting_review": "Ready for review",
+        "importing": "Importing",
+        "completed": "Completed",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "expired": "Expired"
+      },
+      "stepStatus": {
+        "pending": "Pending",
+        "running": "Running",
+        "succeeded": "Done",
+        "failed": "Failed",
+        "skipped": "Skipped",
+        "cancelled": "Cancelled"
+      }
+    },
+    "trigger": {
+      "title": "Start a workflow",
+      "workflow": "Workflow",
+      "start": "Start",
+      "required": "Required",
+      "invalid": "Doesn't match the expected format",
+      "unavailable": "Unavailable: {{reason}}",
+      "started": "Workflow started",
+      "noWorkflows": "No workflows available"
+    },
+    "metadata": {
+      "title": "Title",
+      "artist": "Artist",
+      "album": "Album",
+      "albumArtist": "Album artist",
+      "trackNumber": "Track",
+      "discNumber": "Disc",
+      "year": "Year",
+      "genre": "Genre",
+      "lyrics": "Lyrics",
+      "lrc": "LRC file",
+      "save": "Save",
+      "saved": "Tags saved",
+      "tagsUnavailable": "Tag editing needs Python and mutagen on the Companion Server."
+    },
+    "files": {
+      "root": "Music",
+      "search": "Filter by name",
+      "empty": "This folder is empty",
+      "scan": "Scan library",
+      "scanStarted": "Navidrome scan started",
+      "rename": "Move or rename",
+      "newPath": "New path",
+      "move": "Move",
+      "moved": "Moved",
+      "delete": "Move to trash",
+      "deleteTitle": "Move to trash?",
+      "deleteDescription": "{{name}} moves to .trash in your music folder. Navidrome rescans afterwards.",
+      "deleted": "Moved to trash",
+      "readOnly": "The music folder is read-only."
+    },
+    "preview": {
+      "label": "Preview",
+      "close": "Stop preview",
+      "notice": "Previews don't enter your queue or history.",
+      "error": "Couldn't play this preview"
+    },
+    "error": {
+      "generic": "Something went wrong: {{message}}"
+    }
   }
 }

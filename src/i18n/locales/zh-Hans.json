@@ -703,7 +703,8 @@
       "privacy": "隐私和安全",
       "server": "服务器",
       "storage": "离线体验",
-      "cross-device": "跨设备"
+      "cross-device": "跨设备",
+      "companion": "Companion 服务器"
     },
     "crossDevice": {
       "title": "跨设备",
@@ -1086,7 +1087,8 @@
     "playlists": "播放列表",
     "radios": "电台",
     "search": "搜索…",
-    "songs": "歌曲"
+    "songs": "歌曲",
+    "companion": "Companion"
   },
   "songInfo": {
     "error": "不能获取歌曲信息，请稍候重试。",
@@ -1240,5 +1242,181 @@
   },
   "common": {
     "noResults": "未找到结果"
+  },
+  "companion": {
+    "title": "Companion",
+    "tabs": {
+      "discover": "发现",
+      "runs": "任务",
+      "files": "文件"
+    },
+    "notConfigured": {
+      "title": "尚未连接 Companion 服务器",
+      "description": "在设置中添加 Companion Server 后，即可搜索其他来源、通过工作流下载并管理音乐文件夹。",
+      "action": "打开设置"
+    },
+    "unauthorized": "Companion 服务器拒绝了此设备的令牌。",
+    "unreachable": "无法连接 Companion 服务器。",
+    "moduleDisabled": "Companion 服务器未启用此功能。",
+    "settings": {
+      "title": "Companion 服务器",
+      "description": "与 Navidrome 并行的可选服务，提供发现、下载工作流与文件管理。不配置时 Aonsoku 照常使用。",
+      "url": "服务器地址",
+      "urlInfo": "例如 http://192.168.1.10:4545",
+      "token": "访问令牌",
+      "tokenInfo": "COMPANION_TOKEN，或服务器数据目录中的 token 文件。",
+      "save": "连接",
+      "disconnect": "断开",
+      "test": "测试",
+      "status": "状态",
+      "connected": "已连接（v{{version}}）",
+      "checking": "正在检查…",
+      "failed": "未连接",
+      "modules": "模块",
+      "providers": "来源",
+      "services": "常驻服务",
+      "warmup": "预热",
+      "saved": "已保存 Companion 服务器",
+      "mixedContent": "当前页面通过 HTTPS 提供，浏览器可能会阻止 http:// 的 Companion 服务器。"
+    },
+    "module": {
+      "discovery": "发现",
+      "workflow": "工作流",
+      "library": "音乐文件",
+      "coordination": "跨设备协同"
+    },
+    "status": {
+      "healthy": "正常",
+      "degraded": "降级",
+      "unavailable": "不可用",
+      "enabled": "开启",
+      "disabled": "关闭",
+      "readOnly": "只读",
+      "stopped": "已停止",
+      "warming": "预热中",
+      "ready": "就绪",
+      "failed": "失败"
+    },
+    "discover": {
+      "placeholder": "搜索或粘贴链接",
+      "search": "搜索",
+      "allProviders": "全部来源",
+      "empty": "在 Companion 服务器上的各个来源中搜索。",
+      "noResults": "没有结果",
+      "inLibrary": "已在资料库",
+      "preview": "试听",
+      "download": "下载",
+      "providerError": "{{provider}}：{{message}}",
+      "type": {
+        "track": "单曲",
+        "album": "专辑",
+        "playlist": "歌单"
+      }
+    },
+    "runs": {
+      "new": "新建任务",
+      "empty": "还没有任务。可从“发现”或“新建任务”开始。",
+      "artifacts_one": "{{count}} 首",
+      "artifacts_other": "{{count}} 首",
+      "expires": "{{time}}删除",
+      "back": "任务",
+      "steps": "步骤",
+      "logs": "日志",
+      "noLogs": "暂无输出",
+      "staged": "待入库曲目",
+      "noArtifacts": "暂无曲目",
+      "cancel": "取消任务",
+      "retry": "重试",
+      "delete": "删除任务",
+      "deleteTitle": "删除此任务？",
+      "deleteDescription": "暂存文件会被删除，已入库的曲目保留在资料库中。",
+      "import": "入库",
+      "importSelected_one": "入库 {{count}} 首",
+      "importSelected_other": "入库 {{count}} 首",
+      "onDuplicate": "文件已存在时",
+      "duplicate": {
+        "skip": "跳过",
+        "rename": "保留两者",
+        "overwrite": "替换"
+      },
+      "imported_one": "已入库 {{count}} 首",
+      "imported_other": "已入库 {{count}} 首",
+      "skipped_one": "跳过 {{count}} 首",
+      "skipped_other": "跳过 {{count}} 首",
+      "scanScheduled": "Navidrome 稍后会重新扫描。",
+      "exists": "资料库中已存在：{{path}}",
+      "committedTo": "已入库到 {{path}}",
+      "editMetadata": "编辑标签",
+      "selectAll": "全选",
+      "status": {
+        "queued": "排队中",
+        "waiting_service": "等待服务",
+        "running": "运行中",
+        "awaiting_review": "待审阅",
+        "importing": "入库中",
+        "completed": "已完成",
+        "failed": "失败",
+        "cancelled": "已取消",
+        "expired": "已过期"
+      },
+      "stepStatus": {
+        "pending": "等待",
+        "running": "运行中",
+        "succeeded": "完成",
+        "failed": "失败",
+        "skipped": "跳过",
+        "cancelled": "已取消"
+      }
+    },
+    "trigger": {
+      "title": "运行工作流",
+      "workflow": "工作流",
+      "start": "开始",
+      "required": "必填",
+      "invalid": "格式不正确",
+      "unavailable": "不可用：{{reason}}",
+      "started": "工作流已开始",
+      "noWorkflows": "没有可用的工作流"
+    },
+    "metadata": {
+      "title": "标题",
+      "artist": "艺人",
+      "album": "专辑",
+      "albumArtist": "专辑艺人",
+      "trackNumber": "音轨",
+      "discNumber": "碟片",
+      "year": "年份",
+      "genre": "流派",
+      "lyrics": "歌词",
+      "lrc": "LRC 文件",
+      "save": "保存",
+      "saved": "标签已保存",
+      "tagsUnavailable": "标签编辑需要 Companion 服务器上安装 Python 与 mutagen。"
+    },
+    "files": {
+      "root": "音乐",
+      "search": "按名称筛选",
+      "empty": "此文件夹为空",
+      "scan": "扫描资料库",
+      "scanStarted": "已开始 Navidrome 扫描",
+      "rename": "移动或重命名",
+      "newPath": "新路径",
+      "move": "移动",
+      "moved": "已移动",
+      "delete": "移到回收站",
+      "deleteTitle": "移到回收站？",
+      "deleteDescription": "{{name}} 将移到音乐文件夹的 .trash 中，随后 Navidrome 会重新扫描。",
+      "deleted": "已移到回收站",
+      "readOnly": "音乐文件夹为只读。"
+    },
+    "preview": {
+      "label": "试听",
+      "close": "停止试听",
+      "notice": "试听不会进入播放队列或播放记录。",
+      "error": "无法播放此试听"
+    },
+    "error": {
+      "generic": "出错了：{{message}}"
+    }
   }
 }
