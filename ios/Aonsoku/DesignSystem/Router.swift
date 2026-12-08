@@ -282,6 +282,19 @@ final class Router {
         })
     }
 
+    #if os(iOS)
+    /// Takes `tab`'s stack back to its page `depth` pages above the root, for
+    /// a pop its Back button, menu or a key asked for: the observer moves the
+    /// stack at once, as for a tap on the tab, and SwiftUI pops it.
+    func popPath(of tab: AppTab, toDepth depth: Int) {
+        let previous = path(for: tab)
+        guard depth < previous.count else { return }
+        let path = Array(previous.prefix(max(depth, 0)))
+        paths[tab] = path
+        tabPathObserver?.tabPathDidChange(tab, to: path)
+    }
+    #endif
+
     var currentPath: [AppRoute] { path(for: selectedTab) }
 
     /// Opens `route` on the selected tab or section, closing what is presented

@@ -97,8 +97,8 @@ struct PadTabBarController: UIViewControllerRepresentable {
         /// What SwiftUI last gave while a switch was under way, applied once
         /// the switch is done.
         private var deferredConfiguration: PadTabBarController?
-        /// A pop the stack made itself, as with its Back button, which the
-        /// router learns of only once it is done: where the stack went back to.
+        /// A swipe back past the point where it finishes, which the router
+        /// learns of only once it is done: where the stack goes back to.
         private var stackPop: StackPop?
         private var sidebarTitleBand: ClosedRange<CGFloat>?
         private weak var observedNavigationBar: UINavigationBar?
@@ -130,9 +130,6 @@ struct PadTabBarController: UIViewControllerRepresentable {
             let tab: AppTab
             /// The pages left above the stack's root.
             let depth: Int
-            /// The stack's pages until UIKit applies the pop, which it can
-            /// leave until its current transaction commits.
-            var pendingCount: Int? = nil
         }
 
         private var t: Localizer { configuration.app.localizer }
@@ -642,8 +639,7 @@ struct PadTabBarController: UIViewControllerRepresentable {
             let path = router.path(for: pop.tab)
             guard pop.tab == selection, pop.depth < path.count, let nav = pop.navigation,
                   nav === navigationController(in: hosts[pop.tab]?.content),
-                  // Popped, or about to: UIKit lays SwiftUI out as it applies the pop.
-                  nav.viewControllers.count == pop.depth + 1 || nav.viewControllers.count == pop.pendingCount
+                  nav.viewControllers.count == pop.depth + 1
             else {
                 stackPop = nil
                 return configuration.currentPageTitle
@@ -771,47 +767,35 @@ struct PadTabBarController: UIViewControllerRepresentable {
         }
 
         /// The Back button, its menu or a key is about to pop the stack, which
-        /// SwiftUI reports to the router only once the pop is done. Switching
-        /// tabs now moves the stack while no transition runs, as
-        /// `tabPathDidChange` does for the router's own pops.
-        func navigationController(_ nav: UINavigationController, willPopTo index: Int) {
+        /// SwiftUI would report to the router only once the pop is done. The
+        /// router goes back instead, as with a tap on the stack's own tab or
+        /// `dismiss()`: `tabPathDidChange` moves the stack at once, and SwiftUI
+        /// pops it. Returns whether the router took the pop over.
+        func navigationController(_ nav: UINavigationController, willPopTo index: Int) -> Bool {
             guard let controller, !isSynchronizing, let tab = topBarTab(of: nav, in: controller),
                   nav.transitionCoordinator == nil,
                   // A pop the router asked for has already moved the stack.
                   nav.viewControllers.count == router.path(for: tab).count + 1,
                   !gestureMovesPage(in: nav)
-            else { return }
-            let path = router.path(for: tab)
-            let depth = min(max(index, 0), path.count)
-            stackPop = StackPop(navigation: nav, tab: tab, depth: depth, pendingCount: nav.viewControllers.count)
-            isSynchronizing = true
-            isForcingCurrentPageRestore = true
-            defer {
-                isForcingCurrentPageRestore = false
-                isSynchronizing = false
-            }
-            synchronizeSelection(in: controller, from: tab, currentPageTitle: pageTitle(atDepth: depth, in: path))
+            else { return false }
+            router.popPath(of: tab, toDepth: index)
+            return true
         }
 
         func navigationControllerDidStartPop(_ nav: UINavigationController) {
             guard let controller else { return }
             if let pop = stackPop, pop.navigation === nav {
-                if nav.viewControllers.count == pop.depth + 1 {
-                    stackPop?.pendingCount = nil
-                    if let coordinator = nav.transitionCoordinator {
-                        // A pop that is cancelled shows where the stack stays.
-                        coordinator.animate(alongsideTransition: nil) { [weak self, weak nav, weak controller] context in
-                            guard context.isCancelled, let self, let controller else { return }
-                            if stackPop?.navigation === nav { stackPop = nil }
-                            scheduleSynchronize(in: controller)
-                        }
-                    }
-                } else if nav.viewControllers.count == pop.pendingCount {
-                    confirmPendingPop(in: nav, controller: controller)
-                } else {
+                if nav.viewControllers.count != pop.depth + 1 {
                     // The stack went elsewhere after all.
                     stackPop = nil
                     scheduleSynchronize(in: controller)
+                } else if let coordinator = nav.transitionCoordinator {
+                    // A pop that is cancelled shows where the stack stays.
+                    coordinator.animate(alongsideTransition: nil) { [weak self, weak nav, weak controller] context in
+                        guard context.isCancelled, let self, let controller else { return }
+                        if stackPop?.navigation === nav { stackPop = nil }
+                        scheduleSynchronize(in: controller)
+                    }
                 }
             }
             // The Library toolbar moves along with the pop, following a swipe back.
@@ -827,30 +811,6 @@ struct PadTabBarController: UIViewControllerRepresentable {
             coordinator.notifyWhenInteractionChanges { [weak self, weak nav, weak controller] context in
                 guard !context.isCancelled, let self, let nav, let controller else { return }
                 swipeBackWillFinish(in: nav, at: depth, controller: controller)
-            }
-        }
-
-        /// UIKit can apply a pop only once its current transaction commits. The
-        /// title tab keeps the page the stack goes back to meanwhile, and shows
-        /// the stack's page again if it never pops.
-        private func confirmPendingPop(in nav: UINavigationController, controller: UITabBarController) {
-            Task { @MainActor [weak self, weak nav, weak controller] in
-                for _ in 0..<20 {
-                    try? await Task.sleep(for: .milliseconds(16))
-                    guard let self, let nav, let pop = self.stackPop, pop.navigation === nav,
-                          let pendingCount = pop.pendingCount
-                    else { return }
-                    if nav.viewControllers.count == pop.depth + 1 {
-                        self.stackPop?.pendingCount = nil
-                        return
-                    }
-                    if nav.viewControllers.count != pendingCount { break }
-                }
-                guard let self, let controller, let pop = self.stackPop, pop.navigation === nav,
-                      pop.pendingCount != nil
-                else { return }
-                self.stackPop = nil
-                self.scheduleSynchronize(in: controller)
             }
         }
 
@@ -1826,7 +1786,8 @@ extension UITabBarController {
 @MainActor
 private protocol NavigationPopObserving: AnyObject {
     /// The stack is about to go back to its page at `index`, 0 being the root.
-    func navigationController(_ navigationController: UINavigationController, willPopTo index: Int)
+    /// Returns true when the observer pops the stack itself instead.
+    func navigationController(_ navigationController: UINavigationController, willPopTo index: Int) -> Bool
     /// The stack started a pop, with a transition coordinator if it animates.
     func navigationControllerDidStartPop(_ navigationController: UINavigationController)
 }
@@ -1871,8 +1832,10 @@ extension UINavigationController {
     /// original. The Back button, keys and the swipe back pop this way.
     @objc fileprivate dynamic func aonsoku_popViewController(animated: Bool) -> UIViewController? {
         let observer = NavigationPops.observer
-        if viewControllers.count > 1 {
-            observer?.navigationController(self, willPopTo: viewControllers.count - 2)
+        if viewControllers.count > 1,
+           observer?.navigationController(self, willPopTo: viewControllers.count - 2) == true {
+            // The router pops the stack, through SwiftUI.
+            return nil
         }
         let popped = aonsoku_popViewController(animated: animated)
         observer?.navigationControllerDidStartPop(self)
@@ -1886,8 +1849,10 @@ extension UINavigationController {
     ) -> [UIViewController]? {
         let observer = NavigationPops.observer
         if let index = viewControllers.firstIndex(where: { $0 === viewController }),
-           index < viewControllers.count - 1 {
-            observer?.navigationController(self, willPopTo: index)
+           index < viewControllers.count - 1,
+           observer?.navigationController(self, willPopTo: index) == true {
+            // The router pops the stack, through SwiftUI.
+            return nil
         }
         let popped = aonsoku_popToViewController(viewController, animated: animated)
         observer?.navigationControllerDidStartPop(self)

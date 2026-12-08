@@ -109,17 +109,16 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   Search. A pushed page uses that slot for a temporary title tab with the
   existing stack. A link, `dismiss()`, `navigate(to:)` or a tap on the stack's
   own tab moves the stack between the two tabs before SwiftUI pushes or pops
-  (`Router.tabPathObserver`), so the bar changes along with the page. So do
-  the Back button, its menu and keys, which SwiftUI reports to the router
-  only once their pop is done: a `UINavigationController` pop hook
-  (`NavigationPops`) moves the stack just before it pops, unless a gesture
-  drives the pop. Only an active gesture in the page that goes, or a pan or
-  pinch elsewhere in the stack's view (its bar aside) or around it, counts:
-  the Back button's own touch, which its glass, SwiftUI's host and the window
-  follow too, never keeps the bar from going back as the page starts to move.
-  The bar keeps the page it goes back to while UIKit has yet to apply the pop,
-  which it can leave until its transaction commits, and an update SwiftUI
-  makes in the middle of the switch, as the pop lays it out, waits until the
+  (`Router.tabPathObserver`), so the bar changes along with the page. The
+  Back button, its menu and keys work the same way, although SwiftUI reports
+  their pops to the router only once done: a `UINavigationController` pop hook
+  (`NavigationPops`) turns such a pop into `Router.popPath(of:toDepth:)`, so
+  the router goes back first, the stack moves at once and SwiftUI pops it,
+  as for a tap on the tab. A pop a gesture drives goes ahead in UIKit. Only an
+  active gesture in the page that goes, or a pan or pinch elsewhere in the
+  stack's view (its bar aside) or around it, counts: the Back button's own
+  touch, which its glass, SwiftUI's host and the window follow too, never
+  does. An update SwiftUI makes in the middle of a switch waits until the
   switch is done instead of undoing it. A swipe back retitles the tab
   once the finger lets the page go and moves the stack to its root's tab once
   it is done, since moving it earlier would cancel the gesture.
