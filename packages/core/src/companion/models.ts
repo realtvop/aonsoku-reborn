@@ -392,6 +392,15 @@ export const CompanionFileMetadata = Schema.Struct({
 export type CompanionFileMetadata = typeof CompanionFileMetadata.Type;
 
 export const CompanionScanResult = Schema.Struct({ scanTriggered: Bool });
+
+/** The file's tags as read back after a tag edit. */
+export const CompanionFileUpdateResult = Schema.Struct({
+  path: Str,
+  tags: CompanionTrackMetadata,
+  lyrics: NullStr,
+  scanTriggered: Bool,
+});
+export type CompanionFileUpdateResult = typeof CompanionFileUpdateResult.Type;
 export const CompanionMoveResult = Schema.Struct({ to: Str });
 export const CompanionTrashResult = Schema.Struct({ trashedTo: Str });
 

@@ -1,0 +1,452 @@
+import { Effect, Schema } from "effect";
+import { Rpc, RpcGroup } from "effect/rpc";
+import {
+  type CompanionFileUpdate,
+  clientFailure,
+  companionApi,
+} from "./api.ts";
+import { CompanionService, companionError } from "./companion-service.ts";
+import {
+  CompanionActionResult,
+  CompanionArtifact,
+  CompanionCapabilities,
+  CompanionCommitResult,
+  CompanionDiscoveryType,
+  CompanionDuplicatePolicy,
+  CompanionFileMetadata,
+  CompanionFileUpdateResult,
+  CompanionLibraryListing,
+  CompanionMoveResult,
+  CompanionPluginUpdates,
+  CompanionPluginVersions,
+  type CompanionScalar,
+  CompanionScanResult,
+  CompanionServiceInfo,
+  CompanionTrashResult,
+  CompanionUpdateAll,
+} from "./models.ts";
+import {
+  CompanionConnectionInfo,
+  CompanionError,
+  CompanionNativeAdminSettings,
+  CompanionNativePlugin,
+  CompanionNativePluginInstall,
+  CompanionNativePluginList,
+  CompanionNativePluginRescan,
+  CompanionNativeRun,
+  CompanionNativeRunList,
+  CompanionNativeSearch,
+  CompanionNativeWorkflowList,
+  CompanionRunUpdate,
+  parseJsonObject,
+  toNativeAdminSettings,
+  toNativePlugin,
+  toNativeRun,
+  toNativeSearch,
+  toNativeWorkflow,
+} from "./native.ts";
+
+const error = CompanionError;
+const Str = Schema.String;
+const Bool = Schema.Boolean;
+const NullStr = Schema.NullOr(Schema.String);
+const runId = { runId: Str };
+const pluginId = { id: Str };
+
+/**
+ * `Companion.*`: the Companion Server for native hosts. The core makes the
+ * requests through the HTTP port and keeps the token in secure storage; it
+ * never returns the token. Media fields are server paths: the host turns
+ * them into URLs with the token itself (see `credentialKey`).
+ */
+export const CompanionRpcs = RpcGroup.make(
+  Rpc.make("Companion.connection", { success: CompanionConnectionInfo, error }),
+  Rpc.make("Companion.setConnection", {
+    /** A null token keeps the saved one; "" removes it. */
+    payload: { url: Str, token: NullStr },
+    success: CompanionConnectionInfo,
+    error,
+  }),
+  Rpc.make("Companion.clearConnection", { error }),
+
+  Rpc.make("Companion.capabilities", { success: CompanionCapabilities, error }),
+  Rpc.make("Companion.services", {
+    success: Schema.Array(CompanionServiceInfo),
+    error,
+  }),
+  Rpc.make("Companion.warmupService", {
+    payload: { serviceId: Str },
+    success: CompanionServiceInfo,
+    error,
+  }),
+
+  Rpc.make("Companion.search", {
+    payload: {
+      query: Str,
+      type: CompanionDiscoveryType,
+      providers: Schema.Array(Str),
+      limit: Schema.optional(Schema.Int),
+    },
+    success: CompanionNativeSearch,
+    error,
+  }),
+
+  Rpc.make("Companion.workflows", {
+    success: CompanionNativeWorkflowList,
+    error,
+  }),
+  Rpc.make("Companion.triggerRun", {
+    /** `inputsJson`: a JSON object of input values. */
+    payload: { workflowId: Str, inputsJson: Str },
+    success: CompanionNativeRun,
+    error,
+  }),
+  Rpc.make("Companion.runs", {
+    payload: {
+      limit: Schema.optional(Schema.Int),
+      cursor: Schema.optional(NullStr),
+    },
+    success: CompanionNativeRunList,
+    error,
+  }),
+  Rpc.make("Companion.run", {
+    payload: runId,
+    success: CompanionNativeRun,
+    error,
+  }),
+  Rpc.make("Companion.watchRun", {
+    payload: runId,
+    success: CompanionRunUpdate,
+    error,
+    stream: true,
+  }),
+  Rpc.make("Companion.cancelRun", {
+    payload: runId,
+    success: CompanionNativeRun,
+    error,
+  }),
+  Rpc.make("Companion.retryRun", {
+    payload: runId,
+    success: CompanionNativeRun,
+    error,
+  }),
+  Rpc.make("Companion.deleteRun", { payload: runId, error }),
+  Rpc.make("Companion.commitRun", {
+    payload: {
+      runId: Str,
+      /** Null imports every staged track. */
+      artifactIds: Schema.NullOr(Schema.Array(Str)),
+      onDuplicate: CompanionDuplicatePolicy,
+    },
+    success: CompanionCommitResult,
+    error,
+  }),
+  Rpc.make("Companion.updateArtifact", {
+    /** `metadataJson`: the changed tags; null clears one. */
+    payload: { runId: Str, artifactId: Str, metadataJson: Str },
+    success: CompanionArtifact,
+    error,
+  }),
+
+  Rpc.make("Companion.libraryFiles", {
+    payload: {
+      path: Str,
+      query: Schema.optional(NullStr),
+      limit: Schema.optional(Schema.Int),
+    },
+    success: CompanionLibraryListing,
+    error,
+  }),
+  Rpc.make("Companion.fileMetadata", {
+    payload: { path: Str },
+    success: CompanionFileMetadata,
+    error,
+  }),
+  Rpc.make("Companion.updateFile", {
+    /**
+     * `changesJson`: `{ tags, lyrics?, lrc? }`. A key left out is kept;
+     * null or "" clears it.
+     */
+    payload: { path: Str, changesJson: Str },
+    success: CompanionFileUpdateResult,
+    error,
+  }),
+  Rpc.make("Companion.moveFile", {
+    payload: { from: Str, to: Str },
+    success: CompanionMoveResult,
+    error,
+  }),
+  Rpc.make("Companion.trashFile", {
+    payload: { path: Str },
+    success: CompanionTrashResult,
+    error,
+  }),
+  Rpc.make("Companion.scanLibrary", { success: CompanionScanResult, error }),
+
+  Rpc.make("Companion.adminSettings", {
+    success: CompanionNativeAdminSettings,
+    error,
+  }),
+  Rpc.make("Companion.saveSettings", {
+    /** `valuesJson`: a JSON object of setting key → value. */
+    payload: { valuesJson: Str },
+    success: CompanionNativeAdminSettings,
+    error,
+  }),
+  Rpc.make("Companion.reload", { payload: { force: Bool }, error }),
+
+  Rpc.make("Companion.plugins", { success: CompanionNativePluginList, error }),
+  Rpc.make("Companion.installPluginFromGitHub", {
+    payload: {
+      repo: Str,
+      version: NullStr,
+      prerelease: Bool,
+      subdir: NullStr,
+      replace: Bool,
+      force: Bool,
+    },
+    success: CompanionNativePluginInstall,
+    error,
+  }),
+  Rpc.make("Companion.installPluginArchive", {
+    /** A `.tar.gz` the app copied into its temporary folder. */
+    payload: { filePath: Str, fileName: Str, replace: Bool, force: Bool },
+    success: CompanionNativePluginInstall,
+    error,
+  }),
+  Rpc.make("Companion.rescanPlugins", {
+    success: CompanionNativePluginRescan,
+    error,
+  }),
+  Rpc.make("Companion.pluginUpdates", {
+    payload: { refresh: Bool },
+    success: CompanionPluginUpdates,
+    error,
+  }),
+  Rpc.make("Companion.updateAllPlugins", {
+    payload: { force: Bool },
+    success: CompanionUpdateAll,
+    error,
+  }),
+  Rpc.make("Companion.pluginVersions", {
+    payload: { id: Str, refresh: Bool },
+    success: CompanionPluginVersions,
+    error,
+  }),
+  Rpc.make("Companion.updatePlugin", {
+    payload: { id: Str, version: NullStr, force: Bool },
+    success: CompanionNativePluginInstall,
+    error,
+  }),
+  Rpc.make("Companion.rollbackPlugin", {
+    payload: { id: Str, version: Str, force: Bool },
+    success: CompanionNativePluginInstall,
+    error,
+  }),
+  Rpc.make("Companion.setPlugin", {
+    payload: {
+      id: Str,
+      enabled: Schema.optional(Bool),
+      pinned: Schema.optional(Bool),
+    },
+    success: CompanionNativePlugin,
+    error,
+  }),
+  Rpc.make("Companion.savePluginSettings", {
+    /** `valuesJson`: a JSON object; file settings carry the file's text. */
+    payload: { id: Str, valuesJson: Str },
+    success: CompanionNativePlugin,
+    error,
+  }),
+  Rpc.make("Companion.restartPlugin", {
+    payload: pluginId,
+    success: CompanionNativePlugin,
+    error,
+  }),
+  Rpc.make("Companion.runPluginAction", {
+    payload: { id: Str, actionId: Str },
+    success: CompanionActionResult,
+    error,
+  }),
+  Rpc.make("Companion.removePlugin", { payload: pluginId, error }),
+);
+
+/** Parses a JSON object a native screen sent as text. */
+const object = (
+  text: string,
+  field: string,
+): Effect.Effect<Record<string, unknown>, CompanionError> => {
+  const value = parseJsonObject(text);
+  return value
+    ? Effect.succeed(value)
+    : Effect.fail(
+        companionError(
+          clientFailure("INVALID_INPUT", `${field} must be a JSON object`),
+        ),
+      );
+};
+
+const toNativeInstall = <P extends Parameters<typeof toNativePlugin>[0]>(
+  plugin: P & { warnings: readonly string[] },
+) => ({ ...toNativePlugin(plugin), warnings: plugin.warnings });
+
+export const CompanionRpcHandlers = CompanionRpcs.toLayer(
+  Effect.gen(function* () {
+    const companion = yield* CompanionService;
+    const call = companion.request;
+    return {
+      "Companion.connection": () => companion.connection,
+      "Companion.setConnection": ({ url, token }) =>
+        companion.setConnection(url, token),
+      "Companion.clearConnection": () => companion.clearConnection,
+
+      "Companion.capabilities": () => call(companionApi.capabilities()),
+      "Companion.services": () =>
+        Effect.map(call(companionApi.services()), ({ services }) => services),
+      "Companion.warmupService": ({ serviceId }) =>
+        call(companionApi.warmupService(serviceId)),
+
+      "Companion.search": (input) =>
+        Effect.map(call(companionApi.search(input)), toNativeSearch),
+
+      "Companion.workflows": () =>
+        Effect.map(call(companionApi.workflows()), (list) => ({
+          ...list,
+          workflows: list.workflows.map(toNativeWorkflow),
+        })),
+      "Companion.triggerRun": ({ workflowId, inputsJson }) =>
+        object(inputsJson, "inputsJson").pipe(
+          Effect.flatMap((inputs) =>
+            call(companionApi.triggerRun(workflowId, inputs)),
+          ),
+          Effect.map(toNativeRun),
+        ),
+      "Companion.runs": ({ limit, cursor }) =>
+        Effect.map(call(companionApi.runs({ limit, cursor })), (list) => ({
+          ...list,
+          runs: list.runs.map(toNativeRun),
+        })),
+      "Companion.run": ({ runId }) =>
+        Effect.map(call(companionApi.run(runId)), toNativeRun),
+      "Companion.watchRun": ({ runId }) => companion.watchRun(runId),
+      "Companion.cancelRun": ({ runId }) =>
+        Effect.map(call(companionApi.cancelRun(runId)), toNativeRun),
+      "Companion.retryRun": ({ runId }) =>
+        Effect.map(call(companionApi.retryRun(runId)), toNativeRun),
+      "Companion.deleteRun": ({ runId }) => call(companionApi.deleteRun(runId)),
+      "Companion.commitRun": ({ runId, artifactIds, onDuplicate }) =>
+        call(companionApi.commitRun(runId, { artifactIds, onDuplicate })),
+      "Companion.updateArtifact": ({ runId, artifactId, metadataJson }) =>
+        object(metadataJson, "metadataJson").pipe(
+          Effect.flatMap((metadata) =>
+            call(companionApi.updateArtifact(runId, artifactId, metadata)),
+          ),
+        ),
+
+      "Companion.libraryFiles": ({ path, query, limit }) =>
+        call(
+          companionApi.libraryFiles({ path, query: query ?? undefined, limit }),
+        ),
+      "Companion.fileMetadata": ({ path }) =>
+        call(companionApi.fileMetadata(path)),
+      "Companion.updateFile": ({ path, changesJson }) =>
+        object(changesJson, "changesJson").pipe(
+          Effect.flatMap((changes) =>
+            call(
+              companionApi.updateFile({
+                ...changes,
+                path,
+              } as CompanionFileUpdate),
+            ),
+          ),
+        ),
+      "Companion.moveFile": ({ from, to }) =>
+        call(companionApi.moveFile(from, to)),
+      "Companion.trashFile": ({ path }) => call(companionApi.trashFile(path)),
+      "Companion.scanLibrary": () => call(companionApi.scanLibrary()),
+
+      "Companion.adminSettings": () =>
+        Effect.map(call(companionApi.adminSettings()), toNativeAdminSettings),
+      "Companion.saveSettings": ({ valuesJson }) =>
+        object(valuesJson, "valuesJson").pipe(
+          Effect.flatMap((values) =>
+            call(
+              companionApi.saveSettings(
+                values as Record<string, CompanionScalar>,
+              ),
+            ),
+          ),
+          Effect.map(toNativeAdminSettings),
+        ),
+      "Companion.reload": ({ force }) =>
+        Effect.asVoid(call(companionApi.reload(force))),
+
+      "Companion.plugins": () =>
+        Effect.map(call(companionApi.plugins()), (list) => ({
+          ...list,
+          plugins: list.plugins.map(toNativePlugin),
+        })),
+      "Companion.installPluginFromGitHub": (input) =>
+        Effect.map(
+          call(companionApi.installFromGitHub(input)),
+          toNativeInstall,
+        ),
+      "Companion.installPluginArchive": ({
+        filePath,
+        fileName,
+        replace,
+        force,
+      }) =>
+        Effect.map(
+          companion.uploadFile(
+            companionApi.installArchive({ replace, force }),
+            {
+              path: filePath,
+              name: fileName,
+              mimeType: "application/gzip",
+            },
+          ),
+          toNativeInstall,
+        ),
+      "Companion.rescanPlugins": () =>
+        Effect.map(call(companionApi.rescanPlugins()), (result) => ({
+          ...result,
+          plugins: result.plugins.map(toNativePlugin),
+        })),
+      "Companion.pluginUpdates": ({ refresh }) =>
+        call(companionApi.pluginUpdates(refresh)),
+      "Companion.updateAllPlugins": ({ force }) =>
+        call(companionApi.updateAllPlugins(force)),
+      "Companion.pluginVersions": ({ id, refresh }) =>
+        call(companionApi.pluginVersions(id, refresh)),
+      "Companion.updatePlugin": ({ id, version, force }) =>
+        Effect.map(
+          call(companionApi.updatePlugin(id, { version, force })),
+          toNativeInstall,
+        ),
+      "Companion.rollbackPlugin": ({ id, version, force }) =>
+        Effect.map(
+          call(companionApi.rollbackPlugin(id, version, force)),
+          toNativeInstall,
+        ),
+      "Companion.setPlugin": ({ id, enabled, pinned }) =>
+        Effect.map(
+          call(companionApi.setPlugin(id, { enabled, pinned })),
+          toNativePlugin,
+        ),
+      "Companion.savePluginSettings": ({ id, valuesJson }) =>
+        object(valuesJson, "valuesJson").pipe(
+          Effect.flatMap((values) =>
+            call(companionApi.savePluginSettings(id, values)),
+          ),
+          Effect.map(toNativePlugin),
+        ),
+      "Companion.restartPlugin": ({ id }) =>
+        Effect.map(call(companionApi.restartPlugin(id)), toNativePlugin),
+      "Companion.runPluginAction": ({ id, actionId }) =>
+        call(companionApi.runPluginAction(id, actionId)),
+      "Companion.removePlugin": ({ id }) =>
+        Effect.asVoid(call(companionApi.removePlugin(id))),
+    };
+  }),
+);

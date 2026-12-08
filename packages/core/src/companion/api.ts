@@ -9,6 +9,7 @@ import {
   type CompanionDuplicatePolicy,
   CompanionErrorBody,
   CompanionFileMetadata,
+  CompanionFileUpdateResult,
   CompanionLibraryListing,
   CompanionMoveResult,
   CompanionPlugin,
@@ -264,7 +265,7 @@ export const companionApi = {
       "PATCH",
       "/v1/library/files/metadata",
       input,
-      CompanionScanResult,
+      CompanionFileUpdateResult,
       60_000,
     ),
   moveFile: (from: string, to: string) =>

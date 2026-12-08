@@ -17,6 +17,7 @@ import {
 } from "./http.ts";
 import { HostLifecycle, HostLifecycleRpcs } from "./lifecycle.ts";
 import { HostSystemMedia, HostSystemMediaRpcs } from "./system-media.ts";
+import { HostUpload, HostUploadRpcs } from "./upload.ts";
 
 export * from "./audio-player.ts";
 export * from "./filesystem.ts";
@@ -32,6 +33,7 @@ export {
 } from "./http.ts";
 export * from "./lifecycle.ts";
 export * from "./system-media.ts";
+export * from "./upload.ts";
 
 export const HostWebSocketRequest = Schema.Struct({
   url: Schema.String,
@@ -198,6 +200,7 @@ export const HostCoreRpcs = HostPhase2Rpcs.merge(
   HostAudioPlayerRpcs,
   HostSystemMediaRpcs,
   HostLifecycleRpcs,
+  HostUploadRpcs,
 );
 
 function hostError(error: unknown): HostError {
@@ -303,7 +306,9 @@ export const layerCoreHostBridge = Layer.effectContext(
           Effect.mapError(host["HostFileSystem.storagePaths"](), hostError),
         stat: (request) =>
           host["HostFileSystem.stat"](request).pipe(
-            Effect.flatMap((result) => validateHostValue(result, validFileStat)),
+            Effect.flatMap((result) =>
+              validateHostValue(result, validFileStat),
+            ),
             Effect.mapError(hostError),
           ),
         exists: (request) =>
@@ -311,7 +316,10 @@ export const layerCoreHostBridge = Layer.effectContext(
         delete: (request) =>
           Effect.mapError(host["HostFileSystem.delete"](request), hostError),
         atomicMove: (request) =>
-          Effect.mapError(host["HostFileSystem.atomicMove"](request), hostError),
+          Effect.mapError(
+            host["HostFileSystem.atomicMove"](request),
+            hostError,
+          ),
         freeBytes: (request) =>
           host["HostFileSystem.freeBytes"](request).pipe(
             Effect.flatMap((bytes) =>
@@ -326,9 +334,13 @@ export const layerCoreHostBridge = Layer.effectContext(
         load: (request) =>
           Effect.mapError(host["HostAudioPlayer.load"](request), hostError),
         preloadNext: (source) =>
-          Effect.mapError(host["HostAudioPlayer.preloadNext"](source), hostError),
+          Effect.mapError(
+            host["HostAudioPlayer.preloadNext"](source),
+            hostError,
+          ),
         play: () => Effect.mapError(host["HostAudioPlayer.play"](), hostError),
-        pause: () => Effect.mapError(host["HostAudioPlayer.pause"](), hostError),
+        pause: () =>
+          Effect.mapError(host["HostAudioPlayer.pause"](), hostError),
         seek: (request) =>
           Effect.mapError(host["HostAudioPlayer.seek"](request), hostError),
         stop: () => Effect.mapError(host["HostAudioPlayer.stop"](), hostError),
@@ -336,8 +348,11 @@ export const layerCoreHostBridge = Layer.effectContext(
           Effect.mapError(host["HostAudioPlayer.setGain"](request), hostError),
         events: () =>
           host["HostAudioPlayer.events"]().pipe(
-            Stream.filter((event) =>
-              event._tag !== "clockAnchor" || isNonNegativeInt64(event.anchor.anchorMonotonicMs)),
+            Stream.filter(
+              (event) =>
+                event._tag !== "clockAnchor" ||
+                isNonNegativeInt64(event.anchor.anchorMonotonicMs),
+            ),
             Stream.mapError(hostError),
           ),
       }),
@@ -347,12 +362,19 @@ export const layerCoreHostBridge = Layer.effectContext(
             host["HostSystemMedia.publishNowPlaying"](info),
             hostError,
           ),
-        clear: () => Effect.mapError(host["HostSystemMedia.clear"](), hostError),
+        clear: () =>
+          Effect.mapError(host["HostSystemMedia.clear"](), hostError),
         commands: () =>
           Stream.mapError(host["HostSystemMedia.commands"](), hostError),
       }),
       Context.add(HostLifecycle, {
-        events: () => Stream.mapError(host["HostLifecycle.events"](), hostError),
+        events: () =>
+          Stream.mapError(host["HostLifecycle.events"](), hostError),
+      }),
+      // An unmounted (opt-in) port answers with an unknown-tag defect.
+      Context.add(HostUpload, {
+        uploadFile: (request) =>
+          Effect.mapError(host["HostUpload.uploadFile"](request), hostError),
       }),
     );
   }),

@@ -63,7 +63,7 @@ generates the production bundle from the same entry point and packages it
 as an asset in every `:sdk-kotlin` variant. Gradle JVM tests generate and read
 `native/fixtures/core-contract-vectors.json`. Swift SDK tests use that same
 fixture via `build:vectors` or the iOS device test resources. The native
-vector tests cover both channels, including all nine core groups, the eight
+vector tests cover both channels, including all ten core groups, the nine
 platform host ports and lyrics storage.
 
 ## Native hosts (CoreRuntimeBridge)
@@ -147,7 +147,11 @@ transactions. The Phase 1 lyrics bridge shares the HTTP request and response
 schemas and retains its native `LyricsError` wire contract.
 
 The opt-in native bridges mount `HostFileSystem`, `HostAudioPlayer`,
-`HostSystemMedia`, and `HostLifecycle` on channel 1. Filesystem and download
+`HostSystemMedia`, `HostLifecycle` and `HostUpload` on channel 1.
+`HostUpload` is the contract's only optional host group (`optionalHost` in
+`contract.ts`): the codegen puts optional groups last in `register(...)` with
+a nil/null default, so a host that does not serve them keeps compiling, and
+the core turns the unknown-tag defect into a typed error. Filesystem and download
 destinations stay inside canonical core-owned roots. Both hosts validate
 canonical Int64 strings for file sizes, timestamps, free space, and playback
 clock anchors. Apple uses an AVPlayer executor, SystemMedia, and application,
@@ -375,3 +379,40 @@ explicit forget. Android acknowledges commands
 after the Android playback adapter executes them. Before sign-out, Android stops
 account observers and calls Playback.clear while the core account is still open.
 
+## Companion domain
+
+`packages/core/src/companion` serves the optional Companion Server to native
+hosts as `Companion.*` RPCs on channel 0 (`index.ts`, `rpcs.ts`).
+`companion-shared` (`api.ts`, `models.ts`, `helpers.ts`) is browser-safe and
+shared with the web client: request builders, schemas that mirror the
+server's answers, error mapping and pure run and plugin helpers.
+
+- **Connection.** One per device, not per account: `{ url, token }` JSON in
+  secure storage under `companion.connection.v1`. `Companion.connection`
+  returns the address, whether a token is saved and that key, never the
+  token. Hosts build preview, artifact and library media URLs themselves by
+  reading the key, so the token does not cross the contract either.
+- **Transport.** Requests go through the HTTP port with a bearer header;
+  answers over 8 MiB are refused. `Companion.watchRun` reads the run, then
+  follows `/v1/runs/:id/events/ws` with the token in an `Authorization`
+  header. It emits the whole run after each change and log lines. A dropped
+  socket reconnects with backoff (1 s, capped at 15 s, 8 tries, reset by any
+  message); the server then replays its snapshot, and the core skips log
+  lines it already sent. Close code 1000 (run deleted) ends the stream.
+- **Uploads.** Plugin archives go through the optional `HostUpload` port: the
+  host streams a file it copied into its own temporary folder as multipart
+  form data. Without the port, `installPluginArchive` fails with
+  `UNSUPPORTED`.
+- **Native shapes.** Values that can be any JSON scalar (workflow inputs and
+  defaults, settings, plugin values) travel as JSON text, and string-keyed
+  maps whose order matters become lists. Edits that must say "clear" send a
+  JSON object (`changesJson`, `metadataJson`, `valuesJson`) because generated
+  optionals cannot encode an explicit null.
+- **Errors.** `CompanionError { code, message, status, detailsJson }`: the
+  server's code, or a client one (`NOT_CONFIGURED`, `NETWORK`, `TIMEOUT`,
+  `INVALID_RESPONSE`, `UNSUPPORTED`, `STORAGE`, `INVALID_INPUT`); status 0
+  means no answer arrived.
+- **Contract fixtures.** `fixtures/*.json` are real server answers written
+  by `companion-server/test/contract.test.ts`; the core tests decode them and
+  convert them to the native shapes. See `companion-server.md` to refresh
+  them.

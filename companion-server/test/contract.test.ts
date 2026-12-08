@@ -355,6 +355,17 @@ describe("client contract fixtures", () => {
       "library-metadata",
       await call("/v1/library/files/metadata?path=Tester/Album/Song.mp3"),
     );
+    check(
+      "library-update",
+      await call("/v1/library/files/metadata", {
+        method: "PATCH",
+        body: JSON.stringify({
+          path: "Tester/Album/Song.mp3",
+          tags: { genre: "Pop", year: null },
+          lrc: "[00:01.00]Hello",
+        }),
+      }),
+    );
   });
 
   test("admin settings and plugins", async () => {

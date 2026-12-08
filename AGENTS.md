@@ -131,11 +131,12 @@ pnpm --filter @aonsoku/coordination-worker test
 - One framed Effect RPC connection: **channel 0** carries app calls into the
   core, **channel 1** carries core calls out to host ports (HTTP, downloads,
   WebSocket, secure storage, SQL, and opt-in file system, audio player, system
-  media, lifecycle).
+  media, lifecycle, upload).
 - Domains served by the production QuickJS entry: Queue, Lyrics, Session,
-  Subsonic, Library, Sync, Coordination, Offline, Playback. `SessionScope`
-  owns one closeable scope per admitted account; closing it interrupts that
-  account's work and erasure clears its data.
+  Subsonic, Library, Sync, Coordination, Offline, Playback, Companion.
+  `SessionScope` owns one closeable scope per admitted account; closing it
+  interrupts that account's work and erasure clears its data. The Companion
+  connection belongs to the device, not to an account scope.
 - Hosts: Apple (`AppServices.shared`, GRDB, Keychain, URLSession, AVPlayer) and
   Android (`AppServices`, SupportSQLite, Keystore, OkHttp, ExoPlayer) each open a
   core-owned `unified-core.sqlite` under an exclusive runtime lease.
