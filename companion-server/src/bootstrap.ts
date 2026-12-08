@@ -102,6 +102,7 @@ export async function createContext(
   }
 
   const dispose = () => {
+    store.closeStreams();
     plugins.dispose();
     runs.dispose();
     providers.dispose();

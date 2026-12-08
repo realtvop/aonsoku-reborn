@@ -1,3 +1,4 @@
+import { websocket } from "hono/bun";
 import { createApp, SERVER_VERSION } from "./app";
 import { createContext } from "./bootstrap";
 import { loadConfig } from "./config";
@@ -55,6 +56,8 @@ const server = Bun.serve({
   hostname: config.host,
   port: config.port,
   fetch: async (request, srv) => (await ready).app.fetch(request, srv),
+  // Run events over WebSocket (`/v1/runs/:runId/events/ws`).
+  websocket,
   // SSE and long media responses must not be cut off.
   idleTimeout: 0,
 });

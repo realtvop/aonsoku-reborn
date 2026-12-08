@@ -1,11 +1,12 @@
 import { Hono } from "hono";
+import { upgradeWebSocket } from "hono/bun";
 import { streamSSE } from "hono/streaming";
 import type { AppContext } from "../app";
 import { ApiError, conflict, invalidInput, notFound } from "../http/errors";
 import { serveFile } from "../http/range";
 import { mimeForPath } from "../util/fs";
 import type { DuplicatePolicy } from "../workflow/artifacts";
-import type { RunEvent } from "../workflow/types";
+import type { RunEvent, WorkflowRun } from "../workflow/types";
 
 async function jsonBody(request: Request): Promise<Record<string, unknown>> {
   const text = await request.text();
@@ -65,6 +66,7 @@ export function runRoutes(ctx: AppContext) {
     c.json(await ctx.runs.get(c.req.param("runId"))),
   );
 
+  // Server-sent events: what browsers use (EventSource).
   app.get("/runs/:runId/events", async (c) => {
     const runId = c.req.param("runId");
     const run = await ctx.runs.get(runId);
@@ -76,11 +78,13 @@ export function runRoutes(ctx: AppContext) {
         wake?.();
       });
       let closed = false;
-      stream.onAbort(() => {
+      const close = () => {
         closed = true;
         unsubscribe();
         wake?.();
-      });
+      };
+      stream.onAbort(close);
+      const stopOnShutdown = ctx.store.onClose(close);
       const send = (event: RunEvent) =>
         stream.writeSSE({
           event: event.type,
@@ -88,36 +92,7 @@ export function runRoutes(ctx: AppContext) {
         });
 
       // Snapshot first, so a (re)connecting client is complete.
-      await send({
-        type: "run.updated",
-        data: { runId, status: run.status, updatedAt: run.updatedAt },
-      });
-      for (const step of run.steps) {
-        await send({
-          type: "step.updated",
-          data: {
-            runId,
-            stepId: step.id,
-            status: step.status,
-            progress: step.progress,
-          },
-        });
-      }
-      for (const entry of ctx.store.logs(runId)) {
-        await send({
-          type: "step.log",
-          data: {
-            runId,
-            stepId: entry.step_id,
-            stream: entry.stream,
-            line: entry.line,
-            ts: entry.ts,
-          },
-        });
-      }
-      for (const artifact of run.artifacts) {
-        await send({ type: "artifact.ready", data: { runId, artifact } });
-      }
+      for (const event of runSnapshot(ctx, run)) await send(event);
 
       while (!closed) {
         while (queue.length > 0 && !closed) {
@@ -134,11 +109,86 @@ export function runRoutes(ctx: AppContext) {
           }),
         ]);
         wake = null;
-        if (!ctx.store.runRow(runId)) break;
+        if (closed || !ctx.store.runRow(runId)) break;
       }
+      stopOnShutdown();
       unsubscribe();
     });
   });
+
+  // The same events over a WebSocket, one JSON text frame each:
+  // `{ "type": "run.updated", "data": { … } }`. For clients that cannot
+  // read SSE, such as the shared core on iOS and Android. `?token=` works
+  // as for every route. The socket closes (1000) when the run is deleted
+  // and (1001) when the server shuts down.
+  app.get(
+    "/runs/:runId/events/ws",
+    async (c, next) => {
+      if (c.req.header("upgrade")?.toLowerCase() !== "websocket") {
+        throw new ApiError(
+          426,
+          "INVALID_INPUT",
+          "This route needs a WebSocket upgrade",
+        );
+      }
+      await ctx.runs.get(c.req.param("runId"));
+      await next();
+    },
+    upgradeWebSocket((c) => {
+      const runId = c.req.param("runId") as string;
+      let unsubscribe: (() => void) | null = null;
+      let stopOnShutdown: (() => void) | null = null;
+      let keepAlive: ReturnType<typeof setInterval> | null = null;
+      let lastSent = Date.now();
+      const stop = () => {
+        unsubscribe?.();
+        stopOnShutdown?.();
+        if (keepAlive) clearInterval(keepAlive);
+        unsubscribe = stopOnShutdown = keepAlive = null;
+      };
+      return {
+        onOpen: async (_event, ws) => {
+          const send = (event: RunEvent | { type: "keep-alive" }) => {
+            if (ws.readyState !== 1) return;
+            lastSent = Date.now();
+            ws.send(JSON.stringify(event));
+          };
+          // Subscribe before the snapshot so nothing falls in between.
+          const queue: RunEvent[] = [];
+          let live = false;
+          unsubscribe = ctx.store.subscribe(runId, (event) => {
+            if (live) send(event);
+            else queue.push(event);
+          });
+          stopOnShutdown = ctx.store.onClose(() => {
+            stop();
+            ws.close(1001, "Server shutting down");
+          });
+          let run: WorkflowRun;
+          try {
+            run = await ctx.runs.get(runId);
+          } catch {
+            stop();
+            ws.close(1000, "Run not found");
+            return;
+          }
+          for (const event of runSnapshot(ctx, run)) send(event);
+          for (const event of queue.splice(0)) send(event);
+          live = true;
+          keepAlive = setInterval(() => {
+            if (!ctx.store.runRow(runId)) {
+              stop();
+              ws.close(1000, "Run deleted");
+              return;
+            }
+            if (Date.now() - lastSent >= 15_000) send({ type: "keep-alive" });
+          }, 5_000);
+        },
+        onClose: stop,
+        onError: stop,
+      };
+    }),
+  );
 
   app.get("/runs/:runId/artifacts/:artifactId/stream", async (c) => {
     const row = artifactOr404(
@@ -270,4 +320,45 @@ function artifactOr404(ctx: AppContext, runId: string, artifactId: string) {
   const row = ctx.store.artifactRow(runId, artifactId);
   if (!row) throw notFound("Unknown artifact");
   return row;
+}
+
+/**
+ * What a client needs to be complete when it (re)connects: the run's
+ * status, every step, the stored logs and every artifact.
+ */
+export function runSnapshot(ctx: AppContext, run: WorkflowRun): RunEvent[] {
+  const runId = run.id;
+  const events: RunEvent[] = [
+    {
+      type: "run.updated",
+      data: { runId, status: run.status, updatedAt: run.updatedAt },
+    },
+  ];
+  for (const step of run.steps) {
+    events.push({
+      type: "step.updated",
+      data: {
+        runId,
+        stepId: step.id,
+        status: step.status,
+        progress: step.progress,
+      },
+    });
+  }
+  for (const entry of ctx.store.logs(runId)) {
+    events.push({
+      type: "step.log",
+      data: {
+        runId,
+        stepId: entry.step_id,
+        stream: entry.stream,
+        line: entry.line,
+        ts: entry.ts,
+      },
+    });
+  }
+  for (const artifact of run.artifacts) {
+    events.push({ type: "artifact.ready", data: { runId, artifact } });
+  }
+  return events;
 }

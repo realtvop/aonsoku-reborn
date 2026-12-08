@@ -63,6 +63,26 @@ export class RunStore {
 
   constructor(readonly db: Database) {}
 
+  readonly #closers = new Set<() => void>();
+
+  /** Called when the server shuts down, so event streams can end. */
+  onClose(closer: () => void): () => void {
+    this.#closers.add(closer);
+    return () => this.#closers.delete(closer);
+  }
+
+  /** Ends every open event stream (shutdown and reload). */
+  closeStreams() {
+    for (const closer of [...this.#closers]) {
+      try {
+        closer();
+      } catch {
+        // Closing one stream must not stop the others.
+      }
+    }
+    this.#closers.clear();
+  }
+
   subscribe(runId: string, listener: Listener): () => void {
     let set = this.#listeners.get(runId);
     if (!set) {
