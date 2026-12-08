@@ -4,9 +4,11 @@ import WidgetKit
 
 private enum WidgetStyle {
     static let background = Color(red: 0.11, green: 0.11, blue: 0.118)
-    static let accent = Color(red: 0.93, green: 0.576, blue: 0.694)
-    static let secondary = Color.white.opacity(0.6)
-    static let buttonFill = Color.white.opacity(0.16)
+    /// Aonsoku's green, lifted a little to read on the dark background.
+    static let accent = Color(red: 0.204, green: 0.78, blue: 0.435)
+    static let secondary = Color.white.opacity(0.55)
+    static let buttonFill = Color.white.opacity(0.12)
+    static let artworkStroke = Color.white.opacity(0.08)
 }
 
 struct NowPlayingWidgetView: View {
@@ -53,29 +55,28 @@ struct NowPlayingWidgetView: View {
     private var small: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
-                WidgetArtwork(image: entry.artwork, cornerRadius: 10)
-                    .frame(width: 52, height: 52)
+                WidgetArtwork(image: entry.artwork, cornerRadius: 7)
+                    .frame(width: 50, height: 50)
                 Spacer(minLength: 4)
-                AppMark()
+                AonsokuMark(size: 18)
             }
-            Spacer(minLength: 4)
+            Spacer(minLength: 6)
             if !isInteractive {
-                Text(stateLabel)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(WidgetStyle.accent)
-                    .lineLimit(1)
+                StateLabel(text: stateLabel)
+                    .padding(.bottom, 2)
             }
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
             Text(artist)
-                .font(.caption)
+                .font(.system(size: 12))
                 .foregroundStyle(WidgetStyle.secondary)
                 .lineLimit(1)
+                .padding(.top, 1)
             if isInteractive {
                 playButton(compact: true)
-                    .padding(.top, 6)
+                    .padding(.top, 8)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -83,41 +84,41 @@ struct NowPlayingWidgetView: View {
 
     private var medium: some View {
         HStack(spacing: 14) {
-            WidgetArtwork(image: entry.artwork, cornerRadius: 12)
+            WidgetArtwork(image: entry.artwork, cornerRadius: 9)
                 .aspectRatio(1, contentMode: .fit)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(stateLabel)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(WidgetStyle.accent)
-                    .lineLimit(1)
+            VStack(alignment: .leading, spacing: 0) {
+                StateLabel(text: stateLabel)
+                    .padding(.bottom, 3)
                 Text(title)
-                    .font(.headline)
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 Text(subtitle)
-                    .font(.footnote)
+                    .font(.system(size: 14))
                     .foregroundStyle(WidgetStyle.secondary)
                     .lineLimit(1)
+                    .padding(.top, 1)
                 if isInteractive {
                     playButton(compact: false)
-                        .padding(.top, 12)
+                        .padding(.top, 10)
                 }
             }
+            .padding(.trailing, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .overlay(alignment: .topTrailing) { AppMark() }
+        .overlay(alignment: .topTrailing) { AonsokuMark(size: 18) }
     }
 
     private var rectangular: some View {
         HStack(spacing: 8) {
-            WidgetArtwork(image: entry.artwork, cornerRadius: 6)
-                .frame(width: 40, height: 40)
+            WidgetArtwork(image: entry.artwork, cornerRadius: 5)
+                .frame(width: 38, height: 38)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
-                    .font(.headline)
+                    .font(.system(size: 14, weight: .semibold))
                     .lineLimit(1)
                 Text(artist)
-                    .font(.caption)
+                    .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -125,8 +126,8 @@ struct NowPlayingWidgetView: View {
             if isInteractive, #available(iOS 17.0, *) {
                 Button(intent: ToggleNowPlayingIntent()) {
                     Image(systemName: snapshot.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.title3)
-                        .frame(width: 32, height: 40)
+                        .font(.system(size: 16, weight: .medium))
+                        .frame(width: 28, height: 38)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -144,19 +145,33 @@ struct NowPlayingWidgetView: View {
     private func playButton(compact: Bool) -> some View {
         if #available(iOS 17.0, *) {
             Button(intent: ToggleNowPlayingIntent()) {
-                HStack(spacing: 6) {
+                HStack(spacing: compact ? 4 : 5) {
                     Image(systemName: snapshot.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: compact ? 9 : 10, weight: .bold))
                     Text(snapshot.isPlaying ? strings.pause : strings.play)
+                        .font(.system(size: compact ? 12 : 13, weight: .medium))
                         .lineLimit(1)
                 }
-                .font((compact ? Font.footnote : Font.subheadline).weight(.semibold))
                 .foregroundStyle(.white)
-                .padding(.horizontal, compact ? 12 : 16)
-                .padding(.vertical, compact ? 6 : 8)
+                .padding(.horizontal, compact ? 10 : 12)
+                .padding(.vertical, compact ? 5 : 6)
                 .background(Capsule().fill(WidgetStyle.buttonFill))
             }
             .buttonStyle(.plain)
         }
+    }
+}
+
+private struct StateLabel: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11, weight: .semibold))
+            .textCase(.uppercase)
+            .kerning(0.2)
+            .foregroundStyle(WidgetStyle.accent)
+            .lineLimit(1)
     }
 }
 
@@ -167,35 +182,44 @@ private struct EmptyNowPlaying: View {
     var body: some View {
         if family == .accessoryRectangular {
             HStack(spacing: 8) {
-                Image(systemName: "music.note")
-                    .font(.title3)
+                Image("AonsokuLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 22, height: 22)
                 Text(strings.emptyMessage)
-                    .font(.caption)
+                    .font(.system(size: 12))
                     .lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-            VStack(alignment: .leading, spacing: 4) {
-                AppMark()
+            VStack(alignment: .leading, spacing: 0) {
+                AonsokuMark(size: 22)
                 Spacer(minLength: 0)
                 Text(strings.emptyTitle)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                 Text(strings.emptyMessage)
-                    .font(.caption)
+                    .font(.system(size: 12))
                     .foregroundStyle(WidgetStyle.secondary)
                     .lineLimit(2)
+                    .padding(.top, 1)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
     }
 }
 
-private struct AppMark: View {
+/// The Aonsoku logo (concentric rings), drawn in the accent color.
+private struct AonsokuMark: View {
+    let size: CGFloat
+
     var body: some View {
-        Image(systemName: "music.note")
-            .font(.system(size: 16, weight: .semibold))
+        Image("AonsokuLogo")
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
             .foregroundStyle(WidgetStyle.accent)
+            .accessibilityHidden(true)
     }
 }
 
@@ -204,19 +228,23 @@ private struct WidgetArtwork: View {
     let cornerRadius: CGFloat
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         ZStack {
             if let image {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
             } else {
-                WidgetStyle.accent.opacity(0.35)
-                Image(systemName: "music.note")
-                    .font(.title2)
-                    .foregroundStyle(.white.opacity(0.8))
+                Color.white.opacity(0.08)
+                Image("AonsokuLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .padding(12)
+                    .foregroundStyle(.white.opacity(0.35))
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(WidgetStyle.artworkStroke, lineWidth: 0.5))
     }
 }
 
