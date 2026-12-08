@@ -5,6 +5,7 @@ import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
 import {
   getSettingsOptionLabelKey,
   normalizeSettingsOption,
+  SettingsOptionBadge,
   SettingsOptions,
   settingsOptionsList,
 } from "@/app/components/settings/options";
@@ -97,6 +98,7 @@ export default function MobileSettings() {
               <span className="flex-1 text-sm text-left">
                 {t(getSettingsOptionLabelKey(item.id))}
               </span>
+              <SettingsOptionBadge id={item.id} />
               <ChevronRight className="w-4 h-4 text-muted-foreground" />
             </button>
           ))}

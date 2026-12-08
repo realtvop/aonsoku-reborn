@@ -10,6 +10,13 @@ import {
 import { Button } from "@/app/components/ui/button";
 import { ConfirmationDialog } from "@/app/components/ui/confirmation-dialog";
 import { Input } from "@/app/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/app/components/ui/select";
 import { Switch } from "@/app/components/ui/switch";
 import { companionErrorMessage } from "@/companion/errors";
 import type {
@@ -275,6 +282,28 @@ function SettingRow({
         />
       );
       break;
+    case "select":
+      control = (
+        <Select
+          value={typeof value === "string" ? value : String(setting.default)}
+          disabled={disabled}
+          onValueChange={(next) => onChange(next)}
+        >
+          <SelectTrigger className="w-56">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(setting.options ?? []).map((option) => (
+              <SelectItem key={option} value={option}>
+                {t(`${fieldKey(setting.key)}_${option}`, {
+                  defaultValue: option,
+                })}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      );
+      break;
     case "secret":
       control = (
         <div className="flex w-full items-center gap-2">
@@ -333,7 +362,9 @@ function SettingRow({
       </ContentItemTitle>
       <ContentItemForm
         className={
-          setting.type === "boolean" || setting.type === "number"
+          setting.type === "boolean" ||
+          setting.type === "number" ||
+          setting.type === "select"
             ? "flex justify-end"
             : "max-w-none w-3/5"
         }

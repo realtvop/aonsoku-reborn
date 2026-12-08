@@ -15,9 +15,12 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/app/components/ui/sidebar";
+import { cn } from "@/lib/utils";
+import { useCompanionPluginUpdateCount } from "@/queries/companion";
 import { useAppSettings } from "@/store/app.store";
 import { isDesktop } from "@/utils/desktop";
 
@@ -77,6 +80,36 @@ export function normalizeSettingsOption(
   return null;
 }
 
+function CompanionUpdatesBadge({ className }: { className?: string }) {
+  const { t } = useTranslation();
+  const count = useCompanionPluginUpdateCount();
+  if (count === 0) return null;
+  return (
+    <span
+      className={cn(
+        "flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground",
+        className,
+      )}
+      title={t("companion.plugins.updatesFound", { count })}
+    >
+      {count}
+    </span>
+  );
+}
+
+/** A count next to a settings page: plugin updates for the Companion. */
+export function SettingsOptionBadge({
+  id,
+  className,
+}: {
+  id: SettingsOptions;
+  className?: string;
+}) {
+  return id === "companion" ? (
+    <CompanionUpdatesBadge className={className} />
+  ) : null;
+}
+
 export function SettingsOptions() {
   const { t } = useTranslation();
   const { currentPage, setCurrentPage } = useAppSettings();
@@ -94,6 +127,11 @@ export function SettingsOptions() {
                 <item.icon />
                 <span>{t(getSettingsOptionLabelKey(item.id))}</span>
               </SidebarMenuButton>
+              {item.id === "companion" && (
+                <SidebarMenuBadge>
+                  <SettingsOptionBadge id={item.id} />
+                </SidebarMenuBadge>
+              )}
             </SidebarMenuItem>
           ))}
         </SidebarMenu>

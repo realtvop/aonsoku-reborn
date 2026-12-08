@@ -269,29 +269,12 @@ export function useCompanionPlugins(enabled = true) {
 }
 
 /**
- * Pending plugin updates, from the server's last check (it checks on its own
- * schedule). `refresh` asks GitHub again now.
+ * How many installed plugins have an update, from the server's own check
+ * (it checks on a schedule); 0 while unknown.
  */
-export function useCompanionPluginUpdates(enabled = true) {
-  const { url, base } = useCompanionKey();
-  return useQuery({
-    queryKey: [...base, "admin-plugin-updates"],
-    queryFn: ({ signal }) =>
-      companionFetch(companionApi.pluginUpdates(false), { signal }),
-    enabled: Boolean(url) && enabled,
-    staleTime: 10 * 60_000,
-    retry: false,
-  });
-}
-
-/** How many installed plugins have an update; 0 while unknown. */
 export function useCompanionPluginUpdateCount() {
   const { ready, capabilities } = useCompanionReady();
-  const updates = useCompanionPluginUpdates(
-    ready && capabilities?.admin?.pluginUpdates !== undefined,
-  );
-  const fromCapabilities = capabilities?.admin?.pluginUpdates ?? 0;
-  return updates.data ? updates.data.updates.length : fromCapabilities;
+  return ready ? (capabilities?.admin?.pluginUpdates ?? 0) : 0;
 }
 
 export function useCompanionPluginVersions(id: string | null) {
@@ -327,7 +310,6 @@ export function useCompanionAdminMutations() {
     queryClient.invalidateQueries({ queryKey: [...base, ...parts] });
   const pluginsChanged = () => {
     invalidate("admin-plugins");
-    invalidate("admin-plugin-updates");
     invalidate("admin-plugin-versions");
     invalidate("capabilities");
   };
@@ -377,8 +359,7 @@ export function useCompanionAdminMutations() {
 
   const checkPluginUpdates = useMutation({
     mutationFn: () => companionFetch(companionApi.pluginUpdates(true)),
-    onSuccess: (data) => {
-      queryClient.setQueryData([...base, "admin-plugin-updates"], data);
+    onSuccess: () => {
       invalidate("admin-plugins");
       invalidate("admin-plugin-versions");
       invalidate("capabilities");
