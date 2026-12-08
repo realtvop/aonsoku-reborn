@@ -297,7 +297,7 @@ function SettingRow({
           disabled={disabled}
           onValueChange={(next) => onChange(next)}
         >
-          <SelectTrigger className="w-56">
+          <SelectTrigger className="w-44">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
