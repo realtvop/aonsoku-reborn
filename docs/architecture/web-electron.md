@@ -294,12 +294,15 @@ Web and Electron follow the native iPad layout where the platforms allow it
   the safe area), 64% of the column from 600 to 900px wide, or 85% from 660 to
   900px while the full sidebar is open (`.w-player-bar`,
   `.w-player-bar-docked` in `src/index.css`), at least 16px from each side.
-  Its order is the iPad's: transport, the song (48px artwork, title, artists
-  and the progress below them), then the actions. Container queries on
-  `.player-bar` leave out Favorite below 660px and the mini player button and
-  the progress's times below 760px. Devices stays, because its panel opens
-  from the button, and the volume is always a popover, with a mute button
-  beside its slider. `--player-height` (96px) remains the room pages keep
+  Its order is the iPad's: transport, the song (48px artwork, title and
+  artists), then the actions. The progress is the Mac's
+  (`MacMiniPlayerProgress`): a 2px line along the bottom of the song column,
+  below the artwork; pointed at, it grows to 8px, the elapsed and remaining
+  times show above it and the titles blur and fade out (`.player-bar-song` in
+  `src/index.css`). Container queries on `.player-bar` leave out Favorite
+  below 660px and the mini player button below 760px. Devices stays, because
+  its panel opens from the button, and the volume is always a popover, with
+  a mute button beside its slider. `--player-height` (96px) remains the room pages keep
   below their content; the sidebars and the right panel reach the bottom of
   the window.
 - Toasts show one at a time with the iOS spring (`toast-container.tsx`),

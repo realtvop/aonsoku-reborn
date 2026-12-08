@@ -224,7 +224,7 @@ export function Player() {
     return audioRef;
   }, [isRadio]);
 
-  // A wide bar shows the progress below the song's title and artists.
+  // A wide bar shows the progress along the bottom of the song column.
   const progressFooter = useMemo(
     () =>
       isSong ? <MemoPlayerProgress audioRef={getAudioRef()} /> : undefined,
@@ -443,21 +443,20 @@ export function Player() {
         data-testid="player-bar"
       >
         <div className="grid h-full w-full grid-cols-[1fr_auto] gap-3 px-3 md:flex md:items-center md:gap-3.5 md:px-4">
-          {/* The song: artwork, title and artists, and below them on a wide
-              bar the progress */}
+          {/* The song: artwork, title and artists, and along the bottom of a
+              wide bar the progress, as on the Mac */}
           <div
-            className="flex w-full min-w-0 touch-pan-y touch-pinch-zoom items-center gap-1 md:flex-1 md:gap-2"
+            className="player-bar-song flex w-full min-w-0 touch-pan-y touch-pinch-zoom items-center gap-1 md:relative md:flex-1 md:gap-2 md:self-stretch"
             {...trackSwipeHandlers}
           >
             {(isSong || remoteProjection.active) && (
-              <MemoTrackInfo
-                song={displaySong}
-                footer={progressFooter}
-                swipe={trackSwipe}
-              />
+              <MemoTrackInfo song={displaySong} swipe={trackSwipe} />
             )}
             {!remoteProjection.active && isRadio && (
               <MemoRadioInfo radio={radio} />
+            )}
+            {progressFooter && (
+              <div className="hidden md:contents">{progressFooter}</div>
             )}
           </div>
           {/* The transport, at the leading end of a wide bar as on iPad */}

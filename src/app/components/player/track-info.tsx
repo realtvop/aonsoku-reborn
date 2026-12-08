@@ -112,13 +112,11 @@ function TouchGuardedLink({
 
 interface TrackInfoProps {
   song: ISong | undefined;
-  /** Shown below the title and artists on a wide bar: the progress. */
-  footer?: ReactNode;
   /** Slides the title and artists to page through songs. */
   swipe?: TrackSwipeStrip;
 }
 
-export function TrackInfo({ song, footer, swipe }: TrackInfoProps) {
+export function TrackInfo({ song, swipe }: TrackInfoProps) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   const { setCurrentSongColor } = useSongColor();
@@ -154,18 +152,16 @@ export function TrackInfo({ song, footer, swipe }: TrackInfoProps) {
             className="size-5 md:size-6"
           />
         </div>
-        <div className="ml-1 flex w-full flex-col justify-center overflow-hidden">
+        <div
+          className="ml-1 flex w-full flex-col justify-center overflow-hidden"
+          data-player-bar-titles=""
+        >
           <span
             className="text-xs md:text-sm font-medium"
             data-testid="song-no-playing-label"
           >
             {t("player.noSongPlaying")}
           </span>
-          {footer && (
-            <div className="hidden pt-1 md:block" data-track-swipe-ignore="">
-              {footer}
-            </div>
-          )}
         </div>
       </Fragment>
     );
@@ -212,7 +208,10 @@ export function TrackInfo({ song, footer, swipe }: TrackInfoProps) {
           </div>
         </FullscreenMode>
       </div>
-      <div className="flex flex-col justify-center w-full overflow-hidden ml-1">
+      <div
+        className="flex flex-col justify-center w-full overflow-hidden ml-1"
+        data-player-bar-titles=""
+      >
         <TrackTitlesStrip swipe={swipe}>
           <ScrollingText loop={2} pauseOnHover>
             {isMobile ? (
@@ -244,11 +243,6 @@ export function TrackInfo({ song, footer, swipe }: TrackInfoProps) {
             song={titleSong}
           />
         </TrackTitlesStrip>
-        {footer && (
-          <div className="hidden pt-1 md:block" data-track-swipe-ignore="">
-            {footer}
-          </div>
-        )}
       </div>
     </Fragment>
   );

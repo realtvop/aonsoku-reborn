@@ -42,6 +42,10 @@ type SliderBaseProps = {
   bufferedProgress?: number;
   contrast?: FullscreenContrast;
   hideThumb?: boolean;
+  /** Replaces the track's height and color, as the player bar's line does. */
+  trackClassName?: string;
+  /** Replaces the played part's color. */
+  rangeClassName?: string;
   /**
    * As iOS's volume slider, for touch: dragged past an end, the track
    * stretches with resistance, and let go, the slider keeps going, slows
@@ -485,6 +489,8 @@ const Slider = React.forwardRef<HTMLDivElement, SliderBaseProps>(
       bufferedProgress = 0,
       contrast,
       hideThumb,
+      trackClassName,
+      rangeClassName,
       value,
       defaultValue,
       min,
@@ -540,7 +546,7 @@ const Slider = React.forwardRef<HTMLDivElement, SliderBaseProps>(
       >
         <div
           ref={trackRef}
-          className={clsx(
+          className={cn(
             "relative w-full grow overflow-hidden rounded-full select-none transition-[height] duration-150 ease-out",
             isTouching
               ? "h-[10px]"
@@ -550,6 +556,7 @@ const Slider = React.forwardRef<HTMLDivElement, SliderBaseProps>(
             variant === "default" && "bg-secondary",
             variant === "secondary" &&
               (contrast?.sliderTrackColor ?? "bg-muted-foreground/70"),
+            trackClassName,
           )}
           onContextMenu={(e) => e.preventDefault()}
         >
@@ -559,11 +566,12 @@ const Slider = React.forwardRef<HTMLDivElement, SliderBaseProps>(
           />
           <BufferingStripes isShown={showsBuffering} from={percentage} />
           <div
-            className={clsx(
+            className={cn(
               "absolute h-full select-none rounded-full",
               variant === "default" && "bg-primary",
               variant === "secondary" &&
                 (contrast?.sliderRangeColor ?? "bg-secondary-foreground"),
+              rangeClassName,
             )}
             style={{ width: `${percentage}%` }}
           />
