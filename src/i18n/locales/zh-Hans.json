@@ -257,6 +257,7 @@
   },
   "options": {
     "addLast": "添加到队列末尾",
+    "alwaysUseTrackCovers": "总是使用曲目封面",
     "download": "下载",
     "downloadAlbum": "下载专辑",
     "downloadArtist": "下载艺术家",

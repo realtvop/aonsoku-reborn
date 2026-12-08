@@ -27,6 +27,7 @@ function convertFileSrc(uri: string): string {
 import i18n from "@/i18n";
 import { asyncPool } from "@/service/cache/concurrency";
 import { subsonic } from "@/service/subsonic";
+import { useAlbumTrackCoversStore } from "@/store/album-track-covers.store";
 import { useCacheStore } from "@/store/cache.store";
 import {
   getCacheIndexActions,
@@ -972,6 +973,9 @@ class CacheManager {
   ) {
     const useAlbumCoverForSongs =
       usePlayerStore.getState().settings.coverArt.useAlbumCoverForSongs;
+    const trackCoverAlbumIds = Object.keys(
+      useAlbumTrackCoversStore.getState().albumIds,
+    );
 
     const [artists, albums, songs, playlists] = await Promise.all([
       libraryDb.artists.toArray(),
@@ -979,6 +983,10 @@ class CacheManager {
       libraryDb.songs.toArray(),
       libraryDb.playlists.toArray(),
     ]);
+    // Songs of albums that keep their track covers still need their own.
+    const trackCovers = useAlbumCoverForSongs
+      ? await this.trackCoverIds(trackCoverAlbumIds, songs)
+      : [];
 
     // Always cache every distinct coverArt we encounter, regardless of
     // useAlbumCoverForSongs.  When the setting is on, resolveCacheKey
@@ -992,6 +1000,7 @@ class CacheManager {
           ...albums.map((album) => album.coverArt),
           ...playlists.map((playlist) => playlist.coverArt),
           ...(useAlbumCoverForSongs ? [] : songs.map((song) => song.coverArt)),
+          ...trackCovers,
         ].filter((value): value is string => Boolean(value)),
       ),
     );
@@ -1070,6 +1079,37 @@ class CacheManager {
     }
 
     await this.enforceStorageLimit();
+  }
+
+  /**
+   * The covers of the songs of `albumIds`, from the library when it has
+   * them, otherwise from the server.
+   */
+  private async trackCoverIds(
+    albumIds: string[],
+    songs: { albumId?: string; coverArt?: string }[],
+  ): Promise<string[]> {
+    if (albumIds.length === 0) return [];
+    const wanted = new Set(albumIds);
+    const known = new Set<string>();
+    const coverArtIds = new Set<string>();
+    for (const song of songs) {
+      if (!song.albumId || !wanted.has(song.albumId)) continue;
+      known.add(song.albumId);
+      if (song.coverArt) coverArtIds.add(song.coverArt);
+    }
+    for (const albumId of wanted) {
+      if (known.has(albumId)) continue;
+      try {
+        const album = await subsonic.albums.getOne(albumId);
+        for (const song of album?.song ?? []) {
+          if (song.coverArt) coverArtIds.add(song.coverArt);
+        }
+      } catch (err) {
+        console.warn(`[cacheManager] failed to load album ${albumId}:`, err);
+      }
+    }
+    return Array.from(coverArtIds);
   }
 
   private async cacheBulk(

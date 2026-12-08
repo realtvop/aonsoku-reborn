@@ -1,11 +1,17 @@
+import { useTranslation } from "react-i18next";
 import { OptionsButtons } from "@/app/components/options/buttons";
 import { AddToPlaylistSubMenu } from "@/app/components/song/add-to-playlist";
 import {
+  DropdownMenuCheckboxItem,
   DropdownMenuGroup,
   DropdownMenuSeparator,
 } from "@/app/components/ui/dropdown-menu";
 import { useOptions } from "@/app/hooks/use-options";
 import { cacheManager } from "@/service/cache";
+import {
+  useAlbumTrackCoversActions,
+  useAlbumUsesTrackCovers,
+} from "@/store/album-track-covers.store";
 import {
   useIsPinnedHomeItem,
   usePinnedHomeActions,
@@ -18,12 +24,18 @@ interface AlbumOptionsProps {
 }
 
 export function AlbumOptions({ album }: AlbumOptionsProps) {
+  const { t } = useTranslation();
   const { playNext, playLast, addToPlaylist, createNewPlaylist } = useOptions();
   const { toggle } = usePinnedHomeActions();
   const isUserQueueEmpty = usePlayerStore(
     (state) => state.songlist.userQueue.songs.length === 0,
   );
   const isPinned = useIsPinnedHomeItem({ id: album.id, type: "album" });
+  const useAlbumCoverForSongs = usePlayerStore(
+    (state) => state.settings.coverArt.useAlbumCoverForSongs,
+  );
+  const usesTrackCovers = useAlbumUsesTrackCovers(album.id);
+  const { setAlbumUsesTrackCovers } = useAlbumTrackCoversActions();
 
   function handlePlayNext() {
     playNext(album.song, { albumId: album.id });
@@ -80,6 +92,21 @@ export function AlbumOptions({ album }: AlbumOptionsProps) {
           />
         )}
       </DropdownMenuGroup>
+      {useAlbumCoverForSongs && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuCheckboxItem
+              checked={usesTrackCovers}
+              onCheckedChange={(checked) =>
+                setAlbumUsesTrackCovers(album.id, checked === true)
+              }
+            >
+              {t("options.alwaysUseTrackCovers")}
+            </DropdownMenuCheckboxItem>
+          </DropdownMenuGroup>
+        </>
+      )}
     </>
   );
 }

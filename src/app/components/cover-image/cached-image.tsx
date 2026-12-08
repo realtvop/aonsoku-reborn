@@ -16,6 +16,7 @@ import { FAVORITES_PLAYLIST_ID } from "@/types/responses/playlist";
 import {
   resolveCacheKeys,
   useCoverArtUrlFromSongPreference,
+  useSongUsesAlbumCover,
 } from "@/utils/coverArt";
 import { DefaultCoverArt } from "./default-cover-art";
 
@@ -65,6 +66,26 @@ export async function selectCachedCoverUrl(
   );
 }
 
+/**
+ * The cache keys for a cover. They follow the song's effective cover choice,
+ * so toggling "Always use album covers" or an album's track covers swaps an
+ * already cached image too.
+ */
+function useCoverArtCacheKeys(
+  coverArtId: string | undefined,
+  coverArtType: CoverArt | undefined,
+  albumId: string | undefined,
+) {
+  const usesAlbumCover = useSongUsesAlbumCover(
+    coverArtType === "song" ? albumId : undefined,
+  );
+
+  return useMemo(
+    () => resolveCacheKeys(coverArtId, coverArtType, albumId, usesAlbumCover),
+    [coverArtId, coverArtType, albumId, usesAlbumCover],
+  );
+}
+
 function useCoverArtCacheLookup({
   coverArtId,
   coverArtType,
@@ -72,10 +93,7 @@ function useCoverArtCacheLookup({
   cacheArtSize = "700",
   autoCache = true,
 }: UseCoverArtCacheLookupOptions) {
-  const cacheKeys = useMemo(
-    () => resolveCacheKeys(coverArtId, coverArtType, albumId),
-    [coverArtId, coverArtType, albumId],
-  );
+  const cacheKeys = useCoverArtCacheKeys(coverArtId, coverArtType, albumId);
   const primaryCacheKey = cacheKeys[0];
   const isOffline = useIsOfflineMode();
   const cacheVersion = useCoverCacheVersion(cacheKeys);
@@ -271,10 +289,7 @@ function ServerCachedImage({
   const rejectedCachedKey = useRef<string | null>(null);
   const cacheRecoveryScope = useRef(0);
 
-  const cacheKeys = useMemo(
-    () => resolveCacheKeys(coverArtId, coverArtType, albumId),
-    [coverArtId, coverArtType, albumId],
-  );
+  const cacheKeys = useCoverArtCacheKeys(coverArtId, coverArtType, albumId);
   const primaryCacheKey = cacheKeys[0];
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset local failure state when the effective cover or connectivity changes

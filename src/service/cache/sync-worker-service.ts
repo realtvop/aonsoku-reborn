@@ -12,7 +12,10 @@ import { asyncPool } from "@/service/cache/concurrency";
 import type { CacheMetaRow, PlaylistRow } from "@/store/library-db";
 import { LibraryDB, withPlayedAt, withStarredAt } from "@/store/library-db";
 import type { SyncPhase, SyncState, SyncTier } from "@/types/cache";
-import type { AlbumListResponse } from "@/types/responses/album";
+import type {
+  AlbumListResponse,
+  GetAlbumResponse,
+} from "@/types/responses/album";
 import type { ArtistsResponse, ISimilarArtist } from "@/types/responses/artist";
 import type { GenresResponse } from "@/types/responses/genre";
 import type {
@@ -34,6 +37,8 @@ export interface SyncOptions {
   mode?: "full" | "incremental";
   songCount?: number;
   useAlbumCoverForSongs?: boolean;
+  /** Albums whose songs keep their own covers despite the option above. */
+  trackCoverAlbumIds?: string[];
   coverArtConcurrency?: number;
 }
 
@@ -372,6 +377,7 @@ export class SyncWorkerService {
         this.#updateSyncState("coverArt", undefined);
         await this.#syncCoverArt(
           options.useAlbumCoverForSongs ?? false,
+          options.trackCoverAlbumIds ?? [],
           options.coverArtConcurrency ?? 1,
           (processed, total) => {
             this.#updateSyncState("coverArt", undefined, processed, total);
@@ -655,6 +661,7 @@ export class SyncWorkerService {
 
   async #syncCoverArt(
     useAlbumCoverForSongs: boolean,
+    trackCoverAlbumIds: string[],
     concurrency: number,
     onProgress?: (current: number, total: number) => void,
   ): Promise<void> {
@@ -675,6 +682,11 @@ export class SyncWorkerService {
       await this.db.songs.each((s) => {
         if (s.coverArt) coverArtIds.add(s.coverArt);
       });
+    } else if (trackCoverAlbumIds.length > 0) {
+      // These albums' songs keep their own covers.
+      for (const id of await this.#trackCoverIds(trackCoverAlbumIds)) {
+        coverArtIds.add(id);
+      }
     }
 
     const queue = Array.from(coverArtIds);
@@ -728,6 +740,36 @@ export class SyncWorkerService {
         }
       }
     }
+  }
+
+  /**
+   * The covers of the songs of `albumIds`, from the library when it has
+   * them, otherwise from the server.
+   */
+  async #trackCoverIds(albumIds: string[]): Promise<Set<string>> {
+    const coverArtIds = new Set<string>();
+    const known = new Set<string>();
+    await this.db.songs
+      .where("albumId")
+      .anyOf(albumIds)
+      .each((song) => {
+        known.add(song.albumId);
+        if (song.coverArt) coverArtIds.add(song.coverArt);
+      });
+    for (const albumId of albumIds) {
+      if (known.has(albumId)) continue;
+      try {
+        const result = await workerHttpClient<GetAlbumResponse>("/getAlbum", {
+          query: { id: albumId },
+        });
+        for (const song of result.data.album?.song ?? []) {
+          if (song.coverArt) coverArtIds.add(song.coverArt);
+        }
+      } catch (err) {
+        console.warn(`[cacheManager] failed to load album ${albumId}:`, err);
+      }
+    }
+    return coverArtIds;
   }
 
   async #cacheCover(coverArtId: string, size = "700"): Promise<void> {

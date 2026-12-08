@@ -469,7 +469,8 @@
     "downloadAlbum": "Download album",
     "downloadPlaylist": "Download playlist",
     "downloadArtist": "Download artist",
-    "removeDownload": "Remove download"
+    "removeDownload": "Remove download",
+    "alwaysUseTrackCovers": "Always use track covers"
   },
   "radios": {
     "label": "Radio",

@@ -28,6 +28,11 @@ export interface NativeSyncOptions {
   includeFullSongs?: boolean;
   coverArtConcurrency?: number;
   useAlbumCoverForSongs?: boolean;
+  /**
+   * Albums whose songs keep their own covers while `useAlbumCoverForSongs`
+   * is on; their song covers are cached too.
+   */
+  trackCoverAlbumIds?: string[];
 }
 
 export interface NativeSyncState {

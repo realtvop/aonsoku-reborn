@@ -50,7 +50,10 @@ import {
 import { useSidebar } from "@/store/ui.store";
 import { LoopState } from "@/types/playerContext";
 import { hasMiniPlayerSupport } from "@/utils/browser";
-import { getCoverArtUrlFromSongPreference } from "@/utils/coverArt";
+import {
+  getCoverArtUrlFromSongPreference,
+  useSongUsesAlbumCover,
+} from "@/utils/coverArt";
 import { logger } from "@/utils/logger";
 import {
   type ReplayGainParams,
@@ -192,6 +195,10 @@ export function Player() {
 
     return audioSourceResolver.resolveRadioSource(radio.streamUrl, radio.id);
   }, [radio]);
+  // The artwork follows the song's cover choice, so toggling it updates the
+  // system media artwork of the playing song.
+  const songUsesAlbumCover = useSongUsesAlbumCover(song?.albumId);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: songUsesAlbumCover changes the resolved artwork
   const songMetadata = useMemo<PlaybackMetadata | null>(() => {
     if (!song) return null;
 
@@ -207,7 +214,7 @@ export function Player() {
         size: "300",
       }),
     };
-  }, [song]);
+  }, [song, songUsesAlbumCover]);
   const radioMetadata = useMemo<PlaybackMetadata | null>(() => {
     if (!radio) return null;
 

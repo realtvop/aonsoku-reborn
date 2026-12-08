@@ -4,7 +4,11 @@ import { cacheManager } from "@/service/cache";
 import { usePlayerStore } from "@/store/player.store";
 import { LanControlMessageType } from "@/types/lanControl";
 import { ISong } from "@/types/responses/song";
-import { getCoverArtUrlFromSongPreference, resolveCacheKeys } from "./coverArt";
+import {
+  getCoverArtUrlFromSongPreference,
+  getSongUsesAlbumCover,
+  resolveCacheKeys,
+} from "./coverArt";
 import { isValidDuration } from "./duration";
 import { logger } from "./logger";
 
@@ -130,7 +134,12 @@ async function setMediaSession(
 
     let artworkFromCache = false;
 
-    const cacheKeys = resolveCacheKeys(song.coverArt, "song", song.albumId);
+    const cacheKeys = resolveCacheKeys(
+      song.coverArt,
+      "song",
+      song.albumId,
+      getSongUsesAlbumCover(song.albumId),
+    );
     for (const key of cacheKeys) {
       try {
         const cachedUrl = await cacheManager.getCachedCoverUrl(key);
