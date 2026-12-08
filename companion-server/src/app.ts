@@ -1,9 +1,11 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
-import type { PluginManager } from "./admin/plugins";
+import { MAX_ARCHIVE_BYTES, type PluginManager } from "./admin/plugins";
 import type { Config } from "./config";
-import { requireAuth } from "./http/auth";
+import { type AuthGuard, requireAuth } from "./http/auth";
 import { ApiError } from "./http/errors";
+import { AuthThrottle } from "./http/throttle";
 import { logger, redactUrl } from "./log";
 import type { TagService } from "./media/tags";
 import type { NavidromeIdentityVerifier, NavidromeScanner } from "./navidrome";
@@ -78,9 +80,32 @@ export function createApp(ctx: AppContext) {
     }),
   );
 
+  // Request bodies: plugin archives up to 100 MB, plugin settings (which
+  // may carry a file such as cookies.txt) up to 10 MB, everything else 1 MB.
+  app.use("*", async (c, next) => {
+    if (c.req.method === "GET" || c.req.method === "HEAD") return next();
+    const path = c.req.path;
+    const maxSize =
+      c.req.method === "POST" && path === "/v1/admin/plugins"
+        ? MAX_ARCHIVE_BYTES + 64 * 1024
+        : /^\/v1\/admin\/plugins\/[^/]+\/settings$/.test(path)
+          ? 10 * 1024 * 1024
+          : 1024 * 1024;
+    return bodyLimit({
+      maxSize,
+      onError: () => {
+        throw new ApiError(
+          413,
+          "PAYLOAD_TOO_LARGE",
+          `The request body is larger than ${Math.round(maxSize / 1024 / 1024)} MB`,
+        );
+      },
+    })(c, next);
+  });
+
   app.onError((error, c) => {
     if (error instanceof ApiError) {
-      return c.json(error.toBody(), error.status);
+      return c.json(error.toBody(), error.status, error.headers);
     }
     log.error(
       `${c.req.method} ${redactUrl(c.req.path)}: ${error.stack ?? error.message}`,
@@ -105,10 +130,17 @@ export function createApp(ctx: AppContext) {
   );
 
   app.get("/health", (c) => c.json({ ok: true, version: SERVER_VERSION }));
-  app.route("/v1", capabilityRoutes(ctx));
+
+  const guard: AuthGuard = {
+    tokens: config.auth.tokens,
+    verifier: ctx.identity,
+    throttle: new AuthThrottle(),
+    trustProxy: config.trustProxy,
+  };
+  app.route("/v1", capabilityRoutes(ctx, guard));
 
   const protectedApi = new Hono();
-  protectedApi.use("*", requireAuth(config.auth.tokens, ctx.identity));
+  protectedApi.use("*", requireAuth(guard));
   protectedApi.route("/", serviceRoutes(ctx));
   protectedApi.route("/discovery", discoveryRoutes(ctx));
   protectedApi.route("/", runRoutes(ctx));

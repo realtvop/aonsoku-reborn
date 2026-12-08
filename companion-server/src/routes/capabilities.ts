@@ -1,21 +1,18 @@
 import { Hono } from "hono";
 import type { AppContext } from "../app";
-import { isAuthenticated } from "../http/auth";
+import { type AuthGuard, guardedAuth } from "../http/auth";
 import { SERVER_VERSION } from "../version";
 
 /**
  * Public discovery of what this server offers. Unauthenticated callers get
  * the module switches only; `authenticated` lets a client check its token.
  */
-export function capabilityRoutes(ctx: AppContext) {
+export function capabilityRoutes(ctx: AppContext, guard: AuthGuard) {
   const app = new Hono();
   app.get("/capabilities", async (c) => {
     const { config } = ctx;
-    const authenticated = await isAuthenticated(
-      c.req.raw,
-      config.auth.tokens,
-      ctx.identity,
-    );
+    // Throttled like the API, so this cannot be used to guess tokens.
+    const authenticated = await guardedAuth(c.req.raw, c.env, guard);
     const modes = ["bearer", ...(ctx.identity.enabled ? ["navidrome"] : [])];
     return c.json({
       serverVersion: SERVER_VERSION,

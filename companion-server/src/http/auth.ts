@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { MiddlewareHandler } from "hono";
 import type { NavidromeIdentityVerifier } from "../navidrome";
 import { ApiError } from "./errors";
+import { type AuthThrottle, clientAddress } from "./throttle";
 
 export type AuthMode = "bearer" | "navidrome";
 
@@ -56,22 +57,55 @@ export async function isAuthenticated(
   tokens: string[],
   verifier: NavidromeIdentityVerifier,
 ): Promise<boolean> {
-  const token = extractToken(request);
-  if (token && tokenMatches(token, tokens)) return true;
-  if (verifier.enabled) {
-    const identity = navidromeIdentity(request);
-    if (identity) return verifier.isAdmin(identity);
-  }
-  return false;
+  return (await authenticate(request, tokens, verifier)) === "ok";
 }
 
-export function requireAuth(
+/** `none`: no credentials were sent; `wrong`: they were, and failed. */
+export async function authenticate(
+  request: Request,
   tokens: string[],
   verifier: NavidromeIdentityVerifier,
-): MiddlewareHandler {
+): Promise<"ok" | "wrong" | "none"> {
+  const token = extractToken(request);
+  if (token && tokenMatches(token, tokens)) return "ok";
+  if (verifier.enabled) {
+    const identity = navidromeIdentity(request);
+    if (identity) return (await verifier.isAdmin(identity)) ? "ok" : "wrong";
+  }
+  return token ? "wrong" : "none";
+}
+
+export interface AuthGuard {
+  tokens: string[];
+  verifier: NavidromeIdentityVerifier;
+  throttle: AuthThrottle;
+  trustProxy: boolean;
+}
+
+/**
+ * Checks a request's credentials with the throttle applied: a blocked
+ * address gets 429 before its token is looked at, so it cannot keep
+ * guessing.
+ */
+export async function guardedAuth(
+  request: Request,
+  env: unknown,
+  guard: AuthGuard,
+): Promise<boolean> {
+  const address = clientAddress(request, env, guard.trustProxy);
+  const presented =
+    extractToken(request) !== null || request.headers.has("x-navidrome-auth");
+  if (presented) guard.throttle.check(address);
+  const result = await authenticate(request, guard.tokens, guard.verifier);
+  if (result === "ok") guard.throttle.succeed(address);
+  else if (result === "wrong") guard.throttle.fail(address);
+  return result === "ok";
+}
+
+export function requireAuth(guard: AuthGuard): MiddlewareHandler {
   return async (c, next) => {
     if (c.req.method === "OPTIONS") return next();
-    if (!(await isAuthenticated(c.req.raw, tokens, verifier))) {
+    if (!(await guardedAuth(c.req.raw, c.env, guard))) {
       throw new ApiError(401, "UNAUTHORIZED", "Authentication required");
     }
     return next();

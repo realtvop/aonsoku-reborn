@@ -46,6 +46,8 @@ export interface Config {
     allowedIdentityOrigins: string[];
   };
   corsOrigins: string[];
+  /** Behind a reverse proxy: take the client address from X-Forwarded-For. */
+  trustProxy: boolean;
   modules: { discovery: boolean; workflow: boolean; library: boolean };
   workflows: {
     allowShellSteps: boolean;
@@ -168,6 +170,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         (v): v is string => typeof v === "string",
       ),
     ],
+    trustProxy: bool(env.TRUST_PROXY, bool(server.trust_proxy, false)),
     modules: {
       discovery: bool(env.MODULE_DISCOVERY, bool(modules.discovery, true)),
       workflow: bool(env.MODULE_WORKFLOW, bool(modules.workflow, true)),

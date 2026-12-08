@@ -2,8 +2,13 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createApp } from "../src/app";
+import { createContext } from "../src/bootstrap";
+import { loadConfig } from "../src/config";
+import { openDatabase } from "../src/db";
 import { extractToken, tokenMatches } from "../src/http/auth";
 import { parseRange, serveFile } from "../src/http/range";
+import { AuthThrottle } from "../src/http/throttle";
 import { redactText, redactUrl } from "../src/log";
 
 describe("Range parsing", () => {
@@ -81,5 +86,123 @@ describe("tokens and redaction", () => {
     expect(
       redactText("GET /a?token=abc failed; Authorization: Bearer xyz"),
     ).toBe("GET /a?token=REDACTED failed; Authorization: Bearer REDACTED");
+  });
+});
+
+describe("token throttling", () => {
+  test("blocks an address after repeated wrong tokens, with growing delays", () => {
+    let now = 1_000_000;
+    const throttle = new AuthThrottle(3, 60_000, () => now);
+    for (let i = 0; i < 3; i++) throttle.fail("1.2.3.4");
+    expect(() => throttle.check("1.2.3.4")).not.toThrow();
+    throttle.fail("1.2.3.4");
+    expect(() => throttle.check("1.2.3.4")).toThrow(/try again in 1 s/);
+    // Another address is not affected.
+    expect(() => throttle.check("5.6.7.8")).not.toThrow();
+    now += 1001;
+    throttle.fail("1.2.3.4");
+    expect(() => throttle.check("1.2.3.4")).toThrow(/try again in 2 s/);
+    throttle.succeed("1.2.3.4");
+    expect(() => throttle.check("1.2.3.4")).not.toThrow();
+  });
+
+  test("a blocked address cannot use capabilities to test tokens", async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "companion-throttle-"));
+    const ctx = await createContext(
+      loadConfig({
+        DATA_DIR: root,
+        COMPANION_TOKEN: "right-token",
+        PATH: process.env.PATH,
+      }),
+      { background: false },
+    );
+    const app = createApp(ctx);
+    try {
+      const ask = (token: string) =>
+        app.fetch(
+          new Request("http://companion/v1/capabilities", {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+        );
+      for (let i = 0; i < 10; i++) {
+        const body = (await (await ask("guess")).json()) as {
+          auth: { authenticated: boolean };
+        };
+        expect(body.auth.authenticated).toBe(false);
+      }
+      expect((await ask("guess")).status).toBe(200);
+      const blocked = await ask("right-token");
+      expect(blocked.status).toBe(429);
+      expect(blocked.headers.get("retry-after")).toBe("1");
+      // Without credentials the public answer still works.
+      expect(
+        (await app.fetch(new Request("http://companion/v1/capabilities")))
+          .status,
+      ).toBe(200);
+    } finally {
+      ctx.dispose();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("request limits and shutdown", () => {
+  test("refuses oversized bodies with the error envelope", async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "companion-limits-"));
+    const ctx = await createContext(
+      loadConfig({
+        DATA_DIR: root,
+        COMPANION_TOKEN: "t",
+        PATH: process.env.PATH,
+      }),
+      { background: false },
+    );
+    const app = createApp(ctx);
+    try {
+      const response = await app.fetch(
+        new Request("http://companion/v1/workflows/x/runs", {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer t",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            inputs: { big: "x".repeat(2 * 1024 * 1024) },
+          }),
+        }),
+      );
+      expect(response.status).toBe(413);
+      expect(
+        ((await response.json()) as { error: { code: string } }).error.code,
+      ).toBe("PAYLOAD_TOO_LARGE");
+      // After shutdown starts, new runs are refused rather than lost.
+      await ctx.runs.close(100);
+      await expect(ctx.runs.trigger("yt-dlp-standard", {})).rejects.toThrow(
+        /shutting down/,
+      );
+    } finally {
+      ctx.dispose();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("migrations are versioned and can run again", () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "companion-db-"));
+    try {
+      const first = openDatabase(root);
+      const version = (
+        first.query("PRAGMA user_version").get() as { user_version: number }
+      ).user_version;
+      first.close();
+      const second = openDatabase(root);
+      expect(
+        (second.query("PRAGMA user_version").get() as { user_version: number })
+          .user_version,
+      ).toBe(version);
+      expect(version).toBeGreaterThan(0);
+      second.close();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
