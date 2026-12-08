@@ -107,31 +107,36 @@ struct NowPlayingWidgetView: View {
         return HStack(spacing: M.artworkToText) {
             WidgetArtwork(image: entry.artwork, cornerRadius: M.artworkCornerRadius)
                 .aspectRatio(1, contentMode: .fit)
-            // Only the title and subtitle take part in layout, so they stay
-            // centered vertically with or without the button; the label and
-            // the button hang above and below them.
+            // The title and subtitle stay centered vertically with or without
+            // the button: the label's block above them and the button's
+            // block below have the same height, because each holds both and
+            // hides the other.
             VStack(alignment: .leading, spacing: 0) {
-                Text(title)
-                    .font(.system(size: M.titleSize, weight: M.titleWeight))
-                    .foregroundStyle(Colors.title)
-                    .lineLimit(1)
-                Text(subtitle)
-                    .font(.system(size: M.subtitleSize))
-                    .foregroundStyle(Colors.secondary)
-                    .lineLimit(1)
-                    .padding(.top, M.titleToSubtitle)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .topLeading) {
-                StateLabel(text: stateLabel)
-                    .alignmentGuide(.top) { $0[.bottom] + M.labelToTitle }
-            }
-            .overlay(alignment: .bottomLeading) {
-                if isInteractive {
-                    playButton(.regular)
-                        .alignmentGuide(.bottom) { $0[.top] - M.subtitleToButton }
+                ZStack(alignment: .bottomLeading) {
+                    if isInteractive {
+                        mediumButtonSlot.hidden()
+                    }
+                    mediumLabelSlot
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title)
+                        .font(.system(size: M.titleSize, weight: M.titleWeight))
+                        .foregroundStyle(Colors.title)
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(.system(size: M.subtitleSize))
+                        .foregroundStyle(Colors.secondary)
+                        .lineLimit(1)
+                        .padding(.top, M.titleToSubtitle)
+                }
+                ZStack(alignment: .topLeading) {
+                    mediumLabelSlot.hidden()
+                    if isInteractive {
+                        mediumButtonSlot
+                    }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.trailing, M.textTrailingInset)
         }
     }
@@ -162,6 +167,16 @@ struct NowPlayingWidgetView: View {
                 .accessibilityLabel(snapshot.isPlaying ? strings.pause : strings.play)
             }
         }
+    }
+
+    private var mediumLabelSlot: some View {
+        StateLabel(text: stateLabel)
+            .padding(.bottom, WidgetMetrics.Medium.labelToTitle)
+    }
+
+    private var mediumButtonSlot: some View {
+        playButton(.regular)
+            .padding(.top, WidgetMetrics.Medium.subtitleToButton)
     }
 
     private var subtitle: String {
