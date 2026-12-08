@@ -2,16 +2,19 @@ import type { Transition } from "framer-motion";
 
 /**
  * The full player's two columns in a wide window, after iOS's
- * `WideNowPlayingLayout`: the playback column and the lyrics or queue panel
- * stand side by side, 32 apart, together at most 85% of the window wide and
- * at least 40 from the edges. The playback column stays in the middle while
- * the panel is closed and slides aside for it; the panel's place is kept
- * either way.
+ * `WideNowPlayingLayout`: the playback column, at most 500 points, and the
+ * lyrics or queue panel stand side by side, 32 apart and at least 40 from the
+ * edges. The panel is at least as wide as it was when capped at 620, and
+ * otherwise widens until both columns span 85% of the window. The playback
+ * column stays in the middle while the panel is closed and slides aside for
+ * it; the panel's place is kept either way.
  */
 const MARGIN = 40;
 const GAP = 32;
-const MAX_SPAN = 0.85;
+const MAX_PLAYBACK_WIDTH = 500;
 const PLAYBACK_SHARE = 0.44;
+const MIN_PANEL_CAP = 620;
+const MAX_SPAN = 0.85;
 
 export interface WideLayout {
   playbackWidth: number;
@@ -24,10 +27,16 @@ export interface WideLayout {
 }
 
 export function getWideLayout(width: number): WideLayout {
+  const available = Math.max(0, width - 2 * MARGIN - GAP);
+  const playbackWidth = Math.min(
+    MAX_PLAYBACK_WIDTH,
+    available * PLAYBACK_SHARE,
+  );
   const span = Math.min(width - 2 * MARGIN, width * MAX_SPAN);
-  const available = Math.max(0, span - GAP);
-  const playbackWidth = available * PLAYBACK_SHARE;
-  const panelWidth = available - playbackWidth;
+  const panelWidth = Math.max(
+    Math.min(MIN_PANEL_CAP, available - playbackWidth),
+    span - GAP - playbackWidth,
+  );
   return {
     playbackWidth,
     panelWidth,
@@ -38,8 +47,10 @@ export function getWideLayout(width: number): WideLayout {
 }
 
 // The same widths in CSS, where 100% is the whole width.
-const AVAILABLE_CSS = `(min(100% - ${2 * MARGIN}px, 100% * ${MAX_SPAN}) - ${GAP}px)`;
-const PANEL_WIDTH_CSS = `${AVAILABLE_CSS} * ${1 - PLAYBACK_SHARE}`;
+const AVAILABLE_CSS = `(100% - ${2 * MARGIN + GAP}px)`;
+const PLAYBACK_WIDTH_CSS = `min(${MAX_PLAYBACK_WIDTH}px, ${AVAILABLE_CSS} * ${PLAYBACK_SHARE})`;
+const SPAN_CSS = `min(100% - ${2 * MARGIN}px, 100% * ${MAX_SPAN})`;
+const PANEL_WIDTH_CSS = `max(min(${MIN_PANEL_CAP}px, ${AVAILABLE_CSS} - ${PLAYBACK_WIDTH_CSS}), ${SPAN_CSS} - ${GAP}px - ${PLAYBACK_WIDTH_CSS})`;
 
 /** Where the middle of the playback column is while the panel is open. */
 export const SPLIT_PLAYBACK_CENTER_CSS = `calc(50% - (${PANEL_WIDTH_CSS} + ${GAP}px) / 2)`;
