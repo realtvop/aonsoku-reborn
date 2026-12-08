@@ -17,9 +17,12 @@ complete and comfortable to use**, not just working. Concretely:
    hand**.
 2. **Web and Electron:** a polished app, in `src/` (shared by both).
 3. **iOS, iPadOS and macOS:** the same features in the native app (`ios/`).
-   The macOS target shares the iOS screens.
-4. **Do not touch Android** (`android/`, `native/sdk-kotlin`, the Kotlin
-   codegen output). Android comes later.
+   The macOS target shares the iOS screens. The client logic lives in the
+   **shared TypeScript core** (`packages/core`), which the web uses too
+   (Workstream D).
+4. **Do not touch Android** (`android/`, or hand-written code in
+   `native/sdk-kotlin`). Android comes later. The one exception is the
+   generated Kotlin bindings, which the codegen rewrites (Workstream D).
 
 Work until every "Definition of done" item below is true. When a choice is
 not settled here, choose what a careful product engineer would choose,
@@ -36,7 +39,7 @@ owner only when you are blocked on something only they can decide.
 
 - **Commit messages:** `<type>(<scope>): <subject>`, lowercase imperative,
   no trailing period. The types are feat, fix, refactor, test, chore, i18n
-  and docs. Scopes: `companion`, `ios`, `docker`, `ci`.
+  and docs. Scopes: `companion`, `core`, `ios`, `docker`, `ci`.
 - **Small commits:** commit each solved problem right away. Stage files by
   name; never `git add -A` or `git add .`.
 - **Every commit builds on its own.**
@@ -387,52 +390,136 @@ Navidrome. Fix every rough edge:
 - The preview player stays isolated from main playback: no queue,
   scrobbling, media session or coordination.
 
-## Workstream D: iOS, iPadOS and macOS (`ios/`)
+## Workstream D: a Companion domain in the shared core (`packages/core`)
+
+**Decision (made by the owner):** the Companion client logic lives in the
+shared TypeScript core, like Subsonic and Coordination. It does not live in
+Swift or in the web app alone.
+
+There is **one** implementation of:
+- the API types (decoded with Effect `Schema`, so a bad response is a typed
+  error, not a crash);
+- requests;
+- error mapping;
+- version and update display logic.
+
+Who uses it:
+- The **web and Electron** app imports a browser-safe entry directly, as it
+  already does with `@aonsoku/core/subsonic-shared` and
+  `@aonsoku/core/coordination-shared`.
+- **iOS and macOS** use it through the QuickJS runtime and the generated
+  Swift bindings.
+- **Android** will later only need its UI and host adapters.
+
+Read `docs/architecture/unified-core.md` in full before starting.
+
+### Layout
+
+- `packages/core/src/companion/`, with these exports in
+  `packages/core/package.json`:
+  - `./companion-shared` (browser-safe, pure);
+  - `./companion` (the domain service and RPCs for native).
+- `companion-shared` holds:
+  - the schemas mirroring the server responses (capabilities, discovery,
+    workflows, runs, artifacts, library, admin settings, plugins, versions
+    and updates);
+  - URL and request builders that take an injected `fetch` or request
+    function;
+  - error mapping from `{ error: { code, message, details } }`;
+  - pure helpers: run progress, active statuses, sorting plugin versions,
+    "update available" and similar.
+- **Migrate the web app onto it.** `src/companion/types.ts` and the request
+  code in `src/companion/client.ts` become thin wrappers over
+  `companion-shared`. Keep the web's TanStack Query hooks, the Zustand
+  store and the native-storage persistence.
+
+### The native domain (for Apple now, Android later)
+
+- **RPCs:** add `Companion.*` RPCs to `packages/core/src/contract.ts`, in the
+  style of the existing domains. Every server call the iOS screens need,
+  plus a connection API:
+  - `Companion.setConnection`, `Companion.clearConnection`,
+    `Companion.connection`, which returns the URL and whether a token is
+    stored, never the token.
+  - The **token is stored through `HostSecureStorage`** (the Keychain on
+    Apple), scoped like other credentials. It never crosses back to the UI.
+- **Requests:** server calls go through `HostHttp` (`Host.httpRequest`).
+  Cap response sizes as the other domains do.
+- **Run events:** a streaming RPC (`stream: true`, like
+  `Playback.watchState`), `Companion.watchRun`. It needs a server change:
+  - The core's HTTP port cannot stream, so it cannot read SSE. Add a
+    **WebSocket** version of the run events to the server,
+    `GET /v1/runs/:id/events/ws` with `?token=`, sending the same events and
+    snapshot as the SSE route. Hono on Bun supports `upgradeWebSocket`.
+  - The core connects to it through the existing `HostWebSocket` port, which
+    Coordination already uses on Apple and Android. Add server tests for
+    the WebSocket route.
+  - The web keeps SSE, or switches to the WebSocket route if that turns out
+    simpler.
+- **Media URLs** (preview stream, artwork, library file stream) need
+  `?token=`. Follow the repo rule "signed media URLs are built host-side":
+  - The core exposes the path.
+  - The Apple host builds the final URL with the token from the Keychain,
+    in AonsokuKit.
+  - Such URLs are never logged, persisted, or passed to coordination or
+    system media.
+- **Plugin archive upload:** the HTTP port carries string bodies only, and
+  the file-system port cannot read file contents. Add an **opt-in host
+  port** for a multipart upload from a local file
+  (`Host.uploadFile`: URL, headers, field name, file path → status and
+  body), in the style of the other opt-in bridges in `unified-core.md`.
+  - Implement it on Apple (URLSession upload task).
+  - When the port is not mounted (Android for now), `Companion.installPluginArchive`
+    fails with a clear "not supported on this device" error. Installing from
+    GitHub needs no upload, because the server downloads the release.
+- **Codegen:** after editing `contract.ts`, regenerate the bindings with the
+  command in `AGENTS.md` (Swift `AonsokuCoreGenerated`, Kotlin generated SDK,
+  contract vectors). Never hand-edit generated files.
+  - The Kotlin output under `native/sdk-kotlin/.../generated` changes too.
+    That is generated code, and it is allowed.
+  - **Do not change anything in `android/`** and do not write Android host
+    adapters. If JDK 21 is available, run
+    `./gradlew :sdk-kotlin:testDebugUnitTest` (from `android/`) to prove the
+    generated Kotlin still compiles and the vectors pass. If it is not,
+    say so.
+- **Tests (core):** the contract vectors (codegen does this), schema decoding
+  of fixture responses, error mapping, and the pure helpers.
+  - Take the fixtures from real server responses, and keep them where
+    `companion-server` tests can check that they still match. That way, a
+    server change that breaks the contract fails a test.
+  - Commands:
+    - `pnpm exec vitest run packages/core/src packages/rpc-codegen/src/codegen.test.ts`
+    - `pnpm --filter @aonsoku/core exec tsc --noEmit`
+
+## Workstream E: iOS, iPadOS and macOS (`ios/`)
 
 Read `docs/architecture/apple-ui.md`, `apple-services.md` and
-`apple-mac.md` first. They hold rules that are easy to break.
-
-### Architecture decision
-
-Write a **native Swift Companion client in AonsokuKit**. Do not add a
-unified-core domain. Reasons:
-- the Companion API is a separate, versioned HTTP contract;
-- it needs streaming (SSE) and multipart upload;
-- Android is out of scope, so a core domain would gain nothing yet.
-
-Record this decision in `apple-services.md`. If you find a strong reason to
-do it in the core instead, stop and ask the owner.
+`apple-mac.md` first.
 
 ### AonsokuKit
 
-Add a `Companion/` folder:
-- `CompanionClient`:
-  - URLSession, `Authorization: Bearer`;
-  - Codable types mirroring `src/companion/types.ts`;
-  - typed errors mapped from `{ error: { code } }`;
-  - an SSE reader for `/v1/runs/:id/events`, with reconnect;
-  - multipart upload for plugin archives.
-- `CompanionStore` (`@Perceptible`), created by `AppModel`. It holds the
-  connection, capabilities, discovery, runs, files and admin state.
-- **The token lives in the Keychain** (`KeychainManager`), the URL in
-  preferences.
+- A `CompanionStore` (`@Perceptible`), created by `AppModel`, over the
+  generated `Companion.*` bindings. It holds the connection, capabilities,
+  discovery, runs (with `watchRun`), files and admin state.
+- No native HTTP client for the Companion API: the core owns requests. The
+  only Swift networking is:
+  - the `Host.uploadFile` adapter;
+  - the host-side media URL builder (token from the Keychain).
 - On macOS, follow `StorageLayout`; never write the Electron app's data
   folder.
 
 Respect `PlatformBoundaryTests`: no UIKit, AppKit or MediaPlayer outside
-`Platform/`. Views never construct clients; they read stores through
+`Platform/`. Views never construct services; they read stores through
 `WithPerceptionTracking`.
 
 ### Preview player
 
-- Its own `AVPlayer` in AonsokuKit.
+- Its own `AVPlayer` in AonsokuKit. Like radio, this stays native.
 - Starting a preview pauses main playback through `PlayerStore` /
   `AudioService`.
 - Never touch `MPNowPlayingInfoCenter`, the remote command center,
   scrobbling, history or coordination.
 - Stops on error, on end, and when leaving the screen.
-- Media and artwork URLs carry `?token=`. Never log them, and never put
-  them in anything that is persisted.
 
 ### Screens (`ios/Aonsoku/Features/Companion/`)
 
@@ -449,10 +536,11 @@ The same set as the web:
   - server settings with locks;
   - save, then apply, with the runs-in-progress confirmation;
   - plugins: list, on/off, settings form for every setting type (`file`
-    uses `fileImporter`, e.g. for cookies.txt), actions, restart, remove;
+    uses `fileImporter` and sends the text content, e.g. cookies.txt),
+    actions, restart, remove;
   - install from GitHub with versions and release notes;
   - updates, rollback, pin;
-  - archive upload with `fileImporter`.
+  - archive upload through `fileImporter` and `Host.uploadFile`.
 
 ### Navigation
 
@@ -476,12 +564,6 @@ Native Apple strings are in `ios/native-locales/*.json`. Add at least `en`
 and the Chinese locale the app uses. `node scripts/check-ios-strings.mjs`
 must pass.
 
-### Tests
-
-Only a decoding test of the Companion API contract: Codable against fixture
-JSON taken from real server responses. Put the fixtures where the server
-tests can also check that they still match.
-
 ### Verify
 
 ```bash
@@ -495,13 +577,13 @@ xcodebuild -project ios/Aonsoku.xcodeproj -scheme AonsokuMac \
 node scripts/check-ios-strings.mjs
 ```
 
-Run `build:core` first; `bash scripts/build-ios-tailscale.sh` once if SPM
-resolution needs it. Check the screens in the simulator against a locally
-running Companion Server (`bun src/index.ts` in `companion-server/`; the
-simulator reaches it at `localhost`). Do silent checks only, unless the
-owner has silenced the Mac.
+Run `build:core` before any SwiftPM or Xcode build; run
+`bash scripts/build-ios-tailscale.sh` once if SPM resolution needs it. Check
+the screens in the simulator against a locally running Companion Server
+(`bun src/index.ts` in `companion-server/`; the simulator reaches it at
+`localhost`). Do silent checks only, unless the owner has silenced the Mac.
 
-## Workstream E: documentation
+## Workstream F: documentation
 
 Keep the docs current in the same commits as the changes, or right after:
 - `docs/architecture/companion-server.md`:
@@ -517,8 +599,14 @@ Keep the docs current in the same commits as the changes, or right after:
     restart policy);
   - Web & Electron client;
   - a new **iOS & macOS client** section.
+- `docs/architecture/unified-core.md`: the Companion domain, its RPCs, the
+  `companion-shared` entry, the `Host.uploadFile` opt-in port, and the
+  host-side media URLs.
+- `docs/architecture/web-electron.md`: the web client is now a wrapper over
+  `companion-shared`.
 - `docs/architecture/apple-services.md` and `apple-ui.md`: the Companion
-  client, store, preview player and screens.
+  store, the upload adapter, the media URL builder, the preview player and
+  the screens.
 - `docs/architecture/commands.md`: the new `plugin:*` scripts and the
   Companion CI workflow.
 - `AGENTS.md`: only the map lines (`companion-server/plugins/`, the iOS
@@ -548,6 +636,14 @@ Keep the docs current in the same commits as the changes, or right after:
 - The flow from connecting to importing a track is smooth on desktop and
   phone widths.
 - The plugin UI covers every server feature above.
+
+**Shared core**
+- The Companion domain and `companion-shared` exist, and the web runs on
+  them.
+- Core vitest, the core type check and the codegen vector tests pass. The
+  generated Swift and Kotlin are current; the Kotlin vector tests were run,
+  or the report says why not.
+- The server's WebSocket run-events route has tests.
 
 **iOS and macOS**
 - Both schemes build; `swift test` passes; the strings check passes.
