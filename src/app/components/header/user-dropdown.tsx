@@ -204,16 +204,9 @@ export function AccountDialogs() {
 
 interface AccountMenuContentProps {
   align?: "start" | "center" | "end";
-  side?: "top" | "right" | "bottom" | "left";
-  className?: string;
 }
 
-/** The account menu of a wide window, opened from the header or the sidebar. */
-function AccountMenuContent({
-  align,
-  side,
-  className,
-}: AccountMenuContentProps) {
+function AccountMenuContent({ align }: AccountMenuContentProps) {
   const { username, url, lockUser } = useAppData();
   const setLogoutDialogState = useAppStore(
     (state) => state.actions.setLogoutDialogState,
@@ -223,11 +216,7 @@ function AccountMenuContent({
   const { t } = useTranslation();
 
   return (
-    <DropdownMenuContent
-      align={align}
-      side={side}
-      className={cn("min-w-72", className)}
-    >
+    <DropdownMenuContent align={align} className="min-w-72">
       <DropdownMenuLabel className="font-normal">
         <div className="flex items-center justify-between">
           <div className="flex flex-col space-y-2">
@@ -272,45 +261,6 @@ function AccountMenuContent({
         <span>{t("menu.about")}</span>
       </DropdownMenuItem>
     </DropdownMenuContent>
-  );
-}
-
-/**
- * The account at the bottom of the open sidebar, as the native iPad and Mac
- * sidebars have it: the picture and the name, opening the account menu.
- */
-export function SidebarAccountBar() {
-  const { username } = useAppData();
-  const avatarUrl = useAvatarUrl(username);
-  const badgeVariant = useSyncBadgeVariant();
-
-  return (
-    <div className="shrink-0 border-t px-2 py-2">
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          className="default-ring flex w-full items-center gap-3 rounded-md px-2 py-2 text-left hover-supported:bg-accent data-[state=open]:bg-accent"
-          data-testid="sidebar-account"
-        >
-          <span className="relative size-8 shrink-0">
-            <Avatar className="size-8">
-              <AvatarImage src={avatarUrl ?? undefined} alt="" />
-              <AvatarFallback>
-                <User className="size-4" />
-              </AvatarFallback>
-            </Avatar>
-            <SyncStatusBadge variant={badgeVariant} />
-          </span>
-          <span className="min-w-0 flex-1 truncate text-sm font-medium">
-            {username}
-          </span>
-        </DropdownMenuTrigger>
-        <AccountMenuContent
-          side="top"
-          align="start"
-          className="w-[var(--radix-dropdown-menu-trigger-width)]"
-        />
-      </DropdownMenu>
-    </div>
   );
 }
 
