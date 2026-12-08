@@ -378,9 +378,12 @@ struct LanguageMenu: View {
         }
     }
 
+    /// Reads the language while the body is tracked; the picker calls `get`
+    /// later from its own update, where Perception does not track it.
     private var selection: Binding<String> {
-        Binding(
-            get: { t.language.code },
+        let code = t.language.code
+        return Binding(
+            get: { code },
             set: { code in settings.update { $0.languageCode = code } }
         )
     }
