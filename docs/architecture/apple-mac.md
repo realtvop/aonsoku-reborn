@@ -199,7 +199,9 @@ The native Mac app: same project and shared screens as iOS, plus Mac-only shell,
   `VolumeSlider` and `AudioRoutePicker`; the bars widen under the pointer),
   `MacPlayerViewport` (the viewport's corner reader and the dismiss gesture, which
   do nothing), `MacQueuePanel` (`QueuePanel`), `MacLyricsText` (`LyricsText`,
-  measured and drawn with AppKit; `LyricsMetrics` sizes the lines) and
+  measured and drawn with AppKit; `LyricsMetrics.desktopBaseSize` sizes the
+  lines from the lyrics view with AMLL's web rules, at most 40pt as in the
+  iPad's two-column player) and
   `MacRoutePicker` (an `AVRoutePickerView` labeled with the app's own string).
   The volume, in the full player and the menus, is `PlayerStore.setVolume`, which
   reaches `AppVolumeControl` (`audio.appVolume.v1`) locally or the controlled

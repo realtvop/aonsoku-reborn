@@ -681,6 +681,18 @@ svg#bars .eq-bar--4 {
   @apply w-fit m-auto max-w-[80%] text-balance;
 }
 
+/*
+ * AMLL sizes synced lyrics from the window (`max(5vh, 2.5vw)`, or `8vw` up to
+ * 768px), far too large in a big window for a column narrower than it: the
+ * right panel (at most 480px) and the wide full player's panel (the right
+ * half). There they follow the column with AMLL's narrow-screen rule, up to
+ * the 40px of iOS's two-column player.
+ */
+.lyrics-column .lrc-box {
+  container-type: inline-size;
+  --amll-lp-font-size: clamp(12px, 8cqw, 40px);
+}
+
 /* Fix synced lyrics visibility on light themes and light player backdrops */
 :is(
     .light,

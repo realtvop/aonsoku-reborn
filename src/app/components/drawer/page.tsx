@@ -115,7 +115,7 @@ export function MainDrawerPage() {
               scrollAreaClassName="w-full h-full overflow-auto"
             />
           </ActiveContent>
-          <ActiveContent active={lyricsState}>
+          <ActiveContent active={lyricsState} className="lyrics-column">
             <LyricsTab />
           </ActiveContent>
         </div>

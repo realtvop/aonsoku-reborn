@@ -348,6 +348,10 @@ player's motion, without Liquid Glass.
   over 0.38s when the panel opens or closes, and lays out at once when the
   window changes size; the panel fades over 240ms. Narrower windows use the
   stacked layout.
+- AMLL sizes synced lyrics from the window. In the two columns that show
+  them beside other content, the right panel and the wide player's panel
+  (`.lyrics-column` in `src/index.css`), they follow the column instead: 8%
+  of its width, from 12 to 40px, the iOS two-column size.
 - The phone's queue (`queue.tsx`, `queue-scroll.ts`) rests with the current
   song's cover 8px below the top, with what plays next at the top, or with the
   current song just below the history; a scroll that ends within 44px of one

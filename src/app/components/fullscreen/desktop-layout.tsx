@@ -262,7 +262,7 @@ export const DesktopLayout = memo(function DesktopLayout() {
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -20 }}
                   transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
-                  className="h-full"
+                  className="lyrics-column h-full"
                 >
                   <MemoLyricsTab />
                 </motion.div>
