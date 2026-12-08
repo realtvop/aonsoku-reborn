@@ -1348,6 +1348,9 @@ extension PlayerStore {
                 }
             }
             localSong = playback.currentSong.map { song(from: QueueSong(core: $0)) }
+            if playback.status == .playing, let current = playback.currentSong {
+                audio.donateSiriAlbum(for: QueueSong(core: current))
+            }
         }
         guard let queue = coreQueueState else {
             if corePlaybackState != nil, localSong == nil || localSong?.id != previousSongID {

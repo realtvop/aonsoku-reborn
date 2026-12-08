@@ -24,6 +24,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
     private var carPlaySelectionTimeout: DispatchWorkItem?
     private var carPlaySelectionCompletion: ((Result<Void, Error>) -> Void)?
     private let databaseManager: DatabaseManager
+    /// The album last offered to Siri, so each album is donated once per run.
+    @MainActor private var lastSuggestedAlbum: String?
     private let sourceResolver: NativeSourceResolver
     private let storage: StorageLayout
     private let downloadManager: NativeDownloadManager
@@ -1725,6 +1727,25 @@ public final class AudioService: NSObject, @unchecked Sendable {
         updateNowPlayingPlaybackInfo()
         publishStateUpdate()
         NotificationCenter.default.post(name: .aonsokuAudioStateDidChange, object: self)
+    }
+
+    /// Offers the album of a song that started playing to Siri, once per
+    /// album in a row, so Siri can suggest playing it again.
+    @MainActor
+    func donateSiriAlbum(for song: QueueSong) {
+        guard SiriAlbumSuggestions.isAvailable else { return }
+        guard let albumID = song.albumId, !albumID.isEmpty else {
+            lastSuggestedAlbum = nil
+            return
+        }
+        guard lastSuggestedAlbum != albumID, let credentials = KeychainManager.retrieve() else { return }
+        lastSuggestedAlbum = albumID
+        let startedAt = Date()
+        Task.detached(priority: .utility) { [databaseManager, storage] in
+            await SiriAlbumSuggestions.donate(
+                song: song, startedAt: startedAt, credentials: credentials, db: databaseManager, storage: storage
+            )
+        }
     }
 
     private func emitProgress() {

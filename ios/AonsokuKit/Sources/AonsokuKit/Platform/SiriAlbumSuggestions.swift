@@ -28,22 +28,21 @@ enum SiriAlbumSuggestions {
     ) async {
         #if os(iOS)
         guard let albumID = song.albumId, matchesCurrentAccount(credentials) else { return }
-        let album = try? AlbumRepository(db: db.dbPool).getById(albumID)
-        let name = album?.name ?? song.album
+        let name = song.album
         guard !name.isEmpty else { return }
 
         let cache = ImageCacheManager(
             db: db.dbPool, client: NetworkService.shared.client(for: .artwork),
             credentialsProvider: { matchesCurrentAccount(credentials) ? credentials : nil }, storage: storage
         )
-        let coverID = album?.coverArt ?? song.coverArtId ?? albumID
+        let coverID = song.coverArtId ?? albumID
         var artwork = cache.readCoverImage(coverArtId: coverID)?.data
         if artwork == nil {
             if let url = try? await cache.downloadCoverImage(coverArtId: coverID, size: "300") {
                 artwork = try? Data(contentsOf: url)
             }
-            if artwork == nil, let songCoverID = song.coverArtId, songCoverID != coverID {
-                artwork = cache.readCoverImage(coverArtId: songCoverID)?.data
+            if artwork == nil, coverID != albumID {
+                artwork = cache.readCoverImage(coverArtId: albumID)?.data
             }
         }
 
@@ -51,7 +50,7 @@ enum SiriAlbumSuggestions {
         let item = INMediaItem(
             identifier: identifierPrefix(for: credentials) + albumID,
             title: name, type: .album, artwork: artwork.map { INImage(imageData: $0) },
-            artist: album?.artist ?? song.artist
+            artist: song.artist
         )
         let intent = INPlayMediaIntent(
             mediaItems: nil, mediaContainer: item, playShuffled: nil, playbackRepeatMode: .unknown,
