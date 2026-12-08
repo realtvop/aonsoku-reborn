@@ -8,7 +8,15 @@ import {
   SearchOptions,
   RadioStation,
   RadioStationInput,
+  RandomSongsOptions,
+  SongsByGenreOptions,
   StarTarget,
+  TopSongsOptions,
+  SubsonicAlbumInfo,
+  SubsonicArtistInfo,
+  SubsonicPlaylist,
+  SubsonicScanStatus,
+  SubsonicUser,
   SubsonicAlbum,
   SubsonicAlbumDetail,
   SubsonicArtist,
@@ -85,6 +93,43 @@ export const SubsonicRpcs = RpcGroup.make(
     payload: { id: Schema.String, rating: Schema.Int },
     error,
   }),
+  Rpc.make("Subsonic.getAlbumInfo", {
+    payload: ID,
+    success: SubsonicAlbumInfo,
+    error,
+  }),
+  Rpc.make("Subsonic.getArtistInfo", {
+    payload: ID,
+    success: SubsonicArtistInfo,
+    error,
+  }),
+  Rpc.make("Subsonic.getTopSongs", {
+    payload: TopSongsOptions,
+    success: Schema.Array(SubsonicSong),
+    error,
+  }),
+  Rpc.make("Subsonic.getRandomSongs", {
+    payload: RandomSongsOptions,
+    success: Schema.Array(SubsonicSong),
+    error,
+  }),
+  Rpc.make("Subsonic.getSongsByGenre", {
+    payload: SongsByGenreOptions,
+    success: Schema.Array(SubsonicSong),
+    error,
+  }),
+  Rpc.make("Subsonic.getStarred", { success: SubsonicSearchResult, error }),
+  Rpc.make("Subsonic.getPlaylists", {
+    success: Schema.Array(SubsonicPlaylist),
+    error,
+  }),
+  Rpc.make("Subsonic.getUser", {
+    payload: { username: Schema.String },
+    success: SubsonicUser,
+    error,
+  }),
+  Rpc.make("Subsonic.getScanStatus", { success: SubsonicScanStatus, error }),
+  Rpc.make("Subsonic.startScan", { success: SubsonicScanStatus, error }),
   Rpc.make("Subsonic.star", { payload: StarTarget, error }),
   Rpc.make("Subsonic.unstar", { payload: StarTarget, error }),
 );
@@ -130,6 +175,24 @@ export function makeSubsonicRpcHandlers<R = never>(
           run((client) => client.deleteRadio(id)),
         "Subsonic.setRating": ({ id, rating }) =>
           run((client) => client.setRating(id, rating)),
+        "Subsonic.getAlbumInfo": ({ id }) =>
+          run((client) => client.getAlbumInfo(id)),
+        "Subsonic.getArtistInfo": ({ id }) =>
+          run((client) => client.getArtistInfo(id)),
+        "Subsonic.getTopSongs": ({ artist, count }) =>
+          run((client) => client.getTopSongs(artist, count ?? 50)),
+        "Subsonic.getRandomSongs": (options) =>
+          run((client) => client.getRandomSongs(options)),
+        "Subsonic.getSongsByGenre": ({ genre, count, offset }) =>
+          run((client) =>
+            client.getSongsByGenre(genre, count ?? 10, offset ?? 0),
+          ),
+        "Subsonic.getStarred": () => run((client) => client.getStarred2()),
+        "Subsonic.getPlaylists": () => run((client) => client.getPlaylists()),
+        "Subsonic.getUser": ({ username }) =>
+          run((client) => client.getUser(username)),
+        "Subsonic.getScanStatus": () => run((client) => client.getScanStatus()),
+        "Subsonic.startScan": () => run((client) => client.startScan()),
         "Subsonic.star": (target) =>
           run(
             (client) => annotate?.(client, target, true) ?? client.star(target),

@@ -501,6 +501,10 @@ public struct SubsonicClient: Sendable {
         return try await client.callUnary(tag: "Subsonic.getAlbum", payload: payload, errorType: SubsonicGetAlbumError.self)
     }
 
+    public func getAlbumInfo(_ payload: SubsonicGetAlbumInfoPayload) async throws -> SubsonicGetAlbumInfoSuccess {
+        return try await client.callUnary(tag: "Subsonic.getAlbumInfo", payload: payload, errorType: SubsonicGetAlbumInfoError.self)
+    }
+
     public func getAlbumList(_ payload: AlbumListOptions) async throws -> [SubsonicAlbum] {
         return try await client.callUnary(tag: "Subsonic.getAlbumList", payload: payload, errorType: SubsonicGetAlbumListError.self)
     }
@@ -511,6 +515,10 @@ public struct SubsonicClient: Sendable {
 
     public func getArtist(_ payload: SubsonicGetArtistPayload) async throws -> SubsonicArtistDetail {
         return try await client.callUnary(tag: "Subsonic.getArtist", payload: payload, errorType: SubsonicGetArtistError.self)
+    }
+
+    public func getArtistInfo(_ payload: SubsonicGetArtistInfoPayload) async throws -> SubsonicGetArtistInfoSuccess {
+        return try await client.callUnary(tag: "Subsonic.getArtistInfo", payload: payload, errorType: SubsonicGetArtistInfoError.self)
     }
 
     public func getArtists() async throws -> [SubsonicArtist] {
@@ -525,12 +533,40 @@ public struct SubsonicClient: Sendable {
         return try await client.callUnary(tag: "Subsonic.getPlaylist", payload: payload, errorType: SubsonicGetPlaylistError.self)
     }
 
+    public func getPlaylists() async throws -> [SubsonicPlaylist] {
+        return try await client.callUnary(tag: "Subsonic.getPlaylists", payload: RpcVoid(), errorType: SubsonicGetPlaylistsError.self)
+    }
+
     public func getRadios() async throws -> [SubsonicGetRadiosSuccessItem] {
         return try await client.callUnary(tag: "Subsonic.getRadios", payload: RpcVoid(), errorType: SubsonicGetRadiosError.self)
     }
 
+    public func getRandomSongs(_ payload: SubsonicGetRandomSongsPayload) async throws -> [SubsonicSong] {
+        return try await client.callUnary(tag: "Subsonic.getRandomSongs", payload: payload, errorType: SubsonicGetRandomSongsError.self)
+    }
+
+    public func getScanStatus() async throws -> SubsonicGetScanStatusSuccess {
+        return try await client.callUnary(tag: "Subsonic.getScanStatus", payload: RpcVoid(), errorType: SubsonicGetScanStatusError.self)
+    }
+
     public func getSong(_ payload: SubsonicGetSongPayload) async throws -> SubsonicSong {
         return try await client.callUnary(tag: "Subsonic.getSong", payload: payload, errorType: SubsonicGetSongError.self)
+    }
+
+    public func getSongsByGenre(_ payload: SubsonicGetSongsByGenrePayload) async throws -> [SubsonicSong] {
+        return try await client.callUnary(tag: "Subsonic.getSongsByGenre", payload: payload, errorType: SubsonicGetSongsByGenreError.self)
+    }
+
+    public func getStarred() async throws -> SubsonicSearchResult {
+        return try await client.callUnary(tag: "Subsonic.getStarred", payload: RpcVoid(), errorType: SubsonicGetStarredError.self)
+    }
+
+    public func getTopSongs(_ payload: SubsonicGetTopSongsPayload) async throws -> [SubsonicSong] {
+        return try await client.callUnary(tag: "Subsonic.getTopSongs", payload: payload, errorType: SubsonicGetTopSongsError.self)
+    }
+
+    public func getUser(_ payload: SubsonicGetUserPayload) async throws -> SubsonicGetUserSuccess {
+        return try await client.callUnary(tag: "Subsonic.getUser", payload: payload, errorType: SubsonicGetUserError.self)
     }
 
     public func ping() async throws -> SubsonicServerInfo {
@@ -551,6 +587,10 @@ public struct SubsonicClient: Sendable {
 
     public func star(_ payload: StarTarget) async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Subsonic.star", payload: payload, errorType: SubsonicStarError.self)
+    }
+
+    public func startScan() async throws -> SubsonicGetScanStatusSuccess {
+        return try await client.callUnary(tag: "Subsonic.startScan", payload: RpcVoid(), errorType: SubsonicStartScanError.self)
     }
 
     public func unstar(_ payload: StarTarget) async throws -> Void {

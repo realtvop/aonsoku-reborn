@@ -617,7 +617,7 @@ describe("Subsonic authentication and contract", () => {
       true,
     );
     expect(validated.core.groups.map(({ rpcs }) => rpcs.length)).toEqual([
-      10, 18,
+      10, 28,
     ]);
     expect(validated.host.groups.flatMap(({ rpcs }) => rpcs)).toHaveLength(12);
   });

@@ -9,7 +9,11 @@ import {
 } from "./shared.ts";
 import {
   type SubsonicAlbum,
+  type SubsonicAlbumInfo,
   type SubsonicArtist,
+  type SubsonicArtistInfo,
+  type SubsonicScanStatus,
+  type SubsonicUser,
   SubsonicError,
   type SubsonicGenre,
   type SubsonicPlaylist,
@@ -263,6 +267,60 @@ export function searchResult(value: JsonObject): SubsonicSearchResult {
     artists: collection(value.artist, artist),
     albums: collection(value.album, album),
     songs: collection(value.song, song),
+  };
+}
+
+export function albumInfo(value: JsonObject): SubsonicAlbumInfo {
+  return {
+    notes: text(value.notes),
+    musicBrainzId: text(value.musicBrainzId),
+    lastFmUrl: text(value.lastFmUrl),
+    smallImageUrl: text(value.smallImageUrl),
+    mediumImageUrl: text(value.mediumImageUrl),
+    largeImageUrl: text(value.largeImageUrl),
+  };
+}
+
+export function artistInfo(value: JsonObject): SubsonicArtistInfo {
+  return {
+    biography: text(value.biography),
+    musicBrainzId: text(value.musicBrainzId),
+    lastFmUrl: text(value.lastFmUrl),
+    smallImageUrl: text(value.smallImageUrl),
+    mediumImageUrl: text(value.mediumImageUrl),
+    largeImageUrl: text(value.largeImageUrl),
+    similarArtists: items(value.similarArtist, artist),
+  };
+}
+
+export function user(value: JsonObject): SubsonicUser | null {
+  const username = text(value.username);
+  if (username === null) return null;
+  const flag = (key: string) => boolean(value[key]) ?? false;
+  return {
+    username,
+    email: text(value.email),
+    scrobblingEnabled: flag("scrobblingEnabled"),
+    adminRole: flag("adminRole"),
+    settingsRole: flag("settingsRole"),
+    downloadRole: flag("downloadRole"),
+    uploadRole: flag("uploadRole"),
+    playlistRole: flag("playlistRole"),
+    coverArtRole: flag("coverArtRole"),
+    commentRole: flag("commentRole"),
+    podcastRole: flag("podcastRole"),
+    streamRole: flag("streamRole"),
+    jukeboxRole: flag("jukeboxRole"),
+    shareRole: flag("shareRole"),
+  };
+}
+
+export function scanStatus(value: JsonObject): SubsonicScanStatus {
+  return {
+    scanning: boolean(value.scanning) ?? false,
+    count: integer(value.count),
+    folderCount: integer(value.folderCount),
+    lastScan: text(value.lastScan),
   };
 }
 

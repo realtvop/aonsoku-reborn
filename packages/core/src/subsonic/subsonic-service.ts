@@ -13,12 +13,15 @@ import {
   type SearchOptions,
   type RadioStation,
   type RadioStationInput,
+  type RandomSongsOptions,
   type StarTarget,
   SubsonicError,
 } from "./models.ts";
 import {
   album,
+  albumInfo,
   artist,
+  artistInfo,
   collection,
   genre,
   items,
@@ -26,9 +29,11 @@ import {
   object,
   playlist,
   radio,
+  scanStatus,
   searchResult,
   serverInfo,
   song,
+  user,
 } from "./response.ts";
 import { serverURLFallback } from "./server-url-fallback.ts";
 
@@ -249,6 +254,67 @@ function makeSubsonicService(routing: SessionRouting) {
           : Effect.asVoid(
               send("setRating", queryParams({ id, rating }), false),
             ),
+      getAlbumInfo: (id: string) =>
+        Effect.flatMap(send("getAlbumInfo2", [["id", id]]), (response) =>
+          readContainer(response, "albumInfo", albumInfo),
+        ),
+      getArtistInfo: (id: string) =>
+        Effect.flatMap(
+          send("getArtistInfo2", queryParams({ id, includeNotPresent: false })),
+          (response) => readContainer(response, "artistInfo2", artistInfo),
+        ),
+      getTopSongs: (artistName: string, count: number) =>
+        Effect.flatMap(
+          send("getTopSongs", queryParams({ artist: artistName, count })),
+          (response) =>
+            readContainer(response, "topSongs", (top) =>
+              collection(top.song, song),
+            ),
+        ),
+      getRandomSongs: ({
+        size = 10,
+        genre,
+        fromYear,
+        toYear,
+      }: RandomSongsOptions) =>
+        Effect.flatMap(
+          send(
+            "getRandomSongs",
+            queryParams({ size, genre, fromYear, toYear }),
+          ),
+          (response) =>
+            readContainer(response, "randomSongs", (random) =>
+              collection(random.song, song),
+            ),
+        ),
+      getSongsByGenre: (genreName: string, count: number, offset: number) =>
+        Effect.flatMap(
+          send(
+            "getSongsByGenre",
+            queryParams({ genre: genreName, count, offset }),
+          ),
+          (response) =>
+            readContainer(response, "songsByGenre", (byGenre) =>
+              collection(byGenre.song, song),
+            ),
+        ),
+      getUser: (username: string) =>
+        Effect.flatMap(send("getUser", [["username", username]]), (response) =>
+          decode(() => {
+            const result = user(object(response.user));
+            if (result === null)
+              throw new SubsonicError({ kind: "invalidResponse" });
+            return result;
+          }),
+        ),
+      getScanStatus: () =>
+        Effect.flatMap(send("getScanStatus"), (response) =>
+          readContainer(response, "scanStatus", scanStatus),
+        ),
+      startScan: () =>
+        Effect.flatMap(send("startScan", [], false), (response) =>
+          readContainer(response, "scanStatus", scanStatus),
+        ),
       getStarred2: () =>
         Effect.flatMap(send("getStarred2"), (response) =>
           readContainer(response, "starred2", searchResult),

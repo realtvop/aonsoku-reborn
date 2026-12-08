@@ -206,3 +206,69 @@ export const StarTarget = Schema.Struct({
   artistIds: Schema.optional(Schema.Array(Schema.String)),
 });
 export type StarTarget = typeof StarTarget.Type;
+
+export const SubsonicAlbumInfo = Schema.Struct({
+  notes: Text,
+  musicBrainzId: Text,
+  lastFmUrl: Text,
+  smallImageUrl: Text,
+  mediumImageUrl: Text,
+  largeImageUrl: Text,
+});
+export type SubsonicAlbumInfo = typeof SubsonicAlbumInfo.Type;
+
+export const SubsonicArtistInfo = Schema.Struct({
+  biography: Text,
+  musicBrainzId: Text,
+  lastFmUrl: Text,
+  smallImageUrl: Text,
+  mediumImageUrl: Text,
+  largeImageUrl: Text,
+  similarArtists: Schema.Array(SubsonicArtist),
+});
+export type SubsonicArtistInfo = typeof SubsonicArtistInfo.Type;
+
+export const SubsonicUser = Schema.Struct({
+  username: Schema.String,
+  email: Text,
+  scrobblingEnabled: Schema.Boolean,
+  adminRole: Schema.Boolean,
+  settingsRole: Schema.Boolean,
+  downloadRole: Schema.Boolean,
+  uploadRole: Schema.Boolean,
+  playlistRole: Schema.Boolean,
+  coverArtRole: Schema.Boolean,
+  commentRole: Schema.Boolean,
+  podcastRole: Schema.Boolean,
+  streamRole: Schema.Boolean,
+  jukeboxRole: Schema.Boolean,
+  shareRole: Schema.Boolean,
+});
+export type SubsonicUser = typeof SubsonicUser.Type;
+
+export const SubsonicScanStatus = Schema.Struct({
+  scanning: Schema.Boolean,
+  count: Integer,
+  folderCount: Integer,
+  lastScan: Text,
+});
+export type SubsonicScanStatus = typeof SubsonicScanStatus.Type;
+
+export const RandomSongsOptions = Schema.Struct({
+  size: Schema.optional(Schema.Int),
+  genre: Schema.optional(Schema.String),
+  fromYear: Schema.optional(Schema.Int),
+  toYear: Schema.optional(Schema.Int),
+});
+export type RandomSongsOptions = typeof RandomSongsOptions.Type;
+
+export const TopSongsOptions = Schema.Struct({
+  artist: Schema.String,
+  count: Schema.optional(Schema.Int),
+});
+
+export const SongsByGenreOptions = Schema.Struct({
+  genre: Schema.String,
+  count: Schema.optional(Schema.Int),
+  offset: Schema.optional(Schema.Int),
+});
