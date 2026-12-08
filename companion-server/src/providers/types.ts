@@ -10,8 +10,12 @@ export interface ProviderInfo {
   supportsDownload: boolean;
   requiresServices: string[];
   status: ProviderStatus;
-  /** `builtin` (yt-dlp) or `plugin` (loaded from `${DATA_DIR}/plugins`). */
-  kind: "builtin" | "plugin";
+  /**
+   * `bundled`: a plugin shipped with the server (`companion-server/plugins`,
+   * e.g. yt-dlp); `plugin`: installed in `${DATA_DIR}/plugins`; `builtin`:
+   * registered in code (tests and embedders).
+   */
+  kind: "builtin" | "bundled" | "plugin";
   message?: string | null;
 }
 

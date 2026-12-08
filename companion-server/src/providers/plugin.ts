@@ -5,6 +5,12 @@ import { ApiError, errorMessage } from "../http/errors";
 import { logger } from "../log";
 import { assertInside, isInside } from "../util/paths";
 import { baseChildEnv, killProcessGroup } from "../util/process";
+import {
+  type PluginActionSpec,
+  type PluginSettingSpec,
+  parseActionSpecs,
+  parseSettingSpecs,
+} from "./plugin-settings";
 import type {
   DownloadContext,
   DownloadedFile,
@@ -22,13 +28,26 @@ const log = logger("plugins");
 export interface PluginManifest {
   id: string;
   name: string;
+  version: string | null;
+  description: string | null;
+  homepage: string | null;
   /** Argument array, run with the plugin directory as cwd. */
   command: string[];
   capabilities: { search: boolean; instantPreview: boolean; download: boolean };
   requiresServices: string[];
   recommendedWorkflowId: string | null;
   callTimeoutMs: number | null;
+  /** Settings the app shows; values arrive in `initialize`. */
+  settings: PluginSettingSpec[];
+  /** Buttons the app shows; each calls the plugin's `action` method. */
+  actions: PluginActionSpec[];
+  /** Host environment variables the plugin asks for (e.g. `YTDLP_BIN`). */
+  env: string[];
 }
+
+/** Variables a plugin can never receive, whatever its manifest says. */
+const PRIVATE_ENV =
+  /^(COMPANION_TOKEN|NAVIDROME_|ALLOWED_IDENTITY_ORIGINS|DATA_DIR$|MUSIC_DIR$)/;
 
 export function parseManifest(raw: unknown): PluginManifest {
   if (!raw || typeof raw !== "object")
@@ -46,6 +65,18 @@ export function parseManifest(raw: unknown): PluginManifest {
   ) {
     throw new Error("manifest.command must be a non-empty string array");
   }
+  const env = Array.isArray(value.env)
+    ? value.env.filter(
+        (name): name is string =>
+          typeof name === "string" &&
+          /^[A-Z][A-Z0-9_]{0,63}$/.test(name) &&
+          !PRIVATE_ENV.test(name),
+      )
+    : [];
+  const text = (key: string) =>
+    typeof value[key] === "string" && (value[key] as string).trim() !== ""
+      ? (value[key] as string)
+      : null;
   const caps = (value.capabilities ?? {}) as Record<string, unknown>;
   const services = Array.isArray(value.requiresServices)
     ? value.requiresServices.filter((s): s is string => typeof s === "string")
@@ -53,6 +84,9 @@ export function parseManifest(raw: unknown): PluginManifest {
   return {
     id,
     name: typeof value.name === "string" ? value.name : id,
+    version: text("version"),
+    description: text("description"),
+    homepage: text("homepage"),
     command: command as string[],
     capabilities: {
       search: caps.search === true,
@@ -66,6 +100,9 @@ export function parseManifest(raw: unknown): PluginManifest {
         : null,
     callTimeoutMs:
       typeof value.callTimeoutMs === "number" ? value.callTimeoutMs : null,
+    settings: parseSettingSpecs(value.settings),
+    actions: parseActionSpecs(value.actions),
+    env,
   };
 }
 
@@ -81,6 +118,14 @@ export interface PluginHostOptions {
   callTimeoutMs: number;
   downloadTimeoutMs: number;
   serviceUrls: () => Record<string, { url: string }>;
+  /** Where the plugin keeps its data; defaults to `<plugin dir>/data`. */
+  dataDir?: string;
+  /** Current settings, sent in `initialize`. */
+  settings?: () => Record<string, unknown>;
+  /** Where the manifest's `env` names are read; defaults to process.env. */
+  env?: NodeJS.ProcessEnv;
+  /** `bundled` plugins ship with the server; `installed` ones do not. */
+  source?: "bundled" | "installed";
   /** Consecutive failures before the circuit opens. */
   failureThreshold?: number;
   cooldownMs?: number;
@@ -115,7 +160,7 @@ export class PluginProvider implements Provider {
   }
 
   get dataDir() {
-    return path.join(this.dir, "data");
+    return this.options.dataDir ?? path.join(this.dir, "data");
   }
 
   info(): ProviderInfo {
@@ -127,7 +172,7 @@ export class PluginProvider implements Provider {
       supportsDownload: this.manifest.capabilities.download,
       requiresServices: this.manifest.requiresServices,
       status: Date.now() < this.#openUntil ? "unavailable" : this.#status,
-      kind: "plugin",
+      kind: this.options.source === "bundled" ? "bundled" : "plugin",
       message: this.#message,
     };
   }
@@ -157,6 +202,7 @@ export class PluginProvider implements Provider {
         cmd: this.manifest.command,
         cwd: this.dir,
         env: baseChildEnv({
+          ...this.#requestedEnv(),
           AONSOKU_PLUGIN_ID: this.id,
           AONSOKU_PLUGIN_DATA_DIR: this.dataDir,
         }),
@@ -183,12 +229,61 @@ export class PluginProvider implements Provider {
       await this.#send({
         id: 0,
         method: "initialize",
-        params: { protocolVersion: 1, dataDir: this.dataDir },
+        params: {
+          protocolVersion: 1,
+          dataDir: this.dataDir,
+          settings: this.options.settings?.() ?? {},
+        },
       });
     })().finally(() => {
       this.#starting = null;
     });
     return this.#starting;
+  }
+
+  #requestedEnv() {
+    const env: Record<string, string> = {};
+    for (const name of this.manifest.env) {
+      const value = (this.options.env ?? process.env)[name];
+      if (value !== undefined) env[name] = value;
+    }
+    return env;
+  }
+
+  /**
+   * Stops the process and clears the circuit breaker; the next call starts
+   * it again with fresh settings. Calls in flight fail.
+   */
+  restart() {
+    this.#failures = 0;
+    this.#openUntil = 0;
+    this.#status = "degraded";
+    this.#message = "Restarting";
+    const child = this.#child;
+    // Detach first, so the exit handler treats this as expected.
+    this.#child = null;
+    for (const [id, pending] of this.#pending) {
+      clearTimeout(pending.timer);
+      pending.reject(new Error("Plugin restarted"));
+      this.#pending.delete(id);
+    }
+    if (child) killProcessGroup(child.pid);
+  }
+
+  /** Runs one of the manifest's actions, e.g. "check sign-in". */
+  async runAction(actionId: string): Promise<{ ok: boolean; message: string }> {
+    if (!this.manifest.actions.some((action) => action.id === actionId)) {
+      throw new ApiError(404, "NOT_FOUND", `Unknown action ${actionId}`);
+    }
+    const result = (await this.call(
+      "action",
+      { action: actionId, services: this.options.serviceUrls() },
+      { timeoutMs: 120_000 },
+    )) as { ok?: unknown; message?: unknown } | null;
+    return {
+      ok: result?.ok !== false,
+      message: typeof result?.message === "string" ? result.message : "",
+    };
   }
 
   async #send(message: unknown) {
@@ -564,9 +659,60 @@ function toSearchItem(
   };
 }
 
+export interface PluginEntry {
+  /** Folder name inside the plugins directory. */
+  name: string;
+  /** Canonical plugin directory. */
+  dir: string;
+  manifest: PluginManifest;
+}
+
+/** Reads `<dir>/plugin.json`. */
+export async function readPluginDir(dir: string): Promise<PluginManifest> {
+  return parseManifest(
+    JSON.parse(await readFile(path.join(dir, "plugin.json"), "utf8")),
+  );
+}
+
 /**
- * Loads every `${pluginsDir}/<dir>/plugin.json`. A broken manifest skips that
- * plugin only; ids that clash with built-ins or each other are rejected.
+ * Reads every `${pluginsDir}/<dir>/plugin.json`. A broken manifest skips
+ * that folder only; a repeated id keeps the first folder (sorted by name).
+ */
+export async function scanPlugins(pluginsDir: string): Promise<{
+  entries: PluginEntry[];
+  errors: { dir: string; error: string }[];
+}> {
+  const entries: PluginEntry[] = [];
+  const errors: { dir: string; error: string }[] = [];
+  let names: string[] = [];
+  try {
+    names = (await readdir(pluginsDir, { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+      .map((entry) => entry.name)
+      .sort();
+  } catch {
+    return { entries, errors };
+  }
+  const seen = new Set<string>();
+  for (const name of names) {
+    const dir = path.join(pluginsDir, name);
+    try {
+      const manifest = await readPluginDir(dir);
+      if (seen.has(manifest.id))
+        throw new Error(`duplicate provider id ${manifest.id}`);
+      seen.add(manifest.id);
+      entries.push({ name, dir: await realpath(dir), manifest });
+    } catch (error) {
+      errors.push({ dir: name, error: errorMessage(error) });
+      log.warn(`skipping plugin ${name}/: ${errorMessage(error)}`);
+    }
+  }
+  return { entries, errors };
+}
+
+/**
+ * Loads every plugin in `pluginsDir`, rejecting ids in `reservedIds`. Used
+ * by tests and embedders; the server goes through `ProviderRegistry`.
  */
 export async function loadPlugins(
   pluginsDir: string,
@@ -576,33 +722,17 @@ export async function loadPlugins(
   plugins: PluginProvider[];
   errors: { dir: string; error: string }[];
 }> {
+  const { entries, errors } = await scanPlugins(pluginsDir);
   const plugins: PluginProvider[] = [];
-  const errors: { dir: string; error: string }[] = [];
-  let entries: string[] = [];
-  try {
-    entries = (await readdir(pluginsDir, { withFileTypes: true }))
-      .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
-      .map((entry) => entry.name)
-      .sort();
-  } catch {
-    return { plugins, errors };
-  }
-  const seen = new Set(reservedIds);
-  for (const name of entries) {
-    const dir = path.join(pluginsDir, name);
-    try {
-      const manifest = parseManifest(
-        JSON.parse(await readFile(path.join(dir, "plugin.json"), "utf8")),
-      );
-      if (seen.has(manifest.id))
-        throw new Error(`duplicate provider id ${manifest.id}`);
-      seen.add(manifest.id);
-      plugins.push(new PluginProvider(manifest, await realpath(dir), options));
-      log.info(`loaded plugin ${manifest.id} from ${name}/`);
-    } catch (error) {
-      errors.push({ dir: name, error: errorMessage(error) });
-      log.warn(`skipping plugin ${name}/: ${errorMessage(error)}`);
+  for (const entry of entries) {
+    if (reservedIds.has(entry.manifest.id)) {
+      errors.push({
+        dir: entry.name,
+        error: `duplicate provider id ${entry.manifest.id}`,
+      });
+      continue;
     }
+    plugins.push(new PluginProvider(entry.manifest, entry.dir, options));
   }
   return { plugins, errors };
 }
