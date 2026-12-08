@@ -1,6 +1,15 @@
 import { DurableObject } from "cloudflare:workers";
 import { applyOperation, mergeLegacy, operationInput } from "./history";
-import type { Envelope, LegacyImportRequest } from "./protocol";
+import {
+  applyPreferences,
+  preferenceOperations,
+  pullPreferences,
+} from "./preferences";
+import type {
+  Envelope,
+  LegacyImportRequest,
+  PreferencePushResponse,
+} from "./protocol";
 import { type Attachment, GRACE, OFFLINE_TTL, Realtime } from "./realtime";
 import {
   ApiError,
@@ -424,6 +433,23 @@ export class AccountCoordinator extends DurableObject<Env, unknown> {
       });
       await this.scheduleAlarm();
       return json({ mergedSongIds, isFirstDevice: current.length === 0 });
+    }
+    if (request.method === "GET" && path === "/v1/preferences")
+      return json(pullPreferences(this.store, this.meta(), url.searchParams));
+    if (request.method === "POST" && path === "/v1/preferences") {
+      const operations = preferenceOperations((await body(request)).operations);
+      const { namespaces, ...response } = applyPreferences(
+        this.store,
+        operations,
+      );
+      // Preference records never expire, so no alarm is scheduled here.
+      if (namespaces.length)
+        this.realtime.broadcastPreferences(
+          device.id,
+          response.latestRevision,
+          namespaces,
+        );
+      return json(response satisfies PreferencePushResponse);
     }
     fail("not_found", "route not found", 404);
   }

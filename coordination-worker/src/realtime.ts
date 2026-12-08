@@ -1,9 +1,10 @@
-import type {
-  CoordinationErrorCode,
-  DeviceDto,
-  Envelope,
-  Payload,
-  PlaybackSnapshot,
+import {
+  CoordinationCapability,
+  type CoordinationErrorCode,
+  type DeviceDto,
+  type Envelope,
+  type Payload,
+  type PlaybackSnapshot,
 } from "./protocol";
 import { ApiError, fail, integer, uuid } from "./security";
 import { type Device, type Handoff, type Session, Store } from "./store";
@@ -104,6 +105,32 @@ export class Realtime {
     for (const ws of this.sockets())
       if (this.attachment(ws).joined)
         this.send(ws, { type: "devices_changed", devices });
+  }
+  // After a preference write, tells the account's other devices that
+  // negotiated PREFERENCES to pull; the writer already has its results.
+  broadcastPreferences(
+    sourceDeviceId: string,
+    latestRevision: number,
+    namespaces: string[],
+  ) {
+    for (const ws of this.sockets()) {
+      const a = this.attachment(ws);
+      if (
+        !a.joined ||
+        a.deviceId === sourceDeviceId ||
+        !(a.capabilities & CoordinationCapability.PREFERENCES)
+      )
+        continue;
+      try {
+        this.send(ws, {
+          type: "preferences_changed",
+          latestRevision,
+          namespaces,
+        });
+      } catch {
+        // A closing socket catches up by pulling on its next welcome.
+      }
+    }
   }
   projection(s: Session): Payload {
     return {
@@ -265,7 +292,8 @@ export class Realtime {
         fail("forbidden", "hello device mismatch");
       integer(env.capabilities, 0, 0xffffffff);
       a.joined = true;
-      a.capabilities = env.capabilities & 15;
+      // HISTORY | OBSERVE | CONTROL | HANDOFF | PREFERENCES
+      a.capabilities = env.capabilities & 31;
       ws.serializeAttachment(a);
       this.send(ws, {
         type: "welcome",
