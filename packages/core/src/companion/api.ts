@@ -453,9 +453,12 @@ export const companionApi = {
 /**
  * Media and event paths. Players and image views cannot send headers, so
  * the platform adds the token as `?token=` (`companionMediaUrl`), and only
- * for this server's own origin. Such URLs stay in the Companion screens and
- * the isolated preview player: never in logs, persisted state, the main
- * queue, coordination or system media.
+ * for this server's own origin. The token-free paths are what the main
+ * queue holds: a preview song's ID and cover art ID carry the media and
+ * artwork path (`preview-song.ts`). A URL with the token exists only where
+ * something loads it (the player loading or preloading a preview, a cover
+ * loader, the Companion screens): never in queue state, IDs, logs,
+ * persisted state, coordination or system media.
  */
 export const companionPaths = {
   preview: (provider: string, externalId: string) =>
@@ -503,6 +506,9 @@ export function companionSocketUrl(base: string, path: string): string {
 /**
  * A playable URL for a media path the server returned. The token is added
  * only to this server's own paths; anything else comes back unchanged.
+ * Needs the `URL` global, which QuickJS lacks: the native core builds the
+ * same URL by hand when it loads a preview (`companionPreviewStreamUrl` in
+ * `companion-service.ts`).
  */
 export function companionMediaUrl(
   connection: CompanionConnection,

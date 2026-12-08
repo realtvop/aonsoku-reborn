@@ -45,7 +45,6 @@ public final class AppModel {
     @PerceptionIgnored public let desktopMigration: DesktopMigrationStore
     /// The optional Companion Server; its connection belongs to the device.
     @PerceptionIgnored public let companion: CompanionStore
-    @PerceptionIgnored public let companionPreview: CompanionPreviewPlayer
 
     @PerceptionIgnored private let powerEvents: any SystemPowerEventSource
     @PerceptionIgnored private let reconnectsOnNetworkPathChange: Bool
@@ -162,7 +161,10 @@ public final class AppModel {
             storage: services.coreSecureStorage,
             toasts: toasts
         )
-        companionPreview = CompanionPreviewPlayer()
+        // Preview covers load with the device's own Companion connection.
+        CompanionPreviewArtwork.shared.register { [weak companion] path in
+            await companion?.artworkData(path)
+        }
 
         player.corePlayback = session.afterCoreStartup(services.corePlayback)
         player.coreQueue = session.afterCoreStartup(services.coreQueue)
@@ -191,13 +193,6 @@ public final class AppModel {
             artwork?.purgeMemory()
         }
         coordination.toasts = toasts
-        companionPreview.pauseMainPlayback = { [weak player] in
-            guard let player, !player.target.isRemote, player.localIsPlaying else { return }
-            player.pause()
-        }
-        companionPreview.outputVolume = { [weak self] in
-            self?.companionPreviewVolume() ?? 1
-        }
         player.favorites = favorites
         player.remote = coordination
         lyrics.serverType = { [weak session] in session?.account?.serverType }
@@ -235,7 +230,6 @@ public final class AppModel {
         favoritesTitleBox.value = localizer.t("native.favorites.playlistTitle")
         history.maxSize = current.history.maxSize
         applyReplayGain(current.replayGain)
-        observePreviewVolume()
         network.start()
         observeConnectionChanges()
         session.restore()
@@ -417,7 +411,6 @@ public final class AppModel {
         downloads.stop()
         sync.stop()
         coordination.stop()
-        companionPreview.stop()
         companion.reset()
         resetAccountStores()
     }
@@ -764,8 +757,10 @@ public final class AppModel {
 
     private func playbackChanged() {
         guard isActive else { return }
+        // A Companion preview is never written to the history.
+        let song = player.currentSong.flatMap { $0.isCompanionPreview ? nil : $0 }
         history.trackPlayback(
-            song: player.currentSong,
+            song: song,
             isPlaying: player.isPlaying,
             isRemote: player.target.isRemote
         )
@@ -840,30 +835,6 @@ public final class AppModel {
             player.setCoreReplayGain(replayGain)
         }
         services.audio.setReplayGain(replayGain.audioConfig)
-        companionPreview.applyOutputVolume()
-    }
-
-    /// A Companion preview plays at the volume an untagged song would: the
-    /// app's own volume on macOS (the system volume scales iOS output) times
-    /// the ReplayGain default gain and pre-amp when ReplayGain is on.
-    private func companionPreviewVolume() -> Float {
-        let volume = PlatformAudio.controlsSystemVolume ? 1 : player.localVolume
-        let scale = settings.settings.replayGain.audioConfig?.volumeScale(for: nil) ?? 1
-        return Float(max(0, min(1, volume * scale)))
-    }
-
-    /// Keeps a preview in step with the app's own volume (macOS only).
-    private func observePreviewVolume() {
-        guard !PlatformAudio.controlsSystemVolume else { return }
-        let player = player
-        withPerceptionTracking {
-            _ = player.localVolume
-        } onChange: { [weak self] in
-            Task { @MainActor [weak self] in
-                self?.companionPreview.applyOutputVolume()
-                self?.observePreviewVolume()
-            }
-        }
     }
 }
 

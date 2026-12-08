@@ -4,8 +4,9 @@ import Perception
 import SwiftUI
 
 /// The Companion Server's music folder: browse it, filter by name, preview
-/// a file, edit its tags and lyrics, move or rename it, or move it to the
-/// trash; and ask Navidrome to scan.
+/// a file through the main player (the folder's audio files as its queue),
+/// edit its tags and lyrics, move or rename it, or move it to the trash;
+/// and ask Navidrome to scan.
 struct CompanionFilesView: View {
     struct Listing: Equatable {
         var path = ""
@@ -42,8 +43,9 @@ struct CompanionFilesView: View {
                     }
                 }
                 .listRowSeparator(.hidden)
+                let previews = previewList
                 ForEach(entries, id: \.path) { entry in
-                    WithPerceptionTracking { row(entry) }
+                    WithPerceptionTracking { row(entry, previews: previews) }
                 }
             }
             .listStyle(.plain)
@@ -153,7 +155,7 @@ struct CompanionFilesView: View {
         }
     }
 
-    private func row(_ entry: CompanionLibraryEntry) -> some View {
+    private func row(_ entry: CompanionLibraryEntry, previews: CompanionPreviewList) -> some View {
         let isDirectory = entry.type == .directory
         let label = HStack(spacing: 12) {
             Image(systemName: isDirectory ? "folder.fill" : entry.isAudio ? "music.note" : "doc")
@@ -177,20 +179,17 @@ struct CompanionFilesView: View {
             } else {
                 label
             }
-            if entry.isAudio {
-                CompanionPreviewButton(
-                    item: .init(id: "library:\(entry.path)", title: entry.rpcName, subtitle: entry.path),
-                    path: Self.streamPath(entry.path)
-                )
-                if canEditTags {
-                    Button { editing = .init(entry.path) } label: {
-                        Image(systemName: "pencil")
-                            .frame(width: 32, height: 32)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(t("companion.runs.editMetadata"))
+            if let song = Self.previewSong(entry) {
+                CompanionPreviewButton(song: song, list: previews)
+            }
+            if entry.isAudio, canEditTags {
+                Button { editing = .init(entry.path) } label: {
+                    Image(systemName: "pencil")
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(t("companion.runs.editMetadata"))
             }
             if library?.readOnly == false {
                 Menu {
@@ -230,6 +229,24 @@ struct CompanionFilesView: View {
         if entry.type == .file, let size = entry.sizeBytes { parts.append(size.fileSize) }
         if let date = entry.modifiedAt.companionDate(locale) { parts.append(date) }
         return parts.joined(separator: " · ")
+    }
+
+    /// The folder's audio files, which the main player plays as its queue
+    /// under the folder's name (Discovery's at the root).
+    private var previewList: CompanionPreviewList {
+        let name = listing.path.split(separator: "/").last.map(String.init)
+        return CompanionPreviewList(
+            songs: entries.compactMap { Self.previewSong($0) }, sourceName: name ?? t("companion.title")
+        )
+    }
+
+    /// An audio file as a preview song, named after the file.
+    static func previewSong(_ entry: CompanionLibraryEntry) -> Song? {
+        guard entry.isAudio, entry.type == .file else { return nil }
+        let title = (entry.rpcName as NSString).deletingPathExtension
+        return CompanionPreviewSong.song(
+            mediaPath: streamPath(entry.path), title: title.isEmpty ? entry.rpcName : title
+        )
     }
 
     /// The server's stream of a file in the music folder. Every reserved

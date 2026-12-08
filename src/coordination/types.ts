@@ -143,6 +143,7 @@ export type Payload =
   | { type: "heartbeat" }
   | { type: "heartbeat_ack"; serverTime: number }
   | { type: "devices_changed"; devices: DeviceDto[] }
+  | { type: "withdraw_snapshot" }
   | { type: "snapshot_withdrawn"; deviceId: DeviceId }
   | {
       type: "snapshot";

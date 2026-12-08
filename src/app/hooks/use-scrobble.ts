@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import { shouldUseNativePlaybackBackend } from "@/player/playback/backend-factory";
 import { subsonic } from "@/service/subsonic";
 import {
@@ -39,6 +40,8 @@ export function useScrobble() {
   useEffect(() => {
     if (isNative) return;
     if (isRemoteControlActive || !isSong || !isPlaying) return;
+    // Companion previews are never scrobbled, not even as now-playing.
+    if (isCompanionPreviewId(currentSong?.id)) return;
 
     const progressPercentage =
       currentDuration > 0 ? (progress / currentDuration) * 100 : 0;

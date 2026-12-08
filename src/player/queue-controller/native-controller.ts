@@ -1,3 +1,4 @@
+import { isCompanionPreviewId } from "@aonsoku/core/companion-shared";
 import type { PluginListenerHandle } from "@capacitor/core";
 import { getSongStreamUrl } from "@/api/httpClient";
 import { getNativeAudioPluginAvailability } from "@/native/audio/facade";
@@ -1147,7 +1148,11 @@ export class NativeQueueController implements QueueController {
         if (song.id) resolvedMap.set(song.id, song);
       }
 
-      const unresolvedIds = [...allIds].filter((id) => !resolvedMap.has(id));
+      // Companion previews are no Subsonic songs: their queue entry is all
+      // there is.
+      const unresolvedIds = [...allIds].filter(
+        (id) => !resolvedMap.has(id) && !isCompanionPreviewId(id),
+      );
       if (unresolvedIds.length > 0) {
         try {
           const { songs } = await import("@/service/songs");

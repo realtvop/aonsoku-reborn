@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import RepeatOne from "@/app/components/icons/repeat-one";
 import { Button } from "@/app/components/ui/button";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import { cn } from "@/lib/utils";
 import { LoopState } from "@/types/playerContext";
 import { useMiniPlayerContext } from "./context";
@@ -131,6 +132,8 @@ export function MiniPlayerLikeButton() {
         "mini-player:hidden",
       )}
       onClick={() => actions.starCurrentSong()}
+      // A Companion preview is not in the library.
+      disabled={isCompanionPreviewId(state.currentSong?.id)}
       style={{ ...buttonsStyle.style }}
       unfocusable
     >

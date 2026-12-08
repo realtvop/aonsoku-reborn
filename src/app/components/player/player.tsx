@@ -20,6 +20,7 @@ import { usePreloadAudio } from "@/app/hooks/use-preload-audio";
 import { useScrobble } from "@/app/hooks/use-scrobble";
 import { useSleepTimer } from "@/app/hooks/use-sleep-timer";
 import { useTrackSwipe } from "@/app/hooks/use-track-swipe";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import { cn } from "@/lib/utils";
 import {
   getAudioDurationSeconds,
@@ -207,12 +208,16 @@ export function Player() {
       artist: song.artist,
       album: song.album,
       duration: song.duration,
-      artworkUrl: getCoverArtUrlFromSongPreference({
-        coverArt: song.coverArt,
-        coverArtType: "song",
-        albumId: song.albumId,
-        size: "300",
-      }),
+      // A preview's cover art ID carries no token; the native player
+      // resolves it into artwork a system media surface may show.
+      artworkUrl: isCompanionPreviewId(song.coverArt)
+        ? song.coverArt
+        : getCoverArtUrlFromSongPreference({
+            coverArt: song.coverArt,
+            coverArtType: "song",
+            albumId: song.albumId,
+            size: "300",
+          }),
     };
   }, [song, songUsesAlbumCover]);
   const radioMetadata = useMemo<PlaybackMetadata | null>(() => {

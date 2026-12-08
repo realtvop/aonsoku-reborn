@@ -267,6 +267,8 @@ public final class FavoritesStore {
     }
 
     public func setFavorite(_ kind: FavoriteKind, id: String, isFavorite: Bool) async {
+        // A Companion preview is not a library song.
+        guard !CompanionPreviewSong.isPreviewId(id) else { return }
         let key = FavoriteRequestKey(kind: kind, id: id)
         if var request = requests[key] {
             request.wanted = isFavorite

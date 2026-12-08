@@ -43,6 +43,9 @@ export class AonsokuNativeCoordinationWeb
   async publishSnapshot(): Promise<void> {
     throw new Error("coordination: native plugin not available on web");
   }
+  async withdrawSnapshot(): Promise<void> {
+    throw new Error("coordination: native plugin not available on web");
+  }
   async sendCommand(): Promise<void> {
     throw new Error("coordination: native plugin not available on web");
   }

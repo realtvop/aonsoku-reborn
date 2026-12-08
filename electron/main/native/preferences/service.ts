@@ -28,6 +28,11 @@ export class DesktopNativePreferencesService
     clearLegacy: () => this.store.delete("preferences"),
   });
 
+  /** One renderer preference, read in the main process. */
+  getPreferenceValue(key: string): string | undefined {
+    return this.preferences.get()?.[key];
+  }
+
   async getAllPreferences(): Promise<{ preferences: Record<string, string> }> {
     return { preferences: { ...(this.preferences.get() ?? {}) } };
   }

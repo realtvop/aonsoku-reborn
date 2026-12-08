@@ -176,6 +176,15 @@ export class DesktopNativeCoordinationService {
     });
   }
 
+  /** Withdraws this device's published snapshot (renderer-owned playback). */
+  withdrawSnapshot(): void {
+    this.send({
+      version: COORDINATION_PROTOCOL_VERSION,
+      messageId: randomUUID(),
+      type: "withdraw_snapshot",
+    });
+  }
+
   sendCommand(options: {
     targetDeviceId: string;
     expectedGeneration: number;

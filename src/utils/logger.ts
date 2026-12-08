@@ -15,3 +15,11 @@ export const logger = {
     console.error(`[logger] ${message}`, ...args);
   },
 };
+
+/**
+ * A media URL for a log line, with its secrets left out: the Companion
+ * `token` and the Subsonic `p`, `t` and `s` parameters.
+ */
+export function redactMediaUrl(url: string | null | undefined): string {
+  return (url ?? "").replace(/([?&](?:token|p|t|s)=)[^&#]*/gi, "$1…");
+}

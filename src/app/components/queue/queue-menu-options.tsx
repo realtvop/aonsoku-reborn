@@ -3,6 +3,7 @@ import { OptionsButtons } from "@/app/components/options/buttons";
 import { AddToPlaylistSubMenu } from "@/app/components/song/add-to-playlist";
 import { ContextMenuSeparator } from "@/app/components/ui/context-menu";
 import { useOptions } from "@/app/hooks/use-options";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import { ROUTES } from "@/routes/routesList";
 import { usePlayerActions, usePlayerStore } from "@/store/player.store";
 import { type QueueTier } from "@/types/playerContext";
@@ -26,6 +27,19 @@ export function QueueMenuOptions({
   const isUserQueueEmpty = usePlayerStore(
     (state) => state.songlist.userQueue.songs.length === 0,
   );
+
+  // A Companion preview is not in the library: it can only leave the queue.
+  if (isCompanionPreviewId(song.id)) {
+    return (
+      <OptionsButtons.RemoveFromQueue
+        variant={variant}
+        onClick={(e) => {
+          e.stopPropagation();
+          removeSongFromQueue(song.id, tier);
+        }}
+      />
+    );
+  }
 
   return (
     <>

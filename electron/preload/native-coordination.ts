@@ -22,6 +22,7 @@ const bridge = {
   disconnect: () => invoke("disconnect"),
   getState: () => invoke("getState"),
   publishSnapshot: (o: unknown) => invoke("publishSnapshot", o),
+  withdrawSnapshot: () => invoke("withdrawSnapshot"),
   sendCommand: (o: unknown) => invoke("sendCommand", o),
   sendActiveControlCommand: (o: unknown) =>
     invoke("sendActiveControlCommand", o),

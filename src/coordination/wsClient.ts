@@ -81,6 +81,9 @@ export interface CoordinationClient {
     snapshotRevision: SnapshotRevision,
     snapshot: PlaybackSnapshot,
   ): void;
+  /// Withdraws this device's published snapshot; peers then see no
+  /// playback here until it publishes again.
+  withdrawSnapshot?(): void;
   sendCommand(
     targetDeviceId: DeviceId,
     expectedGeneration: SessionGeneration,
@@ -126,6 +129,9 @@ export interface CoordinationClient {
     snapshotRevision: SnapshotRevision,
     snapshot: PlaybackSnapshot,
   ): void;
+  /// Withdraws this device's published snapshot; peers then see no
+  /// playback here until it publishes again.
+  withdrawSnapshot?(): void;
   sendCommand(
     targetDeviceId: DeviceId,
     expectedGeneration: SessionGeneration,
@@ -742,6 +748,15 @@ export class CoordinationWsClient implements CoordinationClient {
       version: COORDINATION_PROTOCOL_VERSION,
       messageId: crypto.randomUUID(),
       type: "control_session_end",
+    };
+    this.send(env);
+  }
+
+  withdrawSnapshot(): void {
+    const env: Envelope = {
+      version: COORDINATION_PROTOCOL_VERSION,
+      messageId: crypto.randomUUID(),
+      type: "withdraw_snapshot",
     };
     this.send(env);
   }

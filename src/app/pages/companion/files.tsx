@@ -10,7 +10,7 @@ import {
   RefreshCw,
   SearchIcon,
 } from "lucide-react";
-import { FormEvent, Fragment, useEffect, useState } from "react";
+import { FormEvent, Fragment, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import { CompanionListSkeleton } from "@/app/components/companion/list-skeleton";
@@ -39,9 +39,12 @@ import {
 } from "@/app/components/ui/dropdown-menu";
 import { Input } from "@/app/components/ui/input";
 import { CompanionShell } from "@/app/pages/companion/shell";
-import { companionMediaUrl } from "@/companion/client";
 import { companionErrorMessage } from "@/companion/errors";
-import { usePreviewPlaying, usePreviewStore } from "@/companion/preview-store";
+import {
+  playCompanionPreviews,
+  useCompanionPreviewPlaying,
+} from "@/companion/preview-playback";
+import { companionPreviewSong } from "@/companion/preview-song";
 import type {
   CompanionCapabilities,
   LibraryEntry,
@@ -53,6 +56,7 @@ import {
   useLibraryFileMetadata,
   useLibraryListing,
 } from "@/queries/companion";
+import type { ISong } from "@/types/responses/song";
 import dateTime from "@/utils/dateTime";
 
 export default function CompanionFilesPage() {
@@ -85,6 +89,32 @@ function Files({ capabilities }: { capabilities: CompanionCapabilities }) {
   const readOnly = library.readOnly;
   const canEditTags = !readOnly && library.tagEditing !== false;
   const segments = path ? path.split("/") : [];
+  const entries = listing.data?.entries;
+  // The folder's audio files: Play queues all of them, named after it.
+  const previews = useMemo(
+    () =>
+      new Map(
+        (entries ?? [])
+          .filter((entry) => entry.type === "file" && entry.isAudio)
+          .map((entry) => [
+            entry.path,
+            companionPreviewSong({
+              mediaPath: `/v1/library/files/stream?path=${encodeURIComponent(entry.path)}`,
+              title: entry.name,
+            }),
+          ]),
+      ),
+    [entries],
+  );
+
+  function playPreview(song: ISong) {
+    const songs = [...previews.values()];
+    playCompanionPreviews(
+      songs,
+      songs.indexOf(song),
+      segments[segments.length - 1] ?? t("companion.title"),
+    );
+  }
 
   function open(next: string) {
     setPath(next);
@@ -228,6 +258,8 @@ function Files({ capabilities }: { capabilities: CompanionCapabilities }) {
             <EntryRow
               key={entry.path}
               entry={entry}
+              preview={previews.get(entry.path)}
+              onPreview={playPreview}
               showPath={Boolean(query)}
               readOnly={readOnly}
               canEditTags={canEditTags}
@@ -260,6 +292,8 @@ function Files({ capabilities }: { capabilities: CompanionCapabilities }) {
 
 function EntryRow({
   entry,
+  preview,
+  onPreview,
   showPath,
   readOnly,
   canEditTags,
@@ -269,6 +303,8 @@ function EntryRow({
   onDelete,
 }: {
   entry: LibraryEntry;
+  preview: ISong | undefined;
+  onPreview: (song: ISong) => void;
   showPath: boolean;
   readOnly: boolean;
   canEditTags: boolean;
@@ -278,9 +314,7 @@ function EntryRow({
   onDelete: () => void;
 }) {
   const { t } = useTranslation();
-  const key = `library:${entry.path}`;
-  const playing = usePreviewPlaying(key);
-  const toggle = usePreviewStore((state) => state.toggle);
+  const playing = useCompanionPreviewPlaying(preview?.id ?? "");
   const directory = entry.type === "directory";
   const Icon = directory ? Folder : entry.isAudio ? FileAudio : FileIcon;
   const details = [
@@ -321,23 +355,13 @@ function EntryRow({
       ) : (
         <div className="flex min-w-0 flex-1 items-center gap-3">{label}</div>
       )}
-      {entry.isAudio && (
+      {preview && (
         <Button
           size="icon"
           variant="ghost"
           className="size-8 shrink-0 rounded-full"
           aria-label={t("companion.discover.preview")}
-          onClick={() =>
-            toggle({
-              key,
-              title: entry.name,
-              subtitle: entry.path,
-              artworkUrl: null,
-              src: companionMediaUrl(
-                `/v1/library/files/stream?path=${encodeURIComponent(entry.path)}`,
-              ),
-            })
-          }
+          onClick={() => onPreview(preview)}
         >
           {playing ? (
             <Pause className="size-4 fill-current" />

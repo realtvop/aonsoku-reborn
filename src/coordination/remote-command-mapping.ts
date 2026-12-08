@@ -1,3 +1,4 @@
+import { isCompanionPreviewId } from "@aonsoku/core/companion-shared";
 import { LanControlMessageType } from "@/types/lanControl";
 import type { RemoteCommand } from "./types";
 
@@ -7,6 +8,14 @@ interface PlayerCommandState {
 }
 
 export { repeatModeToLoopState } from "@aonsoku/core/coordination-shared";
+
+/// Song IDs another device may play: never a Companion preview, which
+/// plays only on the device that holds the Companion connection.
+function remoteSongIds(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const ids = value as string[];
+  return ids.some((id) => isCompanionPreviewId(id)) ? null : ids;
+}
 
 export function mapLanControlToRemoteCommand(
   type: LanControlMessageType,
@@ -35,7 +44,7 @@ export function mapLanControlToRemoteCommand(
         ? { type: "set_volume", volume: d.volume / 100 }
         : null;
     case LanControlMessageType.PLAY_SONG:
-      return typeof d?.songId === "string"
+      return typeof d?.songId === "string" && !isCompanionPreviewId(d.songId)
         ? { type: "play_song", song_id: d.songId }
         : null;
     case LanControlMessageType.PLAY_ALBUM:
@@ -74,24 +83,26 @@ export function mapLanControlToRemoteCommand(
             shuffle: true,
           }
         : null;
-    case LanControlMessageType.ADD_TO_QUEUE:
-      return Array.isArray(d?.songIds)
+    case LanControlMessageType.ADD_TO_QUEUE: {
+      const songIds = remoteSongIds(d?.songIds);
+      return songIds
         ? {
             type:
-              d.position === "next" ? "add_to_queue_next" : "add_to_queue_last",
-            song_ids: d.songIds as string[],
+              d?.position === "next"
+                ? "add_to_queue_next"
+                : "add_to_queue_last",
+            song_ids: songIds,
           }
         : null;
+    }
     case LanControlMessageType.CLEAR_QUEUE:
       return { type: "clear_queue" };
-    case LanControlMessageType.PLAY_AT_INDEX:
-      return Array.isArray(d?.songIds) && typeof d.index === "number"
-        ? {
-            type: "play_at_index",
-            song_ids: d.songIds as string[],
-            index: d.index,
-          }
+    case LanControlMessageType.PLAY_AT_INDEX: {
+      const songIds = remoteSongIds(d?.songIds);
+      return songIds && typeof d?.index === "number"
+        ? { type: "play_at_index", song_ids: songIds, index: d.index }
         : null;
+    }
     case LanControlMessageType.TOGGLE_SHUFFLE:
       return {
         type: "set_shuffle",

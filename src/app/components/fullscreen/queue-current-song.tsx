@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { EllipsisVertical, Repeat, Shuffle } from "lucide-react";
 import { memo } from "react";
 import { useTranslation } from "react-i18next";
+import { CompanionPreviewBadge } from "@/app/components/companion/preview-badge";
 import { CachedImage } from "@/app/components/cover-image/cached-image";
 import { LikeButton } from "@/app/components/fullscreen/like-button";
 import RepeatOne from "@/app/components/icons/repeat-one";
@@ -60,7 +61,7 @@ export const QueueCurrentSong = memo(function QueueCurrentSong({
             transition={{
               layout: artworkLayoutTransition(pageTransition.reduceMotion),
             }}
-            className="size-16 shrink-0 overflow-hidden bg-accent"
+            className="relative size-16 shrink-0 overflow-hidden bg-accent"
             style={{ borderRadius: 8 }}
             data-fullscreen-artwork=""
           >
@@ -72,9 +73,10 @@ export const QueueCurrentSong = memo(function QueueCurrentSong({
               className="size-full object-cover"
               alt={alt}
             />
+            <CompanionPreviewBadge songId={displaySong.id} />
           </motion.div>
         ) : (
-          <div className="w-12 h-12 rounded overflow-hidden shrink-0 bg-accent">
+          <div className="relative w-12 h-12 rounded overflow-hidden shrink-0 bg-accent">
             <CachedImage
               coverArtId={displaySong.coverArt}
               coverArtType="song"
@@ -82,6 +84,7 @@ export const QueueCurrentSong = memo(function QueueCurrentSong({
               className="w-12 h-12 object-cover"
               alt={alt}
             />
+            <CompanionPreviewBadge songId={displaySong.id} />
           </div>
         )}
         <PageMetadata className="flex min-w-0 flex-1 items-center gap-3">

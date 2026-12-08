@@ -36,7 +36,11 @@ import { useCompanionRunEvents } from "@/app/hooks/use-companion-run-events";
 import { CompanionShell } from "@/app/pages/companion/shell";
 import { companionMediaUrl } from "@/companion/client";
 import { companionErrorMessage } from "@/companion/errors";
-import { usePreviewPlaying, usePreviewStore } from "@/companion/preview-store";
+import {
+  playCompanionPreviews,
+  useCompanionPreviewPlaying,
+} from "@/companion/preview-playback";
+import { companionPreviewSong } from "@/companion/preview-song";
 import {
   ACTIVE_RUN_STATUSES,
   type DuplicatePolicy,
@@ -46,6 +50,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useCompanionMutations, useRun } from "@/queries/companion";
 import { ROUTES } from "@/routes/routesList";
+import type { ISong } from "@/types/responses/song";
 import { convertSecondsToTime } from "@/utils/convertSecondsToTime";
 import dateTime from "@/utils/dateTime";
 
@@ -247,6 +252,18 @@ function LogPanel({
   );
 }
 
+/** An artifact's queue song: its title falls back to the file name. */
+function artifactPreviewSong(artifact: RunArtifact): ISong {
+  return companionPreviewSong({
+    mediaPath: artifact.streamUrl,
+    title: artifact.metadata.title || artifact.filename,
+    artist: artifact.metadata.artist,
+    album: artifact.metadata.album,
+    artworkPath: artifact.artworkUrl,
+    duration: artifact.durationSec,
+  });
+}
+
 function Artifacts({ run }: { run: WorkflowRun }) {
   const { t } = useTranslation();
   const { commitRun } = useCompanionMutations();
@@ -254,6 +271,23 @@ function Artifacts({ run }: { run: WorkflowRun }) {
     () => run.artifacts.filter((artifact) => !artifact.committedPath),
     [run.artifacts],
   );
+  // The run's playable tracks, imported ones too (the server follows them to
+  // their new path): Play queues all of them, named after the workflow.
+  const previews = useMemo(
+    () =>
+      new Map(
+        run.artifacts
+          .filter((artifact) => artifact.streamUrl)
+          .map((artifact) => [artifact.id, artifactPreviewSong(artifact)]),
+      ),
+    [run.artifacts],
+  );
+  const sourceName = run.workflowName || t("companion.title");
+
+  function playPreview(song: ISong) {
+    const songs = [...previews.values()];
+    playCompanionPreviews(songs, songs.indexOf(song), sourceName);
+  }
   const [selected, setSelected] = useState<string[]>([]);
   const [onDuplicate, setOnDuplicate] = useState<DuplicatePolicy>("skip");
   const reviewable = run.status === "awaiting_review";
@@ -319,6 +353,8 @@ function Artifacts({ run }: { run: WorkflowRun }) {
               key={artifact.id}
               runId={run.id}
               artifact={artifact}
+              preview={previews.get(artifact.id)}
+              onPreview={playPreview}
               reviewable={reviewable}
               checked={selected.includes(artifact.id)}
               onCheckedChange={(checked) =>
@@ -376,12 +412,16 @@ function formatBytes(bytes: number) {
 function ArtifactRow({
   runId,
   artifact,
+  preview,
+  onPreview,
   reviewable,
   checked,
   onCheckedChange,
 }: {
   runId: string;
   artifact: RunArtifact;
+  preview: ISong | undefined;
+  onPreview: (song: ISong) => void;
   reviewable: boolean;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
@@ -389,9 +429,7 @@ function ArtifactRow({
   const { t } = useTranslation();
   const { updateArtifact } = useCompanionMutations();
   const [editing, setEditing] = useState(false);
-  const key = `artifact:${runId}:${artifact.id}`;
-  const playing = usePreviewPlaying(key);
-  const toggle = usePreviewStore((state) => state.toggle);
+  const playing = useCompanionPreviewPlaying(preview?.id ?? "");
   const metadata = artifact.metadata;
   const artwork = artifact.artworkUrl
     ? companionMediaUrl(artifact.artworkUrl)
@@ -474,27 +512,21 @@ function ArtifactRow({
           )
         )}
       </div>
-      <Button
-        size="icon"
-        variant="ghost"
-        className="size-9 shrink-0 rounded-full"
-        aria-label={t("companion.discover.preview")}
-        onClick={() =>
-          toggle({
-            key,
-            title,
-            subtitle,
-            artworkUrl: artwork,
-            src: companionMediaUrl(artifact.streamUrl),
-          })
-        }
-      >
-        {playing ? (
-          <Pause className="size-4 fill-current" />
-        ) : (
-          <Play className="size-4 fill-current" />
-        )}
-      </Button>
+      {preview && (
+        <Button
+          size="icon"
+          variant="ghost"
+          className="size-9 shrink-0 rounded-full"
+          aria-label={t("companion.discover.preview")}
+          onClick={() => onPreview(preview)}
+        >
+          {playing ? (
+            <Pause className="size-4 fill-current" />
+          ) : (
+            <Play className="size-4 fill-current" />
+          )}
+        </Button>
+      )}
       {reviewable && !committed && (
         <Button
           size="icon"

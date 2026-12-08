@@ -1,10 +1,12 @@
 import {
   decodeSnapshotSource as decodeSourceId,
   encodeSnapshotSource as encodeSourceId,
+  hasCompanionPreview,
 } from "@aonsoku/core/coordination-shared";
 import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
+import { songlistHoldsCompanionPreview } from "@/companion/preview-song";
 import { buildPlaybackSnapshotFromNativeFullState } from "@/coordination/native-full-state-snapshot";
 import { projectPlaybackProgress } from "@/coordination/progress";
 import { useCoordinationStore } from "@/coordination/store";
@@ -250,6 +252,8 @@ function buildStorePlaybackSnapshot(
   };
 }
 
+/// The snapshot to publish, or null while the queue holds a Companion
+/// preview: previews stay on this device, so it withdraws its snapshot.
 async function buildPlaybackSnapshot(
   sessionId: string,
   song: ISong,
@@ -257,12 +261,18 @@ async function buildPlaybackSnapshot(
   shuffleEnabled: boolean,
   loopState: LoopState,
   volume: number,
-): Promise<PlaybackSnapshot> {
+): Promise<PlaybackSnapshot | null> {
+  if (songlistHoldsCompanionPreview(usePlayerStore.getState().songlist)) {
+    return null;
+  }
   if (getPlaybackCapabilities().supportsNativePlayback) {
     const availability = getNativeAudioPluginAvailability();
     if (availability.available) {
       try {
         const nativeState = await availability.plugin.getFullState();
+        if (hasCompanionPreview(nativeState, nativeState.currentSongId)) {
+          return null;
+        }
         const snapshot = buildPlaybackSnapshotFromNativeFullState(
           sessionId,
           nativeState,
@@ -309,6 +319,9 @@ export function CoordinationObserver() {
   const setLocalDeviceSnapshot = useCoordinationStore(
     (state) => state.setLocalDeviceSnapshot,
   );
+  const clearLocalDeviceSnapshot = useCoordinationStore(
+    (state) => state.clearLocalDeviceSnapshot,
+  );
   const { t } = useTranslation();
   const controlledDeviceId = useCoordinationStore(
     (state) => state.controlledDeviceId,
@@ -326,6 +339,13 @@ export function CoordinationObserver() {
   const sessionIdRef = useRef<string>(crypto.randomUUID());
   const generationRef = useRef<number>(1);
   const snapshotRevisionRef = useRef<number>(0);
+  // The server holds no snapshot of ours since the last withdrawal.
+  const withdrawnRef = useRef(false);
+
+  // A new connection may still hold a snapshot from before it.
+  useEffect(() => {
+    if (isConnected) withdrawnRef.current = false;
+  }, [isConnected]);
 
   const publishCurrentSnapshot = useCallback(() => {
     if (nativeCoordinationAvailable) return;
@@ -343,6 +363,17 @@ export function CoordinationObserver() {
       volume,
     )
       .then((snapshot) => {
+        if (!snapshot) {
+          // Companion previews stay on this device: peers stop seeing its
+          // playback until the queue is library-only again.
+          clearLocalDeviceSnapshot();
+          if (!withdrawnRef.current) {
+            withdrawnRef.current = true;
+            manager.withdrawSnapshot();
+          }
+          return;
+        }
+        withdrawnRef.current = false;
         snapshotRevisionRef.current++;
         setLocalDeviceSnapshot(
           snapshot,
@@ -368,6 +399,7 @@ export function CoordinationObserver() {
     volume,
     manager,
     setLocalDeviceSnapshot,
+    clearLocalDeviceSnapshot,
     nativeCoordinationAvailable,
   ]);
 
@@ -438,6 +470,10 @@ export function CoordinationObserver() {
       command: RemoteCommand,
       _sourceDeviceId: string,
     ) => {
+      // Companion previews stay on this device; nobody controls them.
+      if (songlistHoldsCompanionPreview(usePlayerStore.getState().songlist)) {
+        return;
+      }
       switch (command.type) {
         case "play":
           playerActions.setPlayingState(true);
@@ -679,6 +715,10 @@ export function CoordinationObserver() {
       transactionId: string,
       _expectedRevision: number,
     ) => {
+      // Previews never move to another device: no ack fails the handoff.
+      if (songlistHoldsCompanionPreview(usePlayerStore.getState().songlist)) {
+        return;
+      }
       playerActions.setPlayingState(false);
       if (currentSong) {
         const sessionId = sessionIdRef.current;
@@ -691,7 +731,9 @@ export function CoordinationObserver() {
           volume,
         )
           .then((finalSnapshot) => {
-            manager.sendRelinquishAck(transactionId, finalSnapshot);
+            if (finalSnapshot) {
+              manager.sendRelinquishAck(transactionId, finalSnapshot);
+            }
           })
           .catch((err) => {
             logger.error(

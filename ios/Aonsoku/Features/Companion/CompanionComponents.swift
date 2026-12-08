@@ -103,96 +103,75 @@ struct CompanionArtwork: View {
     }
 }
 
-/// A play/stop button for one preview.
-struct CompanionPreviewButton: View {
-    let item: CompanionPreviewPlayer.Item
-    let path: String?
+/// The previews a Companion page lists, which the main player plays as its
+/// queue: a search's results, a run's staged tracks or a folder's audio
+/// files, as `CompanionPreviewSong` songs.
+struct CompanionPreviewList: Equatable {
+    var songs: [Song] = []
+    /// The queue's source name: the search, the workflow or the folder.
+    var sourceName: String?
+}
 
-    @Environment(CompanionStore.self) private var companion
-    @Environment(CompanionPreviewPlayer.self) private var preview
+/// Plays a preview through the main player, with the standard replacement
+/// confirmation: the whole list becomes the queue from this song, and next
+/// and previous walk it. The button shows the main player's state; on the
+/// song already current it pauses or resumes instead.
+struct CompanionPreviewButton: View {
+    let song: Song
+    let list: CompanionPreviewList
+
+    @Environment(PlayerStore.self) private var player
     @Environment(Localizer.self) private var t
 
     var body: some View {
         WithPerceptionTracking {
-            let isCurrent = preview.item?.id == item.id && !preview.didFail
+            let isPlaying = player.currentSong?.id == song.id && player.isPlaying
             Button {
-                if isCurrent {
-                    preview.stop()
-                } else if let url = companion.mediaURL(path) {
-                    preview.play(item, url: url)
-                }
+                guard let index = list.songs.firstIndex(where: { $0.id == song.id }) else { return }
+                player.playCompanionPreviews(list.songs, startingAt: index, sourceName: list.sourceName)
             } label: {
                 ZStack {
-                    if isCurrent, preview.isLoading {
+                    if isPlaying, player.isBuffering {
                         ProgressView().controlSize(.small)
                     } else {
-                        Image(systemName: isCurrent ? "stop.fill" : "play.fill")
+                        Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                     }
                 }
                 .frame(width: 32, height: 32)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
-            .disabled(path == nil)
-            .accessibilityLabel(isCurrent ? t("companion.preview.close") : t("companion.discover.preview"))
+            .accessibilityLabel(t(isPlaying ? "player.tooltips.pause" : "player.tooltips.play"))
         }
     }
 }
 
-/// The preview that is playing, above the page's content, with what it is
-/// and a way to stop it. A preview stops when main playback starts again.
-struct CompanionPreviewBar: View {
-    @Environment(CompanionPreviewPlayer.self) private var preview
-    @Environment(PlayerStore.self) private var player
+/// Marks a Companion preview's cover wherever the player shows it: the
+/// Discovery symbol in a small circle at the bottom-right corner. It scales
+/// with the cover, within limits that keep it legible on a queue row and
+/// small on the full player, so it looks the same at every size.
+struct CompanionPreviewBadge: View {
+    @Environment(\.themeContext) private var theme
     @Environment(Localizer.self) private var t
 
     var body: some View {
         WithPerceptionTracking {
-            if let item = preview.item {
-                HStack(spacing: 12) {
-                    Button {
-                        preview.toggle()
-                    } label: {
-                        Image(systemName: preview.isPlaying ? "pause.fill" : "play.fill")
-                            .frame(width: 28, height: 28)
-                    }
-                    .buttonStyle(.borderless)
-                    .disabled(preview.didFail)
-                    .accessibilityLabel(t("companion.preview.label"))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title)
-                            .font(.subheadline.weight(.medium))
-                            .lineLimit(1)
-                        Text(preview.didFail ? t("companion.preview.error") : (item.subtitle ?? t("companion.preview.notice")))
-                            .font(.caption)
-                            .foregroundStyle(preview.didFail ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                    if let duration = preview.duration, duration > 0 {
-                        Text(Formatters.clock(preview.elapsed))
-                            .font(.caption.monospacedDigit())
-                            .themeForeground(.mutedForeground)
-                    }
-                    Button {
-                        preview.stop()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .frame(width: 28, height: 28)
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(t("companion.preview.close"))
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .cardSurface()
-                .pageMargins()
-                .padding(.vertical, 6)
-                .transition(.move(edge: .top).combined(with: .opacity))
+            GeometryReader { proxy in
+                let side = min(proxy.size.width, proxy.size.height)
+                let diameter = min(max(side * 0.24, 14), 32)
+                Image(systemName: CompanionSymbols.discovery)
+                    .font(.system(size: diameter * 0.52, weight: .semibold))
+                    .foregroundStyle(theme.palette.primaryForeground)
+                    .frame(width: diameter, height: diameter)
+                    .background(theme.palette.primary, in: Circle())
+                    .shadow(color: .black.opacity(0.3), radius: diameter * 0.12, y: diameter * 0.04)
+                    // Clear of the cover's rounded corner at every size.
+                    .padding(min(max(side * 0.04, 2), 10))
+                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottomTrailing)
             }
-        }
-        .appOnChange(of: player.isPlaying) { _, isPlaying in
-            if isPlaying, !player.target.isRemote { preview.stop() }
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(t("companion.preview.label"))
         }
     }
 }

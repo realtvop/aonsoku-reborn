@@ -25,7 +25,9 @@ public struct CompanionLogLine: Identifiable, Equatable, Sendable {
 /// library files and the admin pages (server settings, workflow files and
 /// plugins). The core owns every request and the token; this store only
 /// builds media URLs from the token the core keeps in the Keychain, for the
-/// Companion screens and the preview player.
+/// Companion screens and preview artwork (`CompanionPreviewArtwork`).
+/// Previews play through the core's Queue and Playback RPCs, which build
+/// their stream URLs themselves (`CompanionPreviewSong`).
 ///
 /// The connection belongs to the device, not to the signed-in account.
 @MainActor
@@ -195,7 +197,7 @@ public final class CompanionStore {
     /// Players and image loaders cannot send headers, so the token rides in
     /// `?token=` (the server redacts it from its logs), and only on the
     /// server's own origin. Such URLs stay in the Companion screens and the
-    /// preview player: never in the queue, history, logs or system media.
+    /// artwork loads: never in the queue, history, logs or system media.
     public func mediaURL(_ path: String?) -> URL? {
         guard let path, !path.isEmpty, let credential else { return nil }
         let base = credential.url.absoluteString.hasSuffix("/")
@@ -212,9 +214,14 @@ public final class CompanionStore {
         return components.url
     }
 
-    /// Cover art for a result, artifact or file, through the app's network
-    /// route (Tailscale included). Kept in memory for the session.
+    /// Cover art for a result, artifact, file or preview song, through the
+    /// app's network route (Tailscale included). Kept in memory for the
+    /// session, keyed by the path, never by the URL with its token.
     public func artworkData(_ path: String?) async -> Data? {
+        // A preview queue restored at launch can ask before `refresh()` ran.
+        if credential == nil, connection == nil, let info = try? await client().connection() {
+            try? await loadCredential(info)
+        }
         guard let url = mediaURL(path) else { return nil }
         let key = (path ?? "") as NSString
         if let cached = artwork.object(forKey: key) { return cached as Data }

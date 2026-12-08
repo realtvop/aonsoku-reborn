@@ -366,6 +366,19 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
   its thumbnail space. The main player and lyrics header contain only
   `PlayerArtworkSlot` layout markers; the queue uses `QueueHeaderTrackingReader`
   for its native row.
+  A Companion preview's cover carries `CompanionPreviewBadge`
+  (`Features/Companion/CompanionComponents.swift`): the Discovery tab's
+  symbol (`CompanionSymbols.discovery`) in a theme-primary circle at the
+  bottom-right corner, labelled with `companion.preview.label`. It is an
+  overlay of `SongArtwork`, so the one `PlayerArtwork` (bar, mini player,
+  full player, Mac bar), the queue rows on iOS and the Mac and the menu
+  preview all show it without another current-track image; it scales with
+  the cover's side between 14 and 32pt, keeps clear of the rounded corner,
+  and has no animation of its own. Previews hide the library-only actions:
+  the heart, `SongMenuItems`' favorite, playlist, Play Next, album, artist,
+  info and download, the iPad bar's More menu (sleep timer only), the
+  Mac's Like command and Dock item, lyrics selection, and the replacement
+  dialog's Play Next.
   The compact cover destination is derived directly from
   the stationary native accessory. Keep its last valid frame while native
   accessory hosts are recycled, so a closing player cannot lose its target.
@@ -477,16 +490,24 @@ SwiftUI screens, navigation shell and Now Playing presentation of ios/Aonsoku. T
 
 ## Companion Server screens
 
-- `Features/Companion/` holds the screens over `CompanionStore` and
-  `CompanionPreviewPlayer`, shared by iOS and the Mac. `CompanionView` is
-  the Discovery page: a segmented Search / Runs / Files / Settings picker
-  (the page is `Router.companionPage`, so links can open it at one; it
-  returns to Search on sign-out) that keeps each page's search and folder
-  while switching, the plugin update count on the picker's Settings corner,
-  and the preview bar. With no server set up the page is only the connect
-  form; while the server is checked or unreachable, Search, Runs and Files
-  show `CompanionUnavailableView`, whose button switches to Settings. A
-  preview stops when the page goes away and when local playback starts.
+- `Features/Companion/` holds the screens over `CompanionStore`, shared by
+  iOS and the Mac. `CompanionView` is the Discovery page: a segmented
+  Search / Runs / Files / Settings picker (the page is `Router.companionPage`,
+  so links can open it at one; it returns to Search on sign-out) that keeps
+  each page's search and folder while switching, with the plugin update
+  count on the picker's Settings corner. With no server set up the page is
+  only the connect form; while the server is checked or unreachable, Search,
+  Runs and Files show `CompanionUnavailableView`, whose button switches to
+  Settings.
+- Previews play in the main player. Each page builds a
+  `CompanionPreviewList` of `CompanionPreviewSong` songs (Search: the
+  results that preview at once, named after the query; a run: its tracks,
+  under the workflow's name; Files: the folder's audio files, under the
+  folder's name or Discovery's at the root), and `CompanionPreviewButton`
+  hands it to `PlayerStore.playCompanionPreviews` from its item. The button
+  shows the main player's state (pause while that song plays, a spinner
+  while it buffers); there is no preview bar, and leaving the page keeps
+  the music playing.
 - Search: type and provider chips, results with artwork, previews and a
   download that opens `CompanionTriggerSheet` (the workflow's inputs as a
   form, the result's link prefilled; the new run's page opens on success).

@@ -259,9 +259,11 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   JSON text fields of the native shapes.
 - Media URLs are built on the device: `mediaURL(_:)` reads `{ url, token }`
   from secure storage under the key `Companion.connection` names and adds
-  `?token=` only on the server's own origin. They never leave the Companion
-  screens and the preview player. `artworkData(_:)` loads cover art over
-  `NetworkService`'s artwork client (Tailscale included) into a memory cache.
+  `?token=` only on the server's own origin. They are built only to load
+  artwork and never reach the queue, history, logs or system media.
+  `artworkData(_:)` loads cover art over `NetworkService`'s artwork client
+  (Tailscale included) into a memory cache keyed by the path, never by the
+  URL with its token.
 - `HostUploadAdapter` (`Core/`) serves the opt-in `HostUpload` port: it sends
   only a regular file inside the app's temporary folder (no symlinks, at most
   512 MiB), writes the multipart body to a temporary file, and uploads it
@@ -269,18 +271,37 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   (none followed) and deadline. `CompanionStore.installArchive` copies the
   picked file there first and deletes the copy afterwards.
   `HostUploadAdapterTests` pins the folder rule.
-- `CompanionPreviewPlayer` (`@Perceptible`) has its own `AVPlayer`, like
-  radio: it plays a preview through the Tailscale resource loader when the
-  server needs it, pauses local playback (`AppModel` sets
-  `pauseMainPlayback`, which leaves remote control alone), and stops on end,
-  `stop()` and sign-out; on an error it stops but keeps the item, so the bar
-  can say the preview failed. It never touches the queue, scrobbling,
-  history, Now Playing, the remote command center or coordination. It plays
-  at the volume an untagged song would (`AppModel` supplies `outputVolume`):
-  with ReplayGain on, the default gain and pre-amp (previews carry no tags),
-  times the app's own volume on macOS (`PlayerStore.localVolume`, observed so
-  a moving slider follows); iOS output follows the system volume. A
-  ReplayGain settings change reapplies it.
+- Previews play as ordinary songs through the core's Queue and Playback
+  RPCs and `AudioService`; there is no separate preview player.
+  `CompanionPreviewSong` (`Companion/CompanionPreviewSong.swift`) mirrors the
+  core's preview-song scheme: song ID `companion-preview:<media path>`, cover
+  art ID `companion-preview:<artwork path or provider URL>`, neither ever
+  holding the address or token, and `Song.isCompanionPreview`.
+  `PlayerStore.playCompanionPreviews` replaces the queue with a page's list
+  through the standard replacement confirmation (whose Play Next answer
+  `QueueReplacementRequest.allowsPlayNext` withholds), toggles the song
+  already current, and first stops controlling another device
+  (`RemotePlaybackSource.stopControlling`); `enqueue` drops previews. The
+  core builds the token URL when it loads the song; `AudioService` routes it
+  like any stream (the Tailscale resource loader when the host needs it,
+  logs that name only the host) and never serves it from the legacy cache.
+- Previews stay on the device. `AppModel` writes no history for them;
+  `LyricsStore` asks no source and shows the no-lyrics state; favorites,
+  downloads (`DownloadsStore.enqueue`), queue enrichment, `coreSongs` and the
+  Siri album donation skip them. `CoordinationStore.updateCoreSnapshot`
+  withdraws the published snapshot while the queue holds a preview: the
+  core's export is null then, and since a null export can also be a song
+  still loading, it asks the core's queue (`Queue.getState`) before keeping a
+  snapshot; offline it withdraws on `PlayerStore.holdsCompanionPreview`, so a
+  reconnect never resends a library snapshot. A handoff that would take the
+  queue away is cancelled.
+- Preview covers load through `CompanionPreviewArtwork`, which `AppModel`
+  points at `CompanionStore.artworkData(_:)`: `ArtworkProvider` (every cover
+  view and the widget), `AudioService`'s Now Playing artwork and
+  `HostSystemMediaAdapter`'s projection hand the system image bytes, never a
+  URL. `ImageCacheManager` refuses preview IDs, so they never reach the
+  Subsonic server or the cover cache, and the immersive lock-screen artwork
+  is not prepared for them.
 
 ## macOS support and platform seams (Platform/)
 

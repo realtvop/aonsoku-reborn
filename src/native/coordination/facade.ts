@@ -404,6 +404,10 @@ export class NativeCoordinationClient implements CoordinationClient {
       .catch(() => {});
   }
 
+  withdrawSnapshot(): void {
+    this.plugin.withdrawSnapshot().catch(() => {});
+  }
+
   sendCommand(
     targetDeviceId: DeviceId,
     expectedGeneration: SessionGeneration,

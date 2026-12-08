@@ -3,6 +3,7 @@ import type {
   NativeAudioCachedAudioFile,
   NativeAudioSource,
 } from "@aonsoku/audio-contract";
+import { isCompanionPreviewId } from "@aonsoku/core/companion-shared";
 import type { ResolvedNativeAudioSource } from "./types";
 
 export class DesktopNativeAudioUnsupportedSourceError extends Error {
@@ -67,7 +68,12 @@ export async function resolveNativeAudioSourceWithCache(
   source: NativeAudioSource,
   options: ResolveNativeAudioSourceOptions = {},
 ): Promise<ResolvedNativeAudioSource> {
-  if (source.kind === "stream" && source.songId) {
+  // Companion previews are never cached: they always stream.
+  if (
+    source.kind === "stream" &&
+    source.songId &&
+    !isCompanionPreviewId(source.songId)
+  ) {
     const cached = await options.audioFileResolver?.resolveAudioFile(
       source.songId,
     );

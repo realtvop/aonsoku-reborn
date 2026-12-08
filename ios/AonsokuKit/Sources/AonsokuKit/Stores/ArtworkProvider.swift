@@ -54,6 +54,8 @@ public struct ArtworkPalette: Hashable, Sendable {
 /// Decoded cover art and avatars. Serves memory first, then the native
 /// cover cache, then downloads through `LibraryService` so every image is
 /// cached for offline use. A larger cached size satisfies a smaller request.
+/// A Companion preview's cover (`CompanionPreviewSong`) is the exception: it
+/// loads through `CompanionPreviewArtwork` and is kept in memory only.
 public final class ArtworkProvider: @unchecked Sendable {
     public let library: LibraryService
     private let images = NSCache<NSString, PlatformImage>()
@@ -123,7 +125,10 @@ public final class ArtworkProvider: @unchecked Sendable {
         if let cached = cachedImage(for: coverArtId, size: size) { return cached }
         let key = cacheKey(prefix: "cover", id: coverArtId, size: size)
         let request = state.imageRequest(key: key) { [coverLoader] in
-            await coverLoader(coverArtId, size)
+            if CompanionPreviewSong.isPreviewId(coverArtId) {
+                return await Self.loadPreviewCover(id: coverArtId, size: size)
+            }
+            return await coverLoader(coverArtId, size)
         }
         let result = await request.task.value
         state.finishImageRequest(key: key, token: request.token)
@@ -226,9 +231,20 @@ public final class ArtworkProvider: @unchecked Sendable {
         return image.flatMap { downsample($0.uri, pixelSize: size.rawValue) }
     }
 
+    /// A preview's cover, never looked up in the library or its cache.
+    private static func loadPreviewCover(id: String, size: ArtworkSize) async -> PlatformImage? {
+        guard let data = await CompanionPreviewArtwork.shared.data(for: id),
+              let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return downsample(source, pixelSize: size.rawValue)
+    }
+
     private static func downsample(_ location: String, pixelSize: Int) -> PlatformImage? {
         let url = URL(string: location) ?? URL(fileURLWithPath: location)
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return downsample(source, pixelSize: pixelSize)
+    }
+
+    private static func downsample(_ source: CGImageSource, pixelSize: Int) -> PlatformImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,

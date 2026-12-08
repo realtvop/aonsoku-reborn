@@ -7,6 +7,7 @@ import {
 } from "react";
 import { LazyLoadImage } from "react-lazy-load-image-component";
 import { FavoritesArtwork } from "@/app/components/playlist/favorites-artwork";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import { cn } from "@/lib/utils";
 import { cacheManager } from "@/service/cache";
 import { useIsOfflineMode } from "@/store/cache.store";
@@ -81,7 +82,11 @@ function useCoverArtCacheKeys(
   );
 
   return useMemo(
-    () => resolveCacheKeys(coverArtId, coverArtType, albumId, usesAlbumCover),
+    () =>
+      // A Companion preview's artwork loads from the Companion, uncached.
+      isCompanionPreviewId(coverArtId)
+        ? []
+        : resolveCacheKeys(coverArtId, coverArtType, albumId, usesAlbumCover),
     [coverArtId, coverArtType, albumId, usesAlbumCover],
   );
 }

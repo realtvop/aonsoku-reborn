@@ -280,6 +280,33 @@ Web renderer and shared gain, scrobble tracking and threshold rules, and
 playback time sanitization to Electron's native audio service. Electron
 restores its existing persisted queue and renderer song snapshots.
 
+Companion previews (see "Companion domain") are queue songs like any other,
+so the player bar, queue, next and previous, seek, volume, ReplayGain (the
+untagged default gain) and system media apply to them. Playback tells them
+apart by ID alone. For a preview, resolving the source (load and preload
+alike) takes no offline lease and builds no Subsonic URL: it reads the
+device's Companion connection (`companionPreviewStreamUrl`, outside any
+account scope) and gives the host player the media path on that server
+with `?token=`. QuickJS has no `URL` global, so the core builds it by hand
+rather than with `companionMediaUrl`. The URL exists only in that load or
+preload request. Without a usable saved connection the load fails like
+unreadable audio: the preview is shown as failed and its list stays
+navigable. A playing preview queues no LRU fill. Its episode settles now
+playing as never sent and never enters the scrobble outbox, so it reaches
+neither the server's now playing nor its play history (`historyWritten`
+stays false; the core keeps no other history). While the current song or
+any queued song is a preview, `Playback.exportHandoffSnapshot` returns null
+(`hasCompanionPreview`): hosts then withdraw their coordination snapshot,
+refuse to be a handoff source, and publish again once the queue is
+library-only; `decodeHandoff` rejects preview IDs from other devices. System
+media metadata carries the preview's cover art ID unchanged inside
+`aonsoku-media://getCoverArt`, and the host resolves it with its own
+Companion connection. Persisted playback keeps previews by ID and cover art
+ID: restore is local and does no Subsonic lookup, and the first Play
+resolves the preview again, failing as above if the connection is gone.
+A preview's duration can be 0; `PlaybackState.durationSec` then follows the
+length the host player reports.
+
 ## Session and Subsonic
 
 The Phase 2 session contract serves Session and Subsonic RPCs on channel 0.
@@ -400,15 +427,27 @@ welcome, other failures retry on the heartbeat tick.
 
 `packages/core/src/companion` serves the optional Companion Server to native
 hosts as `Companion.*` RPCs on channel 0 (`index.ts`, `rpcs.ts`).
-`companion-shared` (`api.ts`, `models.ts`, `helpers.ts`) is browser-safe and
-shared with the web client: request builders, schemas that mirror the
-server's answers, error mapping and pure run and plugin helpers.
+`companion-shared` (`api.ts`, `models.ts`, `helpers.ts`, `preview-song.ts`)
+is browser-safe and shared with the web client: request builders, schemas
+that mirror the server's answers, error mapping, pure run and plugin
+helpers, and the preview song ID scheme.
 
 - **Connection.** One per device, not per account: `{ url, token }` JSON in
   secure storage under `companion.connection.v1`. `Companion.connection`
   returns the address, whether a token is saved and that key, never the
-  token. Hosts build preview, artifact and library media URLs themselves by
-  reading the key, so the token does not cross the contract either.
+  token. Hosts build the artifact, library and artwork URLs of their
+  Companion screens and the cover art of preview songs themselves by reading
+  the key, so the token does not cross the contract either.
+  `readCompanionConnection` is the one reader of that record: the
+  `CompanionService` (which keeps it in memory and rewrites it on connect
+  and disconnect) and Playback (which reads it afresh for each preview it
+  loads) both use it.
+- **Preview songs.** A Discovery result, staged artifact or library file
+  plays as an ordinary queue song: ID `companion-preview:<media path>`,
+  cover art ID `companion-preview:<artwork path or provider URL>`
+  (`preview-song.ts`). Neither holds the address or the token. The only
+  URL with the token the core builds is the one Playback hands the host
+  player when it loads or preloads a preview (see "Playback domain").
 - **Transport.** Requests go through the HTTP port with a bearer header;
   answers over 8 MiB are refused. `Companion.watchRun` reads the run, then
   follows `/v1/runs/:id/events/ws` with the token in an `Authorization`

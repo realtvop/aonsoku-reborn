@@ -1,3 +1,4 @@
+import { isCompanionPreviewId } from "../companion/preview-song.ts";
 import { decodeSnapshotSource } from "../coordination/shared.ts";
 import type { PlaybackSnapshot } from "../coordination/models.ts";
 import type { HandoffQueueState, QueueSong } from "../queue/models.ts";
@@ -8,7 +9,8 @@ export function decodeHandoff(snapshot: PlaybackSnapshot, songs: readonly QueueS
   const byId = new Map(songs.map((song) => [song.id, playbackSong(song)]));
   const resolve = (id: string) => {
     const song = byId.get(id);
-    if (!song || !id.trim() || id.includes("\0")) {
+    // Companion previews never travel between devices.
+    if (!song || !id.trim() || id.includes("\0") || isCompanionPreviewId(id)) {
       throw new PlaybackError({ kind: "invalidInput" });
     }
     return song;

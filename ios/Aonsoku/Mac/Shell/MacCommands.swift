@@ -18,7 +18,8 @@ final class MacCommandState: ObservableObject {
         var isShuffleActive = false
         var repeatMode = AudioRepeatMode.off
         var canSeek = false
-        var hasSong = false
+        /// A library song is current: a Companion preview has no favorite.
+        var canLike = false
         var albumId: String?
         var isFavorite = false
         var sleepTimer = SleepTimerState.off
@@ -67,7 +68,7 @@ final class MacCommandState: ObservableObject {
             isShuffleActive: player.isShuffleActive,
             repeatMode: player.repeatMode,
             canSeek: player.hasMedia && !player.isRadio && player.clock.duration > 0,
-            hasSong: song != nil,
+            canLike: song.map { !$0.isCompanionPreview } ?? false,
             albumId: song?.albumId,
             isFavorite: song.map { app.favorites.isFavorite(.song, id: $0.id) } ?? false,
             sleepTimer: player.sleepTimer,
@@ -246,7 +247,7 @@ struct MacCommands: Commands {
         Button(t(now.isFavorite ? "options.unlike" : "options.like")) {
             Task { await player.toggleFavoriteCurrent() }
         }
-        .disabled(!now.hasSong)
+        .disabled(!now.canLike)
         Menu(t("native.mac.menu.sleepTimer")) {
             ForEach(SleepTimerState.presetMinutes, id: \.self) { minutes in
                 Button(t("native.mac.menu.sleepTimerMinutes", ["count": String(minutes)])) {

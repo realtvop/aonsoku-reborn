@@ -162,6 +162,15 @@ public struct QueueReplacementRequest: Identifiable, Hashable, Sendable {
         self.targetDeviceId = targetDeviceId
     }
 
+    /// Whether "Play after this song" is offered. Companion previews only
+    /// enter the queue as the list they were played from.
+    public var allowsPlayNext: Bool {
+        switch content {
+        case let .song(song, _): !song.isCompanionPreview
+        case let .songs(songs, _, _, _, _): !songs.contains(where: \.isCompanionPreview)
+        }
+    }
+
     /// Songs that "Play after this song" inserts: the single song, the
     /// selection from `index` on, or the whole selection shuffled.
     public func playNextSongs(

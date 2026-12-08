@@ -370,8 +370,11 @@ private struct MacQueueList: View {
             }
         } else if !rows.isEmpty {
             Button(t("options.play")) { play(ids) }
-            Button(t("options.playlist.add")) {
-                router.present(.addToPlaylist(rows.map(\.song)))
+            // Companion previews are not library songs.
+            if !rows.contains(where: \.song.isCompanionPreview) {
+                Button(t("options.playlist.add")) {
+                    router.present(.addToPlaylist(rows.map(\.song)))
+                }
             }
             if rows.contains(where: { if case .entry = $0 { true } else { false } }) {
                 Button(t("options.removeFromQueue"), role: .destructive) { remove(ids) }
@@ -447,12 +450,15 @@ private struct MacQueueSongRow: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                Text(Formatters.clock(TimeInterval(song.duration)))
-                    .font(.subheadline)
-                    .monospacedDigit()
-                    .foregroundStyle(foreground(opacity: 0.5))
-                    .lineLimit(1)
-                    .accessibilityHidden(true)
+                // A Companion preview's length can be unknown (0).
+                if song.duration > 0 {
+                    Text(Formatters.clock(TimeInterval(song.duration)))
+                        .font(.subheadline)
+                        .monospacedDigit()
+                        .foregroundStyle(foreground(opacity: 0.5))
+                        .lineLimit(1)
+                        .accessibilityHidden(true)
+                }
                 if isMovable {
                     Image(systemName: "line.3.horizontal")
                         .foregroundStyle(foreground(opacity: 0.4))

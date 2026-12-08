@@ -1,3 +1,4 @@
+import { companionPaths } from "@aonsoku/core/companion-shared";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -17,7 +18,11 @@ import { Input } from "@/app/components/ui/input";
 import { CompanionShell } from "@/app/pages/companion/shell";
 import { companionMediaUrl } from "@/companion/client";
 import { companionErrorMessage } from "@/companion/errors";
-import { usePreviewPlaying, usePreviewStore } from "@/companion/preview-store";
+import {
+  playCompanionPreviews,
+  useCompanionPreviewPlaying,
+} from "@/companion/preview-playback";
+import { companionPreviewSong } from "@/companion/preview-song";
 import type {
   CompanionCapabilities,
   DiscoveryResult,
@@ -25,6 +30,7 @@ import type {
 } from "@/companion/types";
 import { cn } from "@/lib/utils";
 import { useDiscoverySearch } from "@/queries/companion";
+import type { ISong } from "@/types/responses/song";
 import { convertSecondsToTime } from "@/utils/convertSecondsToTime";
 
 const TYPES: DiscoveryType[] = ["track", "album", "playlist"];
@@ -53,6 +59,35 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
     [query, providers, type],
   );
   const search = useDiscoverySearch(params);
+  const results = search.data?.results;
+  // The results that play, by result: Play queues all of them.
+  const previews = useMemo(
+    () =>
+      new Map(
+        (results ?? [])
+          .filter((result) => result.supportsInstantPreview)
+          .map((result) => [
+            resultKey(result),
+            companionPreviewSong({
+              mediaPath: companionPaths.preview(
+                result.provider,
+                result.externalId,
+              ),
+              title: result.title,
+              artist: result.artist,
+              album: result.album,
+              artworkPath: result.artworkUrl,
+              duration: result.durationSec,
+            }),
+          ]),
+      ),
+    [results],
+  );
+
+  function playPreview(song: ISong) {
+    const songs = [...previews.values()];
+    playCompanionPreviews(songs, songs.indexOf(song), query);
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -158,8 +193,10 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
         >
           {search.data?.results.map((result) => (
             <ResultRow
-              key={`${result.provider}:${result.externalId}`}
+              key={resultKey(result)}
               result={result}
+              preview={previews.get(resultKey(result))}
+              onPreview={playPreview}
               providerName={
                 capabilities.providers.find((p) => p.id === result.provider)
                   ?.name ?? result.provider
@@ -184,6 +221,10 @@ function Discover({ capabilities }: { capabilities: CompanionCapabilities }) {
       />
     </div>
   );
+}
+
+function resultKey(result: DiscoveryResult) {
+  return `${result.provider}:${result.externalId}`;
 }
 
 function Chip({
@@ -216,30 +257,26 @@ function Chip({
 
 function ResultRow({
   result,
+  preview,
+  onPreview,
   providerName,
   canDownload,
   onDownload,
 }: {
   result: DiscoveryResult;
+  /** The queue song when the result supports instant preview. */
+  preview: ISong | undefined;
+  onPreview: (song: ISong) => void;
   providerName: string;
   canDownload: boolean;
   onDownload: () => void;
 }) {
   const { t } = useTranslation();
-  const key = `discovery:${result.provider}:${result.externalId}`;
-  const playing = usePreviewPlaying(key);
-  const toggle = usePreviewStore((state) => state.toggle);
+  const playing = useCompanionPreviewPlaying(preview?.id ?? "");
   const artwork = result.artworkUrl
     ? companionMediaUrl(result.artworkUrl)
     : null;
   const subtitle = [result.artist, result.album].filter(Boolean).join(" · ");
-
-  function preview() {
-    const src = companionMediaUrl(
-      `/v1/discovery/preview?provider=${encodeURIComponent(result.provider)}&externalId=${encodeURIComponent(result.externalId)}`,
-    );
-    toggle({ key, title: result.title, subtitle, artworkUrl: artwork, src });
-  }
 
   return (
     <li className="flex items-center gap-3 px-3 py-2">
@@ -285,12 +322,12 @@ function ResultRow({
           )}
         </div>
       </div>
-      {result.supportsInstantPreview && (
+      {preview && (
         <Button
           size="icon"
           variant="ghost"
           className="size-9 shrink-0 rounded-full"
-          onClick={preview}
+          onClick={() => onPreview(preview)}
           aria-label={t("companion.discover.preview")}
           title={t("companion.discover.preview")}
         >

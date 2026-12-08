@@ -14,6 +14,7 @@ import { Fragment } from "react/jsx-runtime";
 import { useTranslation } from "react-i18next";
 import { Link, type LinkProps } from "react-router-dom";
 
+import { CompanionPreviewBadge } from "@/app/components/companion/preview-badge";
 import { CachedImage } from "@/app/components/cover-image/cached-image";
 import FullscreenMode from "@/app/components/fullscreen/page";
 import { ScrollingText } from "@/app/components/scrolling-text/scrolling-text";
@@ -23,6 +24,7 @@ import {
   TRACK_SWIPE_SPACING,
   type TrackSwipeStrip,
 } from "@/app/hooks/use-track-swipe";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import { cn } from "@/lib/utils";
 import { openFullscreenPlayerWithHistory } from "@/routes/fullscreenRouter";
 import { ROUTES } from "@/routes/routesList";
@@ -190,6 +192,7 @@ export function TrackInfo({ song, swipe }: TrackInfoProps) {
             onError={handleError}
           />
         </div>
+        <CompanionPreviewBadge songId={song.id} />
         <FullscreenMode
           open={fullscreenPlayerOpen}
           onOpenChange={(open) => {
@@ -208,7 +211,8 @@ export function TrackInfo({ song, swipe }: TrackInfoProps) {
       <div className="flex flex-col justify-center w-full overflow-hidden ml-1">
         <TrackTitlesStrip swipe={swipe}>
           <ScrollingText loop={2} pauseOnHover>
-            {isMobile ? (
+            {/* A Companion preview has no album to open. */}
+            {isMobile || isCompanionPreviewId(titleSong.id) ? (
               <span
                 className="text-xs md:text-sm font-medium"
                 data-testid="track-title"

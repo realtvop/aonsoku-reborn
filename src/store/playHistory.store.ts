@@ -1,3 +1,4 @@
+import { isCompanionPreviewId } from "@aonsoku/core/companion-shared";
 import merge from "lodash/merge";
 import { devtools, persist } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
@@ -17,6 +18,8 @@ export const usePlayHistoryStore = createWithEqualityFn<IPlayHistoryContext>()(
         maxSize: 100,
         actions: {
           addToHistory: (song: ISong) => {
+            // Companion previews never enter play history.
+            if (isCompanionPreviewId(song.id)) return;
             set((state) => {
               state.history.unshift(song);
               if (state.history.length > state.maxSize) {

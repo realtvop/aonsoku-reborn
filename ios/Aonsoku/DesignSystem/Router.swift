@@ -740,8 +740,11 @@ private struct GlobalPresentationsModifier: ViewModifier {
                     Button(t("queue.replacementConfirmation.replace"), role: .destructive) {
                         player.resolveReplacement(.replace)
                     }
-                    Button(t("queue.replacementConfirmation.playNext")) {
-                        player.resolveReplacement(.playNext)
+                    // Companion previews only play as the list they came from.
+                    if player.pendingReplacement?.allowsPlayNext != false {
+                        Button(t("queue.replacementConfirmation.playNext")) {
+                            player.resolveReplacement(.playNext)
+                        }
                     }
                     Button(t("generic.cancel"), role: .cancel) {
                         player.resolveReplacement(.cancel)

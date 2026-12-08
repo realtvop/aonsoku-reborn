@@ -22,9 +22,11 @@ function connection(): CompanionConnection {
  * Absolute URL for a media, artwork or SSE path returned by the server.
  * `<audio>`, `<img>` and `EventSource` cannot send headers, so the token
  * rides in `?token=` (the server redacts it from its logs), and only on this
- * server's own paths. These URLs stay inside the Companion pages and the
- * isolated preview player: never in the main queue, history, coordination
- * snapshots or system media surfaces.
+ * server's own paths. Such a URL is built only when an element loads it:
+ * the Companion pages, and the player and cover loader for a preview song
+ * (`preview-song.ts`), whose queue entry keeps only the token-free path. It
+ * never goes into the queue, history, coordination snapshots, logs or
+ * system media surfaces.
  */
 export function companionMediaUrl(
   path: string,

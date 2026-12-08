@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useRemotePlaybackProjection } from "@/app/components/remote-control/use-remote-playback-projection";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import {
   getCustomLyricsSongKey,
   getSelectedCustomLyrics,
@@ -34,6 +35,8 @@ export function useHasLyrics() {
     duration,
     path,
   } = currentSong || {};
+  // A Companion preview has no lyrics; none are requested for it.
+  const isPreview = isCompanionPreviewId(songId);
   const selectedCustomLyricsKey = currentSong
     ? getSelectedCustomLyrics(
         selectedCustomLyrics,
@@ -67,7 +70,7 @@ export function useHasLyrics() {
       artist && title
         ? subsonic.lyrics.getLyrics({ artist, title, album, duration, path })
         : Promise.resolve(null),
-    enabled: isOnline && !!artist && !!title,
+    enabled: isOnline && !!artist && !!title && !isPreview,
     staleTime: STALE_TIME,
   });
 
@@ -77,12 +80,12 @@ export function useHasLyrics() {
       songId
         ? subsonic.lyrics.getStructuredLyrics(songId)
         : Promise.resolve([]),
-    enabled: !!songId,
+    enabled: !!songId && !isPreview,
     staleTime: STALE_TIME,
   });
 
   const hasLyrics = useMemo(() => {
-    if (!currentSong) return false;
+    if (!currentSong || isPreview) return false;
     if (isLoadingLyrics || isLoadingStructured) return undefined;
 
     if (structuredLyrics && structuredLyrics.length > 0) return true;
@@ -101,6 +104,7 @@ export function useHasLyrics() {
     isLoadingLyrics,
     isLoadingStructured,
     currentSong,
+    isPreview,
   ]);
 
   return { hasLyrics };

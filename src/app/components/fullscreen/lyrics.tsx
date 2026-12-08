@@ -22,6 +22,7 @@ import {
   ScrollArea,
   scrollAreaViewportSelector,
 } from "@/app/components/ui/scroll-area";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import { shouldUseNativePlaybackBackend } from "@/player/playback";
 import {
   getCustomLyricsSongKey,
@@ -186,6 +187,8 @@ export function LyricsTab() {
     duration,
     path,
   } = currentSong || {};
+  // A Companion preview has no lyrics; none are requested for it.
+  const isPreview = isCompanionPreviewId(songId);
   const songDurationMs = duration ? duration * 1000 : undefined;
   const selectedCustomLyricsEntry = currentSong
     ? getSelectedCustomLyrics(
@@ -224,7 +227,7 @@ export function LyricsTab() {
       artist && title
         ? subsonic.lyrics.getLyrics({ artist, title, album, duration, path })
         : Promise.resolve(null),
-    enabled: isOnline && !!artist && !!title,
+    enabled: isOnline && !!artist && !!title && !isPreview,
     staleTime: 5 * 60 * 1000,
   });
 
@@ -234,7 +237,7 @@ export function LyricsTab() {
       songId
         ? subsonic.lyrics.getStructuredLyrics(songId)
         : Promise.resolve([]),
-    enabled: !!songId,
+    enabled: !!songId && !isPreview,
     staleTime: 5 * 60 * 1000,
   });
 
@@ -242,7 +245,7 @@ export function LyricsTab() {
   // Priority: structured (synced) > structured (unsynced)
   //           > /getLyrics (LRC) > /getLyrics (plain)
   const resolved: ResolvedLyrics | null = useMemo(() => {
-    if (!currentSong || lyricsDisabled) return null;
+    if (!currentSong || lyricsDisabled || isPreview) return null;
     // Priority 1 & 2: Structured lyrics
     if (structuredLyrics && structuredLyrics.length > 0) {
       const { primary, translation } = pickStructuredTracks(structuredLyrics);
@@ -308,6 +311,7 @@ export function LyricsTab() {
     songDurationMs,
     currentSong,
     lyricsDisabled,
+    isPreview,
   ]);
 
   const noLyricsFound = t("fullscreen.noLyrics");

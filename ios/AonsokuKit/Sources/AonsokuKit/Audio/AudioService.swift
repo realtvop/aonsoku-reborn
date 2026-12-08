@@ -796,7 +796,8 @@ public final class AudioService: NSObject, @unchecked Sendable {
 
     @MainActor
     func legacyCorePlayerItem(_ source: HostAudioSource) -> (url: URL, item: AVPlayerItem)? {
-        guard !source.urlOrPath.hasPrefix("/"),
+        // A Companion preview is never cached on the device.
+        guard !source.urlOrPath.hasPrefix("/"), !CompanionPreviewSong.isPreviewId(source.songId),
               let url = sourceResolver.cachedFile(songId: source.songId) else { return nil }
         return (url, makePlayerItem(url: url, kind: "native-file"))
     }
@@ -1416,6 +1417,13 @@ public final class AudioService: NSObject, @unchecked Sendable {
                 guard !Task.isCancelled, let image = LockScreenArtworkRenderer.decode(data) else { return }
                 self.publishNowPlayingArtwork(image, data: data, source: source,
                     revision: revision, originalReady: original)
+            }
+            // A Companion preview's cover comes as bytes from the device's own
+            // connection: never a token URL, the cover cache or the immersive
+            // lock-screen artwork.
+            if let id = coverArtId, CompanionPreviewSong.isPreviewId(id) {
+                if let data = await CompanionPreviewArtwork.shared.data(for: id) { publish(data, original: false) }
+                return
             }
             if let id = coverArtId, let cached = cache.readCoverImage(coverArtId: id) {
                 publish(cached.data, original: CoverImageQuality.isOriginal(cached.quality))

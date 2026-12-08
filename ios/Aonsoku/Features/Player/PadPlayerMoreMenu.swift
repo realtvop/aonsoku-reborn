@@ -28,7 +28,8 @@ struct PadPlayerMoreButton: View {
     }
 
     private func menuElements() -> [UIMenuElement] {
-        guard let song = player.currentSong else {
+        // A Companion preview has no library actions and no lyrics.
+        guard let song = player.currentSong, !song.isCompanionPreview else {
             return [UIMenu(options: .displayInline, children: [sleepTimerMenu()])]
         }
 

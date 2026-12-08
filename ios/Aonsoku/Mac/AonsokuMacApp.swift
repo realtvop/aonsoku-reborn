@@ -555,7 +555,8 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(item(t(player.isPlaying ? "player.tooltips.pause" : "player.tooltips.play"), #selector(togglePlayPause)))
         menu.addItem(item(t("player.tooltips.next"), #selector(next)))
         menu.addItem(item(t("player.tooltips.previous"), #selector(previous)))
-        if let song = player.currentSong {
+        // A Companion preview is not a library song: it has no favorite.
+        if let song = player.currentSong, !song.isCompanionPreview {
             menu.addItem(.separator())
             let isFavorite = app.favorites.isFavorite(.song, id: song.id)
             menu.addItem(item(t(isFavorite ? "options.unlike" : "options.like"), #selector(toggleLike)))

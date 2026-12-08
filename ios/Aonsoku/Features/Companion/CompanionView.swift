@@ -13,7 +13,6 @@ struct CompanionView: View {
     @State private var folder = CompanionFilesView.Folder()
 
     @Environment(CompanionStore.self) private var companion
-    @Environment(CompanionPreviewPlayer.self) private var preview
     @Environment(Router.self) private var router
     @Environment(Localizer.self) private var t
 
@@ -36,17 +35,11 @@ struct CompanionView: View {
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
-                if companion.isConfigured || preview.item != nil {
-                    VStack(spacing: 0) {
-                        if companion.isConfigured {
-                            picker
-                        }
-                        CompanionPreviewBar()
-                    }
-                    .animation(.smooth, value: preview.item?.id)
-                    // The band continues the page under it: the settings
-                    // form is grouped.
-                    .themedBackground(grouped: page == .settings)
+                if companion.isConfigured {
+                    picker
+                        // The band continues the page under it: the settings
+                        // form is grouped.
+                        .themedBackground(grouped: page == .settings)
                 }
             }
             .themedBackground()
@@ -54,7 +47,6 @@ struct CompanionView: View {
             .task {
                 if case .failed = companion.status { await companion.refresh() }
             }
-            .onDisappear { preview.stop() }
         }
     }
 
@@ -85,6 +77,7 @@ struct CompanionView: View {
 // MARK: - Discover
 
 /// Searches the providers on the Companion Server. A result plays a preview
+/// through the main player, the results that can play at once as its queue,
 /// or starts a download workflow with its link.
 struct CompanionDiscoverView: View {
     struct Query: Equatable {
@@ -125,10 +118,14 @@ struct CompanionDiscoverView: View {
                 }
                 .listRowSeparator(.hidden)
                 if !query.text.isEmpty, let results = companion.search.value?.results {
+                    let previews = CompanionPreviewList(
+                        songs: results.compactMap(\.previewSong), sourceName: query.text
+                    )
                     ForEach(results, id: \.rowId) { result in
                         WithPerceptionTracking {
                             CompanionResultRow(
                                 result: result, providerName: providerName(result.provider),
+                                previews: previews,
                                 canDownload: companion.capabilities?.modules.workflow.enabled == true
                             ) {
                                 download = CompanionTriggerRequest(
@@ -242,6 +239,15 @@ struct CompanionDiscoverView: View {
 
 extension CompanionDiscoveryResult {
     var rowId: String { "\(provider):\(externalId)" }
+
+    /// The result as a preview song, when it can play at once.
+    var previewSong: Song? {
+        guard supportsInstantPreview, let previewPath else { return nil }
+        return CompanionPreviewSong.song(
+            mediaPath: previewPath, title: title, artist: artist, album: album,
+            duration: durationSec, artworkPath: artworkUrl
+        )
+    }
 }
 
 /// A filter that is on or off, as a capsule.
@@ -272,6 +278,7 @@ struct CompanionChip: View {
 private struct CompanionResultRow: View {
     let result: CompanionDiscoveryResult
     let providerName: String
+    let previews: CompanionPreviewList
     let canDownload: Bool
     let download: () -> Void
 
@@ -305,11 +312,8 @@ private struct CompanionResultRow: View {
                     .lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                if result.supportsInstantPreview, result.previewPath != nil {
-                    CompanionPreviewButton(
-                        item: .init(id: result.rowId, title: result.title, subtitle: subtitle),
-                        path: result.previewPath
-                    )
+                if let song = result.previewSong {
+                    CompanionPreviewButton(song: song, list: previews)
                 }
                 if canDownload, result.sourceUrl != nil {
                     Button(action: download) {

@@ -78,6 +78,7 @@ public final class LyricsStore {
 
     /// Removes the stored lyrics for a song while keeping its selection and offset.
     public func clearCache(for song: Song) async throws {
+        guard !song.isCompanionPreview else { return }
         let key = Self.songKey(song)
         let existing = inFlight.removeValue(forKey: song.id)
         existing?.task.cancel()
@@ -195,6 +196,20 @@ public final class LyricsStore {
             songId = nil
             selection = CustomLyricsSelection()
             state = .idle
+            revision = UUID()
+            return
+        }
+
+        // A Companion preview has no lyrics and asks no source for any; with
+        // no song key, nothing about it is stored.
+        if song.isCompanionPreview {
+            for load in inFlight.values { load.task.cancel() }
+            inFlight.removeAll()
+            currentSong = song
+            currentSongKey = nil
+            songId = song.id
+            selection = CustomLyricsSelection()
+            state = .unavailable
             revision = UUID()
             return
         }

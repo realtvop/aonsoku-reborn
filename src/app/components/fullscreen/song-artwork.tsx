@@ -1,7 +1,9 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { memo, useEffect, useRef } from "react";
+import { CompanionPreviewBadge } from "@/app/components/companion/preview-badge";
 import { CachedImage } from "@/app/components/cover-image/cached-image";
 import { useRemotePlaybackProjection } from "@/app/components/remote-control/use-remote-playback-projection";
+import { isCompanionPreviewId } from "@/companion/preview-song";
 import { cn } from "@/lib/utils";
 import { isDynamicCoverAvailable } from "@/native/artwork";
 import {
@@ -46,8 +48,12 @@ export const FullscreenSongArtwork = memo(function FullscreenSongArtwork({
   const playing = remoteProjection.active
     ? remoteProjection.isPlaying
     : localPlaying;
+  // A Companion preview's artwork is no Subsonic cover to animate.
   const immersive =
-    !!dynamicArtworkEnabled && isDynamicCoverAvailable() && !!displayCoverArt;
+    !!dynamicArtworkEnabled &&
+    isDynamicCoverAvailable() &&
+    !!displayCoverArt &&
+    !isCompanionPreviewId(displayCoverArt);
   // A paused song's cover steps back; the box really shrinks rather than
   // being scaled, so its corners keep their radius.
   const pausedSize = !immersive && !!displaySong && !playing;
@@ -153,6 +159,7 @@ export const FullscreenSongArtwork = memo(function FullscreenSongArtwork({
             )}
           </motion.div>
         </AnimatePresence>
+        <CompanionPreviewBadge songId={displaySong?.id} />
       </motion.div>
     </div>
   );
@@ -164,16 +171,19 @@ export const CompactSongArtwork = memo(function CompactSongArtwork() {
   const displaySong = remoteProjection.song ?? currentSong;
 
   return (
-    <CachedImage
-      coverArtId={displaySong?.coverArt}
-      coverArtType="song"
-      albumId={displaySong?.albumId}
-      coverArtSize="100"
-      effect="opacity"
-      alt={`${displaySong?.artist ?? ""} - ${displaySong?.title ?? ""}`}
-      className="size-11 rounded object-cover"
-      width="44"
-      height="44"
-    />
+    <span className="relative inline-block size-11 shrink-0">
+      <CachedImage
+        coverArtId={displaySong?.coverArt}
+        coverArtType="song"
+        albumId={displaySong?.albumId}
+        coverArtSize="100"
+        effect="opacity"
+        alt={`${displaySong?.artist ?? ""} - ${displaySong?.title ?? ""}`}
+        className="size-11 rounded object-cover"
+        width="44"
+        height="44"
+      />
+      <CompanionPreviewBadge songId={displaySong?.id} />
+    </span>
   );
 });

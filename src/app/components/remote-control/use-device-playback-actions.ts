@@ -26,6 +26,29 @@ interface HandoffRequestState {
   isOnline: boolean;
 }
 
+/**
+ * Stops controlling another device; that device keeps playing its own
+ * music and this one stays paused. False when nothing was controlled.
+ */
+export function endRemoteControl(): boolean {
+  const { controlledDeviceId, setControlledDevice, manager } =
+    useCoordinationStore.getState();
+  const state = usePlayerStore.getState();
+  if (!state.remoteControl.active && !controlledDeviceId) return false;
+
+  usePlayerStore.setState({
+    remoteControl: {
+      active: false,
+      device: null,
+      sendCommand: null,
+    },
+  });
+  state.actions.setPlayingState(false);
+  setControlledDevice(null);
+  manager.sendControlSessionEnd();
+  return true;
+}
+
 export interface DevicePlaybackActions {
   enterRemoteControl: (model: DevicePlaybackModel) => void;
   exitRemoteControl: () => void;
@@ -172,25 +195,13 @@ export function useDevicePlaybackActions(): DevicePlaybackActions {
   );
 
   const exitRemoteControl = useCallback(() => {
-    const state = usePlayerStore.getState();
-    if (!state.remoteControl.active && !controlledDeviceId) return;
-
-    usePlayerStore.setState({
-      remoteControl: {
-        active: false,
-        device: null,
-        sendCommand: null,
-      },
-    });
-    state.actions.setPlayingState(false);
-    setControlledDevice(null);
-    manager.sendControlSessionEnd();
+    if (!endRemoteControl()) return;
     toast.info(
       t("settings.crossDevice.toast.exitRemoteControl", {
         defaultValue: "Exited remote control",
       }),
     );
-  }, [controlledDeviceId, manager, setControlledDevice, t]);
+  }, [t]);
 
   const enterRemoteControl = useCallback(
     (model: DevicePlaybackModel) => {

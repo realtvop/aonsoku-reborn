@@ -78,6 +78,19 @@ local playback begins; fullscreen owns its own drawer while open.
   unavailable, Electron keeps native networking but the renderer observer owns
   Web Audio playback orchestration. Native handoff completion is forwarded to
   the facade for UI status, without executing playback again in the renderer.
+
+Companion previews (`companion-preview:` song IDs, see `companion-server.md`)
+never leave their device. While the local queue holds one, a client withdraws
+its snapshot (`withdraw_snapshot`) instead of publishing, so the device offers
+no handoff or remote control: `buildPlaybackSnapshotFromNativeFullState`
+returns null then (Web observer, Electron main), as does the core's
+`Playback.exportHandoffSnapshot` (Apple's `CoordinationStore`, which checks the
+queue itself because a null export can also mean a song is still loading). It
+publishes again once the queue is library-only. Web ignores remote commands
+and handoff requests meanwhile and Electron answers them with an error ack; a
+target's `decodeHandoff` also rejects preview IDs. Android never holds a
+preview (it has no Companion UI), so it keeps publishing and never
+withdraws for this reason.
 - The native facade retains its listeners across reconnects and retries fresh
   WebSocket tickets with exponential backoff capped at 30 seconds, including
   when the network is unavailable before the native socket can be opened.

@@ -1,0 +1,96 @@
+import Foundation
+
+/// Companion previews (Discovery search results, staged run artifacts and
+/// library files) play as ordinary queue songs through the core's Queue and
+/// Playback RPCs. Such a song is told apart by its ID alone, like the core's
+/// `@aonsoku/core/companion-shared` (`preview-song.ts`), which this mirrors:
+///
+/// - song ID: `companion-preview:<media path>`, e.g.
+///   `companion-preview:/v1/discovery/preview?provider=yt-dlp&externalId=abc`;
+/// - cover art ID: `companion-preview:<artwork path or provider URL>`, or none.
+///
+/// Neither ever holds the Companion address or token: the core adds them when
+/// it hands the player a URL, and `CompanionStore` when it loads artwork.
+/// Previews stay on this device: they are never scrobbled, written to
+/// history, downloaded or handed off, and the device publishes no
+/// coordination snapshot while its queue holds one.
+public enum CompanionPreviewSong {
+    public static let idPrefix = "companion-preview:"
+
+    /// Whether a song or cover art ID belongs to a Companion preview.
+    public static func isPreviewId(_ id: String?) -> Bool {
+        guard let id else { return false }
+        return id.hasPrefix(idPrefix) && id.count > idPrefix.count
+    }
+
+    /// The song ID of a preview of `mediaPath` (a path the server returned).
+    public static func songId(mediaPath: String) -> String {
+        idPrefix + mediaPath
+    }
+
+    /// The cover art ID of a preview's artwork; nil when it has none.
+    public static func coverArtId(artworkPath: String?) -> String? {
+        guard let artworkPath, !artworkPath.isEmpty else { return nil }
+        return idPrefix + artworkPath
+    }
+
+    /// The media path in a preview song ID, or the artwork path or provider
+    /// URL in a preview cover art ID; nil for any other ID.
+    public static func path(of id: String?) -> String? {
+        guard let id, isPreviewId(id) else { return nil }
+        return String(id.dropFirst(idPrefix.count))
+    }
+
+    /// A preview as a song the player can queue. `duration` is in seconds;
+    /// nil or unknown leaves it at 0, and the player then shows the length
+    /// the stream reports.
+    public static func song(
+        mediaPath: String,
+        title: String,
+        artist: String? = nil,
+        album: String? = nil,
+        duration: Double? = nil,
+        artworkPath: String? = nil
+    ) -> Song {
+        Song(
+            id: songId(mediaPath: mediaPath),
+            title: title,
+            album: album ?? "",
+            artist: artist ?? "",
+            coverArt: coverArtId(artworkPath: artworkPath),
+            duration: duration.flatMap { $0.isFinite && $0 > 0 ? Int($0.rounded()) : nil } ?? 0
+        )
+    }
+}
+
+public extension Song {
+    /// A Companion preview rather than a song of the library: it has no
+    /// album, artist, favorite, lyrics or download, and stays on this device.
+    var isCompanionPreview: Bool { CompanionPreviewSong.isPreviewId(id) }
+}
+
+/// Artwork bytes for a preview cover ID, for the surfaces that know only the
+/// ID (the player's covers, Now Playing, the widget). `AppModel` registers
+/// `CompanionStore.artworkData(_:)`, which builds the URL with the device's
+/// own connection and keeps the bytes in memory; nothing here is written to
+/// the cover cache or reaches the Subsonic server.
+public final class CompanionPreviewArtwork: @unchecked Sendable {
+    public static let shared = CompanionPreviewArtwork()
+
+    private let lock = NSLock()
+    private var loader: (@Sendable (String) async -> Data?)?
+
+    init() {}
+
+    func register(_ loader: @escaping @Sendable (String) async -> Data?) {
+        lock.withLock { self.loader = loader }
+    }
+
+    /// The artwork of a preview cover ID; nil for any other ID, without a
+    /// Companion connection, or when the server has none.
+    public func data(for coverArtId: String) async -> Data? {
+        guard let path = CompanionPreviewSong.path(of: coverArtId) else { return nil }
+        let loader = lock.withLock { self.loader }
+        return await loader?(path)
+    }
+}

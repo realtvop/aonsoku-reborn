@@ -139,7 +139,6 @@ struct CompanionRunView: View {
                     }
                 }
             }
-            .safeAreaInset(edge: .top, spacing: 0) { CompanionPreviewBar() }
             .padListNavigationChrome(run?.workflowName ?? t("companion.tabs.runs"), displayMode: .inline)
             .appPageAction {
                 WithPerceptionTracking { actions }
@@ -233,10 +232,12 @@ struct CompanionRunView: View {
                     set: { selected = $0 ? Set(staged.map(\.id)) : [] }
                 ))
             }
+            let previews = previewList(run)
             ForEach(run.artifacts, id: \.id) { artifact in
                 WithPerceptionTracking {
                     CompanionArtifactRow(
                         artifact: artifact,
+                        previews: previews,
                         isSelectable: reviewable && artifact.committedPath == nil,
                         isSelected: Binding(
                             get: { selected.contains(artifact.id) },
@@ -334,6 +335,16 @@ struct CompanionRunView: View {
         (companion.liveRuns[runId]?.artifacts ?? []).filter { $0.committedPath == nil }
     }
 
+    /// The run's tracks, which the main player plays as its queue under the
+    /// workflow's name.
+    private func previewList(_ run: CompanionRun) -> CompanionPreviewList {
+        let name = run.workflowName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return CompanionPreviewList(
+            songs: run.artifacts.map(\.previewSong),
+            sourceName: name.isEmpty ? t("companion.title") : name
+        )
+    }
+
     /// New staged tracks start selected; tracks already seen keep the choice.
     private func keepSelection() {
         let ids = staged.map(\.id)
@@ -418,6 +429,7 @@ private extension CompanionStepStatus {
 /// format, a preview, and where it went or which file it matches.
 private struct CompanionArtifactRow: View {
     let artifact: CompanionArtifact
+    let previews: CompanionPreviewList
     let isSelectable: Bool
     @Binding var isSelected: Bool
     let edit: (() -> Void)?
@@ -466,13 +478,7 @@ private struct CompanionArtifactRow: View {
                     }
                 }
                 Spacer(minLength: 0)
-                CompanionPreviewButton(
-                    item: .init(
-                        id: "artifact:\(artifact.id)", title: artifact.metadata.title ?? artifact.filename,
-                        subtitle: artifact.metadata.subtitle
-                    ),
-                    path: artifact.streamUrl
-                )
+                CompanionPreviewButton(song: artifact.previewSong, list: previews)
                 if let edit {
                     Button(action: edit) {
                         Image(systemName: "pencil")
@@ -498,5 +504,15 @@ private struct CompanionArtifactRow: View {
         if let duration = artifact.durationSec { parts.append(Formatters.clock(duration)) }
         parts.append(artifact.sizeBytes.fileSize)
         return parts.joined(separator: " · ")
+    }
+}
+
+private extension CompanionArtifact {
+    /// The track as a preview song; its stream stays playable after import.
+    var previewSong: Song {
+        CompanionPreviewSong.song(
+            mediaPath: streamUrl, title: metadata.title ?? filename, artist: metadata.artist,
+            album: metadata.album, duration: durationSec, artworkPath: artworkUrl
+        )
     }
 }

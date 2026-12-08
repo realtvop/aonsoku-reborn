@@ -1079,7 +1079,8 @@ struct SongRowTag: Hashable {
 }
 
 /// A song's cover, or its album's when the setting asks for it and the
-/// album is not set to track covers.
+/// album is not set to track covers. A Companion preview's cover carries
+/// `CompanionPreviewBadge`.
 struct SongArtwork: View {
     let song: Song
     var size: ArtworkSize = .small
@@ -1095,6 +1096,13 @@ struct SongArtwork: View {
                 size: size,
                 cornerRadius: cornerRadius
             )
+            // Every player surface draws a song's cover here, the shared
+            // player artwork and the queue rows included.
+            .overlay {
+                if song.isCompanionPreview {
+                    CompanionPreviewBadge()
+                }
+            }
         }
     }
 }
@@ -1235,7 +1243,8 @@ extension PlayerStore {
         position: QueueInsertPosition,
         announcingWith toasts: ToastCenter
     ) {
-        guard !songs.isEmpty else { return }
+        // Companion previews never enter the queue this way.
+        guard songs.contains(where: { !$0.isCompanionPreview }) else { return }
         enqueue(songs, position: position)
         switch position {
         case .next:

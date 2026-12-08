@@ -27,7 +27,10 @@ struct LyricsPanel: View {
                     }
                 case .unavailable:
                     message(t("fullscreen.noLyrics"), systemImage: "quote.bubble") {
-                        settingsButton
+                        // A Companion preview has no lyrics to choose.
+                        if player.currentSong?.isCompanionPreview != true {
+                            settingsButton
+                        }
                     }
                 case .disabled:
                     message(t("lyrics.customSelect.lyricsDisabled"), systemImage: "eye.slash") {

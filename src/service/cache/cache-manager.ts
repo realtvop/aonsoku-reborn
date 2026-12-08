@@ -24,6 +24,7 @@ function convertFileSrc(uri: string): string {
   return `${serverUrl}/_capacitor_file_${filePath}`;
 }
 
+import { isCompanionPreviewId } from "@aonsoku/core/companion-shared";
 import i18n from "@/i18n";
 import { asyncPool } from "@/service/cache/concurrency";
 import { subsonic } from "@/service/subsonic";
@@ -245,7 +246,8 @@ class CacheManager {
   }
 
   async cacheSong(songId: string): Promise<void> {
-    if (isAudioCached(songId)) return;
+    // Companion previews are never cached or downloaded.
+    if (isCompanionPreviewId(songId) || isAudioCached(songId)) return;
     getCacheIndexActions().setDownloadProgress(songId, 0);
     return audioCacheService.cacheSong({
       songId,
@@ -263,6 +265,7 @@ class CacheManager {
    * `"smart"` so future LRU pressure doesn't evict it.
    */
   async cacheSmartSong(songId: string, triggers: string[]): Promise<void> {
+    if (isCompanionPreviewId(songId)) return;
     const key = audioKey(songId);
     const existing = getCacheIndexItems()[key];
 
@@ -305,6 +308,7 @@ class CacheManager {
    * cached.
    */
   async cacheLyrics(songId: string): Promise<void> {
+    if (isCompanionPreviewId(songId)) return;
     const existing = await libraryDb.lyrics.get(songId);
     if (existing) return;
 
@@ -350,6 +354,8 @@ class CacheManager {
   }
 
   async cacheCover(coverArtId: string, size = "700"): Promise<void> {
+    // A preview's artwork is the Companion's, not a Subsonic cover.
+    if (isCompanionPreviewId(coverArtId)) return;
     const key = coverKey(coverArtId);
     const inflight = this.cacheCoverInflight.get(key);
     const requestedSize = normalizeCoverSize(size);
@@ -470,6 +476,7 @@ class CacheManager {
     requestedSize?: string,
     options: CachedCoverLookupOptions = {},
   ): Promise<string | null> {
+    if (isCompanionPreviewId(coverArtId)) return null;
     const key = coverKey(coverArtId);
     const allowLowerResolution = options.allowLowerResolution === true;
 

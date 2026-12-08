@@ -304,7 +304,8 @@ struct NowPlayingView: View {
     @ViewBuilder
     private var songButtons: some View {
         HStack(spacing: 4) {
-            if let song = player.currentSong {
+            // A Companion preview is not a library song: it has no favorite.
+            if let song = player.currentSong, !song.isCompanionPreview {
                 NowPlayingFavoriteButton(songId: song.id)
             }
             let optionsLabel = t("playlist.buttons.options", ["name": NowPlayingText.title(player, t)])

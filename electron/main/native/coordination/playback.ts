@@ -2,6 +2,7 @@ import {
   buildPlaybackSnapshotFromNativeFullState,
   COORDINATION_PROTOCOL_VERSION,
   decodeSnapshotSource,
+  hasCompanionPreview,
   isCoordinationRepeatMode,
   normalizeNativeRemoteCommand,
 } from "@aonsoku/core/coordination-shared";
@@ -43,6 +44,8 @@ export class DesktopCoordinationPlayback {
   private epoch = 0;
   private controlling = false;
   private superseded = false;
+  /** The server holds no snapshot of ours since the last withdrawal. */
+  private withdrawn = false;
   private pending: { transactionId: string; before: NativeFullState } | null =
     null;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
@@ -81,6 +84,8 @@ export class DesktopCoordinationPlayback {
 
   start(): void {
     this.connected = true;
+    // The server may still hold a snapshot from before the connection.
+    this.withdrawn = false;
     if (!this.heartbeat)
       this.heartbeat = setInterval(() => this.schedulePublish(), 10_000);
     this.schedulePublish();
@@ -126,6 +131,11 @@ export class DesktopCoordinationPlayback {
             try {
               if (this.controlling)
                 throw new Error("device is controlling another player");
+              // Companion previews stay on this device: it publishes no
+              // snapshot for them and takes no remote control over them.
+              const current = await audio.getFullState();
+              if (hasCompanionPreview(current, current.currentSongId))
+                throw new Error("device is playing Companion previews");
               const command = normalizeNativeRemoteCommand(envelope.command);
               if (!command) throw new Error("Invalid playback command");
               await this.execute(command);
@@ -285,7 +295,6 @@ export class DesktopCoordinationPlayback {
       await this.options.audio.getFullState(),
     );
     if (
-      !snapshot ||
       epoch !== this.epoch ||
       !this.connected ||
       this.controlling ||
@@ -293,6 +302,17 @@ export class DesktopCoordinationPlayback {
       this.superseded
     )
       return;
+    if (!snapshot) {
+      // Nothing to share: no current song, or a queue holding Companion
+      // previews, which stay on this device. Peers stop seeing this
+      // device's playback until it publishes again.
+      if (!this.withdrawn) {
+        this.withdrawn = true;
+        this.send({ type: "withdraw_snapshot" });
+      }
+      return;
+    }
+    this.withdrawn = false;
     this.state.revision++;
     this.options.saveState({ ...this.state });
     this.send({

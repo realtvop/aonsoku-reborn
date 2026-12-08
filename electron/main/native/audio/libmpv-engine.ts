@@ -3,7 +3,7 @@ import type {
   NativeAudioMetadata,
   NativeAudioRemoteCommand,
 } from "@aonsoku/audio-contract";
-import { nativeLogger } from "../debug/native-logger";
+import { nativeLogger, redactMediaSecrets } from "../debug/native-logger";
 import type {
   MpvPlayer,
   MpvPlayerEvent,
@@ -82,7 +82,7 @@ export class LibMpvAudioEngine implements DesktopAudioEngine {
 
   async load(options: DesktopAudioEngineLoadOptions): Promise<void> {
     nativeLogger.debug(
-      `loadfile target=${options.source.target.slice(0, 80)}`,
+      `loadfile target=${redactMediaSecrets(options.source.target).slice(0, 80)}`,
       "libmpv-engine",
     );
     const player = await this.#ensureStarted();

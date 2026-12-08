@@ -1,6 +1,7 @@
 import { protocol } from "electron";
 import { subsonicFetch } from "./bridge/http-agent";
 import { desktopNativeBridgeService } from "./bridge/ipc";
+import { companionPreviewUrl, isCompanionPreviewId } from "./companion-preview";
 import { AsyncLimiter } from "./concurrency";
 import { getDesktopNativeDataService } from "./data/ipc";
 
@@ -93,6 +94,27 @@ export function setupDesktopMediaProtocol(): void {
     if (!path)
       return new Response("Unsupported media operation", { status: 404 });
 
+    // A Companion preview (song or artwork) loads from this device's
+    // Companion connection, never from the disk cache; the URL with its
+    // token stays in this process.
+    if (
+      (operation === "stream" || operation === "getcoverart") &&
+      isCompanionPreviewId(query.id)
+    ) {
+      return operation === "stream"
+        ? proxyCompanionPreview(query.id, request, request.signal)
+        : imageProxyLimiter.run(() =>
+            proxyCompanionPreview(
+              query.id,
+              request,
+              AbortSignal.any([
+                request.signal,
+                AbortSignal.timeout(IMAGE_PROXY_TIMEOUT_MS),
+              ]),
+            ),
+          );
+    }
+
     // Image operations: prefer disk cache, then bounded-concurrency fetch
     // with a stall timeout. Stream stays unthrottled (long-lived, streaming).
     if (operation === "getcoverart" || operation === "getavatar") {
@@ -130,6 +152,43 @@ export function setupDesktopMediaProtocol(): void {
       );
     }
   });
+}
+
+/**
+ * Serve a Companion preview's media or artwork. Only the Range header is
+ * forwarded, and failures carry no URL.
+ */
+async function proxyCompanionPreview(
+  id: string,
+  request: Request,
+  signal: AbortSignal,
+): Promise<Response> {
+  const url = companionPreviewUrl(id);
+  if (!url) {
+    return new Response("No Companion Server is connected", { status: 404 });
+  }
+  const headers = new Headers();
+  const range = request.headers.get("range");
+  if (range) headers.set("range", range);
+  try {
+    const response = await fetch(url, { headers, signal });
+    const forwarded = new Headers();
+    for (const name of [
+      "accept-ranges",
+      "content-length",
+      "content-range",
+      "content-type",
+    ]) {
+      const value = response.headers.get(name);
+      if (value) forwarded.set(name, value);
+    }
+    return new Response(response.body, {
+      status: response.status,
+      headers: forwarded,
+    });
+  } catch {
+    return new Response("Companion media is unavailable", { status: 502 });
+  }
 }
 
 /**

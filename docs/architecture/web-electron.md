@@ -187,6 +187,12 @@ Electron follows the same renderer/native ownership boundary as Capacitor:
 - `electron/main/native/media-protocol.ts` resolves renderer-facing
   `aonsoku-media://` cover/avatar/stream identifiers and injects credentials in
   the main process. Renderer code must not construct authenticated server URLs.
+  A Companion preview ID (`stream` or `getCoverArt` with
+  `id=companion-preview:…`) is fetched from this device's Companion connection
+  instead (`electron/main/native/companion-preview.ts`, read from the persisted
+  `companion_store` preference), forwarding only `Range` and never touching the
+  disk cache; libmpv's stream resolver in `electron/main/core/events.ts`
+  resolves it the same way.
   The image proxy (`getCoverArt`/`getAvatar`) is bounded by a main-process
   `AsyncLimiter` (`electron/main/native/concurrency.ts`, concurrency 6), serves
   disk-cached covers first via `DesktopNativeDataService.readCoverWithMeta`
@@ -238,9 +244,10 @@ The optional Companion Server pages (`ROUTES.COMPANION`) are ordinary cached
 routes, except the run detail page (`companion-run`), which is in `exclude` so
 that its SSE stream closes when the user leaves it. Their client is a thin
 wrapper over `@aonsoku/core/companion-shared` (request builders, schemas,
-error mapping), the same code the native core runs. The client, the isolated
-preview player and the settings are described in
-`docs/architecture/companion-server.md` §9.
+error mapping), the same code the native core runs. The client, the settings
+and previews, which play as ordinary queue songs with `companion-preview:` IDs
+(no scrobble, history, lyrics, cache or coordination snapshot; a cover badge),
+are described in `docs/architecture/companion-server.md` §9.
 
 ## Component Patterns
 

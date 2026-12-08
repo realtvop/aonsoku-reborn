@@ -638,6 +638,12 @@ export class CoordinationManager {
     );
   }
 
+  /// Withdraws this device's published snapshot (a queue of Companion
+  /// previews stays on this device). Publishing again restores it.
+  withdrawSnapshot(): void {
+    this.coordClient?.withdrawSnapshot?.();
+  }
+
   sendCommand(
     targetDeviceId: DeviceId,
     expectedGeneration: SessionGeneration,

@@ -39,6 +39,7 @@ import {
   type CompanionRunUpdate,
   toNativeRun,
 } from "./native.ts";
+import { companionPreviewPath } from "./preview-song.ts";
 
 /**
  * Secure-storage key of the connection (`{ url, token }` JSON). The
@@ -101,6 +102,86 @@ function transportError(error: HostError): CompanionError {
 const storageError = () =>
   fail(CompanionClientCode.storage, "Could not read the saved connection");
 
+/**
+ * The connection saved on this device, or null when none is. Companion
+ * requests (through `CompanionService`, which keeps it in memory) and
+ * preview playback (`companionPreviewStreamUrl`) both read it here.
+ */
+export function readCompanionConnection(
+  secure: HostSecureStorage["Service"],
+): Effect.Effect<CompanionConnection | null, CompanionError> {
+  return secure.get(COMPANION_CREDENTIAL_KEY).pipe(
+    Effect.mapError(storageError),
+    Effect.map((text) => {
+      const value = text === null ? Option.none() : decodeStored(text);
+      return Option.isSome(value) ? value.value : null;
+    }),
+  );
+}
+
+const ORIGIN = /^https?:\/\/[^/?#]+/i;
+
+/**
+ * `companionMediaUrl` (api.ts) for the QuickJS core, which has no `URL`
+ * global, so that one cannot run here: the same URL for the server's own
+ * paths (`/v1/…`), protocol-relative and absolute URLs, and the token only
+ * on the server's own origin. Null when the saved address is unusable.
+ */
+function companionCoreMediaUrl(
+  connection: CompanionConnection,
+  path: string,
+): string | null {
+  const base = normalizeCompanionUrl(connection.url);
+  const origin = ORIGIN.exec(base)?.[0];
+  if (!origin) return null;
+  const url = /^[a-z][a-z\d+.-]*:/i.test(path)
+    ? path
+    : path.startsWith("//")
+      ? `${origin.slice(0, origin.indexOf("//"))}${path}`
+      : path.startsWith("/")
+        ? `${origin}${path}`
+        : `${base}/${path}`;
+  const target = ORIGIN.exec(url)?.[0];
+  if (
+    !connection.token ||
+    !target ||
+    normalizeCompanionUrl(target) !== origin
+  ) {
+    return url;
+  }
+  const hashAt = url.indexOf("#");
+  const head = hashAt < 0 ? url : url.slice(0, hashAt);
+  const fragment = hashAt < 0 ? "" : url.slice(hashAt);
+  const queryAt = head.indexOf("?");
+  const params =
+    queryAt < 0
+      ? []
+      : head
+          .slice(queryAt + 1)
+          .split("&")
+          .filter((param) => param && !/^token(=|$)/.test(param));
+  params.push(`token=${encodeURIComponent(connection.token)}`);
+  const resource = queryAt < 0 ? head : head.slice(0, queryAt);
+  return `${resource}?${params.join("&")}${fragment}`;
+}
+
+/**
+ * The URL the host player loads for a Companion preview song: the media
+ * path in its ID on this device's saved connection, with the token. It is
+ * built only when the player loads or preloads the song and goes nowhere
+ * else. Null when the ID is no preview or no usable connection is saved.
+ */
+export function companionPreviewStreamUrl(
+  secure: HostSecureStorage["Service"],
+  songId: string,
+): Effect.Effect<string | null, CompanionError> {
+  const path = companionPreviewPath(songId);
+  if (path === null) return Effect.succeed(null);
+  return Effect.map(readCompanionConnection(secure), (connection) =>
+    connection?.url ? companionCoreMediaUrl(connection, path) : null,
+  );
+}
+
 /** Reconnects a dropped run socket a few times; any event resets it. */
 const reconnect = Schedule.exponential("1 second").pipe(
   Schedule.modifyDelay(({ duration }) =>
@@ -126,14 +207,10 @@ const makeCompanionService = Effect.gen(function* () {
   const stored = Effect.suspend(() =>
     cached !== undefined
       ? Effect.succeed(cached)
-      : secure.get(COMPANION_CREDENTIAL_KEY).pipe(
-          Effect.mapError(storageError),
-          Effect.map((text) => {
-            const value = text === null ? Option.none() : decodeStored(text);
-            cached = Option.isSome(value) ? value.value : null;
-            return cached;
-          }),
-        ),
+      : Effect.map(readCompanionConnection(secure), (value) => {
+          cached = value;
+          return value;
+        }),
   );
 
   const connection = Effect.flatMap(stored, (value) =>

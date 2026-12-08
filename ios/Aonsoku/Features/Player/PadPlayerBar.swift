@@ -339,7 +339,7 @@ struct PadPlayerBar: View {
 
     private var trackActions: some View {
         HStack(spacing: PadPlayerBarLayout.actionSpacing) {
-            if layout.showsSecondaryActions, let song = player.currentSong {
+            if layout.showsSecondaryActions, let song = player.currentSong, !song.isCompanionPreview {
                 PadFavoriteButton(songId: song.id)
             }
             moreMenu
