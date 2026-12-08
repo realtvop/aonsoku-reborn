@@ -25,6 +25,13 @@ const AUDIO_FORMATS = new Set([
   "alac",
 ]);
 const PREVIEW_CACHE_MS = 10 * 60_000;
+/**
+ * YouTube changes its player often, and an older yt-dlp can no longer solve
+ * its JS challenges; yt-dlp itself warns past this age.
+ */
+const STALE_AFTER_DAYS = 90;
+const UPDATE_HINT =
+  "Update yt-dlp: this usually means it can no longer solve YouTube's player challenges.";
 
 interface Settings {
   /** Path of the uploaded cookies.txt, or null. */
@@ -166,6 +173,30 @@ function lastLine(text: string) {
   );
 }
 
+/** Days since a yt-dlp release, from its YYYY.MM.DD version, or null. */
+function releaseAgeDays(version: string): number | null {
+  const match = /^(\d{4})\.(\d{2})\.(\d{2})/.exec(version.trim());
+  if (!match) return null;
+  const released = Date.UTC(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+  );
+  return Math.floor((Date.now() - released) / 86_400_000);
+}
+
+/**
+ * The message for a failed call. When yt-dlp cannot solve YouTube's player
+ * challenges it gets no formats, and YouTube's reason is a vague "The page
+ * needs to be reloaded" (the solver warnings are hidden by --no-warnings).
+ */
+function failure(stderr: string, fallback: string) {
+  const message = lastLine(stderr) || fallback;
+  return /page needs to be reloaded|challenge solving failed/i.test(message)
+    ? `${message} ${UPDATE_HINT}`
+    : message;
+}
+
 /** Turns an external id back into a URL yt-dlp accepts. */
 function target(externalId: string): string {
   if (YOUTUBE_ID.test(externalId)) {
@@ -291,12 +322,20 @@ async function health() {
     if (result.exitCode !== 0) {
       return { status: "unavailable", message: "yt-dlp --version failed" };
     }
+    const version = result.stdout.trim();
     const signIn = settings.cookies
       ? "signed in with cookies.txt"
       : "not signed in";
+    const age = releaseAgeDays(version);
+    if (age !== null && age > STALE_AFTER_DAYS) {
+      return {
+        status: "degraded",
+        message: `yt-dlp ${version} is ${age} days old; YouTube may refuse it. Update yt-dlp · ${signIn}`,
+      };
+    }
     return {
       status: "healthy",
-      message: `yt-dlp ${result.stdout.trim()} · ${signIn}`,
+      message: `yt-dlp ${version} · ${signIn}`,
     };
   } catch (error) {
     return {
@@ -327,7 +366,7 @@ async function search(params: Record<string, unknown>, context: CallContext) {
   if (result.exitCode !== 0) {
     throw new PluginError(
       "SEARCH_FAILED",
-      lastLine(result.stderr) || "yt-dlp search failed",
+      failure(result.stderr, "yt-dlp search failed"),
     );
   }
   const items = [];
@@ -362,7 +401,7 @@ async function preview(params: Record<string, unknown>, context: CallContext) {
   if (result.exitCode !== 0) {
     throw new PluginError(
       "PREVIEW_FAILED",
-      lastLine(result.stderr) || "yt-dlp could not resolve a preview",
+      failure(result.stderr, "yt-dlp could not resolve a preview"),
     );
   }
   const info = JSON.parse(result.stdout) as Entry;
@@ -457,7 +496,7 @@ async function download(params: Record<string, unknown>, context: CallContext) {
   if (result.exitCode !== 0) {
     throw new PluginError(
       "DOWNLOAD_FAILED",
-      lastLine(result.stderr) || `yt-dlp exited with code ${result.exitCode}`,
+      failure(result.stderr, `yt-dlp exited with code ${result.exitCode}`),
     );
   }
   const paths = (await readFile(filesList, "utf8").catch(() => ""))
