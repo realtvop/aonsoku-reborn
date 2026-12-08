@@ -148,11 +148,13 @@ export const DesktopLayout = memo(function DesktopLayout() {
         <FullscreenSettings />
       </div>
 
-      {/* The playback column, in the middle, moves aside for the panel,
-          whose place is kept while it is closed. */}
+      {/* The playback column, in the middle, moves to the middle of the
+          left half for the panel, whose place is kept while it is closed.
+          Its bottom padding matches the button row above, so it centers
+          on the whole window. */}
       <div ref={columnsRef} className="relative min-h-0 flex-1">
         <motion.div
-          className="fullscreen-desktop-playing absolute inset-y-0 flex min-w-0 flex-col pb-4"
+          className="fullscreen-desktop-playing absolute inset-y-0 flex min-w-0 flex-col pb-16"
           style={{ left: layout.playbackLeft, width: layout.playbackWidth }}
           initial={false}
           animate={{ x: panelOpen ? layout.splitOffset : 0 }}
