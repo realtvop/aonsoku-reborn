@@ -1,18 +1,60 @@
 import { createApp, SERVER_VERSION } from "./app";
 import { createContext } from "./bootstrap";
 import { loadConfig } from "./config";
+import { errorMessage } from "./http/errors";
 import { logger } from "./log";
 
 const log = logger("server");
 
-const config = loadConfig();
-const ctx = await createContext(config);
-const app = createApp(ctx);
+type Running = {
+  ctx: Awaited<ReturnType<typeof createContext>>;
+  app: ReturnType<typeof createApp>;
+};
 
+async function build(): Promise<Running> {
+  const config = loadConfig();
+  const ctx = await createContext(config, { reload });
+  for (const error of ctx.runs.workflowErrors)
+    log.warn(`workflow ${error.file}: ${error.error}`);
+  log.info(
+    `music: ${config.musicDir ?? "(not configured: library and import disabled)"}`,
+  );
+  return { ctx, app: createApp(ctx) };
+}
+
+let current = await build();
+// While a reload rebuilds the context, requests wait for the new one.
+let ready: Promise<Running> = Promise.resolve(current);
+
+/**
+ * Applies settings saved from the app without restarting the process: the
+ * old context is disposed (runs in progress are interrupted), then a new
+ * one is built from `config.toml`, `settings.json` and the environment.
+ * Host and port are kept.
+ */
+async function reload() {
+  const previous = current;
+  ready = (async () => {
+    previous.ctx.dispose();
+    try {
+      current = await build();
+      log.info("settings reloaded");
+    } catch (error) {
+      // The old context is gone; exit so a supervisor (Docker's restart
+      // policy) starts the server again and the error shows at startup.
+      log.error(`reload failed: ${errorMessage(error)}`);
+      process.exit(1);
+    }
+    return current;
+  })();
+  await ready;
+}
+
+const { config } = current.ctx;
 const server = Bun.serve({
   hostname: config.host,
   port: config.port,
-  fetch: app.fetch,
+  fetch: async (request, srv) => (await ready).app.fetch(request, srv),
   // SSE and long media responses must not be cut off.
   idleTimeout: 0,
 });
@@ -21,15 +63,10 @@ log.info(
   `Aonsoku Companion Server ${SERVER_VERSION} on http://${server.hostname}:${server.port}`,
 );
 log.info(`data: ${config.dataDir}`);
-log.info(
-  `music: ${config.musicDir ?? "(not configured: library and import disabled)"}`,
-);
-for (const error of ctx.runs.workflowErrors)
-  log.warn(`workflow ${error.file}: ${error.error}`);
 
 const shutdown = () => {
   log.info("shutting down");
-  ctx.dispose();
+  current.ctx.dispose();
   server.stop();
   process.exit(0);
 };

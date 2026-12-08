@@ -7,6 +7,7 @@ import { logger, redactUrl } from "./log";
 import type { TagService } from "./media/tags";
 import type { NavidromeIdentityVerifier, NavidromeScanner } from "./navidrome";
 import type { ProviderRegistry } from "./providers/registry";
+import { adminRoutes } from "./routes/admin";
 import { capabilityRoutes } from "./routes/capabilities";
 import { discoveryRoutes } from "./routes/discovery";
 import { libraryRoutes } from "./routes/library";
@@ -29,6 +30,8 @@ export interface AppContext {
   tags: TagService;
   scanner: NavidromeScanner;
   identity: NavidromeIdentityVerifier;
+  /** Rebuilds the server from the saved settings (absent in tests). */
+  reload?: () => Promise<void>;
 }
 
 const log = logger("http");
@@ -58,7 +61,15 @@ export function createApp(ctx: AppContext) {
         "X-Navidrome-Origin",
         "X-Navidrome-Auth",
       ],
-      allowMethods: ["GET", "HEAD", "POST", "PATCH", "DELETE", "OPTIONS"],
+      allowMethods: [
+        "GET",
+        "HEAD",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS",
+      ],
       exposeHeaders: ["Content-Range", "Accept-Ranges", "Content-Length"],
       maxAge: 600,
     }),
@@ -99,6 +110,7 @@ export function createApp(ctx: AppContext) {
   protectedApi.route("/discovery", discoveryRoutes(ctx));
   protectedApi.route("/", runRoutes(ctx));
   protectedApi.route("/library", libraryRoutes(ctx));
+  protectedApi.route("/admin", adminRoutes(ctx));
   app.route("/v1", protectedApi);
 
   return app;

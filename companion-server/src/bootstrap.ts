@@ -39,7 +39,7 @@ export function ensureToken(config: Config): string | null {
 
 export async function createContext(
   config: Config,
-  options: { background?: boolean } = {},
+  options: { background?: boolean; reload?: () => Promise<void> } = {},
 ): Promise<AppContext & { dispose: () => void }> {
   ensureToken(config);
   const db = openDatabase(config.dataDir);
@@ -83,6 +83,7 @@ export async function createContext(
     tags,
     scanner,
     identity,
+    reload: options.reload,
     dispose: () => {
       runs.dispose();
       providers.dispose();
