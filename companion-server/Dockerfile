@@ -9,7 +9,8 @@ WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production
 
-# Pure Bun runtime: discovery/workflow plugins and external wrappers only.
+# Pure Bun runtime: discovery/workflow plugins and external wrappers. The
+# yt-dlp plugin downloads and updates its own yt-dlp into /data.
 FROM oven/bun:${BUN_VERSION}-slim AS lite
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates gosu tini \
@@ -34,13 +35,12 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
 ENTRYPOINT ["tini", "--", "companion-entrypoint"]
 CMD ["bun", "run", "src/index.ts"]
 
-# Adds ffmpeg, Python 3 with mutagen, and yt-dlp (with its JS challenge solver).
+# Adds ffmpeg (yt-dlp downloads, transcodes) and Python 3 with mutagen (tags).
 FROM lite AS full
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ffmpeg python3 python3-venv \
   && rm -rf /var/lib/apt/lists/* \
   && python3 -m venv /opt/venv \
-  && /opt/venv/bin/pip install --no-cache-dir "yt-dlp[default]" mutagen
+  && /opt/venv/bin/pip install --no-cache-dir mutagen
 ENV PATH="/opt/venv/bin:${PATH}" \
-    PYTHON_BIN=/opt/venv/bin/python \
-    YTDLP_ARGS="--js-runtimes bun"
+    PYTHON_BIN=/opt/venv/bin/python

@@ -5,10 +5,12 @@
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { type Channel, ManagedYtDlp } from "./binary";
 import {
   type CallContext,
   type InitializeParams,
   PluginError,
+  reportStatus,
   runPlugin,
 } from "./protocol";
 
@@ -38,18 +40,29 @@ interface Settings {
   cookies: string | null;
   proxy: string | null;
   sponsorblock: boolean;
+  channel: Channel;
+  autoUpdate: boolean;
 }
 
 /**
- * The command and extra arguments come only from the environment
- * (`YTDLP_BIN`, `YTDLP_ARGS`, set by the operator or the Docker image),
- * never from settings: yt-dlp options such as `--exec` run commands, and
- * the app must not be able to run commands on the server.
+ * A command and extra arguments come only from the environment
+ * (`YTDLP_BIN`, `YTDLP_ARGS`, set by the operator), never from settings:
+ * yt-dlp options such as `--exec` run commands, and the app must not be
+ * able to run commands on the server. Without `YTDLP_BIN` the plugin runs
+ * the yt-dlp it downloads and updates itself (./binary.ts), and a yt-dlp on
+ * PATH only until that is installed.
  */
-const binary = process.env.YTDLP_BIN?.trim() || "yt-dlp";
+const pinnedBinary = process.env.YTDLP_BIN?.trim() || null;
 const extraArgs = splitArgs(process.env.YTDLP_ARGS);
+const managed = new ManagedYtDlp();
 
-let settings: Settings = { cookies: null, proxy: null, sponsorblock: false };
+let settings: Settings = {
+  cookies: null,
+  proxy: null,
+  sponsorblock: false,
+  channel: "stable",
+  autoUpdate: true,
+};
 const thumbnails = new Map<string, string>();
 const previews = new Map<string, { location: unknown; expires: number }>();
 
@@ -79,13 +92,30 @@ function proxyUrl(value: unknown): string | null {
   }
 }
 
-function configure(params: InitializeParams) {
+async function configure(params: InitializeParams) {
   const values = params.settings ?? {};
   settings = {
     cookies: typeof values.cookies === "string" ? values.cookies : null,
     proxy: proxyUrl(values.proxy),
     sponsorblock: values.sponsorblock === true,
+    channel: values.channel === "nightly" ? "nightly" : "stable",
+    autoUpdate: values.auto_update !== false,
   };
+  if (pinnedBinary) return;
+  managed.onChange = () => {
+    health()
+      .then((result) => reportStatus(result.status, result.message))
+      .catch(() => {});
+  };
+  await managed
+    .configure(params.dataDir, {
+      channel: settings.channel,
+      autoUpdate: settings.autoUpdate,
+      proxy: settings.proxy,
+    })
+    .catch((error) => console.error(`yt-dlp folder: ${error}`));
+  // Installs or updates in the background; calls do not wait for it.
+  managed.maintain();
 }
 
 /** Flags every yt-dlp call gets: no user config, extra args, sign-in. */
@@ -105,7 +135,63 @@ interface Result {
   stderr: string;
 }
 
-/** Runs yt-dlp from an argument array (never a shell). */
+interface Binary {
+  command: string;
+  /** `pinned`: YTDLP_BIN; `managed`: ./binary.ts; `system`: on PATH. */
+  source: "pinned" | "managed" | "system";
+  /** The managed install's folder, version and channel. */
+  dir?: string;
+  version?: string;
+  channel?: Channel;
+}
+
+function currentBinary(): Binary | null {
+  if (pinnedBinary) return { command: pinnedBinary, source: "pinned" };
+  const installed = managed.executable();
+  if (installed) {
+    return {
+      command: installed.path,
+      source: "managed",
+      dir: installed.dir,
+      version: installed.version,
+      channel: installed.channel,
+    };
+  }
+  const system = Bun.which("yt-dlp");
+  return system ? { command: system, source: "system" } : null;
+}
+
+/**
+ * The yt-dlp to run. Downloads (`wait`) wait for a first install in
+ * progress; searches and previews fail at once with its progress.
+ */
+async function binaryFor(wait: boolean, signal?: AbortSignal) {
+  let binary = currentBinary();
+  if (binary?.source === "managed") return binary;
+  managed.maintain();
+  if (!binary && wait && managed.configured && managed.asset) {
+    await managed.ready(signal).catch((error) => {
+      if (signal?.aborted) throw new PluginError("CANCELLED", "Cancelled");
+      throw new PluginError("UNAVAILABLE", String(error.message ?? error));
+    });
+    binary = currentBinary();
+  }
+  if (binary) return binary;
+  throw new PluginError(
+    "UNAVAILABLE",
+    managed.progress() ??
+      managed.failure() ??
+      (managed.asset
+        ? "yt-dlp is not installed yet"
+        : managed.unsupportedMessage()),
+  );
+}
+
+/**
+ * Runs yt-dlp from an argument array (never a shell). The managed build
+ * also gets the Bun running this plugin as its JavaScript runtime, which
+ * YouTube's player challenges need (unless YTDLP_ARGS chooses one).
+ */
 async function ytDlp(
   args: string[],
   options: {
@@ -113,22 +199,33 @@ async function ytDlp(
     timeoutMs?: number;
     cwd?: string;
     onLine?: (stream: "stdout" | "stderr", line: string) => void;
+    /** Wait for a first install of yt-dlp that is in progress. */
+    wait?: boolean;
   } = {},
 ): Promise<Result> {
+  const binary = await binaryFor(options.wait === true, options.signal);
+  const runtime =
+    binary.source === "managed" &&
+    !extraArgs.some((arg) => arg.startsWith("--js-runtimes"))
+      ? ["--js-runtimes", `bun:${process.execPath}`]
+      : [];
+  const release = binary.dir ? managed.use(binary.dir) : () => {};
   let child: ReturnType<typeof Bun.spawn<"ignore", "pipe", "pipe">>;
   try {
-    child = Bun.spawn([binary, ...args], {
+    child = Bun.spawn([binary.command, ...runtime, ...args], {
       cwd: options.cwd,
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",
     });
   } catch {
+    release();
     throw new PluginError(
       "UNAVAILABLE",
-      `${binary} is not installed or not on PATH`,
+      `${binary.command} is not installed or not on PATH`,
     );
   }
+  child.exited.finally(release);
   const kill = () => child.kill();
   options.signal?.addEventListener("abort", kill, { once: true });
   const timer = options.timeoutMs ? setTimeout(kill, options.timeoutMs) : null;
@@ -192,9 +289,12 @@ function releaseAgeDays(version: string): number | null {
  */
 function failure(stderr: string, fallback: string) {
   const message = lastLine(stderr) || fallback;
-  return /page needs to be reloaded|challenge solving failed/i.test(message)
-    ? `${message} ${UPDATE_HINT}`
-    : message;
+  if (!/page needs to be reloaded|challenge solving failed/i.test(message)) {
+    return message;
+  }
+  // A newer yt-dlp usually solves the new challenge: look for one now.
+  managed.maintain(true);
+  return `${message} ${UPDATE_HINT}`;
 }
 
 /** Turns an external id back into a URL yt-dlp accepts. */
@@ -316,33 +416,70 @@ function num(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-async function health() {
-  try {
-    const result = await ytDlp(["--version"], { timeoutMs: 15_000 });
-    if (result.exitCode !== 0) {
-      return { status: "unavailable", message: "yt-dlp --version failed" };
+/**
+ * Which yt-dlp runs and its version, a download or update in progress, and
+ * the sign-in. The server asks every five minutes, which also drives the
+ * managed install's update checks.
+ */
+async function health(): Promise<{
+  status: "healthy" | "degraded" | "unavailable";
+  message: string;
+}> {
+  managed.maintain();
+  const binary = currentBinary();
+  if (!binary) {
+    if (!managed.configured) {
+      return { status: "unavailable", message: "yt-dlp is not installed" };
     }
-    const version = result.stdout.trim();
-    const signIn = settings.cookies
-      ? "signed in with cookies.txt"
-      : "not signed in";
-    const age = releaseAgeDays(version);
-    if (age !== null && age > STALE_AFTER_DAYS) {
+    if (!managed.asset) {
+      return { status: "unavailable", message: managed.unsupportedMessage() };
+    }
+    const progress = managed.progress();
+    const failed = managed.failure();
+    return progress || !failed
+      ? { status: "degraded", message: progress ?? "Installing yt-dlp" }
+      : { status: "unavailable", message: failed };
+  }
+  let version = binary.version ?? null;
+  if (!version) {
+    try {
+      const result = await ytDlp(["--version"], { timeoutMs: 15_000 });
+      if (result.exitCode !== 0) {
+        return { status: "unavailable", message: "yt-dlp --version failed" };
+      }
+      version = result.stdout.trim();
+    } catch (error) {
       return {
-        status: "degraded",
-        message: `yt-dlp ${version} is ${age} days old; YouTube may refuse it. Update yt-dlp · ${signIn}`,
+        status: "unavailable",
+        message: error instanceof Error ? error.message : String(error),
       };
     }
-    return {
-      status: "healthy",
-      message: `yt-dlp ${version} · ${signIn}`,
-    };
-  } catch (error) {
-    return {
-      status: "unavailable",
-      message: error instanceof Error ? error.message : String(error),
-    };
   }
+  const source =
+    binary.source === "pinned"
+      ? " (YTDLP_BIN)"
+      : binary.source === "system"
+        ? " (PATH)"
+        : binary.channel === "nightly"
+          ? " (nightly)"
+          : "";
+  const signIn = settings.cookies
+    ? "signed in with cookies.txt"
+    : "not signed in";
+  const notice = binary.source === "pinned" ? null : managed.notice();
+  const age = releaseAgeDays(version);
+  const stale = age !== null && age > STALE_AFTER_DAYS;
+  const parts = [
+    stale
+      ? `yt-dlp ${version}${source} is ${age} days old; YouTube may refuse it. Update yt-dlp`
+      : `yt-dlp ${version}${source}`,
+    notice,
+    signIn,
+  ];
+  return {
+    status: stale ? "degraded" : "healthy",
+    message: parts.filter(Boolean).join(" · "),
+  };
 }
 
 async function search(params: Record<string, unknown>, context: CallContext) {
@@ -448,6 +585,9 @@ async function download(params: Record<string, unknown>, context: CallContext) {
     );
   }
   const playlist = input.playlist === true || input.playlist === "true";
+  if (!currentBinary()) {
+    context.log("stdout", managed.progress() ?? "Installing yt-dlp");
+  }
   const filesList = path.join(workDir, ".yt-dlp-files.txt");
   const infoList = path.join(workDir, ".yt-dlp-info.jsonl");
   const result = await ytDlp(
@@ -486,6 +626,7 @@ async function download(params: Record<string, unknown>, context: CallContext) {
     {
       cwd: workDir,
       signal: context.signal,
+      wait: true,
       onLine: (stream, line) => {
         const match = /\[download\]\s+([\d.]+)%/.exec(line);
         if (match) context.progress(Math.min(99, Number(match[1])));
@@ -579,6 +720,63 @@ async function checkSignIn(context: CallContext) {
       };
 }
 
+/** The server gives an action two minutes; a slow download goes on. */
+const ACTION_WAIT_MS = 100_000;
+
+/**
+ * The "Update yt-dlp" and "Reinstall yt-dlp" buttons: installs the newest
+ * release of the chosen channel (again, for a reinstall).
+ */
+async function updateYtDlp(force: boolean) {
+  if (pinnedBinary) {
+    return {
+      ok: false,
+      message: "yt-dlp comes from YTDLP_BIN on the server; update it there.",
+    };
+  }
+  if (!managed.configured) {
+    return { ok: false, message: "yt-dlp's folder could not be created." };
+  }
+  if (!managed.asset) {
+    return { ok: false, message: managed.unsupportedMessage() };
+  }
+  const job = managed.update(force).then(
+    (result) => ({ result, error: null }),
+    (error: unknown) => ({
+      result: null,
+      error: error instanceof Error ? error.message : String(error),
+    }),
+  );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const outcome = await Promise.race([
+    job,
+    new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), ACTION_WAIT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+  if (!outcome) {
+    return {
+      ok: true,
+      message: `${managed.progress() ?? "Updating yt-dlp"}; it is used once ready.`,
+    };
+  }
+  if (!outcome.result) {
+    return { ok: false, message: `Could not update yt-dlp: ${outcome.error}` };
+  }
+  const { from, version, changed } = outcome.result;
+  if (!changed)
+    return { ok: true, message: `yt-dlp ${version} is up to date.` };
+  return {
+    ok: true,
+    message: !from
+      ? `Installed yt-dlp ${version}.`
+      : from === version
+        ? `Reinstalled yt-dlp ${version}.`
+        : `Updated yt-dlp ${from} → ${version}.`,
+  };
+}
+
 await runPlugin({
   initialize: configure,
   health,
@@ -588,6 +786,8 @@ await runPlugin({
   download,
   action: (params, context) => {
     if (params.action === "check_sign_in") return checkSignIn(context);
+    if (params.action === "update_yt_dlp") return updateYtDlp(false);
+    if (params.action === "reinstall_yt_dlp") return updateYtDlp(true);
     throw new PluginError(
       "NOT_FOUND",
       `Unknown action ${String(params.action)}`,

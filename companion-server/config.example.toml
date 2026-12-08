@@ -36,8 +36,10 @@ password = "secret"
 scan_debounce_ms = 10000
 
 # yt-dlp is a bundled plugin (plugins/yt-dlp); turn it off and set its
-# sign-in cookies from the app. Its command and extra arguments come only
-# from YTDLP_BIN / YTDLP_ARGS.
+# sign-in cookies from the app. It downloads and updates its own yt-dlp
+# (channel and automatic updates are plugin settings); YTDLP_BIN pins another
+# one instead (`yt-dlp` for the one on PATH), and extra arguments come only
+# from YTDLP_ARGS.
 [providers.plugins]
 call_timeout_ms = 20000
 download_timeout_ms = 1800000

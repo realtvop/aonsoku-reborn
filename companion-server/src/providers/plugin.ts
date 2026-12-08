@@ -358,6 +358,9 @@ export class PluginProvider implements Provider {
       { action: actionId, services: this.options.serviceUrls() },
       { timeoutMs: 120_000 },
     )) as { ok?: unknown; message?: unknown } | null;
+    // An action can change what health reports (a sign-in, an update), and
+    // the apps reload the plugin right after it.
+    await this.refreshHealth();
     return {
       ok: result?.ok !== false,
       message: typeof result?.message === "string" ? result.message : "",
@@ -420,6 +423,22 @@ export class PluginProvider implements Provider {
     }
     if (typeof message.method === "string") {
       const params = (message.params ?? {}) as Record<string, unknown>;
+      if (message.method === "status") {
+        // A change of health between the server's checks (an install done).
+        const status = params.status;
+        if (
+          status === "healthy" ||
+          status === "degraded" ||
+          status === "unavailable"
+        ) {
+          this.#status = status;
+          this.#message =
+            typeof params.message === "string"
+              ? params.message.slice(0, 1000)
+              : null;
+        }
+        return;
+      }
       const pending = this.#pending.get(Number(params.callId));
       if (!pending) return;
       if (message.method === "log" && typeof params.line === "string") {

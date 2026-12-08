@@ -66,6 +66,17 @@ function send(message: Record<string, unknown>) {
   process.stdout.write(`${JSON.stringify(message)}\n`);
 }
 
+/**
+ * Tells the server the plugin's health changed between its checks (every
+ * five minutes), e.g. when a tool it downloaded is ready.
+ */
+export function reportStatus(
+  status: "healthy" | "degraded" | "unavailable",
+  message: string | null,
+) {
+  send({ method: "status", params: { status, message } });
+}
+
 /** Reads requests until stdin closes; each call runs concurrently. */
 export async function runPlugin(handlers: PluginHandlers) {
   const running = new Map<number, AbortController>();

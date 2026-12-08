@@ -66,7 +66,8 @@ point `$schema` at it and editors complete and check the fields:
   server version or protocol is refused at install and listed as an error
   at load, with the reason.
 - `env` lists host environment variables the plugin may read. yt-dlp asks
-  for `YTDLP_BIN` and `YTDLP_ARGS`. `COMPANION_TOKEN`, `NAVIDROME_*`,
+  for `YTDLP_BIN` (a yt-dlp to run instead of the one it downloads and
+  updates itself) and `YTDLP_ARGS`. `COMPANION_TOKEN`, `NAVIDROME_*`,
   `ALLOWED_IDENTITY_ORIGINS`, `DATA_DIR` and `MUSIC_DIR` are never passed.
 - `settings` and `actions` are described below; `requiresServices`,
   `recommendedWorkflowId` and `callTimeoutMs` in the schema.
@@ -94,6 +95,10 @@ log. Calls run concurrently.
   for a call the server gave up on, for example a cancelled run.
 - During a call the plugin may send `{ "method": "log", "params": { callId, stream, line } }`
   (shown in the run's log) and `{ "method": "progress", "params": { callId, progress } }` (0–100).
+- At any time the plugin may send `{ "method": "status", "params": { status, message } }`
+  when its health changes between the server's checks (every five
+  minutes); `reportStatus(status, message)` in `src/protocol.ts` sends it.
+  yt-dlp does when an install or update of its yt-dlp ends.
 - `services` maps the ids in `requiresServices` to `{ url }`.
 - A `download` receives the workflow step's `with:` values as `params` and
   writes into `workDir`. Returned paths must lie inside `workDir`, and
@@ -131,8 +136,12 @@ and `progress(percent)`.
 - A setting removed in a new version is ignored, not deleted, so it comes
   back if a later version restores it.
 - Each action is a button in the app that calls `action` with its `id`;
-  answer `{ ok, message }`. yt-dlp's `check_sign_in` asks YouTube for the
-  watch history, which only works with valid cookies.
+  answer `{ ok, message }` within two minutes; the server then asks for
+  `health` again, so the app shows what the action changed. yt-dlp's
+  `check_sign_in` asks YouTube for the watch history, which only works with
+  valid cookies; `update_yt_dlp` installs the newest release of its
+  `channel` setting (`stable` or `nightly`) and `reinstall_yt_dlp` installs
+  it again (see `src/binary.ts`).
 
 ## Trying a plugin by hand
 
@@ -145,14 +154,16 @@ bun run plugin:run plugins/yt-dlp download '{"params":{"url":"https://youtu.be/�
 `plugin:run` starts the plugin like the server does (same working
 directory, only the `env` variables the manifest asks for), sends
 `initialize` and one call, and prints every line the plugin answers. A
-download gets a temporary `workDir`, printed at the end.
+download gets a temporary `workDir`, printed at the end. Each run has a new
+data folder, so yt-dlp downloads its own yt-dlp again unless you pass
+`YTDLP_BIN=yt-dlp` (the one on `PATH`).
 
 The same, without the script and without network:
 
 ```bash
 printf '%s\n' \
   '{"id":0,"method":"initialize","params":{"protocolVersion":1,"dataDir":"/tmp","settings":{}}}' \
-  '{"id":1,"method":"health","params":{}}' | bun src/main.ts
+  '{"id":1,"method":"health","params":{}}' | YTDLP_BIN=yt-dlp bun src/main.ts
 ```
 
 In the app, **Settings → Companion Server → Plugins** shows the plugin, its
@@ -220,7 +231,8 @@ previous version running.
 - yt-dlp's command and arguments come only from `YTDLP_BIN` and
   `YTDLP_ARGS`, set by the operator: options such as `--exec` run
   commands, so no setting can add arguments. Follow the same rule: never
-  turn a setting into a command line.
+  turn a setting into a command line. The yt-dlp it downloads comes only
+  from yt-dlp's own GitHub releases and must match their `SHA2-256SUMS`.
 - Archives are unpacked without links; paths with `..`, absolute paths,
   backslashes and NUL bytes are refused. Archives are limited to 100 MB,
   256 MB unpacked and 5000 files. Downloads from GitHub only follow

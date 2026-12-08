@@ -147,7 +147,7 @@
     {
       "id": "yt-dlp",
       "name": "YouTube / Universal",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "Search, preview and download audio from YouTube and the other sites yt-dlp supports. Bundled with the server and the reference plugin.",
       "homepage": "https://github.com/yt-dlp/yt-dlp",
       "source": "bundled",
@@ -201,6 +201,26 @@
           "options": [],
           "placeholder": null,
           "maxBytes": 1048576
+        },
+        {
+          "key": "auto_update",
+          "type": "boolean",
+          "label": "Update yt-dlp automatically",
+          "description": null,
+          "default": true,
+          "options": [],
+          "placeholder": null,
+          "maxBytes": 1048576
+        },
+        {
+          "key": "channel",
+          "type": "select",
+          "label": "yt-dlp release channel",
+          "description": null,
+          "default": "stable",
+          "options": ["stable", "nightly"],
+          "placeholder": null,
+          "maxBytes": 1048576
         }
       ],
       "values": {
@@ -210,13 +230,25 @@
         "proxy": {
           "isSet": false
         },
-        "sponsorblock": false
+        "sponsorblock": false,
+        "auto_update": true,
+        "channel": "stable"
       },
       "actions": [
         {
           "id": "check_sign_in",
           "label": "Check YouTube sign-in",
           "description": "Asks YouTube for your watch history, which only works when the cookies are valid."
+        },
+        {
+          "id": "update_yt_dlp",
+          "label": "Update yt-dlp",
+          "description": null
+        },
+        {
+          "id": "reinstall_yt_dlp",
+          "label": "Reinstall yt-dlp",
+          "description": null
         }
       ],
       "update": null,

@@ -2,7 +2,7 @@
   "$schema": "../../plugin.schema.json",
   "id": "yt-dlp",
   "name": "YouTube / Universal",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Search, preview and download audio from YouTube and the other sites yt-dlp supports. Bundled with the server and the reference plugin.",
   "homepage": "https://github.com/yt-dlp/yt-dlp",
   "engines": { "companion": ">=0.2.0" },
@@ -38,6 +38,19 @@
       "label": "Cut non-music parts",
       "description": "Remove intros, talking and other non-music sections that SponsorBlock users marked in music videos.",
       "default": false
+    },
+    {
+      "key": "auto_update",
+      "type": "boolean",
+      "label": "Update yt-dlp automatically",
+      "default": true
+    },
+    {
+      "key": "channel",
+      "type": "select",
+      "label": "yt-dlp release channel",
+      "options": ["stable", "nightly"],
+      "default": "stable"
     }
   ],
   "actions": [
@@ -45,6 +58,8 @@
       "id": "check_sign_in",
       "label": "Check YouTube sign-in",
       "description": "Asks YouTube for your watch history, which only works when the cookies are valid."
-    }
+    },
+    { "id": "update_yt_dlp", "label": "Update yt-dlp" },
+    { "id": "reinstall_yt_dlp", "label": "Reinstall yt-dlp" }
   ]
 }
