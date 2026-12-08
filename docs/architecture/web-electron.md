@@ -298,8 +298,8 @@ Web and Electron follow the native iPad layout where the platforms allow it
   artists), then the actions. The progress is the Mac's
   (`MacMiniPlayerProgress`): a 2px line along the bottom of the song column,
   below the artwork; pointed at, it grows to 8px, the elapsed and remaining
-  times show above it and the titles blur and fade out (`.player-bar-song` in
-  `src/index.css`). Container queries on `.player-bar` leave out Favorite
+  times show just above it and the artwork and titles behind them blur
+  (`.player-bar-song` in `src/index.css`). Container queries on `.player-bar` leave out Favorite
   below 660px and the mini player button below 760px. Devices stays, because
   its panel opens from the button, and the volume is always a popover, with
   a mute button beside its slider. `--player-height` (96px) remains the room pages keep

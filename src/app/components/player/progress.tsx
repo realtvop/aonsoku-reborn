@@ -20,8 +20,8 @@ interface PlayerProgressProps {
 /**
  * The wide bar's progress, as on the Mac (MacMiniPlayerProgress): a thin
  * line along the bottom of the song column, below the artwork. Pointed at,
- * it thickens, the times show above it and the titles fade out
- * (`.player-bar-song` in index.css).
+ * it thickens, the times show just above it and the artwork and titles
+ * behind them blur (`.player-bar-song` in index.css).
  */
 export function PlayerProgress({ audioRef }: PlayerProgressProps) {
   const { t } = useTranslation();
@@ -76,7 +76,7 @@ export function PlayerProgress({ audioRef }: PlayerProgressProps) {
           aria-label={t("player.tooltips.progress")}
           className={clsx(
             "transition-[height] duration-150 ease-out before:hidden",
-            isExpanded ? "h-6" : "h-[9px]",
+            isExpanded ? "h-3.5" : "h-[9px]",
           )}
           trackClassName={
             isExpanded ? "h-2 bg-foreground/20" : "h-0.5 bg-foreground/15"
