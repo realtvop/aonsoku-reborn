@@ -25,11 +25,11 @@ enum WidgetMetrics {
     }
 
     enum Small {
-        static let artworkSize: CGFloat = 50
-        static let artworkCornerRadius: CGFloat = 7
+        static let artworkSize: CGFloat = 42
+        static let artworkCornerRadius: CGFloat = 6
         static let logoSize: CGFloat = 18
-        /// Least space between the artwork row and the text.
-        static let artworkToText: CGFloat = 6
+        /// The artwork, text and button sit together, centered vertically.
+        static let artworkToText: CGFloat = 8
         /// iOS 16 only: space under the state label.
         static let labelToTitle: CGFloat = 2
         static let titleSize: CGFloat = 13
@@ -43,6 +43,8 @@ enum WidgetMetrics {
         static let artworkCornerRadius: CGFloat = 9
         static let artworkToText: CGFloat = 14
         static let logoSize: CGFloat = 18
+        /// The title and subtitle stay centered vertically; the state label
+        /// sits this far above them and the button `subtitleToButton` below.
         static let labelToTitle: CGFloat = 3
         static let titleSize: CGFloat = 15
         static let titleWeight: Font.Weight = .semibold
@@ -97,6 +99,10 @@ enum WidgetMetrics {
         static let rectangularLogoSize: CGFloat = 22
     }
 
-    /// iOS 16 has no system content margins, so the widget pads itself.
-    static let legacyPadding: CGFloat = 16
+    /// Padding around the small and medium widgets' content. The widget
+    /// turns the system's content margins off and pads itself, so the
+    /// layout is the same on every iOS version.
+    static let contentMargin: CGFloat = 16
+    /// The logo's distance from the widget's top and right edges (equal).
+    static let logoInset: CGFloat = 14
 }

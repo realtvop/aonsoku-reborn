@@ -34,6 +34,8 @@ struct NowPlayingWidget: Widget {
         .configurationDisplayName(strings.widgetName)
         .description(strings.widgetDescription)
         .supportedFamilies(nowPlayingFamilies)
+        // `NowPlayingWidgetView` pads itself (`WidgetMetrics.contentMargin`).
+        .contentMarginsDisabled()
     }
 }
 

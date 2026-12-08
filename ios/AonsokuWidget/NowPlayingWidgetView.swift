@@ -16,10 +16,29 @@ struct NowPlayingWidgetView: View {
     private var strings: NowPlayingWidgetStrings { snapshot.strings }
 
     var body: some View {
-        content
-            .widgetBackground(
-                family == .accessoryRectangular ? nil : background
-            )
+        if family == .accessoryRectangular {
+            content
+                .widgetBackground(nil)
+        } else {
+            // The widget pads itself instead of using the system's content
+            // margins, so the layout and the logo's corner inset match on
+            // every iOS version.
+            content
+                .padding(WidgetMetrics.contentMargin)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay(alignment: .topTrailing) {
+                    AonsokuMark(size: logoSize)
+                        .padding(.top, WidgetMetrics.logoInset)
+                        .padding(.trailing, WidgetMetrics.logoInset)
+                }
+                .widgetBackground(background)
+        }
+    }
+
+    private var logoSize: CGFloat {
+        family == .systemMedium
+            ? WidgetMetrics.Medium.logoSize
+            : WidgetMetrics.Small.logoSize
     }
 
     /// The full-screen player's background for the song, which the app
@@ -56,14 +75,12 @@ struct NowPlayingWidgetView: View {
 
     private var small: some View {
         typealias M = WidgetMetrics.Small
+        // Everything sits together, centered vertically; the logo is in the
+        // corner (see `body`).
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top) {
-                WidgetArtwork(image: entry.artwork, cornerRadius: M.artworkCornerRadius)
-                    .frame(width: M.artworkSize, height: M.artworkSize)
-                Spacer(minLength: 4)
-                AonsokuMark(size: M.logoSize)
-            }
-            Spacer(minLength: M.artworkToText)
+            WidgetArtwork(image: entry.artwork, cornerRadius: M.artworkCornerRadius)
+                .frame(width: M.artworkSize, height: M.artworkSize)
+                .padding(.bottom, M.artworkToText)
             if !isInteractive {
                 StateLabel(text: stateLabel)
                     .padding(.bottom, M.labelToTitle)
@@ -90,9 +107,10 @@ struct NowPlayingWidgetView: View {
         return HStack(spacing: M.artworkToText) {
             WidgetArtwork(image: entry.artwork, cornerRadius: M.artworkCornerRadius)
                 .aspectRatio(1, contentMode: .fit)
+            // Only the title and subtitle take part in layout, so they stay
+            // centered vertically with or without the button; the label and
+            // the button hang above and below them.
             VStack(alignment: .leading, spacing: 0) {
-                StateLabel(text: stateLabel)
-                    .padding(.bottom, M.labelToTitle)
                 Text(title)
                     .font(.system(size: M.titleSize, weight: M.titleWeight))
                     .foregroundStyle(Colors.title)
@@ -102,15 +120,20 @@ struct NowPlayingWidgetView: View {
                     .foregroundStyle(Colors.secondary)
                     .lineLimit(1)
                     .padding(.top, M.titleToSubtitle)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .topLeading) {
+                StateLabel(text: stateLabel)
+                    .alignmentGuide(.top) { $0[.bottom] + M.labelToTitle }
+            }
+            .overlay(alignment: .bottomLeading) {
                 if isInteractive {
                     playButton(.regular)
-                        .padding(.top, M.subtitleToButton)
+                        .alignmentGuide(.bottom) { $0[.top] - M.subtitleToButton }
                 }
             }
             .padding(.trailing, M.textTrailingInset)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .overlay(alignment: .topTrailing) { AonsokuMark(size: M.logoSize) }
     }
 
     private var rectangular: some View {
@@ -199,8 +222,8 @@ private struct EmptyNowPlaying: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
+            // The logo is in the corner (see `NowPlayingWidgetView.body`).
             VStack(alignment: .leading, spacing: 0) {
-                AonsokuMark(size: M.logoSize)
                 Spacer(minLength: 0)
                 Text(strings.emptyTitle)
                     .font(.system(size: M.titleSize, weight: .semibold))
@@ -257,13 +280,13 @@ private struct WidgetArtwork: View {
 
 private extension View {
     /// iOS 17 asks widgets for a container background; iOS 16 paints it
-    /// behind padded content. nil keeps the Lock Screen's own background.
+    /// behind the content. nil keeps the Lock Screen's own background.
     @ViewBuilder
     func widgetBackground(_ color: Color?) -> some View {
         if #available(iOS 17.0, *) {
             containerBackground(for: .widget) { color ?? .clear }
         } else if let color {
-            padding(WidgetMetrics.legacyPadding).background(color)
+            background(color)
         } else {
             self
         }
