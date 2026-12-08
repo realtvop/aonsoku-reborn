@@ -11,7 +11,11 @@ export const CoordinationCapability = {
   OBSERVE: 1 << 1,
   CONTROL: 1 << 2,
   HANDOFF: 1 << 3,
+  /** Account preferences sync (`/v1/preferences`, see preferences.ts). */
+  PREFERENCES: 1 << 4,
 } as const;
+
+export * from "./preferences.ts";
 
 export const COORDINATION_REPEAT_MODES = ["off", "one", "all"] as const;
 type RepeatMode = (typeof COORDINATION_REPEAT_MODES)[number];
