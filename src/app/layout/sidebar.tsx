@@ -12,7 +12,7 @@ import { ResizeHandle } from "@/app/components/ui/resize-handle";
 import { useResizePanel } from "@/app/hooks/use-resize-panel";
 import { cn } from "@/lib/utils";
 import { DEFAULT_SIDEBAR_WIDTH, useSidebar } from "@/store/ui.store";
-import { mainMenuItems } from "./sidebar-items";
+import { useMainMenuItems } from "./sidebar-items";
 
 interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {}
 
@@ -20,6 +20,7 @@ const MemoSidebarGenerator = memo(SidebarGenerator);
 
 export function Sidebar({ className }: SidebarProps) {
   const { isCollapsed, setWidth, setIsCollapsed } = useSidebar();
+  const mainItems = useMainMenuItems();
 
   const { handleMouseDown, handleDoubleClick } = useResizePanel({
     cssVar: "--sidebar-width",
@@ -46,7 +47,7 @@ export function Sidebar({ className }: SidebarProps) {
         <div className="space-y-4 py-4 pt-4">
           <SidebarSection>
             <div>
-              <MemoSidebarGenerator list={mainMenuItems} />
+              <MemoSidebarGenerator list={mainItems} />
             </div>
           </SidebarSection>
           <SidebarLibrarySection />
