@@ -274,7 +274,12 @@ Long-lived native services of the iOS/macOS apps: networking, Tailscale, AudioSe
   `pauseMainPlayback`, which leaves remote control alone), and stops on end,
   `stop()` and sign-out; on an error it stops but keeps the item, so the bar
   can say the preview failed. It never touches the queue, scrobbling,
-  history, Now Playing, the remote command center or coordination.
+  history, Now Playing, the remote command center or coordination. It plays
+  at the volume an untagged song would (`AppModel` supplies `outputVolume`):
+  with ReplayGain on, the default gain and pre-amp (previews carry no tags),
+  times the app's own volume on macOS (`PlayerStore.localVolume`, observed so
+  a moving slider follows); iOS output follows the system volume. A
+  ReplayGain settings change reapplies it.
 
 ## macOS support and platform seams (Platform/)
 

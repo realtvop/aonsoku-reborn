@@ -195,6 +195,9 @@ public final class AppModel {
             guard let player, !player.target.isRemote, player.localIsPlaying else { return }
             player.pause()
         }
+        companionPreview.outputVolume = { [weak self] in
+            self?.companionPreviewVolume() ?? 1
+        }
         player.favorites = favorites
         player.remote = coordination
         lyrics.serverType = { [weak session] in session?.account?.serverType }
@@ -232,6 +235,7 @@ public final class AppModel {
         favoritesTitleBox.value = localizer.t("native.favorites.playlistTitle")
         history.maxSize = current.history.maxSize
         applyReplayGain(current.replayGain)
+        observePreviewVolume()
         network.start()
         observeConnectionChanges()
         session.restore()
@@ -835,14 +839,42 @@ public final class AppModel {
         if isActive {
             player.setCoreReplayGain(replayGain)
         }
-        services.audio.setReplayGain(
-            replayGain.enabled
-                ? AudioReplayGainConfig(
-                    mode: replayGain.mode == .album ? .album : .track,
-                    preAmp: replayGain.preAmp,
-                    defaultGain: replayGain.defaultGain
-                )
-                : nil
+        services.audio.setReplayGain(replayGain.audioConfig)
+        companionPreview.applyOutputVolume()
+    }
+
+    /// A Companion preview plays at the volume an untagged song would: the
+    /// app's own volume on macOS (the system volume scales iOS output) times
+    /// the ReplayGain default gain and pre-amp when ReplayGain is on.
+    private func companionPreviewVolume() -> Float {
+        let volume = PlatformAudio.controlsSystemVolume ? 1 : player.localVolume
+        let scale = settings.settings.replayGain.audioConfig?.volumeScale(for: nil) ?? 1
+        return Float(max(0, min(1, volume * scale)))
+    }
+
+    /// Keeps a preview in step with the app's own volume (macOS only).
+    private func observePreviewVolume() {
+        guard !PlatformAudio.controlsSystemVolume else { return }
+        let player = player
+        withPerceptionTracking {
+            _ = player.localVolume
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.companionPreview.applyOutputVolume()
+                self?.observePreviewVolume()
+            }
+        }
+    }
+}
+
+private extension ReplayGainSettings {
+    /// What `AudioService` applies; nil while ReplayGain is off.
+    var audioConfig: AudioReplayGainConfig? {
+        guard enabled else { return nil }
+        return AudioReplayGainConfig(
+            mode: mode == .album ? .album : .track,
+            preAmp: preAmp,
+            defaultGain: defaultGain
         )
     }
 }

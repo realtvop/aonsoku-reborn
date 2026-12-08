@@ -1,17 +1,28 @@
+import { clampLinearGain } from "@aonsoku/core/playback-shared";
 import { Loader2, Pause, Play, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import { Button } from "@/app/components/ui/button";
 import { usePreviewStore } from "@/companion/preview-store";
 import { cn } from "@/lib/utils";
-import { usePlayerIsPlaying, usePlayerStore } from "@/store/player.store";
+import {
+  usePlayerIsPlaying,
+  usePlayerStore,
+  usePlayerVolume,
+  useReplayGainState,
+} from "@/store/player.store";
+import { getPlaybackCapabilities } from "@/utils/capabilities";
 import { convertSecondsToTime } from "@/utils/convertSecondsToTime";
+import { calculateReplayGain } from "@/utils/replayGain";
+import { perceptualToGain } from "@/utils/volume";
 
 /**
  * Floating preview player for Companion search results, staged artifacts and
  * library files. It owns its own <audio> element: pausing the main player is
- * the only interaction with it, through the shared playback action.
+ * the only interaction with it, through the shared playback action. It plays
+ * at the volume an untagged song would: the volume slider and, with
+ * ReplayGain on, its default gain and pre-amp (previews carry no tags).
  */
 export function CompanionPreviewPlayer() {
   const { t } = useTranslation();
@@ -21,9 +32,31 @@ export function CompanionPreviewPlayer() {
   const setPlaying = usePreviewStore((state) => state.setPlaying);
   const stop = usePreviewStore((state) => state.stop);
   const mainIsPlaying = usePlayerIsPlaying();
+  const { volume } = usePlayerVolume();
+  const { replayGainEnabled, replayGainPreAmp, replayGainDefaultGain } =
+    useReplayGainState();
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [loading, setLoading] = useState(false);
+
+  const outputVolume = useMemo(() => {
+    const base = getPlaybackCapabilities().requiresSystemVolume
+      ? 1
+      : perceptualToGain(volume);
+    if (!replayGainEnabled) return clampLinearGain(base);
+    // An untagged song: the default gain, a peak of 1 (so never above 1).
+    const gain = calculateReplayGain({
+      gain: replayGainDefaultGain,
+      peak: 1,
+      preAmp: replayGainPreAmp,
+    });
+    return clampLinearGain(base * gain);
+  }, [volume, replayGainEnabled, replayGainPreAmp, replayGainDefaultGain]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (audio) audio.volume = outputVolume;
+  }, [outputVolume]);
 
   // A new source: load it and start from the beginning.
   useEffect(() => {
