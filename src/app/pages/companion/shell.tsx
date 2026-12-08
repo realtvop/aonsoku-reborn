@@ -10,6 +10,7 @@ import type { CompanionCapabilities } from "@/companion/types";
 import { cn } from "@/lib/utils";
 import { useCompanionCapabilities, useCompanionKey } from "@/queries/companion";
 import { ROUTES } from "@/routes/routesList";
+import { landOnCompanionSettings } from "@/store/companion-settings.store";
 
 /** The tabs a server module provides; each needs a working connection. */
 export type CompanionModuleTab = "discover" | "runs" | "files";
@@ -59,12 +60,18 @@ function EmptyState({
   );
 }
 
-/** The gates' way to the Settings tab, where the connection is fixed. */
+/**
+ * The gates' way to the Settings tab, where the connection is fixed: every
+ * gate that shows it is about the connection, so it opens Connection.
+ */
 function OpenSettingsButton() {
   const { t } = useTranslation();
   return (
     <Button asChild>
-      <Link to={ROUTES.COMPANION.SETTINGS}>
+      <Link
+        to={ROUTES.COMPANION.SETTINGS}
+        onClick={() => landOnCompanionSettings(true)}
+      >
         {t("companion.notConfigured.action")}
       </Link>
     </Button>

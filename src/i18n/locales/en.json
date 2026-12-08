@@ -1289,7 +1289,12 @@
       "warmup": "Warm up",
       "saved": "Companion Server saved",
       "mixedContent": "This page is served over HTTPS, so the browser may block an http:// Companion Server.",
-      "open": "Open in Discovery"
+      "open": "Open in Discovery",
+      "sections": {
+        "general": "General",
+        "connection": "Connection"
+      },
+      "needsConnection": "Connect to the server to open this page."
     },
     "module": {
       "discovery": "Discovery",
@@ -1613,7 +1618,8 @@
         "savedAt": "replaced {{date}}",
         "rollback": "Roll back",
         "rollbackPins": "Rolling back pins the plugin, so automatic updates don't bring the newer version back."
-      }
+      },
+      "manage": "Manage plugins"
     },
     "notify": {
       "review": "{{name}} is ready for review",

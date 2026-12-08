@@ -1,6 +1,10 @@
 import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import {
+  needsConnection,
+  useCompanionSettingsAvailability,
+} from "@/app/components/companion/settings/availability";
 import { MobilePageHeader } from "@/app/components/header/mobile-page-header";
 import {
   getSettingsOptionLabelKey,
@@ -18,6 +22,7 @@ import { General } from "@/app/components/settings/pages/general";
 import { Lyrics } from "@/app/components/settings/pages/lyrics";
 import { ServerSettings } from "@/app/components/settings/pages/server";
 import { Storage } from "@/app/components/settings/pages/storage";
+import { landOnCompanionSettings } from "@/store/companion-settings.store";
 
 const pages: Record<SettingsPageId, () => JSX.Element> = {
   general: () => <General />,
@@ -37,9 +42,13 @@ export default function MobileSettings() {
   // An old `?page=` that names a link never gets here: the route's loader
   // redirects it.
   const currentPage = normalizeSettingsOption(searchParams.get("page"));
+  const companion = useCompanionSettingsAvailability();
 
   function open(item: SettingsOptionData) {
     if (item.kind === "link") {
+      if (item.id === "companion") {
+        landOnCompanionSettings(needsConnection(companion));
+      }
       navigate(item.route);
     } else {
       setSearchParams({ page: item.id }, { replace: true });

@@ -1,265 +1,217 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { Loader2, Unplug } from "lucide-react";
-import { FormEvent, useEffect, useState } from "react";
+import { ChevronLeft, Loader2, Plug } from "lucide-react";
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "react-toastify";
+import {
+  type CompanionSettingsAvailability,
+  defaultSection,
+  sectionAvailable,
+  useCompanionSettingsAvailability,
+} from "@/app/components/companion/settings/availability";
+import { CompanionConnection } from "@/app/components/companion/settings/connection";
+import { CompanionGeneral } from "@/app/components/companion/settings/general";
+import {
+  CompanionSettingsList,
+  CompanionSettingsNavigation,
+  sectionLabelKey,
+} from "@/app/components/companion/settings/navigation";
+import { CompanionPluginPage } from "@/app/components/companion/settings/plugin-page";
 import { CompanionPlugins } from "@/app/components/companion/settings/plugins";
+import { SectionHeader } from "@/app/components/companion/settings/section-header";
 import { CompanionServerSettings } from "@/app/components/companion/settings/server-settings";
-import {
-  Content,
-  ContentItem,
-  ContentItemForm,
-  ContentItemTitle,
-  ContentSeparator,
-  Header,
-  HeaderDescription,
-  HeaderTitle,
-  Root,
-} from "@/app/components/settings/section";
-import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
-import { Input } from "@/app/components/ui/input";
-import { useKeepAliveActive } from "@/app/layout/keep-alive-outlet";
+import { useIsMobile } from "@/app/hooks/use-mobile";
 import { companionErrorMessage } from "@/companion/errors";
-import type {
-  CompanionCapabilities,
-  CompanionProviderStatus,
-} from "@/companion/types";
+import type { CompanionPlugin } from "@/companion/types";
+import { useCompanionPlugins } from "@/queries/companion";
 import {
-  useCompanionCapabilities,
-  useCompanionMutations,
-  useCompanionServices,
-} from "@/queries/companion";
-import {
-  normalizeCompanionUrl,
-  useCompanionStore,
-} from "@/store/companion.store";
+  type CompanionSettingsSection,
+  useCompanionSettingsStore,
+} from "@/store/companion-settings.store";
 
-function statusVariant(status: CompanionProviderStatus | string) {
-  if (status === "healthy" || status === "ready") return "default" as const;
-  if (status === "unavailable" || status === "failed") {
-    return "destructive" as const;
-  }
-  return "secondary" as const;
-}
-
+/**
+ * Discovery's Settings tab. Without a server it is only the connection
+ * form. With one, it has pages: General (status, modules, providers,
+ * services), Connection, Server settings, Plugins and a page per plugin.
+ * From `md` up a navigation sits on the left; phones list the pages and
+ * open one over the list. The page is kept in
+ * `useCompanionSettingsStore`, not in the route, because `KeepAliveOutlet`
+ * caches the tab by its route.
+ */
 export function CompanionSettings() {
-  const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const { url, token, setConnection, clearConnection } = useCompanionStore();
-  const [draftUrl, setDraftUrl] = useState(url);
-  const [draftToken, setDraftToken] = useState(token);
-  const capabilities = useCompanionCapabilities();
-  const authenticated = Boolean(
-    capabilities.data && capabilities.data.auth.authenticated !== false,
-  );
+  const availability = useCompanionSettingsAvailability();
+  const isMobile = useIsMobile();
+  const section = useCompanionSettingsStore((state) => state.section);
+  const pluginId = useCompanionSettingsStore((state) => state.pluginId);
+  const open = useCompanionSettingsStore((state) => state.open);
+  // The navigation's plugin entries. Without a working connection the
+  // last list stays, disabled.
+  const pluginList = useCompanionPlugins(availability === "ready");
+  const plugins = pluginList.data?.plugins ?? [];
+  const plugin =
+    section === "plugin"
+      ? plugins.find((item) => item.id === pluginId)
+      : undefined;
 
+  // A plugin that is gone (removed, or missing from a reloaded list) falls
+  // back to Plugins.
+  const pluginGone =
+    section === "plugin" && pluginList.data !== undefined && !plugin;
   useEffect(() => {
-    setDraftUrl(url);
-    setDraftToken(token);
-  }, [url, token]);
+    if (pluginGone) open("plugins");
+  }, [pluginGone, open]);
 
-  const mixedContent =
-    typeof window !== "undefined" &&
-    window.location.protocol === "https:" &&
-    normalizeCompanionUrl(draftUrl).startsWith("http://");
+  if (availability === "none") return <CompanionConnection first />;
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!draftUrl.trim()) return;
-    setConnection({ url: draftUrl, token: draftToken });
-    queryClient.invalidateQueries({ queryKey: ["companion"] });
-    toast.success(t("companion.settings.saved"));
+  if (isMobile) {
+    if (!section) {
+      return (
+        <CompanionSettingsList availability={availability} plugins={plugins} />
+      );
+    }
+    return (
+      <div className="flex flex-col">
+        <BackToList />
+        <SectionContent
+          section={section}
+          availability={availability}
+          plugin={plugin}
+          pluginError={pluginList.error}
+        />
+      </div>
+    );
   }
 
-  function handleDisconnect() {
-    clearConnection();
-    queryClient.removeQueries({ queryKey: ["companion"] });
-  }
-
+  const current = section ?? defaultSection(availability);
   return (
-    <Root>
-      <Header>
-        <HeaderTitle>{t("companion.settings.title")}</HeaderTitle>
-        <HeaderDescription>
-          {t("companion.settings.description")}
-        </HeaderDescription>
-      </Header>
-      <form onSubmit={handleSubmit}>
-        <Content>
-          <ContentItem>
-            <ContentItemTitle info={t("companion.settings.urlInfo")}>
-              {t("companion.settings.url")}
-            </ContentItemTitle>
-            <ContentItemForm className="max-w-none w-3/5">
-              <Input
-                value={draftUrl}
-                onChange={(event) => setDraftUrl(event.target.value)}
-                placeholder="http://localhost:4545"
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </ContentItemForm>
-          </ContentItem>
-          <ContentItem>
-            <ContentItemTitle info={t("companion.settings.tokenInfo")}>
-              {t("companion.settings.token")}
-            </ContentItemTitle>
-            <ContentItemForm className="max-w-none w-3/5">
-              <Input
-                type="password"
-                value={draftToken}
-                onChange={(event) => setDraftToken(event.target.value)}
-                autoComplete="off"
-              />
-            </ContentItemForm>
-          </ContentItem>
-          {mixedContent && (
-            <p className="text-xs text-destructive">
-              {t("companion.settings.mixedContent")}
-            </p>
-          )}
-          <div className="flex justify-end gap-2 pt-1">
-            {url && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleDisconnect}
-              >
-                <Unplug className="mr-2 size-4" />
-                {t("companion.settings.disconnect")}
-              </Button>
-            )}
-            <Button type="submit" size="sm" disabled={!draftUrl.trim()}>
-              {t("companion.settings.save")}
-            </Button>
-          </div>
-        </Content>
-      </form>
-
-      {url && (
-        <>
-          <ContentSeparator />
-          <Content>
-            <ContentItem>
-              <ContentItemTitle>
-                {t("companion.settings.status")}
-              </ContentItemTitle>
-              <ContentItemForm className="max-w-none">
-                <ConnectionStatus
-                  loading={capabilities.isFetching && !capabilities.data}
-                  data={capabilities.data}
-                  error={capabilities.error}
-                />
-              </ContentItemForm>
-            </ContentItem>
-            {authenticated && <CompanionServices />}
-          </Content>
-          {authenticated && (
-            <>
-              <ContentSeparator />
-              <Header>
-                <HeaderTitle>{t("companion.admin.title")}</HeaderTitle>
-                <HeaderDescription>
-                  {t("companion.admin.description")}
-                </HeaderDescription>
-              </Header>
-              <CompanionServerSettings />
-              <ContentSeparator />
-              <Header>
-                <HeaderTitle>{t("companion.plugins.title")}</HeaderTitle>
-                <HeaderDescription>
-                  {t("companion.plugins.description")}
-                </HeaderDescription>
-              </Header>
-              <CompanionPlugins />
-            </>
-          )}
-        </>
-      )}
-    </Root>
+    <div className="flex items-start gap-8 lg:gap-10">
+      <aside className="sticky top-[calc(var(--header-height)+1rem)] -m-1 max-h-[calc(100dvh-var(--header-height)-var(--player-height)-2rem)] w-56 shrink-0 overflow-y-auto p-1">
+        <CompanionSettingsNavigation
+          availability={availability}
+          current={current}
+          pluginId={pluginId}
+          plugins={plugins}
+        />
+      </aside>
+      <div className="min-w-0 flex-1">
+        <SectionContent
+          section={current}
+          availability={availability}
+          plugin={plugin}
+          pluginError={pluginList.error}
+        />
+      </div>
+    </div>
   );
 }
 
-function ConnectionStatus({
-  loading,
-  data,
-  error,
+/** Phones: back from a page to the list of pages. */
+function BackToList() {
+  const { t } = useTranslation();
+  const open = useCompanionSettingsStore((state) => state.open);
+  return (
+    <button
+      type="button"
+      className="-ml-2 mb-3 flex items-center self-start rounded-md py-1 pl-1 pr-2 text-sm font-medium text-primary active:opacity-60"
+      title={t("navigation.back")}
+      onClick={() => {
+        open(null);
+        window.scrollTo(0, 0);
+      }}
+    >
+      <ChevronLeft className="size-5" aria-hidden="true" />
+      {t("companion.tabs.settings")}
+    </button>
+  );
+}
+
+function SectionContent({
+  section,
+  availability,
+  plugin,
+  pluginError,
 }: {
-  loading: boolean;
-  data: CompanionCapabilities | undefined;
-  error: unknown;
+  section: CompanionSettingsSection;
+  availability: CompanionSettingsAvailability;
+  plugin: CompanionPlugin | undefined;
+  pluginError: unknown;
 }) {
   const { t } = useTranslation();
-  if (loading) {
-    return (
-      <span className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" />
-        {t("companion.settings.checking")}
-      </span>
+  const title =
+    section === "plugin"
+      ? (plugin?.name ?? t("companion.plugins.title"))
+      : t(sectionLabelKey(section));
+
+  if (!sectionAvailable(section, availability)) {
+    return availability === "checking" ? (
+      <Loading />
+    ) : (
+      <NeedsConnection title={title} />
     );
   }
-  if (error || !data) {
-    return (
-      <span className="text-sm text-destructive">
-        {error
-          ? companionErrorMessage(error, t)
-          : t("companion.settings.failed")}
-      </span>
-    );
+
+  switch (section) {
+    case "general":
+      return <CompanionGeneral availability={availability} />;
+    case "connection":
+      return <CompanionConnection />;
+    case "server":
+      return (
+        <div className="w-full">
+          <SectionHeader
+            title={title}
+            description={t("companion.admin.description")}
+          />
+          <CompanionServerSettings />
+        </div>
+      );
+    case "plugins":
+      return (
+        <div className="w-full">
+          <SectionHeader
+            title={title}
+            description={t("companion.plugins.description")}
+          />
+          <CompanionPlugins />
+        </div>
+      );
+    case "plugin":
+      if (plugin) return <CompanionPluginPage plugin={plugin} />;
+      if (pluginError) {
+        return (
+          <p className="text-sm text-destructive">
+            {companionErrorMessage(pluginError, t)}
+          </p>
+        );
+      }
+      // Loading; a plugin that is gone falls back to Plugins.
+      return <Loading />;
   }
-  if (data.auth.authenticated === false) {
-    return (
-      <span className="text-sm text-destructive">
-        {t("companion.unauthorized")}
-      </span>
-    );
-  }
+}
+
+function Loading() {
   return (
-    <Badge variant="default">
-      {t("companion.settings.connected", { version: data.serverVersion })}
-    </Badge>
+    <div className="flex justify-center py-10">
+      <Loader2 className="size-5 animate-spin text-muted-foreground" />
+    </div>
   );
 }
 
-/** Managed services (shared warm daemons) with their warm-up button. */
-function CompanionServices() {
+/** A page that needs the server, while it cannot be used. */
+function NeedsConnection({ title }: { title: string }) {
   const { t } = useTranslation();
-  // Polls only while this tab shows, not from the hidden cached page.
-  const services = useCompanionServices(useKeepAliveActive());
-  const { warmupService } = useCompanionMutations();
-  if ((services.data?.services.length ?? 0) === 0) return null;
+  const open = useCompanionSettingsStore((state) => state.open);
   return (
-    <ContentItem className="items-start">
-      <ContentItemTitle>{t("companion.settings.services")}</ContentItemTitle>
-      <ContentItemForm className="max-w-none flex flex-col items-end gap-1.5">
-        {services.data?.services.map((service) => (
-          <div
-            key={service.id}
-            className="flex items-center gap-2 text-sm"
-            title={service.message ?? undefined}
-          >
-            <span>
-              {service.name} ({service.activeJobs}/{service.maxConcurrentJobs})
-            </span>
-            <Badge variant={statusVariant(service.status)}>
-              {t(`companion.status.${service.status}`)}
-            </Badge>
-            {service.status !== "ready" && (
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-7"
-                disabled={warmupService.isPending}
-                onClick={() => warmupService.mutate(service.id)}
-              >
-                {t("companion.settings.warmup")}
-              </Button>
-            )}
-          </div>
-        ))}
-      </ContentItemForm>
-    </ContentItem>
+    <div className="w-full">
+      <SectionHeader title={title} />
+      <div className="flex flex-col items-start gap-3 rounded-lg border p-4">
+        <p className="text-sm text-muted-foreground">
+          {t("companion.settings.needsConnection")}
+        </p>
+        <Button size="sm" variant="outline" onClick={() => open("connection")}>
+          <Plug className="mr-2 size-4" />
+          {t("companion.settings.sections.connection")}
+        </Button>
+      </div>
+    </div>
   );
 }

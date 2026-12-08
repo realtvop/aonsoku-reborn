@@ -1280,7 +1280,12 @@
       "warmup": "预热",
       "saved": "已保存 Companion 服务器",
       "mixedContent": "当前页面通过 HTTPS 提供，浏览器可能会阻止 http:// 的 Companion 服务器。",
-      "open": "在“发现”中打开"
+      "open": "在“发现”中打开",
+      "sections": {
+        "general": "通用",
+        "connection": "连接"
+      },
+      "needsConnection": "连接服务器后才能打开此页面。"
     },
     "module": {
       "discovery": "发现",
@@ -1596,7 +1601,8 @@
         "savedAt": "替换于 {{date}}",
         "rollback": "回滚",
         "rollbackPins": "回滚后插件会被固定，自动更新不会再把新版本装回来。"
-      }
+      },
+      "manage": "管理插件"
     },
     "notify": {
       "review": "{{name}} 已可审阅",

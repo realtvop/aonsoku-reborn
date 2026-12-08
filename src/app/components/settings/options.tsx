@@ -11,6 +11,10 @@ import {
 } from "lucide-react";
 import { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  needsConnection,
+  useCompanionSettingsAvailability,
+} from "@/app/components/companion/settings/availability";
 import { CompanionUpdatesBadge } from "@/app/components/companion/updates-badge";
 import { SettingsLinkId, settingsLinks } from "@/app/components/settings/links";
 import {
@@ -23,6 +27,7 @@ import {
 } from "@/app/components/ui/sidebar";
 import { router } from "@/routes/router";
 import { useAppSettings } from "@/store/app.store";
+import { landOnCompanionSettings } from "@/store/companion-settings.store";
 import { isDesktop } from "@/utils/desktop";
 
 const settingsPageIds = [
@@ -132,11 +137,15 @@ export function SettingsOptionBadge({
 export function SettingsOptions() {
   const { t } = useTranslation();
   const { currentPage, setCurrentPage, setOpenDialog } = useAppSettings();
+  const companion = useCompanionSettingsAvailability();
 
   function open(item: SettingsOptionData) {
     if (item.kind === "page") {
       setCurrentPage(item.id);
       return;
+    }
+    if (item.id === "companion") {
+      landOnCompanionSettings(needsConnection(companion));
     }
     // The dialog sits outside the router, so it navigates through it. Like
     // a <Link>, it replaces the entry when that page is already open.

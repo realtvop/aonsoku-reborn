@@ -1,23 +1,14 @@
-import {
-  canPinPlugin,
-  canUpdatePlugin,
-  pluginsToUpdateAll,
-} from "@aonsoku/core/companion-shared";
+import { pluginsToUpdateAll } from "@aonsoku/core/companion-shared";
 import {
   ChevronDown,
-  ExternalLink,
+  ChevronRight,
   FolderSync,
   Github,
-  History,
   Loader2,
-  MoreHorizontal,
   Package,
   PackagePlus,
   Pin,
-  PinOff,
   RefreshCw,
-  RotateCw,
-  Trash2,
   Upload,
 } from "lucide-react";
 import { useRef, useState } from "react";
@@ -28,18 +19,13 @@ import {
   GitHubInstallDialog,
 } from "@/app/components/companion/settings/github-install-dialog";
 import { usePluginBusyGuard } from "@/app/components/companion/settings/plugin-busy";
-import { PluginSettingsForm } from "@/app/components/companion/settings/plugin-settings-form";
 import {
-  PluginUpdateDialog,
-  PluginVersionsDialog,
-} from "@/app/components/companion/settings/plugin-versions";
+  PluginSourceBadge,
+  PluginStatusDot,
+  PluginUpdateMark,
+} from "@/app/components/companion/settings/plugin-status";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/app/components/ui/collapsible";
 import { ConfirmationDialog } from "@/app/components/ui/confirmation-dialog";
 import {
   DropdownMenu,
@@ -49,7 +35,6 @@ import {
   DropdownMenuTrigger,
 } from "@/app/components/ui/dropdown-menu";
 import { Skeleton } from "@/app/components/ui/skeleton";
-import { Switch } from "@/app/components/ui/switch";
 import { companionErrorMessage } from "@/companion/errors";
 import type { CompanionPlugin } from "@/companion/types";
 import { cn } from "@/lib/utils";
@@ -57,12 +42,7 @@ import {
   useCompanionAdminMutations,
   useCompanionPlugins,
 } from "@/queries/companion";
-
-function statusVariant(status: CompanionPlugin["status"]) {
-  if (status === "healthy") return "default" as const;
-  if (status === "unavailable") return "destructive" as const;
-  return "secondary" as const;
-}
+import { useCompanionSettingsStore } from "@/store/companion-settings.store";
 
 function checkedTime(iso: string | null) {
   if (!iso) return null;
@@ -79,8 +59,9 @@ function checkedTime(iso: string | null) {
 
 /**
  * Plugins on the Companion Server: bundled ones (yt-dlp), ones installed
- * from GitHub or an uploaded archive, and folders placed by hand. GitHub
- * plugins can be updated, rolled back and pinned.
+ * from GitHub or an uploaded archive, and folders placed by hand. This page
+ * adds them and updates them together; each opens its own page, where it
+ * is set up, updated, rolled back, pinned or removed.
  */
 export function CompanionPlugins() {
   const { t } = useTranslation();
@@ -164,7 +145,7 @@ export function CompanionPlugins() {
     return (
       <div className="flex flex-col gap-2">
         {[0, 1].map((index) => (
-          <Skeleton key={index} className="h-24 w-full rounded-lg" />
+          <Skeleton key={index} className="h-14 w-full rounded-lg" />
         ))}
       </div>
     );
@@ -274,9 +255,9 @@ export function CompanionPlugins() {
           {t("companion.plugins.empty")}
         </p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="divide-y rounded-lg border">
           {plugins.map((plugin) => (
-            <PluginCard key={plugin.id} plugin={plugin} />
+            <PluginRow key={plugin.id} plugin={plugin} />
           ))}
         </ul>
       )}
@@ -314,316 +295,58 @@ export function CompanionPlugins() {
   );
 }
 
-function SourceBadge({ plugin }: { plugin: CompanionPlugin }) {
+/** A plugin in the list; it opens the plugin's page. */
+function PluginRow({ plugin }: { plugin: CompanionPlugin }) {
   const { t } = useTranslation();
-  const badge = (label: string) => (
-    <Badge
-      variant="outline"
-      className="max-w-full truncate px-1.5 py-0 text-[10px]"
-      title={plugin.repository ?? undefined}
-    >
-      {label}
-    </Badge>
-  );
-  if (plugin.source === "github" && plugin.repository) {
-    return (
-      <a
-        href={`https://github.com/${plugin.repository}`}
-        target="_blank"
-        rel="noreferrer"
-        className="min-w-0"
-      >
-        {badge(`GitHub · ${plugin.repository}`)}
-      </a>
-    );
-  }
-  return badge(t(`companion.plugins.source.${plugin.source}`));
-}
-
-function PluginCard({ plugin }: { plugin: CompanionPlugin }) {
-  const { t } = useTranslation();
-  const {
-    setPluginEnabled,
-    setPluginPinned,
-    restartPlugin,
-    runPluginAction,
-    removePlugin,
-  } = useCompanionAdminMutations();
-  const [open, setOpen] = useState(false);
-  const [confirmRemove, setConfirmRemove] = useState(false);
-  const [updating, setUpdating] = useState(false);
-  const [versions, setVersions] = useState(false);
-  const [running, setRunning] = useState<string | null>(null);
-  const configurable = plugin.settings.length > 0 || plugin.actions.length > 0;
-  const busyRuns = plugin.busy.runs.length;
-
-  const run = async (task: () => Promise<unknown>, success?: string) => {
-    try {
-      await task();
-      if (success) toast.success(success);
-    } catch (error) {
-      toast.error(companionErrorMessage(error, t));
-    }
-  };
-
-  async function action(id: string) {
-    setRunning(id);
-    try {
-      const result = await runPluginAction.mutateAsync({
-        id: plugin.id,
-        action: id,
-      });
-      const message = result.message || t("companion.plugins.actionDone");
-      if (result.ok) toast.success(message);
-      else toast.error(message);
-    } catch (error) {
-      toast.error(companionErrorMessage(error, t));
-    } finally {
-      setRunning(null);
-    }
-  }
-
+  const openPlugin = useCompanionSettingsStore((state) => state.openPlugin);
   return (
-    <li className="rounded-lg border">
-      <Collapsible open={open} onOpenChange={setOpen}>
-        <div className="flex items-start gap-3 p-3">
-          <Package className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="truncate text-sm font-medium" title={plugin.id}>
-                {plugin.name}
+    <li>
+      <button
+        type="button"
+        className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover-supported:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        onClick={() => openPlugin(plugin.id)}
+      >
+        <Package className="size-5 shrink-0 text-muted-foreground" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="truncate text-sm font-medium" title={plugin.id}>
+              {plugin.name}
+            </span>
+            {plugin.version && (
+              <span className="text-xs text-muted-foreground">
+                {plugin.version}
               </span>
-              {plugin.version && (
-                <span className="text-xs text-muted-foreground">
-                  {plugin.version}
-                </span>
-              )}
-              <SourceBadge plugin={plugin} />
-              {plugin.overridesBundled && (
-                <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                  {t("companion.plugins.source.override")}
-                </Badge>
-              )}
-              {plugin.pinned && (
-                <Badge
-                  variant="secondary"
-                  className="gap-0.5 px-1.5 py-0 text-[10px]"
-                >
-                  <Pin className="size-2.5" />
-                  {t("companion.plugins.pinned")}
-                </Badge>
-              )}
-              {plugin.enabled && plugin.status && (
-                <Badge
-                  variant={statusVariant(plugin.status)}
-                  className="px-1.5 py-0 text-[10px]"
-                >
-                  {t(`companion.status.${plugin.status}`)}
-                </Badge>
-              )}
-            </div>
-            {plugin.description && (
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {plugin.description}
-              </p>
             )}
-            {plugin.enabled && plugin.message && (
-              <p
-                className="mt-0.5 truncate text-[11px] text-muted-foreground"
-                title={plugin.message}
+            <PluginSourceBadge plugin={plugin} linked={false} />
+            {plugin.pinned && (
+              <Badge
+                variant="secondary"
+                className="gap-0.5 px-1.5 py-0 text-[10px]"
               >
-                {plugin.message}
-              </p>
-            )}
-            {busyRuns > 0 && (
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                {t("companion.plugins.inUse", { count: busyRuns })}
-              </p>
-            )}
-            {plugin.updateError && (
-              <p
-                className="mt-0.5 truncate text-[11px] text-destructive"
-                title={plugin.updateError}
-              >
-                {t("companion.plugins.updateCheckFailed", {
-                  error: plugin.updateError,
-                })}
-              </p>
+                <Pin className="size-2.5" />
+                {t("companion.plugins.pinned")}
+              </Badge>
             )}
           </div>
-          <Switch
-            checked={plugin.enabled}
-            disabled={setPluginEnabled.isPending}
-            aria-label={t("companion.plugins.enabled")}
-            onCheckedChange={(enabled) =>
-              run(() =>
-                setPluginEnabled.mutateAsync({ id: plugin.id, enabled }),
-              )
-            }
-          />
+          {plugin.description && (
+            <p className="truncate text-xs text-muted-foreground">
+              {plugin.description}
+            </p>
+          )}
         </div>
-
-        <div className="flex flex-wrap items-center gap-1 border-t px-2 py-1.5">
-          {plugin.update && canUpdatePlugin(plugin) && (
-            <Button size="sm" className="h-8" onClick={() => setUpdating(true)}>
-              {t("companion.plugins.updateTo", {
-                version: plugin.update.latest,
-              })}
-            </Button>
-          )}
-          {configurable && (
-            <CollapsibleTrigger asChild>
-              <Button size="sm" variant="ghost" className="h-8">
-                <ChevronDown
-                  className={cn(
-                    "mr-1 size-4 transition-transform",
-                    open && "rotate-180",
-                  )}
-                />
-                {t("companion.plugins.settings")}
-              </Button>
-            </CollapsibleTrigger>
-          )}
-          {plugin.enabled && (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-8"
-              disabled={restartPlugin.isPending}
-              onClick={() =>
-                run(
-                  () => restartPlugin.mutateAsync(plugin.id),
-                  t("companion.plugins.restarted"),
-                )
-              }
-            >
-              <RotateCw className="mr-1 size-4" />
-              {t("companion.plugins.restart")}
-            </Button>
-          )}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="ml-auto h-8 w-8 p-0"
-                aria-label={t("companion.plugins.more")}
-              >
-                <MoreHorizontal className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {(plugin.repository || plugin.previousVersions.length > 0) && (
-                <DropdownMenuItem onSelect={() => setVersions(true)}>
-                  <History className="mr-2 size-4" />
-                  {t("companion.plugins.versions.open")}
-                </DropdownMenuItem>
-              )}
-              {canPinPlugin(plugin) && (
-                <DropdownMenuItem
-                  onSelect={() =>
-                    run(
-                      () =>
-                        setPluginPinned.mutateAsync({
-                          id: plugin.id,
-                          pinned: !plugin.pinned,
-                        }),
-                      plugin.pinned
-                        ? t("companion.plugins.unpinned")
-                        : t("companion.plugins.pinnedToast"),
-                    )
-                  }
-                >
-                  {plugin.pinned ? (
-                    <PinOff className="mr-2 size-4" />
-                  ) : (
-                    <Pin className="mr-2 size-4" />
-                  )}
-                  {plugin.pinned
-                    ? t("companion.plugins.unpin")
-                    : t("companion.plugins.pin")}
-                </DropdownMenuItem>
-              )}
-              {plugin.homepage && (
-                <DropdownMenuItem asChild>
-                  <a href={plugin.homepage} target="_blank" rel="noreferrer">
-                    <ExternalLink className="mr-2 size-4" />
-                    {t("companion.plugins.homepage")}
-                  </a>
-                </DropdownMenuItem>
-              )}
-              {plugin.removable && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    className="text-destructive focus:text-destructive"
-                    onSelect={() => setConfirmRemove(true)}
-                  >
-                    <Trash2 className="mr-2 size-4" />
-                    {t("companion.plugins.remove")}
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-
-        <CollapsibleContent>
-          <div className="flex flex-col gap-4 border-t p-3">
-            {plugin.actions.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {plugin.actions.map((item) => (
-                  <Button
-                    key={item.id}
-                    size="sm"
-                    variant="secondary"
-                    title={item.description ?? undefined}
-                    disabled={!plugin.enabled || running !== null}
-                    onClick={() => action(item.id)}
-                  >
-                    {running === item.id && (
-                      <Loader2 className="mr-2 size-4 animate-spin" />
-                    )}
-                    {item.label}
-                  </Button>
-                ))}
-              </div>
-            )}
-            {plugin.settings.length > 0 && (
-              <PluginSettingsForm plugin={plugin} />
-            )}
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
-
-      <PluginUpdateDialog
-        plugin={plugin}
-        open={updating}
-        onOpenChange={setUpdating}
-      />
-      <PluginVersionsDialog
-        plugin={plugin}
-        open={versions}
-        onOpenChange={setVersions}
-      />
-      <ConfirmationDialog
-        open={confirmRemove}
-        onOpenChange={setConfirmRemove}
-        title={t("companion.plugins.removeTitle", { name: plugin.name })}
-        description={t(
-          plugin.overridesBundled
-            ? "companion.plugins.removeOverrideDescription"
-            : "companion.plugins.removeDescription",
-        )}
-        confirmLabel={t("companion.plugins.remove")}
-        onConfirm={() => {
-          setConfirmRemove(false);
-          run(
-            () => removePlugin.mutateAsync(plugin.id),
-            t("companion.plugins.removed", { name: plugin.name }),
-          );
-        }}
-      />
+        <PluginUpdateMark plugin={plugin} />
+        <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <PluginStatusDot plugin={plugin} />
+          <span className="hidden sm:inline" aria-hidden="true">
+            {plugin.enabled
+              ? plugin.status
+                ? t(`companion.status.${plugin.status}`)
+                : t("companion.status.enabled")
+              : t("companion.status.disabled")}
+          </span>
+        </span>
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+      </button>
     </li>
   );
 }

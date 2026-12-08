@@ -375,7 +375,7 @@ function SettingRow({
           setting.type === "number" ||
           setting.type === "select"
             ? "flex justify-end"
-            : "max-w-none w-3/5"
+            : "w-3/5 max-w-none sm:w-1/2 sm:max-w-md"
         }
       >
         {control}
