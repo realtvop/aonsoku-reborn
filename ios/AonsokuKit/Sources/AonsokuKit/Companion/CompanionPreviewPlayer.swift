@@ -7,7 +7,8 @@ import Perception
 /// main playback: nothing enters the queue or history, nothing is scrobbled
 /// or sent to coordination, and the system's Now Playing and remote commands
 /// are never touched. Starting a preview pauses local main playback; the
-/// preview stops on error, at its end and when its screen goes away.
+/// preview stops on error, at its end and when its screen goes away. It plays
+/// at `outputVolume`, which `AppModel` supplies.
 @MainActor
 @Perceptible
 public final class CompanionPreviewPlayer {
@@ -33,6 +34,8 @@ public final class CompanionPreviewPlayer {
 
     /// Pauses local main playback (never a device this one controls).
     @PerceptionIgnored var pauseMainPlayback: @MainActor () -> Void = {}
+    /// The player's volume, 0...1: what an untagged song would play at.
+    @PerceptionIgnored var outputVolume: @MainActor () -> Float = { 1 }
     @PerceptionIgnored private var player: AVPlayer?
     @PerceptionIgnored private var observations: [NSKeyValueObservation] = []
     @PerceptionIgnored private var notifications: [NSObjectProtocol] = []
@@ -71,6 +74,11 @@ public final class CompanionPreviewPlayer {
         }
     }
 
+    /// Applies `outputVolume` again after the volume or ReplayGain changed.
+    func applyOutputVolume() {
+        player?.volume = outputVolume()
+    }
+
     public func stop() {
         preparation?.cancel()
         preparation = nil
@@ -85,6 +93,7 @@ public final class CompanionPreviewPlayer {
     private func start(_ playerItem: AVPlayerItem) {
         let player = AVPlayer(playerItem: playerItem)
         player.automaticallyWaitsToMinimizeStalling = true
+        player.volume = outputVolume()
         self.player = player
         observations = [
             playerItem.observe(\.status) { [weak self] item, _ in
