@@ -281,6 +281,15 @@
           "storage": "无法保存数据，请重试或手动登录。"
         }
       }
+    },
+    "widget": {
+      "nowPlaying": "正在播放",
+      "recentlyPlayed": "最近播放",
+      "play": "播放",
+      "pause": "暂停",
+      "emptyMessage": "打开 Aonsoku 开始播放",
+      "name": "正在播放",
+      "description": "显示最近播放的歌曲，并可直接播放或暂停。"
     }
   }
 }

@@ -236,6 +236,15 @@
           "storage": "O Aonsoku não conseguiu salvar os dados. Tente novamente ou conecte-se manualmente."
         }
       }
+    },
+    "widget": {
+      "nowPlaying": "Tocando agora",
+      "recentlyPlayed": "Tocado recentemente",
+      "play": "Tocar",
+      "pause": "Pausar",
+      "emptyMessage": "Abra o Aonsoku para começar a ouvir",
+      "name": "Tocando agora",
+      "description": "Mostra a última música que você tocou e permite tocá-la ou pausá-la."
     }
   }
 }

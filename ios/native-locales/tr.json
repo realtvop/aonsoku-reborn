@@ -236,6 +236,15 @@
           "storage": "Aonsoku verileri kaydedemedi. Tekrar dene veya elle giriş yap."
         }
       }
+    },
+    "widget": {
+      "nowPlaying": "Şimdi Çalıyor",
+      "recentlyPlayed": "Son Çalınanlar",
+      "play": "Çal",
+      "pause": "Duraklat",
+      "emptyMessage": "Dinlemeye başlamak için Aonsoku’yu açın",
+      "name": "Şimdi Çalıyor",
+      "description": "Son çaldığınız şarkıyı gösterir ve çalar ya da duraklatır."
     }
   }
 }

@@ -236,6 +236,15 @@
           "storage": "Aonsoku konnte die Daten nicht sichern. Versuchen Sie es erneut oder melden Sie sich manuell an."
         }
       }
+    },
+    "widget": {
+      "nowPlaying": "Läuft gerade",
+      "recentlyPlayed": "Zuletzt gespielt",
+      "play": "Wiedergabe",
+      "pause": "Pause",
+      "emptyMessage": "Öffne Aonsoku, um die Wiedergabe zu starten",
+      "name": "Läuft gerade",
+      "description": "Zeigt den zuletzt gespielten Song und spielt ihn ab oder pausiert ihn."
     }
   }
 }

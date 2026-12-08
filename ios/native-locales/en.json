@@ -284,6 +284,15 @@
           "storage": "Aonsoku couldn't save the data. Try again, or sign in manually."
         }
       }
+    },
+    "widget": {
+      "nowPlaying": "Now Playing",
+      "recentlyPlayed": "Recently Played",
+      "play": "Play",
+      "pause": "Pause",
+      "emptyMessage": "Open Aonsoku to start playing",
+      "name": "Now Playing",
+      "description": "Shows the song you played last and plays or pauses it."
     }
   }
 }

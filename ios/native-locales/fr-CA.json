@@ -236,6 +236,15 @@
           "storage": "Aonsoku n’a pas pu enregistrer les données. Réessayez ou connectez-vous manuellement."
         }
       }
+    },
+    "widget": {
+      "nowPlaying": "À l’écoute",
+      "recentlyPlayed": "Écouté récemment",
+      "play": "Lire",
+      "pause": "Pause",
+      "emptyMessage": "Ouvrez Aonsoku pour lancer la lecture",
+      "name": "À l’écoute",
+      "description": "Affiche le dernier morceau écouté et permet de le lire ou de le mettre en pause."
     }
   }
 }

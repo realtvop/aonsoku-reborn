@@ -233,6 +233,15 @@
           "storage": "Aonsokuはデータを保存できませんでした。もう一度試すか、手動でログインしてください。"
         }
       }
+    },
+    "widget": {
+      "nowPlaying": "再生中",
+      "recentlyPlayed": "最近再生した項目",
+      "play": "再生",
+      "pause": "一時停止",
+      "emptyMessage": "Aonsoku を開いて再生を始めましょう",
+      "name": "再生中",
+      "description": "最後に再生した曲を表示し、再生や一時停止ができます。"
     }
   }
 }

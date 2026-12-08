@@ -239,6 +239,15 @@
           "storage": "Aplikacja Aonsoku nie mogła zapisać danych. Spróbuj ponownie albo zaloguj się ręcznie."
         }
       }
+    },
+    "widget": {
+      "nowPlaying": "Teraz odtwarzane",
+      "recentlyPlayed": "Ostatnio odtwarzane",
+      "play": "Odtwórz",
+      "pause": "Wstrzymaj",
+      "emptyMessage": "Otwórz Aonsoku, aby zacząć słuchać",
+      "name": "Teraz odtwarzane",
+      "description": "Pokazuje ostatnio odtwarzany utwór i pozwala go odtworzyć lub wstrzymać."
     }
   }
 }

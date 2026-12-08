@@ -236,6 +236,15 @@
           "storage": "Aonsoku non ha potuto salvare i dati. Riprova o collegati manualmente."
         }
       }
+    },
+    "widget": {
+      "nowPlaying": "In riproduzione",
+      "recentlyPlayed": "Riprodotti di recente",
+      "play": "Riproduci",
+      "pause": "Pausa",
+      "emptyMessage": "Apri Aonsoku per iniziare l’ascolto",
+      "name": "In riproduzione",
+      "description": "Mostra l’ultimo brano ascoltato e lo riproduce o mette in pausa."
     }
   }
 }

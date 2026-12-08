@@ -239,6 +239,15 @@
           "storage": "Aonsoku nedokázal uložit data. Zkus to znovu nebo se přihlas ručně."
         }
       }
+    },
+    "widget": {
+      "nowPlaying": "Právě hraje",
+      "recentlyPlayed": "Nedávno přehrávané",
+      "play": "Přehrát",
+      "pause": "Pozastavit",
+      "emptyMessage": "Otevřete Aonsoku a začněte poslouchat",
+      "name": "Právě hraje",
+      "description": "Zobrazuje naposledy přehrávanou skladbu a umožňuje ji přehrát nebo pozastavit."
     }
   }
 }
