@@ -65,6 +65,10 @@ public struct CompanionClient: Sendable {
         return try await client.callUnary(tag: "Companion.fileMetadata", payload: payload, errorType: CompanionFileMetadataError.self)
     }
 
+    public func githubReleases(_ payload: CompanionGithubReleasesPayload) async throws -> CompanionGitHubReleases {
+        return try await client.callUnary(tag: "Companion.githubReleases", payload: payload, errorType: CompanionGithubReleasesError.self)
+    }
+
     public func installPluginArchive(_ payload: CompanionInstallPluginArchivePayload) async throws -> CompanionPluginInstall {
         return try await client.callUnary(tag: "Companion.installPluginArchive", payload: payload, errorType: CompanionInstallPluginArchiveError.self)
     }

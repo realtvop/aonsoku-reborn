@@ -705,6 +705,50 @@ data class CompanionFileUpdateResult(
 )
 
 @Serializable
+enum class CompanionPluginReleaseArchive {
+    @SerialName("asset")
+    Asset,
+    @SerialName("source")
+    Source,
+}
+
+@Serializable
+data class CompanionPluginRelease(
+    @SerialName("archive")
+    val archive: github.realtvop.aonsoku.sdk.generated.CompanionPluginReleaseArchive,
+    @SerialName("installed")
+    val installed: kotlin.Boolean,
+    @SerialName("name")
+    val rpcName: kotlin.String?,
+    @SerialName("notes")
+    val notes: kotlin.String?,
+    @SerialName("prerelease")
+    val prerelease: kotlin.Boolean,
+    @SerialName("publishedAt")
+    val publishedAt: kotlin.String?,
+    @SerialName("tag")
+    val tag: kotlin.String,
+    @SerialName("url")
+    val url: kotlin.String,
+    @SerialName("version")
+    val version: kotlin.String,
+)
+
+@Serializable
+data class CompanionGitHubReleases(
+    @SerialName("installAllowed")
+    val installAllowed: kotlin.Boolean,
+    @SerialName("pluginId")
+    val pluginId: kotlin.String?,
+    @SerialName("releases")
+    val releases: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionPluginRelease>,
+    @SerialName("repository")
+    val repository: kotlin.String,
+    @SerialName("tag")
+    val tag: kotlin.String?,
+)
+
+@Serializable
 enum class CompanionLibraryEntryType {
     @SerialName("directory")
     Directory,
@@ -1058,36 +1102,6 @@ data class CompanionPluginList(
     val plugins: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionPlugin>,
     @SerialName("updatesCheckedAt")
     val updatesCheckedAt: kotlin.String?,
-)
-
-@Serializable
-enum class CompanionPluginReleaseArchive {
-    @SerialName("asset")
-    Asset,
-    @SerialName("source")
-    Source,
-}
-
-@Serializable
-data class CompanionPluginRelease(
-    @SerialName("archive")
-    val archive: github.realtvop.aonsoku.sdk.generated.CompanionPluginReleaseArchive,
-    @SerialName("installed")
-    val installed: kotlin.Boolean,
-    @SerialName("name")
-    val rpcName: kotlin.String?,
-    @SerialName("notes")
-    val notes: kotlin.String?,
-    @SerialName("prerelease")
-    val prerelease: kotlin.Boolean,
-    @SerialName("publishedAt")
-    val publishedAt: kotlin.String?,
-    @SerialName("tag")
-    val tag: kotlin.String,
-    @SerialName("url")
-    val url: kotlin.String,
-    @SerialName("version")
-    val version: kotlin.String,
 )
 
 @Serializable
@@ -3186,6 +3200,31 @@ sealed interface CompanionFileMetadataError {
         @SerialName("status")
         val status: kotlin.Long,
     ) : CompanionFileMetadataError
+}
+
+@Serializable
+data class CompanionGithubReleasesPayload(
+    @SerialName("refresh")
+    val refresh: kotlin.Boolean,
+    @SerialName("repository")
+    val repository: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionGithubReleasesError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionGithubReleasesError
 }
 
 @Serializable
@@ -6598,6 +6637,18 @@ class CompanionFileMetadataErrorException(val error: CompanionFileMetadataError)
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CompanionFileMetadataErrorException =
             CompanionFileMetadataErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CompanionGithubReleasesErrorException.Serializer::class)
+class CompanionGithubReleasesErrorException(val error: CompanionGithubReleasesError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionGithubReleasesErrorException> {
+        private val delegate = CompanionGithubReleasesError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionGithubReleasesErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionGithubReleasesErrorException =
+            CompanionGithubReleasesErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 

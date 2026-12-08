@@ -97,6 +97,15 @@ class CompanionClient(private val client: EffectRpcClient) {
             errorSerializer = CompanionFileMetadataErrorException.Serializer,
         )
 
+    suspend fun githubReleases(payload: CompanionGithubReleasesPayload): CompanionGitHubReleases =
+        client.callUnary(
+            tag = "Companion.githubReleases",
+            payload = payload,
+            payloadSerializer = CompanionGithubReleasesPayload.serializer(),
+            successSerializer = CompanionGitHubReleases.serializer(),
+            errorSerializer = CompanionGithubReleasesErrorException.Serializer,
+        )
+
     suspend fun installPluginArchive(payload: CompanionInstallPluginArchivePayload): CompanionPluginInstall =
         client.callUnary(
             tag = "Companion.installPluginArchive",

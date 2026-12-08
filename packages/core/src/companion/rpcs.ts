@@ -15,6 +15,7 @@ import {
   CompanionDuplicatePolicy,
   CompanionFileMetadata,
   CompanionFileUpdateResult,
+  CompanionGitHubReleases,
   CompanionLibraryListing,
   CompanionMoveResult,
   CompanionPluginUpdates,
@@ -233,6 +234,12 @@ export const CompanionRpcs = RpcGroup.make(
     success: CompanionPluginVersions,
     error,
   }),
+  /** A repository's releases, read before installing from it. */
+  Rpc.make("Companion.githubReleases", {
+    payload: { repository: Str, refresh: Bool },
+    success: CompanionGitHubReleases,
+    error,
+  }),
   Rpc.make("Companion.updatePlugin", {
     payload: { id: Str, version: NullStr, force: Bool },
     success: CompanionNativePluginInstall,
@@ -419,6 +426,8 @@ export const CompanionRpcHandlers = CompanionRpcs.toLayer(
         call(companionApi.updateAllPlugins(force)),
       "Companion.pluginVersions": ({ id, refresh }) =>
         call(companionApi.pluginVersions(id, refresh)),
+      "Companion.githubReleases": ({ repository, refresh }) =>
+        call(companionApi.githubReleases(repository, refresh)),
       "Companion.updatePlugin": ({ id, version, force }) =>
         Effect.map(
           call(companionApi.updatePlugin(id, { version, force })),
