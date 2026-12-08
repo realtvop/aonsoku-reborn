@@ -248,7 +248,9 @@ function Files({ capabilities }: { capabilities: CompanionCapabilities }) {
           name: deleting?.name ?? "",
         })}
         confirmLabel={t("companion.files.delete")}
-        onConfirm={() => deleting && remove(deleting)}
+        onConfirm={() => {
+          if (deleting) remove(deleting);
+        }}
       />
     </div>
   );

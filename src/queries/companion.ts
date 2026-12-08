@@ -6,7 +6,6 @@ import {
   type CompanionTrackMetadata,
   companionApi,
   isActiveRun,
-  pluginUpdateCount,
 } from "@aonsoku/core/companion-shared";
 import {
   keepPreviousData,
@@ -292,7 +291,7 @@ export function useCompanionPluginUpdateCount() {
     ready && capabilities?.admin?.pluginUpdates !== undefined,
   );
   const fromCapabilities = capabilities?.admin?.pluginUpdates ?? 0;
-  return updates.data ? pluginUpdateCount(updates.data) : fromCapabilities;
+  return updates.data ? updates.data.updates.length : fromCapabilities;
 }
 
 export function useCompanionPluginVersions(id: string | null) {

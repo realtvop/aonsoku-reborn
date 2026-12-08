@@ -75,7 +75,8 @@ export function MetadataDialog({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const original = toDraft(initial, initialLrc);
-    const metadata: TrackMetadata = {};
+    const metadata: { -readonly [K in keyof TrackMetadata]: TrackMetadata[K] } =
+      {};
     for (const key of TEXT_FIELDS) {
       if (draft[key] !== original[key])
         metadata[key] = draft[key].trim() || null;

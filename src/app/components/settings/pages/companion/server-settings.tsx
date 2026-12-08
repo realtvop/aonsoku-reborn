@@ -36,7 +36,7 @@ const fieldKey = (key: string) =>
 
 type Draft = Record<string, CompanionSettingValue>;
 
-function initialDraft(settings: CompanionSettingState[]): Draft {
+function initialDraft(settings: readonly CompanionSettingState[]): Draft {
   const draft: Draft = {};
   for (const setting of settings) {
     draft[setting.key] = setting.type === "secret" ? "" : setting.value;
