@@ -10,6 +10,7 @@ import {
 } from "@/app/components/settings/options";
 import { Appearance } from "@/app/components/settings/pages/appearance";
 import { Audio } from "@/app/components/settings/pages/audio";
+import { CompanionSettings } from "@/app/components/settings/pages/companion";
 import { CrossDeviceSettings } from "@/app/components/settings/pages/cross-device";
 import { Desktop } from "@/app/components/settings/pages/desktop";
 import { General } from "@/app/components/settings/pages/general";
@@ -25,6 +26,7 @@ const pages: Record<SettingsOptions, () => JSX.Element> = {
   server: () => <ServerSettings />,
   storage: () => <Storage />,
   "cross-device": () => <CrossDeviceSettings />,
+  companion: () => <CompanionSettings />,
   desktop: () => <Desktop />,
 };
 

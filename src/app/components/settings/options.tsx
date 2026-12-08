@@ -5,6 +5,7 @@ import {
   MessageSquareQuote,
   Paintbrush,
   Server,
+  ServerCog,
   Share2,
   SlidersHorizontal,
 } from "lucide-react";
@@ -28,6 +29,7 @@ export type SettingsOptions =
   | "server"
   | "storage"
   | "cross-device"
+  | "companion"
   | "desktop";
 
 export interface SettingsOptionData {
@@ -45,6 +47,7 @@ export const settingsOptionsList: SettingsOptionData[] = [
   { id: "server", icon: Server },
   { id: "storage", icon: HardDrive },
   { id: "cross-device", icon: Share2 },
+  { id: "companion", icon: ServerCog },
   ...(isDesktop() ? [desktopOption] : []),
 ];
 
@@ -56,6 +59,7 @@ const settingsOptionLabelKeys: Record<SettingsOptions, string> = {
   server: "settings.options.server",
   storage: "settings.options.storage",
   "cross-device": "settings.options.cross-device",
+  companion: "settings.options.companion",
   desktop: "settings.options.desktop",
 };
 
