@@ -1,52 +1,32 @@
 package github.realtvop.aonsoku.plugins.audio
 
 import android.content.Context
-import github.realtvop.aonsoku.plugins.bridge.AuthenticationService
 import github.realtvop.aonsoku.plugins.data.db.AonsokuDatabase
 import github.realtvop.aonsoku.plugins.data.db.dao.CacheMetaDao
 import github.realtvop.aonsoku.plugins.data.db.entity.CacheMetaEntity
 import github.realtvop.aonsoku.plugins.debug.NativeLogger
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.io.File
-import java.io.IOException
 
 /** Why an audio file is kept on the device, which decides when it may go. */
-enum class AudioCacheSource(
-    val id: String,
-    /** A request of a higher rank takes over a file kept for a lower one. */
-    internal val rank: Int,
-    /** Downloads of a higher priority start first. */
-    internal val priority: Int,
-) {
+enum class AudioCacheSource(val id: String) {
     /** The user asked for it. Only the user removes it. */
-    Explicit("explicit", rank = 2, priority = 1),
+    Explicit("explicit"),
 
     /** A smart-download rule matched it. Removed once no rule matches any more. */
-    Smart("smart", rank = 1, priority = 0),
+    Smart("smart"),
 
     /** Kept while listening. The least recently played go when the pool is over its quota. */
-    Lru("lru", rank = 0, priority = 2),
+    Lru("lru"),
     ;
 
     companion object {
@@ -68,7 +48,7 @@ data class CachedAudio(
     val removedFromServer: Boolean = false,
 )
 
-/** A download that waits for its turn or runs. */
+/** A download that waits for its turn or runs, as the core's Offline domain reports it. */
 data class AudioDownload(
     val songId: String,
     val source: AudioCacheSource,
@@ -82,62 +62,32 @@ data class AudioDownload(
         get() = if (started && total > 0) (loaded.toFloat() / total).coerceIn(0f, 1f) else null
 }
 
-sealed interface AudioCacheEvent {
-    data class Downloaded(val audio: CachedAudio) : AudioCacheEvent
-
-    /** [permanent] when asking again would end the same way. */
-    data class Failed(
-        val songId: String,
-        val source: AudioCacheSource,
-        val permanent: Boolean,
-        val message: String,
-    ) : AudioCacheEvent
-
-    data class Removed(val songIds: Set<String>) : AudioCacheEvent
-}
-
 /**
- * Application-scoped owner of the audio kept for offline playback: the files
- * in the audio cache directories, the index that says why each one is kept
- * (rows of type `audio` in the `cacheMeta` table), and the queue of downloads
- * that fills them. Playback, the user's downloads, and smart downloads all go
- * through this one queue, so a song is never fetched twice at the same time.
+ * What the Android app downloaded before the core's Offline domain took over:
+ * the audio files in the legacy cache directories and the index that says why
+ * each one is kept (rows of type `audio` in the `cacheMeta` table). Nothing
+ * downloads into it any more. It stays so that those files remain playable
+ * (see `HostAudioPlayerAdapter`), can be listed and removed by the user, and
+ * are erased with the account.
  *
- * A download the user asked for survives the process: it is written down
- * until it has succeeded, and one that failed for a passing reason (no
- * network, a server that is restarting) runs again on the next [resume].
+ * Downloads the user had asked for that did not finish are written in
+ * `pending-downloads.json`; [initializeLegacy] hands them over to be queued
+ * again by the core and [finishLegacyPending] forgets them.
  */
 class AudioCacheService internal constructor(
     private val index: CacheMetaDao,
-    /** Where cached audio is looked for; new files go to the first. */
+    /** Where cached audio is looked for. */
     private val directories: () -> List<File>,
-    /** Where unfinished downloads are written. */
+    /** Where an interrupted download left its unfinished file. */
     private val tempDirectory: () -> File,
-    /** Remembers the user's downloads that have not succeeded yet. */
+    /** Remembers the user's downloads that had not succeeded yet. */
     private val pendingFile: () -> File,
-    private val fetch: suspend (songId: String, onProgress: (Long, Long) -> Unit) -> DownloadedAudio,
-    private val scope: CoroutineScope,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val now: () -> Long = System::currentTimeMillis,
-    private val parallelDownloads: Int = MAX_PARALLEL_DOWNLOADS,
     private val ownership: android.content.SharedPreferences? = null,
 ) {
-    private enum class TaskState { Queued, Running, Stalled }
-
-    private class Task(
-        val songId: String,
-        var source: AudioCacheSource,
-        var triggers: List<String>,
-        val order: Long,
-    ) {
-        var state = TaskState.Queued
-        var job: Job? = null
-    }
-
     private val mutex = Mutex()
     private var loaded = false
-    private val tasks = LinkedHashMap<String, Task>()
-    private var nextOrder = 0L
     private var lruQuota = 0L
     @Volatile private var admittedOwner: String? = null
 
@@ -170,170 +120,58 @@ class AudioCacheService internal constructor(
     }
 
     private val _cached = MutableStateFlow<Map<String, CachedAudio>>(emptyMap())
-    private val _downloads = MutableStateFlow<Map<String, AudioDownload>>(emptyMap())
-    private val _events = MutableSharedFlow<AudioCacheEvent>(extraBufferCapacity = 64)
 
-    /** The cached audio by song id. Empty until [initialize] has run. */
+    /** The cached audio by song id. Empty until [initializeLegacy] has run. */
     val cached: StateFlow<Map<String, CachedAudio>> = _cached.asStateFlow()
-
-    /** The downloads that wait or run, by song id. */
-    val downloads: StateFlow<Map<String, AudioDownload>> = _downloads.asStateFlow()
-
-    val events: SharedFlow<AudioCacheEvent> = _events.asSharedFlow()
 
     /**
      * Loads the index and brings it in line with the files: a row without a
      * file goes, and a file without a row (left by an earlier version of the
      * app, which kept its index elsewhere) is adopted as a download of the
-     * user, the one kind that is never removed behind their back. Downloads
-     * that were still owed when the process ended are queued again.
+     * user, the one kind that is never removed behind their back. Returns the
+     * downloads of the user that were still owed.
      */
-    suspend fun initialize() = locked { }
-
-    /** Exposes older files without restarting transfers now owned by the core scheduler. */
     suspend fun initializeLegacy(): List<String> = withContext(io) {
         mutex.withLock {
             if (ownership != null && admittedOwner == null) return@withLock emptyList()
             if (!loaded) {
-                load(restorePending = false)
+                load()
                 loaded = true
             }
             loadPending().filterNot { it in _cached.value }
         }
     }
 
-    suspend fun finishLegacyPending() = locked { savePending() }
+    /** Forgets the owed downloads once the core has queued them. */
+    suspend fun finishLegacyPending() = locked { pendingFile().delete() }
 
-    /** Asks for [songId] to be kept; see [request]. */
-    fun download(songId: String, source: AudioCacheSource, triggers: List<String> = emptyList()) {
-        val owner = admittedOwner
-        scope.launch {
-            try {
-                request(songId, source, triggers, owner)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                NativeLogger.error("Cannot queue the download of $songId: ${error.message}", "audio-cache")
-            }
-        }
-    }
-
-    /**
-     * Makes sure [songId] is kept for [source]. A file that is already there
-     * is not fetched again; it changes hands when [source] outranks what it
-     * was kept for (a song cached while listening becomes a download when the
-     * user asks for it), and a smart download gets its [triggers] refreshed.
-     */
-    suspend fun request(songId: String, source: AudioCacheSource, triggers: List<String> = emptyList()) =
-        request(songId, source, triggers, admittedOwner)
-
-    private suspend fun request(songId: String, source: AudioCacheSource, triggers: List<String>, owner: String?) =
-        locked {
-            if (ownership != null && (owner == null || owner != admittedOwner)) return@locked
-            if (songId.isEmpty()) return@locked
-            var existing = _cached.value[songId]
-            if (existing != null && file(songId) == null) {
-                // The file went missing behind the index; fetch it afresh.
-                evict(listOf(songId))
-                existing = null
-            }
-            if (existing != null) {
-                val promoted = source.rank > existing.source.rank
-                val retagged = source == AudioCacheSource.Smart &&
-                    existing.source == AudioCacheSource.Smart && existing.triggers != triggers
-                if (promoted || retagged || source == AudioCacheSource.Lru) {
-                    store(
-                        existing.copy(
-                            source = if (promoted) source else existing.source,
-                            triggers = when {
-                                promoted || retagged -> triggers.takeIf { source == AudioCacheSource.Smart }.orEmpty()
-                                else -> existing.triggers
-                            },
-                            lastAccessedAt = now(),
-                        ),
-                    )
-                }
-                return@locked
-            }
-            val pending = tasks[songId]
-            if (pending != null) {
-                if (source.rank > pending.source.rank) {
-                    pending.source = source
-                    pending.triggers = triggers
-                    if (source == AudioCacheSource.Explicit) savePending()
-                } else if (source == pending.source) {
-                    pending.triggers = triggers
-                }
-                if (pending.state == TaskState.Stalled) pending.state = TaskState.Queued
-                publish(pending)
-            } else {
-                val task = Task(songId, source, triggers, nextOrder++)
-                tasks[songId] = task
-                publish(task)
-                if (source == AudioCacheSource.Explicit) savePending()
-            }
-            pump()
-        }
-
-    /** Stops waiting for, or fetching, [songIds]. What is cached stays. */
-    suspend fun cancel(songIds: Collection<String>) = locked {
-        if (drop(songIds.mapNotNull(tasks::get))) savePending()
-        pump()
-    }
-
-    /** Stops the downloads asked for [source], or all of them. */
-    suspend fun cancelAll(source: AudioCacheSource? = null) = locked {
-        if (drop(tasks.values.filter { source == null || it.source == source })) savePending()
-        pump()
-    }
-
-    /** Runs the downloads again that failed for a passing reason. */
-    suspend fun resume() = locked {
-        for (task in tasks.values) {
-            if (task.state == TaskState.Stalled) {
-                task.state = TaskState.Queued
-                publish(task)
-            }
-        }
-        pump()
-    }
-
-    /** Deletes the cached audio of [songIds], and stops their downloads. */
+    /** Deletes the cached audio of [songIds]. */
     suspend fun remove(songIds: Collection<String>) = locked {
-        val pendingChanged = drop(songIds.mapNotNull(tasks::get))
         evict(songIds.filter { it in _cached.value || file(it) != null })
-        if (pendingChanged) savePending()
-        pump()
     }
 
     /**
-     * Empties one pool: the audio kept for [source] and its unfinished
-     * downloads. With the user's downloads go the notes of which albums and
-     * playlists were downloaded.
+     * Empties one pool: the audio kept for [source]. With the user's
+     * downloads go the notes of which albums and playlists were downloaded.
      */
     suspend fun clear(source: AudioCacheSource) = locked {
-        val pendingChanged = drop(tasks.values.filter { it.source == source })
         evict(_cached.value.values.filter { it.source == source }.map { it.songId })
         if (source == AudioCacheSource.Explicit) {
             COLLECTION_TYPES.forEach { index.deleteByType(it) }
         }
-        if (pendingChanged) savePending()
-        pump()
     }
 
-    /** Deletes every cached audio file, indexed or not, and stops every download. */
+    /** Deletes every cached audio file, indexed or not. */
     suspend fun clearAll() = withContext(io) {
-        val running = mutex.withLock {
+        mutex.withLock {
             closeLegacyAdmission()
             ownership?.let { check(it.edit().remove(OWNER_KEY).commit()) }
-            tasks.values.mapNotNull { it.job }.also { drop(tasks.values.toList()) }
+            pendingFile().delete()
+            clearFilesAndIndex()
         }
-        running.forEach { it.join() }
-        mutex.withLock { clearFilesAndIndex() }
     }
 
     private suspend fun clearFilesAndIndex() {
-        val removed = _cached.value.keys
         for (directory in directories()) {
             val parent = checkNotNull(directory.parentFile)
             val entries = checkNotNull(parent.list()) { "Could not inspect the legacy audio root" }
@@ -350,7 +188,6 @@ class AudioCacheService internal constructor(
         COLLECTION_TYPES.forEach { index.deleteByType(it) }
         _cached.value = emptyMap()
         loaded = false
-        if (removed.isNotEmpty()) _events.tryEmit(AudioCacheEvent.Removed(removed))
     }
 
     private fun unlinkCacheDirectory(directory: File): Boolean {
@@ -361,16 +198,6 @@ class AudioCacheService internal constructor(
         return directory.delete()
     }
 
-    /** Notes that [songId] was played from its file, which keeps it from being the next to go. */
-    suspend fun touch(songId: String) = locked {
-        val existing = _cached.value[songId] ?: return@locked
-        val time = now()
-        // Playing a song reports more than once; one write a minute is plenty.
-        if (time - existing.lastAccessedAt < TOUCH_INTERVAL_MS) return@locked
-        _cached.update { it + (songId to existing.copy(lastAccessedAt = time)) }
-        index.touch(key(songId), time)
-    }
-
     /**
      * Sets how many bytes the audio kept while listening may take (0 for no
      * limit) and removes the least recently played until it fits.
@@ -378,25 +205,6 @@ class AudioCacheService internal constructor(
     suspend fun setLruQuota(bytes: Long) = locked {
         lruQuota = bytes.coerceAtLeast(0)
         enforceQuota()
-    }
-
-    /**
-     * Brings the smart downloads in line with [wanted], the songs the rules
-     * match with the rules that match them: fetches the missing, refreshes
-     * the triggers, takes over what was only kept while listening, and
-     * removes the smart downloads no rule matches any more. The user's own
-     * downloads are left alone.
-     */
-    suspend fun syncSmartDownloads(wanted: Map<String, List<String>>) {
-        val stale = locked {
-            drop(tasks.values.filter { it.source == AudioCacheSource.Smart && it.songId !in wanted })
-            pump()
-            _cached.value.values
-                .filter { it.source == AudioCacheSource.Smart && it.songId !in wanted }
-                .map { it.songId }
-        }
-        if (stale.isNotEmpty()) remove(stale)
-        for ((songId, triggers) in wanted) request(songId, AudioCacheSource.Smart, triggers)
     }
 
     /**
@@ -439,166 +247,6 @@ class AudioCacheService internal constructor(
     fun file(songId: String): File? =
         if (ownership == null || admittedOwner != null) AudioCacheUtils.findFile(directories(), songId) else null
 
-    // region Queue
-
-    /** Starts as many waiting downloads as there are free places; call with the lock held. */
-    private fun pump() {
-        while (tasks.values.count { it.state == TaskState.Running } < parallelDownloads) {
-            val next = tasks.values
-                .filter { it.state == TaskState.Queued }
-                .maxWithOrNull(compareBy<Task> { it.source.priority }.thenByDescending { it.order })
-                ?: return
-            next.state = TaskState.Running
-            publish(next)
-            next.job = scope.launch { run(next) }
-        }
-    }
-
-    private suspend fun run(task: Task) {
-        val result = try {
-            Result.success(
-                fetch(task.songId) { loaded, total ->
-                    _downloads.update { all ->
-                        val current = all[task.songId] ?: return@update all
-                        all + (task.songId to current.copy(loaded = loaded, total = total, started = true))
-                    }
-                },
-            )
-        } catch (cancelled: CancellationException) {
-            if (currentCoroutineContext().isActive) {
-                // Not this download being called off: something inside it gave up.
-                Result.failure(IOException("The download was interrupted", cancelled))
-            } else {
-                // Whoever cancelled the task has taken it off the queue already.
-                // The transfer may have put its file in place a moment before.
-                withContext(NonCancellable) { mutex.withLock { discardUnowned(task.songId) } }
-                throw cancelled
-            }
-        } catch (error: Exception) {
-            Result.failure(error)
-        }
-        // Finishing is not interrupted half-way: the file and its row belong together.
-        withContext(NonCancellable) {
-            mutex.withLock {
-                try {
-                    finish(task, result)
-                } catch (error: Exception) {
-                    NativeLogger.error("Cannot record the download of ${task.songId}: ${error.message}", "audio-cache")
-                    if (tasks[task.songId] === task) {
-                        tasks.remove(task.songId)
-                        _downloads.update { it - task.songId }
-                    }
-                }
-                pump()
-            }
-        }
-    }
-
-    private suspend fun finish(task: Task, result: Result<DownloadedAudio>) {
-        if (tasks[task.songId] !== task) {
-            // Dropped while the lock was awaited.
-            if (result.isSuccess) discardUnowned(task.songId)
-            return
-        }
-        result.fold(
-            onSuccess = { audio -> completed(task, audio) },
-            onFailure = { error -> failed(task, error) },
-        )
-    }
-
-    private suspend fun completed(task: Task, audio: DownloadedAudio) {
-        tasks.remove(task.songId)
-        _downloads.update { it - task.songId }
-        val time = now()
-        val entry = CachedAudio(
-            songId = task.songId,
-            source = task.source,
-            triggers = task.triggers.takeIf { task.source == AudioCacheSource.Smart }.orEmpty(),
-            sizeBytes = audio.sizeBytes,
-            cachedAt = time,
-            lastAccessedAt = time,
-        )
-        store(entry)
-        if (task.source == AudioCacheSource.Explicit) savePending()
-        _events.tryEmit(AudioCacheEvent.Downloaded(entry))
-        if (task.source == AudioCacheSource.Lru) enforceQuota()
-    }
-
-    private fun failed(task: Task, error: Throwable) {
-        val permanent = error is AudioUnavailableException
-        NativeLogger.warn(
-            "Download of ${task.songId} failed${if (permanent) " for good" else ""}: ${error.message}",
-            "audio-cache",
-        )
-        // Only what the user asked for is owed; the rest is asked for again when it matters.
-        if (!permanent && task.source == AudioCacheSource.Explicit) {
-            task.state = TaskState.Stalled
-            task.job = null
-            _downloads.update { it - task.songId }
-        } else {
-            tasks.remove(task.songId)
-            _downloads.update { it - task.songId }
-            if (task.source == AudioCacheSource.Explicit) savePending()
-        }
-        _events.tryEmit(
-            AudioCacheEvent.Failed(task.songId, task.source, permanent, error.message ?: error.toString()),
-        )
-    }
-
-    /**
-     * Deletes what a dropped download wrote. A newer request for the song
-     * owns the file by now; without one, what was written is unwanted. Call
-     * with the lock held.
-     */
-    private fun discardUnowned(songId: String) {
-        if (songId !in tasks && songId !in _cached.value) {
-            AudioCacheUtils.deleteFiles(directories(), songId)
-        }
-    }
-
-    /** Takes [dropped] off the queue; true when what is owed to the user changed. */
-    private fun drop(dropped: List<Task>): Boolean {
-        if (dropped.isEmpty()) return false
-        for (task in dropped) {
-            tasks.remove(task.songId)
-            task.job?.cancel()
-        }
-        val ids = dropped.map { it.songId }.toSet()
-        _downloads.update { it - ids }
-        return dropped.any { it.source == AudioCacheSource.Explicit }
-    }
-
-    /** Shows [task] among the downloads while it waits or runs. */
-    private fun publish(task: Task) {
-        if (task.state == TaskState.Stalled) return
-        _downloads.update { all ->
-            val current = all[task.songId]
-            all + (
-                task.songId to (current?.copy(source = task.source) ?: AudioDownload(task.songId, task.source))
-                )
-        }
-    }
-
-    private fun savePending() {
-        val owed = tasks.values.filter { it.source == AudioCacheSource.Explicit }
-        val file = pendingFile()
-        try {
-            if (owed.isEmpty()) {
-                file.delete()
-                return
-            }
-            file.parentFile?.mkdirs()
-            val temp = File(file.parentFile, "${file.name}.tmp")
-            temp.writeText(JSONArray(owed.map { it.songId }).toString(), Charsets.UTF_8)
-            if (!temp.renameTo(file)) {
-                temp.copyTo(file, overwrite = true)
-                temp.delete()
-            }
-        } catch (error: Exception) {
-            NativeLogger.warn("Cannot write the pending downloads: ${error.message}", "audio-cache")
-        }
-    }
-
     private fun loadPending(): List<String> = try {
         val file = pendingFile()
         if (!file.exists()) {
@@ -616,11 +264,6 @@ class AudioCacheService internal constructor(
 
     // region Index
 
-    private suspend fun store(entry: CachedAudio) {
-        index.upsert(row(entry))
-        _cached.update { it + (entry.songId to entry) }
-    }
-
     /** Deletes the files and rows of [songIds]; call with the lock held. */
     private suspend fun evict(songIds: List<String>) {
         if (songIds.isEmpty()) return
@@ -629,14 +272,14 @@ class AudioCacheService internal constructor(
         songIds.map(::key).chunked(SQL_VARIABLE_CHUNK).forEach { index.deleteKeys(it) }
         val removed = songIds.toSet()
         _cached.update { it - removed }
-        _events.tryEmit(AudioCacheEvent.Removed(removed))
     }
+
 
     private suspend fun enforceQuota() {
         evict(lruEvictionPlan(_cached.value.values, lruQuota))
     }
 
-    private suspend fun load(restorePending: Boolean = true) {
+    private suspend fun load() {
         val folders = directories()
         val files = LinkedHashMap<String, File>()
         for (directory in folders) {
@@ -674,19 +317,10 @@ class AudioCacheService internal constructor(
         // What an interrupted download left behind.
         tempDirectory().listFiles()?.forEach { file ->
             val name = file.name
-            if (name.startsWith(NativeDownloadManager.TEMP_PREFIX) && name.endsWith(NativeDownloadManager.TEMP_SUFFIX)) {
+            if (name.startsWith(TEMP_PREFIX) && name.endsWith(TEMP_SUFFIX)) {
                 file.delete()
             }
         }
-
-        if (!restorePending) return
-        for (songId in loadPending()) {
-            if (songId in entries || songId in tasks) continue
-            val task = Task(songId, AudioCacheSource.Explicit, emptyList(), nextOrder++)
-            tasks[songId] = task
-            publish(task)
-        }
-        pump()
     }
 
     private fun entry(row: CacheMetaEntity) = CachedAudio(
@@ -738,9 +372,9 @@ class AudioCacheService internal constructor(
         const val TYPE_PLAYLIST = "playlist"
         private val COLLECTION_TYPES = listOf(TYPE_ALBUM, TYPE_PLAYLIST)
 
-        /** As many as the download queue of the web app runs. */
-        private const val MAX_PARALLEL_DOWNLOADS = 4
-        private const val TOUCH_INTERVAL_MS = 60_000L
+        /** The unfinished files the legacy downloader wrote to the cache directory. */
+        private const val TEMP_PREFIX = "download_"
+        private const val TEMP_SUFFIX = ".tmp"
 
         /** SQLite binds at most 999 variables per statement on older devices. */
         private const val SQL_VARIABLE_CHUNK = 500
@@ -773,28 +407,19 @@ class AudioCacheService internal constructor(
             instance ?: create(context.applicationContext).also { instance = it }
         }
 
-        private fun create(context: Context): AudioCacheService {
-            val downloader = NativeDownloadManager(context, AuthenticationService.getInstance(context))
-            return AudioCacheService(
-                index = AonsokuDatabase.getInstance(context).cacheMetaDao(),
-                directories = {
-                    listOf(
-                        AudioCacheUtils.getCacheDirectory(context, createIfNeeded = true),
-                        AudioCacheUtils.getSecondaryCacheDirectory(context),
-                    )
-                },
-                tempDirectory = { context.cacheDir },
-                pendingFile = {
-                    File(AudioCacheUtils.getCacheDirectory(context, createIfNeeded = true), PENDING_FILE_NAME)
-                },
-                fetch = { songId, onProgress -> downloader.fetch(songId, onProgress = onProgress) },
-                scope = CoroutineScope(
-                    SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, error ->
-                        NativeLogger.error("Audio cache failure: ${error.message}", "audio-cache")
-                    },
-                ),
-                ownership = context.getSharedPreferences("legacy_audio_owner", Context.MODE_PRIVATE),
-            )
-        }
+        private fun create(context: Context): AudioCacheService = AudioCacheService(
+            index = AonsokuDatabase.getInstance(context).cacheMetaDao(),
+            directories = {
+                listOf(
+                    AudioCacheUtils.getCacheDirectory(context, createIfNeeded = true),
+                    AudioCacheUtils.getSecondaryCacheDirectory(context),
+                )
+            },
+            tempDirectory = { context.cacheDir },
+            pendingFile = {
+                File(AudioCacheUtils.getCacheDirectory(context, createIfNeeded = true), PENDING_FILE_NAME)
+            },
+            ownership = context.getSharedPreferences("legacy_audio_owner", Context.MODE_PRIVATE),
+        )
     }
 }
