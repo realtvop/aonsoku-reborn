@@ -365,11 +365,13 @@ generates the same file for Kotlin JVM tests.
 
 Use Node 22.18+ and pnpm 10 to install the build dependencies from the
 repository root. Run `pnpm --filter @aonsoku/core run build:core` before
-building or testing `AonsokuSwiftSDK`, `AonsokuKit`, or the iOS/macOS app
-directly with SwiftPM or Xcode. This generates the SwiftPM resource and
-leaves its source map in `packages/core/dist`. The native iOS test and macOS
-DMG scripts generate it before invoking Xcode. Gradle generates the bundle
-from the same entry point and packages it as an SDK asset for each variant.
+testing `AonsokuSwiftSDK` or `AonsokuKit` with SwiftPM and once before first
+opening the Xcode project. This generates the SwiftPM resource and leaves its
+source map in `packages/core/dist`. The `Aonsoku` and `AonsokuMac` scheme
+pre-actions, the native iOS test script and the macOS DMG script regenerate
+it with `scripts/build-core-bundle.sh` before every Xcode build. Gradle
+generates the bundle from the same entry point and packages it as an SDK asset
+for each variant.
 
 The `AppServices` factories are opt-in. Each runtime owns its player executor,
 and callers can supply an executor when transferring playback ownership.

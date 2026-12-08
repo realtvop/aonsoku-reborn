@@ -53,8 +53,14 @@ bounded batches. A playlist is published after its array validates. The
 migration marker is committed only after all playlists are processed.
 The Apple build leaves the source map in `packages/core/dist` and copies the
 bundle into the Swift package's `AonsokuCoreGenerated` resource directory.
-Run `build:core` before building or testing `AonsokuSwiftSDK` or `AonsokuKit`
-directly with SwiftPM or Xcode. The iOS test and macOS DMG scripts generate it.
+The `Aonsoku` and `AonsokuMac` scheme pre-actions regenerate it before every
+Xcode build with `scripts/build-core-bundle.sh` (the steps of `build:core`; a
+failure fails the build), and so do the iOS test, device-test and macOS DMG
+scripts. The copy is skipped when the bundle is unchanged, so Xcode does not
+re-sign the app for nothing. Run `build:core` before `swift test` of
+`AonsokuSwiftSDK` or `AonsokuKit`, and once before first opening the Xcode
+project: SwiftPM drops a missing resource with only a warning, so a package
+graph loaded without it builds an app with no core.
 The SwiftPM `AonsokuCoreGenerated` library exposes that resource as
 `AonsokuCoreBundle.url` and provides the typed clients and host dispatcher.
 Android's generated bindings live in `github.realtvop.aonsoku.sdk.generated`

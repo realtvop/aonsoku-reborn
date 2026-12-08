@@ -92,7 +92,8 @@ pnpm run test:unit                   # Vitest
 pnpm exec vitest run packages/core/src packages/rpc-codegen/src/codegen.test.ts
 pnpm --filter @aonsoku/core exec tsc --noEmit
 
-# Apple: generate the core bundle before any SwiftPM/Xcode build or test
+# Apple: generate the core bundle before swift test and before first opening
+# Xcode; the Aonsoku/AonsokuMac schemes rebuild it before every Xcode build
 pnpm --filter @aonsoku/core run build:core
 bash scripts/fetch-quickjs-ng.sh     # automatic in Xcode schemes, scripts, Gradle
 bash scripts/build-ios-tailscale.sh  # once, before Xcode/SPM resolution
@@ -232,8 +233,10 @@ and Apple (core + `AudioService`). Queue control: `web-controller` /
 
 ### Apple
 
-- Run `build:core` before SwiftPM/Xcode builds or tests of `AonsokuSwiftSDK`
-  or `AonsokuKit`.
+- Run `build:core` before `swift test` of `AonsokuSwiftSDK` or `AonsokuKit`
+  and before first opening the Xcode project. The `Aonsoku` and `AonsokuMac`
+  scheme pre-actions then rebuild the bundle (`scripts/build-core-bundle.sh`)
+  before every Xcode build.
 - `App/`, `Compatibility/`, `DesignSystem/`, `Features/` and `Resources/` are
   shared by both targets. An iOS-only file there needs a Mac
   `membershipExceptions` entry in `project.pbxproj` (and a same-named Mac

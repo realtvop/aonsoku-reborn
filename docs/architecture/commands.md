@@ -35,7 +35,8 @@ pnpm exec vitest run packages/core/src/lyrics/lyrics-service.test.ts
 pnpm exec node packages/core-protocol/scripts/build-bundle.mjs [entry.ts] [output.js]
 pnpm --filter @aonsoku/core exec tsc --noEmit
 pnpm --filter @aonsoku/core build:phase0 # Writes the Phase 0 ESM bundle and source map to packages/core/dist
-pnpm --filter @aonsoku/core build:core # Prepare the SwiftPM resource before direct Xcode or swift test commands
+pnpm --filter @aonsoku/core build:core # Prepare the SwiftPM resource before swift test and before first opening the Xcode project
+bash scripts/build-core-bundle.sh # build:core without pnpm; the Xcode scheme pre-actions and Apple scripts run it (finds node via NODE_BINARY, PATH, then fnm/volta/mise/asdf/Homebrew/nvm)
 pnpm --filter @aonsoku/core build:vectors # Prepare the shared fixture before Swift SDK tests
 bash scripts/fetch-quickjs-ng.sh # Fetch and SHA256-verify QuickJS-ng v0.18.0 into native/quickjs-ng (automatic via Xcode schemes, Apple scripts, and Gradle)
 node --experimental-transform-types packages/rpc-codegen/src/cli.ts --contract packages/core/src/contract.ts \
@@ -137,16 +138,18 @@ cd ios/AonsokuKit && swift test --filter \
   'StorageLayoutTests|ElectronSafeStorageTests'
 
 # iOS SwiftUI app
-pnpm --filter @aonsoku/core run build:core # Also required before opening the Xcode project for a build
+pnpm --filter @aonsoku/core run build:core # Once before opening the Xcode project; SwiftPM drops a missing resource with only a warning
 bash scripts/build-ios-tailscale.sh # Once before Xcode/SPM; Go 1.27.1, cached device + Simulator runtime
-# Note: Xcode scheme build pre-actions fetch QuickJS-ng automatically via scripts/fetch-quickjs-ng.sh
+# Note: Xcode scheme build pre-actions fetch QuickJS-ng (scripts/fetch-quickjs-ng.sh) and rebuild the core
+# bundle (scripts/build-core-bundle.sh) before every build; a failed core build fails the Xcode build.
+# Set NODE_BINARY in Xcode's environment if it cannot find node.
 xcodebuild -project ios/Aonsoku.xcodeproj -scheme Aonsoku \
   -destination 'generic/platform=iOS Simulator' build
 node scripts/check-ios-strings.mjs # Every translation key the app uses exists
 
 # macOS SwiftUI app: target and scheme AonsokuMac in the same project, macOS 15.
 # Unsigned local build. SPM still resolves the CTailscale binary target, so run
-# scripts/build-ios-tailscale.sh once and generate the core bundle before building.
+# scripts/build-ios-tailscale.sh once and generate the core bundle once before the first build.
 xcodebuild -project ios/Aonsoku.xcodeproj -scheme AonsokuMac \
   -destination 'platform=macOS' -skipMacroValidation CODE_SIGNING_ALLOWED=NO build
 # Universal macOS DMG for CI (requires the same CTailscale preparation):

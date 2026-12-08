@@ -7,8 +7,7 @@ sdk_fixtures=.build/ios-device-tests/sdk/DeviceFixtures
 kit_snapshot=.build/ios-device-tests/kit/DeviceFixtures/AonsokuKitSource
 bundler=packages/core-protocol/scripts/build-bundle.mjs
 
-node "$bundler" packages/core/src/quickjs-entry.ts packages/core/dist/aonsoku-core.bundle.js
-node packages/core/scripts/sync-native-bundle.mjs
+bash scripts/build-core-bundle.sh
 node packages/core/scripts/build-contract-vectors.mjs
 bash scripts/fetch-quickjs-ng.sh
 
