@@ -245,6 +245,9 @@
       "emptyMessage": "Öffne Aonsoku, um die Wiedergabe zu starten",
       "name": "Läuft gerade",
       "description": "Zeigt den zuletzt gespielten Song und spielt ihn ab oder pausiert ihn."
+    },
+    "companion": {
+      "unsupported": "This device can't upload plugin archives. Install from GitHub, or upload from the web app."
     }
   }
 }

@@ -25,6 +25,12 @@ public final class AppServices: @unchecked Sendable {
     var corePlayback: @Sendable () async throws -> PlaybackClient { coreClient(\.playback) }
     var coreSession: @Sendable () async throws -> SessionClient { coreClient(\.session) }
     var coreQueue: @Sendable () async throws -> QueueClient { coreClient(\.queue) }
+    var coreCompanion: @Sendable () async throws -> CompanionClient { coreClient(\.rpcCompanion) }
+    /// The secure storage the core keeps its secrets in, for the Companion
+    /// media URLs the host builds itself.
+    var coreSecureStorage: @Sendable () async throws -> any CoreSecureStorage {
+        { try await self.coreBridge().sessionStorage }
+    }
 
     private func coreClient<Client: Sendable>(
         _ keyPath: KeyPath<CoreRpcClient, Client> & Sendable

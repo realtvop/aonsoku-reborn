@@ -242,6 +242,9 @@
       "emptyMessage": "Aonsoku를 열어 재생을 시작하세요",
       "name": "지금 재생 중",
       "description": "마지막으로 재생한 노래를 보여 주고 재생하거나 일시 정지합니다."
+    },
+    "companion": {
+      "unsupported": "This device can't upload plugin archives. Install from GitHub, or upload from the web app."
     }
   }
 }

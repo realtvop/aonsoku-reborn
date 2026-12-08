@@ -42,7 +42,8 @@ public final class CoreRuntimeBridge: @unchecked Sendable {
         HostRpcDispatcher.register(
             on: server, host: host,
             hostAudioPlayer: native?.audioPlayer ?? ports, hostFileSystem: native?.fileSystemService ?? ports,
-            hostLifecycle: native?.lifecycle ?? ports, hostLyrics: host, hostSystemMedia: native?.systemMedia ?? ports
+            hostLifecycle: native?.lifecycle ?? ports, hostLyrics: host, hostSystemMedia: native?.systemMedia ?? ports,
+            hostUpload: native?.upload
         )
         let client = CoreRpcClient(client: EffectRpcClient(transport: engine))
         try engine.evalModule(source, filename: url.lastPathComponent)

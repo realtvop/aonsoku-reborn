@@ -245,6 +245,9 @@
       "emptyMessage": "Abre Aonsoku para empezar a escuchar",
       "name": "Reproduciendo",
       "description": "Muestra la última canción que escuchaste y la reproduce o pausa."
+    },
+    "companion": {
+      "unsupported": "This device can't upload plugin archives. Install from GitHub, or upload from the web app."
     }
   }
 }

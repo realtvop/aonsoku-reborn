@@ -245,6 +245,9 @@
       "emptyMessage": "Öppna Aonsoku för att börja lyssna",
       "name": "Spelas nu",
       "description": "Visar låten du spelade senast och spelar eller pausar den."
+    },
+    "companion": {
+      "unsupported": "This device can't upload plugin archives. Install from GitHub, or upload from the web app."
     }
   }
 }

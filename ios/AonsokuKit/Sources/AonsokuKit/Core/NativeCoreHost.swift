@@ -13,6 +13,9 @@ public struct NativeCoreHost: CoreRuntimeBridge.HostServices {
     let audioPlayer: any HostAudioPlayerService
     let systemMedia: any HostSystemMediaService
     let lifecycle: any HostLifecycleService
+    /// Opt-in: the Companion plugin archive upload. Without it the core
+    /// reports uploads as unsupported on this device.
+    let upload: (any HostUploadService)?
     var fileSystemService: any HostFileSystemService {
         if let fileSystem { return fileSystem }
         return UnconfiguredPhase3Ports()
@@ -29,7 +32,8 @@ public struct NativeCoreHost: CoreRuntimeBridge.HostServices {
         audioPlayer: any HostAudioPlayerService = UnconfiguredPhase3Ports(),
         systemMedia: any HostSystemMediaService = UnconfiguredPhase3Ports(),
         lifecycle: any HostLifecycleService = UnconfiguredPhase3Ports(),
-        sockets: any CoreWebSocketBackend = HostWebSocketAdapter()
+        sockets: any CoreWebSocketBackend = HostWebSocketAdapter(),
+        upload: (any HostUploadService)? = nil
     ) {
         let path = writer.path
         databasePath = path.isEmpty || path == ":memory:" ? nil :
@@ -52,6 +56,7 @@ public struct NativeCoreHost: CoreRuntimeBridge.HostServices {
         self.audioPlayer = audioPlayer
         self.systemMedia = systemMedia
         self.lifecycle = lifecycle
+        self.upload = upload
     }
 
     func claimingRuntime() throws -> Self {
@@ -76,7 +81,7 @@ public struct NativeCoreHost: CoreRuntimeBridge.HostServices {
         return try NativeCoreHost(
             writer: DatabasePool(path: path), secureStorage: CoreKeychainStorage(), lyrics: lyrics,
             fileSystem: fileSystem, audioPlayer: HostAudioPlayerAdapter(backend: backend),
-            systemMedia: media, lifecycle: HostLifecycleAdapter()
+            systemMedia: media, lifecycle: HostLifecycleAdapter(), upload: HostUploadAdapter()
         )
     }
 

@@ -290,6 +290,9 @@
       "emptyMessage": "打开 Aonsoku 开始播放",
       "name": "正在播放",
       "description": "显示最近播放的歌曲，并可直接播放或暂停。"
+    },
+    "companion": {
+      "unsupported": "此设备无法上传插件压缩包。请从 GitHub 安装，或在网页版中上传。"
     }
   }
 }

@@ -42,6 +42,9 @@ public final class AppModel {
     @PerceptionIgnored public let downloads: DownloadsStore
     @PerceptionIgnored public let coordination: CoordinationStore
     @PerceptionIgnored public let desktopMigration: DesktopMigrationStore
+    /// The optional Companion Server; its connection belongs to the device.
+    @PerceptionIgnored public let companion: CompanionStore
+    @PerceptionIgnored public let companionPreview: CompanionPreviewPlayer
 
     @PerceptionIgnored private let powerEvents: any SystemPowerEventSource
     @PerceptionIgnored private let reconnectsOnNetworkPathChange: Bool
@@ -148,6 +151,12 @@ public final class AppModel {
             preferences: services.preferences,
             downloads: downloads
         )
+        companion = CompanionStore(
+            client: session.afterCoreStartup(services.coreCompanion),
+            storage: services.coreSecureStorage,
+            toasts: toasts
+        )
+        companionPreview = CompanionPreviewPlayer()
 
         player.corePlayback = session.afterCoreStartup(services.corePlayback)
         player.coreQueue = session.afterCoreStartup(services.coreQueue)
@@ -170,6 +179,10 @@ public final class AppModel {
             artwork?.purgeMemory()
         }
         coordination.toasts = toasts
+        companionPreview.pauseMainPlayback = { [weak player] in
+            guard let player, !player.target.isRemote, player.localIsPlaying else { return }
+            player.pause()
+        }
         player.favorites = favorites
         player.remote = coordination
         lyrics.serverType = { [weak session] in session?.account?.serverType }
@@ -388,6 +401,8 @@ public final class AppModel {
         downloads.stop()
         sync.stop()
         coordination.stop()
+        companionPreview.stop()
+        companion.reset()
         resetAccountStores()
     }
 
@@ -461,6 +476,7 @@ public final class AppModel {
         observePlayback()
         sync.start()
         coordination.start()
+        companion.start()
         activation = Task { [weak self, services] in
             // Reading the web view's data can take long, and the model may go
             // away meanwhile.
