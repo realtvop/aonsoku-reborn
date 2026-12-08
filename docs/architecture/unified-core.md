@@ -426,6 +426,15 @@ server's answers, error mapping and pure run and plugin helpers.
   maps whose order matters become lists. Edits that must say "clear" send a
   JSON object (`changesJson`, `metadataJson`, `valuesJson`) because generated
   optionals cannot encode an explicit null.
+- **Workflow files.** `companionApi.adminWorkflows`, `adminWorkflow`,
+  `validateWorkflow`, `saveWorkflow` and `deleteWorkflow` cover
+  `/v1/admin/workflows` (companion-server.md §5.7). The web sends YAML or
+  the parsed `document` and lets `validateWorkflow` convert between them.
+  The native RPCs are YAML-only: `Companion.adminWorkflows` (the shared file
+  list), `adminWorkflow` and `saveWorkflow` (`CompanionWorkflowText`, the
+  file view plus `yaml`), `validateWorkflow` (`CompanionWorkflowCheck`,
+  without `document` and `yaml`) and `deleteWorkflow` (with `force`, as
+  `saveWorkflow` has).
 - **Errors.** `CompanionError { code, message, status, detailsJson }`: the
   server's code, or a client one (`NOT_CONFIGURED`, `NETWORK`, `TIMEOUT`,
   `INVALID_RESPONSE`, `UNSUPPORTED`, `STORAGE`, `INVALID_INPUT`); status 0

@@ -14,11 +14,15 @@ import {
   CompanionRun,
   CompanionSettingState,
   CompanionWorkflow,
+  CompanionWorkflowFile,
+  CompanionWorkflowValidation,
   type CompanionPlugin as Plugin,
   type CompanionRun as Run,
   type CompanionSearchResponse as SearchResponse,
   type CompanionSettingState as SettingState,
   type CompanionWorkflow as Workflow,
+  type CompanionWorkflowDocument as WorkflowDocument,
+  type CompanionWorkflowValidation as WorkflowValidation,
 } from "./models.ts";
 
 /**
@@ -177,6 +181,41 @@ export const CompanionRunUpdate = Schema.Union([
   }),
 ]);
 export type CompanionRunUpdate = typeof CompanionRunUpdate.Type;
+
+// --- Admin: workflow files -----------------------------------------------
+//
+// Native editors work on the YAML text only; the file list, problems, step
+// types and removal answers are the shared schemas as they are.
+
+/** A workflow file with its YAML text. */
+export const CompanionNativeWorkflowText = Schema.Struct({
+  ...CompanionWorkflowFile.fields,
+  yaml: Str,
+});
+export type CompanionNativeWorkflowText =
+  typeof CompanionNativeWorkflowText.Type;
+
+/** The check of a YAML text that was not saved. */
+export const CompanionNativeWorkflowCheck = Schema.Struct(
+  omit(CompanionWorkflowValidation.fields, "document", "yaml"),
+);
+export type CompanionNativeWorkflowCheck =
+  typeof CompanionNativeWorkflowCheck.Type;
+
+export function toNativeWorkflowText({
+  document: _document,
+  ...rest
+}: WorkflowDocument): CompanionNativeWorkflowText {
+  return rest;
+}
+
+export function toNativeWorkflowCheck({
+  document: _document,
+  yaml: _yaml,
+  ...rest
+}: WorkflowValidation): CompanionNativeWorkflowCheck {
+  return rest;
+}
 
 // --- Admin: settings ------------------------------------------------------
 

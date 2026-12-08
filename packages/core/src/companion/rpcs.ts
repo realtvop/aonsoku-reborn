@@ -25,6 +25,9 @@ import {
   CompanionServiceInfo,
   CompanionTrashResult,
   CompanionUpdateAll,
+  CompanionWorkflowFileList,
+  CompanionWorkflowRemoved,
+  CompanionWorkflowSource,
 } from "./models.ts";
 import {
   CompanionConnectionInfo,
@@ -37,7 +40,9 @@ import {
   CompanionNativeRun,
   CompanionNativeRunList,
   CompanionNativeSearch,
+  CompanionNativeWorkflowCheck,
   CompanionNativeWorkflowList,
+  CompanionNativeWorkflowText,
   CompanionRunUpdate,
   parseJsonObject,
   toNativeAdminSettings,
@@ -45,6 +50,8 @@ import {
   toNativeRun,
   toNativeSearch,
   toNativeWorkflow,
+  toNativeWorkflowCheck,
+  toNativeWorkflowText,
 } from "./native.ts";
 
 const error = CompanionError;
@@ -195,6 +202,37 @@ export const CompanionRpcs = RpcGroup.make(
     error,
   }),
   Rpc.make("Companion.reload", { payload: { force: Bool }, error }),
+
+  /** Every preset and custom workflow file; the server re-reads them. */
+  Rpc.make("Companion.adminWorkflows", {
+    success: CompanionWorkflowFileList,
+    error,
+  }),
+  Rpc.make("Companion.adminWorkflow", {
+    payload: { source: CompanionWorkflowSource, file: Str },
+    success: CompanionNativeWorkflowText,
+    error,
+  }),
+  Rpc.make("Companion.validateWorkflow", {
+    /** `file`: the custom file being edited, so its own id is not "taken". */
+    payload: { yaml: Str, file: Schema.optional(NullStr) },
+    success: CompanionNativeWorkflowCheck,
+    error,
+  }),
+  Rpc.make("Companion.saveWorkflow", {
+    /**
+     * Creates or replaces a custom file with this exact text. `force` goes
+     * ahead of queued or running runs of the workflow (`WORKFLOW_BUSY`).
+     */
+    payload: { file: Str, yaml: Str, force: Bool },
+    success: CompanionNativeWorkflowText,
+    error,
+  }),
+  Rpc.make("Companion.deleteWorkflow", {
+    payload: { file: Str, force: Bool },
+    success: CompanionWorkflowRemoved,
+    error,
+  }),
 
   Rpc.make("Companion.plugins", { success: CompanionNativePluginList, error }),
   Rpc.make("Companion.installPluginFromGitHub", {
@@ -387,6 +425,25 @@ export const CompanionRpcHandlers = CompanionRpcs.toLayer(
         ),
       "Companion.reload": ({ force }) =>
         Effect.asVoid(call(companionApi.reload(force))),
+
+      "Companion.adminWorkflows": () => call(companionApi.adminWorkflows()),
+      "Companion.adminWorkflow": ({ source, file }) =>
+        Effect.map(
+          call(companionApi.adminWorkflow(source, file)),
+          toNativeWorkflowText,
+        ),
+      "Companion.validateWorkflow": ({ yaml, file }) =>
+        Effect.map(
+          call(companionApi.validateWorkflow({ yaml }, file ?? null)),
+          toNativeWorkflowCheck,
+        ),
+      "Companion.saveWorkflow": ({ file, yaml, force }) =>
+        Effect.map(
+          call(companionApi.saveWorkflow(file, { yaml }, force)),
+          toNativeWorkflowText,
+        ),
+      "Companion.deleteWorkflow": ({ file, force }) =>
+        call(companionApi.deleteWorkflow(file, force)),
 
       "Companion.plugins": () =>
         Effect.map(call(companionApi.plugins()), (list) => ({

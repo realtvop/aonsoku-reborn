@@ -31,7 +31,12 @@ import {
   type CompanionTrackMetadata,
   CompanionTrashResult,
   CompanionUpdateAll,
+  CompanionWorkflowDocument,
+  CompanionWorkflowFileList,
   CompanionWorkflowList,
+  CompanionWorkflowRemoved,
+  type CompanionWorkflowSource,
+  CompanionWorkflowValidation,
 } from "./models.ts";
 
 /**
@@ -146,6 +151,16 @@ const send = <A>(
 });
 
 const plugin = (id: string) => `/v1/admin/plugins/${enc(id)}`;
+const workflowFile = (source: CompanionWorkflowSource, file: string) =>
+  `/v1/admin/workflows/${source}/${enc(file)}`;
+
+/**
+ * A workflow as YAML text (kept as written, comments included) or as the
+ * parsed document (written back as canonical YAML).
+ */
+export type CompanionWorkflowContent =
+  | { readonly yaml: string }
+  | { readonly document: unknown };
 
 export interface CompanionSearchInput {
   readonly query: string;
@@ -287,6 +302,49 @@ export const companionApi = {
   /** Answers at once; the server rebuilds itself right after. */
   reload: (force: boolean) =>
     send("POST", "/v1/admin/reload", { force }, CompanionReloadResult),
+
+  /** Every preset and custom workflow file; re-reads the folders. */
+  adminWorkflows: () => get("/v1/admin/workflows", CompanionWorkflowFileList),
+  adminWorkflow: (source: CompanionWorkflowSource, file: string) =>
+    get(workflowFile(source, file), CompanionWorkflowDocument),
+  /**
+   * Checks a workflow without saving it and converts it: YAML in, the
+   * document out, or a document in, canonical YAML out. `file` names the
+   * custom file being edited, so its own id is not reported as taken.
+   */
+  validateWorkflow: (
+    content: CompanionWorkflowContent,
+    file: string | null = null,
+  ) =>
+    send(
+      "POST",
+      "/v1/admin/workflows/validate",
+      { ...content, file },
+      CompanionWorkflowValidation,
+    ),
+  /**
+   * Creates or replaces a custom file. `force` goes ahead although queued
+   * or running runs use the workflow (`WORKFLOW_BUSY`); they keep the
+   * version they started with.
+   */
+  saveWorkflow: (
+    file: string,
+    content: CompanionWorkflowContent,
+    force = false,
+  ) =>
+    send(
+      "PUT",
+      workflowFile("custom", file),
+      { ...content, force },
+      CompanionWorkflowDocument,
+    ),
+  deleteWorkflow: (file: string, force = false) =>
+    send(
+      "DELETE",
+      `${workflowFile("custom", file)}${query({ force: force || null })}`,
+      undefined,
+      CompanionWorkflowRemoved,
+    ),
 
   plugins: () => get("/v1/admin/plugins", CompanionPluginList),
   /** A repository's releases, before installing from it. */

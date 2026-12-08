@@ -1506,6 +1506,82 @@ data class CompanionWorkflow(
 )
 
 @Serializable
+data class CompanionWorkflowProblem(
+    @SerialName("column")
+    val column: kotlin.Long?,
+    @SerialName("line")
+    val line: kotlin.Long?,
+    @SerialName("message")
+    val message: kotlin.String,
+)
+
+@Serializable
+data class CompanionWorkflowCheck(
+    @SerialName("error")
+    val error: github.realtvop.aonsoku.sdk.generated.CompanionWorkflowProblem?,
+    @SerialName("id")
+    val id: kotlin.String?,
+    @SerialName("name")
+    val rpcName: kotlin.String?,
+    @SerialName("ok")
+    val ok: kotlin.Boolean,
+    @SerialName("warnings")
+    val warnings: kotlin.collections.List<kotlin.String>,
+)
+
+@Serializable
+data class CompanionWorkflowFile(
+    @SerialName("active")
+    val active: kotlin.Boolean,
+    @SerialName("description")
+    val rpcDescription: kotlin.String?,
+    @SerialName("error")
+    val error: github.realtvop.aonsoku.sdk.generated.CompanionWorkflowProblem?,
+    @SerialName("file")
+    val file: kotlin.String,
+    @SerialName("id")
+    val id: kotlin.String?,
+    @SerialName("name")
+    val rpcName: kotlin.String?,
+    @SerialName("replacesPreset")
+    val replacesPreset: kotlin.Boolean,
+    @SerialName("source")
+    val source: github.realtvop.aonsoku.sdk.generated.CompanionWorkflowSource,
+    @SerialName("warnings")
+    val warnings: kotlin.collections.List<kotlin.String>,
+)
+
+@Serializable
+enum class CompanionWorkflowStepKind {
+    @SerialName("builtin")
+    Builtin,
+    @SerialName("provider")
+    Provider,
+}
+
+@Serializable
+data class CompanionWorkflowStepType(
+    @SerialName("kind")
+    val kind: github.realtvop.aonsoku.sdk.generated.CompanionWorkflowStepKind,
+    @SerialName("name")
+    val rpcName: kotlin.String,
+    @SerialName("uses")
+    val uses: kotlin.String,
+    @SerialName("withKeys")
+    val withKeys: kotlin.collections.List<kotlin.String>,
+)
+
+@Serializable
+data class CompanionWorkflowFileList(
+    @SerialName("allowShellSteps")
+    val allowShellSteps: kotlin.Boolean,
+    @SerialName("files")
+    val files: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionWorkflowFile>,
+    @SerialName("stepTypes")
+    val stepTypes: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionWorkflowStepType>,
+)
+
+@Serializable
 data class CompanionWorkflowListErrorsItem(
     @SerialName("error")
     val error: kotlin.String,
@@ -1519,6 +1595,38 @@ data class CompanionWorkflowList(
     val errors: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionWorkflowListErrorsItem>,
     @SerialName("workflows")
     val workflows: kotlin.collections.List<github.realtvop.aonsoku.sdk.generated.CompanionWorkflow>,
+)
+
+@Serializable
+data class CompanionWorkflowRemoved(
+    @SerialName("presetRestored")
+    val presetRestored: kotlin.Boolean,
+    @SerialName("removed")
+    val removed: kotlin.Boolean,
+)
+
+@Serializable
+data class CompanionWorkflowText(
+    @SerialName("active")
+    val active: kotlin.Boolean,
+    @SerialName("description")
+    val rpcDescription: kotlin.String?,
+    @SerialName("error")
+    val error: github.realtvop.aonsoku.sdk.generated.CompanionWorkflowProblem?,
+    @SerialName("file")
+    val file: kotlin.String,
+    @SerialName("id")
+    val id: kotlin.String?,
+    @SerialName("name")
+    val rpcName: kotlin.String?,
+    @SerialName("replacesPreset")
+    val replacesPreset: kotlin.Boolean,
+    @SerialName("source")
+    val source: github.realtvop.aonsoku.sdk.generated.CompanionWorkflowSource,
+    @SerialName("warnings")
+    val warnings: kotlin.collections.List<kotlin.String>,
+    @SerialName("yaml")
+    val yaml: kotlin.String,
 )
 
 @Serializable
@@ -3062,6 +3170,48 @@ sealed interface CompanionAdminSettingsError {
 }
 
 @Serializable
+data class CompanionAdminWorkflowPayload(
+    @SerialName("file")
+    val file: kotlin.String,
+    @SerialName("source")
+    val source: github.realtvop.aonsoku.sdk.generated.CompanionWorkflowSource,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionAdminWorkflowError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionAdminWorkflowError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionAdminWorkflowsError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionAdminWorkflowsError
+}
+
+@Serializable
 data class CompanionCancelRunPayload(
     @SerialName("runId")
     val runId: kotlin.String,
@@ -3183,6 +3333,31 @@ sealed interface CompanionDeleteRunError {
         @SerialName("status")
         val status: kotlin.Long,
     ) : CompanionDeleteRunError
+}
+
+@Serializable
+data class CompanionDeleteWorkflowPayload(
+    @SerialName("file")
+    val file: kotlin.String,
+    @SerialName("force")
+    val force: kotlin.Boolean,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionDeleteWorkflowError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionDeleteWorkflowError
 }
 
 @Serializable
@@ -3670,6 +3845,33 @@ sealed interface CompanionSaveSettingsError {
 }
 
 @Serializable
+data class CompanionSaveWorkflowPayload(
+    @SerialName("file")
+    val file: kotlin.String,
+    @SerialName("force")
+    val force: kotlin.Boolean,
+    @SerialName("yaml")
+    val yaml: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionSaveWorkflowError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionSaveWorkflowError
+}
+
+@Serializable
 @JsonClassDiscriminator("_tag")
 sealed interface CompanionScanLibraryError {
     @Serializable
@@ -3932,6 +4134,31 @@ sealed interface CompanionUpdatePluginError {
         @SerialName("status")
         val status: kotlin.Long,
     ) : CompanionUpdatePluginError
+}
+
+@Serializable
+data class CompanionValidateWorkflowPayload(
+    @SerialName("file")
+    val file: kotlin.String? = null,
+    @SerialName("yaml")
+    val yaml: kotlin.String,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CompanionValidateWorkflowError {
+    @Serializable
+    @SerialName("CompanionError")
+    data class CompanionError(
+        @SerialName("code")
+        val code: kotlin.String,
+        @SerialName("detailsJson")
+        val detailsJson: kotlin.String?,
+        @SerialName("message")
+        val message: kotlin.String,
+        @SerialName("status")
+        val status: kotlin.Long,
+    ) : CompanionValidateWorkflowError
 }
 
 @Serializable
@@ -6603,6 +6830,30 @@ class CompanionAdminSettingsErrorException(val error: CompanionAdminSettingsErro
     }
 }
 
+@Serializable(with = CompanionAdminWorkflowErrorException.Serializer::class)
+class CompanionAdminWorkflowErrorException(val error: CompanionAdminWorkflowError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionAdminWorkflowErrorException> {
+        private val delegate = CompanionAdminWorkflowError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionAdminWorkflowErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionAdminWorkflowErrorException =
+            CompanionAdminWorkflowErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CompanionAdminWorkflowsErrorException.Serializer::class)
+class CompanionAdminWorkflowsErrorException(val error: CompanionAdminWorkflowsError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionAdminWorkflowsErrorException> {
+        private val delegate = CompanionAdminWorkflowsError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionAdminWorkflowsErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionAdminWorkflowsErrorException =
+            CompanionAdminWorkflowsErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = CompanionCancelRunErrorException.Serializer::class)
 class CompanionCancelRunErrorException(val error: CompanionCancelRunError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<CompanionCancelRunErrorException> {
@@ -6672,6 +6923,18 @@ class CompanionDeleteRunErrorException(val error: CompanionDeleteRunError) : Run
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CompanionDeleteRunErrorException =
             CompanionDeleteRunErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CompanionDeleteWorkflowErrorException.Serializer::class)
+class CompanionDeleteWorkflowErrorException(val error: CompanionDeleteWorkflowError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionDeleteWorkflowErrorException> {
+        private val delegate = CompanionDeleteWorkflowError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionDeleteWorkflowErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionDeleteWorkflowErrorException =
+            CompanionDeleteWorkflowErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 
@@ -6915,6 +7178,18 @@ class CompanionSaveSettingsErrorException(val error: CompanionSaveSettingsError)
     }
 }
 
+@Serializable(with = CompanionSaveWorkflowErrorException.Serializer::class)
+class CompanionSaveWorkflowErrorException(val error: CompanionSaveWorkflowError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionSaveWorkflowErrorException> {
+        private val delegate = CompanionSaveWorkflowError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionSaveWorkflowErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionSaveWorkflowErrorException =
+            CompanionSaveWorkflowErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = CompanionScanLibraryErrorException.Serializer::class)
 class CompanionScanLibraryErrorException(val error: CompanionScanLibraryError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<CompanionScanLibraryErrorException> {
@@ -7044,6 +7319,18 @@ class CompanionUpdatePluginErrorException(val error: CompanionUpdatePluginError)
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CompanionUpdatePluginErrorException =
             CompanionUpdatePluginErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CompanionValidateWorkflowErrorException.Serializer::class)
+class CompanionValidateWorkflowErrorException(val error: CompanionValidateWorkflowError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CompanionValidateWorkflowErrorException> {
+        private val delegate = CompanionValidateWorkflowError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CompanionValidateWorkflowErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CompanionValidateWorkflowErrorException =
+            CompanionValidateWorkflowErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 

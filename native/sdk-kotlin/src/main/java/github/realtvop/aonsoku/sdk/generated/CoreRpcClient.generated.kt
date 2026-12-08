@@ -32,6 +32,24 @@ class CompanionClient(private val client: EffectRpcClient) {
             errorSerializer = CompanionAdminSettingsErrorException.Serializer,
         )
 
+    suspend fun adminWorkflow(payload: CompanionAdminWorkflowPayload): CompanionWorkflowText =
+        client.callUnary(
+            tag = "Companion.adminWorkflow",
+            payload = payload,
+            payloadSerializer = CompanionAdminWorkflowPayload.serializer(),
+            successSerializer = CompanionWorkflowText.serializer(),
+            errorSerializer = CompanionAdminWorkflowErrorException.Serializer,
+        )
+
+    suspend fun adminWorkflows(): CompanionWorkflowFileList =
+        client.callUnary(
+            tag = "Companion.adminWorkflows",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = CompanionWorkflowFileList.serializer(),
+            errorSerializer = CompanionAdminWorkflowsErrorException.Serializer,
+        )
+
     suspend fun cancelRun(payload: CompanionCancelRunPayload): CompanionRun =
         client.callUnary(
             tag = "Companion.cancelRun",
@@ -87,6 +105,15 @@ class CompanionClient(private val client: EffectRpcClient) {
             errorSerializer = CompanionDeleteRunErrorException.Serializer,
         )
     }
+
+    suspend fun deleteWorkflow(payload: CompanionDeleteWorkflowPayload): CompanionWorkflowRemoved =
+        client.callUnary(
+            tag = "Companion.deleteWorkflow",
+            payload = payload,
+            payloadSerializer = CompanionDeleteWorkflowPayload.serializer(),
+            successSerializer = CompanionWorkflowRemoved.serializer(),
+            errorSerializer = CompanionDeleteWorkflowErrorException.Serializer,
+        )
 
     suspend fun fileMetadata(payload: CompanionFileMetadataPayload): CompanionFileMetadata =
         client.callUnary(
@@ -270,6 +297,15 @@ class CompanionClient(private val client: EffectRpcClient) {
             errorSerializer = CompanionSaveSettingsErrorException.Serializer,
         )
 
+    suspend fun saveWorkflow(payload: CompanionSaveWorkflowPayload): CompanionWorkflowText =
+        client.callUnary(
+            tag = "Companion.saveWorkflow",
+            payload = payload,
+            payloadSerializer = CompanionSaveWorkflowPayload.serializer(),
+            successSerializer = CompanionWorkflowText.serializer(),
+            errorSerializer = CompanionSaveWorkflowErrorException.Serializer,
+        )
+
     suspend fun scanLibrary(): CompanionScanResult =
         client.callUnary(
             tag = "Companion.scanLibrary",
@@ -367,6 +403,15 @@ class CompanionClient(private val client: EffectRpcClient) {
             payloadSerializer = CompanionUpdatePluginPayload.serializer(),
             successSerializer = CompanionPluginInstall.serializer(),
             errorSerializer = CompanionUpdatePluginErrorException.Serializer,
+        )
+
+    suspend fun validateWorkflow(payload: CompanionValidateWorkflowPayload): CompanionWorkflowCheck =
+        client.callUnary(
+            tag = "Companion.validateWorkflow",
+            payload = payload,
+            payloadSerializer = CompanionValidateWorkflowPayload.serializer(),
+            successSerializer = CompanionWorkflowCheck.serializer(),
+            errorSerializer = CompanionValidateWorkflowErrorException.Serializer,
         )
 
     suspend fun warmupService(payload: CompanionWarmupServicePayload): CompanionServiceInfo =

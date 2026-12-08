@@ -22,7 +22,9 @@ import {
   CompanionRun,
   CompanionRunList,
   CompanionSearchResponse,
+  CompanionWorkflowDocument,
   CompanionWorkflowList,
+  CompanionWorkflowValidation,
 } from "./models.ts";
 import {
   CompanionNativeAdminSettings,
@@ -31,13 +33,17 @@ import {
   CompanionNativeRun,
   CompanionNativeRunList,
   CompanionNativeSearch,
+  CompanionNativeWorkflowCheck,
   CompanionNativeWorkflowList,
+  CompanionNativeWorkflowText,
   CompanionRunUpdate,
   toNativeAdminSettings,
   toNativePlugin,
   toNativeRun,
   toNativeSearch,
   toNativeWorkflow,
+  toNativeWorkflowCheck,
+  toNativeWorkflowText,
 } from "./native.ts";
 
 const fixture = (name: string): unknown =>
@@ -77,6 +83,17 @@ describe("native Companion models", () => {
       ...toNativePlugin(install),
       warnings: install.warnings,
     });
+
+    native(
+      CompanionNativeWorkflowText,
+      toNativeWorkflowText(decode(CompanionWorkflowDocument, "workflow-save")),
+    );
+    native(
+      CompanionNativeWorkflowCheck,
+      toNativeWorkflowCheck(
+        decode(CompanionWorkflowValidation, "workflow-invalid"),
+      ),
+    );
 
     const run = toNativeRun(decode(CompanionRun, "run"));
     native(CompanionNativeRun, run);
