@@ -19,7 +19,6 @@ import {
   RunStatusBadge,
   StepStatusIcon,
 } from "@/app/components/companion/run-status";
-import { companionErrorMessage } from "@/app/components/settings/pages/companion";
 import { Button } from "@/app/components/ui/button";
 import { Checkbox } from "@/app/components/ui/checkbox";
 import { ConfirmationDialog } from "@/app/components/ui/confirmation-dialog";
@@ -34,6 +33,7 @@ import {
 import { useCompanionRunEvents } from "@/app/hooks/use-companion-run-events";
 import { CompanionShell } from "@/app/pages/companion/shell";
 import { companionMediaUrl } from "@/companion/client";
+import { companionErrorMessage } from "@/companion/errors";
 import { usePreviewPlaying, usePreviewStore } from "@/companion/preview-store";
 import {
   ACTIVE_RUN_STATUSES,

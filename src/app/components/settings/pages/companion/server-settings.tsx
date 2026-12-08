@@ -2,7 +2,6 @@ import { Loader2, Lock, RotateCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
-import { companionErrorMessage } from "@/app/components/settings/pages/companion";
 import {
   ContentItem,
   ContentItemForm,
@@ -12,6 +11,7 @@ import { Button } from "@/app/components/ui/button";
 import { ConfirmationDialog } from "@/app/components/ui/confirmation-dialog";
 import { Input } from "@/app/components/ui/input";
 import { Switch } from "@/app/components/ui/switch";
+import { companionErrorMessage } from "@/companion/errors";
 import type {
   CompanionSettingState,
   CompanionSettingValue,

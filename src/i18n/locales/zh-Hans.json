@@ -1416,7 +1416,21 @@
       "error": "无法播放此试听"
     },
     "error": {
-      "generic": "出错了：{{message}}"
+      "generic": "出错了：{{message}}",
+      "timeout": "Companion 服务器响应超时，请重试。",
+      "invalidResponse": "Companion 服务器返回了本应用无法读取的内容，请更新服务器或应用。",
+      "restarting": "Companion 服务器正在重启，请稍后再试。",
+      "readOnly": "此服务器上的音乐文件夹为只读。",
+      "tooLarge": "文件超出服务器允许的大小。",
+      "integrity": "下载内容与校验值不符，未进行安装。请稍后再试。",
+      "shellSteps": "此工作流会执行 Shell 命令，而服务器已关闭该功能。",
+      "tagsUnavailable": "服务器无法编辑标签（缺少 Python mutagen）。",
+      "rateLimited": "已达到 GitHub 的请求上限。请稍后再试，或在服务器上设置 GITHUB_TOKEN。",
+      "rateLimitedUntil": "已达到 GitHub 的请求上限。请在 {{time}} 之后再试，或在服务器上设置 GITHUB_TOKEN。",
+      "pluginBusy": "插件正忙，请稍后再试。",
+      "pluginBusyRuns_other": "插件正在为 {{count}} 个任务下载。",
+      "incompatible": "此插件无法在该服务器上运行：{{reason}}",
+      "runsActive_other": "有 {{count}} 个任务正在进行。"
     },
     "admin": {
       "title": "服务器设置",

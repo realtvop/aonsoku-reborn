@@ -2,7 +2,6 @@ import { FileUp, Loader2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
-import { companionErrorMessage } from "@/app/components/settings/pages/companion";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import {
@@ -14,6 +13,7 @@ import {
 } from "@/app/components/ui/select";
 import { Switch } from "@/app/components/ui/switch";
 import { Textarea } from "@/app/components/ui/textarea";
+import { companionErrorMessage } from "@/companion/errors";
 import type {
   CompanionPlugin,
   PluginSettingSpec,

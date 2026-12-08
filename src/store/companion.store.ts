@@ -1,3 +1,4 @@
+import { normalizeCompanionUrl } from "@aonsoku/core/companion-shared";
 import { devtools, persist, subscribeWithSelector } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
 import { shallow } from "zustand/shallow";
@@ -13,15 +14,11 @@ export interface CompanionConnection {
   token: string;
 }
 
+export { normalizeCompanionUrl };
+
 interface CompanionStore extends CompanionConnection {
   setConnection: (connection: CompanionConnection) => void;
   clearConnection: () => void;
-}
-
-export function normalizeCompanionUrl(raw: string): string {
-  const trimmed = raw.trim().replace(/\/+$/, "");
-  if (!trimmed) return "";
-  return /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
 }
 
 export const useCompanionStore = createWithEqualityFn<CompanionStore>()(

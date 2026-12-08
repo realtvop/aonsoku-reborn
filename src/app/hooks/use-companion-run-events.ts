@@ -1,3 +1,4 @@
+import { companionPaths, parseLogLine } from "@aonsoku/core/companion-shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { companionMediaUrl } from "@/companion/client";
@@ -20,7 +21,7 @@ export function useCompanionRunEvents(runId: string | undefined) {
   useEffect(() => {
     if (!runId || !url) return;
     const source = new EventSource(
-      companionMediaUrl(`/v1/runs/${runId}/events`, { url, token }),
+      companionMediaUrl(companionPaths.runEvents(runId), { url, token }),
     );
     // Same prefix as `useCompanionKey().base`, rebuilt here so the effect
     // depends only on the connection it reads.
@@ -54,12 +55,11 @@ export function useCompanionRunEvents(runId: string | undefined) {
     };
     source.onerror = () => setConnected(false);
     source.addEventListener("step.log", (event) => {
-      try {
-        pending.push(JSON.parse((event as MessageEvent).data) as RunLogLine);
-        if (!flushTimer) flushTimer = setTimeout(flush, 100);
-      } catch {
-        // Ignore malformed events.
-      }
+      const line = parseLogLine((event as MessageEvent).data);
+      // Malformed events are dropped.
+      if (!line) return;
+      pending.push(line);
+      if (!flushTimer) flushTimer = setTimeout(flush, 100);
     });
     for (const name of ["run.updated", "step.updated", "artifact.ready"]) {
       source.addEventListener(name, refresh);

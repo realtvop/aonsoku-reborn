@@ -10,7 +10,6 @@ import {
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
-import { companionErrorMessage } from "@/app/components/settings/pages/companion";
 import { PluginSettingsForm } from "@/app/components/settings/pages/companion/plugin-settings-form";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
@@ -22,6 +21,7 @@ import {
 import { ConfirmationDialog } from "@/app/components/ui/confirmation-dialog";
 import { Switch } from "@/app/components/ui/switch";
 import { CompanionError } from "@/companion/client";
+import { companionErrorMessage } from "@/companion/errors";
 import type { CompanionPlugin } from "@/companion/types";
 import { cn } from "@/lib/utils";
 import {

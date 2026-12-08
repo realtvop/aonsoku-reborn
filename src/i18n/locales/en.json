@@ -1425,7 +1425,23 @@
       "error": "Couldn't play this preview"
     },
     "error": {
-      "generic": "Something went wrong: {{message}}"
+      "generic": "Something went wrong: {{message}}",
+      "timeout": "The Companion Server took too long to answer. Try again.",
+      "invalidResponse": "The Companion Server sent an answer this app can't read. Update the server or the app.",
+      "restarting": "The Companion Server is restarting. Try again in a moment.",
+      "readOnly": "The music folder is read-only on this server.",
+      "tooLarge": "The file is too large for the server.",
+      "integrity": "The download didn't match its checksum, so nothing was installed. Try again later.",
+      "shellSteps": "This workflow runs shell commands, which are turned off on the server.",
+      "tagsUnavailable": "The server can't edit tags (Python mutagen is missing).",
+      "rateLimited": "GitHub's rate limit was reached. Try again later, or set a GITHUB_TOKEN on the server.",
+      "rateLimitedUntil": "GitHub's rate limit was reached. Try again after {{time}}, or set a GITHUB_TOKEN on the server.",
+      "pluginBusy": "The plugin is busy. Try again in a moment.",
+      "pluginBusyRuns_one": "The plugin is downloading for {{count}} run.",
+      "pluginBusyRuns_other": "The plugin is downloading for {{count}} runs.",
+      "incompatible": "This plugin can't run on this server: {{reason}}",
+      "runsActive_one": "{{count}} run is in progress.",
+      "runsActive_other": "{{count}} runs are in progress."
     },
     "admin": {
       "title": "Server settings",

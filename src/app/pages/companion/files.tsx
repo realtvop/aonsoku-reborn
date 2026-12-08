@@ -14,7 +14,6 @@ import { FormEvent, Fragment, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import { MetadataDialog } from "@/app/components/companion/metadata-dialog";
-import { companionErrorMessage } from "@/app/components/settings/pages/companion";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -40,6 +39,7 @@ import {
 import { Input } from "@/app/components/ui/input";
 import { CompanionShell } from "@/app/pages/companion/shell";
 import { companionMediaUrl } from "@/companion/client";
+import { companionErrorMessage } from "@/companion/errors";
 import { usePreviewPlaying, usePreviewStore } from "@/companion/preview-store";
 import type {
   CompanionCapabilities,

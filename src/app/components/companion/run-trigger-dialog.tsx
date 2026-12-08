@@ -3,7 +3,6 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { companionErrorMessage } from "@/app/components/settings/pages/companion";
 import { Button } from "@/app/components/ui/button";
 import {
   Dialog,
@@ -24,6 +23,7 @@ import {
 } from "@/app/components/ui/select";
 import { Switch } from "@/app/components/ui/switch";
 import { CompanionError } from "@/companion/client";
+import { companionErrorMessage } from "@/companion/errors";
 import type { WorkflowInputSpec, WorkflowSummary } from "@/companion/types";
 import { useCompanionMutations, useWorkflows } from "@/queries/companion";
 import { ROUTES } from "@/routes/routesList";

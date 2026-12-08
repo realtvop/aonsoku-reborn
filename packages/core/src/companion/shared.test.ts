@@ -37,6 +37,7 @@ import {
   compareVersions,
   currentStep,
   normalizeCompanionUrl,
+  parseLogLine,
   pluginsToUpdateAll,
   readCompanionResponse,
   runProgress,
@@ -227,6 +228,20 @@ describe("helpers", () => {
         steps: steps(["succeeded", 100], ["running", 10], ["pending", null]),
       })?.id,
     ).toBe("s1");
+  });
+
+  it("reads SSE log lines and drops anything else", () => {
+    const line = {
+      runId: "run_1",
+      stepId: "download",
+      stream: "stderr",
+      line: "[download] 42%",
+      ts: "2026-12-08T15:23:00.000Z",
+    };
+    const { runId: _, ...expected } = line;
+    expect(parseLogLine(JSON.stringify(line))).toEqual(expected);
+    expect(parseLogLine(JSON.stringify({ ...line, stream: "tty" }))).toBe(null);
+    expect(parseLogLine("not json")).toBe(null);
   });
 
   it("rebuilds a run from its event stream", () => {

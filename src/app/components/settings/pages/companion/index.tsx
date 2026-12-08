@@ -19,7 +19,7 @@ import {
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
-import { CompanionError } from "@/companion/client";
+import { companionErrorMessage } from "@/companion/errors";
 import type {
   CompanionCapabilities,
   CompanionProviderStatus,
@@ -40,19 +40,6 @@ function statusVariant(status: CompanionProviderStatus | string) {
     return "destructive" as const;
   }
   return "secondary" as const;
-}
-
-export function companionErrorMessage(
-  error: unknown,
-  t: (key: string, options?: Record<string, unknown>) => string,
-) {
-  if (error instanceof CompanionError) {
-    if (error.status === 401) return t("companion.unauthorized");
-    if (error.code === "NETWORK") return t("companion.unreachable");
-    if (error.code === "MODULE_DISABLED") return t("companion.moduleDisabled");
-    return error.message;
-  }
-  return error instanceof Error ? error.message : String(error);
 }
 
 export function CompanionSettings() {

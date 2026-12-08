@@ -10,12 +10,12 @@ import {
 import { FormEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RunTriggerDialog } from "@/app/components/companion/run-trigger-dialog";
-import { companionErrorMessage } from "@/app/components/settings/pages/companion";
 import { Badge } from "@/app/components/ui/badge";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { CompanionShell } from "@/app/pages/companion/shell";
 import { companionMediaUrl } from "@/companion/client";
+import { companionErrorMessage } from "@/companion/errors";
 import { usePreviewPlaying, usePreviewStore } from "@/companion/preview-store";
 import type {
   CompanionCapabilities,

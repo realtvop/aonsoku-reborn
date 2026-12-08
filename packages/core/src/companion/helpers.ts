@@ -1,9 +1,11 @@
-import type {
-  CompanionPlugin,
-  CompanionRun,
-  CompanionRunEvent,
-  CompanionRunStatus,
-  CompanionRunStep,
+import { Option, Schema } from "effect";
+import {
+  CompanionLogLine,
+  type CompanionPlugin,
+  type CompanionRun,
+  type CompanionRunEvent,
+  type CompanionRunStatus,
+  type CompanionRunStep,
 } from "./models.ts";
 
 // --- Runs -----------------------------------------------------------------
@@ -75,6 +77,15 @@ export function currentStep(run: CompanionRun): CompanionRunStep | null {
     if (step.status !== "pending" && step.status !== "skipped") return step;
   }
   return null;
+}
+
+const decodeLogLine = Schema.decodeUnknownOption(
+  Schema.fromJsonString(CompanionLogLine),
+);
+
+/** The data of an SSE `step.log` event; null when it does not decode. */
+export function parseLogLine(text: string): CompanionLogLine | null {
+  return Option.getOrNull(decodeLogLine(text));
 }
 
 /**
