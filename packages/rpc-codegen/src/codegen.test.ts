@@ -236,4 +236,36 @@ describe("@aonsoku/rpc-codegen", () => {
     expect(vectors.host.groups[0].rpcs[0].success).toEqual([null]);
     expect(vectors.host.groups[0].rpcs[1].success).toEqual(["AAH+/w=="]);
   });
+
+  it("lets hosts leave out optional groups", () => {
+    const ir = validateContract(
+      {
+        ...contract,
+        host: {
+          ...contract.host,
+          // Sorts before `storage`, yet its parameter must come last.
+          extras: RpcGroup.make(
+            Rpc.make("Upload", { payload: { path: Schema.String } }),
+          ),
+        },
+        optionalHost: ["extras"],
+      },
+      undefined,
+    );
+    const swift = emitSwift(ir)["HostRpcDispatcher.generated.swift"];
+    const kotlin = emitKotlin(ir)["HostRpcDispatcher.generated.kt"];
+    expect(swift).toMatch(
+      /serviceHostStorageService: any HostStorageService,\n\s+extras serviceHostExtrasService: \(any HostExtrasService\)\? = nil\n/,
+    );
+    expect(swift).toMatch(
+      /if let serviceHostExtrasService \{\n\s+server\.registerUnary/,
+    );
+    expect(kotlin).toMatch(
+      /serviceHostStorageService: HostStorageService,\n\s+serviceHostExtrasService: HostExtrasService\? = null,\n/,
+    );
+    expect(kotlin).toContain("if (serviceHostExtrasService != null) {");
+    expect(() =>
+      validateContract({ ...contract, optionalHost: ["nope"] }),
+    ).toThrow(/unknown optional group/);
+  });
 });

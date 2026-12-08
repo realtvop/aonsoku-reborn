@@ -8,6 +8,12 @@ export type ContractGroups =
 export interface Contract {
   readonly core: ContractGroups;
   readonly host: ContractGroups;
+  /**
+   * Host groups a host may leave out (opt-in ports). Their dispatcher
+   * parameter is optional; an absent service is not registered, so the
+   * core's call fails with a defect it can map to "not supported".
+   */
+  readonly optionalHost?: readonly string[];
   readonly schemas?: {
     readonly core?: Readonly<Record<string, Schema.Constraint>>;
     readonly host?: Readonly<Record<string, Schema.Constraint>>;
@@ -71,6 +77,7 @@ export interface RpcIR {
 export interface GroupIR {
   readonly name: string;
   readonly member: string;
+  readonly optional?: boolean;
   readonly rpcs: readonly RpcIR[];
 }
 
