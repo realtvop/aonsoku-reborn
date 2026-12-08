@@ -152,10 +152,7 @@ export function TrackInfo({ song, swipe }: TrackInfoProps) {
             className="size-5 md:size-6"
           />
         </div>
-        <div
-          className="ml-1 flex w-full flex-col justify-center overflow-hidden"
-          data-player-bar-titles=""
-        >
+        <div className="ml-1 flex w-full flex-col justify-center overflow-hidden">
           <span
             className="text-xs md:text-sm font-medium"
             data-testid="song-no-playing-label"
@@ -208,10 +205,7 @@ export function TrackInfo({ song, swipe }: TrackInfoProps) {
           </div>
         </FullscreenMode>
       </div>
-      <div
-        className="flex flex-col justify-center w-full overflow-hidden ml-1"
-        data-player-bar-titles=""
-      >
+      <div className="flex flex-col justify-center w-full overflow-hidden ml-1">
         <TrackTitlesStrip swipe={swipe}>
           <ScrollingText loop={2} pauseOnHover>
             {isMobile ? (
