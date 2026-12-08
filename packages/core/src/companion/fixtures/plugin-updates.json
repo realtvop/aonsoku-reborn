@@ -1,0 +1,22 @@
+{
+  "updates": [
+    {
+      "id": "gh-echo",
+      "name": "GitHub Echo",
+      "current": "1.1.0",
+      "pinned": false,
+      "update": {
+        "latest": "1.2.0",
+        "tag": "v1.2.0",
+        "name": "Echo 1.2.0",
+        "publishedAt": "2026-11-03T00:00:00Z",
+        "notes": "## 1.2.0\n\n- changes",
+        "url": "https://github.com/acme/gh-echo/releases/tag/v1.2.0",
+        "prerelease": false,
+        "kind": "minor"
+      }
+    }
+  ],
+  "errors": [],
+  "checkedAt": "2026-12-08T15:22:57.366Z"
+}

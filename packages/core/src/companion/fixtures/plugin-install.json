@@ -1,0 +1,93 @@
+{
+  "id": "gh-echo",
+  "name": "GitHub Echo",
+  "version": "1.0.0",
+  "description": "Says hello",
+  "homepage": null,
+  "source": "github",
+  "location": "installed",
+  "repository": "acme/gh-echo",
+  "installedTag": "v1.0.0",
+  "sha256": "2a4e0ad53061846dc366278efa54b0f0426fd218babfb7fa228d0d5ba8536ee9",
+  "installedAt": "2026-12-08T15:22:57.332Z",
+  "pinned": false,
+  "overridesBundled": false,
+  "removable": true,
+  "enabled": true,
+  "status": "healthy",
+  "message": "ok",
+  "capabilities": {
+    "search": true,
+    "instantPreview": false,
+    "download": false
+  },
+  "requiresServices": [],
+  "engines": {
+    "companion": ">=0.2.0"
+  },
+  "settings": [
+    {
+      "key": "greeting",
+      "type": "string",
+      "label": "Greeting",
+      "description": null,
+      "default": "hi",
+      "options": [],
+      "placeholder": null,
+      "maxBytes": 1048576
+    },
+    {
+      "key": "api_key",
+      "type": "secret",
+      "label": "API key",
+      "description": null,
+      "default": null,
+      "options": [],
+      "placeholder": null,
+      "maxBytes": 1048576
+    },
+    {
+      "key": "loud",
+      "type": "boolean",
+      "label": "Loud",
+      "description": null,
+      "default": false,
+      "options": [],
+      "placeholder": null,
+      "maxBytes": 1048576
+    },
+    {
+      "key": "mode",
+      "type": "select",
+      "label": "Mode",
+      "description": null,
+      "default": "a",
+      "options": ["a", "b"],
+      "placeholder": null,
+      "maxBytes": 1048576
+    }
+  ],
+  "values": {
+    "greeting": "hi",
+    "api_key": {
+      "isSet": false
+    },
+    "loud": false,
+    "mode": "a"
+  },
+  "actions": [
+    {
+      "id": "hello",
+      "label": "Hello",
+      "description": "Greets"
+    }
+  ],
+  "update": null,
+  "updateError": null,
+  "previousVersions": [],
+  "busy": {
+    "calls": 0,
+    "runs": []
+  },
+  "warnings": []
+}
