@@ -1,5 +1,6 @@
 import { Effect, Layer, Semaphore } from "effect";
 import { CoordinationService } from "../coordination/coordination-service.ts";
+import { transferPreferenceDocuments } from "../coordination/preference-store.ts";
 import {
   CoordinationRpcHandlers,
   CoordinationRpcs,
@@ -135,6 +136,7 @@ function layerPhase3Session(options: SessionScopeOptions) {
       return layerLibrarySession({
         keepAccountData: (owner, next) =>
           transferOfflineAccount(sql, owner, next).pipe(
+            Effect.andThen(transferPreferenceDocuments(sql, owner, next)),
             Effect.mapError(() => new SessionError({ kind: "storage" })),
           ),
         eraseAccountData: (owner) =>

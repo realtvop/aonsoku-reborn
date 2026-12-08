@@ -308,6 +308,7 @@ final class Phase1CoreTests: XCTestCase {
         try golden.schema("CompanionWorkflowStep", CompanionWorkflowStep.self)
         try golden.schema("HostUploadRequest", HostUploadRequest.self)
         try golden.schema("HostUploadResponse", HostUploadResponse.self)
+        try golden.schema("CoordinationAlbumTrackCovers", CoordinationAlbumTrackCovers.self)
         try golden.schema("CoordinationConnectInput", CoordinationConnectInput.self)
         try golden.schema("CoordinationDevice", CoordinationDevice.self)
         try golden.schema("CoordinationEvent", CoordinationEvent.self)
@@ -352,6 +353,7 @@ final class Phase1CoreTests: XCTestCase {
         try golden.rpc("Coordination.deleteAccount", RpcVoid.self, RpcVoid.self, error: CoordinationDeleteAccountError.self)
         try golden.rpc("Coordination.disconnect", RpcVoid.self, RpcVoid.self, error: CoordinationDisconnectError.self)
         try golden.rpc("Coordination.forgetDevice", RpcVoid.self, RpcVoid.self, error: CoordinationForgetDeviceError.self)
+        try golden.rpc("Coordination.getAlbumTrackCovers", RpcVoid.self, CoordinationAlbumTrackCovers.self, error: CoordinationGetAlbumTrackCoversError.self)
         try golden.rpc("Coordination.getState", RpcVoid.self, CoordinationState.self, error: CoordinationGetStateError.self)
         try golden.rpc("Coordination.withdrawSnapshot", RpcVoid.self, RpcVoid.self, error: CoordinationWithdrawSnapshotError.self)
         try golden.rpc("Coordination.publishSnapshot", PlaybackSnapshot.self, RpcVoid.self, error: CoordinationPublishSnapshotError.self)
@@ -361,7 +363,9 @@ final class Phase1CoreTests: XCTestCase {
         try golden.rpc("Coordination.requestHandoff", CoordinationRequestHandoffPayload.self, RpcVoid.self, error: CoordinationRequestHandoffError.self)
         try golden.rpc("Coordination.revokeDevice", CoordinationRevokeDevicePayload.self, RpcVoid.self, error: CoordinationRevokeDeviceError.self)
         try golden.rpc("Coordination.sendCommand", CoordinationSendCommandPayload.self, RpcVoid.self, error: CoordinationSendCommandError.self)
+        try golden.rpc("Coordination.setAlbumTrackCover", CoordinationSetAlbumTrackCoverPayload.self, RpcVoid.self, error: CoordinationSetAlbumTrackCoverError.self)
         try golden.rpc("Coordination.targetReady", CoordinationTargetReadyPayload.self, RpcVoid.self, error: CoordinationTargetReadyError.self)
+        try golden.rpc("Coordination.watchAlbumTrackCovers", RpcVoid.self, CoordinationAlbumTrackCovers.self, error: CoordinationWatchAlbumTrackCoversError.self)
         try golden.rpc("Coordination.watchEvents", RpcVoid.self, CoordinationEvent.self, error: CoordinationWatchEventsError.self)
         try golden.rpc("Coordination.watchState", RpcVoid.self, CoordinationState.self, error: CoordinationWatchStateError.self)
         try golden.rpc("Library.countAlbums", AlbumQuery.self, Int64.self, error: LibraryCountAlbumsError.self)
@@ -663,7 +667,7 @@ private struct Phase1GoldenVectors {
     ) throws {
         let channel = tag.hasPrefix("Host") ? vectors.host : vectors.core
         let rpc = try XCTUnwrap(channel.rpcs[tag])
-        XCTAssertEqual(rpc.stream, ["Coordination.watchEvents", "Coordination.watchState", "Queue.watchState", "Session.watchState", "Sync.run", "Host.downloadToFile", "Host.wsConnect", "Offline.watchState", "Playback.watchState", "HostAudioPlayer.events", "HostLifecycle.events", "HostSystemMedia.commands", "Companion.watchRun"].contains(tag))
+        XCTAssertEqual(rpc.stream, ["Coordination.watchAlbumTrackCovers", "Coordination.watchEvents", "Coordination.watchState", "Queue.watchState", "Session.watchState", "Sync.run", "Host.downloadToFile", "Host.wsConnect", "Offline.watchState", "Playback.watchState", "HostAudioPlayer.events", "HostLifecycle.events", "HostSystemMedia.commands", "Companion.watchRun"].contains(tag))
         let optionalPayloadKeys: Set<String>
         switch tag {
         case "Queue.setContextQueue": optionalPayloadKeys = ["sourceId", "sourceName"]

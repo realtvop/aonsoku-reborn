@@ -5,6 +5,7 @@ import {
   CoordinationService,
 } from "./coordination-service.ts";
 import {
+  CoordinationAlbumTrackCovers,
   CoordinationError,
   CoordinationEvent,
   CoordinationState,
@@ -74,6 +75,19 @@ export const CoordinationRpcs = RpcGroup.make(
     payload: { transactionId: Schema.NullOr(Schema.String) },
     error,
   }),
+  Rpc.make("Coordination.setAlbumTrackCover", {
+    payload: { albumId: Schema.String, enabled: Schema.Boolean },
+    error,
+  }),
+  Rpc.make("Coordination.getAlbumTrackCovers", {
+    success: CoordinationAlbumTrackCovers,
+    error,
+  }),
+  Rpc.make("Coordination.watchAlbumTrackCovers", {
+    success: CoordinationAlbumTrackCovers,
+    error,
+    stream: true,
+  }),
 );
 
 export const CoordinationRpcHandlers = CoordinationRpcs.toLayer(
@@ -117,6 +131,12 @@ export const CoordinationRpcHandlers = CoordinationRpcs.toLayer(
         coordination.relinquish(transactionId, snapshot),
       "Coordination.cancelHandoff": ({ transactionId }) =>
         coordination.cancelHandoff(transactionId),
+      "Coordination.setAlbumTrackCover": ({ albumId, enabled }) =>
+        coordination.setAlbumTrackCover(albumId, enabled),
+      "Coordination.getAlbumTrackCovers": () =>
+        coordination.getAlbumTrackCovers,
+      "Coordination.watchAlbumTrackCovers": () =>
+        coordination.watchAlbumTrackCovers,
     };
   }),
 );

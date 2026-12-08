@@ -231,6 +231,10 @@ public struct CoordinationClient: Sendable {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.forgetDevice", payload: RpcVoid(), errorType: CoordinationForgetDeviceError.self)
     }
 
+    public func getAlbumTrackCovers() async throws -> CoordinationAlbumTrackCovers {
+        return try await client.callUnary(tag: "Coordination.getAlbumTrackCovers", payload: RpcVoid(), errorType: CoordinationGetAlbumTrackCoversError.self)
+    }
+
     public func getState() async throws -> CoordinationState {
         return try await client.callUnary(tag: "Coordination.getState", payload: RpcVoid(), errorType: CoordinationGetStateError.self)
     }
@@ -263,8 +267,16 @@ public struct CoordinationClient: Sendable {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.sendCommand", payload: payload, errorType: CoordinationSendCommandError.self)
     }
 
+    public func setAlbumTrackCover(_ payload: CoordinationSetAlbumTrackCoverPayload) async throws -> Void {
+        let _: RpcVoid = try await client.callUnary(tag: "Coordination.setAlbumTrackCover", payload: payload, errorType: CoordinationSetAlbumTrackCoverError.self)
+    }
+
     public func targetReady(_ payload: CoordinationTargetReadyPayload) async throws -> Void {
         let _: RpcVoid = try await client.callUnary(tag: "Coordination.targetReady", payload: payload, errorType: CoordinationTargetReadyError.self)
+    }
+
+    public func watchAlbumTrackCovers() -> AsyncThrowingStream<CoordinationAlbumTrackCovers, Error> {
+        return client.callStream(tag: "Coordination.watchAlbumTrackCovers", payload: RpcVoid(), errorType: CoordinationWatchAlbumTrackCoversError.self)
     }
 
     public func watchEvents() -> AsyncThrowingStream<CoordinationEvent, Error> {

@@ -4,6 +4,7 @@ export {
 } from "./coordination-service.ts";
 export {
   COORDINATION_PROTOCOL_VERSION,
+  CoordinationAlbumTrackCovers,
   CoordinationCapability,
   CoordinationConnectionState,
   CoordinationDevice,

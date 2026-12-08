@@ -54,6 +54,7 @@ import {
 import { CompanionRpcs } from "./companion/rpcs.ts";
 import { CoordinationConnectInput } from "./coordination/coordination-service.ts";
 import {
+  CoordinationAlbumTrackCovers,
   CoordinationDevice,
   CoordinationEvent,
   CoordinationProjection,
@@ -258,6 +259,7 @@ export default {
       AlbumQuery,
       ArtistQuery,
       CommittedHandoffInput,
+      CoordinationAlbumTrackCovers,
       CoordinationConnectInput,
       CoordinationDevice,
       CoordinationEvent,

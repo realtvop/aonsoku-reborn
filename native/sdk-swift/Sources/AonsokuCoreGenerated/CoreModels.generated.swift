@@ -3736,6 +3736,28 @@ public struct CompanionWorkflowList: Codable, Sendable, Equatable {
     }
 }
 
+public struct CoordinationAlbumTrackCovers: Codable, Sendable, Equatable {
+    public let albumIds: [String]
+
+    public init(albumIds: [String]) {
+        self.albumIds = albumIds
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "albumIds"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.albumIds = try container.decode([String].self, forKey: .field0)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.albumIds, forKey: .field0)
+    }
+}
+
 public struct CoordinationConnectInput: Codable, Sendable, Equatable {
     public let capabilities: Int64?
     public let clientVersion: String?
@@ -9997,6 +10019,39 @@ public enum CoordinationForgetDeviceError: Error, Codable, Sendable, Equatable {
     }
 }
 
+public enum CoordinationGetAlbumTrackCoversError: Error, Codable, Sendable, Equatable {
+    case coordinationError(code: CoordinationEventHandoffFailedCode)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "code"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "CoordinationError":
+            self = .coordinationError(
+                code: try container.decode(CoordinationEventHandoffFailedCode.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .coordinationError(value0):
+            try container.encode("CoordinationError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
 public enum CoordinationGetStateError: Error, Codable, Sendable, Equatable {
     case coordinationError(code: CoordinationEventHandoffFailedCode)
 
@@ -10401,6 +10456,66 @@ public enum CoordinationSendCommandError: Error, Codable, Sendable, Equatable {
     }
 }
 
+public struct CoordinationSetAlbumTrackCoverPayload: Codable, Sendable, Equatable {
+    public let albumId: String
+    public let enabled: Bool
+
+    public init(albumId: String, enabled: Bool) {
+        self.albumId = albumId
+        self.enabled = enabled
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case field0 = "albumId"
+        case field1 = "enabled"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.albumId = try container.decode(String.self, forKey: .field0)
+        self.enabled = try container.decode(Bool.self, forKey: .field1)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.albumId, forKey: .field0)
+        try container.encode(self.enabled, forKey: .field1)
+    }
+}
+
+public enum CoordinationSetAlbumTrackCoverError: Error, Codable, Sendable, Equatable {
+    case coordinationError(code: CoordinationEventHandoffFailedCode)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "code"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "CoordinationError":
+            self = .coordinationError(
+                code: try container.decode(CoordinationEventHandoffFailedCode.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .coordinationError(value0):
+            try container.encode("CoordinationError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
 public struct CoordinationTargetReadyPayload: Codable, Sendable, Equatable {
     public let autoplay: Bool?
     public let transactionId: String
@@ -10429,6 +10544,39 @@ public struct CoordinationTargetReadyPayload: Codable, Sendable, Equatable {
 }
 
 public enum CoordinationTargetReadyError: Error, Codable, Sendable, Equatable {
+    case coordinationError(code: CoordinationEventHandoffFailedCode)
+
+    private enum CodingKeys: String, CodingKey {
+        case tag = "_tag"
+        case field0 = "code"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let tag = try container.decode(String.self, forKey: .tag)
+        switch tag {
+        case "CoordinationError":
+            self = .coordinationError(
+                code: try container.decode(CoordinationEventHandoffFailedCode.self, forKey: .field0)
+            )
+        default:
+            throw DecodingError.dataCorruptedError(
+                forKey: .tag, in: container, debugDescription: "Unknown RPC discriminator: \(tag)"
+            )
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case let .coordinationError(value0):
+            try container.encode("CoordinationError", forKey: .tag)
+            try container.encode(value0, forKey: .field0)
+        }
+    }
+}
+
+public enum CoordinationWatchAlbumTrackCoversError: Error, Codable, Sendable, Equatable {
     case coordinationError(code: CoordinationEventHandoffFailedCode)
 
     private enum CodingKeys: String, CodingKey {

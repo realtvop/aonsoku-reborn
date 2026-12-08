@@ -1522,6 +1522,12 @@ data class CompanionWorkflowList(
 )
 
 @Serializable
+data class CoordinationAlbumTrackCovers(
+    @SerialName("albumIds")
+    val albumIds: kotlin.collections.List<kotlin.String>,
+)
+
+@Serializable
 data class CoordinationConnectInput(
     @SerialName("capabilities")
     val capabilities: kotlin.Long? = null,
@@ -4090,6 +4096,17 @@ sealed interface CoordinationForgetDeviceError {
 
 @Serializable
 @JsonClassDiscriminator("_tag")
+sealed interface CoordinationGetAlbumTrackCoversError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationGetAlbumTrackCoversError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
 sealed interface CoordinationGetStateError {
     @Serializable
     @SerialName("CoordinationError")
@@ -4219,6 +4236,25 @@ sealed interface CoordinationSendCommandError {
 }
 
 @Serializable
+data class CoordinationSetAlbumTrackCoverPayload(
+    @SerialName("albumId")
+    val albumId: kotlin.String,
+    @SerialName("enabled")
+    val enabled: kotlin.Boolean,
+)
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationSetAlbumTrackCoverError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationSetAlbumTrackCoverError
+}
+
+@Serializable
 data class CoordinationTargetReadyPayload(
     @SerialName("autoplay")
     val autoplay: kotlin.Boolean? = null,
@@ -4235,6 +4271,17 @@ sealed interface CoordinationTargetReadyError {
         @SerialName("code")
         val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
     ) : CoordinationTargetReadyError
+}
+
+@Serializable
+@JsonClassDiscriminator("_tag")
+sealed interface CoordinationWatchAlbumTrackCoversError {
+    @Serializable
+    @SerialName("CoordinationError")
+    data class CoordinationError(
+        @SerialName("code")
+        val code: github.realtvop.aonsoku.sdk.generated.CoordinationEventHandoffFailedCode,
+    ) : CoordinationWatchAlbumTrackCoversError
 }
 
 @Serializable
@@ -7120,6 +7167,18 @@ class CoordinationForgetDeviceErrorException(val error: CoordinationForgetDevice
     }
 }
 
+@Serializable(with = CoordinationGetAlbumTrackCoversErrorException.Serializer::class)
+class CoordinationGetAlbumTrackCoversErrorException(val error: CoordinationGetAlbumTrackCoversError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationGetAlbumTrackCoversErrorException> {
+        private val delegate = CoordinationGetAlbumTrackCoversError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationGetAlbumTrackCoversErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationGetAlbumTrackCoversErrorException =
+            CoordinationGetAlbumTrackCoversErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = CoordinationGetStateErrorException.Serializer::class)
 class CoordinationGetStateErrorException(val error: CoordinationGetStateError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<CoordinationGetStateErrorException> {
@@ -7216,6 +7275,18 @@ class CoordinationSendCommandErrorException(val error: CoordinationSendCommandEr
     }
 }
 
+@Serializable(with = CoordinationSetAlbumTrackCoverErrorException.Serializer::class)
+class CoordinationSetAlbumTrackCoverErrorException(val error: CoordinationSetAlbumTrackCoverError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationSetAlbumTrackCoverErrorException> {
+        private val delegate = CoordinationSetAlbumTrackCoverError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationSetAlbumTrackCoverErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationSetAlbumTrackCoverErrorException =
+            CoordinationSetAlbumTrackCoverErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
 @Serializable(with = CoordinationTargetReadyErrorException.Serializer::class)
 class CoordinationTargetReadyErrorException(val error: CoordinationTargetReadyError) : RuntimeException(error.toString()) {
     object Serializer : KSerializer<CoordinationTargetReadyErrorException> {
@@ -7225,6 +7296,18 @@ class CoordinationTargetReadyErrorException(val error: CoordinationTargetReadyEr
             encoder.encodeSerializableValue(delegate, value.error)
         override fun deserialize(decoder: Decoder): CoordinationTargetReadyErrorException =
             CoordinationTargetReadyErrorException(decoder.decodeSerializableValue(delegate))
+    }
+}
+
+@Serializable(with = CoordinationWatchAlbumTrackCoversErrorException.Serializer::class)
+class CoordinationWatchAlbumTrackCoversErrorException(val error: CoordinationWatchAlbumTrackCoversError) : RuntimeException(error.toString()) {
+    object Serializer : KSerializer<CoordinationWatchAlbumTrackCoversErrorException> {
+        private val delegate = CoordinationWatchAlbumTrackCoversError.serializer()
+        override val descriptor: SerialDescriptor = delegate.descriptor
+        override fun serialize(encoder: Encoder, value: CoordinationWatchAlbumTrackCoversErrorException) =
+            encoder.encodeSerializableValue(delegate, value.error)
+        override fun deserialize(decoder: Decoder): CoordinationWatchAlbumTrackCoversErrorException =
+            CoordinationWatchAlbumTrackCoversErrorException(decoder.decodeSerializableValue(delegate))
     }
 }
 

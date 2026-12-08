@@ -469,6 +469,15 @@ class CoordinationClient(private val client: EffectRpcClient) {
         )
     }
 
+    suspend fun getAlbumTrackCovers(): CoordinationAlbumTrackCovers =
+        client.callUnary(
+            tag = "Coordination.getAlbumTrackCovers",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            successSerializer = CoordinationAlbumTrackCovers.serializer(),
+            errorSerializer = CoordinationGetAlbumTrackCoversErrorException.Serializer,
+        )
+
     suspend fun getState(): CoordinationState =
         client.callUnary(
             tag = "Coordination.getState",
@@ -548,6 +557,16 @@ class CoordinationClient(private val client: EffectRpcClient) {
         )
     }
 
+    suspend fun setAlbumTrackCover(payload: CoordinationSetAlbumTrackCoverPayload): Unit {
+        client.callUnary(
+            tag = "Coordination.setAlbumTrackCover",
+            payload = payload,
+            payloadSerializer = CoordinationSetAlbumTrackCoverPayload.serializer(),
+            successSerializer = RpcVoid.serializer(),
+            errorSerializer = CoordinationSetAlbumTrackCoverErrorException.Serializer,
+        )
+    }
+
     suspend fun targetReady(payload: CoordinationTargetReadyPayload): Unit {
         client.callUnary(
             tag = "Coordination.targetReady",
@@ -557,6 +576,15 @@ class CoordinationClient(private val client: EffectRpcClient) {
             errorSerializer = CoordinationTargetReadyErrorException.Serializer,
         )
     }
+
+    fun watchAlbumTrackCovers(): Flow<CoordinationAlbumTrackCovers> =
+        client.callStream(
+            tag = "Coordination.watchAlbumTrackCovers",
+            payload = RpcVoid,
+            payloadSerializer = RpcVoid.serializer(),
+            itemSerializer = CoordinationAlbumTrackCovers.serializer(),
+            errorSerializer = CoordinationWatchAlbumTrackCoversErrorException.Serializer,
+        )
 
     fun watchEvents(): Flow<CoordinationEvent> =
         client.callStream(

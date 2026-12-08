@@ -278,6 +278,7 @@ class Phase1CoreContractTests {
         golden.schema("CompanionWorkflowStep", CompanionWorkflowStep.serializer())
         golden.schema("HostUploadRequest", HostUploadRequest.serializer())
         golden.schema("HostUploadResponse", HostUploadResponse.serializer())
+        golden.schema("CoordinationAlbumTrackCovers", CoordinationAlbumTrackCovers.serializer())
         golden.schema("CoordinationConnectInput", CoordinationConnectInput.serializer())
         golden.schema("CoordinationDevice", CoordinationDevice.serializer())
         golden.schema("CoordinationEvent", CoordinationEvent.serializer())
@@ -322,6 +323,7 @@ class Phase1CoreContractTests {
         golden.rpc("Coordination.deleteAccount", RpcVoid.serializer(), RpcVoid.serializer(), CoordinationDeleteAccountErrorException.Serializer)
         golden.rpc("Coordination.disconnect", RpcVoid.serializer(), RpcVoid.serializer(), CoordinationDisconnectErrorException.Serializer)
         golden.rpc("Coordination.forgetDevice", RpcVoid.serializer(), RpcVoid.serializer(), CoordinationForgetDeviceErrorException.Serializer)
+        golden.rpc("Coordination.getAlbumTrackCovers", RpcVoid.serializer(), CoordinationAlbumTrackCovers.serializer(), CoordinationGetAlbumTrackCoversErrorException.Serializer)
         golden.rpc("Coordination.getState", RpcVoid.serializer(), CoordinationState.serializer(), CoordinationGetStateErrorException.Serializer)
         golden.rpc("Coordination.withdrawSnapshot", RpcVoid.serializer(), RpcVoid.serializer(), CoordinationWithdrawSnapshotErrorException.Serializer)
         golden.rpc("Coordination.publishSnapshot", PlaybackSnapshot.serializer(), RpcVoid.serializer(), CoordinationPublishSnapshotErrorException.Serializer)
@@ -331,7 +333,9 @@ class Phase1CoreContractTests {
         golden.rpc("Coordination.requestHandoff", CoordinationRequestHandoffPayload.serializer(), RpcVoid.serializer(), CoordinationRequestHandoffErrorException.Serializer)
         golden.rpc("Coordination.revokeDevice", CoordinationRevokeDevicePayload.serializer(), RpcVoid.serializer(), CoordinationRevokeDeviceErrorException.Serializer)
         golden.rpc("Coordination.sendCommand", CoordinationSendCommandPayload.serializer(), RpcVoid.serializer(), CoordinationSendCommandErrorException.Serializer)
+        golden.rpc("Coordination.setAlbumTrackCover", CoordinationSetAlbumTrackCoverPayload.serializer(), RpcVoid.serializer(), CoordinationSetAlbumTrackCoverErrorException.Serializer)
         golden.rpc("Coordination.targetReady", CoordinationTargetReadyPayload.serializer(), RpcVoid.serializer(), CoordinationTargetReadyErrorException.Serializer)
+        golden.rpc("Coordination.watchAlbumTrackCovers", RpcVoid.serializer(), CoordinationAlbumTrackCovers.serializer(), CoordinationWatchAlbumTrackCoversErrorException.Serializer)
         golden.rpc("Coordination.watchEvents", RpcVoid.serializer(), CoordinationEvent.serializer(), CoordinationWatchEventsErrorException.Serializer)
         golden.rpc("Coordination.watchState", RpcVoid.serializer(), CoordinationState.serializer(), CoordinationWatchStateErrorException.Serializer)
         golden.rpc("Library.countAlbums", AlbumQuery.serializer(), Long.serializer(), LibraryCountAlbumsErrorException.Serializer)
@@ -610,7 +614,7 @@ private class Phase1GoldenVectors(private val vectors: ContractVectors) {
     fun <P, S> rpc(tag: String, payload: KSerializer<P>, success: KSerializer<S>, error: KSerializer<*>? = null) {
         val channel = if (tag.startsWith("Host")) vectors.host else vectors.core
         val rpc = channel.rpcs.getValue(tag)
-        assertEquals(tag in setOf("Coordination.watchEvents", "Coordination.watchState", "Queue.watchState", "Session.watchState", "Sync.run", "Host.downloadToFile", "Host.wsConnect", "Offline.watchState", "Playback.watchState", "HostAudioPlayer.events", "HostLifecycle.events", "HostSystemMedia.commands", "Companion.watchRun"), rpc.stream)
+        assertEquals(tag in setOf("Coordination.watchAlbumTrackCovers", "Coordination.watchEvents", "Coordination.watchState", "Queue.watchState", "Session.watchState", "Sync.run", "Host.downloadToFile", "Host.wsConnect", "Offline.watchState", "Playback.watchState", "HostAudioPlayer.events", "HostLifecycle.events", "HostSystemMedia.commands", "Companion.watchRun"), rpc.stream)
         val optionalPayloadKeys = when (tag) {
             "Queue.setContextQueue" -> setOf("sourceId", "sourceName")
             "Lyrics.load" -> setOf("subsonic")
